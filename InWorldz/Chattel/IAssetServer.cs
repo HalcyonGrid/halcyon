@@ -29,5 +29,6 @@ using OpenMetaverse;
 namespace Chattel {
 	internal interface IAssetServer : IDisposable {
 		StratusAsset RequestAssetSync(UUID assetID);
+		void StoreAssetSync(StratusAsset asset);
 	}
 }
