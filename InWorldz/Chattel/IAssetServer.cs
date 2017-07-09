@@ -22,15 +22,13 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
-
 using System;
-using System.Threading.Tasks;
 using InWorldz.Data.Assets.Stratus;
-using Nini.Config;
 using OpenMetaverse;
 
 namespace Chattel {
-	public interface IAssetServer : IDisposable {
+	internal interface IAssetServer : IDisposable {
 		StratusAsset RequestAssetSync(UUID assetID);
+		void StoreAssetSync(StratusAsset asset);
 	}
 }
