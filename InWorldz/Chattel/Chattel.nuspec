@@ -2,7 +2,6 @@
 <package >
   <metadata>
     <id>Chattel</id>
-    <version>0.0.0</version>
     <title>Chattel Asset Reader</title>
     <authors>Ricky Curtice</authors>
     <owners>Ricky Curtice</owners>
