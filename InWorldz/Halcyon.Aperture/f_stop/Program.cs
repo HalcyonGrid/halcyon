@@ -28,7 +28,9 @@ using System;
 namespace f_stop {
 	class MainClass {
 		public static int Main(string[] args) {
-			
+			// TODO get set up
+
+			//var service = new LibF_Stop.F_Stop();
 
 			return 0;
 		}
