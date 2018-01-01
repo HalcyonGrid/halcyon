@@ -23,6 +23,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System;
 using System.IO;
 using NUnit.Framework;
 
@@ -38,7 +39,13 @@ namespace f_stopHttpApiTests {
 
 		public const string SERVICE_ADDRESS = "127.0.0.1";
 
-		public const int SERVICE_PORT = 8426;
+		public const uint SERVICE_PORT = 8426;
+
+		public const string SERVICE_ADMIN_TOKEN = "asdf";
+
+		public const uint SERVICE_NC_LIFETIME_SECONDS = 120;
+
+		public static readonly Uri SERVICE_URI = new Uri($"http://{SERVICE_ADDRESS}:{SERVICE_PORT}");
 
 		static Constants() {
 			EXECUTABLE_DIRECTORY = TestContext.CurrentContext.TestDirectory;
