@@ -22,7 +22,9 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
+
 using System;
+
 namespace LibF_Stop {
 	/// <summary>
 	/// This abomination only exists because Nancy 1.x doesn't have any other way to pass data into the application space.
@@ -30,5 +32,7 @@ namespace LibF_Stop {
 	internal static class ConfigSingleton {
 		public static string AdminToken;
 		public static TimeSpan NegativeCacheItemLifetime;
+		public static Chattel.ChattelReader ChattelReader;
+		public static System.Collections.Concurrent.ConcurrentBag<sbyte> ValidTypes;
 	}
 }
