@@ -32,11 +32,14 @@ namespace ChattelTests {
 
 		public static readonly string LOG_CONFIG_PATH;
 
+		public static readonly string CACHE_PATH;
+
 		public static readonly string WRITE_CACHE_PATH;
 
 		static Constants() {
 			EXECUTABLE_DIRECTORY = TestContext.CurrentContext.TestDirectory;
 			LOG_CONFIG_PATH = Path.Combine(EXECUTABLE_DIRECTORY, "ChattelTest.config");
+			CACHE_PATH = Path.Combine(EXECUTABLE_DIRECTORY, "ChattelTestsCache");
 			WRITE_CACHE_PATH = Path.Combine(EXECUTABLE_DIRECTORY, "ChattelTests.wcache");
 		}
 	}
