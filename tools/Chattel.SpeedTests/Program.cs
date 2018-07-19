@@ -36,7 +36,7 @@ namespace SpeedTests {
 			var serialRunner = new SerialRunner(10);
 
 			// Do some tests
-			using (var tests = new TestLocalRead()) {
+			using (var tests = new TestLocalRead(1024*1024)) {
 				serialRunner.RunTests(tests);
 			}
 		}
