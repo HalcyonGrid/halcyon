@@ -6,8 +6,8 @@ using System.Text;
 using NUnit.Framework;
 using Antlr.Runtime;
 
-using MCompilerFrontend = InWorldz.Phlox.Glue.CompilerFrontend;
-using InWorldz.Phlox.VM;
+using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
+using Halcyon.Phlox.VM;
 using System.IO;
 
 
@@ -48,7 +48,7 @@ namespace CompilerTests.FullTests
                     default { state_entry() {} }
                     ";
 
-            MCompilerFrontend testFrontend = new MCompilerFrontend(new TestListener(), "../../../../grammar");
+            MCompilerFrontend testFrontend = new MCompilerFrontend(new TestListener(), TestContext.CurrentContext.TestDirectory + "/../grammar");
             CompiledScript script = testFrontend.Compile(test);
 
             Interpreter i = InterpRunner.Run(script);

@@ -3,16 +3,22 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using InWorldz.Phlox.Compiler;
-using InWorldz.Phlox.Types;
+using Halcyon.Phlox.Compiler;
+using Halcyon.Phlox.Types;
 using Antlr.Runtime;
 using Antlr.Runtime.Tree;
-using InWorldz.Phlox.Compiler.BranchAnalyze;
+using Halcyon.Phlox.Compiler.BranchAnalyze;
 
 namespace CompilerTests
 {
     class CompilerFrontend
     {
+        private string _grammarFolder;
+        public CompilerFrontend(string grammarFolder)
+        {
+            _grammarFolder = grammarFolder;
+        }
+
         private System.IO.TextWriter _traceDestination;
         public System.IO.TextWriter TraceDestination
         {
@@ -41,9 +47,9 @@ namespace CompilerTests
             }
         }
 
-        public InWorldz.Phlox.Glue.CompilerFrontend Compile(ICharStream input)
+        public Halcyon.Phlox.Glue.CompilerFrontend Compile(ICharStream input)
         {
-            InWorldz.Phlox.Glue.CompilerFrontend frontEnd = new InWorldz.Phlox.Glue.CompilerFrontend(_listener, "../../../../grammar", true);
+            Halcyon.Phlox.Glue.CompilerFrontend frontEnd = new Halcyon.Phlox.Glue.CompilerFrontend(_listener, _grammarFolder, true);
             frontEnd.OutputASTGraph = true;
 
             frontEnd.Compile(input);
