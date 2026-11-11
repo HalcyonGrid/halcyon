@@ -199,7 +199,7 @@ namespace OpenSim.Framework
     public delegate void ParcelAccessListRequest(uint flags, int landLocalID, IClientAPI remote_client);
 
     public delegate void ParcelAccessListUpdateRequest(
-        uint flags, List<ParcelManager.ParcelAccessEntry> entries, int landLocalID, IClientAPI remote_client);
+        uint flags, List<ParcelAccessEntry> entries, int landLocalID, IClientAPI remote_client);
 
     public delegate void ParcelPropertiesRequest(
         int start_x, int start_y, int end_x, int end_y, int sequence_id, bool snap_selection, IClientAPI remote_client);

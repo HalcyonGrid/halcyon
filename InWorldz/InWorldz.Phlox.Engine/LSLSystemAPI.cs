@@ -8724,7 +8724,7 @@ namespace InWorldz.Phlox.Engine
             ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
             if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
             {
-                ParcelManager.ParcelAccessEntry entry = new ParcelManager.ParcelAccessEntry();
+                ParcelAccessEntry entry = new ParcelAccessEntry();
                 if (UUID.TryParse(avatar, out key))
                 {
                     entry.AgentID = key;
@@ -11973,7 +11973,7 @@ namespace InWorldz.Phlox.Engine
                 switch (code)
                 {
                     case ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE:
-                        me.EnableAlterntiveImage = (rules.GetLSLIntegerItem(i++) != 0 ? true : false);
+                        me.EnableAlternativeImage = (rules.GetLSLIntegerItem(i++) != 0 ? true : false);
                         break;
 
                     case ScriptBaseClass.PRIM_MEDIA_CONTROLS:
@@ -13518,7 +13518,7 @@ namespace InWorldz.Phlox.Engine
             ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
             if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
             {
-                ParcelManager.ParcelAccessEntry entry = new ParcelManager.ParcelAccessEntry();
+                ParcelAccessEntry entry = new ParcelAccessEntry();
                 if (UUID.TryParse(avatar, out key))
                 {
                     entry.AgentID = key;
@@ -13541,7 +13541,7 @@ namespace InWorldz.Phlox.Engine
             {
                 if (UUID.TryParse(avatar, out key))
                 {
-                    foreach (ParcelManager.ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
+                    foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
                     {
                         if (entry.AgentID == key && entry.Flags == AccessList.Access)
                         {
@@ -13565,7 +13565,7 @@ namespace InWorldz.Phlox.Engine
             {
                 if (UUID.TryParse(avatar, out key))
                 {
-                    foreach (ParcelManager.ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
+                    foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
                     {
                         if (entry.AgentID == key && entry.Flags == AccessList.Ban)
                         {
@@ -13930,7 +13930,7 @@ namespace InWorldz.Phlox.Engine
             ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
             if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
             {
-                foreach (ParcelManager.ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
+                foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
                 {
                     if (entry.Flags == AccessList.Ban)
                     {
@@ -13948,7 +13948,7 @@ namespace InWorldz.Phlox.Engine
             ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
             if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
             {
-                foreach (ParcelManager.ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
+                foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
                 {
                     if (entry.Flags == AccessList.Access)
                     {

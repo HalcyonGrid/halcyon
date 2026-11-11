@@ -36,7 +36,7 @@ namespace OpenSim.Data.SimpleDB
 {
     class MySQLTransaction : ITransaction
     {
-        private MySql.Data.MySqlClient.MySqlTransaction _transaction;
+        private MySqlConnector.MySqlTransaction _transaction;
         private bool _committed = false;
 
         public MySQLTransaction(MySQLSimpleDB conn)

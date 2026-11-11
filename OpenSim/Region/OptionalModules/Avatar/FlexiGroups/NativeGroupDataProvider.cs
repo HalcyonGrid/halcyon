@@ -54,7 +54,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 return _connectionFactory.GetConnection();
             }
-            catch (MySql.Data.MySqlClient.MySqlException e)
+            catch (MySqlConnector.MySqlException e)
             {
                 m_log.Info("[GROUPS]: MySQL connection exception: " + e.ToString());
             }

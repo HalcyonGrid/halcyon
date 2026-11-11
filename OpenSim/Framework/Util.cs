@@ -37,7 +37,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -46,18 +45,12 @@ using System.Threading;
 using log4net;
 using Nini.Config;
 using Nwc.XmlRpc;
-using BclExtras;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using Amib.Threading;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-
-#if !_MONO_CLI_FLAG_
-using System.DirectoryServices.AccountManagement;
-#endif
-
 
 namespace OpenSim.Framework
 {
@@ -177,28 +170,19 @@ namespace OpenSim.Framework
         }
 
 
-        /// <summary
-        /// Authenticate a username/password pair against the user we are running under.
+        /// <summary>
+        /// Authenticate a username/password pair against the operating system account we are running under.
         /// </summary>
-        /// <remarks>checks that the username is the same as the current System.Environment.UserName,
-        /// And Validates the password against the password for that account</remarks>
-        /// <returns>true if the authentication succeeded, false otherwise.</returns>
-        /// <param name='username'>string</param>
-        /// <param name='password'>string</param>
+        /// <remarks>
+        /// Always refuses. The Windows-only implementation (System.DirectoryServices) went away with
+        /// .NET Framework, and the Mono build had always refused. Remote admin and the remote console
+        /// authenticate with JWT tokens instead; this stays so the legacy username/password entry
+        /// points fail closed rather than disappear.
+        /// </remarks>
+        /// <returns>false</returns>
         public static bool AuthenticateAsSystemUser(string username, string password)
         {
-            #if _MONO_CLI_FLAG_
-                // TODO: find a way to check the user info cross platform.  In the mean time better security by NOT allowing remote admin.
-                return false;
-            #else
-                // Is the username the same as the logged in user and do they have the password correct?
-                var pc = new PrincipalContext(ContextType.Machine);
-                var isValid =
-                    (username.Equals(Environment.UserName) &&
-                    pc.ValidateCredentials(username, password));
-
-                return (isValid);
-            #endif
+            return false;
         }
 
 
@@ -1049,61 +1033,6 @@ namespace OpenSim.Framework
             }
         }
 
-        public static void SerializeToFile(string filename, Object obj)
-        {
-            IFormatter formatter = new BinaryFormatter();
-            Stream stream = null;
-
-            try
-            {
-                stream = new FileStream(
-                    filename, FileMode.Create,
-                    FileAccess.Write, FileShare.None);
-
-                formatter.Serialize(stream, obj);
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
-            finally
-            {
-                if (stream != null)
-                {
-                    stream.Close();
-                }
-            }
-        }
-
-        public static Object DeserializeFromFile(string filename)
-        {
-            IFormatter formatter = new BinaryFormatter();
-            Stream stream = null;
-            Object ret = null;
-
-            try
-            {
-                stream = new FileStream(
-                    filename, FileMode.Open,
-                    FileAccess.Read, FileShare.None);
-
-                ret = formatter.Deserialize(stream);
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
-            finally
-            {
-                if (stream != null)
-                {
-                    stream.Close();
-                }
-            }
-
-            return ret;
-        }
-
         /// <summary>
         /// Copy data from one stream to another, leaving the read position of both streams at the beginning.
         /// </summary>
@@ -1701,32 +1630,6 @@ namespace OpenSim.Framework
             }
         }
 
-        /// <summary>
-        /// Created to work around a limitation in Mono with nested delegates
-        /// </summary>
-        private class FireAndForgetWrapper
-        {
-            public void FireAndForget(System.Threading.WaitCallback callback)
-            {
-                callback.BeginInvoke(null, EndFireAndForget, callback);
-            }
-
-            public void FireAndForget(System.Threading.WaitCallback callback, object obj)
-            {
-                callback.BeginInvoke(obj, EndFireAndForget, callback);
-            }
-
-            private static void EndFireAndForget(IAsyncResult ar)
-            {
-                System.Threading.WaitCallback callback = (System.Threading.WaitCallback)ar.AsyncState;
-
-                try { callback.EndInvoke(ar); }
-                catch (Exception ex) { m_log.Error("[UTIL]: Asynchronous method threw an exception: " + ex.Message, ex); }
-
-                ar.AsyncWaitHandle.Close();
-            }
-        }
-
         public static void FireAndForget(System.Threading.WaitCallback callback)
         {
             FireAndForget(callback, null);
@@ -1785,8 +1688,8 @@ namespace OpenSim.Framework
                     ThreadPool.QueueUserWorkItem(callback, obj);
                     break;
                 case FireAndForgetMethod.BeginInvoke:
-                    FireAndForgetWrapper wrapper = Singleton.GetInstance<FireAndForgetWrapper>();
-                    wrapper.FireAndForget(callback, obj);
+                    // Delegate.BeginInvoke is not supported on modern .NET; the thread pool is its equivalent.
+                    ThreadPool.QueueUserWorkItem(callback, obj);
                     break;
                 case FireAndForgetMethod.SmartThreadPool:
                     FireAndForget(PoolSelection.Default, callback, obj);
@@ -2145,7 +2048,9 @@ namespace OpenSim.Framework
         }
         public static void ForceValidRegionXYZ(ref Vector3 pos)
         {
-            ForceValidRegionXYZ(ref pos.X, ref pos.Y, ref pos.Z);
+            float x = pos.X, y = pos.Y, z = pos.Z;
+            ForceValidRegionXYZ(ref x, ref y, ref z);
+            pos = new Vector3(x, y, z);
         }
         public static void ForceValidRegionXY(ref float X, ref float Y)
         {
@@ -2154,8 +2059,9 @@ namespace OpenSim.Framework
         }
         public static void ForceValidRegionXY(ref Vector3 pos)
         {
-            float Z = 0.0f;
-            ForceValidRegionXYZ(ref pos.X, ref pos.Y, ref Z);
+            float x = pos.X, y = pos.Y, Z = 0.0f;
+            ForceValidRegionXYZ(ref x, ref y, ref Z);
+            pos = new Vector3(x, y, pos.Z);
         }
 
         public static Vector3 GetValidRegionXYZ(Vector3 pos)

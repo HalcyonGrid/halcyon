@@ -34,7 +34,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using log4net;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
@@ -1165,7 +1165,7 @@ namespace OpenSim.Data.MySQL
                             "AccessUUID, Flags) values (?LandUUID, ?AccessUUID, " +
                             "?Flags)";
 
-                    foreach (ParcelManager.ParcelAccessEntry entry in
+                    foreach (ParcelAccessEntry entry in
                             parcel.landData.ParcelAccessList)
                     {
                         FillLandAccessCommand(cmd, entry, parcel.landData.GlobalID);
@@ -2052,7 +2052,7 @@ namespace OpenSim.Data.MySQL
                 m_log.ErrorFormat("[PARCEL]: unable to get parcel telehub settings for {1}", newData.Name);
             }
 
-            newData.ParcelAccessList = new List<ParcelManager.ParcelAccessEntry>();
+            newData.ParcelAccessList = new List<ParcelAccessEntry>();
 
             return newData;
         }
@@ -2062,9 +2062,9 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static ParcelManager.ParcelAccessEntry BuildLandAccessData(IDataReader row)
+        private static ParcelAccessEntry BuildLandAccessData(IDataReader row)
         {
-            ParcelManager.ParcelAccessEntry entry = new ParcelManager.ParcelAccessEntry();
+            ParcelAccessEntry entry = new ParcelAccessEntry();
             entry.AgentID = new UUID(Convert.ToString(row["AccessUUID"]));
             entry.Flags = (AccessList) Convert.ToInt32(row["Flags"]);
             entry.Time = new DateTime();
@@ -2231,7 +2231,7 @@ namespace OpenSim.Data.MySQL
         /// <param name="row"></param>
         /// <param name="entry"></param>
         /// <param name="parcelID"></param>
-        private static void FillLandAccessCommand(MySqlCommand cmd, ParcelManager.ParcelAccessEntry entry, UUID parcelID)
+        private static void FillLandAccessCommand(MySqlCommand cmd, ParcelAccessEntry entry, UUID parcelID)
         {
             cmd.Parameters.AddWithValue("LandUUID", parcelID.ToString());
             cmd.Parameters.AddWithValue("AccessUUID", entry.AgentID.ToString());

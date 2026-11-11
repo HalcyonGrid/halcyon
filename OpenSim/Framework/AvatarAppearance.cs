@@ -980,7 +980,7 @@ namespace OpenSim.Framework
                         UUID textureID = AppearanceManager.DEFAULT_AVATAR_TEXTURE;
                         if (textures[i] != null)
                             textureID = textures[i].AsUUID();
-                        m_texture.CreateFace((uint)i).TextureID = new UUID(textureID);
+                        m_texture.CreateFace((uint)i).TextureID = textureID;
                     }
                 }
                 else

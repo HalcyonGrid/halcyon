@@ -308,7 +308,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             set
             {
                 _size = value;
-                _size.Z = _size.Z / 2.0f;
+                _size = _size.WithZ(_size.Z / 2.0f);
             }
         }
 
@@ -467,7 +467,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             DecayForces(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces.Z = 0;
+            cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 vCombined = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, vTarget {2}", _vGravity, _vForces, this.VTargetWithRun);
@@ -496,7 +496,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
             //negative z in vcoll while colliding down is due to gravity/ground collision, dont report it
             float gravityPushback = Math.Abs(_vGravity.Z) * secondsSinceLastSync;
-            if (collidingDown && vColl.Z > 0 && Math.Abs(vColl.Z - gravityPushback) < GRAVITY_PUSHBACK_DIFF_TOLERANCE) vColl.Z = 0;
+            if (collidingDown && vColl.Z > 0 && Math.Abs(vColl.Z - gravityPushback) < GRAVITY_PUSHBACK_DIFF_TOLERANCE) vColl = vColl.WithZ(0);
             //m_log.DebugFormat("[CHAR]: vColl: {0} gravityPushback {1} collidingDown:{2}", vColl, gravityPushback, collidingDown);
 
             if (/*flags != 0*/ collidingDown)
@@ -508,8 +508,8 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                     _flying = false;
 
                     _vGravity = LibreMetaverse.Vector3.Zero;
-                    _vForces.Z = 0.0f;
-                    _vTarget.Z = 0.0f;
+                    _vForces = _vForces.WithZ(0.0f);
+                    _vTarget = _vTarget.WithZ(0.0f);
                 }
                 else
                 {
@@ -721,7 +721,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 vColl)
         {
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces.Z = 0;
+            cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
             _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp + vColl);
@@ -758,8 +758,8 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                         //user movement instantly cancels any x or y axis movement, but
                         //it does not cancel z axis movement while jumping. This allows the user to have
                         //a nice jump while walking
-                        _vForces.X = 0f;
-                        _vForces.Y = 0f;
+                        _vForces = _vForces.WithX(0f);
+                        _vForces = _vForces.WithY(0f);
                     }
                     else
                     {
@@ -793,7 +793,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         {
             if (_flying)
             {
-                _vGravity.Z = 0.0f;
+                _vGravity = _vGravity.WithZ(0.0f);
             }
             else
             {
@@ -803,12 +803,12 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                 //adding negative force to vGravity
                 if (_vForces.Z > 0.0f)
                 {
-                    _vForces.Z += (BasicScene.GRAVITY + cforces.Z) * secondsSinceLastSync;
-                    if (_vForces.Z < 0.0f) _vForces.Z = 0.0f;
+                    _vForces = _vForces.WithZ(_vForces.Z + ((BasicScene.GRAVITY + cforces.Z) * secondsSinceLastSync));
+                    if (_vForces.Z < 0.0f) _vForces = _vForces.WithZ(0.0f);
                 }
                 else if (Math.Abs(_vGravity.Z) < TERMINAL_VELOCITY_GRAVITY)
                 {
-                    _vGravity.Z += (BasicScene.GRAVITY + cforces.Z) * secondsSinceLastSync;
+                    _vGravity = _vGravity.WithZ(_vGravity.Z + ((BasicScene.GRAVITY + cforces.Z) * secondsSinceLastSync));
                 }
             }
         }
@@ -823,7 +823,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                 _vTarget = LibreMetaverse.Vector3.Zero;
 
                 //place the avatar above the ground
-                _position.Z = groundHeightAdjustedForAgent;
+                _position = _position.WithZ(groundHeightAdjustedForAgent);
                 //_controller.Position = PhysUtil.OmvVectorToPhysx(_position);
             }
         }
@@ -857,15 +857,15 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             bool groundCollision = false;
 
             Vector3 newPos = _position + displacement;
-            newPos.X = Util.Clip(newPos.X, 0.1f, Constants.RegionSize - 0.1f);
-            newPos.Y = Util.Clip(newPos.Y, 0.1f, Constants.RegionSize - 0.1f);
+            newPos = newPos.WithX(Util.Clip(newPos.X, 0.1f, Constants.RegionSize - 0.1f));
+            newPos = newPos.WithY(Util.Clip(newPos.Y, 0.1f, Constants.RegionSize - 0.1f));
 
             float groundHeightAdjustedForAgent = _scene.TerrainChannel.CalculateHeightAt(newPos.X, newPos.Y) + _height * 0.5f + _radius;
             if (newPos.Z < groundHeightAdjustedForAgent)
             {
                 groundCollision = true;
 
-                newPos.Z = groundHeightAdjustedForAgent;
+                newPos = newPos.WithZ(groundHeightAdjustedForAgent);
             }
             _position = newPos;
 

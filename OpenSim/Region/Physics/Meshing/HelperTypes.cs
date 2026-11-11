@@ -40,19 +40,19 @@ public class Vertex : IComparable<Vertex>, IEquatable<Vertex>
     public float X
     {
         get { return _impl.X; }
-        set { _impl.X = value; }
+        set { _impl = _impl.WithX(value); }
     }
 
     public float Y
     {
         get { return _impl.Y; }
-        set { _impl.Y = value; }
+        set { _impl = _impl.WithY(value); }
     }
 
     public float Z
     {
         get { return _impl.Z; }
-        set { _impl.Z = value; }
+        set { _impl = _impl.WithZ(value); }
     }
 
 

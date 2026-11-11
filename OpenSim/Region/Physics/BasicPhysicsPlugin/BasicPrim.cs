@@ -141,27 +141,27 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             //place this object back into the region
             if (_position.X > Constants.RegionSize - 1)
             {
-                newPos.X = Constants.RegionSize - 1/* - _actor.WorldBounds.Extents.X*/;
+                newPos = newPos.WithX(Constants.RegionSize - 1/* - _actor.WorldBounds.Extents.X*/);
             }
             else if (_position.X <= 0f)
             {
-                newPos.X = 0.0f/*_actor.WorldBounds.Extents.X*/;
+                newPos = newPos.WithX(0.0f/*_actor.WorldBounds.Extents.X*/);
             }
 
             if (_position.Y > Constants.RegionSize - 1)
             {
-                newPos.Y = Constants.RegionSize - 1/* - _actor.WorldBounds.Extents.Y*/;
+                newPos = newPos.WithY(Constants.RegionSize - 1/* - _actor.WorldBounds.Extents.Y*/);
             }
             else if (_position.Y <= 0f)
             {
-                newPos.Y = 0.0f/*_actor.WorldBounds.Extents.Y*/;
+                newPos = newPos.WithY(0.0f/*_actor.WorldBounds.Extents.Y*/);
             }
 
             //also make sure Z is above ground
             float groundHeight = _scene.TerrainChannel.CalculateHeightAt(newPos.X, newPos.Y);
             if (newPos.Z/* - _actor.WorldBounds.Extents.Z*/ < groundHeight)
             {
-                newPos.Z = groundHeight/* + _actor.WorldBounds.Extents.Z*/ + 0.1f;
+                newPos = newPos.WithZ(groundHeight/* + _actor.WorldBounds.Extents.Z*/ + 0.1f);
             }
             /*
             if (_dynActor != null)
@@ -195,7 +195,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         {
             LibreMetaverse.Vector3 newPos = _position;
             //place this object back above the parcel
-            _position.Z = height;
+            _position = _position.WithZ(height);
 
             _position = newPos;
         }

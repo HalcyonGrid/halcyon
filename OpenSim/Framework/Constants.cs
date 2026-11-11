@@ -31,6 +31,13 @@ namespace OpenSim.Framework
 {
     public class Constants
     {
+        /// <summary>
+        /// The estate "tax free" region flag. Second Life later reused this bit (0x20) as
+        /// AllowAccessOverride and LibreMetaverse 3 follows that naming; Halcyon grids still
+        /// store and send it with the original meaning.
+        /// </summary>
+        public const LibreMetaverse.RegionFlags RegionFlagsTaxFree = (LibreMetaverse.RegionFlags)0x20;
+
         public const uint RegionSize = 256;
         public const byte TerrainPatchSize = 16;
         public const float OUTSIDE_REGION = (float)RegionSize;  // first invalid location (use < OUTSIDE_REGION)

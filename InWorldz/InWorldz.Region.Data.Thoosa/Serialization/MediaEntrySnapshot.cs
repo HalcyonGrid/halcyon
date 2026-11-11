@@ -64,7 +64,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public string CurrentURL;
 
         [ProtoMember(8)]
-        public bool EnableAlterntiveImage;
+        public bool EnableAlternativeImage;
 
         [ProtoMember(9)]
         public bool EnableWhiteList;
@@ -100,7 +100,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 ControlPermissions = ent.ControlPermissions,
                 Controls = ent.Controls,
                 CurrentURL = ent.CurrentURL,
-                EnableAlterntiveImage = ent.EnableAlterntiveImage,
+                EnableAlternativeImage = ent.EnableAlternativeImage,
                 EnableWhiteList = ent.EnableWhiteList,
                 Height = ent.Height,
                 HomeURL  = ent.HomeURL,
@@ -124,7 +124,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 ControlPermissions = this.ControlPermissions,
                 Controls  = this.Controls,
                 CurrentURL = this.CurrentURL,
-                EnableAlterntiveImage = this.EnableAlterntiveImage,
+                EnableAlternativeImage = this.EnableAlternativeImage,
                 EnableWhiteList = this.EnableWhiteList,
                 Height = this.Height,
                 HomeURL = this.HomeURL,

@@ -260,19 +260,19 @@ namespace OpenSim.Framework
         public float HomeLocationX
         {
             get { return m_homeLocation.X; }
-            set { m_homeLocation.X = value; }
+            set { m_homeLocation = m_homeLocation.WithX(value); }
         }
 
         public float HomeLocationY
         {
             get { return m_homeLocation.Y; }
-            set { m_homeLocation.Y = value; }
+            set { m_homeLocation = m_homeLocation.WithY(value); }
         }
 
         public float HomeLocationZ
         {
             get { return m_homeLocation.Z; }
-            set { m_homeLocation.Z = value; }
+            set { m_homeLocation = m_homeLocation.WithZ(value); }
         }
 
 
@@ -286,19 +286,19 @@ namespace OpenSim.Framework
         public float HomeLookAtX
         {
             get { return m_homeLookAt.X; }
-            set { m_homeLookAt.X = value; }
+            set { m_homeLookAt = m_homeLookAt.WithX(value); }
         }
 
         public float HomeLookAtY
         {
             get { return m_homeLookAt.Y; }
-            set { m_homeLookAt.Y = value; }
+            set { m_homeLookAt = m_homeLookAt.WithY(value); }
         }
 
         public float HomeLookAtZ
         {
             get { return m_homeLookAt.Z; }
-            set { m_homeLookAt.Z = value; }
+            set { m_homeLookAt = m_homeLookAt.WithZ(value); }
         }
 
         public int Created

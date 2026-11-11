@@ -486,7 +486,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             if (landData.OwnerID == avatar)
                 return false;
 
-            ParcelManager.ParcelAccessEntry entry = new ParcelManager.ParcelAccessEntry();
+            ParcelAccessEntry entry = new ParcelAccessEntry();
             entry.AgentID = avatar;
             entry.Flags = AccessList.Ban;
             entry.Time = new DateTime();
@@ -519,7 +519,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             // Check if this user is listed with access.
             if (landData.ParcelAccessList.Count != 0)
             {
-                ParcelManager.ParcelAccessEntry entry = new ParcelManager.ParcelAccessEntry();
+                ParcelAccessEntry entry = new ParcelAccessEntry();
                 entry.AgentID = avatar;
                 entry.Flags = AccessList.Access;
                 entry.Time = new DateTime();
@@ -676,7 +676,7 @@ namespace OpenSim.Region.CoreModules.World.Land
         public List<UUID>  createAccessListArrayByFlag(AccessList flag)
         {
             List<UUID> list = new List<UUID>();
-            foreach (ParcelManager.ParcelAccessEntry entry in landData.ParcelAccessList)
+            foreach (ParcelAccessEntry entry in landData.ParcelAccessList)
             {
                 if (entry.Flags == flag)
                 {
@@ -707,7 +707,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             }
         }
 
-        public void updateAccessList(uint flags, List<ParcelManager.ParcelAccessEntry> entries, IClientAPI remote_client)
+        public void updateAccessList(uint flags, List<ParcelAccessEntry> entries, IClientAPI remote_client)
         {
             LandData newData = landData.Copy();
 
@@ -716,8 +716,8 @@ namespace OpenSim.Region.CoreModules.World.Land
                 entries.Clear();
             }
 
-            List<ParcelManager.ParcelAccessEntry> toRemove = new List<ParcelManager.ParcelAccessEntry>();
-            foreach (ParcelManager.ParcelAccessEntry entry in newData.ParcelAccessList)
+            List<ParcelAccessEntry> toRemove = new List<ParcelAccessEntry>();
+            foreach (ParcelAccessEntry entry in newData.ParcelAccessList)
             {
                 if (entry.Flags == (AccessList)flags)
                 {
@@ -725,13 +725,13 @@ namespace OpenSim.Region.CoreModules.World.Land
                 }
             }
 
-            foreach (ParcelManager.ParcelAccessEntry entry in toRemove)
+            foreach (ParcelAccessEntry entry in toRemove)
             {
                 newData.ParcelAccessList.Remove(entry);
             }
-            foreach (ParcelManager.ParcelAccessEntry entry in entries)
+            foreach (ParcelAccessEntry entry in entries)
             {
-                ParcelManager.ParcelAccessEntry temp = new ParcelManager.ParcelAccessEntry();
+                ParcelAccessEntry temp = new ParcelAccessEntry();
                 temp.AgentID = entry.AgentID;
                 temp.Time = new DateTime(); //Pointless? Yes.
                 temp.Flags = (AccessList)flags;

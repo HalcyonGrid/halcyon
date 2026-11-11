@@ -83,7 +83,7 @@ namespace OpenSim.Framework
         private int _otherPrims = 0;
         private UUID _ownerID = UUID.Zero;
         private int _ownerPrims = 0;
-        private List<ParcelManager.ParcelAccessEntry> _parcelAccessList = new List<ParcelManager.ParcelAccessEntry>();
+        private List<ParcelAccessEntry> _parcelAccessList = new List<ParcelAccessEntry>();
         private float _passHours = 0;
         private int _passPrice = 0;
         private int _salePrice = 0; //Unemeplemented. Parcels price.
@@ -589,7 +589,7 @@ namespace OpenSim.Framework
         /// <summary>
         /// List of access data for the parcel.  User data, some bitflags, and a time
         /// </summary>
-        public List<ParcelManager.ParcelAccessEntry> ParcelAccessList
+        public List<ParcelAccessEntry> ParcelAccessList
         {
             get
             {
@@ -831,9 +831,9 @@ namespace OpenSim.Framework
             landData._dwell = _dwell;
 
             landData._parcelAccessList.Clear();
-            foreach (ParcelManager.ParcelAccessEntry entry in _parcelAccessList)
+            foreach (ParcelAccessEntry entry in _parcelAccessList)
             {
-                ParcelManager.ParcelAccessEntry newEntry = new ParcelManager.ParcelAccessEntry();
+                ParcelAccessEntry newEntry = new ParcelAccessEntry();
                 newEntry.AgentID = entry.AgentID;
                 newEntry.Flags = entry.Flags;
                 newEntry.Time = entry.Time;

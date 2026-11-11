@@ -175,7 +175,7 @@ namespace OpenSim.Framework
             AgentID = new UUID(cAgent.AgentID);
 
             Size = new Vector3();
-            Size.Z = cAgent.AVHeight;
+            Size = Size.WithZ(cAgent.AVHeight);
 
             Center = new Vector3(cAgent.cameraPosition.x, cAgent.cameraPosition.y, cAgent.cameraPosition.z);
             Far = cAgent.drawdistance;

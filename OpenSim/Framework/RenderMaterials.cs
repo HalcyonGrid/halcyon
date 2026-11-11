@@ -284,8 +284,8 @@ namespace OpenSim.Framework
         public object Clone ()
         {
             RenderMaterial ret = (RenderMaterial)this.MemberwiseClone ();
-            ret.NormalID = new UUID (this.NormalID);
-            ret.SpecularID = new UUID (this.SpecularID);
+            ret.NormalID = this.NormalID;
+            ret.SpecularID = this.SpecularID;
             return ret;
         }
 

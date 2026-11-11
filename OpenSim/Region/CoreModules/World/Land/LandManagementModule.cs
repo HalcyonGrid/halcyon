@@ -586,7 +586,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             }
         }
 
-        public void handleParcelAccessUpdateRequest(uint flags, List<ParcelManager.ParcelAccessEntry> entries,
+        public void handleParcelAccessUpdateRequest(uint flags, List<ParcelAccessEntry> entries,
                                                     int landLocalID, IClientAPI remote_client)
         {
             ILandObject land;
@@ -1990,7 +1990,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             if (!m_scene.Permissions.CanEditParcel(client.AgentId, land, GroupPowers.LandManageBanned))
                 return false;
 
-            ParcelManager.ParcelAccessEntry entry = new ParcelManager.ParcelAccessEntry();
+            ParcelAccessEntry entry = new ParcelAccessEntry();
             entry.AgentID = target_presence.UUID;
             entry.Flags = AccessList.Ban;
             entry.Time = new DateTime();

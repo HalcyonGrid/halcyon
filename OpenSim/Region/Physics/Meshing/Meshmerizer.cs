@@ -809,9 +809,9 @@ namespace OpenSim.Region.Physics.Meshing
             }
             else
             {
-                if (size.X < 0.01f) size.X = 0.01f;
-                if (size.Y < 0.01f) size.Y = 0.01f;
-                if (size.Z < 0.01f) size.Z = 0.01f;
+                if (size.X < 0.01f) size = size.WithX(0.01f);
+                if (size.Y < 0.01f) size = size.WithY(0.01f);
+                if (size.Z < 0.01f) size = size.WithZ(0.01f);
             }
 
             TotalProcessedPrims++;

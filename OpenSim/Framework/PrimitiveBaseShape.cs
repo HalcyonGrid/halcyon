@@ -1350,7 +1350,7 @@ namespace OpenSim.Framework
                 newEntry.ControlPermissions = entry.ControlPermissions;
                 newEntry.Controls = entry.Controls;
                 newEntry.CurrentURL = entry.CurrentURL;
-                newEntry.EnableAlterntiveImage = entry.EnableAlterntiveImage;
+                newEntry.EnableAlternativeImage = entry.EnableAlternativeImage;
                 newEntry.EnableWhiteList = entry.EnableWhiteList;
                 newEntry.Height = entry.Height;
                 newEntry.HomeURL = entry.HomeURL;

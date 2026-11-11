@@ -61,7 +61,7 @@ namespace OpenSim.Region.Framework.Interfaces
         void SendSelectedLandUpdate(IClientAPI client);
         List<UUID> createAccessListArrayByFlag(AccessList flag);
         void sendAccessList(uint flags, IClientAPI remote_client);
-        void updateAccessList(uint flags, List<ParcelManager.ParcelAccessEntry> entries, IClientAPI remote_client);
+        void updateAccessList(uint flags, List<ParcelAccessEntry> entries, IClientAPI remote_client);
         void setLandBitmapFromByteArray();
         bool[,] getLandBitmap();
         void forceUpdateLandInfo();

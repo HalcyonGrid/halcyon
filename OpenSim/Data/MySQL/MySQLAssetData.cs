@@ -30,7 +30,7 @@ using System.Data;
 using System.Reflection;
 using System.Collections.Generic;
 using log4net;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using LibreMetaverse;
 using OpenSim.Framework;
 
