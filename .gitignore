@@ -262,7 +262,13 @@ bin/blacklist.old
 bin/blacklist.txt
 *.pid
 
-OpenSim/Framework/Servers/VersionInfo\.cs
 
 bin/pCampBotSentences\.txt
 bin/startuplogo\.txt
+
+# SDK-style build output (UseArtifactsOutput)
+/artifacts/
+
+# mise local overrides
+mise.local.toml
+.mise.local.toml
