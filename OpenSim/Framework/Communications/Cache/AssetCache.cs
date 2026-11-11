@@ -30,7 +30,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
-using GlynnTucker.Cache;
 using log4net;
 using OpenMetaverse;
 using OpenMetaverse.Packets;
