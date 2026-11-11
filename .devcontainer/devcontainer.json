@@ -1,0 +1,25 @@
+{
+    "name": "halcyon",
+    "dockerComposeFile": ["./compose.yaml"],
+    "service": "dev",
+    "workspaceFolder": "/halcyon",
+    "remoteUser": "root",
+    // The remote user is required to be root or it won't be able to write to tmpfs mounts. Docker limitation: can't set the mount's uid or gid.
+    // See the following issues:
+    // [tmpfs-mode not implemented in Compose file syntax](https://github.com/docker/cli/issues/1285)
+    // [Add tmpfs mode](https://github.com/compose-spec/compose-spec/issues/176)
+    // [Update docker engine API to support tmpfs mode](https://github.com/moby/moby/issues/43623)
+    // [Add `gid` and `uid` to tmpfs long-form mount options a la the current `mode` support](https://github.com/compose-spec/compose-spec/issues/278)
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ban.spellright",
+                "davidanson.vscode-markdownlint",
+                "editorconfig.editorconfig",
+                "Gruntfuggly.todo-tree",
+                "ms-dotnettools.csharp",
+                "VisualStudioExptTeam.vscodeintellicode"
+            ]
+        }
+    }
+}

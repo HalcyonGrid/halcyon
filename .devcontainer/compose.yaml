@@ -1,0 +1,25 @@
+version: '3.7'
+
+networks:
+  app:
+    name: halcyon
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    command: /bin/bash -l
+    image: dev
+    environment:
+      - HISTFILE=/root/.bashcfg/.bash_history
+    networks:
+      - app
+    tty: true
+    volumes:
+      - type: bind
+        source: ..
+        target: /halcyon
+      - bashcfg:/root/.bashcfg
+volumes:
+  bashcfg:

@@ -22,6 +22,6 @@ At this time, only the following 64 bit operating systems are being tested again
 - Microsoft Windows 10
 - Microsoft Windows Server 2008 R2
 - Microsoft Windows Server 2012 / 2012 R2
-- Ubuntu 20.04
+- Ubuntu 22.04
 
 Open source contributions are very welcome - especially in regard to testing on other operating systems. We are actively working to get the code to run with physics enabled on Linux, and are seeking to assist in the development of a PhysX wrapper that works well with 64 bit Linux distros.
