@@ -208,6 +208,11 @@ namespace OpenSim.Region.CoreModules.World.Terrain
                                         " parser does not support file loading. (May be save only)");
                             throw new TerrainException(String.Format("unable to load heightmap: parser {0} does not support loading", loader.Value));
                         }
+                        catch (NotSupportedException e)
+                        {
+                            m_log.ErrorFormat("[TERRAIN]: Unable to load heightmap: {0}", e.Message);
+                            throw new TerrainException(String.Format("unable to load heightmap: {0}", e.Message));
+                        }
                         catch (FileNotFoundException)
                         {
                             m_log.Error(
@@ -254,6 +259,11 @@ namespace OpenSim.Region.CoreModules.World.Terrain
                 m_log.Error("Unable to save to " + filename + ", saving of this file format has not been implemented.");
                 throw new TerrainException(String.Format("Unable to save heightmap: saving of this file format not implemented"));
             }
+            catch (NotSupportedException e)
+            {
+                m_log.ErrorFormat("[TERRAIN]: Unable to save to {0}: {1}", filename, e.Message);
+                throw new TerrainException(String.Format("Unable to save heightmap: {0}", e.Message));
+            }
             catch (IOException ioe)
             {
                 m_log.Error(String.Format("[TERRAIN]: Unable to save to {0}, {1}", filename, ioe.Message));
@@ -286,6 +296,11 @@ namespace OpenSim.Region.CoreModules.World.Terrain
                             m_log.Error("[TERRAIN]: Unable to load heightmap, the " + loader.Value +
                                         " parser does not support file loading. (May be save only)");
                             throw new TerrainException(String.Format("unable to load heightmap: parser {0} does not support loading", loader.Value));
+                        }
+                        catch (NotSupportedException e)
+                        {
+                            m_log.ErrorFormat("[TERRAIN]: Unable to load heightmap: {0}", e.Message);
+                            throw new TerrainException(String.Format("unable to load heightmap: {0}", e.Message));
                         }
                     }
 
@@ -335,6 +350,11 @@ namespace OpenSim.Region.CoreModules.World.Terrain
             {
                 m_log.Error("Unable to save to " + filename + ", saving of this file format has not been implemented.");
                 throw new TerrainException(String.Format("Unable to save heightmap: saving of this file format not implemented"));
+            }
+            catch (NotSupportedException e)
+            {
+                m_log.ErrorFormat("[TERRAIN]: Unable to save to {0}: {1}", filename, e.Message);
+                throw new TerrainException(String.Format("Unable to save heightmap: {0}", e.Message));
             }
         }
 

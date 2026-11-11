@@ -25,8 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System.Drawing;
-using System.Drawing.Imaging;
+using System;
 using System.IO;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Interfaces;
@@ -35,34 +34,22 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 {
     /// <summary>
     /// A generic windows bitmap loader.
-    /// Should be capable of handling 24-bit RGB images.
-    ///
-    /// Uses the System.Drawing filesystem loader.
+    /// Should be capable of reading 24-bit RGB images using the SkiaSharp decoder.
+    /// Writing BMP is not supported because SkiaSharp has no BMP encoder.
     /// </summary>
-    internal class BMP : GenericSystemDrawing
+    internal class BMP : GenericImageLoader
     {
-        /// <summary>
-        /// Exports a file to a image on the disk using a System.Drawing exporter.
-        /// </summary>
-        /// <param name="filename">The target filename</param>
-        /// <param name="map">The terrain channel being saved</param>
+        private const string SaveMessage =
+            "Saving terrain as BMP is not supported (SkiaSharp cannot encode BMP); use PNG instead.";
+
         public override void SaveFile(string filename, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(filename, ImageFormat.Bmp);
+            throw new NotSupportedException(SaveMessage);
         }
 
-        /// <summary>
-        /// Exports a stream using a System.Drawing exporter.
-        /// </summary>
-        /// <param name="stream">The target stream</param>
-        /// <param name="map">The terrain channel being saved</param>
         public override void SaveStream(Stream stream, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(stream, ImageFormat.Bmp);
+            throw new NotSupportedException(SaveMessage);
         }
 
         /// <summary>

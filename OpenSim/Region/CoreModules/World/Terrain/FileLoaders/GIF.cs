@@ -25,33 +25,30 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System.Drawing;
-using System.Drawing.Imaging;
+using System;
 using System.IO;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Interfaces;
 
 namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 {
-    internal class GIF : GenericSystemDrawing
+    /// <summary>
+    /// GIF terrain loader. Reading uses the SkiaSharp decoder; writing is not
+    /// supported because SkiaSharp has no GIF encoder.
+    /// </summary>
+    internal class GIF : GenericImageLoader
     {
+        private const string SaveMessage =
+            "Saving terrain as GIF is not supported (SkiaSharp cannot encode GIF); use PNG instead.";
+
         public override void SaveFile(string filename, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(filename, ImageFormat.Gif);
+            throw new NotSupportedException(SaveMessage);
         }
 
-        /// <summary>
-        /// Exports a stream using a System.Drawing exporter.
-        /// </summary>
-        /// <param name="stream">The target stream</param>
-        /// <param name="map">The terrain channel being saved</param>
         public override void SaveStream(Stream stream, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(stream, ImageFormat.Gif);
+            throw new NotSupportedException(SaveMessage);
         }
 
         public override string ToString()

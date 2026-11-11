@@ -25,33 +25,43 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System.Drawing;
-using System.Drawing.Imaging;
+using System;
 using System.IO;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Interfaces;
 
 namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 {
-    internal class TIFF : GenericSystemDrawing
+    /// <summary>
+    /// TIFF terrain loader. Neither reading nor writing is supported, because
+    /// SkiaSharp can neither decode nor encode TIFF.
+    /// </summary>
+    internal class TIFF : GenericImageLoader
     {
-        public override void SaveFile(string filename, ITerrainChannel map)
-        {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
+        private const string SaveMessage =
+            "Saving terrain as TIFF is not supported (SkiaSharp cannot encode TIFF); use PNG instead.";
 
-            colours.Save(filename, ImageFormat.Tiff);
+        private const string LoadMessage =
+            "Loading terrain from TIFF is not supported (SkiaSharp cannot decode TIFF); use PNG instead.";
+
+        public override ITerrainChannel LoadFile(string filename)
+        {
+            throw new NotSupportedException(LoadMessage);
         }
 
-        /// <summary>
-        /// Exports a stream using a System.Drawing exporter.
-        /// </summary>
-        /// <param name="stream">The target stream</param>
-        /// <param name="map">The terrain channel being saved</param>
+        public override ITerrainChannel LoadStream(Stream stream)
+        {
+            throw new NotSupportedException(LoadMessage);
+        }
+
+        public override void SaveFile(string filename, ITerrainChannel map)
+        {
+            throw new NotSupportedException(SaveMessage);
+        }
+
         public override void SaveStream(Stream stream, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(stream, ImageFormat.Tiff);
+            throw new NotSupportedException(SaveMessage);
         }
 
         public override string ToString()

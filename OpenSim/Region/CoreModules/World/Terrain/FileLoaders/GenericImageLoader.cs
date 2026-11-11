@@ -26,12 +26,11 @@
  */
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Interfaces;
+using SkiaSharp;
 
 namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 {
@@ -40,8 +39,10 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
     /// this class provides an interface for a generic image
     /// saving and loading mechanism, but does not specify the
     /// format. It should not be insubstantiated directly.
+    /// Images are read and written with SkiaSharp, which can decode PNG, JPEG,
+    /// BMP and GIF and can encode PNG and JPEG (and WEBP).
     /// </summary>
-    public class GenericSystemDrawing : ITerrainLoader
+    public class GenericImageLoader : ITerrainLoader
     {
         #region ITerrainLoader Members
 
@@ -52,7 +53,7 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 
         /// <summary>
         /// Loads a file from a specified filename on the disk,
-        /// parses the image using the System.Drawing parsers
+        /// parses the image using the SkiaSharp decoders
         /// then returns a terrain channel. Values are
         /// returned based on HSL brightness between 0m and 128m
         /// </summary>
@@ -60,7 +61,15 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
         /// <returns>A terrain channel generated from the image.</returns>
         public virtual ITerrainChannel LoadFile(string filename)
         {
-            return LoadBitmap(new Bitmap(filename));
+            if (!File.Exists(filename))
+                throw new FileNotFoundException("Terrain image not found", filename);
+
+            using (SKBitmap bitmap = SKBitmap.Decode(filename))
+            {
+                if (bitmap == null)
+                    throw new ArgumentException("Unable to decode image file " + filename);
+                return LoadBitmap(bitmap);
+            }
         }
 
         public ITerrainChannel LoadFile(string filename, int x, int y, int fileWidth, int fileHeight, int w, int h)
@@ -70,10 +79,15 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 
         public virtual ITerrainChannel LoadStream(Stream stream)
         {
-            return LoadBitmap(new Bitmap(stream));
+            using (SKBitmap bitmap = SKBitmap.Decode(stream))
+            {
+                if (bitmap == null)
+                    throw new ArgumentException("Unable to decode image stream");
+                return LoadBitmap(bitmap);
+            }
         }
 
-        protected virtual ITerrainChannel LoadBitmap(Bitmap bitmap)
+        protected virtual ITerrainChannel LoadBitmap(SKBitmap bitmap)
         {
             ITerrainChannel retval = new TerrainChannel(bitmap.Width, bitmap.Height);
 
@@ -83,7 +97,12 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
                 int y;
                 for (y = 0; y < bitmap.Height; y++)
                 {
-                    retval[x, y] = bitmap.GetPixel(x, bitmap.Height - y - 1).GetBrightness() * 128;
+                    SKColor c = bitmap.GetPixel(x, bitmap.Height - y - 1);
+
+                    // HSL lightness, which is what System.Drawing.Color.GetBrightness() returned
+                    float max = Math.Max(c.Red, Math.Max(c.Green, c.Blue));
+                    float min = Math.Min(c.Red, Math.Min(c.Green, c.Blue));
+                    retval[x, y] = ((max + min) / 2f / 255f) * 128;
                 }
             }
 
@@ -91,34 +110,39 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
         }
 
         /// <summary>
-        /// Exports a file to a image on the disk using a System.Drawing exporter.
+        /// Exports a file to a image on the disk using a SkiaSharp encoder.
         /// </summary>
         /// <param name="filename">The target filename</param>
         /// <param name="map">The terrain channel being saved</param>
         public virtual void SaveFile(string filename, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(filename, ImageFormat.Png);
+            using (FileStream stream = File.Create(filename))
+            {
+                SaveStream(stream, map);
+            }
         }
 
         /// <summary>
-        /// Exports a stream using a System.Drawing exporter.
+        /// Exports a stream using a SkiaSharp encoder.
         /// </summary>
         /// <param name="stream">The target stream</param>
         /// <param name="map">The terrain channel being saved</param>
         public virtual void SaveStream(Stream stream, ITerrainChannel map)
         {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(stream, ImageFormat.Png);
+            using (SKBitmap colours = CreateGrayscaleBitmapFromMap(map))
+            using (SKData data = colours.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                if (data == null)
+                    throw new IOException("Unable to encode the terrain image as PNG");
+                data.SaveTo(stream);
+            }
         }
 
         #endregion
 
         public override string ToString()
         {
-            return "SYS.DRAWING";
+            return "SKIA";
         }
 
         /// <summary>
@@ -126,19 +150,14 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
         /// image from a specified terrain channel.
         /// </summary>
         /// <param name="map">The terrain channel to export to bitmap</param>
-        /// <returns>A System.Drawing.Bitmap containing a grayscale image</returns>
-        protected static Bitmap CreateGrayscaleBitmapFromMap(ITerrainChannel map)
+        /// <returns>An SKBitmap containing a grayscale image</returns>
+        protected static SKBitmap CreateGrayscaleBitmapFromMap(ITerrainChannel map)
         {
-            Bitmap bmp = new Bitmap(map.Width, map.Height);
+            SKBitmap bmp = new SKBitmap(new SKImageInfo(map.Width, map.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
 
             const int pallete = 256;
 
-            Color[] grays = new Color[pallete];
-            for (int i = 0; i < grays.Length; i++)
-            {
-                grays[i] = Color.FromArgb(i, i, i);
-            }
-
+            SKColor[] pixels = new SKColor[map.Width * map.Height];
             for (int y = 0; y < map.Height; y++)
             {
                 for (int x = 0; x < map.Width; x++)
@@ -147,12 +166,13 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
                     int colorindex = (int) (Math.Max(Math.Min(1.0, map[x, y] / 128.0), 0.0) * (pallete - 1));
 
                     // Handle error conditions
-                    if (colorindex > pallete - 1 || colorindex < 0)
-                        bmp.SetPixel(x, map.Height - y - 1, Color.Red);
-                    else
-                        bmp.SetPixel(x, map.Height - y - 1, grays[colorindex]);
+                    SKColor colour = (colorindex > pallete - 1 || colorindex < 0)
+                        ? SKColors.Red
+                        : new SKColor((byte) colorindex, (byte) colorindex, (byte) colorindex);
+                    pixels[(map.Height - y - 1) * map.Width + x] = colour;
                 }
             }
+            bmp.Pixels = pixels;
             return bmp;
         }
 
@@ -161,36 +181,40 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
         /// image from a specified terrain channel.
         /// </summary>
         /// <param name="map">The terrain channel to export to bitmap</param>
-        /// <returns>A System.Drawing.Bitmap containing a coloured image</returns>
-        protected static Bitmap CreateBitmapFromMap(ITerrainChannel map)
+        /// <returns>An SKBitmap containing a coloured image</returns>
+        protected static SKBitmap CreateBitmapFromMap(ITerrainChannel map)
         {
-            Bitmap gradientmapLd = new Bitmap("defaultstripe.png");
-
-            int pallete = gradientmapLd.Height;
-
-            Bitmap bmp = new Bitmap(map.Width, map.Height);
-            Color[] colours = new Color[pallete];
-
-            for (int i = 0; i < pallete; i++)
+            using (SKBitmap gradientmapLd = SKBitmap.Decode("defaultstripe.png"))
             {
-                colours[i] = gradientmapLd.GetPixel(0, i);
-            }
+                if (gradientmapLd == null)
+                    throw new FileNotFoundException("Unable to load the terrain colour gradient defaultstripe.png");
 
-            for (int y = 0; y < map.Height; y++)
-            {
-                for (int x = 0; x < map.Width; x++)
+                int pallete = gradientmapLd.Height;
+
+                SKBitmap bmp = new SKBitmap(new SKImageInfo(map.Width, map.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
+                SKColor[] colours = new SKColor[pallete];
+
+                for (int i = 0; i < pallete; i++)
                 {
-                    // 512 is the largest possible height before colours clamp
-                    int colorindex = (int) (Math.Max(Math.Min(1.0, map[x, y] / 512.0), 0.0) * (pallete - 1));
-
-                    // Handle error conditions
-                    if (colorindex > pallete - 1 || colorindex < 0)
-                        bmp.SetPixel(x, map.Height - y - 1, Color.Red);
-                    else
-                        bmp.SetPixel(x, map.Height - y - 1, colours[colorindex]);
+                    colours[i] = gradientmapLd.GetPixel(0, i);
                 }
+
+                SKColor[] pixels = new SKColor[map.Width * map.Height];
+                for (int y = 0; y < map.Height; y++)
+                {
+                    for (int x = 0; x < map.Width; x++)
+                    {
+                        // 512 is the largest possible height before colours clamp
+                        int colorindex = (int) (Math.Max(Math.Min(1.0, map[x, y] / 512.0), 0.0) * (pallete - 1));
+
+                        // Handle error conditions
+                        SKColor colour = (colorindex > pallete - 1 || colorindex < 0) ? SKColors.Red : colours[colorindex];
+                        pixels[(map.Height - y - 1) * map.Width + x] = colour;
+                    }
+                }
+                bmp.Pixels = pixels;
+                return bmp;
             }
-            return bmp;
         }
     }
 }

@@ -25,35 +25,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System.Drawing;
-using System.Drawing.Imaging;
-using System.IO;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
-
 namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 {
-    internal class PNG : GenericSystemDrawing
+    internal class PNG : GenericImageLoader
     {
-        public override void SaveFile(string filename, ITerrainChannel map)
-        {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(filename, ImageFormat.Png);
-        }
-
-        /// <summary>
-        /// Exports a stream using a System.Drawing exporter.
-        /// </summary>
-        /// <param name="stream">The target stream</param>
-        /// <param name="map">The terrain channel being saved</param>
-        public override void SaveStream(Stream stream, ITerrainChannel map)
-        {
-            Bitmap colours = CreateGrayscaleBitmapFromMap(map);
-
-            colours.Save(stream, ImageFormat.Png);
-        }
-
         public override string ToString()
         {
             return "PNG";

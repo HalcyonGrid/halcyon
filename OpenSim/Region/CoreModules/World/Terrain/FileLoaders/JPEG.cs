@@ -26,11 +26,10 @@
  */
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Interfaces;
+using SkiaSharp;
 
 namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 {
@@ -60,21 +59,26 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
 
         public void SaveFile(string filename, ITerrainChannel map)
         {
-            Bitmap colours = CreateBitmapFromMap(map);
-
-            colours.Save(filename, ImageFormat.Jpeg);
+            using (FileStream stream = File.Create(filename))
+            {
+                SaveStream(stream, map);
+            }
         }
 
         /// <summary>
-        /// Exports a stream using a System.Drawing exporter.
+        /// Exports a stream using a SkiaSharp JPEG encoder.
         /// </summary>
         /// <param name="stream">The target stream</param>
         /// <param name="map">The terrain channel being saved</param>
         public void SaveStream(Stream stream, ITerrainChannel map)
         {
-            Bitmap colours = CreateBitmapFromMap(map);
-
-            colours.Save(stream, ImageFormat.Jpeg);
+            using (SKBitmap colours = CreateBitmapFromMap(map))
+            using (SKData data = colours.Encode(SKEncodedImageFormat.Jpeg, 90))
+            {
+                if (data == null)
+                    throw new IOException("Unable to encode the terrain image as JPEG");
+                data.SaveTo(stream);
+            }
         }
 
         #endregion
@@ -84,30 +88,36 @@ namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
             return "JPEG";
         }
 
-        private static Bitmap CreateBitmapFromMap(ITerrainChannel map)
+        private static SKBitmap CreateBitmapFromMap(ITerrainChannel map)
         {
-            Bitmap gradientmapLd = new Bitmap("defaultstripe.png");
-
-            int pallete = gradientmapLd.Height;
-
-            Bitmap bmp = new Bitmap(map.Width, map.Height);
-            Color[] colours = new Color[pallete];
-
-            for (int i = 0; i < pallete; i++)
+            using (SKBitmap gradientmapLd = SKBitmap.Decode("defaultstripe.png"))
             {
-                colours[i] = gradientmapLd.GetPixel(0, i);
-            }
+                if (gradientmapLd == null)
+                    throw new FileNotFoundException("Unable to load the terrain colour gradient defaultstripe.png");
 
-            for (int y = 0; y < map.Height; y++)
-            {
-                for (int x = 0; x < map.Width; x++)
+                int pallete = gradientmapLd.Height;
+
+                SKBitmap bmp = new SKBitmap(new SKImageInfo(map.Width, map.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
+                SKColor[] colours = new SKColor[pallete];
+
+                for (int i = 0; i < pallete; i++)
                 {
-                    // 512 is the largest possible height before colours clamp
-                    int colorindex = (int) (Math.Max(Math.Min(1.0, map[x, y] / 512.0), 0.0) * (pallete - 1));
-                    bmp.SetPixel(x, map.Height - y - 1, colours[colorindex]);
+                    colours[i] = gradientmapLd.GetPixel(0, i);
                 }
+
+                SKColor[] pixels = new SKColor[map.Width * map.Height];
+                for (int y = 0; y < map.Height; y++)
+                {
+                    for (int x = 0; x < map.Width; x++)
+                    {
+                        // 512 is the largest possible height before colours clamp
+                        int colorindex = (int) (Math.Max(Math.Min(1.0, map[x, y] / 512.0), 0.0) * (pallete - 1));
+                        pixels[(map.Height - y - 1) * map.Width + x] = colours[colorindex];
+                    }
+                }
+                bmp.Pixels = pixels;
+                return bmp;
             }
-            return bmp;
         }
     }
 }
