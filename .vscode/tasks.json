@@ -1,28 +1,12 @@
 {
-    // See https://go.microsoft.com/fwlink/?LinkId=733558
-    // for the documentation about the tasks.json format
+    // Thin wrappers over the mise tasks defined in mise.toml, which is the
+    // single source of truth for how to build and test.
     "version": "2.0.0",
     "tasks": [
         {
             "label": "build",
             "type": "shell",
-            "linux": {
-                "command": "./build.sh"
-            },
-            "windows": {
-                "command": "powershell",
-                "args": [
-                    "-ExecutionPolicy",
-                    "Unrestricted",
-                    "-NoProfile",
-                    "-File",
-                    "./build.ps1"
-                ], // The ps1 executes, but the system doesn't know where nuget or msbuild are located.
-            },
-            "args": [
-                "/property:GenerateFullPaths=true",
-                "/t:build"
-            ],
+            "command": "mise run build",
             "group": {
                 "kind": "build",
                 "isDefault": true
@@ -30,6 +14,23 @@
             "presentation": {
                 "reveal": "silent"
             },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test",
+            "type": "shell",
+            "command": "mise run test",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test:integration",
+            "type": "shell",
+            "command": "mise run test:integration",
+            "group": "test",
             "problemMatcher": "$msCompile"
         }
     ]

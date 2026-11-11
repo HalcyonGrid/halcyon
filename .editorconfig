@@ -1,0 +1,26 @@
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yaml,yml,toml,props,targets,csproj,slnx,xml,config}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cmd,bat,ps1}]
+end_of_line = crlf
+
+# Legacy sources carry mixed line endings and tabs. Do not let editors rewrite
+# whole files on save; normalise deliberately, one commit at a time.
+[*.cs]
+end_of_line = unset
+trim_trailing_whitespace = unset
+charset = unset

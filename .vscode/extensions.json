@@ -1,5 +1,8 @@
 {
     "recommendations": [
-        "ms-vscode-remote.remote-containers"
+        "ms-dotnettools.csdevkit",
+        "hverlin.mise-vscode",
+        "editorconfig.editorconfig",
+        "davidanson.vscode-markdownlint"
     ]
 }

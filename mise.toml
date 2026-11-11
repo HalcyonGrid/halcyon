@@ -1,0 +1,49 @@
+# Developer tooling for Halcyon, managed by mise-en-place (https://mise.jdx.dev).
+#
+#   mise install        # install the pinned toolchain
+#   mise tasks          # list available tasks
+#   mise run build      # build everything
+#
+# Docker (or a compatible container runtime) is the one prerequisite mise does
+# not manage: the integration tests start their dependencies with Testcontainers.
+
+min_version = "2025.1.0"
+
+[tools]
+dotnet = "11.0.100"
+
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+DOTNET_NOLOGO = "1"
+
+[tasks.restore]
+description = "Restore NuGet packages"
+run = "dotnet restore Halcyon.slnx"
+
+[tasks.build]
+description = "Build the whole solution (Debug)"
+run = "dotnet build Halcyon.slnx"
+
+[tasks."build:release"]
+description = "Build the whole solution (Release)"
+run = "dotnet build Halcyon.slnx -c Release"
+
+[tasks.test]
+description = "Run the fast unit tests (no containers needed)"
+run = "dotnet test Halcyon.slnx --filter 'Category!=Integration'"
+
+[tasks."test:integration"]
+description = "Run the Testcontainers-backed integration tests (needs Docker)"
+run = "dotnet test Halcyon.slnx --filter 'Category=Integration'"
+
+[tasks."test:all"]
+description = "Run every test"
+run = "dotnet test Halcyon.slnx"
+
+[tasks.format]
+description = "Apply the repo's .editorconfig formatting"
+run = "dotnet format Halcyon.slnx"
+
+[tasks.clean]
+description = "Remove build output"
+run = "dotnet clean Halcyon.slnx && rm -rf artifacts"
