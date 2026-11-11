@@ -317,14 +317,13 @@ namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
 
             private byte[] BlendTextures(byte[] frontImage, byte[] backImage, bool setNewAlpha, byte newAlpha)
             {
-                ManagedImage managedImage;
                 Image image;
 
-                if (OpenJPEG.DecodeToImage(frontImage, out managedImage, out image))
+                if (GdiJ2KBridge.DecodeToImage(frontImage, out image))
                 {
                     Bitmap image1 = new Bitmap(image);
 
-                    if (OpenJPEG.DecodeToImage(backImage, out managedImage, out image))
+                    if (GdiJ2KBridge.DecodeToImage(backImage, out image))
                     {
                         Bitmap image2 = new Bitmap(image);
 
@@ -337,7 +336,7 @@ namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
 
                         try
                         {
-                            result = OpenJPEG.EncodeFromImage(joint, true);
+                            result = GdiJ2KBridge.EncodeFromImage(joint, true);
                         }
                         catch (Exception)
                         {

@@ -144,9 +144,9 @@ namespace OpenSim.Region.CoreModules.Avatar.Lure
             Util.ParseFakeParcelID(lureID, out handle, out x, out y, out z);
 
             Vector3 position = new Vector3();
-            position.X = (float)x;
-            position.Y = (float)y;
-            position.Z = (float)z;
+            position = position.WithX((float)x);
+            position = position.WithY((float)y);
+            position = position.WithZ((float)z);
 
             TeleportFlags flags = (TeleportFlags)teleportFlags;
 

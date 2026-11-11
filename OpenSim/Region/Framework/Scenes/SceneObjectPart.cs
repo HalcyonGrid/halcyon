@@ -913,9 +913,9 @@ namespace OpenSim.Region.Framework.Scenes
                 if (PhysActor != null && _parentID == 0)
                 {
                     Vector3 physPos = PhysActor.Position;   // grab it once, for consistent members
-                    m_groupPosition.X = physPos.X;
-                    m_groupPosition.Y = physPos.Y;
-                    m_groupPosition.Z = physPos.Z;
+                    m_groupPosition = m_groupPosition.WithX(physPos.X);
+                    m_groupPosition = m_groupPosition.WithY(physPos.Y);
+                    m_groupPosition = m_groupPosition.WithZ(physPos.Z);
                 }
 
                 return m_groupPosition;
@@ -1323,11 +1323,11 @@ namespace OpenSim.Region.Framework.Scenes
                 if (m_shape != null)
                 {
                     if (value.X < MIN_PART_SCALE)
-                        value.X = MIN_PART_SCALE;
+                        value = value.WithX(MIN_PART_SCALE);
                     if (value.Y < MIN_PART_SCALE)
-                        value.Y = MIN_PART_SCALE;
+                        value = value.WithY(MIN_PART_SCALE);
                     if (value.Z < MIN_PART_SCALE)
-                        value.Z = MIN_PART_SCALE;
+                        value = value.WithZ(MIN_PART_SCALE);
 
                     if (m_shape.Scale != value)
                     {
@@ -1482,12 +1482,12 @@ namespace OpenSim.Region.Framework.Scenes
             Vector3 maxCorner = Vector3.Zero;
             foreach (Vector3 corner in corners)
             {
-                if (corner.X < minCorner.X) minCorner.X = corner.X;
-                if (corner.Y < minCorner.Y) minCorner.Y = corner.Y;
-                if (corner.Z < minCorner.Z) minCorner.Z = corner.Z;
-                if (corner.X > maxCorner.X) maxCorner.X = corner.X;
-                if (corner.Y > maxCorner.Y) maxCorner.Y = corner.Y;
-                if (corner.Z > maxCorner.Z) maxCorner.Z = corner.Z;
+                if (corner.X < minCorner.X) minCorner = minCorner.WithX(corner.X);
+                if (corner.Y < minCorner.Y) minCorner = minCorner.WithY(corner.Y);
+                if (corner.Z < minCorner.Z) minCorner = minCorner.WithZ(corner.Z);
+                if (corner.X > maxCorner.X) maxCorner = maxCorner.WithX(corner.X);
+                if (corner.Y > maxCorner.Y) maxCorner = maxCorner.WithY(corner.Y);
+                if (corner.Z > maxCorner.Z) maxCorner = maxCorner.WithZ(corner.Z);
             }
             Vector3 rscale = new Vector3(maxCorner.X - minCorner.X, maxCorner.Y - minCorner.Y, maxCorner.Z - minCorner.Z);
 
@@ -3946,7 +3946,7 @@ namespace OpenSim.Region.Framework.Scenes
             // Variables prefixed with AX are Axiom.Math copies of the LL variety.
 
             Quaternion AXrot = rot;
-            AXrot.Normalize();
+            AXrot = Quaternion.Normalize(AXrot);
 
             Vector3 AXpos = pos;
 

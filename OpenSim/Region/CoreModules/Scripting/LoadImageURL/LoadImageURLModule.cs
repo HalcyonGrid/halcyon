@@ -203,7 +203,7 @@ namespace OpenSim.Region.CoreModules.Scripting.LoadImageURL
                     
                     try
                     {
-                        imageJ2000 = OpenJPEG.EncodeFromImage(resize, true);
+                        imageJ2000 = GdiJ2KBridge.EncodeFromImage(resize, true);
                     } 
                     catch (Exception)
                     {

@@ -309,7 +309,7 @@ namespace OpenSim.Region.CoreModules.Avatar.MuteList
             MuteList = GetMuteList(AgentID);
             foreach (KeyValuePair<UUID, MuteListEntry> pair in MuteList)
             {
-                UUID MuteID = new UUID(pair.Key);
+                UUID MuteID = pair.Key;
                 MuteListEntry entry = pair.Value;
 
                 if (lines++ != 0)

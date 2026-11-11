@@ -423,7 +423,7 @@ namespace OpenSim.Region.CoreModules.World.Land
 
                 // make them bounce above the banned parcel if being removed
                 if (pos.Z < minZ)
-                    pos.Z = minZ + Constants.AVATAR_BOUNCE;
+                    pos = pos.WithZ(minZ + Constants.AVATAR_BOUNCE);
             }
 
             // Now force the non-sitting avatar to a position above the parcel
@@ -524,8 +524,8 @@ namespace OpenSim.Region.CoreModules.World.Land
 
         public ILandObject GetNearestParcel(Vector3 pos)
         {
-            pos.X = Util.Clamp<int>((int)pos.X, 0, 255);
-            pos.Y = Util.Clamp<int>((int)pos.Y, 0, 255);
+            pos = pos.WithX(Util.Clamp<int>((int)pos.X, 0, 255));
+            pos = pos.WithY(Util.Clamp<int>((int)pos.Y, 0, 255));
             return GetLandObject(pos.X, pos.Y);
         }
 

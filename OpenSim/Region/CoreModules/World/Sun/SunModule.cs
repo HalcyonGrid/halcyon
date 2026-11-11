@@ -209,16 +209,16 @@ namespace OpenSim.Region.CoreModules
             // OrbitalPosition         = (float) (TotalDistanceTravelled%SunCycle);
 
             SeasonalOffset = SeasonSpeed * PosTime; // Present season determined as total radians travelled around season cycle
-            Tilt.W = (float)(m_AverageTilt + (m_SeasonalTilt * Math.Sin(SeasonalOffset))); // Calculate seasonal orbital N/S tilt
+            Tilt = Tilt.WithW((float)(m_AverageTilt + (m_SeasonalTilt * Math.Sin(SeasonalOffset)))); // Calculate seasonal orbital N/S tilt
 
             // m_log.Debug("[SUN] Total distance travelled = "+TotalDistanceTravelled+", present position = "+OrbitalPosition+".");
             // m_log.Debug("[SUN] Total seasonal progress = "+SeasonalOffset+", present tilt = "+Tilt.W+".");
 
             // The sun rotates about the Z axis
 
-            Position.X = (float)Math.Cos(-TotalDistanceTravelled);
-            Position.Y = (float)Math.Sin(-TotalDistanceTravelled);
-            Position.Z = 0;
+            Position = Position.WithX((float)Math.Cos(-TotalDistanceTravelled));
+            Position = Position.WithY((float)Math.Sin(-TotalDistanceTravelled));
+            Position = Position.WithZ(0);
 
             // For interest we rotate it slightly about the X access.
             // Celestial tilt is a value that ranges .025
@@ -230,23 +230,23 @@ namespace OpenSim.Region.CoreModules
             // makes the nights shorter than the days.
 
             Position = Vector3.Normalize(Position);
-            Position.Z = Position.Z + (float)HorizonShift;
+            Position = Position.WithZ(Position.Z + (float)HorizonShift);
             Position = Vector3.Normalize(Position);
 
             // m_log.Debug("[SUN] Position("+Position.X+","+Position.Y+","+Position.Z+")");
 
-            Velocity.X = 0;
-            Velocity.Y = 0;
-            Velocity.Z = (float)SunSpeed;
+            Velocity = Velocity.WithX(0);
+            Velocity = Velocity.WithY(0);
+            Velocity = Velocity.WithZ((float)SunSpeed);
 
             // Correct angular velocity to reflect the seasonal rotation
 
             Magnitude = Position.Length();
             if (m_SunFixed)
             {
-                Velocity.X = 0;
-                Velocity.Y = 0;
-                Velocity.Z = 0;
+                Velocity = Velocity.WithX(0);
+                Velocity = Velocity.WithY(0);
+                Velocity = Velocity.WithZ(0);
 
             }
             else

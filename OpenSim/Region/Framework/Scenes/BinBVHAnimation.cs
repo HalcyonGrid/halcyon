@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using OpenSim.Framework;
 using System;
 using System.IO;
 using LibreMetaverse;
@@ -168,15 +169,15 @@ namespace OpenSim.Region.Framework.Scenes
 
             Joints[0].rotationkeys[0] = new binBVHJointKey();
             Joints[0].rotationkeys[0].time = (0f);
-            Joints[0].rotationkeys[0].key_element.X = ((float)rnd.NextDouble() * 2 - 1);
-            Joints[0].rotationkeys[0].key_element.Y = ((float)rnd.NextDouble() * 2 - 1);
-            Joints[0].rotationkeys[0].key_element.Z = ((float)rnd.NextDouble() * 2 - 1);
+            Joints[0].rotationkeys[0].key_element = Joints[0].rotationkeys[0].key_element.WithX(((float)rnd.NextDouble() * 2 - 1));
+            Joints[0].rotationkeys[0].key_element = Joints[0].rotationkeys[0].key_element.WithY(((float)rnd.NextDouble() * 2 - 1));
+            Joints[0].rotationkeys[0].key_element = Joints[0].rotationkeys[0].key_element.WithZ(((float)rnd.NextDouble() * 2 - 1));
 
             Joints[0].positionkeys[0] = new binBVHJointKey();
             Joints[0].positionkeys[0].time = (0f);
-            Joints[0].positionkeys[0].key_element.X = ((float)rnd.NextDouble() * 2 - 1);
-            Joints[0].positionkeys[0].key_element.Y = ((float)rnd.NextDouble() * 2 - 1);
-            Joints[0].positionkeys[0].key_element.Z = ((float)rnd.NextDouble() * 2 - 1);
+            Joints[0].positionkeys[0].key_element = Joints[0].positionkeys[0].key_element.WithX(((float)rnd.NextDouble() * 2 - 1));
+            Joints[0].positionkeys[0].key_element = Joints[0].positionkeys[0].key_element.WithY(((float)rnd.NextDouble() * 2 - 1));
+            Joints[0].positionkeys[0].key_element = Joints[0].positionkeys[0].key_element.WithZ(((float)rnd.NextDouble() * 2 - 1));
             
 
         }

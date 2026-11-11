@@ -575,7 +575,7 @@ namespace OpenSim.Region.CoreModules.World.Land
                 // Let's put them up higher, over the restricted parcel.
                 // We could add 50m to avatar.Scene.Heightmap[x,y] but then we need subscript checks, etc.
                 // For now, this is simple and safer than TPing them home.
-                pos.Z += 50.0f;
+                pos = pos.WithZ(pos.Z + 50.0f);
             }
 
             ILandObject parcel = m_scene.LandChannel.GetLandObject(pos.X, pos.Y);
@@ -583,7 +583,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             if ((parcel != null) && m_scene.TestBelowHeightLimit(sp.UUID, pos, parcel, out minZ, out reason2))
             {
                 if (pos.Z < minZ)
-                    pos.Z = minZ + Constants.AVATAR_BOUNCE;
+                    pos = pos.WithZ(minZ + Constants.AVATAR_BOUNCE);
             }
 
             // Now force the non-sitting avatar to a position above the parcel

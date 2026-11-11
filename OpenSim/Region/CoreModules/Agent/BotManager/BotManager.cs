@@ -815,7 +815,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             if (sp.PhysicsActor != null)
             {
                 EntityBase.PositionInfo posInfo = sp.GetPosInfo();
-                posInfo.m_pos.Z += 0.001f;
+                posInfo.m_pos = posInfo.m_pos.WithZ(posInfo.m_pos.Z + 0.001f);
                 sp.SetAgentPositionInfo(null, false, posInfo.m_pos, posInfo.m_parent, Vector3.Zero, sp.Velocity);
             }
             sp.Rotation = rotation;

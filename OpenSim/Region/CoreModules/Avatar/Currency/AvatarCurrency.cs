@@ -966,8 +966,8 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
 
             // Pick a spot inside the parcel. Since blocks are 4x4, pick a spot 2m inside the bottom corner block.
             Vector3 pos = parcel.AABBMin;
-            pos.X += 2;
-            pos.Y += 2;
+            pos = pos.WithX(pos.X + 2);
+            pos = pos.WithY(pos.Y + 2);
             transDesc += " at " + e.parcel.regionName + " (" + pos.X + "," + pos.Y + "): " + parcel.Name;
             // limit the result to 255 for the db storage
             if (transDesc.Length > 255)

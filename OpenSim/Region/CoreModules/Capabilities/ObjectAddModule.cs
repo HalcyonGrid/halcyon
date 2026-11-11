@@ -317,7 +317,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             if (m_scene.Permissions.CanRezObject(1, avatar.UUID, UUID.Zero, pos, false))
             {
                 // rez ON the ground, not IN the ground
-                pos.Z += 0.25F;
+                pos = pos.WithZ(pos.Z + 0.25F);
 
                 obj = m_scene.AddNewPrim(avatar.UUID, group_id, pos, rotation, pbs, false, true);
             }

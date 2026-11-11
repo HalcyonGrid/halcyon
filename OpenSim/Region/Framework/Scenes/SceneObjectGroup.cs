@@ -2373,8 +2373,8 @@ namespace OpenSim.Region.Framework.Scenes
                         uint regionX = 0;
                         uint regionY = 0;
                         Utils.LongToUInts(Scene.RegionInfo.RegionHandle, out regionX, out regionY);
-                        target.X += regionX;
-                        target.Y += regionY;
+                        target = target.WithX(target.X + regionX);
+                        target = target.WithY(target.Y + regionY);
                         coords.Add(target.X.ToString());
                         coords.Add(target.Y.ToString());
                         coords.Add(target.Z.ToString());
@@ -3182,7 +3182,7 @@ namespace OpenSim.Region.Framework.Scenes
                             float rotationAngle;
                             Vector3 rotationAxis;
                             minimalRotationFromQ1ToQ2.GetAxisAngle(out rotationAxis, out rotationAngle);
-                            rotationAxis.Normalize();
+                            rotationAxis = Vector3.Normalize(rotationAxis);
 
                             //m_log.Error("SCENE OBJECT GROUP]: rotation axis is " + rotationAxis);
                             LibreMetaverse.Vector3 spinforce = new LibreMetaverse.Vector3(rotationAxis.X, rotationAxis.Y, rotationAxis.Z);
@@ -3492,11 +3492,11 @@ namespace OpenSim.Region.Framework.Scenes
         public void Resize(Vector3 scale, uint localID)
         {
             if (scale.X > m_scene.m_maxNonphys)
-                scale.X = m_scene.m_maxNonphys;
+                scale = scale.WithX(m_scene.m_maxNonphys);
             if (scale.Y > m_scene.m_maxNonphys)
-                scale.Y = m_scene.m_maxNonphys;
+                scale = scale.WithY(m_scene.m_maxNonphys);
             if (scale.Z > m_scene.m_maxNonphys)
-                scale.Z = m_scene.m_maxNonphys;
+                scale = scale.WithZ(m_scene.m_maxNonphys);
 
             SceneObjectPart part = GetChildPart(localID);
             if (part != null)
@@ -3509,11 +3509,11 @@ namespace OpenSim.Region.Framework.Scenes
                     if (physActor.IsPhysical)
                     {
                         if (scale.X > m_scene.m_maxPhys)
-                            scale.X = m_scene.m_maxPhys;
+                            scale = scale.WithX(m_scene.m_maxPhys);
                         if (scale.Y > m_scene.m_maxPhys)
-                            scale.Y = m_scene.m_maxPhys;
+                            scale = scale.WithY(m_scene.m_maxPhys);
                         if (scale.Z > m_scene.m_maxPhys)
-                            scale.Z = m_scene.m_maxPhys;
+                            scale = scale.WithZ(m_scene.m_maxPhys);
                     }
 
                     m_scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.ChangedScale);
@@ -3531,21 +3531,21 @@ namespace OpenSim.Region.Framework.Scenes
             if (part != null)
             {
                 if (scale.X > m_scene.m_maxNonphys)
-                    scale.X = m_scene.m_maxNonphys;
+                    scale = scale.WithX(m_scene.m_maxNonphys);
                 if (scale.Y > m_scene.m_maxNonphys)
-                    scale.Y = m_scene.m_maxNonphys;
+                    scale = scale.WithY(m_scene.m_maxNonphys);
                 if (scale.Z > m_scene.m_maxNonphys)
-                    scale.Z = m_scene.m_maxNonphys;
+                    scale = scale.WithZ(m_scene.m_maxNonphys);
 
                 PhysicsActor physActor = part.PhysActor;
                 if (physActor != null && physActor.IsPhysical)
                 {
                     if (scale.X > m_scene.m_maxPhys)
-                        scale.X = m_scene.m_maxPhys;
+                        scale = scale.WithX(m_scene.m_maxPhys);
                     if (scale.Y > m_scene.m_maxPhys)
-                        scale.Y = m_scene.m_maxPhys;
+                        scale = scale.WithY(m_scene.m_maxPhys);
                     if (scale.Z > m_scene.m_maxPhys)
-                        scale.Z = m_scene.m_maxPhys;
+                        scale = scale.WithZ(m_scene.m_maxPhys);
                 }
                 float x = (scale.X / part.Scale.X);
                 float y = (scale.Y / part.Scale.Y);
@@ -3630,9 +3630,9 @@ namespace OpenSim.Region.Framework.Scenes
                 });
 
                 Vector3 prevScale = part.Scale;
-                prevScale.X *= x;
-                prevScale.Y *= y;
-                prevScale.Z *= z;
+                prevScale = prevScale.WithX(prevScale.X * x);
+                prevScale = prevScale.WithY(prevScale.Y * y);
+                prevScale = prevScale.WithZ(prevScale.Z * z);
                 part.Resize(prevScale);
 
                 
@@ -3640,13 +3640,13 @@ namespace OpenSim.Region.Framework.Scenes
                     if (obPart.UUID != m_rootPart.UUID)
                     {
                         Vector3 currentpos = new Vector3(obPart.OffsetPosition);
-                        currentpos.X *= x;
-                        currentpos.Y *= y;
-                        currentpos.Z *= z;
+                        currentpos = currentpos.WithX(currentpos.X * x);
+                        currentpos = currentpos.WithY(currentpos.Y * y);
+                        currentpos = currentpos.WithZ(currentpos.Z * z);
                         Vector3 newSize = new Vector3(obPart.Scale);
-                        newSize.X *= x;
-                        newSize.Y *= y;
-                        newSize.Z *= z;
+                        newSize = newSize.WithX(newSize.X * x);
+                        newSize = newSize.WithY(newSize.Y * y);
+                        newSize = newSize.WithZ(newSize.Z * z);
                         obPart.Resize(newSize);
                         obPart.UpdateOffSet(currentpos);
                     }
@@ -4289,7 +4289,7 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     foreach (KeyValuePair<UUID, TaskInventoryItem> inv in part.TaskInventory)
                     {
-                        UUID oldID = new UUID(inv.Key);
+                        UUID oldID = inv.Key;
                         UUID newID = UUID.Random();
                         TaskInventoryItem item = inv.Value;
 
@@ -4719,7 +4719,7 @@ namespace OpenSim.Region.Framework.Scenes
                     else
                     {
                         Quaternion newInterpolation = Quaternion.Slerp(m_rootPart.KeyframeAnimation.InitialRotation, rotationTarget, progress);
-                        newInterpolation.Normalize();
+                        newInterpolation = Quaternion.Normalize(newInterpolation);
                         m_rootPart.UpdateRotation(newInterpolation);
                     }
                 }
@@ -4757,7 +4757,7 @@ namespace OpenSim.Region.Framework.Scenes
             if (!IsDeleted)
             {
                 Vector3 pos = AbsolutePosition;
-                pos.Z = height;
+                pos = pos.WithZ(height);
                 AbsolutePosition = pos; // AbsolutePosition setter takes care of all cases
             }
         }

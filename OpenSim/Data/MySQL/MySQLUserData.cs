@@ -1139,7 +1139,7 @@ namespace OpenSim.Data.MySQL
 
                 if (reader["texture"] is DBNull)
                 {
-                    appearance.Texture = new Primitive.TextureEntry(null);
+                    appearance.Texture = new Primitive.TextureEntry((Primitive.TextureEntryFace)null);
                 }
                 else
                 {

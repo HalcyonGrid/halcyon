@@ -545,9 +545,9 @@ namespace OpenSim
             Vector3 destpos = new Vector3(128, 128, 25);
             try
             {
-                destpos.X = Convert.ToUInt32(cmdparams[5]);
-                destpos.Y = Convert.ToUInt32(cmdparams[6]);
-                destpos.Z = Convert.ToUInt32(cmdparams[7]);
+                destpos = destpos.WithX(Convert.ToUInt32(cmdparams[5]));
+                destpos = destpos.WithY(Convert.ToUInt32(cmdparams[6]));
+                destpos = destpos.WithZ(Convert.ToUInt32(cmdparams[7]));
             }
             catch(Exception)
             {
@@ -1535,14 +1535,14 @@ namespace OpenSim
                     }
                     if (cmdparams.Length > 4)
                     {
-                        loadOffset.X = (float) Convert.ToDouble(cmdparams[4]);
+                        loadOffset = loadOffset.WithX((float) Convert.ToDouble(cmdparams[4]));
                         if (cmdparams.Length > 5)
                         {
-                            loadOffset.Y = (float) Convert.ToDouble(cmdparams[5]);
+                            loadOffset = loadOffset.WithY((float) Convert.ToDouble(cmdparams[5]));
                         }
                         if (cmdparams.Length > 6)
                         {
-                            loadOffset.Z = (float) Convert.ToDouble(cmdparams[6]);
+                            loadOffset = loadOffset.WithZ((float) Convert.ToDouble(cmdparams[6]));
                         }
                         m_console.Error("loadOffsets <X,Y,Z> = <" + loadOffset.X + "," + loadOffset.Y + "," +
                                         loadOffset.Z + ">");

@@ -55,7 +55,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public IJ2KDecoder J2KDecoder;
         public IAssetCache AssetService;
         public UUID AgentID;
-        public OpenJPEG.J2KLayerInfo[] Layers;
+        public J2KLayerInfo[] Layers;
         public volatile bool IsDecoded;
         public volatile bool HasAsset;
         public C5.IPriorityQueueHandle<J2KImage> PriorityQueueHandle;
@@ -151,7 +151,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                         {
                             if (m_asset == null)
                             {
-                                J2KDecodedCallback(TextureID, new OpenJPEG.J2KLayerInfo[0]);
+                                J2KDecodedCallback(TextureID, new J2KLayerInfo[0]);
                             }
                             else
                             {
@@ -162,7 +162,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                         }
                         else
                         {
-                            J2KDecodedCallback(TextureID, new OpenJPEG.J2KLayerInfo[0]);
+                            J2KDecodedCallback(TextureID, new J2KLayerInfo[0]);
                         }
                     }
                 }
@@ -348,7 +348,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             return result;
         }
 
-        private void J2KDecodedCallback(UUID AssetId, OpenJPEG.J2KLayerInfo[] layers)
+        private void J2KDecodedCallback(UUID AssetId, J2KLayerInfo[] layers)
         {
             Layers = layers;
             IsDecoded = true;

@@ -438,9 +438,9 @@ namespace OpenSim.Region.Framework.Scenes
         {
             Vector3 slope = new Vector3(normal);
             if (slope.Z == 0.0f)
-                slope.Z = 1.0f;
+                slope = slope.WithZ(1.0f);
             else
-                slope.Z = ((normal.X * normal.X) + (normal.Y * normal.Y)) / (-1.0f * normal.Z);
+                slope = slope.WithZ(((normal.X * normal.X) + (normal.Y * normal.Y)) / (-1.0f * normal.Z));
             return slope;
         }
 
@@ -526,7 +526,7 @@ namespace OpenSim.Region.Framework.Scenes
                     normal = normal1;
                 }
             }
-            normal.Normalize();
+            normal = Vector3.Normalize(normal);
             return normal;
         }
 

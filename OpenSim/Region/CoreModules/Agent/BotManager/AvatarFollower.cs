@@ -375,14 +375,14 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                         if (!m_description.AllowJumping)
                         {
                             m_description.NumberOfTimesJumpAttempted--;
-                            targetPos.Z = botPresence.AbsolutePosition.Z + 0.15f;
+                            targetPos = targetPos.WithZ(botPresence.AbsolutePosition.Z + 0.15f);
                         }
                         else
                         {
                             if (!JumpDecisionTree(botPresence, targetPos))
                             {
                                 m_description.NumberOfTimesJumpAttempted--;
-                                targetPos.Z = botPresence.AbsolutePosition.Z + 0.15f;
+                                targetPos = targetPos.WithZ(botPresence.AbsolutePosition.Z + 0.15f);
                             }
                             else
                             {
@@ -438,14 +438,14 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     if (!m_description.AllowJumping)
                     {
                         m_description.NumberOfTimesJumpAttempted--;
-                        targetPos.Z = ourPos.Z + 0.15f;
+                        targetPos = targetPos.WithZ(ourPos.Z + 0.15f);
                     }
                     else
                     {
                         if (!JumpDecisionTree(botPresence, targetPos))
                         {
                             m_description.NumberOfTimesJumpAttempted--;
-                            targetPos.Z = ourPos.Z + 0.15f;
+                            targetPos = targetPos.WithZ(ourPos.Z + 0.15f);
                         }
                         else
                         {

@@ -12,6 +12,13 @@
     <PackageVersion Include="CoreJ2K" Version="2.4.1.108" />
   </ItemGroup>
 
+  <ItemGroup Label="Imaging">
+    <!-- SkiaSharp is held at the version CoreJ2K.Skia is built against. -->
+    <PackageVersion Include="CoreJ2K.Skia" Version="2.4.1.108" />
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+  </ItemGroup>
+
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="log4net" Version="3.5.0" />
     <PackageVersion Include="nini-core" Version="0.9.2.16" />

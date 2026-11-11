@@ -26,12 +26,12 @@
  */
 
 using LibreMetaverse;
-using LibreMetaverse.Imaging;
+using OpenSim.Framework;
 
 namespace OpenSim.Region.Framework.Interfaces
 {
     
-    public delegate void DecodedCallback(UUID AssetId, OpenJPEG.J2KLayerInfo[] layers);
+    public delegate void DecodedCallback(UUID AssetId, J2KLayerInfo[] layers);
     
     public interface IJ2KDecoder
     {
@@ -53,6 +53,6 @@ namespace OpenSim.Region.Framework.Interfaces
         /// <param name="layers">layer data</param>
         /// <param name="components">number of components</param>
         /// <returns>true if decode was successful.  false otherwise.</returns>
-        bool Decode(UUID assetID, byte[] j2kData, out OpenJPEG.J2KLayerInfo[] layers);
+        bool Decode(UUID assetID, byte[] j2kData, out J2KLayerInfo[] layers);
     }
 }

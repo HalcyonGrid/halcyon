@@ -29,8 +29,8 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using DotNetOpenMail;
-using DotNetOpenMail.SmtpAuth;
+using MailKit.Net.Smtp;
+using MimeKit;
 using log4net;
 using Nini.Config;
 using LibreMetaverse;
@@ -239,40 +239,46 @@ namespace OpenSim.Region.CoreModules.Scripting.EmailModules
             try
             {
                 //Creation EmailMessage
-                EmailMessage emailMessage = new EmailMessage();
+                MimeMessage emailMessage = new MimeMessage();
                 //From
-                emailMessage.FromAddress = new EmailAddress(objectID.ToString() + "@" + m_HostName);
+                emailMessage.From.Add(MailboxAddress.Parse(objectID.ToString() + "@" + m_HostName));
                 //To - Only One
-                emailMessage.AddToAddress(new EmailAddress(address));
+                emailMessage.To.Add(MailboxAddress.Parse(address));
                 //Subject
                 emailMessage.Subject = subject;
                 //TEXT Body
                 if (!resolveNamePositionRegionName(objectID, out LastObjectName, out LastObjectPosition, out LastObjectRegionName))
                     m_log.WarnFormat("[EMAIL]: Could not find sending object {0} in region.", objectID);
-                emailMessage.BodyText = "Object-Name: " + LastObjectName +
+                string bodyText = "Object-Name: " + LastObjectName +
                             "\nRegion: " + LastObjectRegionName + "\nLocal-Position: " +
                             LastObjectPosition + "\n\n" + body;
 
-                int len = emailMessage.BodyText.Length;
+                int len = bodyText.Length;
                 if ((address.Length + subject.Length + len) > 4096)
                 {
                     len -= address.Length;
                     len -= subject.Length;
-                    emailMessage.BodyText = emailMessage.BodyText.Substring(0, len);
+                    bodyText = bodyText.Substring(0, len);
                 }
+                emailMessage.Body = new TextPart("plain") { Text = bodyText };
 
                 //Config SMTP Server
                 //Set SMTP SERVER config
-                SmtpServer smtpServer=new SmtpServer(SMTP_SERVER_HOSTNAME,SMTP_SERVER_PORT);
-                // Add authentication only when requested
-                //
-                if (!(String.IsNullOrEmpty(SMTP_SERVER_LOGIN) || String.IsNullOrEmpty(SMTP_SERVER_PASSWORD)))
+                using (SmtpClient smtpClient = new SmtpClient())
                 {
-                    //Authentication
-                    smtpServer.SmtpAuthToken=new SmtpAuthToken(SMTP_SERVER_LOGIN, SMTP_SERVER_PASSWORD);
+                    // Upgrades to TLS when the server offers STARTTLS, plain otherwise, as before.
+                    smtpClient.Connect(SMTP_SERVER_HOSTNAME, SMTP_SERVER_PORT, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable);
+                    // Add authentication only when requested
+                    //
+                    if (!(String.IsNullOrEmpty(SMTP_SERVER_LOGIN) || String.IsNullOrEmpty(SMTP_SERVER_PASSWORD)))
+                    {
+                        //Authentication
+                        smtpClient.Authenticate(SMTP_SERVER_LOGIN, SMTP_SERVER_PASSWORD);
+                    }
+                    //Send Email Message
+                    smtpClient.Send(new MailKit.SendRequest(emailMessage));
+                    smtpClient.Disconnect(true);
                 }
-                //Send Email Message
-                emailMessage.Send(smtpServer);
 
                 //Log
                 m_log.Info("[EMAIL]: EMail sent to: " + address + " from object: " + objectID.ToString() + "@" + m_HostName);

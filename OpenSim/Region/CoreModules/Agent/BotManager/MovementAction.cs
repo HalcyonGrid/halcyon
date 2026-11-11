@@ -397,9 +397,9 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 const double JUMP_CONST = 0.3;
                 bot_toward = Util.GetNormalizedVector(dif);
                 if (Math.Abs(bot_toward.X) < JUMP_CONST)
-                    bot_toward.X = (float)JUMP_CONST * (bot_toward.X < 0 ? -1 : 1);
+                    bot_toward = bot_toward.WithX((float)JUMP_CONST * (bot_toward.X < 0 ? -1 : 1));
                 if (Math.Abs(bot_toward.Y) < JUMP_CONST)
-                    bot_toward.Y = (float)JUMP_CONST * (bot_toward.Y < 0 ? -1 : 1);
+                    bot_toward = bot_toward.WithY((float)JUMP_CONST * (bot_toward.Y < 0 ? -1 : 1));
 
                 if(presence.PhysicsActor.IsColliding)//After they leave the ground, don't use as much force so we don't send the bot flying into the air
                     bot_forward = new Vector3(4, 0, 4);

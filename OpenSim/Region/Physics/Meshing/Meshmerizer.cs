@@ -32,9 +32,6 @@ using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using LibreMetaverse.Imaging;
-using System.Drawing;
-using System.Drawing.Imaging;
 using PrimMesher;
 using log4net;
 using System.Reflection;
@@ -752,33 +749,13 @@ namespace OpenSim.Region.Physics.Meshing
         private bool DecodeSculptMesh(string primName, PrimitiveBaseShape primShape, ref LibreMetaverse.Vector3 size, float lod, bool preScale, 
             out List<Coord> coords, out List<Face> faces)
         {
-            Image idata = null;
+            SkiaSharp.SKBitmap idata;
             PrimMesher.SculptMesh sculptMesh;
 
             coords = null;
             faces = null;
 
-            try
-            {
-                idata = CSJ2K.J2kImage.FromBytes(primShape.SculptData);
-            }
-            catch (DllNotFoundException)
-            {
-                m_log.Error("[PHYSICS]: OpenJpeg is not installed correctly on this system. Physics Proxy generation failed.  Often times this is because of an old version of GLIBC.  You must have version 2.4 or above!");
-                return false;
-            }
-            catch (IndexOutOfRangeException)
-            {
-                m_log.Error("[PHYSICS]: OpenJpeg was unable to decode this.   Physics Proxy generation failed");
-                return false;
-            }
-            catch (Exception)
-            {
-                m_log.Error("[PHYSICS]: Unable to generate a Sculpty physics proxy.  Sculpty texture decode failed!");
-                return false;
-            }
-
-            if (idata == null)
+            if (!J2K.TryDecode(primShape.SculptData, out idata))
             {
                 m_log.Error("[PHYSICS]: Unable to generate a Sculpty physics proxy.  Sculpty texture decode failed!");
                 return false;
@@ -787,7 +764,7 @@ namespace OpenSim.Region.Physics.Meshing
             bool mirror = ((primShape.SculptType & 128) != 0);
             bool invert = ((primShape.SculptType & 64) != 0);
 
-            sculptMesh = new PrimMesher.SculptMesh((Bitmap)idata, (SculptMesh.SculptType)(primShape.SculptType & 0xF), (int)lod, false, mirror, invert);
+            sculptMesh = new PrimMesher.SculptMesh(idata, (SculptMesh.SculptType)(primShape.SculptType & 0xF), (int)lod, false, mirror, invert);
 
             idata.Dispose();
 

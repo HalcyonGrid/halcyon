@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <PackageReference Include="C5" />
+    <PackageReference Include="CoreJ2K.Skia" />
     <PackageReference Include="LibreMetaverse" />
     <PackageReference Include="LibreMetaverse.StructuredData" />
     <PackageReference Include="LibreMetaverse.Types" />
@@ -25,6 +26,8 @@
     <PackageReference Include="Mono.Addins" />
     <PackageReference Include="nini-core" />
     <PackageReference Include="protobuf-net" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SmartThreadPool.dll" />
     <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="XmlRpcCs" />

@@ -321,7 +321,7 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
 
             try
             {
-                imageJ2000 = OpenJPEG.EncodeFromImage(bitmap, true);
+                imageJ2000 = GdiJ2KBridge.EncodeFromImage(bitmap, true);
             }
             catch (Exception)
             {

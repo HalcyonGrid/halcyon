@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using OpenSim.Framework;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -325,15 +326,15 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
             float     dy = (fY - y0*16) / 16.0f;
             //m_log.DebugFormat("pos={0} x0={1} x1={2} y0={3} y1={4} dx={5} dy={6}", new  Vector3(fX,fY,fZ), x0, x0, y0, y1, dx, dy);
 
-            wind.X  = windmatrix[y0 * 16 + x0].X * (1.0f-dx) * (1.0f-dy);
-            wind.X += windmatrix[y0 * 16 + x1].X * dx * (1.0f-dy);
-            wind.X += windmatrix[y1 * 16 + x0].X * dy * (1.0f-dx);
-            wind.X += windmatrix[y1 * 16 + x1].X * dx *dy;
+            wind = wind.WithX(windmatrix[y0 * 16 + x0].X * (1.0f-dx) * (1.0f-dy));
+            wind = wind.WithX(wind.X + (windmatrix[y0 * 16 + x1].X * dx * (1.0f-dy)));
+            wind = wind.WithX(wind.X + (windmatrix[y1 * 16 + x0].X * dy * (1.0f-dx)));
+            wind = wind.WithX(wind.X + (windmatrix[y1 * 16 + x1].X * dx *dy));
 
-            wind.Y  = windmatrix[y0 * 16 + x0].Y * (1.0f-dx) * (1.0f-dy);
-            wind.Y += windmatrix[y0 * 16 + x1].Y * dx * (1.0f-dy);
-            wind.Y += windmatrix[y1 * 16 + x0].Y * dy * (1.0f-dx);
-            wind.Y += windmatrix[y1 * 16 + x1].Y * dx *dy;
+            wind = wind.WithY(windmatrix[y0 * 16 + x0].Y * (1.0f-dx) * (1.0f-dy));
+            wind = wind.WithY(wind.Y + (windmatrix[y0 * 16 + x1].Y * dx * (1.0f-dy)));
+            wind = wind.WithY(wind.Y + (windmatrix[y1 * 16 + x0].Y * dy * (1.0f-dx)));
+            wind = wind.WithY(wind.Y + (windmatrix[y1 * 16 + x1].Y * dx *dy));
  
             return wind;
         }
@@ -386,7 +387,7 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
             float h2o = (float)_scene.RegionInfo.RegionSettings.WaterHeight;
             int x = Utils.Clamp((int)pos.X/16, 0, 15);
             int y = Utils.Clamp((int)pos.Y/16, 0, 15);
-            pos.Z = Utils.Clamp(pos.Z,  0, OpenSim.Framework.Constants.REGION_MAXIMUM_Z);
+            pos = pos.WithZ(Utils.Clamp(pos.Z,  0, OpenSim.Framework.Constants.REGION_MAXIMUM_Z));
             float maxheight = m_maxheights[y * 16 + x];
             float range = Math.Max(m_ranges[y * 16 + x], 15.0f);
             float boundary;

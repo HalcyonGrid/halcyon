@@ -260,28 +260,28 @@ namespace OpenSim.Region.Framework.Scenes
                 Vector3 scale = part.Shape.Scale;
                 if (scale.X < SceneObjectPart.MIN_PART_SCALE)
                 {
-                    scale.X = SceneObjectPart.MIN_PART_SCALE;
+                    scale = scale.WithX(SceneObjectPart.MIN_PART_SCALE);
                     sceneObject.HasGroupChanged = true;
                 }
                 if (scale.Y < SceneObjectPart.MIN_PART_SCALE)
                 {
-                    scale.Y = SceneObjectPart.MIN_PART_SCALE;
+                    scale = scale.WithY(SceneObjectPart.MIN_PART_SCALE);
                     sceneObject.HasGroupChanged = true;
                 }
                 if (scale.Z < SceneObjectPart.MIN_PART_SCALE)
                 {
-                    scale.Z = SceneObjectPart.MIN_PART_SCALE;
+                    scale = scale.WithZ(SceneObjectPart.MIN_PART_SCALE);
                     sceneObject.HasGroupChanged = true;
                 }
 
                 if (m_parentScene.m_clampPrimSize)
                 {
                     if (scale.X > m_parentScene.m_maxNonphys)
-                        scale.X = m_parentScene.m_maxNonphys;
+                        scale = scale.WithX(m_parentScene.m_maxNonphys);
                     if (scale.Y > m_parentScene.m_maxNonphys)
-                        scale.Y = m_parentScene.m_maxNonphys;
+                        scale = scale.WithY(m_parentScene.m_maxNonphys);
                     if (scale.Z > m_parentScene.m_maxNonphys)
-                        scale.Z = m_parentScene.m_maxNonphys;
+                        scale = scale.WithZ(m_parentScene.m_maxNonphys);
                 }
                 part.Shape.Scale = scale;
             }
@@ -294,7 +294,7 @@ namespace OpenSim.Region.Framework.Scenes
                 if (sceneObject.AbsolutePosition.Z + bbox.Size.Z <= groundHeight)
                 {
                     Vector3 newPos = sceneObject.AbsolutePosition;
-                    newPos.Z = (bbox.Size.Z / 2.0f) + groundHeight + 0.1f;
+                    newPos = newPos.WithZ((bbox.Size.Z / 2.0f) + groundHeight + 0.1f);
 
                     sceneObject.RootPart.SetGroupPositionDirect(newPos);
                 }

@@ -108,7 +108,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 Util.ForceValidRegionXYZ(ref nodepos);
                 float zmin = (float)botPresence.Scene.Heightmap.CalculateHeightAt(nodepos.X, nodepos.Y);
                 if (nodepos.Z < zmin)
-                    nodepos.Z = zmin;
+                    nodepos = nodepos.WithZ(zmin);
                 List<Vector3> nodes = new List<Vector3>() { nodepos };
                 List<TravelMode> travelModes = new List<TravelMode>() { m_description.TravelMode };
                 if (m_description.TimeBetweenNodeMovement != 0)

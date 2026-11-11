@@ -25,16 +25,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// to build without references to System.Drawing, comment this out
-#define SYSTEM_DRAWING
-
 using System;
 using System.Collections.Generic;
 using System.Text;
-
-#if SYSTEM_DRAWING
-using System.Drawing;
-using System.Drawing.Imaging;
+using SkiaSharp;
 
 namespace PrimMesher
 {
@@ -50,7 +44,7 @@ namespace PrimMesher
         {
         }
 
-        public SculptMap(Bitmap bm, int lod)
+        public SculptMap(SKBitmap bm, int lod)
         {
             int bmW = bm.Width;
             int bmH = bm.Height;
@@ -78,8 +72,7 @@ namespace PrimMesher
             try
             {
                 if (needsScaling)
-                    bm = ScaleImage(bm, width, height,
-                        System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor);
+                    bm = ScaleImage(bm, width, height);
             }
 
             catch (Exception e)
@@ -107,11 +100,11 @@ namespace PrimMesher
                     {
                         for (int x = 0; x < width; x++)
                         {
-                            Color c = bm.GetPixel(x, y);
+                            SKColor c = bm.GetPixel(x, y);
 
-                            redBytes[byteNdx] = c.R;
-                            greenBytes[byteNdx] = c.G;
-                            blueBytes[byteNdx] = c.B;
+                            redBytes[byteNdx] = c.Red;
+                            greenBytes[byteNdx] = c.Green;
+                            blueBytes[byteNdx] = c.Blue;
 
                             ++byteNdx;
                         }
@@ -121,12 +114,12 @@ namespace PrimMesher
                     {
                         for (int x = 0; x <= width; x++)
                         {
-                            Color c = bm.GetPixel(x < width ? x * 2 : x * 2 - 1,
+                            SKColor c = bm.GetPixel(x < width ? x * 2 : x * 2 - 1,
                                                 y < height ? y * 2 : y * 2 - 1);
 
-                            redBytes[byteNdx] = c.R;
-                            greenBytes[byteNdx] = c.G;
-                            blueBytes[byteNdx] = c.B;
+                            redBytes[byteNdx] = c.Red;
+                            greenBytes[byteNdx] = c.Green;
+                            blueBytes[byteNdx] = c.Blue;
 
                             ++byteNdx;
                         }
@@ -173,54 +166,25 @@ namespace PrimMesher
             return rows;
         }
 
-        private Bitmap ScaleImage(Bitmap srcImage, int destWidth, int destHeight,
-                System.Drawing.Drawing2D.InterpolationMode interpMode)
+        /// <summary>
+        /// Nearest-neighbour downscale. Sculpt maps encode vertex positions in their colour
+        /// channels, so pixels must be picked, never blended, and alpha must not affect them.
+        /// </summary>
+        private static SKBitmap ScaleImage(SKBitmap srcImage, int destWidth, int destHeight)
         {
-            /*Bitmap scaledImage = new Bitmap(srcImage, destWidth, destHeight, PixelFormat.Format24bppRgb);
-            scaledImage.SetResolution(96.0f, 96.0f);
+            SKBitmap scaledImage = new SKBitmap(new SKImageInfo(destWidth, destHeight, SKColorType.Rgba8888, SKAlphaType.Opaque));
 
-            Graphics grPhoto = Graphics.FromImage(scaledImage);
-            grPhoto.InterpolationMode = interpMode;
+            for (int y = 0; y < destHeight; y++)
+            {
+                int srcY = y * srcImage.Height / destHeight;
+                for (int x = 0; x < destWidth; x++)
+                {
+                    SKColor c = srcImage.GetPixel(x * srcImage.Width / destWidth, srcY);
+                    scaledImage.SetPixel(x, y, new SKColor(c.Red, c.Green, c.Blue, 255));
+                }
+            }
 
-            grPhoto.DrawImage(srcImage,
-                new Rectangle(0, 0, destWidth, destHeight),
-                new Rectangle(0, 0, srcImage.Width, srcImage.Height),
-                GraphicsUnit.Pixel);
-
-            grPhoto.Dispose();
-            return scaledImage;*/
-            int sourceWidth = srcImage.Width;
-            int sourceHeight = srcImage.Height;
-            int sourceX = 0;
-            int sourceY = 0;
-
-            int destX = 0;
-            int destY = 0;
-
-            if (srcImage.PixelFormat == PixelFormat.Format32bppArgb)
-                for (int y = 0; y < srcImage.Height; y++)
-                    for (int x = 0; x < srcImage.Width; x++)
-                    {
-                        Color c = srcImage.GetPixel(x, y);
-                        srcImage.SetPixel(x, y, Color.FromArgb(255, c.R, c.G, c.B));
-                    }
-
-            Bitmap scaledImage = new Bitmap(destWidth, destHeight,
-                                     PixelFormat.Format24bppRgb);
-
-            scaledImage.SetResolution(96.0f, 96.0f);
-
-            Graphics grPhoto = Graphics.FromImage(scaledImage);
-            grPhoto.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-
-            grPhoto.DrawImage(srcImage,
-                new Rectangle(destX, destY, destWidth, destHeight),
-                new Rectangle(sourceX, sourceY, sourceWidth, sourceHeight),
-                GraphicsUnit.Pixel);
-
-            grPhoto.Dispose();
             return scaledImage;
         }
     }
 }
-#endif

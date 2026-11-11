@@ -519,13 +519,13 @@ namespace OpenSim.Region.Framework.Scenes
 
                 // Bring it nearby on a correction, but not 
                 if (pos.X < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
-                    pos.X = BORDER_DISTANCE;
+                    pos = pos.WithX(BORDER_DISTANCE);
                 if (pos.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
-                    pos.Y = BORDER_DISTANCE;
+                    pos = pos.WithY(BORDER_DISTANCE);
                 if (pos.X >= Constants.OUTSIDE_REGION)
-                    pos.X = (float)Constants.RegionSize - BORDER_DISTANCE;
+                    pos = pos.WithX((float)Constants.RegionSize - BORDER_DISTANCE);
                 if (pos.Y >= Constants.OUTSIDE_REGION)
-                    pos.Y = (float)Constants.RegionSize - BORDER_DISTANCE;
+                    pos = pos.WithY((float)Constants.RegionSize - BORDER_DISTANCE);
                 m_posInfo.Position = pos;
             }
             if (pos != previous)
@@ -658,9 +658,9 @@ namespace OpenSim.Region.Framework.Scenes
                                 if ((parcel2 != null) && (parcel2.landData.LocalID == parcel.landData.LocalID))
                                 {
                                     // New parcel is the same parcel, still illegal
-                                    newpos.Z = minZ + Constants.AVATAR_BOUNCE;
+                                    newpos = newpos.WithZ(minZ + Constants.AVATAR_BOUNCE);
                                     Vector3 vel = physActor.Velocity;
-                                    vel.Z = 0.0f;
+                                    vel = vel.WithZ(0.0f);
                                     physActor.Velocity = vel;
                                 }
                                 ppos = newpos;
@@ -850,7 +850,7 @@ namespace OpenSim.Region.Framework.Scenes
                 //m_log.DebugFormat("[SCENE PRESENCE]: In {0} setting velocity of {1} to {2}", m_scene.RegionInfo.RegionName, Name, value);
 
                 if (value.Z < TERMINAL_VELOCITY)    // < because this case both negative
-                    value.Z = TERMINAL_VELOCITY;    // minimum value (-54.2 m/s/s)
+                    value = value.WithZ(TERMINAL_VELOCITY);    // minimum value (-54.2 m/s/s)
 
                 var pa = PhysicsActor;
                 if (pa != null)
@@ -1186,7 +1186,7 @@ namespace OpenSim.Region.Framework.Scenes
                 float newPosZ = posZLimit + m_avHeight / 2;
                 if (posZLimit >= (pos.Z - (m_avHeight / 2)) && !(Single.IsInfinity(newPosZ) || Single.IsNaN(newPosZ)))
                 {
-                    pos.Z = newPosZ;
+                    pos = pos.WithZ(newPosZ);
                 }
 
                 SetAgentPositionInfo(null, true, pos, null, Vector3.Zero, m_velocity);
@@ -1443,7 +1443,7 @@ namespace OpenSim.Region.Framework.Scenes
             Box boundingBox = GetBoundingBox(false);
             float zmin = (float)Scene.Heightmap.CalculateHeightAt(pos.X, pos.Y);
             if (pos.Z < zmin + (boundingBox.Extent.Z / 2))
-                pos.Z = zmin + (boundingBox.Extent.Z / 2);
+                pos = pos.WithZ(zmin + (boundingBox.Extent.Z / 2));
             Velocity = Vector3.Zero;
             AbsolutePosition = pos;
 
@@ -1711,9 +1711,9 @@ namespace OpenSim.Region.Framework.Scenes
         {
             Box shell = this.GetBoundingBox(false);
             Vector3 size = shell.Size;
-            size.X += tolerance;
-            size.Y += tolerance;
-            size.Z += tolerance;
+            size = size.WithX(size.X + tolerance);
+            size = size.WithY(size.Y + tolerance);
+            size = size.WithZ(size.Z + tolerance);
             shell = new Box(shell.Center, size);
 
             return shell.ContainsPoint(target);
@@ -2023,14 +2023,14 @@ namespace OpenSim.Region.Framework.Scenes
                                 Vector3 LocalVectorToTarget =
                                     (m_moveToPositionTarget - AbsolutePosition) // vector from cur. pos to target in global coords
                                     * Matrix4.CreateFromQuaternion(Quaternion.Inverse(bodyRotation)); // change to avatar coords
-                                LocalVectorToTarget.Normalize();
+                                LocalVectorToTarget = Vector3.Normalize(LocalVectorToTarget);
                                 agent_control_v3 += LocalVectorToTarget;
 
                                 Vector3 movementPush = (m_moveToPositionTarget - AbsolutePosition);
-                                movementPush.Normalize();
-                                movementPush.Z *= physActor.Mass;
+                                movementPush = Vector3.Normalize(movementPush);
+                                movementPush = movementPush.WithZ(movementPush.Z * physActor.Mass);
                                 if (physActor.IsColliding)
-                                    movementPush.Z *= FLY_LAUNCH_FORCE;
+                                    movementPush = movementPush.WithZ(movementPush.Z * FLY_LAUNCH_FORCE);
                                 physActor.AddForce(movementPush, ForceType.GlobalLinearImpulse);
 
                                 // update avatar movement flags. the avatar coordinate system is as follows:
@@ -2441,7 +2441,7 @@ namespace OpenSim.Region.Framework.Scenes
                                     {
                                         // Let's position the avatar on top of the prim they were on.
                                         newpos = info.Position + partPos;   // original position but...
-                                        newpos.Z = partTop;             // but on the top of it
+                                        newpos = newpos.WithZ(partTop);             // but on the top of it
                                     }
                                     else
                                     {
@@ -2452,7 +2452,7 @@ namespace OpenSim.Region.Framework.Scenes
 
                                     // And let's assume that the sit pos is roughly at vertical center of the avatar, and that when standing,
                                     // we should add roughtly half the height of the avatar to put their feet at the target location, not their center.
-                                    newpos.Z += (m_avHeight / 2.0f);
+                                    newpos = newpos.WithZ(newpos.Z + ((m_avHeight / 2.0f)));
 
                                     // now finally update it
                                     info.Position = newpos;
@@ -2591,7 +2591,7 @@ namespace OpenSim.Region.Framework.Scenes
                 // the avatar walking with toes underground/inside prim.
                 // Full updates were missing this, so a rebake would reproduce it.
                 // This adjustment gives the viewer the position it expects.
-                vPos.Z -= m_appearance.HipOffset;
+                vPos = vPos.WithZ(vPos.Z - m_appearance.HipOffset);
 
                 if (sitInfo.IsActive)
                 {
@@ -2811,14 +2811,14 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     anim.Joints[j].rotationkeys[i] = new binBVHJointKey();
                     anim.Joints[j].rotationkeys[i].time = (i*.10f);
-                    anim.Joints[j].rotationkeys[i].key_element.X = ((float) rnd.NextDouble()*2 - 1);
-                    anim.Joints[j].rotationkeys[i].key_element.Y = ((float) rnd.NextDouble()*2 - 1);
-                    anim.Joints[j].rotationkeys[i].key_element.Z = ((float) rnd.NextDouble()*2 - 1);
+                    anim.Joints[j].rotationkeys[i].key_element = anim.Joints[j].rotationkeys[i].key_element.WithX(((float) rnd.NextDouble()*2 - 1));
+                    anim.Joints[j].rotationkeys[i].key_element = anim.Joints[j].rotationkeys[i].key_element.WithY(((float) rnd.NextDouble()*2 - 1));
+                    anim.Joints[j].rotationkeys[i].key_element = anim.Joints[j].rotationkeys[i].key_element.WithZ(((float) rnd.NextDouble()*2 - 1));
                     anim.Joints[j].positionkeys[i] = new binBVHJointKey();
                     anim.Joints[j].positionkeys[i].time = (i*.10f);
-                    anim.Joints[j].positionkeys[i].key_element.X = 0;
-                    anim.Joints[j].positionkeys[i].key_element.Y = 0;
-                    anim.Joints[j].positionkeys[i].key_element.Z = 0;
+                    anim.Joints[j].positionkeys[i].key_element = anim.Joints[j].positionkeys[i].key_element.WithX(0);
+                    anim.Joints[j].positionkeys[i].key_element = anim.Joints[j].positionkeys[i].key_element.WithY(0);
+                    anim.Joints[j].positionkeys[i].key_element = anim.Joints[j].positionkeys[i].key_element.WithZ(0);
                 }
             }
 
@@ -3230,7 +3230,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             m_rotation = rotation;
             Vector3 direc = vec * rotation;
-            direc.Normalize();
+            direc = Vector3.Normalize(direc);
 
             direc *= 0.03f * 128f * m_speedModifier;
             PhysicsActor pa = PhysicsActor;
@@ -3247,9 +3247,9 @@ namespace OpenSim.Region.Framework.Scenes
                         if (direc.Z > 2.0f || m_shouldJump)
                         {
                             if (m_shouldJump)
-                                direc.Z = Math.Max(direc.Z, 2.8f);
+                                direc = direc.WithZ(Math.Max(direc.Z, 2.8f));
                             m_shouldJump = false;
-                            direc.Z *= 3;
+                            direc = direc.WithZ(direc.Z * 3);
                             m_animPersistUntil = 0;    // abort any timed animation
                             if (m_movementAnimation != "JUMP")
                                 TrySetMovementAnimation("PREJUMP");
@@ -3345,7 +3345,7 @@ namespace OpenSim.Region.Framework.Scenes
             // the avatar walking with toes underground/inside prim.
             // Full updates were missing this, so a rebake would reproduce it.
             // This adjustment gives the viewer the position it expects.
-            vPos.Z -= m_appearance.HipOffset;
+            vPos = vPos.WithZ(vPos.Z - m_appearance.HipOffset);
 
             // Actual rotation is rootPart.RotationOffset * part.RotationOffset * part.SitTargetOrientation
             // but we need to specify it relative to the root prim.
@@ -3358,7 +3358,7 @@ namespace OpenSim.Region.Framework.Scenes
                 if (sitInfo.Offset != Vector3.Zero)
                 {
                     vPos = sitInfo.Offset;  // start with the sit target position
-                    vPos.Z -= m_appearance.HipOffset;   // reapply correction
+                    vPos = vPos.WithZ(vPos.Z - m_appearance.HipOffset);   // reapply correction
                     if (ADJUST_SIT_TARGET)
                     {
                         // If we want to support previous IW sit target offsets, rather than SL-accurate sit targets,
@@ -3380,7 +3380,7 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     // no sit target
                     vPos = VIEWER_DEFAULT_OFFSET;
-                    vPos.Z -= m_appearance.HipOffset;
+                    vPos = vPos.WithZ(vPos.Z - m_appearance.HipOffset);
                     // make up a default rotation -- aligned with the prim for now
                     Quaternion defaultRot = Quaternion.Identity;
 
@@ -3705,9 +3705,9 @@ namespace OpenSim.Region.Framework.Scenes
         public void SendChildAgentUpdate()
         {
             Vector3 pos = AbsolutePosition;
-            m_LastChildAgentUpdatePosition.X = pos.X;
-            m_LastChildAgentUpdatePosition.Y = pos.Y;
-            m_LastChildAgentUpdatePosition.Z = pos.Z;
+            m_LastChildAgentUpdatePosition = m_LastChildAgentUpdatePosition.WithX(pos.X);
+            m_LastChildAgentUpdatePosition = m_LastChildAgentUpdatePosition.WithY(pos.Y);
+            m_LastChildAgentUpdatePosition = m_LastChildAgentUpdatePosition.WithZ(pos.Z);
 
             float multiplier = CalculateNeighborBandwidthMultiplier();
             //m_log.Info("[NeighborThrottle]: " + m_scene.GetInaccurateNeighborCount().ToString() + " - m: " + multiplier.ToString());
@@ -3790,21 +3790,21 @@ namespace OpenSim.Region.Framework.Scenes
                 // This is an emergency position to restore if a crossing fails, so put it a bit safely inside
                 m_LastRegionPosition = pos2;
                 if (m_LastRegionPosition.X < 1.0f)
-                    m_LastRegionPosition.X = 1.0f;
+                    m_LastRegionPosition = m_LastRegionPosition.WithX(1.0f);
                 if (m_LastRegionPosition.Y < 1.0f)
-                    m_LastRegionPosition.Y = 1.0f;
+                    m_LastRegionPosition = m_LastRegionPosition.WithY(1.0f);
                 if (m_LastRegionPosition.X > 255.0f)
-                    m_LastRegionPosition.X = 255.0f;
+                    m_LastRegionPosition = m_LastRegionPosition.WithX(255.0f);
                 if (m_LastRegionPosition.Y > 255.0f)
-                    m_LastRegionPosition.Y = 255.0f;
+                    m_LastRegionPosition = m_LastRegionPosition.WithY(255.0f);
 
                 //add frames of interpolation
                 float timeStep = 0.0156f * 2.0f; //TODO: This should be based on the phyiscs constant for min timestep
                 //the remainder of dynamic interpolation will be done by the receiving side
 
-                pos2.X = pos2.X + (vel.X * timeStep);
-                pos2.Y = pos2.Y + (vel.Y * timeStep);
-                pos2.Z = pos2.Z + (vel.Z * timeStep);
+                pos2 = pos2.WithX(pos2.X + (vel.X * timeStep));
+                pos2 = pos2.WithY(pos2.Y + (vel.Y * timeStep));
+                pos2 = pos2.WithZ(pos2.Z + (vel.Z * timeStep));
             }
             // Meaty call below so do this outside the lock above.
 
@@ -3856,8 +3856,8 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 if (neighbor > 0)
                 {
-                    pos2.X += fix[0];
-                    pos2.Y += fix[1];
+                    pos2 = pos2.WithX(pos2.X + fix[0]);
+                    pos2 = pos2.WithY(pos2.Y + fix[1]);
 
                     CrossToNewRegion(neighborHandle, neighborInfo, pos2);
                 }
@@ -4183,7 +4183,7 @@ namespace OpenSim.Region.Framework.Scenes
                 cAgent.PresenceFlags |= (ulong)PresenceFlags.LimitNeighbors;
             if (ControllingClient.DebugCrossings)
                 cAgent.PresenceFlags |= (ulong)PresenceFlags.DebugCrossings;
-            if (m_scene.Permissions.IsGod(new UUID(cAgent.AgentID)))
+            if (m_scene.Permissions.IsGod(cAgent.AgentID))
                 cAgent.GodLevel = (byte)m_godlevel;
             else 
                 cAgent.GodLevel = (byte) 0;
@@ -4285,7 +4285,7 @@ namespace OpenSim.Region.Framework.Scenes
             ControllingClient.DebugCrossings = (cAgent.PresenceFlags & (ulong)PresenceFlags.DebugCrossings) != 0;
             ControllingClient.NeighborsRange = ((cAgent.PresenceFlags & (ulong)PresenceFlags.LimitNeighbors) != 0) ? 1U : 2U;
 
-            if (m_scene.Permissions.IsGod(new UUID(cAgent.AgentID)))
+            if (m_scene.Permissions.IsGod(cAgent.AgentID))
                 m_godlevel = cAgent.GodLevel;
 
             m_appearance = new AvatarAppearance(cAgent.Appearance);

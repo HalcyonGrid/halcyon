@@ -29,7 +29,7 @@ using System;
 using System.Reflection;
 using System.Collections.Generic;
 using System.IO;
-using zlib;
+using System.IO.Compression;
 
 using Nini.Config;
 using Mono.Addins;
@@ -518,11 +518,12 @@ namespace OpenSim.Region.CoreModules.Capabilities
             try
             {
                 using (MemoryStream outMemoryStream = new MemoryStream())
-                using (ZOutputStream outZStream = new ZOutputStream(outMemoryStream, zlibConst.Z_DEFAULT_COMPRESSION))
-                using (Stream inMemoryStream = new MemoryStream(inData))
                 {
-                    CopyStream(inMemoryStream, outZStream);
-                    outZStream.finish();
+                    // The zlib stream must be closed before the buffer is read so the trailer is written.
+                    using (ZLibStream outZStream = new ZLibStream(outMemoryStream, CompressionLevel.Optimal, true))
+                    {
+                        outZStream.Write(inData, 0, inData.Length);
+                    }
                     osd = OSD.FromBinary(outMemoryStream.ToArray());
                 }
             }
@@ -541,11 +542,10 @@ namespace OpenSim.Region.CoreModules.Capabilities
             try
             {
                 using (MemoryStream outMemoryStream = new MemoryStream())
-                using (ZOutputStream outZStream = new ZOutputStream(outMemoryStream))
                 using (Stream inMemoryStream = new MemoryStream(inData))
+                using (ZLibStream inZStream = new ZLibStream(inMemoryStream, CompressionMode.Decompress))
                 {
-                    CopyStream(inMemoryStream, outZStream);
-                    outZStream.finish();
+                    inZStream.CopyTo(outMemoryStream);
                     osd = OSDParser.DeserializeLLSDBinary(outMemoryStream.ToArray());
                 }
             }

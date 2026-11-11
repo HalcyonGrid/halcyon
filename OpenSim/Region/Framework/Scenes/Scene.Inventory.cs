@@ -3786,7 +3786,7 @@ namespace OpenSim.Region.Framework.Scenes
                             RayStart, RayEnd, RayTargetID, Quaternion.Identity,
                             BypassRayCast, bRayEndIsIntersection, true, scale, false, remoteClient.AgentId);
                         float zCorrection = group.RootPart.GroupPosition.Z - bbox.Center.Z;
-                        pos.Z += zCorrection;
+                        pos = pos.WithZ(pos.Z + zCorrection);
                     }
                     else
                     {
@@ -3910,7 +3910,7 @@ namespace OpenSim.Region.Framework.Scenes
                 scale = bbox.Size; ; // update the 0.5 cube with the actual size
                 pos = group.AbsolutePosition;
                 float zCorrection = group.RootPart.GroupPosition.Z - bbox.Center.Z;
-                pos.Z += zCorrection;
+                pos = pos.WithZ(pos.Z + zCorrection);
 
                 SceneObjectGroup rezGroup =
                     this.RezSingleObjectToWorld(remoteClient, itemID,

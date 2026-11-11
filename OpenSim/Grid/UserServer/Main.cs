@@ -289,7 +289,7 @@ namespace OpenSim.Grid.UserServer
 
         protected virtual void RegisterHttpHandlers()
         {
-            m_loginService.RegisterHandlers(m_httpServer, true);
+            m_loginService.RegisterHandlers(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

@@ -2670,17 +2670,17 @@ namespace OpenSim.Region.Framework.Scenes
             Vector3 best = pos;
 
             if (best.X > (float)maxX)
-                best.X = (float)maxX;
+                best = best.WithX((float)maxX);
             if (best.Y > (float)maxY)
-                best.Y = (float)maxY;
+                best = best.WithY((float)maxY);
 
             float minZ = GetGroundAt((int)best.X, (int)best.Y);
             if (best.X < 0.0f)
-                best.X = 0.0f;
+                best = best.WithX(0.0f);
             if (best.Y < 0.0f)
-                best.Y = 0.0f;
+                best = best.WithY(0.0f);
             if (best.Z < minZ)
-                best.Z = minZ;
+                best = best.WithZ(minZ);
 
             return best;
         }
@@ -2711,23 +2711,23 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 // x + 1
                 newx = thisx + 1;
-                pos.X = ((pos.X - Constants.RegionSize));
+                pos = pos.WithX(((pos.X - Constants.RegionSize)));
             }
             else if (attemptedPosition.X < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
             {
                 newx = thisx - 1;
-                pos.X = ((pos.X + Constants.RegionSize));
+                pos = pos.WithX(((pos.X + Constants.RegionSize)));
             }
 
             if (attemptedPosition.Y >= Constants.OUTSIDE_REGION)
             {
                 newy = thisy + 1;
-                pos.Y = ((pos.Y - Constants.RegionSize));
+                pos = pos.WithY(((pos.Y - Constants.RegionSize)));
             }
             else if (attemptedPosition.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
             {
                 newy = thisy - 1;
-                pos.Y = ((pos.Y + Constants.RegionSize));
+                pos = pos.WithY(((pos.Y + Constants.RegionSize)));
             }
 
             if (newx < 0 || newy < 0)
@@ -4921,7 +4921,7 @@ namespace OpenSim.Region.Framework.Scenes
                 float newPosZ = posZLimit + localAVHeight;
                 if (posZLimit >= (position.Z - (localAVHeight / 2)) && !(Single.IsInfinity(newPosZ) || Single.IsNaN(newPosZ)))
                 {
-                    position.Z = newPosZ;
+                    position = position.WithZ(newPosZ);
                 }
 
                 avatar.StandUp(false, true);

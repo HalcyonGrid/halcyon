@@ -1126,7 +1126,7 @@ namespace OpenSim.Region.CoreModules.Agent.SceneView
         {
             Vector3 clientAbsPosition = m_presence.AbsolutePosition;
 
-            clientAbsPosition.Z = 0;//Force to the ground, we only want the 2D distance
+            clientAbsPosition = clientAbsPosition.WithZ(0);//Force to the ground, we only want the 2D distance
 
             bool success = Util.DistanceLessThan(
                 clientAbsPosition,
@@ -1137,7 +1137,7 @@ namespace OpenSim.Region.CoreModules.Agent.SceneView
             {
                 Vector3 clientCamPos = m_presence.CameraPosition;
 
-                clientCamPos.Z = 0;//Force to the ground, we only want the 2D distance
+                clientCamPos = clientCamPos.WithZ(0);//Force to the ground, we only want the 2D distance
                 success = Util.DistanceLessThan(
                     clientCamPos,
                     new Vector3(x * Constants.TerrainPatchSize, y * Constants.TerrainPatchSize, 0),

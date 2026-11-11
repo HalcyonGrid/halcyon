@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using OpenSim.Framework;
 using System;
 using System.Collections.Generic;
 
@@ -112,8 +113,8 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 
             if (m_windSpeeds != null)
             {
-                windVector.X = m_windSpeeds[y * 16 + x].X;
-                windVector.Y = m_windSpeeds[y * 16 + x].Y;
+                windVector = windVector.WithX(m_windSpeeds[y * 16 + x].X);
+                windVector = windVector.WithY(m_windSpeeds[y * 16 + x].Y);
             }
 
             return windVector;

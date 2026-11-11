@@ -40,7 +40,6 @@ using LibreMetaverse.Imaging;
 using LibreMetaverse.StructuredData;
 using OpenSim.Data;
 using OpenSim.Framework.Communications.Cache;
-using CSJ2K;
 
 // using OpenSim.Region.Framework.Interfaces;
 

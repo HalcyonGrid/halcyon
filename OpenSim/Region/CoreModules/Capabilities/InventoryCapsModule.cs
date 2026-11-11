@@ -874,7 +874,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
             public void Close()
             {
-                m_inventoryPool.Shutdown(false, 0);
+                m_inventoryPool.Shutdown(0);
             }
 
             private void AsyncFetchInventoryDescendents(IHttpServer server, string path, OSHttpRequest httpRequest, OSHttpResponse httpResponse)

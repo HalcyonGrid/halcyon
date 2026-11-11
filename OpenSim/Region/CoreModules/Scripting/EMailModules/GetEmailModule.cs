@@ -29,8 +29,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using DotNetOpenMail;
-using DotNetOpenMail.SmtpAuth;
 using log4net;
 using Nini.Config;
 using LibreMetaverse;

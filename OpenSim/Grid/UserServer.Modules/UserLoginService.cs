@@ -123,7 +123,7 @@ namespace OpenSim.Grid.UserServer.Modules
             m_regionProfileService = regionProfileService;
         }
 
-        public void RegisterHandlers(BaseHttpServer httpServer, bool registerOpenIDHandlers)
+        public void RegisterHandlers(BaseHttpServer httpServer)
         {
             m_currencySymbol = m_config.CurrencySymbol;
 
@@ -139,15 +139,6 @@ namespace OpenSim.Grid.UserServer.Modules
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("login_to_simulator"), XmlRpcLoginMethod));
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("set_login_params"), XmlRPCSetLoginParams));
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession));
-
-            if (registerOpenIDHandlers)
-            {
-                // Handler for OpenID avatar identity pages
-                m_httpServer.AddStreamHandler(new OpenIdStreamHandler("GET", "/users/", this));
-                // Handlers for the OpenID endpoint server
-                m_httpServer.AddStreamHandler(new OpenIdStreamHandler("POST", "/openid/server/", this));
-                m_httpServer.AddStreamHandler(new OpenIdStreamHandler("GET", "/openid/server/", this));
-            }
         }
 
         public void setloginlevel(int level)

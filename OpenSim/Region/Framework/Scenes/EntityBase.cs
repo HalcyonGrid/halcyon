@@ -115,9 +115,9 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 lock (this)
                 {
-                    m_pos.X = x;
-                    m_pos.Y = y;
-                    m_pos.Z = z;
+                    m_pos = m_pos.WithX(x);
+                    m_pos = m_pos.WithY(y);
+                    m_pos = m_pos.WithZ(z);
                 }
             }
             public void Clear()
