@@ -37,7 +37,7 @@ using ProtoBuf;
 namespace InWorldz.Region.Data.Thoosa.Serialization
 {
     /// <summary>
-    /// Snapshot of an OpenMetaverse.MediaEntry
+    /// Snapshot of an LibreMetaverse.MediaEntry
     /// </summary>
     [ProtoContract]
     public class MediaEntrySnapshot
@@ -55,10 +55,10 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public bool AutoZoom;
 
         [ProtoMember(5)]
-        public OpenMetaverse.MediaPermission ControlPermissions;
+        public LibreMetaverse.MediaPermission ControlPermissions;
 
         [ProtoMember(6)]
-        public OpenMetaverse.MediaControls Controls;
+        public LibreMetaverse.MediaControls Controls;
 
         [ProtoMember(7)]
         public string CurrentURL;
@@ -79,7 +79,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public bool InteractOnFirstClick;
 
         [ProtoMember(13)]
-        public OpenMetaverse.MediaPermission InteractPermissions;
+        public LibreMetaverse.MediaPermission InteractPermissions;
 
         [ProtoMember(14)]
         public string[] WhiteList;
@@ -87,7 +87,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         [ProtoMember(15)]
         public int Width;
 
-        public static MediaEntrySnapshot FromMediaEntry(OpenMetaverse.MediaEntry ent)
+        public static MediaEntrySnapshot FromMediaEntry(LibreMetaverse.MediaEntry ent)
         {
             if (ent == null) return null;
 
@@ -113,9 +113,9 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             return snap;
         }
 
-        public OpenMetaverse.MediaEntry ToMediaEntry()
+        public LibreMetaverse.MediaEntry ToMediaEntry()
         {
-            return new OpenMetaverse.MediaEntry
+            return new LibreMetaverse.MediaEntry
             {
                 AutoLoop = this.AutoLoop,
                 AutoPlay = this.AutoPlay,

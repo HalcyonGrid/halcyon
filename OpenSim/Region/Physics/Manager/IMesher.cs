@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.ConvexDecompositionDotNet;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Physics.Manager
 {
@@ -54,7 +54,7 @@ namespace OpenSim.Region.Physics.Manager
 
     public interface IMesher
     {
-        MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, OpenMetaverse.Vector3 size, float lod, ShapeType shapeType, bool preScale);
+        MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, LibreMetaverse.Vector3 size, float lod, ShapeType shapeType, bool preScale);
 
         ulong TotalProcessedPrims { get; }
         ulong TotalProcessedVerts { get; }
@@ -73,7 +73,7 @@ namespace OpenSim.Region.Physics.Manager
         float[] getVertexListAsFloat();
         List<float3> getVertexListAsFloat3();
 
-        OpenMetaverse.Vector3[] getVertexListAsArray();
+        LibreMetaverse.Vector3[] getVertexListAsArray();
         void ReleaseSourceMeshData();
 
         void Append(IMesh newMesh);

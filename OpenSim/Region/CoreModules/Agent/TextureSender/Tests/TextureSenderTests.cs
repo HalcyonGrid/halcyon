@@ -28,7 +28,7 @@
 using System;
 using NUnit.Framework;
 using NUnit.Framework.SyntaxHelpers;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Tests.Common;
 using OpenSim.Tests.Common.Mock;

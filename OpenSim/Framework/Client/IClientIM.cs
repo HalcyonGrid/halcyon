@@ -26,7 +26,7 @@
  */
 
 using System;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Client
 {

@@ -32,7 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Physics.Manager
 {
@@ -88,7 +88,7 @@ namespace OpenSim.Region.Physics.Manager
         /// <summary>
         /// The target position this object is moving towards
         /// </summary>
-        OpenMetaverse.Vector3 MoveTarget { get; set; }
+        LibreMetaverse.Vector3 MoveTarget { get; set; }
 
         /// <summary>
         /// Time in seconds to try and achieve a completed move to the given MoveTarget
@@ -99,7 +99,7 @@ namespace OpenSim.Region.Physics.Manager
         /// <summary>
         /// Target rotation set by llRotLookAt
         /// </summary>
-        OpenMetaverse.Quaternion RotLookTarget { get; set; }
+        LibreMetaverse.Quaternion RotLookTarget { get; set; }
 
         /// <summary>
         /// This seems to act mostly like a damping strength
@@ -136,7 +136,7 @@ namespace OpenSim.Region.Physics.Manager
         /// <summary>
         /// Angular velocity target. Used by llTargetOmega
         /// </summary>
-        OpenMetaverse.Vector3 AngularVelocityTarget { get; set; }
+        LibreMetaverse.Vector3 AngularVelocityTarget { get; set; }
 
 
         /// <summary>
@@ -147,7 +147,7 @@ namespace OpenSim.Region.Physics.Manager
         /// <summary>
         /// The current region coords of the grabbed object
         /// </summary>
-        OpenMetaverse.Vector3 GrabTarget { get; set; }
+        LibreMetaverse.Vector3 GrabTarget { get; set; }
 
         /// <summary>
         /// The grabbed object's tau (time to move to the target)
@@ -162,6 +162,6 @@ namespace OpenSim.Region.Physics.Manager
         /// <summary>
         /// Specifies which of the respective rotation axes are locked
         /// </summary>
-        OpenMetaverse.Vector3 LockedAxes { get; set; }
+        LibreMetaverse.Vector3 LockedAxes { get; set; }
     }
 }

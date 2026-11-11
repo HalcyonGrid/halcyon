@@ -32,8 +32,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenMetaverse;
-using TransactionInfoBlock = OpenMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
+using LibreMetaverse;
+using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Scenes;
 using System.Net;
@@ -41,7 +41,7 @@ using System.Xml;
 using OpenSim.Region.Framework.Interfaces;
 using log4net;
 using System.Reflection;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 
 namespace OpenSim.Region.CoreModules.Agent.BotManager
 {
@@ -85,7 +85,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public UUID OwnerID { get; private set; }
 
-        public OpenMetaverse.UUID AgentID { get { return m_UUID; } }
+        public LibreMetaverse.UUID AgentID { get { return m_UUID; } }
 
         public BotMovementController MovementController { get; private set; }
 
@@ -311,7 +311,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
         }
 
-        public void SendChatMessage(string message, byte type, OpenMetaverse.Vector3 fromPos, string fromName, OpenMetaverse.UUID fromAgentID, OpenMetaverse.UUID ownerID, byte source, byte audible)
+        public void SendChatMessage(string message, byte type, LibreMetaverse.Vector3 fromPos, string fromName, LibreMetaverse.UUID fromAgentID, LibreMetaverse.UUID ownerID, byte source, byte audible)
         {
         }
 
@@ -364,28 +364,28 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         #region IClientAPI Properties / Methods
 
-        public OpenMetaverse.Vector3 StartPos
+        public LibreMetaverse.Vector3 StartPos
         {
             get;
             set;
         }
 
-        public OpenMetaverse.UUID AgentId
+        public LibreMetaverse.UUID AgentId
         {
             get { return m_UUID; }
         }
 
-        public OpenMetaverse.UUID SessionId
+        public LibreMetaverse.UUID SessionId
         {
             get { return m_sessionId; }
         }
 
-        public OpenMetaverse.UUID SecureSessionId
+        public LibreMetaverse.UUID SecureSessionId
         {
             get { return UUID.Zero; }
         }
 
-        public OpenMetaverse.UUID ActiveGroupId
+        public LibreMetaverse.UUID ActiveGroupId
         {
             get { return UUID.Zero; }
         }
@@ -400,10 +400,10 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             get { return 0; }
         }
 
-        public ulong GetGroupPowers(OpenMetaverse.UUID groupID) { return 0; }
-        public ulong? GetGroupPowersOrNull(OpenMetaverse.UUID groupID) { return null; }
+        public ulong GetGroupPowers(LibreMetaverse.UUID groupID) { return 0; }
+        public ulong? GetGroupPowersOrNull(LibreMetaverse.UUID groupID) { return null; }
 
-        public bool IsGroupMember(OpenMetaverse.UUID GroupID) { return false; }
+        public bool IsGroupMember(LibreMetaverse.UUID GroupID) { return false; }
 
         public string FirstName
         {
@@ -608,7 +608,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event GenericCall2 OnStopMovement;
 
-        public event Action<OpenMetaverse.UUID> OnRemoveAvatar;
+        public event Action<LibreMetaverse.UUID> OnRemoveAvatar;
 
         public event ObjectPermissions OnObjectPermissions;
 
@@ -901,7 +901,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void ProcessInPacket(OpenMetaverse.Packets.Packet NewPack)
+        public void ProcessInPacket(LibreMetaverse.Packets.Packet NewPack)
         {
         }
 
@@ -941,7 +941,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendAnimations(OpenMetaverse.UUID[] animID, int[] seqs, OpenMetaverse.UUID sourceAgentId, OpenMetaverse.UUID[] objectIDs)
+        public void SendAnimations(LibreMetaverse.UUID[] animID, int[] seqs, LibreMetaverse.UUID sourceAgentId, LibreMetaverse.UUID[] objectIDs)
         {
         }
 
@@ -965,7 +965,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendWindData(OpenMetaverse.Vector2[] windSpeeds)
+        public void SendWindData(LibreMetaverse.Vector2[] windSpeeds)
         {
         }
 
@@ -973,7 +973,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void MoveAgentIntoRegion(RegionInfo regInfo, OpenMetaverse.Vector3 pos, OpenMetaverse.Vector3 look)
+        public void MoveAgentIntoRegion(RegionInfo regInfo, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 look)
         {
         }
 
@@ -1006,7 +1006,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendLocalTeleport(OpenMetaverse.Vector3 position, OpenMetaverse.Vector3 lookAt, uint flags)
+        public void SendLocalTeleport(LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 lookAt, uint flags)
         {
         }
 
@@ -1022,25 +1022,25 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendPayPrice(OpenMetaverse.UUID objectID, int[] payPrice)
+        public void SendPayPrice(LibreMetaverse.UUID objectID, int[] payPrice)
         {
         }
 
-        public void SendAvatarData(ulong regionHandle, string firstName, string lastName, string grouptitle, OpenMetaverse.UUID avatarID, uint avatarLocalID, 
-            OpenMetaverse.Vector3 Pos, byte[] textureEntry, uint parentID, OpenMetaverse.Quaternion rotation, OpenMetaverse.Vector4 collisionPlane, 
-            OpenMetaverse.Vector3 velocity, bool immediate)
+        public void SendAvatarData(ulong regionHandle, string firstName, string lastName, string grouptitle, LibreMetaverse.UUID avatarID, uint avatarLocalID, 
+            LibreMetaverse.Vector3 Pos, byte[] textureEntry, uint parentID, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector4 collisionPlane, 
+            LibreMetaverse.Vector3 velocity, bool immediate)
         {
         }
 
-        public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, OpenMetaverse.Vector3 position, OpenMetaverse.Vector3 velocity, OpenMetaverse.Vector3 acceleration, OpenMetaverse.Quaternion rotation, OpenMetaverse.UUID agentid, OpenMetaverse.Vector4 collisionPlane)
+        public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
         {
         }
 
-        public void SendCoarseLocationUpdate(List<OpenMetaverse.UUID> users, List<OpenMetaverse.Vector3> CoarseLocations)
+        public void SendCoarseLocationUpdate(List<LibreMetaverse.UUID> users, List<LibreMetaverse.Vector3> CoarseLocations)
         {
         }
 
-        public void AttachObject(uint localID, OpenMetaverse.Quaternion rotation, byte attachPoint, OpenMetaverse.UUID ownerID)
+        public void AttachObject(uint localID, LibreMetaverse.Quaternion rotation, byte attachPoint, LibreMetaverse.UUID ownerID)
         {
         }
 
@@ -1048,11 +1048,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendPrimitiveToClient(object sop, uint clientFlags, OpenMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
+        public void SendPrimitiveToClient(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
         {
         }
 
-        public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, OpenMetaverse.Vector3 lpos)
+        public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos)
         {
         }
 
@@ -1060,7 +1060,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendInventoryFolderDetails(OpenMetaverse.UUID ownerID, InventoryFolderBase folder, List<InventoryItemBase> items, List<InventoryFolderBase> folders, bool fetchFolders, bool fetchItems)
+        public void SendInventoryFolderDetails(LibreMetaverse.UUID ownerID, InventoryFolderBase folder, List<InventoryItemBase> items, List<InventoryFolderBase> folders, bool fetchFolders, bool fetchItems)
         {
         }
 
@@ -1068,7 +1068,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendInventoryItemDetails(OpenMetaverse.UUID ownerID, InventoryItemBase item)
+        public void SendInventoryItemDetails(LibreMetaverse.UUID ownerID, InventoryItemBase item)
         {
         }
 
@@ -1076,7 +1076,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendRemoveInventoryItem(OpenMetaverse.UUID itemID)
+        public void SendRemoveInventoryItem(LibreMetaverse.UUID itemID)
         {
         }
 
@@ -1088,7 +1088,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendTaskInventory(OpenMetaverse.UUID taskID, short serial, byte[] fileName)
+        public void SendTaskInventory(LibreMetaverse.UUID taskID, short serial, byte[] fileName)
         {
         }
 
@@ -1108,27 +1108,27 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendAgentDataUpdate(OpenMetaverse.UUID agentid, OpenMetaverse.UUID activegroupid, string firstname, string lastname, ulong grouppowers, string groupname, string grouptitle)
+        public void SendAgentDataUpdate(LibreMetaverse.UUID agentid, LibreMetaverse.UUID activegroupid, string firstname, string lastname, ulong grouppowers, string groupname, string grouptitle)
         {
         }
 
-        public void SendPreLoadSound(OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, OpenMetaverse.UUID soundID)
+        public void SendPreLoadSound(LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID soundID)
         {
         }
 
-        public void SendPlayAttachedSound(OpenMetaverse.UUID soundID, OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, float gain, byte flags)
+        public void SendPlayAttachedSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, float gain, byte flags)
         {
         }
 
-        public void SendTriggeredSound(OpenMetaverse.UUID soundID, OpenMetaverse.UUID ownerID, OpenMetaverse.UUID objectID, OpenMetaverse.UUID parentID, ulong handle, OpenMetaverse.Vector3 position, float gain)
+        public void SendTriggeredSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID parentID, ulong handle, LibreMetaverse.Vector3 position, float gain)
         {
         }
 
-        public void SendAttachedSoundGainChange(OpenMetaverse.UUID objectID, float gain)
+        public void SendAttachedSoundGainChange(LibreMetaverse.UUID objectID, float gain)
         {
         }
 
-        public void SendNameReply(OpenMetaverse.UUID profileId, string firstname, string lastname)
+        public void SendNameReply(LibreMetaverse.UUID profileId, string firstname, string lastname)
         {
         }
 
@@ -1145,19 +1145,19 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendLoadURL(string objectname, OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, bool groupOwned, string message, string url)
+        public void SendLoadURL(string objectname, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, bool groupOwned, string message, string url)
         {
         }
 
-        public void SendDialog(string objectname, OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, string ownerFirstname, string ownerLastname, string msg, OpenMetaverse.UUID textureID, int ch, string[] buttonlabels)
+        public void SendDialog(string objectname, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, string ownerFirstname, string ownerLastname, string msg, LibreMetaverse.UUID textureID, int ch, string[] buttonlabels)
         {
         }
 
-        public void SendSunPos(OpenMetaverse.Vector3 sunPos, OpenMetaverse.Vector3 sunVel, ulong CurrentTime, uint SecondsPerSunCycle, uint SecondsPerYear, float OrbitalPosition)
+        public void SendSunPos(LibreMetaverse.Vector3 sunPos, LibreMetaverse.Vector3 sunVel, ulong CurrentTime, uint SecondsPerSunCycle, uint SecondsPerYear, float OrbitalPosition)
         {
         }
 
-        public void SendViewerEffect(OpenMetaverse.Packets.ViewerEffectPacket.EffectBlock[] effectBlocks)
+        public void SendViewerEffect(LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[] effectBlocks)
         {
         }
 
@@ -1191,22 +1191,22 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
         }
 
-        public OpenMetaverse.UUID GetDefaultAnimation(string name)
+        public LibreMetaverse.UUID GetDefaultAnimation(string name)
         {
             if (m_defaultAnimations.ContainsKey(name.ToLower()))
                 return m_defaultAnimations[name.ToLower()];
             return UUID.Zero;
         }
 
-        public void SendAvatarProperties(OpenMetaverse.UUID avatarID, string aboutText, string bornOn, byte[] charterMember, string flAbout, uint flags, OpenMetaverse.UUID flImageID, OpenMetaverse.UUID imageID, string profileURL, OpenMetaverse.UUID partnerID)
+        public void SendAvatarProperties(LibreMetaverse.UUID avatarID, string aboutText, string bornOn, byte[] charterMember, string flAbout, uint flags, LibreMetaverse.UUID flImageID, LibreMetaverse.UUID imageID, string profileURL, LibreMetaverse.UUID partnerID)
         {
         }
 
-        public void SendAvatarInterests(OpenMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToText, string languagesText)
+        public void SendAvatarInterests(LibreMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToText, string languagesText)
         {
         }
 
-        public void SendScriptQuestion(OpenMetaverse.UUID taskID, string taskName, string ownerName, OpenMetaverse.UUID itemID, int question)
+        public void SendScriptQuestion(LibreMetaverse.UUID taskID, string taskName, string ownerName, LibreMetaverse.UUID itemID, int question)
         {
         }
 
@@ -1214,11 +1214,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendEstateUUIDList(OpenMetaverse.UUID invoice, int whichList, OpenMetaverse.UUID[] UUIDList, uint estateID)
+        public void SendEstateUUIDList(LibreMetaverse.UUID invoice, int whichList, LibreMetaverse.UUID[] UUIDList, uint estateID)
         {
         }
 
-        public void SendBannedUserList(OpenMetaverse.UUID invoice, EstateBan[] banlist, uint estateID)
+        public void SendBannedUserList(LibreMetaverse.UUID invoice, EstateBan[] banlist, uint estateID)
         {
         }
 
@@ -1226,11 +1226,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendEstateCovenantInformation(OpenMetaverse.UUID covenant, uint lastUpdated)
+        public void SendEstateCovenantInformation(LibreMetaverse.UUID covenant, uint lastUpdated)
         {
         }
 
-        public void SendDetailedEstateData(OpenMetaverse.UUID invoice, string estateName, uint estateID, uint parentEstate, uint estateFlags, uint sunPosition, OpenMetaverse.UUID covenant, uint covenantLastUpdated, string abuseEmail, OpenMetaverse.UUID estateOwner)
+        public void SendDetailedEstateData(LibreMetaverse.UUID invoice, string estateName, uint estateID, uint parentEstate, uint estateFlags, uint sunPosition, LibreMetaverse.UUID covenant, uint covenantLastUpdated, string abuseEmail, LibreMetaverse.UUID estateOwner)
         {
         }
 
@@ -1238,7 +1238,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendLandAccessListData(List<OpenMetaverse.UUID> avatars, uint accessFlag, int localLandID)
+        public void SendLandAccessListData(List<LibreMetaverse.UUID> avatars, uint accessFlag, int localLandID)
         {
         }
 
@@ -1246,7 +1246,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendLandObjectOwners(LandData land, List<OpenMetaverse.UUID> groups, Dictionary<OpenMetaverse.UUID, int> ownersAndCount)
+        public void SendLandObjectOwners(LandData land, List<LibreMetaverse.UUID> groups, Dictionary<LibreMetaverse.UUID, int> ownersAndCount)
         {
         }
 
@@ -1258,11 +1258,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendParcelMediaUpdate(string mediaUrl, OpenMetaverse.UUID mediaTextureID, byte autoScale, string mediaType, string mediaDesc, int mediaWidth, int mediaHeight, byte mediaLoop)
+        public void SendParcelMediaUpdate(string mediaUrl, LibreMetaverse.UUID mediaTextureID, byte autoScale, string mediaType, string mediaDesc, int mediaWidth, int mediaHeight, byte mediaLoop)
         {
         }
 
-        public void SendAssetUploadCompleteMessage(sbyte AssetType, bool Success, OpenMetaverse.UUID AssetFullID)
+        public void SendAssetUploadCompleteMessage(sbyte AssetType, bool Success, LibreMetaverse.UUID AssetFullID)
         {
         }
 
@@ -1270,7 +1270,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendXferRequest(ulong XferID, short AssetType, OpenMetaverse.UUID vFileID, byte FilePath, byte[] FileName)
+        public void SendXferRequest(ulong XferID, short AssetType, LibreMetaverse.UUID vFileID, byte FilePath, byte[] FileName)
         {
         }
 
@@ -1278,15 +1278,15 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendImageFirstPart(ushort numParts, OpenMetaverse.UUID ImageUUID, uint ImageSize, byte[] ImageData, byte imageCodec)
+        public void SendImageFirstPart(ushort numParts, LibreMetaverse.UUID ImageUUID, uint ImageSize, byte[] ImageData, byte imageCodec)
         {
         }
 
-        public void SendImageNextPart(ushort partNumber, OpenMetaverse.UUID imageUuid, byte[] imageData)
+        public void SendImageNextPart(ushort partNumber, LibreMetaverse.UUID imageUuid, byte[] imageData)
         {
         }
 
-        public void SendImageNotFound(OpenMetaverse.UUID imageid)
+        public void SendImageNotFound(LibreMetaverse.UUID imageid)
         {
         }
 
@@ -1298,27 +1298,27 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendObjectPropertiesFamilyData(uint RequestFlags, OpenMetaverse.UUID ObjectUUID, OpenMetaverse.UUID OwnerID, OpenMetaverse.UUID GroupID, uint BaseMask, uint OwnerMask, uint GroupMask, uint EveryoneMask, uint NextOwnerMask, int OwnershipCost, byte SaleType, int SalePrice, uint Category, OpenMetaverse.UUID LastOwnerID, string ObjectName, string Description)
+        public void SendObjectPropertiesFamilyData(uint RequestFlags, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerID, LibreMetaverse.UUID GroupID, uint BaseMask, uint OwnerMask, uint GroupMask, uint EveryoneMask, uint NextOwnerMask, int OwnershipCost, byte SaleType, int SalePrice, uint Category, LibreMetaverse.UUID LastOwnerID, string ObjectName, string Description)
         {
         }
 
-        public void SendObjectPropertiesReply(OpenMetaverse.UUID ItemID, ulong CreationDate, OpenMetaverse.UUID CreatorUUID, OpenMetaverse.UUID FolderUUID, OpenMetaverse.UUID FromTaskUUID, OpenMetaverse.UUID GroupUUID, short InventorySerial, OpenMetaverse.UUID LastOwnerUUID, OpenMetaverse.UUID ObjectUUID, OpenMetaverse.UUID OwnerUUID, string TouchTitle, byte[] TextureID, string SitTitle, string ItemName, string ItemDescription, uint OwnerMask, uint NextOwnerMask, uint GroupMask, uint EveryoneMask, uint BaseMask, uint FoldedOwnerMask, uint FoldedNextOwnerMask, byte saleType, int salePrice)
+        public void SendObjectPropertiesReply(LibreMetaverse.UUID ItemID, ulong CreationDate, LibreMetaverse.UUID CreatorUUID, LibreMetaverse.UUID FolderUUID, LibreMetaverse.UUID FromTaskUUID, LibreMetaverse.UUID GroupUUID, short InventorySerial, LibreMetaverse.UUID LastOwnerUUID, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerUUID, string TouchTitle, byte[] TextureID, string SitTitle, string ItemName, string ItemDescription, uint OwnerMask, uint NextOwnerMask, uint GroupMask, uint EveryoneMask, uint BaseMask, uint FoldedOwnerMask, uint FoldedNextOwnerMask, byte saleType, int salePrice)
         {
         }
 
-        public void SendAgentOffline(OpenMetaverse.UUID[] agentIDs)
+        public void SendAgentOffline(LibreMetaverse.UUID[] agentIDs)
         {
         }
 
-        public void SendAgentOnline(OpenMetaverse.UUID[] agentIDs)
+        public void SendAgentOnline(LibreMetaverse.UUID[] agentIDs)
         {
         }
 
-        public void SendSitResponse(OpenMetaverse.UUID TargetID, OpenMetaverse.Vector3 OffsetPos, OpenMetaverse.Quaternion SitOrientation, bool autopilot, OpenMetaverse.Vector3 CameraAtOffset, OpenMetaverse.Vector3 CameraEyeOffset, bool ForceMouseLook)
+        public void SendSitResponse(LibreMetaverse.UUID TargetID, LibreMetaverse.Vector3 OffsetPos, LibreMetaverse.Quaternion SitOrientation, bool autopilot, LibreMetaverse.Vector3 CameraAtOffset, LibreMetaverse.Vector3 CameraEyeOffset, bool ForceMouseLook)
         {
         }
 
-        public void SendAdminResponse(OpenMetaverse.UUID Token, uint AdminLevel)
+        public void SendAdminResponse(LibreMetaverse.UUID Token, uint AdminLevel)
         {
         }
 
@@ -1326,23 +1326,23 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendGroupNameReply(OpenMetaverse.UUID groupLLUID, string GroupName)
+        public void SendGroupNameReply(LibreMetaverse.UUID groupLLUID, string GroupName)
         {
         }
 
-        public void SendJoinGroupReply(OpenMetaverse.UUID groupID, bool success)
+        public void SendJoinGroupReply(LibreMetaverse.UUID groupID, bool success)
         {
         }
 
-        public void SendEjectGroupMemberReply(OpenMetaverse.UUID agentID, OpenMetaverse.UUID groupID, bool success)
+        public void SendEjectGroupMemberReply(LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, bool success)
         {
         }
 
-        public void SendLeaveGroupReply(OpenMetaverse.UUID groupID, bool success)
+        public void SendLeaveGroupReply(LibreMetaverse.UUID groupID, bool success)
         {
         }
 
-        public void SendCreateGroupReply(OpenMetaverse.UUID groupID, bool success, string message)
+        public void SendCreateGroupReply(LibreMetaverse.UUID groupID, bool success, string message)
         {
         }
 
@@ -1350,7 +1350,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendScriptRunningReply(OpenMetaverse.UUID objectID, OpenMetaverse.UUID itemID, bool running)
+        public void SendScriptRunningReply(LibreMetaverse.UUID objectID, LibreMetaverse.UUID itemID, bool running)
         {
         }
 
@@ -1373,7 +1373,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event Action<IClientAPI> OnConnectionClosed;
 
-        public void SendBlueBoxMessage(OpenMetaverse.UUID FromAvatarID, string FromAvatarName, string Message)
+        public void SendBlueBoxMessage(LibreMetaverse.UUID FromAvatarID, string FromAvatarName, string Message)
         {
         }
 
@@ -1394,51 +1394,51 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             return String.Empty;
         }
 
-        public void SendSetFollowCamProperties(OpenMetaverse.UUID objectID, Dictionary<int, float> parameters)
+        public void SendSetFollowCamProperties(LibreMetaverse.UUID objectID, Dictionary<int, float> parameters)
         {
         }
 
-        public void SendClearFollowCamProperties(OpenMetaverse.UUID objectID)
+        public void SendClearFollowCamProperties(LibreMetaverse.UUID objectID)
         {
         }
 
-        public void SendRegionHandle(OpenMetaverse.UUID regoinID, ulong handle)
+        public void SendRegionHandle(LibreMetaverse.UUID regoinID, ulong handle)
         {
         }
 
-        public void SendParcelInfo(RegionInfo info, LandData land, OpenMetaverse.UUID parcelID, uint x, uint y)
+        public void SendParcelInfo(RegionInfo info, LandData land, LibreMetaverse.UUID parcelID, uint x, uint y)
         {
         }
 
-        public void SendScriptTeleportRequest(string objName, string simName, OpenMetaverse.Vector3 pos, OpenMetaverse.Vector3 lookAt)
+        public void SendScriptTeleportRequest(string objName, string simName, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 lookAt)
         {
         }
 
-        public void SendDirPlacesReply(OpenMetaverse.UUID queryID, DirPlacesReplyData[] data)
+        public void SendDirPlacesReply(LibreMetaverse.UUID queryID, DirPlacesReplyData[] data)
         {
         }
 
-        public void SendDirPeopleReply(OpenMetaverse.UUID queryID, DirPeopleReplyData[] data)
+        public void SendDirPeopleReply(LibreMetaverse.UUID queryID, DirPeopleReplyData[] data)
         {
         }
 
-        public void SendDirEventsReply(OpenMetaverse.UUID queryID, DirEventsReplyData[] data)
+        public void SendDirEventsReply(LibreMetaverse.UUID queryID, DirEventsReplyData[] data)
         {
         }
 
-        public void SendDirGroupsReply(OpenMetaverse.UUID queryID, DirGroupsReplyData[] data)
+        public void SendDirGroupsReply(LibreMetaverse.UUID queryID, DirGroupsReplyData[] data)
         {
         }
 
-        public void SendDirClassifiedReply(OpenMetaverse.UUID queryID, DirClassifiedReplyData[] data)
+        public void SendDirClassifiedReply(LibreMetaverse.UUID queryID, DirClassifiedReplyData[] data)
         {
         }
 
-        public void SendDirLandReply(OpenMetaverse.UUID queryID, DirLandReplyData[] data)
+        public void SendDirLandReply(LibreMetaverse.UUID queryID, DirLandReplyData[] data)
         {
         }
 
-        public void SendDirPopularReply(OpenMetaverse.UUID queryID, DirPopularReplyData[] data)
+        public void SendDirPopularReply(LibreMetaverse.UUID queryID, DirPopularReplyData[] data)
         {
         }
 
@@ -1450,39 +1450,39 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendAvatarGroupsReply(OpenMetaverse.UUID avatarID, GroupMembershipData[] data)
+        public void SendAvatarGroupsReply(LibreMetaverse.UUID avatarID, GroupMembershipData[] data)
         {
         }
 
-        public void SendOfferCallingCard(OpenMetaverse.UUID srcID, OpenMetaverse.UUID transactionID)
+        public void SendOfferCallingCard(LibreMetaverse.UUID srcID, LibreMetaverse.UUID transactionID)
         {
         }
 
-        public void SendAcceptCallingCard(OpenMetaverse.UUID transactionID)
+        public void SendAcceptCallingCard(LibreMetaverse.UUID transactionID)
         {
         }
 
-        public void SendDeclineCallingCard(OpenMetaverse.UUID transactionID)
+        public void SendDeclineCallingCard(LibreMetaverse.UUID transactionID)
         {
         }
 
-        public void SendTerminateFriend(OpenMetaverse.UUID exFriendID)
+        public void SendTerminateFriend(LibreMetaverse.UUID exFriendID)
         {
         }
 
-        public void SendAvatarClassifiedReply(OpenMetaverse.UUID targetID, OpenMetaverse.UUID[] classifiedID, string[] name)
+        public void SendAvatarClassifiedReply(LibreMetaverse.UUID targetID, LibreMetaverse.UUID[] classifiedID, string[] name)
         {
         }
 
-        public void SendAvatarInterestsReply(OpenMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToTask, string languagesText)
+        public void SendAvatarInterestsReply(LibreMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToTask, string languagesText)
         {
         }
 
-        public void SendClassifiedInfoReply(OpenMetaverse.UUID classifiedID, OpenMetaverse.UUID creatorID, uint creationDate, uint expirationDate, uint category, string name, string description, OpenMetaverse.UUID parcelID, uint parentEstate, OpenMetaverse.UUID snapshotID, string simName, OpenMetaverse.Vector3 globalPos, string parcelName, byte classifiedFlags, int price)
+        public void SendClassifiedInfoReply(LibreMetaverse.UUID classifiedID, LibreMetaverse.UUID creatorID, uint creationDate, uint expirationDate, uint category, string name, string description, LibreMetaverse.UUID parcelID, uint parentEstate, LibreMetaverse.UUID snapshotID, string simName, LibreMetaverse.Vector3 globalPos, string parcelName, byte classifiedFlags, int price)
         {
         }
 
-        public void SendAgentDropGroup(OpenMetaverse.UUID groupID)
+        public void SendAgentDropGroup(LibreMetaverse.UUID groupID)
         {
         }
 
@@ -1490,23 +1490,23 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendAvatarNotesReply(OpenMetaverse.UUID targetID, string text)
+        public void SendAvatarNotesReply(LibreMetaverse.UUID targetID, string text)
         {
         }
 
-        public void SendAvatarPicksReply(OpenMetaverse.UUID targetID, Dictionary<OpenMetaverse.UUID, string> picks)
+        public void SendAvatarPicksReply(LibreMetaverse.UUID targetID, Dictionary<LibreMetaverse.UUID, string> picks)
         {
         }
 
-        public void SendPickInfoReply(OpenMetaverse.UUID pickID, OpenMetaverse.UUID creatorID, bool topPick, OpenMetaverse.UUID parcelID, string name, string desc, OpenMetaverse.UUID snapshotID, string user, string originalName, string simName, OpenMetaverse.Vector3 posGlobal, int sortOrder, bool enabled)
+        public void SendPickInfoReply(LibreMetaverse.UUID pickID, LibreMetaverse.UUID creatorID, bool topPick, LibreMetaverse.UUID parcelID, string name, string desc, LibreMetaverse.UUID snapshotID, string user, string originalName, string simName, LibreMetaverse.Vector3 posGlobal, int sortOrder, bool enabled)
         {
         }
 
-        public void SendAvatarClassifiedReply(OpenMetaverse.UUID targetID, Dictionary<OpenMetaverse.UUID, string> classifieds)
+        public void SendAvatarClassifiedReply(LibreMetaverse.UUID targetID, Dictionary<LibreMetaverse.UUID, string> classifieds)
         {
         }
 
-        public void SendParcelDwellReply(int localID, OpenMetaverse.UUID parcelID, float dwell)
+        public void SendParcelDwellReply(int localID, LibreMetaverse.UUID parcelID, float dwell)
         {
         }
 
@@ -1531,15 +1531,15 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             return false;
         }
 
-        public void SendChangeUserRights(OpenMetaverse.UUID agent, OpenMetaverse.UUID agentRelated, int relatedRights)
+        public void SendChangeUserRights(LibreMetaverse.UUID agent, LibreMetaverse.UUID agentRelated, int relatedRights)
         {
         }
 
-        public void SendTextBoxRequest(string message, int chatChannel, string objectname, OpenMetaverse.UUID ownerID, string firstName, string lastName, OpenMetaverse.UUID objectId)
+        public void SendTextBoxRequest(string message, int chatChannel, string objectname, LibreMetaverse.UUID ownerID, string firstName, string lastName, LibreMetaverse.UUID objectId)
         {
         }
 
-        public void FreezeMe(uint flags, OpenMetaverse.UUID whoKey, string whoName)
+        public void FreezeMe(uint flags, LibreMetaverse.UUID whoKey, string whoName)
         {
             bool freeze = ((flags & 1) == 0);
             if (freeze != m_frozenUser)
@@ -1571,7 +1571,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void SendTelehubInfo(OpenMetaverse.Vector3 TelehubPos, OpenMetaverse.Quaternion TelehubRot, List<OpenMetaverse.Vector3> SpawnPoint, OpenMetaverse.UUID ObjectID, string nameT)
+        public void SendTelehubInfo(LibreMetaverse.Vector3 TelehubPos, LibreMetaverse.Quaternion TelehubRot, List<LibreMetaverse.Vector3> SpawnPoint, LibreMetaverse.UUID ObjectID, string nameT)
         {
         }
 

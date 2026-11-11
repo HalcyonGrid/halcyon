@@ -33,7 +33,7 @@ using System.IO;
 using System.Reflection;
 using log4net;
 using MySql.Data.MySqlClient;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 
 namespace OpenSim.Data.MySQL

@@ -42,7 +42,7 @@ using System.Reflection;
 using InWorldz.Phlox.Glue;
 using InWorldz.Phlox.Types;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using Nini.Config;
 using System.Threading;
 using OpenSim.Region.Framework;
@@ -330,18 +330,18 @@ namespace InWorldz.Phlox.Engine
             frontEnd.Compile(scriptSource);
         }
 
-        void EventManager_OnStopScript(uint localID, OpenMetaverse.UUID itemID)
+        void EventManager_OnStopScript(uint localID, LibreMetaverse.UUID itemID)
         {
             _exeScheduler.ChangeEnabledStatus(itemID, EnableDisableFlag.GeneralDisable);
         }
 
-        void EventManager_OnStartScript(uint localID, OpenMetaverse.UUID itemID)
+        void EventManager_OnStartScript(uint localID, LibreMetaverse.UUID itemID)
         {
             _exeScheduler.ChangeEnabledStatus(itemID, EnableDisableFlag.GeneralEnable);
         }
 
         void EventManager_OnGetScriptRunning(OpenSim.Framework.IClientAPI controllingClient, 
-            OpenMetaverse.UUID objectID, OpenMetaverse.UUID itemID)
+            LibreMetaverse.UUID objectID, LibreMetaverse.UUID itemID)
         {
             _exeScheduler.PostScriptInfoRequest(new ScriptInfoRequest(itemID, ScriptInfoRequest.Type.ScriptRunningRequest,
                 delegate(ScriptInfoRequest req)
@@ -356,12 +356,12 @@ namespace InWorldz.Phlox.Engine
             ));
         }
 
-        void EventManager_OnScriptReset(uint localID, OpenMetaverse.UUID itemID)
+        void EventManager_OnScriptReset(uint localID, LibreMetaverse.UUID itemID)
         {
             _exeScheduler.ResetScript(itemID);
         }
 
-        void EventManager_OnRemoveScript(uint localID, OpenMetaverse.UUID itemID, SceneObjectPart part, EventManager.ScriptPostUnloadDelegate callback, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
+        void EventManager_OnRemoveScript(uint localID, LibreMetaverse.UUID itemID, SceneObjectPart part, EventManager.ScriptPostUnloadDelegate callback, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
         {
             _scriptLoader.PostLoadUnloadRequest(
                 new LoadUnloadRequest
@@ -418,7 +418,7 @@ namespace InWorldz.Phlox.Engine
             });
         }
 
-        void EventManager_OnReloadScript(uint localID, OpenMetaverse.UUID itemID, string script,
+        void EventManager_OnReloadScript(uint localID, LibreMetaverse.UUID itemID, string script,
             int? startParam, ScriptStartFlags startFlags, string engine, int stateSource, ICompilationListener listener)
         {
             //try to find the prim associated with the localid
@@ -525,7 +525,7 @@ namespace InWorldz.Phlox.Engine
             return retVars;
         }
 
-        public bool PostScriptEvent(OpenMetaverse.UUID itemID, OpenSim.Region.ScriptEngine.Shared.EventParams parms)
+        public bool PostScriptEvent(LibreMetaverse.UUID itemID, OpenSim.Region.ScriptEngine.Shared.EventParams parms)
         {
             FunctionSig eventInfo = _eventList.GetEventByName(parms.EventName);
             VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(parms.DetectParams);
@@ -560,22 +560,22 @@ namespace InWorldz.Phlox.Engine
             return false;
         }
 
-        public OpenSim.Region.ScriptEngine.Shared.DetectParams GetDetectParams(OpenMetaverse.UUID item, int number)
+        public OpenSim.Region.ScriptEngine.Shared.DetectParams GetDetectParams(LibreMetaverse.UUID item, int number)
         {
             throw new NotImplementedException();
         }
 
-        public void SetMinEventDelay(OpenMetaverse.UUID itemID, double delay)
+        public void SetMinEventDelay(LibreMetaverse.UUID itemID, double delay)
         {
             throw new NotImplementedException();
         }
 
-        public int GetStartParameter(OpenMetaverse.UUID itemID)
+        public int GetStartParameter(LibreMetaverse.UUID itemID)
         {
             throw new NotImplementedException();
         }
 
-        public void SetScriptState(OpenMetaverse.UUID itemID, bool state)
+        public void SetScriptState(LibreMetaverse.UUID itemID, bool state)
         {
             EnableDisableFlag flag = state ? EnableDisableFlag.GeneralEnable : EnableDisableFlag.GeneralDisable;
             _exeScheduler.ChangeEnabledStatus(itemID, flag);
@@ -586,7 +586,7 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         /// <param name="itemID"></param>
         /// <returns></returns>
-        public bool GetScriptState(OpenMetaverse.UUID itemID)
+        public bool GetScriptState(LibreMetaverse.UUID itemID)
         {
             VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script == null)
@@ -594,17 +594,17 @@ namespace InWorldz.Phlox.Engine
             return script.ScriptState.Enabled;
         }
 
-        public void SetState(OpenMetaverse.UUID itemID, string newState)
+        public void SetState(LibreMetaverse.UUID itemID, string newState)
         {
             throw new NotImplementedException();
         }
 
-        public void ApiResetScript(OpenMetaverse.UUID itemID)
+        public void ApiResetScript(LibreMetaverse.UUID itemID)
         {
             _exeScheduler.ResetNow(itemID);
         }
 
-        public void ResetScript(OpenMetaverse.UUID itemID)
+        public void ResetScript(LibreMetaverse.UUID itemID)
         {
             _exeScheduler.ResetScript(itemID);
         }
@@ -624,7 +624,7 @@ namespace InWorldz.Phlox.Engine
             get { return "InWorldz.Phlox";  }
         }
 
-        public IScriptApi GetApi(OpenMetaverse.UUID itemID, string name)
+        public IScriptApi GetApi(LibreMetaverse.UUID itemID, string name)
         {
             throw new NotImplementedException();
         }
@@ -649,12 +649,12 @@ namespace InWorldz.Phlox.Engine
         #region IScriptModule Members
 
 
-        public string GetAssemblyName(OpenMetaverse.UUID itemID)
+        public string GetAssemblyName(LibreMetaverse.UUID itemID)
         {
             throw new NotImplementedException();
         }
 
-        public string GetXMLState(OpenMetaverse.UUID itemID, StopScriptReason stopScriptReason)
+        public string GetXMLState(LibreMetaverse.UUID itemID, StopScriptReason stopScriptReason)
         {
             if (!_masterScheduler.IsRunning)
             {
@@ -681,7 +681,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        public byte[] GetBinaryStateSnapshot(OpenMetaverse.UUID itemID, StopScriptReason stopScriptReason)
+        public byte[] GetBinaryStateSnapshot(LibreMetaverse.UUID itemID, StopScriptReason stopScriptReason)
         {
             if (!_masterScheduler.IsRunning)
             {
@@ -741,7 +741,7 @@ namespace InWorldz.Phlox.Engine
             return info;
         }
 
-        public bool PostScriptEvent(OpenMetaverse.UUID itemID, string name, object[] args)
+        public bool PostScriptEvent(LibreMetaverse.UUID itemID, string name, object[] args)
         {
             return this.PostScriptEvent(itemID, new OpenSim.Region.ScriptEngine.Shared.EventParams(name, args, null));
         }

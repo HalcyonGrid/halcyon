@@ -27,7 +27,7 @@
 
 using System;
 using System.Xml.Serialization;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework
 {

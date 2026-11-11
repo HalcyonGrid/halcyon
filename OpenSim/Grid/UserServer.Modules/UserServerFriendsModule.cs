@@ -34,7 +34,7 @@ using System.Net;
 using log4net;
 using Nwc.XmlRpc;
 using ProtoBuf;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Messages;

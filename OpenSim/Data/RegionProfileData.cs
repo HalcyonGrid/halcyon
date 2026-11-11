@@ -28,7 +28,7 @@
 using System;
 using System.Collections;
 using Nwc.XmlRpc;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 
 namespace OpenSim.Data

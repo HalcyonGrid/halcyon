@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Data
 {

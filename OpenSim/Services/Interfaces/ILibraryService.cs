@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Services.Interfaces
 {

@@ -54,7 +54,7 @@ namespace InWorldz.PhysxPhysics
         /// <param name="position"></param>
         /// <param name="rotation"></param>
         /// <returns></returns>
-        public static PhysX.RigidDynamic CreateRigidDynamic(PhysxScene scene, PhysicsShape shape, OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation,
+        public static PhysX.RigidDynamic CreateRigidDynamic(PhysxScene scene, PhysicsShape shape, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
             bool physical, bool kinematic, Material material)
         {
             PhysX.RigidDynamic physActor = scene.SceneImpl.Physics.CreateRigidDynamic();
@@ -88,7 +88,7 @@ namespace InWorldz.PhysxPhysics
         /// <param name="position"></param>
         /// <param name="rotation"></param>
         /// <returns></returns>
-        public static PhysX.RigidStatic CreateRigidStatic(PhysxScene scene, PhysicsShape shape, OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation,
+        public static PhysX.RigidStatic CreateRigidStatic(PhysxScene scene, PhysicsShape shape, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
             Material material)
         {
             PhysX.RigidStatic physActor = scene.SceneImpl.Physics.CreateRigidStatic();
@@ -97,7 +97,7 @@ namespace InWorldz.PhysxPhysics
             return physActor;
         }
 
-        private static void SetCommonProperties(PhysxScene scene, PhysicsShape shape, OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation, PhysX.RigidActor physActor,
+        private static void SetCommonProperties(PhysxScene scene, PhysicsShape shape, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, PhysX.RigidActor physActor,
             bool physical, Material material)
         {
             shape.AssignToActor(physActor, material.PhyMaterial, physical);
@@ -106,8 +106,8 @@ namespace InWorldz.PhysxPhysics
                 PhysX.Math.Matrix.Translation(position.X, position.Y, position.Z);
         }
 
-        public static PhysX.RigidActor CreateProperInitialActor(PhysicsShape meshedShape, PhysxScene scene, OpenMetaverse.Vector3 pos, 
-            OpenMetaverse.Quaternion rotation, PhysicsScene.AddPrimShapeFlags flags, out bool kinematicStatic,
+        public static PhysX.RigidActor CreateProperInitialActor(PhysicsShape meshedShape, PhysxScene scene, LibreMetaverse.Vector3 pos, 
+            LibreMetaverse.Quaternion rotation, PhysicsScene.AddPrimShapeFlags flags, out bool kinematicStatic,
             Material material)
         {
             bool isPhysical = (flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0;

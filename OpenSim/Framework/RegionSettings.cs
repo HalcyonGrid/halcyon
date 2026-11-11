@@ -27,7 +27,7 @@
 
 using System;
 using System.IO;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework
 {

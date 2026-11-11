@@ -28,7 +28,7 @@
 using System;
 using System.Collections.Generic;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Physics.Manager
 {
@@ -44,7 +44,7 @@ namespace OpenSim.Region.Physics.Manager
         public PhysicsJointType Type;
         public string RawParams;
         public List<string> BodyNames = new List<string>();
-        public OpenMetaverse.Vector3 Position; // global coords
+        public LibreMetaverse.Vector3 Position; // global coords
         public Quaternion Rotation; // global coords
         public string ObjectNameInScene; // proxy object in scene that represents the joint position/orientation
         public string TrackedBodyName; // body name that this joint is attached to (ObjectNameInScene will follow TrackedBodyName)

@@ -141,16 +141,16 @@ namespace InWorldz.PhysxPhysics
         private PhysX.RigidDynamic _dynActor;
 
         private uint _localId;
-        private OpenMetaverse.UUID _uuid;
+        private LibreMetaverse.UUID _uuid;
 
         private float _positiondeltaz;
-        private OpenMetaverse.Vector3 _lastposition;
-        private OpenMetaverse.Vector3 _position;
-        private OpenMetaverse.Quaternion _rotation;
-        private OpenMetaverse.Vector3 _velocity;
-        private OpenMetaverse.Vector3 _angularVelocity;
-        private OpenMetaverse.Vector3 _acceleration;
-        private OpenSim.Framework.Geom.Box _OBBobject = new OpenSim.Framework.Geom.Box(OpenMetaverse.Vector3.Zero, OpenMetaverse.Vector3.Zero);
+        private LibreMetaverse.Vector3 _lastposition;
+        private LibreMetaverse.Vector3 _position;
+        private LibreMetaverse.Quaternion _rotation;
+        private LibreMetaverse.Vector3 _velocity;
+        private LibreMetaverse.Vector3 _angularVelocity;
+        private LibreMetaverse.Vector3 _acceleration;
+        private OpenSim.Framework.Geom.Box _OBBobject = new OpenSim.Framework.Geom.Box(LibreMetaverse.Vector3.Zero, LibreMetaverse.Vector3.Zero);
 
         private float _mass;
 
@@ -192,7 +192,7 @@ namespace InWorldz.PhysxPhysics
         /// <summary>
         /// Cached intertia tensor for this shape
         /// </summary>
-        private OpenMetaverse.Vector3 _massSpaceInertiaTensor;
+        private LibreMetaverse.Vector3 _massSpaceInertiaTensor;
 
         /// <summary>
         /// Keeps tract of the number of touch points for this prim to other prims
@@ -425,16 +425,16 @@ namespace InWorldz.PhysxPhysics
         public event Action<PhysxPrim> OnDeleted;
 
 
-        public PhysxPrim(PhysxScene scene, PrimitiveBaseShape baseShape, OpenMetaverse.Vector3 pos,
-            OpenMetaverse.Quaternion rotation, PhysicsShape myShape, PhysX.RigidActor myActor,
+        public PhysxPrim(PhysxScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rotation, PhysicsShape myShape, PhysX.RigidActor myActor,
             bool isPhysical, IPhysicsProperties properties, CollisionGroupFlag collisionGroup)
             : this(null, scene, baseShape, pos, rotation, myShape, myActor, isPhysical, properties, collisionGroup)
         {
             
         }
 
-        public PhysxPrim(PhysxPrim parent, PhysxScene scene, PrimitiveBaseShape baseShape, OpenMetaverse.Vector3 pos,
-            OpenMetaverse.Quaternion rotation, PhysicsShape myShape, PhysX.RigidActor myActor,
+        public PhysxPrim(PhysxPrim parent, PhysxScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rotation, PhysicsShape myShape, PhysX.RigidActor myActor,
             bool isPhysical, IPhysicsProperties properties, CollisionGroupFlag collisionGroup)
         {
             _parentPrim = parent;
@@ -496,9 +496,9 @@ namespace InWorldz.PhysxPhysics
 
         private void ClearForces()
         {
-            _velocity = OpenMetaverse.Vector3.Zero;
-            _angularVelocity = OpenMetaverse.Vector3.Zero;
-            _acceleration = OpenMetaverse.Vector3.Zero;
+            _velocity = LibreMetaverse.Vector3.Zero;
+            _angularVelocity = LibreMetaverse.Vector3.Zero;
+            _acceleration = LibreMetaverse.Vector3.Zero;
         }
 
         private void ClearForcesAndSendUpdate()
@@ -727,7 +727,7 @@ namespace InWorldz.PhysxPhysics
             get { return false; }
         }
 
-        public override OpenMetaverse.Vector3 Size
+        public override LibreMetaverse.Vector3 Size
         {
             get
             {
@@ -758,7 +758,7 @@ namespace InWorldz.PhysxPhysics
             get { return _localId; }
         }
 
-        public override OpenMetaverse.UUID Uuid
+        public override LibreMetaverse.UUID Uuid
         {
             set { _uuid = value; }
             get { return _uuid; }
@@ -809,7 +809,7 @@ namespace InWorldz.PhysxPhysics
                new Commands.GenericSyncCmd(this,
                    (PhysxScene scene) => 
                        {
-                           OpenMetaverse.Vector3 newPos = _position;
+                           LibreMetaverse.Vector3 newPos = _position;
                            //place this object back into the region
                            if (_position.X > Constants.RegionSize - 1)
                            {
@@ -841,8 +841,8 @@ namespace InWorldz.PhysxPhysics
                                bool wasKinematic = (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) != 0;
 
                                _dynActor.GlobalPose = PhysUtil.PositionToMatrix(newPos, _rotation);
-                               _velocity = OpenMetaverse.Vector3.Zero;
-                               _angularVelocity = OpenMetaverse.Vector3.Zero;
+                               _velocity = LibreMetaverse.Vector3.Zero;
+                               _angularVelocity = LibreMetaverse.Vector3.Zero;
 
                                if (!wasKinematic)
                                {
@@ -861,7 +861,7 @@ namespace InWorldz.PhysxPhysics
                 new Commands.GenericSyncCmd(this,
                     (PhysxScene scene) =>
                     {
-                        OpenMetaverse.Vector3 newPos = _position;
+                        LibreMetaverse.Vector3 newPos = _position;
                         //place this object back above the parcel
                         newPos.Z = height;
 
@@ -880,7 +880,7 @@ namespace InWorldz.PhysxPhysics
                 return _properties.Material;
             }
         }
-        public override void SetMaterial(OpenMetaverse.Material materialEnum, bool applyToObject)
+        public override void SetMaterial(LibreMetaverse.Material materialEnum, bool applyToObject)
         {
             Material material = (Material)Material.FindImpl(materialEnum);
             _scene.QueueCommand(new Commands.SetMaterialCmd(this, material, applyToObject, MaterialChanges.All));
@@ -893,7 +893,7 @@ namespace InWorldz.PhysxPhysics
 
         //public override void SetMaterial(IMaterial 
 
-        public override void LinkToNewParent(PhysicsActor obj, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot)
+        public override void LinkToNewParent(PhysicsActor obj, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
         {
             lock (_terseConsistencyLock)
             {
@@ -904,7 +904,7 @@ namespace InWorldz.PhysxPhysics
             _scene.QueueCommand(new Commands.PrepChildPrimAndLinkCmd((PhysxPrim)obj, this, localPos, localRot));
         }
 
-        public override void DelinkFromParent(OpenMetaverse.Vector3 newWorldPosition, OpenMetaverse.Quaternion newWorldRotation)
+        public override void DelinkFromParent(LibreMetaverse.Vector3 newWorldPosition, LibreMetaverse.Quaternion newWorldRotation)
         {
             lock (_terseConsistencyLock)
             {
@@ -915,7 +915,7 @@ namespace InWorldz.PhysxPhysics
             _scene.QueueCommand(new Commands.UnlinkFromParentCmd(this, _parentPrim, newWorldPosition, newWorldRotation));
         }
 
-        public override OpenMetaverse.Vector3 GetLockedAngularMotion()
+        public override LibreMetaverse.Vector3 GetLockedAngularMotion()
         {
             lock (_properties)
             {
@@ -923,7 +923,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override void LockAngularMotion(OpenMetaverse.Vector3 axis)
+        public override void LockAngularMotion(LibreMetaverse.Vector3 axis)
         {
             lock (_properties)
             {
@@ -931,7 +931,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override OpenMetaverse.Vector3 Position
+        public override LibreMetaverse.Vector3 Position
         {
             get
             {
@@ -974,11 +974,11 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override OpenMetaverse.Vector3 Force
+        public override LibreMetaverse.Vector3 Force
         {
             get
             {
-                OpenMetaverse.Vector3 force = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 force = LibreMetaverse.Vector3.Zero;
                 bool isLocal = false;
 
                 lock (_properties)
@@ -998,11 +998,11 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override OpenMetaverse.Vector3 ConstantForce
+        public override LibreMetaverse.Vector3 ConstantForce
         {
             get
             {
-                OpenMetaverse.Vector3 force = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 force = LibreMetaverse.Vector3.Zero;
 
                 lock (_properties)
                 {
@@ -1056,12 +1056,12 @@ namespace InWorldz.PhysxPhysics
             _scene.QueueCommand(new Commands.ChangeVolumeDetectCmd(this, volumeDetect));
         }
 
-        public override OpenMetaverse.Vector3 GeometricCenter
+        public override LibreMetaverse.Vector3 GeometricCenter
         {
-            get { return new OpenMetaverse.Vector3(); }
+            get { return new LibreMetaverse.Vector3(); }
         }
 
-        public override OpenMetaverse.Vector3 CenterOfMass
+        public override LibreMetaverse.Vector3 CenterOfMass
         {
             get 
             {
@@ -1069,7 +1069,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override OpenMetaverse.Vector3 Velocity
+        public override LibreMetaverse.Vector3 Velocity
         {
             get
             {
@@ -1083,7 +1083,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private OpenMetaverse.Vector3 GroupVelocity
+        private LibreMetaverse.Vector3 GroupVelocity
         {
             get
             {
@@ -1099,11 +1099,11 @@ namespace InWorldz.PhysxPhysics
                     }
                 }
 
-                return OpenMetaverse.Vector3.Zero;
+                return LibreMetaverse.Vector3.Zero;
             }
         }
 
-        public override OpenMetaverse.Vector3 Torque
+        public override LibreMetaverse.Vector3 Torque
         {
             get
             {
@@ -1129,12 +1129,12 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override OpenMetaverse.Vector3 Acceleration
+        public override LibreMetaverse.Vector3 Acceleration
         {
             get { return _acceleration; }
         }
 
-        public override OpenMetaverse.Quaternion Rotation
+        public override LibreMetaverse.Quaternion Rotation
         {
             get
             {
@@ -1161,7 +1161,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        internal OpenMetaverse.Quaternion RotationUnsafe
+        internal LibreMetaverse.Quaternion RotationUnsafe
         {
             get
             {
@@ -1269,7 +1269,7 @@ namespace InWorldz.PhysxPhysics
             set {  }
         }
 
-        public override OpenMetaverse.Vector3 AngularVelocity
+        public override LibreMetaverse.Vector3 AngularVelocity
         {
             get
             {
@@ -1282,7 +1282,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override OpenMetaverse.Vector3 AngularVelocityTarget
+        public override LibreMetaverse.Vector3 AngularVelocityTarget
         {
             get
             {
@@ -1329,12 +1329,12 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override void AddForce(OpenMetaverse.Vector3 force, ForceType ftype)
+        public override void AddForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
             _scene.QueueCommand(new Commands.AddForceCmd(this, force, ftype));
         }
 
-        public override void AddAngularForce(OpenMetaverse.Vector3 force, ForceType ftype)
+        public override void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
             _scene.QueueCommand(new Commands.AddForceCmd(this, force, ftype));
         }
@@ -1409,7 +1409,7 @@ namespace InWorldz.PhysxPhysics
                 _wasSleeping = isSleeping;
 
                 VelocityStatus velChanged;
-                OpenMetaverse.Vector3 posDiff;
+                LibreMetaverse.Vector3 posDiff;
                 lock (_terseConsistencyLock)
                 {
                     posDiff = CheckSyncPosition();
@@ -1444,7 +1444,7 @@ namespace InWorldz.PhysxPhysics
                     RequestPhysicsNeedsPersistence();
                 }
 
-                if (frameNum % 4 == 0 && posDiff != OpenMetaverse.Vector3.Zero)
+                if (frameNum % 4 == 0 && posDiff != LibreMetaverse.Vector3.Zero)
                 {
                     RequestPhysicsPositionUpdate();
                 }
@@ -1478,8 +1478,8 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override void GatherTerseUpdate(out OpenMetaverse.Vector3 position, out OpenMetaverse.Quaternion rotation,
-            out OpenMetaverse.Vector3 velocity, out OpenMetaverse.Vector3 acceleration, out OpenMetaverse.Vector3 angularVelocity)
+        public override void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation,
+            out LibreMetaverse.Vector3 velocity, out LibreMetaverse.Vector3 acceleration, out LibreMetaverse.Vector3 angularVelocity)
         {
             lock (_terseConsistencyLock)
             {
@@ -1494,7 +1494,7 @@ namespace InWorldz.PhysxPhysics
                 //as an overwrite to angular velocity which is wrong.
                 if (IsChild || !_isPhysical) angularVelocity = _properties.AngularVelocityTarget;
                 else if (_useAngularVelocity) angularVelocity = _angularVelocity;
-                else angularVelocity = OpenMetaverse.Vector3.Zero;
+                else angularVelocity = LibreMetaverse.Vector3.Zero;
 
                 acceleration = _acceleration;
             }
@@ -1507,7 +1507,7 @@ namespace InWorldz.PhysxPhysics
                 List<uint> continuingList = new List<uint>(_touchCounts.Value.Count);
                 foreach (PhysxPrim prim in _touchCounts.Value.Keys)
                 {
-                    if (this.GroupVelocity != OpenMetaverse.Vector3.Zero || prim._velocity != OpenMetaverse.Vector3.Zero)
+                    if (this.GroupVelocity != LibreMetaverse.Vector3.Zero || prim._velocity != LibreMetaverse.Vector3.Zero)
                     {
                         continuingList.Add(prim._localId);
                     }
@@ -1520,9 +1520,9 @@ namespace InWorldz.PhysxPhysics
                 }
             }
 
-            if (_groundTouchCounts > 0 && this.GroupVelocity != OpenMetaverse.Vector3.Zero)
+            if (_groundTouchCounts > 0 && this.GroupVelocity != LibreMetaverse.Vector3.Zero)
             {
-                OpenMetaverse.Vector3 currentLoc = DecomposeGroupPosition();
+                LibreMetaverse.Vector3 currentLoc = DecomposeGroupPosition();
 
                 SendCollisionUpdate(new CollisionEventUpdate { Type = CollisionEventUpdateType.LandCollisionContinues,
                     CollisionLocation = currentLoc});
@@ -1544,7 +1544,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private OpenMetaverse.Vector3 DecomposeGroupPosition()
+        private LibreMetaverse.Vector3 DecomposeGroupPosition()
         {
             if (HasActor)
             {
@@ -1560,14 +1560,14 @@ namespace InWorldz.PhysxPhysics
         {
             if (IsFreeDynamic)
             {
-                OpenMetaverse.Vector3 angularVelocityTarget;
+                LibreMetaverse.Vector3 angularVelocityTarget;
 
                 lock (_properties)
                 {
                     angularVelocityTarget = _properties.AngularVelocityTarget;
                 }
 
-                if (angularVelocityTarget != OpenMetaverse.Vector3.Zero)
+                if (angularVelocityTarget != LibreMetaverse.Vector3.Zero)
                 {
                     //physical omegas should be relative to the object
                     angularVelocityTarget *= _rotation;
@@ -1575,26 +1575,26 @@ namespace InWorldz.PhysxPhysics
                     if (_centerOfMassLocalPose == Pose.Identity)
                     {
                         //subtract the target velocity from our current to get the difference that needs to be applied
-                        OpenMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                        LibreMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
 
                         _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(angularVelocityTarget - currAngVel), PhysX.ForceMode.VelocityChange, true);
                     }
                     else
                     {
-                        OpenMetaverse.Quaternion comRot = _centerOfMassLocalPose.Rotation;
-                        OpenMetaverse.Quaternion q = GetRotationFromActor() * comRot;
-                        OpenMetaverse.Vector3 tensor = _massSpaceInertiaTensor;
+                        LibreMetaverse.Quaternion comRot = _centerOfMassLocalPose.Rotation;
+                        LibreMetaverse.Quaternion q = GetRotationFromActor() * comRot;
+                        LibreMetaverse.Vector3 tensor = _massSpaceInertiaTensor;
 
-                        OpenMetaverse.Vector3 t = (tensor * (angularVelocityTarget * OpenMetaverse.Quaternion.Inverse(q))) * q;
+                        LibreMetaverse.Vector3 t = (tensor * (angularVelocityTarget * LibreMetaverse.Quaternion.Inverse(q))) * q;
 
                         //subtract the target velocity from our current to get the difference that needs to be applied
-                        OpenMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                        LibreMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
 
                         _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(t - currAngVel), PhysX.ForceMode.VelocityChange, true);
                     }
                 }
 
-                if (_properties.Force != OpenMetaverse.Vector3.Zero)
+                if (_properties.Force != LibreMetaverse.Vector3.Zero)
                 {
                     if (_properties.ForceIsLocal)
                     {
@@ -1645,21 +1645,21 @@ namespace InWorldz.PhysxPhysics
 
         }
 
-        private VelocityStatus CheckSyncVelocity(OpenMetaverse.Vector3 posDiff)
+        private VelocityStatus CheckSyncVelocity(LibreMetaverse.Vector3 posDiff)
         {
             VelocityStatus status = VelocityStatus.NoChange;
 
             //check my angular and linear velocity
-            OpenMetaverse.Vector3 newVel = PhysUtil.PhysxVectorToOmv(_dynActor.LinearVelocity);
+            LibreMetaverse.Vector3 newVel = PhysUtil.PhysxVectorToOmv(_dynActor.LinearVelocity);
 
             if (newVel != _velocity)
             {
-                if (newVel == OpenMetaverse.Vector3.Zero)
+                if (newVel == LibreMetaverse.Vector3.Zero)
                 {
                     // we need to assume there is no acceleration acting on the prim anymore
                     // or our objects will float away instead of coming to rest in their final movement
-                    _acceleration = OpenMetaverse.Vector3.Zero;
-                    _velocity = OpenMetaverse.Vector3.Zero;
+                    _acceleration = LibreMetaverse.Vector3.Zero;
+                    _velocity = LibreMetaverse.Vector3.Zero;
                     _lastAccelVelUpdate = 0;
                     status |= VelocityStatus.Zeroed;
                 }
@@ -1699,9 +1699,9 @@ namespace InWorldz.PhysxPhysics
             }
             else
             {
-                if (_velocity != OpenMetaverse.Vector3.Zero)
+                if (_velocity != LibreMetaverse.Vector3.Zero)
                 {
-                    _acceleration = OpenMetaverse.Vector3.Zero;
+                    _acceleration = LibreMetaverse.Vector3.Zero;
                     _lastAccelVelUpdate = Util.GetLongTickCount();
                     status |= VelocityStatus.Changed;
                 }
@@ -1713,14 +1713,14 @@ namespace InWorldz.PhysxPhysics
             }
             else
             {
-                OpenMetaverse.Vector3 newAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                LibreMetaverse.Vector3 newAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
                 //m_log.DebugFormat("AngVel: {0}, NewAngVel: {1}", _angularVelocity, newAngVel);
 
-                if (newAngVel == OpenMetaverse.Vector3.Zero)
+                if (newAngVel == LibreMetaverse.Vector3.Zero)
                 {
                     if (newAngVel != _angularVelocity)
                     {
-                        _angularVelocity = OpenMetaverse.Vector3.Zero;
+                        _angularVelocity = LibreMetaverse.Vector3.Zero;
                         status |= VelocityStatus.AngularChanged;
                     }
                 }
@@ -1734,7 +1734,7 @@ namespace InWorldz.PhysxPhysics
                 {
                     //Angular velocity hasnt changed or zeroed. BUT if angular velocity is set and
                     //the center of mass isnt at 0,0,0 and POS has changed we need to send an update
-                    if (!_centerOfMassNearlyZero && !posDiff.ApproxEquals(OpenMetaverse.Vector3.Zero, POS_ANGULAR_VEL_TOLERANCE))
+                    if (!_centerOfMassNearlyZero && !posDiff.ApproxEquals(LibreMetaverse.Vector3.Zero, POS_ANGULAR_VEL_TOLERANCE))
                     {
                         _angularVelocity = newAngVel;
 
@@ -1761,15 +1761,15 @@ namespace InWorldz.PhysxPhysics
             _rotation = GetRotationFromActor();
         }
 
-        private OpenMetaverse.Quaternion GetRotationFromActor()
+        private LibreMetaverse.Quaternion GetRotationFromActor()
         {
             return PhysUtil.DecomposeToRotation(_actor.GlobalPose);
         }
 
-        private OpenMetaverse.Vector3 CheckSyncPosition()
+        private LibreMetaverse.Vector3 CheckSyncPosition()
         {
             //check my position
-            OpenMetaverse.Vector3 oldPos = _position;
+            LibreMetaverse.Vector3 oldPos = _position;
             _position = PhysUtil.DecomposeToPosition(_actor.GlobalPose);
 
             return oldPos - _position;
@@ -1780,7 +1780,7 @@ namespace InWorldz.PhysxPhysics
         /// a non- simulation event such as a position adjustment call
         /// </summary>
         /// <param name="newPosition"></param>
-        internal void SyncSetPos(OpenMetaverse.Vector3 newPosition)
+        internal void SyncSetPos(LibreMetaverse.Vector3 newPosition)
         {
             if (this.HasActor)
             {
@@ -1840,7 +1840,7 @@ namespace InWorldz.PhysxPhysics
             this.ReassignActors(null, staticActor, null, _isPhysical);
         }
 
-        internal void SyncSetRotation(OpenMetaverse.Quaternion newRotation)
+        internal void SyncSetRotation(LibreMetaverse.Quaternion newRotation)
         {
             if (this.HasActor)
             {
@@ -1848,7 +1848,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override void AddForceSync(OpenMetaverse.Vector3 force, OpenMetaverse.Vector3 forceOffset, ForceType type)
+        public override void AddForceSync(LibreMetaverse.Vector3 force, LibreMetaverse.Vector3 forceOffset, ForceType type)
         {
             PhysX.Math.Vector3 pforce  = PhysUtil.OmvVectorToPhysx(force);
             PhysX.Math.Vector3 poffset = PhysUtil.OmvVectorToPhysx(forceOffset);
@@ -1929,9 +1929,9 @@ namespace InWorldz.PhysxPhysics
             this.WakeUp();
         }
 
-        private void ReplaceLinearVelocity(OpenMetaverse.Vector3 force, bool local)
+        private void ReplaceLinearVelocity(LibreMetaverse.Vector3 force, bool local)
         {
-            OpenMetaverse.Vector3 currLinearVel = PhysUtil.PhysxVectorToOmv(_dynActor.LinearVelocity);
+            LibreMetaverse.Vector3 currLinearVel = PhysUtil.PhysxVectorToOmv(_dynActor.LinearVelocity);
 
             if (local)
             {
@@ -1946,9 +1946,9 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ReplaceAngularVelocity(OpenMetaverse.Vector3 force, bool local)
+        private void ReplaceAngularVelocity(LibreMetaverse.Vector3 force, bool local)
         {
-            OpenMetaverse.Vector3 currentAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+            LibreMetaverse.Vector3 currentAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
 
             if (local)
             {
@@ -1961,7 +1961,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ChangeToChild(PhysxPrim parent, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot)
+        private void ChangeToChild(PhysxPrim parent, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
         {
             _parentPrim = parent;
 
@@ -1980,7 +1980,7 @@ namespace InWorldz.PhysxPhysics
             _rotation = localRot;
         }
 
-        internal void LinkPrimAsChildSync(PhysicsShape childShape, PhysxPrim newChild, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot, 
+        internal void LinkPrimAsChildSync(PhysicsShape childShape, PhysxPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
             newChild.ChangeToChild(this, localPos, localRot);
@@ -1988,7 +1988,7 @@ namespace InWorldz.PhysxPhysics
             this.CombineChildShape(childShape, newChild, localPos, localRot, delayInertiaRecalc);
         }
 
-        private void CombineChildShape(PhysicsShape childShape, PhysxPrim newChild, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot, 
+        private void CombineChildShape(PhysicsShape childShape, PhysxPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
             //calculate the local rotation for the new shape we'll add to replace the combined child
@@ -2125,7 +2125,7 @@ namespace InWorldz.PhysxPhysics
             _centerOfMassNearlyZero = true;
         }
 
-        public override void UpdateOffsetPosition(OpenMetaverse.Vector3 newOffset, OpenMetaverse.Quaternion rotOffset)
+        public override void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             //Offset updates are only handled for child prims. Upstream a non child move is 
             //handled by setting our position directly
@@ -2138,12 +2138,12 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ChildPrimOffsetChanged(PhysxPrim child, OpenMetaverse.Vector3 newOffset, OpenMetaverse.Quaternion rotOffset)
+        private void ChildPrimOffsetChanged(PhysxPrim child, LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             _scene.QueueCommand(new Commands.ChangeChildPrimOffsetCmd(this, child, newOffset, rotOffset));
         }
 
-        internal void ChildPrimOffsetChangedSync(PhysxPrim child, OpenMetaverse.Vector3 newOffset, OpenMetaverse.Quaternion rotOffset)
+        internal void ChildPrimOffsetChangedSync(PhysxPrim child, LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             RelatedShapes childShapes;
             if (_childShapes.TryGetValue(child, out childShapes))
@@ -2279,8 +2279,8 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="newWorldPosition">The new position for the new physics actor</param>
         /// <param name="newWorldRotation">The new rotation for the new physics actor</param>
-        internal void UnlinkFromParent(OpenMetaverse.Vector3 newWorldPosition,
-            OpenMetaverse.Quaternion newWorldRotation)
+        internal void UnlinkFromParent(LibreMetaverse.Vector3 newWorldPosition,
+            LibreMetaverse.Quaternion newWorldRotation)
         {
             if (_parentPrim == null) return;
 
@@ -2546,7 +2546,7 @@ namespace InWorldz.PhysxPhysics
 
                 if (TryFindOurShape(pair, ref prim, ref ourShape))
                 {
-                    OpenMetaverse.Vector3 currentLoc = PhysUtil.DecomposeToPosition(_actor.GlobalPose);
+                    LibreMetaverse.Vector3 currentLoc = PhysUtil.DecomposeToPosition(_actor.GlobalPose);
                     if (prim._properties.WantsCollisionNotification)
                     {
                         prim.ProcessGroundCollisionLocally(pair, currentLoc);
@@ -2559,7 +2559,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ProcessGroundCollisionLocally(PhysX.ContactPair pair, OpenMetaverse.Vector3 currentLoc)
+        private void ProcessGroundCollisionLocally(PhysX.ContactPair pair, LibreMetaverse.Vector3 currentLoc)
         {
             if ((pair.Events & PhysX.PairFlag.NotifyTouchFound) != 0)
             {
@@ -3088,12 +3088,12 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override void SetAngularVelocity(OpenMetaverse.Vector3 force, bool local)
+        public override void SetAngularVelocity(LibreMetaverse.Vector3 force, bool local)
         {
             _scene.QueueCommand(new Commands.AddForceCmd(this, force, local ? ForceType.ReplaceLocalAngularVelocity : ForceType.ReplaceGlobalAngularVelocity));
         }
 
-        public override void SetVelocity(OpenMetaverse.Vector3 force, bool local)
+        public override void SetVelocity(LibreMetaverse.Vector3 force, bool local)
         {
             _scene.QueueCommand(new Commands.AddForceCmd(this, force, local ? ForceType.ReplaceLocalLinearVelocity : ForceType.ReplaceGlobalLinearVelocity));
         }
@@ -3110,7 +3110,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        internal void SetInitialVelocities(OpenMetaverse.Vector3 rootVelocity, OpenMetaverse.Vector3 rootAngularVelocity)
+        internal void SetInitialVelocities(LibreMetaverse.Vector3 rootVelocity, LibreMetaverse.Vector3 rootAngularVelocity)
         {
             if (IsFreeDynamic || _suspended)
             {
@@ -3153,7 +3153,7 @@ namespace InWorldz.PhysxPhysics
                     // Adjust the move target if it is set.
                     if (_properties.MoveTargetTau != 0.0)
                     {
-                        OpenMetaverse.Vector3 target = _properties.MoveTarget;
+                        LibreMetaverse.Vector3 target = _properties.MoveTarget;
                         if (target.X >= Constants.RegionSize) target.X -= Constants.RegionSize;
                         else if (target.X < 0) target.X += Constants.RegionSize;
 
@@ -3166,7 +3166,7 @@ namespace InWorldz.PhysxPhysics
                     // Adjust the grab target if it is set.
                     if (_properties.GrabTargetTau != 0.0)
                     {
-                        OpenMetaverse.Vector3 target = _properties.GrabTarget;
+                        LibreMetaverse.Vector3 target = _properties.GrabTarget;
                         if (target.X >= Constants.RegionSize) target.X -= Constants.RegionSize;
                         else if (target.X < 0) target.X += Constants.RegionSize;
 
@@ -3230,7 +3230,7 @@ namespace InWorldz.PhysxPhysics
             if (elapsed == 0) return;
 
             //interpolate
-            OpenMetaverse.Vector3 oldPos = _position;
+            LibreMetaverse.Vector3 oldPos = _position;
             _position = _position + (_velocity * (elapsed / 1000.0f));
             _dynActor.GlobalPose = PhysUtil.PositionToMatrix(_position, _rotation);
 
@@ -3404,7 +3404,7 @@ namespace InWorldz.PhysxPhysics
             );
         }
 
-        public override void SetVehicleRotationParam(RotationParams param, OpenMetaverse.Quaternion value)
+        public override void SetVehicleRotationParam(RotationParams param, LibreMetaverse.Quaternion value)
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
@@ -3421,7 +3421,7 @@ namespace InWorldz.PhysxPhysics
             );
         }
 
-        public override void SetVehicleVectorParam(VectorParams param, OpenMetaverse.Vector3 value)
+        public override void SetVehicleVectorParam(VectorParams param, LibreMetaverse.Vector3 value)
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,

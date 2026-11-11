@@ -29,7 +29,7 @@ using System;
 using System.Threading;
 using System.Collections.Generic;
 using System.Reflection;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using OpenSim.Framework;
 using OpenSim.Framework.Client;
@@ -862,7 +862,7 @@ namespace OpenSim.Region.Framework.Scenes
                     catch (Exception e)
                     {
                         m_log.Error("[SCENE PRESENCE]: VELOCITY " + e.Message);
-                        pa.Velocity = OpenMetaverse.Vector3.Zero;
+                        pa.Velocity = LibreMetaverse.Vector3.Zero;
                         value = Vector3.Zero;
                     }
                 }
@@ -1626,7 +1626,7 @@ namespace OpenSim.Region.Framework.Scenes
             SendAnimPack();
         }
 
-        public void FilterAgentUpdate(IClientAPI remoteClient, OpenMetaverse.Packets.AgentUpdatePacket.AgentDataBlock x)
+        public void FilterAgentUpdate(IClientAPI remoteClient, LibreMetaverse.Packets.AgentUpdatePacket.AgentDataBlock x)
         {
             bool update;
 
@@ -4388,10 +4388,10 @@ namespace OpenSim.Region.Framework.Scenes
 
             PhysicsScene scene = m_scene.PhysicsScene;
 
-            OpenMetaverse.Vector3 pVec =
-                new OpenMetaverse.Vector3(AbsolutePosition.X, AbsolutePosition.Y,
+            LibreMetaverse.Vector3 pVec =
+                new LibreMetaverse.Vector3(AbsolutePosition.X, AbsolutePosition.Y,
                                     AbsolutePosition.Z);
-            OpenMetaverse.Quaternion pRot = Rotation;
+            LibreMetaverse.Quaternion pRot = Rotation;
             PhysicsActor pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
                                                 Velocity);
@@ -4841,7 +4841,7 @@ namespace OpenSim.Region.Framework.Scenes
             m_scene = scene;
         }
 
-        internal void AddForce(OpenMetaverse.Vector3 force, ForceType ftype)
+        internal void AddForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
             var phyActor = PhysicsActor;
             if (phyActor != null)
@@ -4850,7 +4850,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        internal void AddAngularForce(OpenMetaverse.Vector3 force, ForceType ftype)
+        internal void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
             var pa = PhysicsActor;
             if (pa != null)
@@ -4963,7 +4963,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        private void AddScriptToControlNotifications(OpenMetaverse.UUID Script_item_UUID, SceneObjectPart part, ref ScriptControllers obj)
+        private void AddScriptToControlNotifications(LibreMetaverse.UUID Script_item_UUID, SceneObjectPart part, ref ScriptControllers obj)
         {
             m_scriptedcontrols[Script_item_UUID] = obj;
 
@@ -4975,7 +4975,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        private void RemoveScriptFromControlNotifications(OpenMetaverse.UUID Script_item_UUID, SceneObjectPart part)
+        private void RemoveScriptFromControlNotifications(LibreMetaverse.UUID Script_item_UUID, SceneObjectPart part)
         {
             m_scriptedcontrols.Remove(Script_item_UUID);
 

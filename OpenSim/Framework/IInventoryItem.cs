@@ -37,8 +37,8 @@ namespace OpenSim.Framework
 {
     public interface IInventoryItem
     {
-        OpenMetaverse.UUID Owner { get; }
-        OpenMetaverse.UUID Folder { get; }
+        LibreMetaverse.UUID Owner { get; }
+        LibreMetaverse.UUID Folder { get; }
 
         uint BasePermissions { get; }
         uint EveryOnePermissions { get; }

@@ -46,7 +46,7 @@ namespace InWorldz.PhysxPhysics.Meshing
         {
             public string PrimName;
             public OpenSim.Framework.PrimitiveBaseShape Shape;
-            public OpenMetaverse.Vector3 Size;
+            public LibreMetaverse.Vector3 Size;
             public float LOD;
             public MeshingCompleteDelegate CompletedDelegate;
             public bool IsDynamic;
@@ -56,7 +56,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             public void Execute(MeshingStage meshingStage)
             {
                 //short circuit null shapes
-                if (Shape.PreferredPhysicsShape == OpenMetaverse.PhysicsShapeType.None)
+                if (Shape.PreferredPhysicsShape == LibreMetaverse.PhysicsShapeType.None)
                 {
                     this.CompletedDelegate(PhysicsShape.Null);
                     return;

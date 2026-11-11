@@ -53,7 +53,7 @@ namespace OpenSim.Framework
         /// </summary>
         /// <param name="assetID"></param>
         /// <param name="IsTexture"></param>
-        void AssetNotFound(OpenMetaverse.UUID assetID, AssetRequestInfo data);
+        void AssetNotFound(LibreMetaverse.UUID assetID, AssetRequestInfo data);
 
         /// <summary>
         /// Call back made when there was an error trying to fetch or store an asset
@@ -61,6 +61,6 @@ namespace OpenSim.Framework
         /// <param name="assetID">The UUID of the asset that was requested</param>
         /// <param name="e">The exception that was thrown</param>
         /// <param name="data">Request data</param>
-        void AssetError(OpenMetaverse.UUID assetID, Exception e, AssetRequestInfo data);
+        void AssetError(LibreMetaverse.UUID assetID, Exception e, AssetRequestInfo data);
     }
 }

@@ -265,12 +265,12 @@ namespace InWorldz.Whip.Client
             osAsset.Type = (sbyte)whipAsset.Type;
             osAsset.Local = whipAsset.Local;
             osAsset.Temporary = whipAsset.Temporary;
-            osAsset.FullID = new OpenMetaverse.UUID(whipAsset.Uuid);
+            osAsset.FullID = new LibreMetaverse.UUID(whipAsset.Uuid);
 
             return osAsset;
         }
 
-        public void RequestAsset(OpenMetaverse.UUID assetID, AssetRequestInfo args)
+        public void RequestAsset(LibreMetaverse.UUID assetID, AssetRequestInfo args)
         {
             try
             {
@@ -313,7 +313,7 @@ namespace InWorldz.Whip.Client
             }
         }
 
-        public AssetBase RequestAssetSync(OpenMetaverse.UUID assetID)
+        public AssetBase RequestAssetSync(LibreMetaverse.UUID assetID)
         {
             try
             {

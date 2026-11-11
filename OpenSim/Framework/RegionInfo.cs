@@ -31,8 +31,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Xml;
 using Nini.Config;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using ProtoBuf;
 
 namespace OpenSim.Framework

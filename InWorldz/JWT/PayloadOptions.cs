@@ -29,7 +29,7 @@
  */
 
 using System;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace InWorldz.JWT
 {

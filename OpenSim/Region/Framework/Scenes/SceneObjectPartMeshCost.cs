@@ -35,10 +35,10 @@ using System.IO.Compression;
 
 using log4net;
 
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
-using OSDMap = OpenMetaverse.StructuredData.OSDMap;
-using OSDArray = OpenMetaverse.StructuredData.OSDArray;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using OSDMap = LibreMetaverse.StructuredData.OSDMap;
+using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 
 using OpenSim.Framework;
 

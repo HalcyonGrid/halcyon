@@ -80,13 +80,13 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public TaskInventorySnapshot Inventory;
 
         [ProtoMember(12)]
-        public OpenMetaverse.PrimFlags ObjectFlags;
+        public LibreMetaverse.PrimFlags ObjectFlags;
 
         [ProtoMember(13)]
         public uint LocalId;
 
         [ProtoMember(14)]
-        public OpenMetaverse.Material Material;
+        public LibreMetaverse.Material Material;
 
         [ProtoMember(15)]
         public bool PassTouches;
@@ -101,29 +101,29 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public byte[] TextureAnimation;
 
         [ProtoMember(19)]
-        public OpenMetaverse.Vector3 GroupPosition;
+        public LibreMetaverse.Vector3 GroupPosition;
 
         [ProtoMember(20)]
-        public OpenMetaverse.Vector3 OffsetPosition;
+        public LibreMetaverse.Vector3 OffsetPosition;
 
         [ProtoMember(21)]
-        public OpenMetaverse.Quaternion RotationOffset;
+        public LibreMetaverse.Quaternion RotationOffset;
 
         [ProtoMember(22)]
-        public OpenMetaverse.Vector3 Velocity;
+        public LibreMetaverse.Vector3 Velocity;
 
         /// <summary>
         /// This maps to the old angular velocity property on the prim which
         /// now is used only to store omegas
         /// </summary>
         [ProtoMember(23)]
-        public OpenMetaverse.Vector3 AngularVelocityTarget;
+        public LibreMetaverse.Vector3 AngularVelocityTarget;
 
         /// <summary>
         /// This is the new physical angular velocity
         /// </summary>
         [ProtoMember(24)]
-        public OpenMetaverse.Vector3 AngularVelocity;
+        public LibreMetaverse.Vector3 AngularVelocity;
 
 
         public System.Drawing.Color TextColor {get; set;}
@@ -155,13 +155,13 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public PrimShapeSnapshot Shape;
 
         [ProtoMember(32)]
-        public OpenMetaverse.Vector3 Scale;
+        public LibreMetaverse.Vector3 Scale;
 
         [ProtoMember(33)]
-        public OpenMetaverse.Quaternion SitTargetOrientation;
+        public LibreMetaverse.Quaternion SitTargetOrientation;
 
         [ProtoMember(34)]
-        public OpenMetaverse.Vector3 SitTargetPosition;
+        public LibreMetaverse.Vector3 SitTargetPosition;
 
         [ProtoMember(35)]
         public uint ParentId;
@@ -209,13 +209,13 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public byte SavedAttachmentPoint;
 
         [ProtoMember(50)]
-        public OpenMetaverse.Vector3 SavedAttachmentPos;
+        public LibreMetaverse.Vector3 SavedAttachmentPos;
 
         [ProtoMember(51)]
-        public OpenMetaverse.Quaternion SavedAttachmentRot;
+        public LibreMetaverse.Quaternion SavedAttachmentRot;
 
         [ProtoMember(52)]
-        public OpenMetaverse.PrimFlags Flags;
+        public LibreMetaverse.PrimFlags Flags;
 
         [ProtoMember(53)]
         public Guid CollisionSound;
@@ -312,7 +312,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 //a user is crossing to a new region and the vehicle has already been sent. Since the attachment's
                 //group position is actually the wearer's position and the wearer's position is the vehicle position,
                 //trying to get the attachment grp pos triggers an error and a ton of log spam.
-                GroupPosition = part.ParentGroup.IsAttachment ? OpenMetaverse.Vector3.Zero : part.GroupPosition, 
+                GroupPosition = part.ParentGroup.IsAttachment ? LibreMetaverse.Vector3.Zero : part.GroupPosition, 
 
                 HoverText = part.Text,
                 Id = part.UUID.Guid,
@@ -321,11 +321,11 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 LastOwnerId = part.LastOwnerID.Guid,
                 LinkNumber = part.LinkNum,
                 LocalId = part.LocalId,
-                Material = (OpenMetaverse.Material)part.Material,
+                Material = (LibreMetaverse.Material)part.Material,
                 MediaUrl = part.MediaUrl,
                 Name = part.Name,
                 NextOwnerMask = part.NextOwnerMask,
-                ObjectFlags = (OpenMetaverse.PrimFlags)part.ObjectFlags,
+                ObjectFlags = (LibreMetaverse.PrimFlags)part.ObjectFlags,
                 ObjectSaleType = part.ObjectSaleType,
                 OffsetPosition = part.OffsetPosition,
                 OwnerId = part.OwnerID.Guid,
@@ -362,11 +362,11 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 FromItemId = part.FromItemID.Guid
             };
 
-            Dictionary<OpenMetaverse.UUID, byte[]> states;
-            Dictionary<OpenMetaverse.UUID, byte[]> byteCode;
+            Dictionary<LibreMetaverse.UUID, byte[]> states;
+            Dictionary<LibreMetaverse.UUID, byte[]> byteCode;
             if (serializeScriptBytecode)
             {
-                Tuple<Dictionary<OpenMetaverse.UUID, byte[]>, Dictionary<OpenMetaverse.UUID, byte[]>>
+                Tuple<Dictionary<LibreMetaverse.UUID, byte[]>, Dictionary<LibreMetaverse.UUID, byte[]>>
                     statesAndBytecode = part.Inventory.GetBinaryScriptStatesAndCompiledScripts(stopScriptReason);
 
                 states = statesAndBytecode.Item1;
@@ -414,20 +414,20 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 BaseMask = this.BaseMask,
                 Category = this.Category,
                 ClickAction = this.ClickAction,
-                CollisionSound = new OpenMetaverse.UUID(this.CollisionSound),
+                CollisionSound = new LibreMetaverse.UUID(this.CollisionSound),
                 CollisionSoundVolume = this.CollisionSoundVolume,
                 CreationDate = this.CreationDate,
-                CreatorID = new OpenMetaverse.UUID(this.CreatorId),
+                CreatorID = new LibreMetaverse.UUID(this.CreatorId),
                 Description = this.Description,
                 EveryoneMask = this.EveryoneMask,
                 Flags = this.Flags,
-                GroupID = new OpenMetaverse.UUID(this.GroupId),
+                GroupID = new LibreMetaverse.UUID(this.GroupId),
                 GroupMask = this.GroupMask,
                 GroupPosition = this.GroupPosition,
                 Text = this.HoverText,
-                UUID = new OpenMetaverse.UUID(this.Id),
+                UUID = new LibreMetaverse.UUID(this.Id),
                 TaskInventory = this.Inventory.ToTaskInventory(),
-                LastOwnerID = new OpenMetaverse.UUID(this.LastOwnerId),
+                LastOwnerID = new LibreMetaverse.UUID(this.LastOwnerId),
                 LinkNum = this.LinkNumber,
                 LocalId = this.LocalId,
                 Material = (byte)this.Material,
@@ -437,7 +437,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 ObjectFlags = (uint)this.ObjectFlags,
                 ObjectSaleType = this.ObjectSaleType,
                 OffsetPosition = this.OffsetPosition,
-                OwnerID = new OpenMetaverse.UUID(this.OwnerId),
+                OwnerID = new LibreMetaverse.UUID(this.OwnerId),
                 OwnerMask = this.OwnerMask,
                 OwnershipCost = this.OwnershipCost,
                 ParentID = this.ParentId,
@@ -459,7 +459,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 SitName = this.SitName,
                 SitTargetOrientation = this.SitTargetOrientation,
                 SitTargetPosition = this.SitTargetPosition,
-                Sound = new OpenMetaverse.UUID(this.Sound),
+                Sound = new LibreMetaverse.UUID(this.Sound),
                 SoundOptions = this.SoundFlags,
                 SoundGain = this.SoundGain,
                 SoundRadius = this.SoundRadius,
@@ -469,7 +469,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 TouchName = this.TouchName,
                 Velocity = this.Velocity,
                 SerializedPhysicsShapes = this.SerializedPhysicsShapes,
-                FromItemID = new OpenMetaverse.UUID(this.FromItemId),
+                FromItemID = new LibreMetaverse.UUID(this.FromItemId),
                 KeyframeAnimation = this.KeyframeAnimation == null ? null : this.KeyframeAnimation.ToKeyframeAnimation()
             };
 
@@ -478,11 +478,11 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
 
             if (SerializedScriptStates != null)
             {
-                var states = new Dictionary<OpenMetaverse.UUID, byte[]>(SerializedScriptStates.Count);
+                var states = new Dictionary<LibreMetaverse.UUID, byte[]>(SerializedScriptStates.Count);
                 foreach (var kvp in SerializedScriptStates)
                 {
                     //map from Guid to UUID
-                    states.Add(new OpenMetaverse.UUID(kvp.Key), kvp.Value);
+                    states.Add(new LibreMetaverse.UUID(kvp.Key), kvp.Value);
                 }
 
                 sop.SetSavedScriptStates(states);
@@ -490,11 +490,11 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
 
             if (SeralizedScriptBytecode != null)
             {
-                var byteCode = new Dictionary<OpenMetaverse.UUID, byte[]>(SeralizedScriptBytecode.Count);
+                var byteCode = new Dictionary<LibreMetaverse.UUID, byte[]>(SeralizedScriptBytecode.Count);
                 foreach (var kvp in SeralizedScriptBytecode)
                 {
                     //map from Guid to UUID
-                    byteCode.Add(new OpenMetaverse.UUID(kvp.Key), kvp.Value);
+                    byteCode.Add(new LibreMetaverse.UUID(kvp.Key), kvp.Value);
                 }
 
                 sop.SerializedScriptByteCode = byteCode;

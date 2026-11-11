@@ -31,7 +31,7 @@
 
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 using System;
@@ -189,7 +189,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         #region implemented abstract members of PhysicsScene
 
-        public override PhysicsActor AddAvatar(string avName, OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation, OpenMetaverse.Vector3 size, bool isFlying, OpenMetaverse.Vector3 initialVelocity)
+        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             BasicActor act = new BasicActor(this, size.Z, size.X, position, rotation, isFlying, initialVelocity);
             _actors.Add(act);
@@ -320,9 +320,9 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             return new Dictionary<uint, float>(); // Ignored.
         }
 
-        public override IMaterial FindMaterialImpl(OpenMetaverse.Material materialEnum)
+        public override IMaterial FindMaterialImpl(LibreMetaverse.Material materialEnum)
         {
-            return new Material(OpenMetaverse.Material.Wood);
+            return new Material(LibreMetaverse.Material.Wood);
             ; // Plywood is everything! Everything is plywood!
         }
 

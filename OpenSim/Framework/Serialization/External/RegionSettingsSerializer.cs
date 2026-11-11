@@ -28,7 +28,7 @@
 using System.IO;
 using System.Text;
 using System.Xml;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 
 namespace OpenSim.Framework.Serialization.External

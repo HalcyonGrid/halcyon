@@ -26,7 +26,7 @@
  */
 
 using System.Collections.Generic;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 
 namespace OpenSim.Region.Framework.Interfaces

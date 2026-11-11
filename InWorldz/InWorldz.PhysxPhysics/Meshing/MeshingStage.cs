@@ -130,7 +130,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             }
         }
 
-        internal void QueueForMeshing(string primName, OpenSim.Framework.PrimitiveBaseShape pbs, OpenMetaverse.Vector3 size, float lod,
+        internal void QueueForMeshing(string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 size, float lod,
             bool isDynamic, byte[] serializedShapes, bool fromCrossing, MeshingCompleteDelegate completedDelegate)
         {
             lock (_meshWaitingQueue)
@@ -233,7 +233,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             return new PhysX.SphereGeometry(primitiveBaseShape.Scale.X / 2.0f);
         }
 
-        private PhysX.TriangleMeshGeometry GeneratePhysXTrimeshShape(string primName, PrimitiveBaseShape shape, OpenMetaverse.Vector3 size, float LOD, bool isDynamic)
+        private PhysX.TriangleMeshGeometry GeneratePhysXTrimeshShape(string primName, PrimitiveBaseShape shape, LibreMetaverse.Vector3 size, float LOD, bool isDynamic)
         {
             MeshingResult result = _mesher.CreateMesh(primName, shape, size, LOD, ShapeType.TriMesh, true);
             if (result == null) return null;
@@ -295,7 +295,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             }
         }
 
-        private List<PhysX.ConvexMeshGeometry> GenerateComplexPhysXShape(ulong meshHash, string primName, PrimitiveBaseShape shape, OpenMetaverse.Vector3 size, 
+        private List<PhysX.ConvexMeshGeometry> GenerateComplexPhysXShape(ulong meshHash, string primName, PrimitiveBaseShape shape, LibreMetaverse.Vector3 size, 
             float LOD, bool isDynamic)
         {
             //create the mesh and do not prescale it. the ACD algorithm can then cache the output hulls and 
@@ -426,7 +426,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             return ret;
         }
 
-        private bool TryGenerateFallbackHullFromHullData(List<PhysX.ConvexMeshGeometry> ret, Exception e, List<OpenMetaverse.Vector3> vertList)
+        private bool TryGenerateFallbackHullFromHullData(List<PhysX.ConvexMeshGeometry> ret, Exception e, List<LibreMetaverse.Vector3> vertList)
         {
             PhysX.Math.Vector3[] verts = new PhysX.Math.Vector3[vertList.Count];
             for (int i = 0; i < vertList.Count; i++)
@@ -475,7 +475,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             List<float3> verts = mesh.getVertexListAsFloat3();
 
             RatcliffACD rcAcd = new RatcliffACD();
-            HacdConvexHull[] hulls = rcAcd.DecomposeToConvexHulls(shape.GetMeshKey(OpenMetaverse.Vector3.One, LOD), true, verts, indexes);
+            HacdConvexHull[] hulls = rcAcd.DecomposeToConvexHulls(shape.GetMeshKey(LibreMetaverse.Vector3.One, LOD), true, verts, indexes);
 
             return hulls;
         }
@@ -498,11 +498,11 @@ namespace InWorldz.PhysxPhysics.Meshing
             }
 
             //we cant use the hash we have here, as Hacd needs the mesh hash prescaled
-            HacdConvexHull[] hulls = Hacd.DecomposeToConvexHulls(shape.GetMeshKey(OpenMetaverse.Vector3.One, LOD), shape.SculptEntry == false, preset, verts, indexes);
+            HacdConvexHull[] hulls = Hacd.DecomposeToConvexHulls(shape.GetMeshKey(LibreMetaverse.Vector3.One, LOD), shape.SculptEntry == false, preset, verts, indexes);
             return hulls;
         }
 
-        private PhysX.ConvexMeshGeometry GenerateBasicConvexHull(string primName, PrimitiveBaseShape shape, OpenMetaverse.Vector3 size, float LOD, bool isDynamic)
+        private PhysX.ConvexMeshGeometry GenerateBasicConvexHull(string primName, PrimitiveBaseShape shape, LibreMetaverse.Vector3 size, float LOD, bool isDynamic)
         {
             MeshingResult result = _mesher.CreateMesh(primName, shape, size, LOD, ShapeType.SingleConvex, true);
             if (result == null) return null;

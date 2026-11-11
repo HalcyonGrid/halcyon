@@ -32,7 +32,7 @@ using System.Reflection;
 using System.Text;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.ClientStack;
 using OpenSim.Region.ClientStack.LindenUDP;
 using OpenSim.Framework;

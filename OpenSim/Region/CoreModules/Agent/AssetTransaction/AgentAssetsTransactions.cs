@@ -31,7 +31,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Threading;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Region.Framework.Scenes;

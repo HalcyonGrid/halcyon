@@ -86,7 +86,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
             client.OnGrantUserRights += new GrantUserRights(client_OnGrantUserRights);
         }
 
-        void client_OnGrantUserRights(IClientAPI sender, OpenMetaverse.UUID grantor, OpenMetaverse.UUID grantee, int rights)
+        void client_OnGrantUserRights(IClientAPI sender, LibreMetaverse.UUID grantor, LibreMetaverse.UUID grantee, int rights)
         {
             if (sender.AgentId != grantor)
             {

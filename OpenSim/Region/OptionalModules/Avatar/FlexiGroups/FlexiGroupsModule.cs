@@ -35,8 +35,8 @@ using System.Timers;
 using log4net;
 using Nini.Config;
 
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 
 using OpenSim.Data;
 using OpenSim.Framework;
@@ -45,7 +45,7 @@ using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.CoreModules.Capabilities;
 
-using DirFindFlags = OpenMetaverse.DirectoryManager.DirFindFlags;
+using DirFindFlags = LibreMetaverse.DirectoryManager.DirFindFlags;
 using System.Text.RegularExpressions;
 
 
@@ -332,7 +332,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             remoteClient.SendGroupNameReply(GroupID, GroupName);
         }
 
-        private void SendGroupNoticeIM(UUID NoticeID, UUID AgentID, OpenMetaverse.InstantMessageDialog dialog, bool checkMuted)
+        private void SendGroupNoticeIM(UUID NoticeID, UUID AgentID, LibreMetaverse.InstantMessageDialog dialog, bool checkMuted)
         {
             // Build notice IIM
             GridInstantMessage msg = CreateGroupNoticeIM(UUID.Zero, NoticeID, (byte)dialog);
@@ -529,7 +529,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                         msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
                         msg.fromAgentName = "Groups";
                         msg.message = string.Format("You have been added to the group.");
-                        msg.dialog = (byte)OpenMetaverse.InstantMessageDialog.MessageBox;
+                        msg.dialog = (byte)LibreMetaverse.InstantMessageDialog.MessageBox;
                         msg.fromGroup = false;
                         msg.offline = (byte)0;  // don't bother storing this one to fetch on login if user offline
                         msg.ParentEstateID = 0;
@@ -595,7 +595,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 else
                 {
                     // Sending a notice with an attachment
-                    string binBucket = OpenMetaverse.Utils.BytesToString(im.binaryBucket);
+                    string binBucket = LibreMetaverse.Utils.BytesToString(im.binaryBucket);
                     binBucket = binBucket.Remove(0, 14).Trim();
                     OSDMap binBucketOSD = (OSDMap)OSDParser.DeserializeLLSDXml(binBucket);
                     UUID itemId = binBucketOSD["item_id"].AsUUID();
@@ -657,7 +657,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     {
                         if (member.AcceptNotices && !muters.Contains(member.AgentID))
                         {
-                            SendGroupNoticeIM(NoticeID, member.AgentID, OpenMetaverse.InstantMessageDialog.GroupNotice, false);
+                            SendGroupNoticeIM(NoticeID, member.AgentID, LibreMetaverse.InstantMessageDialog.GroupNotice, false);
                         }
                     }
                 }
@@ -795,7 +795,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                                     byte[] bucket = new byte[bucketLen];
                                     Array.Copy(msg.binaryBucket, OFFLINE_BUCKET_BYTES, bucket, 0, bucketLen);
                                     msg.binaryBucket = bucket;
-                                    SendGroupNoticeIM(NoticeID, localClient.AgentId, OpenMetaverse.InstantMessageDialog.GroupNotice, true);
+                                    SendGroupNoticeIM(NoticeID, localClient.AgentId, LibreMetaverse.InstantMessageDialog.GroupNotice, true);
                                 }
                             }
                         }
@@ -1120,23 +1120,23 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
 
-            switch ((OpenMetaverse.GroupRoleUpdate)updateType)
+            switch ((LibreMetaverse.GroupRoleUpdate)updateType)
             {
-                case OpenMetaverse.GroupRoleUpdate.Create:
+                case LibreMetaverse.GroupRoleUpdate.Create:
                     m_groupData.AddGroupRole(grID, groupID, UUID.Random(), name, description, title, powers, false);
                     break;
 
-                case OpenMetaverse.GroupRoleUpdate.Delete:
+                case LibreMetaverse.GroupRoleUpdate.Delete:
                     m_groupData.RemoveGroupRole(grID, groupID, roleID);
                     break;
 
-                case OpenMetaverse.GroupRoleUpdate.UpdateAll:
-                case OpenMetaverse.GroupRoleUpdate.UpdateData:
-                case OpenMetaverse.GroupRoleUpdate.UpdatePowers:
+                case LibreMetaverse.GroupRoleUpdate.UpdateAll:
+                case LibreMetaverse.GroupRoleUpdate.UpdateData:
+                case LibreMetaverse.GroupRoleUpdate.UpdatePowers:
                     m_groupData.UpdateGroupRole(grID, groupID, roleID, name, description, title, powers);
                     break;
 
-                case OpenMetaverse.GroupRoleUpdate.NoUpdate:
+                case LibreMetaverse.GroupRoleUpdate.NoUpdate:
                 default:
                     // No Op
                     break;
@@ -1189,7 +1189,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 InitializeNoticeFromBucket(notice);
 
-                SendGroupNoticeIM(groupNoticeID, remoteClient.AgentId, OpenMetaverse.InstantMessageDialog.GroupNoticeRequested, true);
+                SendGroupNoticeIM(groupNoticeID, remoteClient.AgentId, LibreMetaverse.InstantMessageDialog.GroupNoticeRequested, true);
             }
 
         }
@@ -1215,7 +1215,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 notice.noticeData.OwnerID = new UUID(notice.BinaryBucket, 2);
                 notice.noticeData.ItemID = new UUID(notice.BinaryBucket, 18);
                 notice.noticeData.HasAttachment = true;
-                notice.noticeData.Attachment = OpenMetaverse.Utils.BytesToString(notice.BinaryBucket, ATTACH_NAME_OFFSET, bucketLen - ATTACH_NAME_OFFSET);
+                notice.noticeData.Attachment = LibreMetaverse.Utils.BytesToString(notice.BinaryBucket, ATTACH_NAME_OFFSET, bucketLen - ATTACH_NAME_OFFSET);
             }
         }
 
@@ -1225,7 +1225,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             byte[] bucket = null;
             if (HasAttachment)
             {
-                byte[] nameBytes = OpenMetaverse.Utils.StringToBytes(AttachmentName);
+                byte[] nameBytes = LibreMetaverse.Utils.StringToBytes(AttachmentName);
                 int nameLen = nameBytes.GetLength(0);
 
                 // old bucket byte buffer is bool,invtype,[2]ownerID,[18]itemID,[34]name
@@ -1258,7 +1258,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         // This bucket format is the NOT database-stored format for binary notice data, but rather the data sent to the viewer in the IM packet.
         public byte[] FormatBucketForIM(bool HasAttachment, byte AttType, UUID GroupID, string AttName)
         {
-            byte[] nameBytes = OpenMetaverse.Utils.StringToBytes(" "+AttName);
+            byte[] nameBytes = LibreMetaverse.Utils.StringToBytes(" "+AttName);
             int nameLen = nameBytes.GetLength(0);
             byte[] bucket = new byte[18+nameLen];
 
@@ -1398,7 +1398,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             msg.timestamp = 0;
             msg.fromAgentName = agentName;
             msg.message = string.Format("You have been ejected from '{1}' by {0}.", agentName, groupInfo.GroupName);
-            msg.dialog = (byte)OpenMetaverse.InstantMessageDialog.MessageFromAgent;
+            msg.dialog = (byte)LibreMetaverse.InstantMessageDialog.MessageFromAgent;
             msg.fromGroup = false;
             msg.offline = (byte)1; // Allow this message to be stored offline for fetch on login
             msg.ParentEstateID = 0;
@@ -1512,7 +1512,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             msg.timestamp = 0;
             msg.fromAgentName = agentName;
             msg.message = string.Format("{0} has invited you to join a group: {1}. There is no cost to join this group.", agentName, groupName);
-            msg.dialog = (byte)OpenMetaverse.InstantMessageDialog.GroupInvitation;
+            msg.dialog = (byte)LibreMetaverse.InstantMessageDialog.GroupInvitation;
             msg.fromGroup = true;
             msg.offline = (byte)1; //yes, store for fetching missed IMs on login
             msg.ParentEstateID = 0;

@@ -35,7 +35,7 @@ using System.Text;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Physics.Manager;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 
 namespace OpenSim.Region.CoreModules.Agent.BotManager

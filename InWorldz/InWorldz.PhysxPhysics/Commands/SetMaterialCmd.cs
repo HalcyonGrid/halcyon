@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using OpenSim.Region.Physics.Manager;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace InWorldz.PhysxPhysics.Commands
 {

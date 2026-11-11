@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Framework.Scenes
 {

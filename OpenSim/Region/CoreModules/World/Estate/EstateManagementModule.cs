@@ -31,7 +31,7 @@ using System.Reflection;
 using System.Security;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.World.Terrain;
 using OpenSim.Region.Framework.Interfaces;

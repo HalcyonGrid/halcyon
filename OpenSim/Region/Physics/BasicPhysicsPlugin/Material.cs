@@ -31,7 +31,7 @@
 
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 using System;
@@ -44,9 +44,9 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
     public class Material : IMaterial
     {
-        private OpenMetaverse.Material _material;
+        private LibreMetaverse.Material _material;
 
-        public Material(OpenMetaverse.Material mat)
+        public Material(LibreMetaverse.Material mat)
         {
             _material = mat;
         }

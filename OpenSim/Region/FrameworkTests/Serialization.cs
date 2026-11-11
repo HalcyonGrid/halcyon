@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework.Scenes.Serialization;
-using OpenMetaverse;
+using LibreMetaverse;
 using KellermanSoftware.CompareNetObjects;
 using OpenSim.Framework;
 using System.IO;

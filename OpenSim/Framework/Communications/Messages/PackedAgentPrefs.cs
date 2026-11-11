@@ -81,7 +81,7 @@ namespace OpenSim.Framework.Communications.Messages
             return prefs;
         }
 
-        internal AgentPreferencesData ToAgentPrefs(OpenMetaverse.UUID owner)
+        internal AgentPreferencesData ToAgentPrefs(LibreMetaverse.UUID owner)
         {
             AgentPreferencesData agentPreferences =
                 new AgentPreferencesData

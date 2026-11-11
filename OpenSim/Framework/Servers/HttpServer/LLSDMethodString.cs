@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 
 namespace OpenSim.Framework.Servers.HttpServer
 {

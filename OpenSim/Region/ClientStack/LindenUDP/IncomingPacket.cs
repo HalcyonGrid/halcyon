@@ -27,8 +27,8 @@
 
 using System;
 using OpenSim.Framework;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
 
 namespace OpenSim.Region.ClientStack.LindenUDP
 {

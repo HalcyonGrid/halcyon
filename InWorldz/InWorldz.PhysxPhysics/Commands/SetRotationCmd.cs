@@ -38,10 +38,10 @@ namespace InWorldz.PhysxPhysics.Commands
     internal struct SetRotationCmd : ICommand
     {
         private PhysxPrim _prim;
-        private OpenMetaverse.Quaternion _newRotation;
+        private LibreMetaverse.Quaternion _newRotation;
 
 
-        public SetRotationCmd(PhysxPrim prim, OpenMetaverse.Quaternion newRot)
+        public SetRotationCmd(PhysxPrim prim, LibreMetaverse.Quaternion newRot)
         {
             _prim = prim;
             _newRotation = newRot;

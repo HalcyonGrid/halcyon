@@ -44,8 +44,8 @@ using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Framework.Statistics;
 using Timer=System.Timers.Timer;
 
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 
 
 namespace OpenSim.Framework.Servers

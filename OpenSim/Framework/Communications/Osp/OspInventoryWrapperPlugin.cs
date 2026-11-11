@@ -27,7 +27,7 @@
 
 using System.Collections.Generic;
 using OpenSim.Data;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Osp
 {

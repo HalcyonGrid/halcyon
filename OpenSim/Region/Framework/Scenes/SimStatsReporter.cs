@@ -28,7 +28,7 @@
 using System;
 //using System.Collections.Generic;
 using System.Timers;
-using OpenMetaverse.Packets;
+using LibreMetaverse.Packets;
 using OpenSim.Framework;
 using OpenSim.Framework.Statistics;
 using OpenSim.Region.Framework.Interfaces;

@@ -30,9 +30,9 @@ using System;
 using System.Collections.Generic;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
-using OpenMetaverse.Imaging;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using LibreMetaverse.Imaging;
 using System.Drawing;
 using System.Drawing.Imaging;
 using PrimMesher;
@@ -171,7 +171,7 @@ namespace OpenSim.Region.Physics.Meshing
 
         }
 
-        public MeshingResult CreateMeshFromPrimMesher(string primName, PrimitiveBaseShape primShape, OpenMetaverse.Vector3 size, float lod, ShapeType desiredShape, bool preScale)
+        public MeshingResult CreateMeshFromPrimMesher(string primName, PrimitiveBaseShape primShape, LibreMetaverse.Vector3 size, float lod, ShapeType desiredShape, bool preScale)
         {
             Vector3 szvec = new Vector3(size.X, size.Y, size.Z);
             ulong meshKey = primShape.GetMeshKey(szvec, lod);
@@ -286,8 +286,8 @@ namespace OpenSim.Region.Physics.Meshing
             if (!decodedConvexMap.ContainsKey("BoundingVerts"))
                 return null;
 
-            OpenMetaverse.Vector3 posMax = new Vector3(0.5f, 0.5f, 0.5f);
-            OpenMetaverse.Vector3 posMin = new Vector3(-0.5f, -0.5f, -0.5f);
+            LibreMetaverse.Vector3 posMax = new Vector3(0.5f, 0.5f, 0.5f);
+            LibreMetaverse.Vector3 posMin = new Vector3(-0.5f, -0.5f, -0.5f);
 
             if (decodedConvexMap.ContainsKey("Max"))
             {
@@ -339,8 +339,8 @@ namespace OpenSim.Region.Physics.Meshing
                 return null;
 
             byte[] hullCounts = decodedConvexMap["HullList"].AsBinary();
-            OpenMetaverse.Vector3 posMax = new Vector3(0.5f, 0.5f, 0.5f);
-            OpenMetaverse.Vector3 posMin = new Vector3(-0.5f, -0.5f, -0.5f);
+            LibreMetaverse.Vector3 posMax = new Vector3(0.5f, 0.5f, 0.5f);
+            LibreMetaverse.Vector3 posMin = new Vector3(-0.5f, -0.5f, -0.5f);
 
             if (decodedConvexMap.ContainsKey("Max"))
             {
@@ -376,7 +376,7 @@ namespace OpenSim.Region.Physics.Meshing
             return retHulls;
         }
 
-        private MeshingResult ExtractTrimeshFromPrimOrSculpt(string primName, PrimitiveBaseShape primShape, ref OpenMetaverse.Vector3 size, float lod, bool preScale, ulong meshKey)
+        private MeshingResult ExtractTrimeshFromPrimOrSculpt(string primName, PrimitiveBaseShape primShape, ref LibreMetaverse.Vector3 size, float lod, bool preScale, ulong meshKey)
         {
             List<Coord> coords;
             List<Face> faces;
@@ -424,7 +424,7 @@ namespace OpenSim.Region.Physics.Meshing
             return mesh;
         }
 
-        private bool GeneratePrimTrimesh(string primName, PrimitiveBaseShape primShape, ref OpenMetaverse.Vector3 size, float lod, bool preScale, 
+        private bool GeneratePrimTrimesh(string primName, PrimitiveBaseShape primShape, ref LibreMetaverse.Vector3 size, float lod, bool preScale, 
             out List<Coord> coords, out List<Face> faces)
         {
             PrimMesh primMesh;
@@ -711,8 +711,8 @@ namespace OpenSim.Region.Physics.Meshing
             if (subMeshData.ContainsKey("NoGeometry") && ((OSDBoolean)subMeshData["NoGeometry"]))
                 return;
 
-            OpenMetaverse.Vector3 posMax = ((OSDMap)subMeshData["PositionDomain"])["Max"].AsVector3();
-            OpenMetaverse.Vector3 posMin = ((OSDMap)subMeshData["PositionDomain"])["Min"].AsVector3();
+            LibreMetaverse.Vector3 posMax = ((OSDMap)subMeshData["PositionDomain"])["Max"].AsVector3();
+            LibreMetaverse.Vector3 posMin = ((OSDMap)subMeshData["PositionDomain"])["Min"].AsVector3();
             ushort faceIndexOffset = (ushort)coords.Count;
 
             byte[] posBytes = subMeshData["Position"].AsBinary();
@@ -729,8 +729,8 @@ namespace OpenSim.Region.Physics.Meshing
             }
         }
 
-        private static void ExtractCoordsFrom16BitPositions(Vector3 size, List<Coord> coords, ref OpenMetaverse.Vector3 posMax, 
-            ref OpenMetaverse.Vector3 posMin, byte[] posBytes, int startAt, int extractCount)
+        private static void ExtractCoordsFrom16BitPositions(Vector3 size, List<Coord> coords, ref LibreMetaverse.Vector3 posMax, 
+            ref LibreMetaverse.Vector3 posMin, byte[] posBytes, int startAt, int extractCount)
         {
             startAt *= 6;
             for (int i = startAt, j = 0; i < posBytes.Length && j < extractCount; i += 6, j++)
@@ -749,7 +749,7 @@ namespace OpenSim.Region.Physics.Meshing
             }
         }
 
-        private bool DecodeSculptMesh(string primName, PrimitiveBaseShape primShape, ref OpenMetaverse.Vector3 size, float lod, bool preScale, 
+        private bool DecodeSculptMesh(string primName, PrimitiveBaseShape primShape, ref LibreMetaverse.Vector3 size, float lod, bool preScale, 
             out List<Coord> coords, out List<Face> faces)
         {
             Image idata = null;
@@ -801,7 +801,7 @@ namespace OpenSim.Region.Physics.Meshing
             return true;
         }
 
-        public MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, OpenMetaverse.Vector3 size, float lod, ShapeType desiredType, bool preScale)
+        public MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, LibreMetaverse.Vector3 size, float lod, ShapeType desiredType, bool preScale)
         {
             if (preScale == false)
             {

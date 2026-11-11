@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using System.Net;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework.Interfaces;

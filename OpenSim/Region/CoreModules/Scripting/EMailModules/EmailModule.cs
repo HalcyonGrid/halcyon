@@ -33,7 +33,7 @@ using DotNetOpenMail;
 using DotNetOpenMail.SmtpAuth;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 

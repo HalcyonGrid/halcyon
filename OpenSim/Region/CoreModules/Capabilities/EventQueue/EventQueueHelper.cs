@@ -27,10 +27,10 @@
 
 using System;
 using System.Net;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
-using OpenMetaverse.StructuredData;
-using OpenMetaverse.Messages.Linden;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
+using LibreMetaverse.StructuredData;
+using LibreMetaverse.Messages.Linden;
 
 namespace OpenSim.Region.CoreModules.Capabilities
 {

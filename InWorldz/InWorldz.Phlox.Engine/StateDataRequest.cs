@@ -35,7 +35,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using InWorldz.Phlox.Serialization;
 using OpenSim.Region.Framework.Interfaces;
 

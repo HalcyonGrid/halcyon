@@ -30,7 +30,7 @@
 
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 using System;
@@ -65,12 +65,12 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         /// <summary>
         /// The center of the collision capsule, and consequently the root of the avatar.
         /// </summary>
-        private OpenMetaverse.Vector3 _position;
-        private OpenMetaverse.Vector3 _velocity;
-        private OpenMetaverse.Vector3 _acceleration;
-        private OpenMetaverse.Vector3 _size;
-        private OpenMetaverse.Quaternion _rotation;
-        private OpenMetaverse.Vector3 m_rotationalVelocity = OpenMetaverse.Vector3.Zero;
+        private LibreMetaverse.Vector3 _position;
+        private LibreMetaverse.Vector3 _velocity;
+        private LibreMetaverse.Vector3 _acceleration;
+        private LibreMetaverse.Vector3 _size;
+        private LibreMetaverse.Quaternion _rotation;
+        private LibreMetaverse.Vector3 m_rotationalVelocity = LibreMetaverse.Vector3.Zero;
         private float _mass;
 
         private ulong _lastVelocityNonZero = 0;
@@ -78,17 +78,17 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         /// <summary>
         /// The current velocity due to gravity clamped at terminal.
         /// </summary>
-        private OpenMetaverse.Vector3 _vGravity;
+        private LibreMetaverse.Vector3 _vGravity;
 
         /// <summary>
         /// Current self-decaying forces acting on an avatar.
         /// </summary>
-        private OpenMetaverse.Vector3 _vForces;
+        private LibreMetaverse.Vector3 _vForces;
 
         /// <summary>
         /// Target velocity set by the user. (walking, flying, etc)
         /// </summary>
-        private OpenMetaverse.Vector3 _vTarget;
+        private LibreMetaverse.Vector3 _vTarget;
 
         /// <summary>
         /// Whether the current constant forces acting on an avatar are local to the avatar.
@@ -99,7 +99,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         /// <summary>
         /// Current constant forces acting on an avatar.
         /// </summary>
-        private OpenMetaverse.Vector3 _cForces;
+        private LibreMetaverse.Vector3 _cForces;
 
         /// <summary>
         /// Whether the user has requested the brakes be set (AGENT_CONTROL_STOP) and the agent isn't sitting on a prim.
@@ -132,8 +132,8 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         private readonly BasicScene _scene;
 
         public BasicActor(BasicScene scene, float height, float radius,
-            OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation,
-            bool flying, OpenMetaverse.Vector3 initialVelocity)
+            LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
+            bool flying, LibreMetaverse.Vector3 initialVelocity)
         {
             _scene = scene;
 
@@ -169,7 +169,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
             _vTarget = initialVelocity;
             _velocity = initialVelocity;
-            if (_vTarget != OpenMetaverse.Vector3.Zero)
+            if (_vTarget != LibreMetaverse.Vector3.Zero)
             {
                 //hack to continue at velocity until the controller picks up
                 _lastVelocityNonZero = OpenSim.Framework.Util.GetLongTickCount() - VELOCITY_RAMPUP_TIME;
@@ -296,13 +296,13 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             get { return false; }
         }
 
-        public override OpenMetaverse.Vector3 Position
+        public override LibreMetaverse.Vector3 Position
         {
             get { return _position; }
             set { _position = value; }
         }
 
-        public override OpenMetaverse.Vector3 Size
+        public override LibreMetaverse.Vector3 Size
         {
             get { return _size; }
             set
@@ -323,22 +323,22 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             get { return 0f; }
         }
 
-        public override OpenMetaverse.Vector3 Force
+        public override LibreMetaverse.Vector3 Force
         {
-            get { return OpenMetaverse.Vector3.Zero; }
+            get { return LibreMetaverse.Vector3.Zero; }
         }
 
-        public override OpenMetaverse.Vector3 CenterOfMass
+        public override LibreMetaverse.Vector3 CenterOfMass
         {
-            get { return OpenMetaverse.Vector3.Zero; }
+            get { return LibreMetaverse.Vector3.Zero; }
         }
 
-        public override OpenMetaverse.Vector3 GeometricCenter
+        public override LibreMetaverse.Vector3 GeometricCenter
         {
-            get { return OpenMetaverse.Vector3.Zero; }
+            get { return LibreMetaverse.Vector3.Zero; }
         }
 
-        public override OpenMetaverse.Vector3 Velocity
+        public override LibreMetaverse.Vector3 Velocity
         {
             get
             {
@@ -346,7 +346,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
             set
             {
-                if (_vTarget == OpenMetaverse.Vector3.Zero && value != OpenMetaverse.Vector3.Zero)
+                if (_vTarget == LibreMetaverse.Vector3.Zero && value != LibreMetaverse.Vector3.Zero)
                 {
                     _lastVelocityNonZero = OpenSim.Framework.Util.GetLongTickCount() - 30; //dont begin stopped
                 }
@@ -355,9 +355,9 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 Torque
+        public override LibreMetaverse.Vector3 Torque
         {
-            get { return OpenMetaverse.Vector3.Zero; }
+            get { return LibreMetaverse.Vector3.Zero; }
             set { return; }
         }
 
@@ -367,17 +367,17 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             set { }
         }
 
-        public override OpenMetaverse.Vector3 Acceleration
+        public override LibreMetaverse.Vector3 Acceleration
         {
             get { return _acceleration; }
         }
 
-        public override void LockAngularMotion(OpenMetaverse.Vector3 axis)
+        public override void LockAngularMotion(LibreMetaverse.Vector3 axis)
         {
 
         }
 
-        public void SetAcceleration(OpenMetaverse.Vector3 accel)
+        public void SetAcceleration(LibreMetaverse.Vector3 accel)
         {
             _acceleration = accel;
         }
@@ -425,7 +425,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         public override Vector3 GetLockedAngularMotion()
         {
-            return OpenMetaverse.Vector3.Zero;
+            return LibreMetaverse.Vector3.Zero;
         }
 
         public override void SetVolumeDetect(bool vd)
@@ -434,7 +434,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         public override void AddForce(Vector3 force, ForceType ftype)
         {
-            AddForceSync(force, OpenMetaverse.Vector3.Zero, ftype);
+            AddForceSync(force, LibreMetaverse.Vector3.Zero, ftype);
         }
 
         public override void AddAngularForce(Vector3 force, ForceType ftype)
@@ -466,20 +466,20 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             AccumulateGravity(secondsSinceLastSync);
             DecayForces(secondsSinceLastSync);
 
-            OpenMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
+            LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces.Z = 0;
 
-            OpenMetaverse.Vector3 vCombined = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) * secondsSinceLastSync;
+            LibreMetaverse.Vector3 vCombined = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, vTarget {2}", _vGravity, _vForces, this.VTargetWithRun);
 
-            if (vCombined == OpenMetaverse.Vector3.Zero)
+            if (vCombined == LibreMetaverse.Vector3.Zero)
             {
-                SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, OpenMetaverse.Vector3.Zero);
+                SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero);
                 //ReportCollisionsFromLastFrame(frameNum);
                 return;
             }
 
-            OpenMetaverse.Vector3 lastPosition = _position;
+            LibreMetaverse.Vector3 lastPosition = _position;
             //PhysX.ControllerFlag flags = _controller.Move(PhysUtil.OmvVectorToPhysx(vCombined), TimeSpan.FromSeconds(secondsSinceLastSync), 0.001f, FILTERS);
             //_position = PhysUtil.PhysxVectorToOmv(_controller.Position);
             bool collidingDown = CalcPhysics(vCombined, secondsSinceLastSync, 0.001f);
@@ -487,7 +487,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
             //take into account any movement not accounted for by the other calculations
             //this is due to collision
-            OpenMetaverse.Vector3 vColl = (_position - lastPosition) - vCombined;
+            LibreMetaverse.Vector3 vColl = (_position - lastPosition) - vCombined;
             //m_log.InfoFormat("vColl {0} {1} PosDiff: {2} Expected: {3}", vColl, flags, _position - lastPosition, vCombined);
             //m_log.DebugFormat("[CHAR]: vColl: {0}", vColl);
 
@@ -507,7 +507,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                     _collidingGround = true;
                     _flying = false;
 
-                    _vGravity = OpenMetaverse.Vector3.Zero;
+                    _vGravity = LibreMetaverse.Vector3.Zero;
                     _vForces.Z = 0.0f;
                     _vTarget.Z = 0.0f;
                 }
@@ -515,7 +515,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                 {
                     _collidingGround = false;
                     //if we're colliding with anything but the ground, zero out other forces
-                    _vForces = OpenMetaverse.Vector3.Zero;
+                    _vForces = LibreMetaverse.Vector3.Zero;
                 }
             }
             else
@@ -577,7 +577,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             rotation = _rotation;
             velocity = _velocity;
             acceleration = _acceleration;
-            angularVelocity = OpenMetaverse.Vector3.Zero;
+            angularVelocity = LibreMetaverse.Vector3.Zero;
         }
 
         public override void Suspend()
@@ -595,7 +595,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         {
             get
             {
-                return OpenMetaverse.UUID.Zero;
+                return LibreMetaverse.UUID.Zero;
             }
             set
             {
@@ -654,7 +654,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         {
             get
             {
-                return new OpenMetaverse.Vector3();
+                return new LibreMetaverse.Vector3();
             }
             set
             {
@@ -665,7 +665,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         {
             get
             {
-                return new OpenMetaverse.Vector3();
+                return new LibreMetaverse.Vector3();
             }
             set
             {
@@ -682,14 +682,14 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         #endregion
 
-        private OpenMetaverse.Vector3 VTargetWithRunAndRamp
+        private LibreMetaverse.Vector3 VTargetWithRunAndRamp
         {
             get
             {
-                if (_vTarget == OpenMetaverse.Vector3.Zero)
-                    return OpenMetaverse.Vector3.Zero;
+                if (_vTarget == LibreMetaverse.Vector3.Zero)
+                    return LibreMetaverse.Vector3.Zero;
 
-                OpenMetaverse.Vector3 baseTarget = _vTarget;
+                LibreMetaverse.Vector3 baseTarget = _vTarget;
 
                 if (_running && !_flying)
                 {
@@ -700,13 +700,13 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        private OpenMetaverse.Vector3 ComputeVelocityRamp(OpenMetaverse.Vector3 baseTarget)
+        private LibreMetaverse.Vector3 ComputeVelocityRamp(LibreMetaverse.Vector3 baseTarget)
         {
             ulong accelerationTime = OpenSim.Framework.Util.GetLongTickCount() - _lastVelocityNonZero;
             if (accelerationTime >= VELOCITY_RAMPUP_TIME) return baseTarget; //fully accelerated
 
             //linear ramp
-            OpenMetaverse.Vector3 result = baseTarget * ((float)accelerationTime / VELOCITY_RAMPUP_TIME);
+            LibreMetaverse.Vector3 result = baseTarget * ((float)accelerationTime / VELOCITY_RAMPUP_TIME);
 
             //m_log.DebugFormat("[CHAR]: {0}", result);
 
@@ -718,23 +718,23 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             CheckAvatarNotBelowGround();
         }
 
-        private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, OpenMetaverse.Vector3 vColl)
+        private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 vColl)
         {
-            OpenMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
+            LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces.Z = 0;
 
-            OpenMetaverse.Vector3 oldVelocity = _velocity;
+            LibreMetaverse.Vector3 oldVelocity = _velocity;
             _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp + vColl);
 
-            if (_velocity == OpenMetaverse.Vector3.Zero && oldVelocity != OpenMetaverse.Vector3.Zero)
+            if (_velocity == LibreMetaverse.Vector3.Zero && oldVelocity != LibreMetaverse.Vector3.Zero)
             {
-                _acceleration = OpenMetaverse.Vector3.Zero;
+                _acceleration = LibreMetaverse.Vector3.Zero;
                 RequestPhysicsTerseUpdate();
             }
             else
             {
-                OpenMetaverse.Vector3 velDiff = _velocity - oldVelocity;
-                OpenMetaverse.Vector3 accel = velDiff / secondsSinceLastSync;
+                LibreMetaverse.Vector3 velDiff = _velocity - oldVelocity;
+                LibreMetaverse.Vector3 accel = velDiff / secondsSinceLastSync;
 
                 if (!accel.ApproxEquals(_acceleration, ACCELERATION_COMPARISON_TOLERANCE))
                 {
@@ -748,9 +748,9 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         private void DecayForces(float secondsSinceLastSync)
         {
-            if (_vForces != OpenMetaverse.Vector3.Zero) // Do I have any forces to decay?
+            if (_vForces != LibreMetaverse.Vector3.Zero) // Do I have any forces to decay?
             {
-                if (_vTarget != OpenMetaverse.Vector3.Zero) // Has user input?
+                if (_vTarget != LibreMetaverse.Vector3.Zero) // Has user input?
                 {
 
                     if (!_flying)
@@ -763,27 +763,27 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                     }
                     else
                     {
-                        _vForces = OpenMetaverse.Vector3.Zero;
+                        _vForces = LibreMetaverse.Vector3.Zero;
                     }
                 }
                 else // No user input found.
                 {
                     //decay velocity in relation to velocity to badly mimic drag
-                    OpenMetaverse.Vector3 decayForce;
+                    LibreMetaverse.Vector3 decayForce;
                     if (_collidingGround)
                     {
-                        decayForce = OpenMetaverse.Vector3.Multiply(_vForces, 2.0f * secondsSinceLastSync);
+                        decayForce = LibreMetaverse.Vector3.Multiply(_vForces, 2.0f * secondsSinceLastSync);
                     }
                     else
                     {
-                        decayForce = OpenMetaverse.Vector3.Multiply(_vForces, 1.0f * secondsSinceLastSync);
+                        decayForce = LibreMetaverse.Vector3.Multiply(_vForces, 1.0f * secondsSinceLastSync);
                     }
 
                     _vForces -= decayForce;
 
                     if (_vForces.LengthSquared() < MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED)
                     {
-                        _vForces = OpenMetaverse.Vector3.Zero;
+                        _vForces = LibreMetaverse.Vector3.Zero;
                     }
                 }
             }
@@ -797,7 +797,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
             else
             {
-                OpenMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
+                LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
 
                 //if we have an upward force, we need to start removing the energy from that before
                 //adding negative force to vGravity
@@ -818,9 +818,9 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             float groundHeightAdjustedForAgent = _scene.TerrainChannel.CalculateHeightAt(_position.X, _position.Y) + _height * 0.5f + _radius;
             if (_position.Z < groundHeightAdjustedForAgent)
             {
-                _vForces = OpenMetaverse.Vector3.Zero;
-                _vGravity = OpenMetaverse.Vector3.Zero;
-                _vTarget = OpenMetaverse.Vector3.Zero;
+                _vForces = LibreMetaverse.Vector3.Zero;
+                _vGravity = LibreMetaverse.Vector3.Zero;
+                _vTarget = LibreMetaverse.Vector3.Zero;
 
                 //place the avatar above the ground
                 _position.Z = groundHeightAdjustedForAgent;
@@ -828,19 +828,19 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        private OpenMetaverse.Vector3 ApplyAirBrakes(OpenMetaverse.Vector3 velocity)
+        private LibreMetaverse.Vector3 ApplyAirBrakes(LibreMetaverse.Vector3 velocity)
         {
             if (_brakes)
             {
                 // The user has said to stop.
 
-                if (_flying || !_colliding || _vTarget == OpenMetaverse.Vector3.Zero) // We are either flying or falling straight down. (Or standing still...)
+                if (_flying || !_colliding || _vTarget == LibreMetaverse.Vector3.Zero) // We are either flying or falling straight down. (Or standing still...)
                 {
                     // Possible BUG: Could not be handling the case of falling down a steeply inclined surface - whether ground or prim. Cannot test because in IW you cannot fall down a steeply inclined plane!
                     // Dead stop. HACK: In SL a little bit of gravity sneaks in anyway. The constant comes from measuring that value.
-                    _vForces = OpenMetaverse.Vector3.Zero;
-                    _vGravity = OpenMetaverse.Vector3.Zero;
-                    velocity = new OpenMetaverse.Vector3(0.0f, 0.0f, -0.217762f);
+                    _vForces = LibreMetaverse.Vector3.Zero;
+                    _vGravity = LibreMetaverse.Vector3.Zero;
+                    velocity = new LibreMetaverse.Vector3(0.0f, 0.0f, -0.217762f);
                 }
                 else // We are walking or running.
                 {
@@ -852,7 +852,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             return velocity;
         }
 
-        private bool CalcPhysics(OpenMetaverse.Vector3 displacement, float elapsedTime, float minDist)
+        private bool CalcPhysics(LibreMetaverse.Vector3 displacement, float elapsedTime, float minDist)
         {
             bool groundCollision = false;
 

@@ -28,7 +28,7 @@
 using System;
 using System.Runtime.Serialization;
 using System.Security.Permissions;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 
 namespace OpenSim.Region.Framework.Scenes

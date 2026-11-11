@@ -32,7 +32,7 @@ using System.Text;
 using System.Threading;
 using System.Reflection;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Servers.HttpServer
 {

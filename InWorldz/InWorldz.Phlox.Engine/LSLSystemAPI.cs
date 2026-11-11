@@ -21,9 +21,9 @@ using System.Threading;
 using System.Web;
 using Nini.Config;
 using log4net;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
+using LibreMetaverse.StructuredData;
 using OpenSim;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
@@ -42,8 +42,8 @@ using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
 using OpenSim.Region.ScriptEngine.Interfaces;
 
 using LSL_List = InWorldz.Phlox.Types.LSLList;
-using LSL_Rotation = OpenMetaverse.Quaternion;
-using LSL_Vector = OpenMetaverse.Vector3;
+using LSL_Rotation = LibreMetaverse.Quaternion;
+using LSL_Vector = LibreMetaverse.Vector3;
 
 using System.Reflection;
 using OpenSim.Region.ScriptEngine.Shared.Api;
@@ -1572,7 +1572,7 @@ namespace InWorldz.Phlox.Engine
                 if (physActor != null)
                 {
                     // Get current locked axis settings.
-                    OpenMetaverse.Vector3 lockedaxis = physActor.GetLockedAngularMotion();
+                    LibreMetaverse.Vector3 lockedaxis = physActor.GetLockedAngularMotion();
 
                     // Adjust them based on the flags.
                     if ((statusrotationaxis & ScriptBaseClass.STATUS_ROTATE_X) != 0)
@@ -1615,7 +1615,7 @@ namespace InWorldz.Phlox.Engine
         public int llGetStatus(int status)
         {
             // For the rotation queries
-            OpenMetaverse.Vector3 lockedaxis = OpenMetaverse.Vector3.Zero;
+            LibreMetaverse.Vector3 lockedaxis = LibreMetaverse.Vector3.Zero;
             PhysicsActor physActor = m_host.PhysActor;
             if (physActor != null)
                 lockedaxis = physActor.GetLockedAngularMotion();
@@ -2552,7 +2552,7 @@ namespace InWorldz.Phlox.Engine
                 }
             }
 
-            return OpenMetaverse.Vector3.Zero;
+            return LibreMetaverse.Vector3.Zero;
         }
 
         public int llTarget(LSL_Vector position, float range)
@@ -8572,7 +8572,7 @@ namespace InWorldz.Phlox.Engine
                     // The float param setter permits setting vector parameters, just because type punning is exotic and cool.
                     else if (!float.IsNaN(value) && VectorParamsValidator.IsValid(param))
                     {
-                        m_host.ParentGroup.RootPart.SetVehicleVectorParam((VectorParams)param, new OpenMetaverse.Vector3(value, value, value));
+                        m_host.ParentGroup.RootPart.SetVehicleVectorParam((VectorParams)param, new LibreMetaverse.Vector3(value, value, value));
                     }
 
                     else
@@ -9053,7 +9053,7 @@ namespace InWorldz.Phlox.Engine
 
         public string iwSHA256String(string src)
         {
-            return OpenMetaverse.Utils.SHA256String(src).ToLower();
+            return LibreMetaverse.Utils.SHA256String(src).ToLower();
         }
 
         private ObjectShapePacket.ObjectDataBlock SetPrimitiveBlockShapeParams(SceneObjectPart part, int holeshape, LSL_Vector cut, float hollow, LSL_Vector twist)
@@ -10432,9 +10432,9 @@ namespace InWorldz.Phlox.Engine
             material.SpecularOffsetX = specular_offsets.X;
             material.SpecularOffsetY = specular_offsets.Y;
             material.SpecularRotation = specular_rotation;
-            material.SpecularLightColorR = OpenMetaverse.Utils.FloatToByte(specular_color.X, 0f, 1f);
-            material.SpecularLightColorG = OpenMetaverse.Utils.FloatToByte(specular_color.Y, 0f, 1f);
-            material.SpecularLightColorB = OpenMetaverse.Utils.FloatToByte(specular_color.Z, 0f, 1f);
+            material.SpecularLightColorR = LibreMetaverse.Utils.FloatToByte(specular_color.X, 0f, 1f);
+            material.SpecularLightColorG = LibreMetaverse.Utils.FloatToByte(specular_color.Y, 0f, 1f);
+            material.SpecularLightColorB = LibreMetaverse.Utils.FloatToByte(specular_color.Z, 0f, 1f);
             material.SpecularLightColorA = 0;
             material.SpecularLightExponent = (byte)specular_glossiness;
             material.EnvironmentIntensity = (byte)specular_environment;

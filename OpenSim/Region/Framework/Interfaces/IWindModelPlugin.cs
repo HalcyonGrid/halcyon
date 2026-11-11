@@ -30,7 +30,7 @@ using System.Collections.Generic;
 
 using Nini.Config;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Framework.Scenes;
 
 namespace OpenSim.Region.Framework.Interfaces

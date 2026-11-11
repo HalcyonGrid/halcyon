@@ -106,7 +106,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             {
                 foreach (var item in Items)
                 {
-                    dict.Add(new OpenMetaverse.UUID(item.ItemId), item.ToTaskInventoryItem());
+                    dict.Add(new LibreMetaverse.UUID(item.ItemId), item.ToTaskInventoryItem());
                 }
             }
 

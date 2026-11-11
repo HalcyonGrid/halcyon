@@ -32,7 +32,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Capabilities
 {

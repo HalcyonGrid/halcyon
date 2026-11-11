@@ -33,7 +33,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Services;

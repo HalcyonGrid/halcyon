@@ -40,14 +40,14 @@ namespace InWorldz.PhysxPhysics.Commands
     {
         private PhysxPrim _child;
         private PhysxPrim _parent;
-        private OpenMetaverse.Vector3 _newWorldPosition;
-        private OpenMetaverse.Quaternion _newWorldRotation;
+        private LibreMetaverse.Vector3 _newWorldPosition;
+        private LibreMetaverse.Quaternion _newWorldRotation;
         private PhysxPrim[] _targetPrims;
 
         private int _delayCount = 0;
 
-        public UnlinkFromParentCmd(PhysxPrim child, PhysxPrim parent, OpenMetaverse.Vector3 newWorldPosition, 
-            OpenMetaverse.Quaternion newWorldRotation)
+        public UnlinkFromParentCmd(PhysxPrim child, PhysxPrim parent, LibreMetaverse.Vector3 newWorldPosition, 
+            LibreMetaverse.Quaternion newWorldRotation)
         {
             Util.ThrowIfNull(parent, "parent");
             Util.ThrowIfNull(child, "child");

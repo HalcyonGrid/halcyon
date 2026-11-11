@@ -42,11 +42,11 @@ namespace OpenSim.Region.Physics.Manager
     public class BulkShapeData
     {
         public OpenSim.Framework.PrimitiveBaseShape Pbs;
-        public OpenMetaverse.Vector3 Position;
-        public OpenMetaverse.Quaternion Rotation; 
-        public OpenMetaverse.Vector3 Size;
-        public OpenMetaverse.Vector3 Velocity;
-        public OpenMetaverse.Vector3 AngularVelocity;
+        public LibreMetaverse.Vector3 Position;
+        public LibreMetaverse.Quaternion Rotation; 
+        public LibreMetaverse.Vector3 Size;
+        public LibreMetaverse.Vector3 Velocity;
+        public LibreMetaverse.Vector3 AngularVelocity;
         public IMaterial Material;
         public byte[] PhysicsProperties;
         public byte[] SerializedShapes;

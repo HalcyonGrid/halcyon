@@ -88,8 +88,8 @@ namespace OpenSim.Framework.Communications.Capabilities
                                     writer.WriteString(fieldName);
                                     writer.WriteEndElement();
                                     LLSD.LLSDWriteOne(writer, fieldValue);
-                                    // OpenMetaverse.StructuredData.LLSDParser.SerializeXmlElement(
-                                    //    writer, OpenMetaverse.StructuredData.OSD.FromObject(fieldValue));
+                                    // LibreMetaverse.StructuredData.LLSDParser.SerializeXmlElement(
+                                    //    writer, LibreMetaverse.StructuredData.OSD.FromObject(fieldValue));
                                 }
                             }
                             else
@@ -120,8 +120,8 @@ namespace OpenSim.Framework.Communications.Capabilities
             else
             {
                 LLSD.LLSDWriteOne(writer, obj);
-                //OpenMetaverse.StructuredData.LLSDParser.SerializeXmlElement(
-                //    writer, OpenMetaverse.StructuredData.OSD.FromObject(obj));
+                //LibreMetaverse.StructuredData.LLSDParser.SerializeXmlElement(
+                //    writer, LibreMetaverse.StructuredData.OSD.FromObject(obj));
             }
         }
 
@@ -142,12 +142,12 @@ namespace OpenSim.Framework.Communications.Capabilities
                             FieldInfo field = myType.GetField(keyName);
                             if (field != null)
                             {
-                                // if (enumerator.Value is OpenMetaverse.StructuredData.OSDMap)
+                                // if (enumerator.Value is LibreMetaverse.StructuredData.OSDMap)
                                 if (enumerator.Value is Hashtable)
                                 {
                                     object fieldValue = field.GetValue(obj);
                                     DeserializeOSDMap((Hashtable) enumerator.Value, fieldValue);
-                                    //  DeserializeOSDMap((OpenMetaverse.StructuredData.OSDMap) enumerator.Value, fieldValue);
+                                    //  DeserializeOSDMap((LibreMetaverse.StructuredData.OSDMap) enumerator.Value, fieldValue);
                                 }
                                 else if (enumerator.Value is ArrayList)
                                 {

@@ -26,7 +26,7 @@
  */
 
 using System;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 
 namespace OpenSim.Region.CoreModules.World.Estate

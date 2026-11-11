@@ -55,13 +55,13 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         [ProtoMember(7)]
         public TimeSpan[] TimeList { get; set; }
         [ProtoMember(8)]
-        public OpenMetaverse.Vector3 InitialPosition { get; set; }
+        public LibreMetaverse.Vector3 InitialPosition { get; set; }
         [ProtoMember(9)]
-        public OpenMetaverse.Vector3[] PositionList { get; set; }
+        public LibreMetaverse.Vector3[] PositionList { get; set; }
         [ProtoMember(10)]
-        public OpenMetaverse.Quaternion InitialRotation { get; set; }
+        public LibreMetaverse.Quaternion InitialRotation { get; set; }
         [ProtoMember(11)]
-        public OpenMetaverse.Quaternion[] RotationList { get; set; }
+        public LibreMetaverse.Quaternion[] RotationList { get; set; }
 
         public OpenSim.Framework.KeyframeAnimation ToKeyframeAnimation()
         {

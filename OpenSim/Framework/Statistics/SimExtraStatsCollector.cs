@@ -29,9 +29,9 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework.Statistics.Interfaces;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 using System.Threading;
 
 namespace OpenSim.Framework.Statistics

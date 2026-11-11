@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ProtoBuf;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Messages
 {
@@ -154,7 +154,7 @@ namespace OpenSim.Framework.Communications.Messages
         public List<RemotePresenceInfo> RemoteAgents;
 
         [ProtoMember(35)]
-        public OpenMetaverse.Vector3 ConstantForces;
+        public LibreMetaverse.Vector3 ConstantForces;
 
         [ProtoMember(36)]
         public bool ConstantForcesAreLocal;

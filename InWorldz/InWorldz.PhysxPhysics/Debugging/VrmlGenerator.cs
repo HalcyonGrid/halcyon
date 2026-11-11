@@ -69,7 +69,7 @@ namespace InWorldz.PhysxPhysics.Debugging
             }
         }
 
-        public static void SaveToVrmlFile(string filePath, IList<OpenMetaverse.Vector3> points, List<Tuple<int, int, int>> triangles)
+        public static void SaveToVrmlFile(string filePath, IList<LibreMetaverse.Vector3> points, List<Tuple<int, int, int>> triangles)
         {
             string vrml = GenerateVrml(points, triangles);
             vrml = vrml.Replace("\r\n", "\n");
@@ -78,7 +78,7 @@ namespace InWorldz.PhysxPhysics.Debugging
             System.IO.File.AppendAllText(filePath, vrml, Encoding.UTF8);
         }
 
-        public static string GenerateVrml(IList<OpenMetaverse.Vector3> points, List<Tuple<int, int, int>> triangles)
+        public static string GenerateVrml(IList<LibreMetaverse.Vector3> points, List<Tuple<int, int, int>> triangles)
         {
             StringBuilder vrmlOut = new StringBuilder();
 
@@ -114,7 +114,7 @@ namespace InWorldz.PhysxPhysics.Debugging
             vrmlOut.AppendLine(tabs + "coord DEF co Coordinate {"); tabs++;
             vrmlOut.AppendLine(tabs + "point ["); tabs++;
 
-            foreach (OpenMetaverse.Vector3 v in points)
+            foreach (LibreMetaverse.Vector3 v in points)
             {
                 vrmlOut.AppendLine(String.Format(tabs + "{0} {1} {2},", v.X, v.Y, v.Z));
             }

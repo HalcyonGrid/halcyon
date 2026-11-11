@@ -37,7 +37,7 @@ using OpenSim.Framework;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Interfaces;
-using OpenMetaverse;
+using LibreMetaverse;
 using System.Threading;
 
 namespace InWorldz.Phlox.Engine

@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Xml;
 using System.Xml.Serialization;
 
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework
 {

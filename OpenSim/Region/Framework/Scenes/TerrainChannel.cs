@@ -34,7 +34,7 @@ using System.Xml.Serialization;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Interfaces;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Framework.Scenes
 {

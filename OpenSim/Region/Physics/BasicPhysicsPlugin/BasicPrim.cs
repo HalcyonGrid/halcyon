@@ -69,13 +69,13 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         private BasicScene _scene;
         private PrimitiveBaseShape _pbs;
-        private OpenSim.Framework.Geom.Box _OBBobject = new OpenSim.Framework.Geom.Box(OpenMetaverse.Vector3.Zero, OpenMetaverse.Vector3.Zero);
+        private OpenSim.Framework.Geom.Box _OBBobject = new OpenSim.Framework.Geom.Box(LibreMetaverse.Vector3.Zero, LibreMetaverse.Vector3.Zero);
 
-        private OpenMetaverse.Vector3 _position;
-        private OpenMetaverse.Quaternion _rotation;
-        private OpenMetaverse.Vector3 _velocity;
-        private OpenMetaverse.Vector3 _angularVelocity;
-        private OpenMetaverse.Vector3 _acceleration;
+        private LibreMetaverse.Vector3 _position;
+        private LibreMetaverse.Quaternion _rotation;
+        private LibreMetaverse.Vector3 _velocity;
+        private LibreMetaverse.Vector3 _angularVelocity;
+        private LibreMetaverse.Vector3 _acceleration;
         private float _mass;
 
         private bool _isPhysical;
@@ -87,16 +87,16 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         private bool _disposed = false;
 
 
-        public BasicPrim(BasicScene scene, PrimitiveBaseShape baseShape, OpenMetaverse.Vector3 pos,
-            OpenMetaverse.Quaternion rotation, /*PhysicsShape myShape, PhysX.RigidActor myActor,*/
+        public BasicPrim(BasicScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rotation, /*PhysicsShape myShape, PhysX.RigidActor myActor,*/
             bool isPhysical, IPhysicsProperties properties/*, CollisionGroupFlag collisionGroup*/)
             : this(null, scene, baseShape, pos, rotation, /*myShape, myActor,*/ isPhysical, properties/*, collisionGroup*/)
         {
 
         }
 
-        public BasicPrim(BasicPrim parent, BasicScene scene, PrimitiveBaseShape baseShape, OpenMetaverse.Vector3 pos,
-            OpenMetaverse.Quaternion rotation, /*PhysicsShape myShape, PhysX.RigidActor myActor,*/
+        public BasicPrim(BasicPrim parent, BasicScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rotation, /*PhysicsShape myShape, PhysX.RigidActor myActor,*/
             bool isPhysical, IPhysicsProperties properties/*, CollisionGroupFlag collisionGroup*/)
         {
             _parentPrim = parent;
@@ -108,7 +108,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             _properties = (BasicPhysicsProperties)properties;
             //_collisionGroup = collisionGroup;
 
-            _acceleration = OpenMetaverse.Vector3.Zero;
+            _acceleration = LibreMetaverse.Vector3.Zero;
 
             _mass = OBJECT_DENSITY * _pbs.Scale.X * _pbs.Scale.Y * _pbs.Scale.Z;
 
@@ -137,7 +137,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         #region implemented abstract members of PhysicsActor
         public override void CrossingFailure()
         {
-            OpenMetaverse.Vector3 newPos = _position;
+            LibreMetaverse.Vector3 newPos = _position;
             //place this object back into the region
             if (_position.X > Constants.RegionSize - 1)
             {
@@ -169,8 +169,8 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                 bool wasKinematic = (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) != 0;
 
                 _dynActor.GlobalPose = PhysUtil.PositionToMatrix(newPos, _rotation);
-                _velocity = OpenMetaverse.Vector3.Zero;
-                _angularVelocity = OpenMetaverse.Vector3.Zero;
+                _velocity = LibreMetaverse.Vector3.Zero;
+                _angularVelocity = LibreMetaverse.Vector3.Zero;
 
                 if (!wasKinematic)
                 {
@@ -193,14 +193,14 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
 
         public override void ForceAboveParcel(float height)
         {
-            OpenMetaverse.Vector3 newPos = _position;
+            LibreMetaverse.Vector3 newPos = _position;
             //place this object back above the parcel
             _position.Z = height;
 
             _position = newPos;
         }
 
-        public override void LinkToNewParent(PhysicsActor obj, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot)
+        public override void LinkToNewParent(PhysicsActor obj, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
         {
             lock (_terseConsistencyLock)
             {
@@ -211,7 +211,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             _parentPrim = (BasicPrim)obj;
         }
 
-        public override void DelinkFromParent(OpenMetaverse.Vector3 newWorldPosition, OpenMetaverse.Quaternion newWorldRotation)
+        public override void DelinkFromParent(LibreMetaverse.Vector3 newWorldPosition, LibreMetaverse.Quaternion newWorldRotation)
         {
             lock (_terseConsistencyLock)
             {
@@ -222,7 +222,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             _parentPrim = null;
         }
 
-        public override void LockAngularMotion(OpenMetaverse.Vector3 axis)
+        public override void LockAngularMotion(LibreMetaverse.Vector3 axis)
         {
             lock (_properties)
             {
@@ -230,7 +230,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 GetLockedAngularMotion()
+        public override LibreMetaverse.Vector3 GetLockedAngularMotion()
         {
             lock (_properties)
             {
@@ -246,14 +246,14 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override void AddForce(OpenMetaverse.Vector3 force, ForceType ftype)
+        public override void AddForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
-            AddForceSync(force, OpenMetaverse.Vector3.Zero, ftype);
+            AddForceSync(force, LibreMetaverse.Vector3.Zero, ftype);
         }
 
-        public override void AddAngularForce(OpenMetaverse.Vector3 force, ForceType ftype)
+        public override void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
-            AddForceSync(force, OpenMetaverse.Vector3.Zero, ftype);
+            AddForceSync(force, LibreMetaverse.Vector3.Zero, ftype);
         }
 
         public override void SubscribeCollisionEvents(int ms)
@@ -277,7 +277,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             // TODO: if you want to actually simulate prim motion!  Will get very complex very fast.
         }
 
-        public override void AddForceSync(OpenMetaverse.Vector3 Force, OpenMetaverse.Vector3 forceOffset, ForceType type)
+        public override void AddForceSync(LibreMetaverse.Vector3 Force, LibreMetaverse.Vector3 forceOffset, ForceType type)
         {
             //these property setter force types need to be set and assigned regardless
             //of if the object is currently a free dynamic
@@ -314,7 +314,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             //this.WakeUp();
         }
 
-        public override void UpdateOffsetPosition(OpenMetaverse.Vector3 newOffset, OpenMetaverse.Quaternion rotOffset)
+        public override void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             //Offset updates are only handled for child prims. Upstream a non child move is 
             //handled by setting our position directly
@@ -325,7 +325,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override void GatherTerseUpdate(out OpenMetaverse.Vector3 position, out OpenMetaverse.Quaternion rotation, out OpenMetaverse.Vector3 velocity, out OpenMetaverse.Vector3 acceleration, out OpenMetaverse.Vector3 angularVelocity)
+        public override void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation, out LibreMetaverse.Vector3 velocity, out LibreMetaverse.Vector3 acceleration, out LibreMetaverse.Vector3 angularVelocity)
         {
             lock (_terseConsistencyLock)
             {
@@ -340,7 +340,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                 //as an overwrite to angular velocity which is wrong.
                 if (IsChild || !_isPhysical) angularVelocity = _properties.AngularVelocityTarget;
                 else if (_useAngularVelocity) angularVelocity = _angularVelocity;
-                else angularVelocity = OpenMetaverse.Vector3.Zero;
+                else angularVelocity = LibreMetaverse.Vector3.Zero;
 
                 acceleration = _acceleration;
             }
@@ -361,7 +361,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             get { return false; }
         }
 
-        public override OpenMetaverse.Vector3 Size
+        public override LibreMetaverse.Vector3 Size
         {
             get
             {
@@ -392,7 +392,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             set;
         }
 
-        public override OpenMetaverse.UUID Uuid
+        public override LibreMetaverse.UUID Uuid
         {
             get;
             set;
@@ -431,7 +431,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 Position
+        public override LibreMetaverse.Vector3 Position
         {
             get
             {
@@ -457,11 +457,11 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 Force
+        public override LibreMetaverse.Vector3 Force
         {
             get
             {
-                OpenMetaverse.Vector3 force = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 force = LibreMetaverse.Vector3.Zero;
                 bool isLocal = false;
 
                 lock (_properties)
@@ -481,11 +481,11 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 ConstantForce
+        public override LibreMetaverse.Vector3 ConstantForce
         {
             get
             {
-                OpenMetaverse.Vector3 force = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 force = LibreMetaverse.Vector3.Zero;
 
                 lock (_properties)
                 {
@@ -529,12 +529,12 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 GeometricCenter
+        public override LibreMetaverse.Vector3 GeometricCenter
         {
-            get { return new OpenMetaverse.Vector3(); }
+            get { return new LibreMetaverse.Vector3(); }
         }
 
-        public override OpenMetaverse.Vector3 CenterOfMass
+        public override LibreMetaverse.Vector3 CenterOfMass
         {
             get
             {
@@ -543,7 +543,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 Velocity
+        public override LibreMetaverse.Vector3 Velocity
         {
             get
             {
@@ -557,7 +557,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             }
         }
 
-        public override OpenMetaverse.Vector3 Torque
+        public override LibreMetaverse.Vector3 Torque
         {
             get
             {
@@ -581,12 +581,12 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             {
             }
         }
-        public override OpenMetaverse.Vector3 Acceleration
+        public override LibreMetaverse.Vector3 Acceleration
         {
             get { return _acceleration; }
         }
 
-        public override OpenMetaverse.Quaternion Rotation
+        public override LibreMetaverse.Quaternion Rotation
         {
             get
             {
@@ -702,7 +702,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             set {  }
         }
 
-        public override OpenMetaverse.Vector3 AngularVelocity
+        public override LibreMetaverse.Vector3 AngularVelocity
         {
             get
             {
@@ -711,11 +711,11 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             set
             {
                 _angularVelocity = value;
-                AddForceSync(value, OpenMetaverse.Vector3.Zero, ForceType.AngularVelocityTarget);
+                AddForceSync(value, LibreMetaverse.Vector3.Zero, ForceType.AngularVelocityTarget);
             }
         }
 
-        public override OpenMetaverse.Vector3 AngularVelocityTarget
+        public override LibreMetaverse.Vector3 AngularVelocityTarget
         {
             get
             {
@@ -731,7 +731,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
                     _properties.AngularVelocityTarget = value;
                 }
 
-                AddForceSync(value, OpenMetaverse.Vector3.Zero, ForceType.AngularVelocityTarget);
+                AddForceSync(value, LibreMetaverse.Vector3.Zero, ForceType.AngularVelocityTarget);
             }
         }
 
@@ -815,7 +815,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             RequestPhysicsNeedsPersistence();
         }
 
-        private void ChangeToChild(BasicPrim parent, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot)
+        private void ChangeToChild(BasicPrim parent, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
         {
             _parentPrim = parent;
 
@@ -834,7 +834,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             _rotation = localRot;
         }
 
-        internal void LinkPrimAsChildSync(/*PhysicsShape childShape, */BasicPrim newChild, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot, 
+        internal void LinkPrimAsChildSync(/*PhysicsShape childShape, */BasicPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
             newChild.ChangeToChild(this, localPos, localRot);
@@ -842,7 +842,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
             this.CombineChildShape(/*childShape, */newChild, localPos, localRot, delayInertiaRecalc);
         }
 
-        private void CombineChildShape(/*PhysicsShape childShape, */BasicPrim newChild, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot, 
+        private void CombineChildShape(/*PhysicsShape childShape, */BasicPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
             newChild._isPhysical = _isPhysical;

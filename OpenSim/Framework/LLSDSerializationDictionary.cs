@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.IO;
 using System.Xml;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework
 {

@@ -28,7 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.ClientStack.LindenUDP
 {
@@ -66,7 +66,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// <summary>Holds information about pending acknowledgements</summary>
         private OpenSim.Framework.LocklessQueue<PendingAck> m_pendingRemoves = new OpenSim.Framework.LocklessQueue<PendingAck>();
 
-        private OpenMetaverse.Interfaces.IByteBufferPool m_bufferPool;
+        private LibreMetaverse.Interfaces.IByteBufferPool m_bufferPool;
 
         /// <summary>
         /// The highest sequence number that has been acked
@@ -90,7 +90,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             FastRetransmit = (1 << 1)
         }
 
-        public UnackedPacketCollection(OpenMetaverse.Interfaces.IByteBufferPool bufferPool)
+        public UnackedPacketCollection(LibreMetaverse.Interfaces.IByteBufferPool bufferPool)
         {
             m_bufferPool = bufferPool;
         }

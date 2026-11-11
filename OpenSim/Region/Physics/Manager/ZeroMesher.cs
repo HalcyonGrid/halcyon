@@ -63,7 +63,7 @@ namespace OpenSim.Region.Physics.Manager
         public ulong TotalProcessedVerts { get { return 0; } }
         public ulong TotalProcessedPrims { get { return 0; } } 
 
-        public MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, OpenMetaverse.Vector3 size, float lod, ShapeType shapeType, bool preScale)
+        public MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, LibreMetaverse.Vector3 size, float lod, ShapeType shapeType, bool preScale)
         {
             return null;
         }

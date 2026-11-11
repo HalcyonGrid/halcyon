@@ -51,23 +51,23 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
         [Obsolete]
         [ProtoMember(2)]
-        public OpenMetaverse.Quaternion LastRotation_deprecated = OpenMetaverse.Quaternion.Identity;           // Global coords
+        public LibreMetaverse.Quaternion LastRotation_deprecated = LibreMetaverse.Quaternion.Identity;           // Global coords
 
         [ProtoMember(3)]
-        public OpenMetaverse.Vector3 LocalLinearVelocity;     // Local coords
+        public LibreMetaverse.Vector3 LocalLinearVelocity;     // Local coords
 
         [ProtoMember(4)]
-        public OpenMetaverse.Vector3 LocalAngularVelocity;    // Local coords
+        public LibreMetaverse.Vector3 LocalAngularVelocity;    // Local coords
 
         // Motor dynamics (in local coordinates)
         [ProtoMember(5)]
-        public OpenMetaverse.Vector3 LinearTargetVelocity;
+        public LibreMetaverse.Vector3 LinearTargetVelocity;
 
         [ProtoMember(6)]
         public float LinearDecayIndex;
 
         [ProtoMember(7)]
-        public OpenMetaverse.Vector3 AngularTargetVelocity;
+        public LibreMetaverse.Vector3 AngularTargetVelocity;
 
         [ProtoMember(8)]
         public float AngularDecayIndex;
@@ -76,16 +76,16 @@ namespace InWorldz.PhysxPhysics.Vehicle
         public DateTime LastAccessTOD;
 
         [ProtoMember(10)]
-        public OpenMetaverse.Vector3 AngularDirection;
+        public LibreMetaverse.Vector3 AngularDirection;
 
         [ProtoMember(11)]
-        public OpenMetaverse.Vector3 LinearDirection;
+        public LibreMetaverse.Vector3 LinearDirection;
 
         [ProtoMember(12)]
-        public OpenMetaverse.Vector3 LastPosition;
+        public LibreMetaverse.Vector3 LastPosition;
 
         [ProtoMember(13)]
-        public OpenMetaverse.Vector3 ShortTermPositionDelta;
+        public LibreMetaverse.Vector3 ShortTermPositionDelta;
 
         [ProtoMember(14)]
         public float LastVerticalAngle;
@@ -94,10 +94,10 @@ namespace InWorldz.PhysxPhysics.Vehicle
         public float VerticalForceAdjust;
 
         [ProtoMember(16)]
-        public OpenMetaverse.Vector3 TargetAngularDelta;
+        public LibreMetaverse.Vector3 TargetAngularDelta;
 
         [ProtoMember(17)]
-        public OpenMetaverse.Vector3 TargetLinearDelta;
+        public LibreMetaverse.Vector3 TargetLinearDelta;
 
         [ProtoMember(18)]
         public float Timestep;
@@ -112,9 +112,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
         public uint LastVerticalFrameNumber;
 
         [ProtoMember(22)]
-        public OpenMetaverse.Vector3 WindDirection;
+        public LibreMetaverse.Vector3 WindDirection;
 
         [ProtoMember(23)]
-        public OpenMetaverse.Vector3 WaterDirection;
+        public LibreMetaverse.Vector3 WaterDirection;
     };
 }

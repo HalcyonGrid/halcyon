@@ -40,16 +40,16 @@ namespace InWorldz.PhysxPhysics.Commands
     {
         private PhysxPrim _parent;
         private PhysxPrim _child;
-        private OpenMetaverse.Vector3 _localPos;
-        private OpenMetaverse.Quaternion _localRot;
+        private LibreMetaverse.Vector3 _localPos;
+        private LibreMetaverse.Quaternion _localRot;
 
         private PhysicsShape _newShape;
 
         private List<PhysxPrim> _affectedPrims;
         private int _delayCount = 0;
 
-        public PrepChildPrimAndLinkCmd(PhysxPrim parent, PhysxPrim child, OpenMetaverse.Vector3 localPos,
-            OpenMetaverse.Quaternion localRot)
+        public PrepChildPrimAndLinkCmd(PhysxPrim parent, PhysxPrim child, LibreMetaverse.Vector3 localPos,
+            LibreMetaverse.Quaternion localRot)
         {
             Util.ThrowIfNull(parent, "parent");
             Util.ThrowIfNull(child, "child");

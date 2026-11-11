@@ -30,7 +30,7 @@ using System.Reflection;
 using log4net;
 using Nini.Config;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using System;
 using OpenSim.Region.Interfaces;
 
@@ -86,7 +86,7 @@ namespace OpenSim.Region.Physics.Manager
 
         public abstract void Initialize(IMesher meshmerizer, IConfigSource config, UUID regionId);
 
-        public abstract PhysicsActor AddAvatar(string avName, OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation, OpenMetaverse.Vector3 size, bool isFlying, OpenMetaverse.Vector3 initialVelocity);
+        public abstract PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity);
 
         public abstract void RemoveAvatar(PhysicsActor actor);
 
@@ -109,7 +109,7 @@ namespace OpenSim.Region.Physics.Manager
             get { return false; }
         }
 
-        public virtual PhysicsJoint RequestJointCreation(string objectNameInScene, PhysicsJointType jointType, OpenMetaverse.Vector3 position,
+        public virtual PhysicsJoint RequestJointCreation(string objectNameInScene, PhysicsJointType jointType, LibreMetaverse.Vector3 position,
                                             Quaternion rotation, string parms, List<string> bodyNames, string trackedBodyName, Quaternion localRotation)
         { return null; }
 
@@ -158,11 +158,11 @@ namespace OpenSim.Region.Physics.Manager
             }
         }
 
-        public virtual OpenMetaverse.Vector3 GetJointAnchor(PhysicsJoint joint)
-        { return OpenMetaverse.Vector3.Zero; }
+        public virtual LibreMetaverse.Vector3 GetJointAnchor(PhysicsJoint joint)
+        { return LibreMetaverse.Vector3.Zero; }
 
-        public virtual OpenMetaverse.Vector3 GetJointAxis(PhysicsJoint joint)
-        { return OpenMetaverse.Vector3.Zero; }
+        public virtual LibreMetaverse.Vector3 GetJointAxis(PhysicsJoint joint)
+        { return LibreMetaverse.Vector3.Zero; }
 
         //public abstract ITerrainChannel
 
@@ -195,13 +195,13 @@ namespace OpenSim.Region.Physics.Manager
 
         public abstract void DumpCollisionInfo();
 
-        public abstract void SendPhysicsWindData(OpenMetaverse.Vector2[] sea, OpenMetaverse.Vector2[] gnd, OpenMetaverse.Vector2[] air,
+        public abstract void SendPhysicsWindData(LibreMetaverse.Vector2[] sea, LibreMetaverse.Vector2[] gnd, LibreMetaverse.Vector2[] air,
                                                  float[] ranges, float[] maxheights);
 
-        public abstract void RayCastWorld(OpenMetaverse.Vector3 start, OpenMetaverse.Vector3 direction,
+        public abstract void RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction,
             float distance, int hitAmounts, Action<List<ContactResult>> result);
 
-        public abstract List<ContactResult> RayCastWorld(OpenMetaverse.Vector3 start, OpenMetaverse.Vector3 direction,
+        public abstract List<ContactResult> RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction,
             float distance, int hitAmounts);
     }
 

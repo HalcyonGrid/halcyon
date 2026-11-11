@@ -32,7 +32,7 @@ using System.Threading;
 
 using NUnit.Framework;
 
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Tests
 {

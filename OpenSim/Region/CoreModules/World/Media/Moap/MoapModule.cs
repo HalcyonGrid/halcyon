@@ -36,9 +36,9 @@ using System.Xml;
 using log4net;
 using Mono.Addins;
 using Nini.Config;
-using OpenMetaverse;
-using OpenMetaverse.Messages.Linden;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.Messages.Linden;
+using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Capabilities;
 using OpenSim.Framework.Servers;
@@ -48,8 +48,8 @@ using OpenSim.Region.Framework.Scenes;
 using OpenSim.Services.Interfaces;
 
 using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
-using OSDArray = OpenMetaverse.StructuredData.OSDArray;
-using OSDMap = OpenMetaverse.StructuredData.OSDMap;
+using OSDArray = LibreMetaverse.StructuredData.OSDArray;
+using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 
 namespace OpenSim.Region.CoreModules.World.Media.Moap
 {

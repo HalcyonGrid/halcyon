@@ -28,7 +28,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Framework.Interfaces
 {

@@ -45,11 +45,11 @@ namespace InWorldz.PhysxPhysics.Commands
         private PhysxPrim _parent;
         private string _primName;
         private OpenSim.Framework.PrimitiveBaseShape _pbs;
-        private OpenMetaverse.Vector3 _position;
-        private OpenMetaverse.Vector3 _size;
-        private OpenMetaverse.Quaternion _rotation;
-        private OpenMetaverse.Vector3 _velocity;
-        private OpenMetaverse.Vector3 _angularVelocity;
+        private LibreMetaverse.Vector3 _position;
+        private LibreMetaverse.Vector3 _size;
+        private LibreMetaverse.Quaternion _rotation;
+        private LibreMetaverse.Vector3 _velocity;
+        private LibreMetaverse.Vector3 _angularVelocity;
         private float _lod;
         PhysicsScene.AddPrimShapeFlags _flags;
         private Material _material;
@@ -69,8 +69,8 @@ namespace InWorldz.PhysxPhysics.Commands
 
         #region ICommand Members
 
-        public CreateObjectCmd(PhysxPrim parent, string primName, OpenSim.Framework.PrimitiveBaseShape pbs, OpenMetaverse.Vector3 position,
-            OpenMetaverse.Vector3 size, OpenMetaverse.Quaternion rotation, OpenMetaverse.Vector3 velocity, OpenMetaverse.Vector3 angularVelocity,
+        public CreateObjectCmd(PhysxPrim parent, string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 position,
+            LibreMetaverse.Vector3 size, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 angularVelocity,
             float lod, PhysicsScene.AddPrimShapeFlags flags, Material material, byte[] serializedPhysicsProperties, byte[] serializedPhysicsShapes,
             ulong interpolateTime)
         {

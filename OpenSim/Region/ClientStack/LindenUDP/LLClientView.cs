@@ -35,10 +35,10 @@ using System.Threading;
 using System.Timers;
 using System.Xml;
 using log4net;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
-using TransactionInfoBlock = OpenMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
-using OpenMetaverse.Messages.Linden;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
+using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
+using LibreMetaverse.Messages.Linden;
 using OpenSim.Framework;
 using OpenSim.Framework.Client;
 using OpenSim.Framework.Communications.Cache;
@@ -50,7 +50,7 @@ using Timer=System.Timers.Timer;
 using Nini.Config;
 using Amib.Threading;
 using System.Drawing;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 using System.Threading.Tasks;
 
 namespace OpenSim.Region.ClientStack.LindenUDP
@@ -4341,7 +4341,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             updateMessage.ClaimPrice = landData.ClaimPrice;
             updateMessage.GroupID = landData.GroupID;
             updateMessage.IsGroupOwned = landData.IsGroupOwned;
-            updateMessage.LandingType = (OpenMetaverse.LandingType)landData.LandingType;
+            updateMessage.LandingType = (LibreMetaverse.LandingType)landData.LandingType;
             updateMessage.LocalID = landData.LocalID;
 
             if (landData.Area > 0)
@@ -4773,7 +4773,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public ObjectUpdatePacket.ObjectDataBlock CreateDefaultAvatarPacket(byte[] textureEntry, Vector4 collisionPlane)
         {
             ObjectUpdatePacket.ObjectDataBlock objdata = PacketPool.GetDataBlock<ObjectUpdatePacket.ObjectDataBlock>();
-            //  new OpenMetaverse.Packets.ObjectUpdatePacket.ObjectDataBlock(data1, ref i);
+            //  new LibreMetaverse.Packets.ObjectUpdatePacket.ObjectDataBlock(data1, ref i);
 
             SetDefaultAvatarPacketValues(ref objdata, collisionPlane);
             objdata.UpdateFlags = 61 + (9 << 8) + (130 << 16) + (16 << 24);
@@ -5879,7 +5879,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// <summary>
         /// Entryway from the client to the simulator.  All UDP packets from the client will end up here
         /// </summary>
-        /// <param name="Pack">OpenMetaverse.packet</param>
+        /// <param name="Pack">LibreMetaverse.packet</param>
         public void ProcessInPacket(Packet Pack)
         {
             DebugPacket(">>> IN >>>", Pack);
@@ -6074,7 +6074,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                         Utils.BytesToString(pickInfoUpdate.Data.Name),
                         Utils.BytesToString(pickInfoUpdate.Data.Desc),
                         //pickInfoUpdate.Data.ParcelID,
-                        new OpenMetaverse.Vector3(pickInfoUpdate.Data.PosGlobal),
+                        new LibreMetaverse.Vector3(pickInfoUpdate.Data.PosGlobal),
                         pickInfoUpdate.Data.SnapshotID,
                         pickInfoUpdate.Data.SortOrder,
                         pickInfoUpdate.Data.Enabled);

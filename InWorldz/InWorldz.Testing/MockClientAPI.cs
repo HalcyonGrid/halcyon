@@ -33,19 +33,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 
 namespace InWorldz.Testing
 {
     public class MockClientAPI : IClientAPI
     {
-        public OpenMetaverse.Vector3 StartPos
+        public LibreMetaverse.Vector3 StartPos
         {
             get
             {
-                return OpenMetaverse.Vector3.Zero;
+                return LibreMetaverse.Vector3.Zero;
             }
             set
             {
@@ -53,18 +53,18 @@ namespace InWorldz.Testing
             }
         }
 
-        public OpenMetaverse.UUID AgentId { get; set; }
+        public LibreMetaverse.UUID AgentId { get; set; }
 
-        public OpenMetaverse.UUID SessionId { get; set; }
+        public LibreMetaverse.UUID SessionId { get; set; }
 
-        public OpenMetaverse.UUID SecureSessionId
+        public LibreMetaverse.UUID SecureSessionId
         {
-            get { return OpenMetaverse.UUID.Zero; }
+            get { return LibreMetaverse.UUID.Zero; }
         }
 
-        public OpenMetaverse.UUID ActiveGroupId
+        public LibreMetaverse.UUID ActiveGroupId
         {
-            get { return OpenMetaverse.UUID.Zero; }
+            get { return LibreMetaverse.UUID.Zero; }
         }
 
         public string ActiveGroupName
@@ -77,16 +77,16 @@ namespace InWorldz.Testing
             get { return 0; }
         }
 
-        public ulong GetGroupPowers(OpenMetaverse.UUID groupID)
+        public ulong GetGroupPowers(LibreMetaverse.UUID groupID)
         {
             return 0;
         }
-        public ulong? GetGroupPowersOrNull(OpenMetaverse.UUID groupID)
+        public ulong? GetGroupPowersOrNull(LibreMetaverse.UUID groupID)
         {
             return null;
         }
 
-        public bool IsGroupMember(OpenMetaverse.UUID GroupID)
+        public bool IsGroupMember(LibreMetaverse.UUID GroupID)
         {
             return true;
         }
@@ -290,7 +290,7 @@ namespace InWorldz.Testing
 
         public event GenericCall2 OnStopMovement;
 
-        public event Action<OpenMetaverse.UUID> OnRemoveAvatar;
+        public event Action<LibreMetaverse.UUID> OnRemoveAvatar;
 
         public event ObjectPermissions OnObjectPermissions;
 
@@ -589,7 +589,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void ProcessInPacket(OpenMetaverse.Packets.Packet NewPack)
+        public void ProcessInPacket(LibreMetaverse.Packets.Packet NewPack)
         {
             
         }
@@ -648,7 +648,7 @@ namespace InWorldz.Testing
 
         }
 
-        public void SendAnimations(OpenMetaverse.UUID[] animID, int[] seqs, OpenMetaverse.UUID sourceAgentId, OpenMetaverse.UUID[] objectIDs)
+        public void SendAnimations(LibreMetaverse.UUID[] animID, int[] seqs, LibreMetaverse.UUID sourceAgentId, LibreMetaverse.UUID[] objectIDs)
         {
             
         }
@@ -658,7 +658,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendChatMessage(string message, byte type, OpenMetaverse.Vector3 fromPos, string fromName, OpenMetaverse.UUID fromAgentID, OpenMetaverse.UUID ownerID, byte source, byte audible)
+        public void SendChatMessage(string message, byte type, LibreMetaverse.Vector3 fromPos, string fromName, LibreMetaverse.UUID fromAgentID, LibreMetaverse.UUID ownerID, byte source, byte audible)
         {
             
         }
@@ -683,7 +683,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendWindData(OpenMetaverse.Vector2[] windSpeeds)
+        public void SendWindData(LibreMetaverse.Vector2[] windSpeeds)
         {
             
         }
@@ -693,7 +693,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void MoveAgentIntoRegion(RegionInfo regInfo, OpenMetaverse.Vector3 pos, OpenMetaverse.Vector3 look)
+        public void MoveAgentIntoRegion(RegionInfo regInfo, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 look)
         {
             
         }
@@ -710,15 +710,15 @@ namespace InWorldz.Testing
             agentData.AgentID = AgentId;
             // agentData.Appearance
             // agentData.BaseFolder
-            agentData.CapsPath = OpenMetaverse.UUID.Random().ToString();
+            agentData.CapsPath = LibreMetaverse.UUID.Random().ToString();
             agentData.child = false;
             agentData.CircuitCode = 100;
             agentData.ClientVersion = "Test Client";
             agentData.FirstName = "Mock";
             // agentData.InventoryFolder
             agentData.LastName = "User";
-            agentData.SecureSessionID = OpenMetaverse.UUID.Random();
-            agentData.SessionID = OpenMetaverse.UUID.Random();
+            agentData.SecureSessionID = LibreMetaverse.UUID.Random();
+            agentData.SessionID = LibreMetaverse.UUID.Random();
 
             return agentData;
         }
@@ -728,7 +728,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendLocalTeleport(OpenMetaverse.Vector3 position, OpenMetaverse.Vector3 lookAt, uint flags)
+        public void SendLocalTeleport(LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 lookAt, uint flags)
         {
             
         }
@@ -744,29 +744,29 @@ namespace InWorldz.Testing
         }
 
 
-        public void SendPayPrice(OpenMetaverse.UUID objectID, int[] payPrice)
+        public void SendPayPrice(LibreMetaverse.UUID objectID, int[] payPrice)
         {
             
         }
 
-        public void SendAvatarData(ulong regionHandle, string firstName, string lastName, string grouptitle, OpenMetaverse.UUID avatarID, uint avatarLocalID, 
-            OpenMetaverse.Vector3 Pos, byte[] textureEntry, uint parentID, OpenMetaverse.Quaternion rotation, OpenMetaverse.Vector4 collisionPlane, 
-            OpenMetaverse.Vector3 velocity, bool immediate)
+        public void SendAvatarData(ulong regionHandle, string firstName, string lastName, string grouptitle, LibreMetaverse.UUID avatarID, uint avatarLocalID, 
+            LibreMetaverse.Vector3 Pos, byte[] textureEntry, uint parentID, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector4 collisionPlane, 
+            LibreMetaverse.Vector3 velocity, bool immediate)
         {
             
         }
 
-        public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, OpenMetaverse.Vector3 position, OpenMetaverse.Vector3 velocity, OpenMetaverse.Vector3 acceleration, OpenMetaverse.Quaternion rotation, OpenMetaverse.UUID agentid, OpenMetaverse.Vector4 collisionPlane)
+        public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
         {
             
         }
 
-        public void SendCoarseLocationUpdate(List<OpenMetaverse.UUID> users, List<OpenMetaverse.Vector3> CoarseLocations)
+        public void SendCoarseLocationUpdate(List<LibreMetaverse.UUID> users, List<LibreMetaverse.Vector3> CoarseLocations)
         {
             
         }
 
-        public void AttachObject(uint localID, OpenMetaverse.Quaternion rotation, byte attachPoint, OpenMetaverse.UUID ownerID)
+        public void AttachObject(uint localID, LibreMetaverse.Quaternion rotation, byte attachPoint, LibreMetaverse.UUID ownerID)
         {
             
         }
@@ -776,12 +776,12 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendPrimitiveToClient(object sop, uint clientFlags, OpenMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
+        public void SendPrimitiveToClient(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
         {
             
         }
 
-        public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, OpenMetaverse.Vector3 lpos)
+        public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos)
         {
             
         }
@@ -791,7 +791,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendInventoryFolderDetails(OpenMetaverse.UUID ownerID, InventoryFolderBase folder, List<InventoryItemBase> items, List<InventoryFolderBase> folders, bool fetchFolders, bool fetchItems)
+        public void SendInventoryFolderDetails(LibreMetaverse.UUID ownerID, InventoryFolderBase folder, List<InventoryItemBase> items, List<InventoryFolderBase> folders, bool fetchFolders, bool fetchItems)
         {
             
         }
@@ -801,7 +801,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendInventoryItemDetails(OpenMetaverse.UUID ownerID, InventoryItemBase item)
+        public void SendInventoryItemDetails(LibreMetaverse.UUID ownerID, InventoryItemBase item)
         {
             
         }
@@ -811,7 +811,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendRemoveInventoryItem(OpenMetaverse.UUID itemID)
+        public void SendRemoveInventoryItem(LibreMetaverse.UUID itemID)
         {
             
         }
@@ -825,7 +825,7 @@ namespace InWorldz.Testing
         {
         }
 
-        public void SendTaskInventory(OpenMetaverse.UUID taskID, short serial, byte[] fileName)
+        public void SendTaskInventory(LibreMetaverse.UUID taskID, short serial, byte[] fileName)
         {
             
         }
@@ -850,32 +850,32 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendAgentDataUpdate(OpenMetaverse.UUID agentid, OpenMetaverse.UUID activegroupid, string firstname, string lastname, ulong grouppowers, string groupname, string grouptitle)
+        public void SendAgentDataUpdate(LibreMetaverse.UUID agentid, LibreMetaverse.UUID activegroupid, string firstname, string lastname, ulong grouppowers, string groupname, string grouptitle)
         {
             
         }
 
-        public void SendPreLoadSound(OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, OpenMetaverse.UUID soundID)
+        public void SendPreLoadSound(LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID soundID)
         {
             
         }
 
-        public void SendPlayAttachedSound(OpenMetaverse.UUID soundID, OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, float gain, byte flags)
+        public void SendPlayAttachedSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, float gain, byte flags)
         {
             
         }
 
-        public void SendTriggeredSound(OpenMetaverse.UUID soundID, OpenMetaverse.UUID ownerID, OpenMetaverse.UUID objectID, OpenMetaverse.UUID parentID, ulong handle, OpenMetaverse.Vector3 position, float gain)
+        public void SendTriggeredSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID parentID, ulong handle, LibreMetaverse.Vector3 position, float gain)
         {
             
         }
 
-        public void SendAttachedSoundGainChange(OpenMetaverse.UUID objectID, float gain)
+        public void SendAttachedSoundGainChange(LibreMetaverse.UUID objectID, float gain)
         {
             
         }
 
-        public void SendNameReply(OpenMetaverse.UUID profileId, string firstname, string lastname)
+        public void SendNameReply(LibreMetaverse.UUID profileId, string firstname, string lastname)
         {
             
         }
@@ -895,12 +895,12 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendLoadURL(string objectname, OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, bool groupOwned, string message, string url)
+        public void SendLoadURL(string objectname, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, bool groupOwned, string message, string url)
         {
             
         }
 
-        public void SendDialog(string objectname, OpenMetaverse.UUID objectID, OpenMetaverse.UUID ownerID, string ownerFirstname, string ownerLastname, string msg, OpenMetaverse.UUID textureID, int ch, string[] buttonlabels)
+        public void SendDialog(string objectname, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, string ownerFirstname, string ownerLastname, string msg, LibreMetaverse.UUID textureID, int ch, string[] buttonlabels)
         {
             
         }
@@ -910,12 +910,12 @@ namespace InWorldz.Testing
             return true;
         }
 
-        public void SendSunPos(OpenMetaverse.Vector3 sunPos, OpenMetaverse.Vector3 sunVel, ulong CurrentTime, uint SecondsPerSunCycle, uint SecondsPerYear, float OrbitalPosition)
+        public void SendSunPos(LibreMetaverse.Vector3 sunPos, LibreMetaverse.Vector3 sunVel, ulong CurrentTime, uint SecondsPerSunCycle, uint SecondsPerYear, float OrbitalPosition)
         {
             
         }
 
-        public void SendViewerEffect(OpenMetaverse.Packets.ViewerEffectPacket.EffectBlock[] effectBlocks)
+        public void SendViewerEffect(LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[] effectBlocks)
         {
             
         }
@@ -925,22 +925,22 @@ namespace InWorldz.Testing
             
         }
 
-        public OpenMetaverse.UUID GetDefaultAnimation(string name)
+        public LibreMetaverse.UUID GetDefaultAnimation(string name)
         {
-            return OpenMetaverse.UUID.Zero;
+            return LibreMetaverse.UUID.Zero;
         }
 
-        public void SendAvatarProperties(OpenMetaverse.UUID avatarID, string aboutText, string bornOn, byte[] charterMember, string flAbout, uint flags, OpenMetaverse.UUID flImageID, OpenMetaverse.UUID imageID, string profileURL, OpenMetaverse.UUID partnerID)
-        {
-            
-        }
-
-        public void SendAvatarInterests(OpenMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToText, string languagesText)
+        public void SendAvatarProperties(LibreMetaverse.UUID avatarID, string aboutText, string bornOn, byte[] charterMember, string flAbout, uint flags, LibreMetaverse.UUID flImageID, LibreMetaverse.UUID imageID, string profileURL, LibreMetaverse.UUID partnerID)
         {
             
         }
 
-        public void SendScriptQuestion(OpenMetaverse.UUID taskID, string taskName, string ownerName, OpenMetaverse.UUID itemID, int question)
+        public void SendAvatarInterests(LibreMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToText, string languagesText)
+        {
+            
+        }
+
+        public void SendScriptQuestion(LibreMetaverse.UUID taskID, string taskName, string ownerName, LibreMetaverse.UUID itemID, int question)
         {
             
         }
@@ -950,12 +950,12 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendEstateUUIDList(OpenMetaverse.UUID invoice, int whichList, OpenMetaverse.UUID[] UUIDList, uint estateID)
+        public void SendEstateUUIDList(LibreMetaverse.UUID invoice, int whichList, LibreMetaverse.UUID[] UUIDList, uint estateID)
         {
             
         }
 
-        public void SendBannedUserList(OpenMetaverse.UUID invoice, EstateBan[] banlist, uint estateID)
+        public void SendBannedUserList(LibreMetaverse.UUID invoice, EstateBan[] banlist, uint estateID)
         {
             
         }
@@ -965,12 +965,12 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendEstateCovenantInformation(OpenMetaverse.UUID covenant, uint lastUpdated)
+        public void SendEstateCovenantInformation(LibreMetaverse.UUID covenant, uint lastUpdated)
         {
             
         }
 
-        public void SendDetailedEstateData(OpenMetaverse.UUID invoice, string estateName, uint estateID, uint parentEstate, uint estateFlags, uint sunPosition, OpenMetaverse.UUID covenant, uint covenantLastUpdated, string abuseEmail, OpenMetaverse.UUID estateOwner)
+        public void SendDetailedEstateData(LibreMetaverse.UUID invoice, string estateName, uint estateID, uint parentEstate, uint estateFlags, uint sunPosition, LibreMetaverse.UUID covenant, uint covenantLastUpdated, string abuseEmail, LibreMetaverse.UUID estateOwner)
         {
             
         }
@@ -980,7 +980,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendLandAccessListData(List<OpenMetaverse.UUID> avatars, uint accessFlag, int localLandID)
+        public void SendLandAccessListData(List<LibreMetaverse.UUID> avatars, uint accessFlag, int localLandID)
         {
             
         }
@@ -990,7 +990,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendLandObjectOwners(LandData land, List<OpenMetaverse.UUID> groups, Dictionary<OpenMetaverse.UUID, int> ownersAndCount)
+        public void SendLandObjectOwners(LandData land, List<LibreMetaverse.UUID> groups, Dictionary<LibreMetaverse.UUID, int> ownersAndCount)
         {
             
         }
@@ -1005,12 +1005,12 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendParcelMediaUpdate(string mediaUrl, OpenMetaverse.UUID mediaTextureID, byte autoScale, string mediaType, string mediaDesc, int mediaWidth, int mediaHeight, byte mediaLoop)
+        public void SendParcelMediaUpdate(string mediaUrl, LibreMetaverse.UUID mediaTextureID, byte autoScale, string mediaType, string mediaDesc, int mediaWidth, int mediaHeight, byte mediaLoop)
         {
             
         }
 
-        public void SendAssetUploadCompleteMessage(sbyte AssetType, bool Success, OpenMetaverse.UUID AssetFullID)
+        public void SendAssetUploadCompleteMessage(sbyte AssetType, bool Success, LibreMetaverse.UUID AssetFullID)
         {
             
         }
@@ -1020,7 +1020,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendXferRequest(ulong XferID, short AssetType, OpenMetaverse.UUID vFileID, byte FilePath, byte[] FileName)
+        public void SendXferRequest(ulong XferID, short AssetType, LibreMetaverse.UUID vFileID, byte FilePath, byte[] FileName)
         {
             
         }
@@ -1030,17 +1030,17 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendImageFirstPart(ushort numParts, OpenMetaverse.UUID ImageUUID, uint ImageSize, byte[] ImageData, byte imageCodec)
+        public void SendImageFirstPart(ushort numParts, LibreMetaverse.UUID ImageUUID, uint ImageSize, byte[] ImageData, byte imageCodec)
         {
             
         }
 
-        public void SendImageNextPart(ushort partNumber, OpenMetaverse.UUID imageUuid, byte[] imageData)
+        public void SendImageNextPart(ushort partNumber, LibreMetaverse.UUID imageUuid, byte[] imageData)
         {
             
         }
 
-        public void SendImageNotFound(OpenMetaverse.UUID imageid)
+        public void SendImageNotFound(LibreMetaverse.UUID imageid)
         {
             
         }
@@ -1055,32 +1055,32 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendObjectPropertiesFamilyData(uint RequestFlags, OpenMetaverse.UUID ObjectUUID, OpenMetaverse.UUID OwnerID, OpenMetaverse.UUID GroupID, uint BaseMask, uint OwnerMask, uint GroupMask, uint EveryoneMask, uint NextOwnerMask, int OwnershipCost, byte SaleType, int SalePrice, uint Category, OpenMetaverse.UUID LastOwnerID, string ObjectName, string Description)
+        public void SendObjectPropertiesFamilyData(uint RequestFlags, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerID, LibreMetaverse.UUID GroupID, uint BaseMask, uint OwnerMask, uint GroupMask, uint EveryoneMask, uint NextOwnerMask, int OwnershipCost, byte SaleType, int SalePrice, uint Category, LibreMetaverse.UUID LastOwnerID, string ObjectName, string Description)
         {
             
         }
 
-        public void SendObjectPropertiesReply(OpenMetaverse.UUID ItemID, ulong CreationDate, OpenMetaverse.UUID CreatorUUID, OpenMetaverse.UUID FolderUUID, OpenMetaverse.UUID FromTaskUUID, OpenMetaverse.UUID GroupUUID, short InventorySerial, OpenMetaverse.UUID LastOwnerUUID, OpenMetaverse.UUID ObjectUUID, OpenMetaverse.UUID OwnerUUID, string TouchTitle, byte[] TextureID, string SitTitle, string ItemName, string ItemDescription, uint OwnerMask, uint NextOwnerMask, uint GroupMask, uint EveryoneMask, uint BaseMask, uint FoldedOwnerMask, uint FoldedNextOwnerMask, byte saleType, int salePrice)
+        public void SendObjectPropertiesReply(LibreMetaverse.UUID ItemID, ulong CreationDate, LibreMetaverse.UUID CreatorUUID, LibreMetaverse.UUID FolderUUID, LibreMetaverse.UUID FromTaskUUID, LibreMetaverse.UUID GroupUUID, short InventorySerial, LibreMetaverse.UUID LastOwnerUUID, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerUUID, string TouchTitle, byte[] TextureID, string SitTitle, string ItemName, string ItemDescription, uint OwnerMask, uint NextOwnerMask, uint GroupMask, uint EveryoneMask, uint BaseMask, uint FoldedOwnerMask, uint FoldedNextOwnerMask, byte saleType, int salePrice)
         {
             
         }
 
-        public void SendAgentOffline(OpenMetaverse.UUID[] agentIDs)
+        public void SendAgentOffline(LibreMetaverse.UUID[] agentIDs)
         {
             
         }
 
-        public void SendAgentOnline(OpenMetaverse.UUID[] agentIDs)
+        public void SendAgentOnline(LibreMetaverse.UUID[] agentIDs)
         {
             
         }
 
-        public void SendSitResponse(OpenMetaverse.UUID TargetID, OpenMetaverse.Vector3 OffsetPos, OpenMetaverse.Quaternion SitOrientation, bool autopilot, OpenMetaverse.Vector3 CameraAtOffset, OpenMetaverse.Vector3 CameraEyeOffset, bool ForceMouseLook)
+        public void SendSitResponse(LibreMetaverse.UUID TargetID, LibreMetaverse.Vector3 OffsetPos, LibreMetaverse.Quaternion SitOrientation, bool autopilot, LibreMetaverse.Vector3 CameraAtOffset, LibreMetaverse.Vector3 CameraEyeOffset, bool ForceMouseLook)
         {
             
         }
 
-        public void SendAdminResponse(OpenMetaverse.UUID Token, uint AdminLevel)
+        public void SendAdminResponse(LibreMetaverse.UUID Token, uint AdminLevel)
         {
             
         }
@@ -1090,27 +1090,27 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendGroupNameReply(OpenMetaverse.UUID groupLLUID, string GroupName)
+        public void SendGroupNameReply(LibreMetaverse.UUID groupLLUID, string GroupName)
         {
             
         }
 
-        public void SendJoinGroupReply(OpenMetaverse.UUID groupID, bool success)
+        public void SendJoinGroupReply(LibreMetaverse.UUID groupID, bool success)
         {
             
         }
 
-        public void SendEjectGroupMemberReply(OpenMetaverse.UUID agentID, OpenMetaverse.UUID groupID, bool success)
+        public void SendEjectGroupMemberReply(LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, bool success)
         {
             
         }
 
-        public void SendLeaveGroupReply(OpenMetaverse.UUID groupID, bool success)
+        public void SendLeaveGroupReply(LibreMetaverse.UUID groupID, bool success)
         {
             
         }
 
-        public void SendCreateGroupReply(OpenMetaverse.UUID groupID, bool success, string message)
+        public void SendCreateGroupReply(LibreMetaverse.UUID groupID, bool success, string message)
         {
             
         }
@@ -1120,7 +1120,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendScriptRunningReply(OpenMetaverse.UUID objectID, OpenMetaverse.UUID itemID, bool running)
+        public void SendScriptRunningReply(LibreMetaverse.UUID objectID, LibreMetaverse.UUID itemID, bool running)
         {
             
         }
@@ -1146,7 +1146,7 @@ namespace InWorldz.Testing
 
         public event Action<IClientAPI> OnConnectionClosed;
 
-        public void SendBlueBoxMessage(OpenMetaverse.UUID FromAvatarID, string FromAvatarName, string Message)
+        public void SendBlueBoxMessage(LibreMetaverse.UUID FromAvatarID, string FromAvatarName, string Message)
         {
             
         }
@@ -1171,62 +1171,62 @@ namespace InWorldz.Testing
             return String.Empty;
         }
 
-        public void SendSetFollowCamProperties(OpenMetaverse.UUID objectID, Dictionary<int, float> parameters)
+        public void SendSetFollowCamProperties(LibreMetaverse.UUID objectID, Dictionary<int, float> parameters)
         {
             
         }
 
-        public void SendClearFollowCamProperties(OpenMetaverse.UUID objectID)
+        public void SendClearFollowCamProperties(LibreMetaverse.UUID objectID)
         {
             
         }
 
-        public void SendRegionHandle(OpenMetaverse.UUID regoinID, ulong handle)
+        public void SendRegionHandle(LibreMetaverse.UUID regoinID, ulong handle)
         {
             
         }
 
-        public void SendParcelInfo(RegionInfo info, LandData land, OpenMetaverse.UUID parcelID, uint x, uint y)
+        public void SendParcelInfo(RegionInfo info, LandData land, LibreMetaverse.UUID parcelID, uint x, uint y)
         {
             
         }
 
-        public void SendScriptTeleportRequest(string objName, string simName, OpenMetaverse.Vector3 pos, OpenMetaverse.Vector3 lookAt)
+        public void SendScriptTeleportRequest(string objName, string simName, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 lookAt)
         {
             
         }
 
-        public void SendDirPlacesReply(OpenMetaverse.UUID queryID, DirPlacesReplyData[] data)
+        public void SendDirPlacesReply(LibreMetaverse.UUID queryID, DirPlacesReplyData[] data)
         {
             
         }
 
-        public void SendDirPeopleReply(OpenMetaverse.UUID queryID, DirPeopleReplyData[] data)
+        public void SendDirPeopleReply(LibreMetaverse.UUID queryID, DirPeopleReplyData[] data)
         {
             
         }
 
-        public void SendDirEventsReply(OpenMetaverse.UUID queryID, DirEventsReplyData[] data)
+        public void SendDirEventsReply(LibreMetaverse.UUID queryID, DirEventsReplyData[] data)
         {
             
         }
 
-        public void SendDirGroupsReply(OpenMetaverse.UUID queryID, DirGroupsReplyData[] data)
+        public void SendDirGroupsReply(LibreMetaverse.UUID queryID, DirGroupsReplyData[] data)
         {
             
         }
 
-        public void SendDirClassifiedReply(OpenMetaverse.UUID queryID, DirClassifiedReplyData[] data)
+        public void SendDirClassifiedReply(LibreMetaverse.UUID queryID, DirClassifiedReplyData[] data)
         {
             
         }
 
-        public void SendDirLandReply(OpenMetaverse.UUID queryID, DirLandReplyData[] data)
+        public void SendDirLandReply(LibreMetaverse.UUID queryID, DirLandReplyData[] data)
         {
             
         }
 
-        public void SendDirPopularReply(OpenMetaverse.UUID queryID, DirPopularReplyData[] data)
+        public void SendDirPopularReply(LibreMetaverse.UUID queryID, DirPopularReplyData[] data)
         {
             
         }
@@ -1241,47 +1241,47 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendAvatarGroupsReply(OpenMetaverse.UUID avatarID, GroupMembershipData[] data)
+        public void SendAvatarGroupsReply(LibreMetaverse.UUID avatarID, GroupMembershipData[] data)
         {
             
         }
 
-        public void SendOfferCallingCard(OpenMetaverse.UUID srcID, OpenMetaverse.UUID transactionID)
+        public void SendOfferCallingCard(LibreMetaverse.UUID srcID, LibreMetaverse.UUID transactionID)
         {
             
         }
 
-        public void SendAcceptCallingCard(OpenMetaverse.UUID transactionID)
+        public void SendAcceptCallingCard(LibreMetaverse.UUID transactionID)
         {
             
         }
 
-        public void SendDeclineCallingCard(OpenMetaverse.UUID transactionID)
+        public void SendDeclineCallingCard(LibreMetaverse.UUID transactionID)
         {
             
         }
 
-        public void SendTerminateFriend(OpenMetaverse.UUID exFriendID)
+        public void SendTerminateFriend(LibreMetaverse.UUID exFriendID)
         {
             
         }
 
-        public void SendAvatarClassifiedReply(OpenMetaverse.UUID targetID, OpenMetaverse.UUID[] classifiedID, string[] name)
+        public void SendAvatarClassifiedReply(LibreMetaverse.UUID targetID, LibreMetaverse.UUID[] classifiedID, string[] name)
         {
             
         }
 
-        public void SendAvatarInterestsReply(OpenMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToTask, string languagesText)
+        public void SendAvatarInterestsReply(LibreMetaverse.UUID avatarID, uint skillsMask, string skillsText, uint wantToMask, string wantToTask, string languagesText)
         {
             
         }
 
-        public void SendClassifiedInfoReply(OpenMetaverse.UUID classifiedID, OpenMetaverse.UUID creatorID, uint creationDate, uint expirationDate, uint category, string name, string description, OpenMetaverse.UUID parcelID, uint parentEstate, OpenMetaverse.UUID snapshotID, string simName, OpenMetaverse.Vector3 globalPos, string parcelName, byte classifiedFlags, int price)
+        public void SendClassifiedInfoReply(LibreMetaverse.UUID classifiedID, LibreMetaverse.UUID creatorID, uint creationDate, uint expirationDate, uint category, string name, string description, LibreMetaverse.UUID parcelID, uint parentEstate, LibreMetaverse.UUID snapshotID, string simName, LibreMetaverse.Vector3 globalPos, string parcelName, byte classifiedFlags, int price)
         {
             
         }
 
-        public void SendAgentDropGroup(OpenMetaverse.UUID groupID)
+        public void SendAgentDropGroup(LibreMetaverse.UUID groupID)
         {
             
         }
@@ -1291,27 +1291,27 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendAvatarNotesReply(OpenMetaverse.UUID targetID, string text)
+        public void SendAvatarNotesReply(LibreMetaverse.UUID targetID, string text)
         {
             
         }
 
-        public void SendAvatarPicksReply(OpenMetaverse.UUID targetID, Dictionary<OpenMetaverse.UUID, string> picks)
+        public void SendAvatarPicksReply(LibreMetaverse.UUID targetID, Dictionary<LibreMetaverse.UUID, string> picks)
         {
             
         }
 
-        public void SendPickInfoReply(OpenMetaverse.UUID pickID, OpenMetaverse.UUID creatorID, bool topPick, OpenMetaverse.UUID parcelID, string name, string desc, OpenMetaverse.UUID snapshotID, string user, string originalName, string simName, OpenMetaverse.Vector3 posGlobal, int sortOrder, bool enabled)
+        public void SendPickInfoReply(LibreMetaverse.UUID pickID, LibreMetaverse.UUID creatorID, bool topPick, LibreMetaverse.UUID parcelID, string name, string desc, LibreMetaverse.UUID snapshotID, string user, string originalName, string simName, LibreMetaverse.Vector3 posGlobal, int sortOrder, bool enabled)
         {
             
         }
 
-        public void SendAvatarClassifiedReply(OpenMetaverse.UUID targetID, Dictionary<OpenMetaverse.UUID, string> classifieds)
+        public void SendAvatarClassifiedReply(LibreMetaverse.UUID targetID, Dictionary<LibreMetaverse.UUID, string> classifieds)
         {
             
         }
 
-        public void SendParcelDwellReply(int localID, OpenMetaverse.UUID parcelID, float dwell)
+        public void SendParcelDwellReply(int localID, LibreMetaverse.UUID parcelID, float dwell)
         {
             
         }
@@ -1341,17 +1341,17 @@ namespace InWorldz.Testing
             return true;
         }
 
-        public void SendChangeUserRights(OpenMetaverse.UUID agent, OpenMetaverse.UUID agentRelated, int relatedRights)
+        public void SendChangeUserRights(LibreMetaverse.UUID agent, LibreMetaverse.UUID agentRelated, int relatedRights)
         {
             
         }
 
-        public void SendTextBoxRequest(string message, int chatChannel, string objectname, OpenMetaverse.UUID ownerID, string firstName, string lastName, OpenMetaverse.UUID objectId)
+        public void SendTextBoxRequest(string message, int chatChannel, string objectname, LibreMetaverse.UUID ownerID, string firstName, string lastName, LibreMetaverse.UUID objectId)
         {
             
         }
 
-        public void FreezeMe(uint flags, OpenMetaverse.UUID whoKey, string who)
+        public void FreezeMe(uint flags, LibreMetaverse.UUID whoKey, string who)
         {
             
         }
@@ -1371,7 +1371,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void SendTelehubInfo(OpenMetaverse.Vector3 TelehubPos, OpenMetaverse.Quaternion TelehubRot, List<OpenMetaverse.Vector3> SpawnPoint, OpenMetaverse.UUID ObjectID, string nameT)
+        public void SendTelehubInfo(LibreMetaverse.Vector3 TelehubPos, LibreMetaverse.Quaternion TelehubRot, List<LibreMetaverse.Vector3> SpawnPoint, LibreMetaverse.UUID ObjectID, string nameT)
         {
             
         }
@@ -1400,7 +1400,7 @@ namespace InWorldz.Testing
         }
 
 
-        public void SendMoneyBalance(OpenMetaverse.UUID transaction, bool success, string description, int balance, OpenMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock transInfo)
+        public void SendMoneyBalance(LibreMetaverse.UUID transaction, bool success, string description, int balance, LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock transInfo)
         {
         }
 

@@ -36,7 +36,7 @@ using System.Xml.Serialization;
 using log4net;
 using Nwc.XmlRpc;
 using ProtoBuf;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;

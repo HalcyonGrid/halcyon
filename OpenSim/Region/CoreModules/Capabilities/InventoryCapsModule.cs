@@ -38,10 +38,10 @@ using log4net;
 using Nini.Config;
 using Mono.Addins;
 
-using OpenMetaverse;
-using OpenMetaverse.Messages.Linden;
-using OpenMetaverse.StructuredData;
-using OpenMetaverse.Assets;
+using LibreMetaverse;
+using LibreMetaverse.Messages.Linden;
+using LibreMetaverse.StructuredData;
+using LibreMetaverse.Assets;
 
 using OpenSim.Data;
 using OpenSim.Framework;
@@ -54,8 +54,8 @@ using OpenSim.Region.Framework.Scenes.Serialization;
 using OpenSim.Region.Physics.Manager;
 
 using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
-using OSDMap = OpenMetaverse.StructuredData.OSDMap;
-using OSDArray = OpenMetaverse.StructuredData.OSDArray;
+using OSDMap = LibreMetaverse.StructuredData.OSDMap;
+using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 using Amib.Threading;
 
 namespace OpenSim.Region.CoreModules.Capabilities
@@ -327,7 +327,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 //m_log.Debug("[CAPS]: NoteCardAgentInventory Request in region: " + m_regionName + "\n" + request);
                 //m_log.Debug("[CAPS]: NoteCardAgentInventory Request is: " + request);
 
-                //OpenMetaverse.StructuredData.OSDMap hash = (OpenMetaverse.StructuredData.OSDMap)OpenMetaverse.StructuredData.LLSDParser.DeserializeBinary(Utils.StringToBytes(request));
+                //LibreMetaverse.StructuredData.OSDMap hash = (LibreMetaverse.StructuredData.OSDMap)LibreMetaverse.StructuredData.LLSDParser.DeserializeBinary(Utils.StringToBytes(request));
                 Hashtable hash = (Hashtable)LLSD.LLSDDeserialize(Utils.StringToBytes(request));
                 LLSDItemUpdate llsdRequest = new LLSDItemUpdate();
                 LLSDHelpers.DeserializeOSDMap(hash, llsdRequest);
@@ -937,8 +937,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
             public byte[] FetchInventoryDescendentsRequest(
                 string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
-                OpenMetaverse.StructuredData.OSDMap map = (OpenMetaverse.StructuredData.OSDMap)OSDParser.DeserializeLLSDXml(request);
-                OpenMetaverse.StructuredData.OSDArray osdFoldersRequested = (OpenMetaverse.StructuredData.OSDArray)map["folders"];
+                LibreMetaverse.StructuredData.OSDMap map = (LibreMetaverse.StructuredData.OSDMap)OSDParser.DeserializeLLSDXml(request);
+                LibreMetaverse.StructuredData.OSDArray osdFoldersRequested = (LibreMetaverse.StructuredData.OSDArray)map["folders"];
 
                 // m_log.ErrorFormat("[CAPS/INVENTORY] Handling a FetchInventoryDescendents Request for {0}: {1}", m_Caps.AgentID, map.ToString());
 
@@ -950,7 +950,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
                 foreach (OSD folderInfo in osdFoldersRequested)
                 {
-                    OpenMetaverse.StructuredData.OSDMap fiMap = folderInfo as OpenMetaverse.StructuredData.OSDMap;
+                    LibreMetaverse.StructuredData.OSDMap fiMap = folderInfo as LibreMetaverse.StructuredData.OSDMap;
                     if (fiMap == null)
                         continue;
 

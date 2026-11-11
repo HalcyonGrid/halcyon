@@ -59,7 +59,7 @@ namespace InWorldz.PhysxPhysics.Meshing
 
         public static ShapeType FindBestShape(PrimitiveBaseShape baseShape, bool isDynamic)
         {
-            if (baseShape.PreferredPhysicsShape == OpenMetaverse.PhysicsShapeType.None)
+            if (baseShape.PreferredPhysicsShape == LibreMetaverse.PhysicsShapeType.None)
             {
                 return ShapeType.Null;
             }
@@ -83,7 +83,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                 }
             }
 
-            if (baseShape.PreferredPhysicsShape == OpenMetaverse.PhysicsShapeType.Prim)
+            if (baseShape.PreferredPhysicsShape == LibreMetaverse.PhysicsShapeType.Prim)
             {
                 if (isDynamic)
                 {
@@ -102,7 +102,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                     return ShapeType.TriMesh;
                 }
             }
-            else if (baseShape.PreferredPhysicsShape == OpenMetaverse.PhysicsShapeType.ConvexHull)
+            else if (baseShape.PreferredPhysicsShape == LibreMetaverse.PhysicsShapeType.ConvexHull)
             {
                 return ShapeType.SingleConvex;
             }
@@ -128,7 +128,7 @@ namespace InWorldz.PhysxPhysics.Meshing
         private static bool NeedsPlainConvexWorkaround(PrimitiveBaseShape baseShape, bool isDynamic)
         {
             //HACD is unpredictable on sculpts. So for now we're disabling it
-            if (baseShape.SculptEntry && baseShape.SculptType != (byte)OpenMetaverse.SculptType.Mesh)
+            if (baseShape.SculptEntry && baseShape.SculptType != (byte)LibreMetaverse.SculptType.Mesh)
             {
                 return true;
             }

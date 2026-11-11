@@ -32,7 +32,7 @@ using System.Linq;
 using System.Reflection;
 
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Console
 {
@@ -158,7 +158,7 @@ namespace OpenSim.Framework.Console
         }
 
         /// <summary>
-        /// Convert a minimum vector input from the console to an OpenMetaverse.Vector3
+        /// Convert a minimum vector input from the console to an LibreMetaverse.Vector3
         /// </summary>
         /// <param name='console'>Can be null if no console is available.</param>
         /// <param name='rawConsoleVector'>/param>
@@ -178,7 +178,7 @@ namespace OpenSim.Framework.Console
         }
     
         /// <summary>
-        /// Convert a minimum vector input from the console to an OpenMetaverse.Vector3
+        /// Convert a minimum vector input from the console to an LibreMetaverse.Vector3
         /// </summary>
         /// <param name='rawConsoleVector'>/param>
         /// <param name='vector'></param>
@@ -189,7 +189,7 @@ namespace OpenSim.Framework.Console
         }
     
         /// <summary>
-        /// Convert a maximum vector input from the console to an OpenMetaverse.Vector3
+        /// Convert a maximum vector input from the console to an LibreMetaverse.Vector3
         /// </summary>
         /// <param name='rawConsoleVector'>/param>
         /// <param name='vector'></param>
@@ -200,7 +200,7 @@ namespace OpenSim.Framework.Console
         }
     
         /// <summary>
-        /// Convert a vector input from the console to an OpenMetaverse.Vector3
+        /// Convert a vector input from the console to an LibreMetaverse.Vector3
         /// </summary>
         /// <param name='rawConsoleVector'>
         /// A string in the form <x>,<y>,<z> where there is no space between values.
@@ -242,7 +242,7 @@ namespace OpenSim.Framework.Console
     
             string semiDigestedConsoleVector = string.Join(VectorSeparator, semiDigestedComponents.ToArray());
     
-    //        m_log.DebugFormat("[CONSOLE UTIL]: Parsing {0} into OpenMetaverse.Vector3", semiDigestedConsoleVector);
+    //        m_log.DebugFormat("[CONSOLE UTIL]: Parsing {0} into LibreMetaverse.Vector3", semiDigestedConsoleVector);
     
             return Vector3.TryParse(semiDigestedConsoleVector, out vector);
         }

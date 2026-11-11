@@ -28,12 +28,12 @@
 using System;
 using System.Collections.Generic;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.Physics.Manager
 {
     public delegate void PositionUpdate();
-    public delegate void VelocityUpdate(OpenMetaverse.Vector3 velocity);
+    public delegate void VelocityUpdate(LibreMetaverse.Vector3 velocity);
     public delegate void OrientationUpdate(Quaternion orientation);
 
     public enum CollisionEventUpdateType
@@ -121,7 +121,7 @@ namespace OpenSim.Region.Physics.Manager
     {
         public delegate void RequestTerseUpdate();
         public delegate void CollisionUpdate(EventArgs e);
-        public delegate void OutOfBounds(OpenMetaverse.Vector3 pos);
+        public delegate void OutOfBounds(LibreMetaverse.Vector3 pos);
         public delegate void RequestPersistence();
         public delegate void ComplexityError(string errorMessage);
         public delegate CameraData GetCameraData();
@@ -166,7 +166,7 @@ namespace OpenSim.Region.Physics.Manager
 
         public abstract bool Stopped { get; }
 
-        public abstract OpenMetaverse.Vector3 Size { get; set; }
+        public abstract LibreMetaverse.Vector3 Size { get; set; }
 
         public abstract PrimitiveBaseShape Shape { set; get;  }
 
@@ -187,11 +187,11 @@ namespace OpenSim.Region.Physics.Manager
 
         public abstract void ForceAboveParcel(float height);
 
-        public abstract void LinkToNewParent(PhysicsActor obj, OpenMetaverse.Vector3 localPos, OpenMetaverse.Quaternion localRot);
+        public abstract void LinkToNewParent(PhysicsActor obj, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot);
 
         public abstract void DelinkFromParent(Vector3 newWorldPosition, Quaternion newWorldRotation);
 
-        public abstract void LockAngularMotion(OpenMetaverse.Vector3 axis);
+        public abstract void LockAngularMotion(LibreMetaverse.Vector3 axis);
 
         public abstract Vector3 GetLockedAngularMotion();
 
@@ -244,7 +244,7 @@ namespace OpenSim.Region.Physics.Manager
             }
         }
 
-        public virtual void RaiseOutOfBounds(OpenMetaverse.Vector3 pos)
+        public virtual void RaiseOutOfBounds(LibreMetaverse.Vector3 pos)
         {
             // Make a temporary copy of the event to avoid possibility of
             // a race condition if the last subscriber unsubscribes
@@ -287,7 +287,7 @@ namespace OpenSim.Region.Physics.Manager
             return null;
         }
 
-        public virtual void SetMaterial (OpenMetaverse.Material material, bool applyToEntireObject)
+        public virtual void SetMaterial (LibreMetaverse.Material material, bool applyToEntireObject)
         {
             
         }
@@ -302,21 +302,21 @@ namespace OpenSim.Region.Physics.Manager
 
         }
 
-        public abstract OpenMetaverse.Vector3 Position { get; set; }
+        public abstract LibreMetaverse.Vector3 Position { get; set; }
         public abstract float Mass { get; }
-        public abstract OpenMetaverse.Vector3 Force { get; }
-        public abstract OpenMetaverse.Vector3 ConstantForce { get; }
+        public abstract LibreMetaverse.Vector3 Force { get; }
+        public abstract LibreMetaverse.Vector3 ConstantForce { get; }
         public abstract bool ConstantForceIsLocal { get; }
         public abstract OpenSim.Framework.Geom.Box OBBobject { get; set; }
 
         public abstract void SetVolumeDetect(bool vd);    // Allows the detection of collisions with inherently non-physical prims. see llVolumeDetect for more
 
-        public abstract OpenMetaverse.Vector3 GeometricCenter { get; }
-        public abstract OpenMetaverse.Vector3 CenterOfMass { get; }
-        public abstract OpenMetaverse.Vector3 Velocity { get; set; }
-        public abstract OpenMetaverse.Vector3 Torque { get; set; }
+        public abstract LibreMetaverse.Vector3 GeometricCenter { get; }
+        public abstract LibreMetaverse.Vector3 CenterOfMass { get; }
+        public abstract LibreMetaverse.Vector3 Velocity { get; set; }
+        public abstract LibreMetaverse.Vector3 Torque { get; set; }
         public abstract float CollisionScore { get; set;}
-        public abstract OpenMetaverse.Vector3 Acceleration { get; }
+        public abstract LibreMetaverse.Vector3 Acceleration { get; }
         public abstract Quaternion Rotation { get; set; }
         public abstract ActorType PhysicsActorType { get; }
         public abstract bool IsPhysical { get; }
@@ -328,15 +328,15 @@ namespace OpenSim.Region.Physics.Manager
         public abstract bool CollidingGround { get; set; }
         public abstract bool CollidingObj { get; set; }
         public abstract bool FloatOnWater { set; }
-        public abstract OpenMetaverse.Vector3 AngularVelocity { get; set; }
-        public abstract OpenMetaverse.Vector3 AngularVelocityTarget { get; set; }
+        public abstract LibreMetaverse.Vector3 AngularVelocity { get; set; }
+        public abstract LibreMetaverse.Vector3 AngularVelocityTarget { get; set; }
         public abstract float Buoyancy { get; set; }
 
         public virtual Vector4 CollisionPlane { get { return new Vector4(0f, 0f, 0f, 1f); } }
 
 
-        public abstract void AddForce(OpenMetaverse.Vector3 force, ForceType ftype);
-        public abstract void AddAngularForce(OpenMetaverse.Vector3 force, ForceType ftype);
+        public abstract void AddForce(LibreMetaverse.Vector3 force, ForceType ftype);
+        public abstract void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype);
         public abstract void SubscribeCollisionEvents(int ms);
         public abstract void UnSubscribeEvents();
         public abstract bool SubscribedEvents();
@@ -349,23 +349,23 @@ namespace OpenSim.Region.Physics.Manager
 
         public abstract IPhysicsProperties Properties { get; }
 
-        public abstract void GatherTerseUpdate(out OpenMetaverse.Vector3 position, out OpenMetaverse.Quaternion rotation,
-            out OpenMetaverse.Vector3 velocity, out OpenMetaverse.Vector3 acceleration, out OpenMetaverse.Vector3 angularVelocity);
+        public abstract void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation,
+            out LibreMetaverse.Vector3 velocity, out LibreMetaverse.Vector3 acceleration, out LibreMetaverse.Vector3 angularVelocity);
 
         public virtual void DoCollisionRepeats(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
 
         }
 
-        public virtual void SetGrabSpinVelocity(OpenMetaverse.Vector3 target)
+        public virtual void SetGrabSpinVelocity(LibreMetaverse.Vector3 target)
         {
         }
 
-        public virtual void SetGrabTarget(OpenMetaverse.Vector3 target, float tau)
+        public virtual void SetGrabTarget(LibreMetaverse.Vector3 target, float tau)
         {
         }
 
-        public virtual void SetMoveToTarget(OpenMetaverse.Vector3 target, float tau)
+        public virtual void SetMoveToTarget(LibreMetaverse.Vector3 target, float tau)
         {
         }
 
@@ -436,11 +436,11 @@ namespace OpenSim.Region.Physics.Manager
         {
         }
 
-        public virtual void SetVehicleRotationParam(Vehicle.RotationParams param, OpenMetaverse.Quaternion value)
+        public virtual void SetVehicleRotationParam(Vehicle.RotationParams param, LibreMetaverse.Quaternion value)
         {
         }
 
-        public virtual void SetVehicleVectorParam(Vehicle.VectorParams param, OpenMetaverse.Vector3 value)
+        public virtual void SetVehicleVectorParam(Vehicle.VectorParams param, LibreMetaverse.Vector3 value)
         {
         }
     }

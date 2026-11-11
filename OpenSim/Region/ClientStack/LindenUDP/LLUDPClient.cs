@@ -31,8 +31,8 @@ using System.Net;
 using System.Threading;
 using log4net;
 using OpenSim.Framework;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
 
 using TokenBucket = OpenSim.Region.ClientStack.LindenUDP.TokenBucket;
 

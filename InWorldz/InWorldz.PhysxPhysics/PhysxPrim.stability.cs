@@ -250,7 +250,7 @@ namespace InWorldz.PhysxPhysics
             const int MAX_ITERATIONS = 6;
             const int MAX_OVERLAPS = 32;
 
-            OpenMetaverse.Vector3 offset = OpenMetaverse.Vector3.Zero;
+            LibreMetaverse.Vector3 offset = LibreMetaverse.Vector3.Zero;
 
             int iterOverlaps = 0;
 
@@ -261,7 +261,7 @@ namespace InWorldz.PhysxPhysics
                 foundCriticalOverlap = false;
                 foreach (var shape in _shapeToPrimIndex.Keys)
                 {
-                    OpenMetaverse.Vector3 translatedPose = PhysUtil.DecomposeToPosition(shape.GlobalPose) + offset;
+                    LibreMetaverse.Vector3 translatedPose = PhysUtil.DecomposeToPosition(shape.GlobalPose) + offset;
                     PhysX.Shape[] overlapping = _scene.SceneImpl.OverlapMultiple(shape.Geom, PhysUtil.PositionToMatrix(translatedPose, _rotation));
 
                     if (overlapping == null)
@@ -294,7 +294,7 @@ namespace InWorldz.PhysxPhysics
 
                 if (iterOverlaps > 0 && i + 1 < MAX_ITERATIONS)
                 {
-                    offset += new OpenMetaverse.Vector3(0f, 0f, pushFactor);
+                    offset += new LibreMetaverse.Vector3(0f, 0f, pushFactor);
                     pushFactor *= 2.0f;
                 }
                 else
@@ -303,13 +303,13 @@ namespace InWorldz.PhysxPhysics
                 }
             }
 
-            if (iterOverlaps == 0 && offset != OpenMetaverse.Vector3.Zero)
+            if (iterOverlaps == 0 && offset != LibreMetaverse.Vector3.Zero)
             {
                 _dynActor.GlobalPose = PhysUtil.PositionToMatrix(_position + offset, _rotation);
                 _position = _position + offset;
                 foundOverlap = false;
             }
-            else if (iterOverlaps == 0 && offset == OpenMetaverse.Vector3.Zero)
+            else if (iterOverlaps == 0 && offset == LibreMetaverse.Vector3.Zero)
             {
                 foundOverlap = false;
             }

@@ -131,7 +131,7 @@ namespace InWorldz.PhysxPhysics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void SetGrabSpinVelocity(OpenMetaverse.Vector3 target)
+        public override void SetGrabSpinVelocity(LibreMetaverse.Vector3 target)
         {
             lock (_properties)
             {
@@ -142,7 +142,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override void SetGrabTarget(OpenMetaverse.Vector3 target, float tau)
+        public override void SetGrabTarget(LibreMetaverse.Vector3 target, float tau)
         {
             lock (_properties)
             {
@@ -156,7 +156,7 @@ namespace InWorldz.PhysxPhysics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void SetMoveToTarget(OpenMetaverse.Vector3 target, float tau)
+        public override void SetMoveToTarget(LibreMetaverse.Vector3 target, float tau)
         {
             lock (_properties)
             {
@@ -167,13 +167,13 @@ namespace InWorldz.PhysxPhysics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void SetRotLookAtTarget(OpenMetaverse.Quaternion target, float strength, float damping)
+        public override void SetRotLookAtTarget(LibreMetaverse.Quaternion target, float strength, float damping)
         {
             lock (_properties)
             {
                 _properties.RotLookTarget = target;
-                _properties.RotLookStrength = OpenMetaverse.Utils.Clamp(strength, 0.1f, 1.0f);
-                _properties.RotLookDamping = OpenMetaverse.Utils.Clamp(damping, 0.1f, 100.0f);
+                _properties.RotLookStrength = LibreMetaverse.Utils.Clamp(strength, 0.1f, 1.0f);
+                _properties.RotLookDamping = LibreMetaverse.Utils.Clamp(damping, 0.1f, 100.0f);
             }
 
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
@@ -183,7 +183,7 @@ namespace InWorldz.PhysxPhysics
         {
             lock (_properties)
             {
-                _properties.RotLookTarget = OpenMetaverse.Quaternion.Identity;
+                _properties.RotLookTarget = LibreMetaverse.Quaternion.Identity;
                 _properties.RotLookStrength = 0.0f;
                 _properties.RotLookDamping = 0.0f;
             }
@@ -399,7 +399,7 @@ namespace InWorldz.PhysxPhysics
         {
             float strength;
             float damping;
-            OpenMetaverse.Quaternion target;
+            LibreMetaverse.Quaternion target;
             float gtau;
 
             lock (_properties)
@@ -419,7 +419,7 @@ namespace InWorldz.PhysxPhysics
                 return;
             }
 
-            OpenMetaverse.Quaternion normRot = OpenMetaverse.Quaternion.Normalize(_rotation);
+            LibreMetaverse.Quaternion normRot = LibreMetaverse.Quaternion.Normalize(_rotation);
 
             //this is the first frame we're beginning a new rotlook force
             //if we're not already at the target rotation, we need to find 
@@ -457,11 +457,11 @@ namespace InWorldz.PhysxPhysics
                 * http://www.gamedev.net/topic/347752-quaternion-and-angular-velocity/
             */
 
-            OpenMetaverse.Quaternion q = target * OpenMetaverse.Quaternion.Conjugate(normRot);
+            LibreMetaverse.Quaternion q = target * LibreMetaverse.Quaternion.Conjugate(normRot);
 
             double len = Math.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z);
             double angle = 2 * Math.Atan2(len, q.W);
-            OpenMetaverse.Vector3 axis;
+            LibreMetaverse.Vector3 axis;
             if (len > 0)
             {
                 axis.X = (float)(q.X / len);
@@ -470,21 +470,21 @@ namespace InWorldz.PhysxPhysics
             }
             else
             {
-                axis = new OpenMetaverse.Vector3(1, 0, 0);
+                axis = new LibreMetaverse.Vector3(1, 0, 0);
             }
 
             float fangle = ShortestAngle((float)angle);
 
-            OpenMetaverse.Vector3 targetAngVel = ((axis * fangle) / damping) * ROT_LOOKAT_SCALING_CONSTANT;
+            LibreMetaverse.Vector3 targetAngVel = ((axis * fangle) / damping) * ROT_LOOKAT_SCALING_CONSTANT;
 
-            OpenMetaverse.Quaternion comRot = _centerOfMassLocalPose.Rotation;
-            OpenMetaverse.Quaternion adjRot = _rotation * comRot;
-            OpenMetaverse.Vector3 tensor = _massSpaceInertiaTensor;
+            LibreMetaverse.Quaternion comRot = _centerOfMassLocalPose.Rotation;
+            LibreMetaverse.Quaternion adjRot = _rotation * comRot;
+            LibreMetaverse.Vector3 tensor = _massSpaceInertiaTensor;
 
-            OpenMetaverse.Vector3 t = (tensor * (targetAngVel * OpenMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
+            LibreMetaverse.Vector3 t = (tensor * (targetAngVel * LibreMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
 
-            OpenMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
-            OpenMetaverse.Vector3 velDamping = (tensor * (-currAngVel * strength * ROT_LOOKAT_SCALING_CONSTANT * OpenMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
+            LibreMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+            LibreMetaverse.Vector3 velDamping = (tensor * (-currAngVel * strength * ROT_LOOKAT_SCALING_CONSTANT * LibreMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
 
             _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(t * timeStep), PhysX.ForceMode.Impulse, true);
             _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(velDamping * timeStep), PhysX.ForceMode.Impulse, true);
@@ -512,7 +512,7 @@ namespace InWorldz.PhysxPhysics
         private void DoPIDMoveTarget(float timeStep, uint frameNum)
         {
             float tau;
-            OpenMetaverse.Vector3 target;
+            LibreMetaverse.Vector3 target;
             float gtau;
             lock (_properties)
             {
@@ -529,11 +529,11 @@ namespace InWorldz.PhysxPhysics
             {
                 //i had a whole elaborate setup here to do this.. turns out the linden
                 //implementation was much simpler
-                OpenMetaverse.Vector3 distance = target - _position;
+                LibreMetaverse.Vector3 distance = target - _position;
 
                 if (distance.LengthSquared() <= AT_TARGET_TOLERANCE_SQUARED)
                 {
-                    if (_velocity != OpenMetaverse.Vector3.Zero)
+                    if (_velocity != LibreMetaverse.Vector3.Zero)
                     {
                         StopLinearMovement();
                         return;
@@ -544,14 +544,14 @@ namespace InWorldz.PhysxPhysics
                 _dynActor.AddForce(PhysUtil.OmvVectorToPhysx((distance * (1.0f / tau)) - _velocity), PhysX.ForceMode.VelocityChange, true);
             }
             else // Check for stop move to target - need to turn gravity back on if buoyancy isn't enabled
-            if ((target == OpenMetaverse.Vector3.Zero) && (tau == 0.0f))
+            if ((target == LibreMetaverse.Vector3.Zero) && (tau == 0.0f))
                 ChangeGravityIfNeeded();
         }
 
         private bool DoGrabTarget(float timeStep, uint frameNum)
         {
             float tau;
-            OpenMetaverse.Vector3 target;
+            LibreMetaverse.Vector3 target;
             lock (_properties)
             {
                 tau = _properties.GrabTargetTau;
@@ -561,11 +561,11 @@ namespace InWorldz.PhysxPhysics
             if (tau > MIN_TAU)
             {
                 _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(-_angularVelocity * 0.9f), PhysX.ForceMode.VelocityChange, false);
-                OpenMetaverse.Vector3 distance = target - _position;
+                LibreMetaverse.Vector3 distance = target - _position;
 
                 if (distance.LengthSquared() <= AT_TARGET_TOLERANCE_SQUARED)
                 {
-                    if (_velocity != OpenMetaverse.Vector3.Zero)
+                    if (_velocity != LibreMetaverse.Vector3.Zero)
                     {
                         StopLinearMovement();
                         return true;
@@ -591,7 +591,7 @@ namespace InWorldz.PhysxPhysics
 
         private void DoAxisLock(float timeStep, uint frameNum)
         {
-            OpenMetaverse.Vector3 lockedaxis;
+            LibreMetaverse.Vector3 lockedaxis;
             float gtau;
 
             lock (_properties)
@@ -609,7 +609,7 @@ namespace InWorldz.PhysxPhysics
                 return;
             
             // Convert angular velocity to local.
-            OpenMetaverse.Vector3 localangvel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity) * OpenMetaverse.Quaternion.Inverse(_rotation);
+            LibreMetaverse.Vector3 localangvel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity) * LibreMetaverse.Quaternion.Inverse(_rotation);
             
             // Stop angular velocity on locked local axes (rotaxis.N == 0 means axis is locked)
             if (lockedaxis.X != 0)

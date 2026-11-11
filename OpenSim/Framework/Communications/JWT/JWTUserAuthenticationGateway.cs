@@ -31,7 +31,7 @@ using System;
 using System.Reflection;
 using InWorldz.JWT;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.JWT
 {

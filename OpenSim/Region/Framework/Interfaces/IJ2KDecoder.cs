@@ -25,8 +25,8 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenMetaverse;
-using OpenMetaverse.Imaging;
+using LibreMetaverse;
+using LibreMetaverse.Imaging;
 
 namespace OpenSim.Region.Framework.Interfaces
 {

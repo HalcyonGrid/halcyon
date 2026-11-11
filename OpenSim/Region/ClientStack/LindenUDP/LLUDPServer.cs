@@ -34,11 +34,11 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using Nini.Config;
-using OpenMetaverse.Packets;
+using LibreMetaverse.Packets;
 using OpenSim.Framework;
 using OpenSim.Framework.Statistics;
 using OpenSim.Region.Framework.Scenes;
-using OpenMetaverse;
+using LibreMetaverse;
 
 using TokenBucket = OpenSim.Region.ClientStack.LindenUDP.TokenBucket;
 
@@ -109,7 +109,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// <summary>Handlers for incoming packets</summary>
         //PacketEventDictionary packetEvents = new PacketEventDictionary();
         /// <summary>Incoming packets that are awaiting handling</summary>
-        private OpenMetaverse.BlockingQueue<IncomingPacket> packetInbox = new OpenMetaverse.BlockingQueue<IncomingPacket>();
+        private LibreMetaverse.BlockingQueue<IncomingPacket> packetInbox = new LibreMetaverse.BlockingQueue<IncomingPacket>();
         /// <summary></summary>
         //private UDPClientCollection m_clients = new UDPClientCollection();
         /// <summary>Bandwidth throttle for this UDP server</summary>
@@ -153,7 +153,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
         //create a 50 MB (max) buffer pool
         private ByteBufferPool _bufferPool = new ByteBufferPool(50 * 1024 * 1024, new int[] { 64, 128, 256, 512, LLUDPServer.MTU });
-        public OpenMetaverse.Interfaces.IByteBufferPool ByteBufferPool
+        public LibreMetaverse.Interfaces.IByteBufferPool ByteBufferPool
         {
             get
             {

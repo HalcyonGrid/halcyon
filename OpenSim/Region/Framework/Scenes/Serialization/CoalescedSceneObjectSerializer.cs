@@ -33,7 +33,7 @@ using System.IO;
 using System.Reflection;
 using System.Xml;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;

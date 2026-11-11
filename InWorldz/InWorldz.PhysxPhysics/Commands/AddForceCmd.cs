@@ -42,20 +42,20 @@ namespace InWorldz.PhysxPhysics.Commands
     internal struct AddForceCmd : ICommand
     {
         public PhysicsActor Actor;
-        public OpenMetaverse.Vector3 Force;
-        public OpenMetaverse.Vector3 ForceOffset;
+        public LibreMetaverse.Vector3 Force;
+        public LibreMetaverse.Vector3 ForceOffset;
         //public bool PushForce;
         public ForceType Type;
 
-        public AddForceCmd(PhysicsActor actor, OpenMetaverse.Vector3 force, ForceType type)
+        public AddForceCmd(PhysicsActor actor, LibreMetaverse.Vector3 force, ForceType type)
         {
             Actor = actor;
             Force = force;
             Type = type;
-            ForceOffset = OpenMetaverse.Vector3.Zero;
+            ForceOffset = LibreMetaverse.Vector3.Zero;
         }
 
-        public AddForceCmd(PhysicsActor actor, OpenMetaverse.Vector3 force, OpenMetaverse.Vector3 forceOffset, ForceType type)
+        public AddForceCmd(PhysicsActor actor, LibreMetaverse.Vector3 force, LibreMetaverse.Vector3 forceOffset, ForceType type)
         {
             Actor = actor;
             Force = force;

@@ -35,7 +35,7 @@ using System.Web;
 using System.Collections.Generic;
 using log4net;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Servers.Base
 {

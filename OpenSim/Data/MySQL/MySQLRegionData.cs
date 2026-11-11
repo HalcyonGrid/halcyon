@@ -35,8 +35,8 @@ using System.Text;
 using System.Threading;
 using log4net;
 using MySql.Data.MySqlClient;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
@@ -2291,7 +2291,7 @@ namespace OpenSim.Data.MySQL
 
             s.State = Convert.ToByte(row["State"]);
 
-            s.PreferredPhysicsShape = (OpenMetaverse.PhysicsShapeType) Convert.ToByte(row["PreferredPhysicsShape"]);
+            s.PreferredPhysicsShape = (LibreMetaverse.PhysicsShapeType) Convert.ToByte(row["PreferredPhysicsShape"]);
 
             s.VertexCount = (row["VertexCount"] is System.DBNull) ? 0 : Convert.ToInt32(row["VertexCount"]);
             s.HighLODBytes = (row["HighLODBytes"] is System.DBNull) ? 0 : Convert.ToInt32(row["HighLODBytes"]);

@@ -32,7 +32,7 @@ using System.Reflection;
 using log4net;
 using Nini.Config;
 using Mono.Addins;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework.Communications.Capabilities;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Region.Framework.Interfaces;

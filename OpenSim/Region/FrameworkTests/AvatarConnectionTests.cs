@@ -41,7 +41,7 @@ using System.Threading;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Connection;
 using System.Collections;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.FrameworkTests
 {

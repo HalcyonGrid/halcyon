@@ -1,5 +1,5 @@
 ﻿using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.ScriptEngine.Interfaces;

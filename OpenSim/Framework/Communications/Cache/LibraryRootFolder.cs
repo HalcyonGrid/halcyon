@@ -32,7 +32,7 @@ using System.Reflection;
 using System.Xml;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Cache
 {

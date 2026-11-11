@@ -99,7 +99,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public CoalescedObject ToCoalescedObject()
         {
             List<SceneObjectGroup> groups = new List<SceneObjectGroup>();
-            Dictionary<OpenMetaverse.UUID, ItemPermissionBlock> perms = new Dictionary<OpenMetaverse.UUID, ItemPermissionBlock>();
+            Dictionary<LibreMetaverse.UUID, ItemPermissionBlock> perms = new Dictionary<LibreMetaverse.UUID, ItemPermissionBlock>();
 
             foreach (var groupPermTuple in this.GroupsWithPermissions)
             {

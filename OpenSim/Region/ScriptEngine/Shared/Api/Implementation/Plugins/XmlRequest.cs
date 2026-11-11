@@ -114,7 +114,7 @@ namespace OpenSim.Region.ScriptEngine.Shared.Api.Plugins
             }
         }
 
-        public void RemoveEvents(uint p, OpenMetaverse.UUID m_itemID)
+        public void RemoveEvents(uint p, LibreMetaverse.UUID m_itemID)
         {
             //TODO: Does nothing yet. No provisions in http module to remove requests
         }

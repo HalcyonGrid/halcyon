@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Reflection;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
@@ -912,7 +912,7 @@ namespace OpenSim.Region.Framework.Scenes
                         {
                             if (part.Shape != null)
                             {
-                                OpenMetaverse.Primitive.TextureEntry te = part.Shape.Textures;
+                                LibreMetaverse.Primitive.TextureEntry te = part.Shape.Textures;
                                 if (te.DefaultTexture != null) // this has been null for some reason...
                                 {
                                     if (te.DefaultTexture.TextureID != UUID.Zero)

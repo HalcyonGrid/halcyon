@@ -31,7 +31,7 @@ using System.Threading;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules;
 using OpenSim.Region.Framework.Scenes;
@@ -43,15 +43,15 @@ namespace OpenSim.Region.ScriptEngine.Shared
         public DetectParams()
         {
             Key = UUID.Zero;
-            OffsetPos = new OpenMetaverse.Vector3();
+            OffsetPos = new LibreMetaverse.Vector3();
             LinkNum = 0;
             Group = UUID.Zero;
             Name = String.Empty;
             Owner = UUID.Zero;
-            Position = new OpenMetaverse.Vector3();
-            Rotation = new OpenMetaverse.Quaternion();
+            Position = new LibreMetaverse.Vector3();
+            Rotation = new LibreMetaverse.Quaternion();
             Type = 0;
-            Velocity = new OpenMetaverse.Vector3();
+            Velocity = new LibreMetaverse.Vector3();
             initializeSurfaceTouch();
         }
 
@@ -61,30 +61,30 @@ namespace OpenSim.Region.ScriptEngine.Shared
         /// called on it
         /// </summary>
         public UUID BotID;
-        public OpenMetaverse.Vector3 OffsetPos;
+        public LibreMetaverse.Vector3 OffsetPos;
         public int LinkNum;
         public UUID Group;
         public string Name;
         public UUID Owner;
-        public OpenMetaverse.Vector3 Position;
-        public OpenMetaverse.Quaternion Rotation;
+        public LibreMetaverse.Vector3 Position;
+        public LibreMetaverse.Quaternion Rotation;
         public int Type;
-        public OpenMetaverse.Vector3 Velocity;
+        public LibreMetaverse.Vector3 Velocity;
 
-        private OpenMetaverse.Vector3 touchST;
-        public OpenMetaverse.Vector3 TouchST { get { return touchST; } }
+        private LibreMetaverse.Vector3 touchST;
+        public LibreMetaverse.Vector3 TouchST { get { return touchST; } }
 
-        private OpenMetaverse.Vector3 touchNormal;
-        public OpenMetaverse.Vector3 TouchNormal { get { return touchNormal; } }
+        private LibreMetaverse.Vector3 touchNormal;
+        public LibreMetaverse.Vector3 TouchNormal { get { return touchNormal; } }
 
-        private OpenMetaverse.Vector3 touchBinormal;
-        public OpenMetaverse.Vector3 TouchBinormal { get { return touchBinormal; } }
+        private LibreMetaverse.Vector3 touchBinormal;
+        public LibreMetaverse.Vector3 TouchBinormal { get { return touchBinormal; } }
 
-        private OpenMetaverse.Vector3 touchPos;
-        public OpenMetaverse.Vector3 TouchPos { get { return touchPos; } }
+        private LibreMetaverse.Vector3 touchPos;
+        public LibreMetaverse.Vector3 TouchPos { get { return touchPos; } }
 
-        private OpenMetaverse.Vector3 touchUV;
-        public OpenMetaverse.Vector3 TouchUV { get { return touchUV; } }
+        private LibreMetaverse.Vector3 touchUV;
+        public LibreMetaverse.Vector3 TouchUV { get { return touchUV; } }
 
         private int touchFace;
         public int TouchFace { get { return touchFace; } }
@@ -93,11 +93,11 @@ namespace OpenSim.Region.ScriptEngine.Shared
         // so be carefull what gets added here
         private void initializeSurfaceTouch()
         {
-            touchST = new OpenMetaverse.Vector3(-1.0f, -1.0f, 0.0f);
-            touchNormal = new OpenMetaverse.Vector3();
-            touchBinormal = new OpenMetaverse.Vector3();
-            touchPos = new OpenMetaverse.Vector3();
-            touchUV = new OpenMetaverse.Vector3(-1.0f, -1.0f, 0.0f);
+            touchST = new LibreMetaverse.Vector3(-1.0f, -1.0f, 0.0f);
+            touchNormal = new LibreMetaverse.Vector3();
+            touchBinormal = new LibreMetaverse.Vector3();
+            touchPos = new LibreMetaverse.Vector3();
+            touchUV = new LibreMetaverse.Vector3(-1.0f, -1.0f, 0.0f);
             touchFace = -1;
         }
 

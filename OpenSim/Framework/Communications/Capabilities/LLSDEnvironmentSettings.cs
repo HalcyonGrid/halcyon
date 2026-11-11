@@ -27,7 +27,7 @@
 
 using System;
 using System.Collections.Generic;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Capabilities
 {

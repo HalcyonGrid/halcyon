@@ -35,7 +35,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using ProtoBuf;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Messages
 {

@@ -28,8 +28,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
 using log4net;
 
 namespace OpenSim.Framework

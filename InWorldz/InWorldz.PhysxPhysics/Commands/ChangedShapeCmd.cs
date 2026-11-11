@@ -59,12 +59,12 @@ namespace InWorldz.PhysxPhysics.Commands
             if (_newShape == null)
             {
                 if (_actor.Disposed) return;
-                bool creatingNullShape = _actor.Shape.PreferredPhysicsShape == OpenMetaverse.PhysicsShapeType.None || _actor.Shape.FlexiEntry;
+                bool creatingNullShape = _actor.Shape.PreferredPhysicsShape == LibreMetaverse.PhysicsShapeType.None || _actor.Shape.FlexiEntry;
 
                 if (_actor.HasActor && creatingNullShape)
                 {
                     //invalid shape for a root prim
-                    _actor.Shape.PreferredPhysicsShape = OpenMetaverse.PhysicsShapeType.Prim;
+                    _actor.Shape.PreferredPhysicsShape = LibreMetaverse.PhysicsShapeType.Prim;
                     _actor.Shape.FlexiEntry = false;
                     creatingNullShape = false;
                 }

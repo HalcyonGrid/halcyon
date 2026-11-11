@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using System;
 using System.Collections.Generic;

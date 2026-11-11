@@ -27,7 +27,7 @@
 
 using System.Collections.Generic;
 using System.Xml;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework
 {

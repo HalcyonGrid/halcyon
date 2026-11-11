@@ -69,7 +69,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             };
         }
 
-        internal OpenSim.Framework.ItemPermissionBlock ToItemPermissionBlock(OpenMetaverse.UUID itemId)
+        internal OpenSim.Framework.ItemPermissionBlock ToItemPermissionBlock(LibreMetaverse.UUID itemId)
         {
             return new OpenSim.Framework.ItemPermissionBlock
             {

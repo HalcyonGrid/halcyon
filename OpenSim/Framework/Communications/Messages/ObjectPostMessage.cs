@@ -52,7 +52,7 @@ namespace OpenSim.Framework.Communications.Messages
         /// The position this object should be on when it hits this region
         /// </summary>
         [ProtoMember(2)]
-        public OpenMetaverse.Vector3? Pos;
+        public LibreMetaverse.Vector3? Pos;
 
         /// <summary>
         /// Number of avatars to expect that are coming in riding on this prim

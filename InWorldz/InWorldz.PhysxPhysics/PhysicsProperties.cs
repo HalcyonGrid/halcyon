@@ -49,7 +49,7 @@ namespace InWorldz.PhysxPhysics
         public PhysicsProperties()
         {
             PassCollisions = false;
-            LockedAxes = OpenMetaverse.Vector3.Zero;
+            LockedAxes = LibreMetaverse.Vector3.Zero;
         }
 
         #region Deprecated Properties
@@ -69,7 +69,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (value != null)
                 {
-                    Force = OpenMetaverse.Vector3.Parse(value);
+                    Force = LibreMetaverse.Vector3.Parse(value);
                 }
             }
         }
@@ -90,7 +90,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (value != null)
                 {
-                    Torque = OpenMetaverse.Vector3.Parse(value);
+                    Torque = LibreMetaverse.Vector3.Parse(value);
                 }
             }
         }
@@ -111,7 +111,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (value != null)
                 {
-                    MoveTarget = OpenMetaverse.Vector3.Parse(value);
+                    MoveTarget = LibreMetaverse.Vector3.Parse(value);
                 }
             }
         }
@@ -132,7 +132,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (value != null)
                 {
-                    RotLookTarget = OpenMetaverse.Quaternion.Parse(value);
+                    RotLookTarget = LibreMetaverse.Quaternion.Parse(value);
                 }
             }
         }
@@ -153,7 +153,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (value != null)
                 {
-                    AngularVelocityTarget = OpenMetaverse.Vector3.Parse(value);
+                    AngularVelocityTarget = LibreMetaverse.Vector3.Parse(value);
                 }
             }
         }
@@ -163,7 +163,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         [Obsolete]
         [ProtoMember(29)]
-        private OpenMetaverse.Vector3 Member29_deprecated = OpenMetaverse.Vector3.Zero;
+        private LibreMetaverse.Vector3 Member29_deprecated = LibreMetaverse.Vector3.Zero;
 
         #endregion
 
@@ -176,12 +176,12 @@ namespace InWorldz.PhysxPhysics
         public bool PassCollisions { get; set; }
 
         [ProtoMember(19)]
-        public OpenMetaverse.Vector3 Force { get; set; }
+        public LibreMetaverse.Vector3 Force { get; set; }
         [ProtoMember(4)]
         public bool ForceIsLocal { get; set; }
 
         [ProtoMember(20)]
-        public OpenMetaverse.Vector3 Torque { get; set; }
+        public LibreMetaverse.Vector3 Torque { get; set; }
         [ProtoMember(6)]
         public bool TorqueIsLocal { get; set; }
 
@@ -208,12 +208,12 @@ namespace InWorldz.PhysxPhysics
         internal Material PhysxMaterial { get; set; }
 
         [ProtoMember(21)]
-        public OpenMetaverse.Vector3 MoveTarget { get; set; }
+        public LibreMetaverse.Vector3 MoveTarget { get; set; }
         [ProtoMember(10)]
         public float MoveTargetTau { get; set; }
 
         [ProtoMember(22)]
-        public OpenMetaverse.Quaternion RotLookTarget { get; set; }
+        public LibreMetaverse.Quaternion RotLookTarget { get; set; }
         [ProtoMember(12)]
         public float RotLookStrength { get; set; }
         [ProtoMember(13)]
@@ -229,7 +229,7 @@ namespace InWorldz.PhysxPhysics
         public float HoverDamping { get; set; }
 
         [ProtoMember(23)]
-        public OpenMetaverse.Vector3 AngularVelocityTarget { get; set; }
+        public LibreMetaverse.Vector3 AngularVelocityTarget { get; set; }
 
         [ProtoMember(18)]
         public bool VolumeDetectActive { get; set; }
@@ -241,7 +241,7 @@ namespace InWorldz.PhysxPhysics
         public Vehicle.VehicleProperties VehicleProps { get; set; }
 
         [ProtoMember(26)]
-        public OpenMetaverse.Vector3 GrabTarget { get; set; }
+        public LibreMetaverse.Vector3 GrabTarget { get; set; }
 
         [ProtoMember(27)]
         public float GrabTargetTau { get; set; }
@@ -250,7 +250,7 @@ namespace InWorldz.PhysxPhysics
         public bool BlockGrab { get; set; }
 
         [ProtoMember(30)]
-        public OpenMetaverse.Vector3 LockedAxes { get; set; }
+        public LibreMetaverse.Vector3 LockedAxes { get; set; }
 
 
         /// <summary>

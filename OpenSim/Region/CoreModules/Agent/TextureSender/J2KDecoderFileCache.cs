@@ -32,12 +32,12 @@ using System.Reflection;
 using System.Text;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
-using OpenMetaverse.Imaging;
+using LibreMetaverse;
+using LibreMetaverse.Imaging;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
-using OpenMetaverse.Assets;
+using LibreMetaverse.Assets;
 
 namespace OpenSim.Region.CoreModules.Agent.TextureSender
 {

@@ -46,7 +46,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         public BasicPhysicsProperties()
         {
             PassCollisions = false;
-            LockedAxes = OpenMetaverse.Vector3.Zero;
+            LockedAxes = LibreMetaverse.Vector3.Zero;
         }
 
         [ProtoMember(1, IsRequired = true)]
@@ -58,12 +58,12 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         public bool PassCollisions { get; set; }
 
         [ProtoMember(19)]
-        public OpenMetaverse.Vector3 Force { get; set; }
+        public LibreMetaverse.Vector3 Force { get; set; }
         [ProtoMember(4)]
         public bool ForceIsLocal { get; set; }
 
         [ProtoMember(20)]
-        public OpenMetaverse.Vector3 Torque { get; set; }
+        public LibreMetaverse.Vector3 Torque { get; set; }
         [ProtoMember(6)]
         public bool TorqueIsLocal { get; set; }
 
@@ -90,12 +90,12 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         internal Material PhysicsMaterial { get; set; }
 
         [ProtoMember(21)]
-        public OpenMetaverse.Vector3 MoveTarget { get; set; }
+        public LibreMetaverse.Vector3 MoveTarget { get; set; }
         [ProtoMember(10)]
         public float MoveTargetTau { get; set; }
 
         [ProtoMember(22)]
-        public OpenMetaverse.Quaternion RotLookTarget { get; set; }
+        public LibreMetaverse.Quaternion RotLookTarget { get; set; }
         [ProtoMember(12)]
         public float RotLookStrength { get; set; }
         [ProtoMember(13)]
@@ -111,7 +111,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         public float HoverDamping { get; set; }
 
         [ProtoMember(23)]
-        public OpenMetaverse.Vector3 AngularVelocityTarget { get; set; }
+        public LibreMetaverse.Vector3 AngularVelocityTarget { get; set; }
 
         [ProtoMember(18)]
         public bool VolumeDetectActive { get; set; }
@@ -123,7 +123,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         //public Vehicle.VehicleProperties VehicleProps { get; set; }
 
         [ProtoMember(26)]
-        public OpenMetaverse.Vector3 GrabTarget { get; set; }
+        public LibreMetaverse.Vector3 GrabTarget { get; set; }
 
         [ProtoMember(27)]
         public float GrabTargetTau { get; set; }
@@ -132,7 +132,7 @@ namespace OpenSim.Region.Physics.BasicPhysicsPlugin
         public bool BlockGrab { get; set; }
 
         [ProtoMember(30)]
-        public OpenMetaverse.Vector3 LockedAxes { get; set; }
+        public LibreMetaverse.Vector3 LockedAxes { get; set; }
 
         internal static BasicPhysicsProperties DeserializeOrCreateNew(BasicScene scene, IMaterial fallbackMaterial, byte[] serializedProperties)
         {

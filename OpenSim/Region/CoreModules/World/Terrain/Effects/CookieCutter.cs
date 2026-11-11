@@ -31,7 +31,7 @@ using OpenSim.Region.Framework.Scenes;
 using log4net;
 using System.Reflection;
 using OpenSim.Region.Interfaces;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.CoreModules.World.Terrain.Effects
 {

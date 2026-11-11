@@ -34,7 +34,7 @@ using System.Threading;
 using System.Timers;
 using log4net;
 using Nwc.XmlRpc;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Grid.Framework;

@@ -29,13 +29,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Physics.Manager;
 using OpenSim.Region.Physics.Meshing;
 
 public class Vertex : IComparable<Vertex>, IEquatable<Vertex>
 {
-    private OpenMetaverse.Vector3 _impl;
+    private LibreMetaverse.Vector3 _impl;
 
     public float X
     {
@@ -204,7 +204,7 @@ public class Vertex : IComparable<Vertex>, IEquatable<Vertex>
         return X * v.X + Y * v.Y + Z * v.Z;
     }
 
-    public Vertex(OpenMetaverse.Vector3 v)
+    public Vertex(LibreMetaverse.Vector3 v)
     {
         _impl = new Vector3(v);
     }
@@ -222,7 +222,7 @@ public class Vertex : IComparable<Vertex>, IEquatable<Vertex>
 
     public virtual bool Equals(Vertex v, float tolerance)
     {
-        OpenMetaverse.Vector3 diff = this._impl - v._impl;
+        LibreMetaverse.Vector3 diff = this._impl - v._impl;
         float d = diff.Length();
         if (d < tolerance)
             return true;
@@ -440,19 +440,19 @@ public class Triangle : IEquatable<Triangle>
         return s1 + ";" + s2 + ";" + s3;
     }
 
-    public OpenMetaverse.Vector3 getNormal()
+    public LibreMetaverse.Vector3 getNormal()
     {
         // Vertices
 
         // Vectors for edges
-        OpenMetaverse.Vector3 e1;
-        OpenMetaverse.Vector3 e2;
+        LibreMetaverse.Vector3 e1;
+        LibreMetaverse.Vector3 e2;
 
-        e1 = new OpenMetaverse.Vector3(v1.X - v2.X, v1.Y - v2.Y, v1.Z - v2.Z);
-        e2 = new OpenMetaverse.Vector3(v1.X - v3.X, v1.Y - v3.Y, v1.Z - v3.Z);
+        e1 = new LibreMetaverse.Vector3(v1.X - v2.X, v1.Y - v2.Y, v1.Z - v2.Z);
+        e2 = new LibreMetaverse.Vector3(v1.X - v3.X, v1.Y - v3.Y, v1.Z - v3.Z);
 
         // Cross product for normal
-        OpenMetaverse.Vector3 n = OpenMetaverse.Vector3.Cross(e1, e2);
+        LibreMetaverse.Vector3 n = LibreMetaverse.Vector3.Cross(e1, e2);
 
         // Length
         float l = n.Length();

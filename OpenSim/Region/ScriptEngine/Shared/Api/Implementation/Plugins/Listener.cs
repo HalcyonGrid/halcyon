@@ -27,7 +27,7 @@
 
 using System;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.CoreModules.Scripting.WorldComm;
 using OpenSim.Region.ScriptEngine.Interfaces;

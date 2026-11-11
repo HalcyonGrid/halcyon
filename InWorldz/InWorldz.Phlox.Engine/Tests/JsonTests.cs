@@ -3,7 +3,7 @@ using Nini.Config;
 using InWorldz.Testing;
 using InWorldz.Phlox.Types;
 using Nini.Ini;
-using OpenMetaverse;
+using LibreMetaverse;
 using System.Collections.Generic;
 using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
 using OpenSim.Region.Framework.Scenes;

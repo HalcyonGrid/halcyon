@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Net;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework
 {

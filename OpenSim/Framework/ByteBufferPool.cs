@@ -31,7 +31,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using OpenMetaverse.Interfaces;
+using LibreMetaverse.Interfaces;
 using System.Threading;
 using log4net;
 using System.Reflection;

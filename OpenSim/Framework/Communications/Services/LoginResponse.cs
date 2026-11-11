@@ -31,8 +31,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using Nwc.XmlRpc;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 
 namespace OpenSim.Framework.Communications.Services
 {

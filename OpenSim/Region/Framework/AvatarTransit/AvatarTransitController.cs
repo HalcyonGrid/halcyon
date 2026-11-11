@@ -35,7 +35,7 @@ using System.Text;
 using System.Threading.Tasks;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Scenes;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using System.Reflection;
 

@@ -31,7 +31,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Scenes.Serialization;
 
@@ -263,8 +263,8 @@ namespace OpenSim.Region.Framework.Scenes
         {
             AssetBase assetBase = GetAsset(wearableAssetUuid);
             //m_log.Debug(new System.Text.ASCIIEncoding().GetString(bodypartAsset.Data));
-            OpenMetaverse.Assets.AssetWearable wearableAsset 
-                = new OpenMetaverse.Assets.AssetBodypart(wearableAssetUuid, assetBase.Data);
+            LibreMetaverse.Assets.AssetWearable wearableAsset 
+                = new LibreMetaverse.Assets.AssetBodypart(wearableAssetUuid, assetBase.Data);
             wearableAsset.Decode();
 
             //m_log.DebugFormat(

@@ -42,66 +42,66 @@ namespace InWorldz.Testing
     /// </summary>
     public class MockEventQueue : IEventQueue
     {
-        public bool Enqueue(OpenMetaverse.StructuredData.OSD o, OpenMetaverse.UUID avatarID)
+        public bool Enqueue(LibreMetaverse.StructuredData.OSD o, LibreMetaverse.UUID avatarID)
         {
             return true;
         }
 
-        public void DisableSimulator(ulong handle, OpenMetaverse.UUID avatarID)
+        public void DisableSimulator(ulong handle, LibreMetaverse.UUID avatarID)
         {
         }
 
-        public bool EnableSimulator(ulong handle, System.Net.IPEndPoint endPoint, OpenMetaverse.UUID avatarID)
+        public bool EnableSimulator(ulong handle, System.Net.IPEndPoint endPoint, LibreMetaverse.UUID avatarID)
         {
             return true;
         }
 
-        public bool EstablishAgentCommunication(OpenMetaverse.UUID avatarID, System.Net.IPEndPoint endPoint, string capsPath)
+        public bool EstablishAgentCommunication(LibreMetaverse.UUID avatarID, System.Net.IPEndPoint endPoint, string capsPath)
         {
             return true;
         }
 
-        public bool TeleportFinishEvent(ulong regionHandle, byte simAccess, System.Net.IPEndPoint regionExternalEndPoint, uint locationID, uint flags, string capsURL, OpenMetaverse.UUID agentID)
+        public bool TeleportFinishEvent(ulong regionHandle, byte simAccess, System.Net.IPEndPoint regionExternalEndPoint, uint locationID, uint flags, string capsURL, LibreMetaverse.UUID agentID)
         {
             return true;
         }
 
-        public bool CrossRegion(ulong handle, OpenMetaverse.Vector3 pos, OpenMetaverse.Vector3 lookAt, System.Net.IPEndPoint newRegionExternalEndPoint, string capsURL, OpenMetaverse.UUID avatarID, OpenMetaverse.UUID sessionID)
+        public bool CrossRegion(ulong handle, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 lookAt, System.Net.IPEndPoint newRegionExternalEndPoint, string capsURL, LibreMetaverse.UUID avatarID, LibreMetaverse.UUID sessionID)
         {
             return true;
         }
 
-        public void ChatterboxInvitation(OpenMetaverse.UUID sessionID, string sessionName, OpenMetaverse.UUID fromAgent, string message, OpenMetaverse.UUID toAgent, string fromName, byte dialog, uint timeStamp, bool offline, int parentEstateID, OpenMetaverse.Vector3 position, uint ttl, OpenMetaverse.UUID transactionID, bool fromGroup, byte[] binaryBucket)
+        public void ChatterboxInvitation(LibreMetaverse.UUID sessionID, string sessionName, LibreMetaverse.UUID fromAgent, string message, LibreMetaverse.UUID toAgent, string fromName, byte dialog, uint timeStamp, bool offline, int parentEstateID, LibreMetaverse.Vector3 position, uint ttl, LibreMetaverse.UUID transactionID, bool fromGroup, byte[] binaryBucket)
         {
         }
 
-        public void ChatterBoxSessionAgentListUpdates(OpenMetaverse.UUID sessionID, OpenMetaverse.UUID fromAgent, OpenMetaverse.UUID toAgent, bool canVoiceChat, bool isModerator, bool textMute, byte dialog)
+        public void ChatterBoxSessionAgentListUpdates(LibreMetaverse.UUID sessionID, LibreMetaverse.UUID fromAgent, LibreMetaverse.UUID toAgent, bool canVoiceChat, bool isModerator, bool textMute, byte dialog)
         {
         }
 
-        public void ParcelProperties(OpenMetaverse.Messages.Linden.ParcelPropertiesMessage parcelPropertiesMessage, OpenMetaverse.UUID avatarID)
+        public void ParcelProperties(LibreMetaverse.Messages.Linden.ParcelPropertiesMessage parcelPropertiesMessage, LibreMetaverse.UUID avatarID)
         {
         }
 
-        public void GroupMembership(OpenMetaverse.Packets.AgentGroupDataUpdatePacket groupUpdate, OpenMetaverse.UUID avatarID)
+        public void GroupMembership(LibreMetaverse.Packets.AgentGroupDataUpdatePacket groupUpdate, LibreMetaverse.UUID avatarID)
         {
         }
 
-        public void ScriptRunning(OpenMetaverse.UUID objectID, OpenMetaverse.UUID itemID, bool running, bool mono, OpenMetaverse.UUID avatarID)
+        public void ScriptRunning(LibreMetaverse.UUID objectID, LibreMetaverse.UUID itemID, bool running, bool mono, LibreMetaverse.UUID avatarID)
         {
         }
 
-        public void QueryReply(OpenMetaverse.Packets.PlacesReplyPacket groupUpdate, OpenMetaverse.UUID avatarID)
+        public void QueryReply(LibreMetaverse.Packets.PlacesReplyPacket groupUpdate, LibreMetaverse.UUID avatarID)
         {
         }
 
-        public void PartPhysicsProperties(uint localID, byte physhapetype, float density, float friction, float bounce, float gravmod, OpenMetaverse.UUID avatarID)
+        public void PartPhysicsProperties(uint localID, byte physhapetype, float density, float friction, float bounce, float gravmod, LibreMetaverse.UUID avatarID)
         {
         }
 
-        public OpenMetaverse.StructuredData.OSD BuildEvent(string eventName, OpenMetaverse.StructuredData.OSD eventBody)
+        public LibreMetaverse.StructuredData.OSD BuildEvent(string eventName, LibreMetaverse.StructuredData.OSD eventBody)
         {
-            return new OpenMetaverse.StructuredData.OSD();
+            return new LibreMetaverse.StructuredData.OSD();
         }
     }
 }

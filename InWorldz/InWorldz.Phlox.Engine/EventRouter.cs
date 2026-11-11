@@ -30,7 +30,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules;
 using OpenSim.Region;

@@ -37,7 +37,7 @@ using System.Threading.Tasks;
 using log4net;
 using log4net.Config;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 
 using OpenSim.Data;
 using OpenSim.Framework;

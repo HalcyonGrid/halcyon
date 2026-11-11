@@ -26,7 +26,7 @@
 *
 */
 
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Capabilities
 {

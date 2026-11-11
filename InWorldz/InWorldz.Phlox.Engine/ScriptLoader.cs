@@ -35,7 +35,7 @@ using System.Text;
 using OpenSim.Framework;
 using System.IO;
 
-using OpenMetaverse;
+using LibreMetaverse;
 using InWorldz.Phlox.VM;
 using log4net;
 using System.Reflection;
@@ -538,7 +538,7 @@ namespace InWorldz.Phlox.Engine
                         return;
                     }
 
-                    string scriptText = OpenMetaverse.Utils.BytesToString(asset.Data);
+                    string scriptText = LibreMetaverse.Utils.BytesToString(asset.Data);
                     _waitingForCompilation.Enqueue(new LoadedAsset { LocalId = localId, ItemId = itemId, AssetId = assetId, Requests = waitingRequests, ScriptText = scriptText });
                     _workArrived();
                 }

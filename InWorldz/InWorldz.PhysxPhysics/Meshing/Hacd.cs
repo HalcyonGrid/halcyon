@@ -50,7 +50,7 @@ namespace InWorldz.PhysxPhysics.Meshing
         [ProtoMember(2, IsRequired=true)]
         public int[] Indicies;
 
-        public static void Scale(OpenMetaverse.Vector3 scale, HacdConvexHull[] hulls)
+        public static void Scale(LibreMetaverse.Vector3 scale, HacdConvexHull[] hulls)
         {
             foreach (HacdConvexHull hull in hulls)
             {

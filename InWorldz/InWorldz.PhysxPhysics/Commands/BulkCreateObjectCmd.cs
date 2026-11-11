@@ -146,8 +146,8 @@ namespace InWorldz.PhysxPhysics.Commands
             }
             else
             {
-                OpenMetaverse.Vector3 rootVelocity = OpenMetaverse.Vector3.Zero;
-                OpenMetaverse.Vector3 rootAngularVelocity = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 rootVelocity = LibreMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 rootAngularVelocity = LibreMetaverse.Vector3.Zero;
 
                 //we have all the shapes for the parent and all children, time to construct the group
                 bool first = true;

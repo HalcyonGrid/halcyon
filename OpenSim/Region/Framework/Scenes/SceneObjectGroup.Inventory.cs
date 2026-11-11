@@ -28,7 +28,7 @@
 using System;
 using System.IO;
 using System.Reflection;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;

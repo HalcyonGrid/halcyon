@@ -31,8 +31,8 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Timers;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
 using log4net;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
@@ -387,7 +387,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (rezAsset == null)
                 return true;    // there's no serialized data so assume that it's ok to change perms
-            if (rezAsset.Type != (sbyte)OpenMetaverse.AssetType.Object)
+            if (rezAsset.Type != (sbyte)LibreMetaverse.AssetType.Object)
                 return true;    // there's no serialized data so assume that it's ok to change perms
 
             ISerializationEngine engine;
@@ -1155,7 +1155,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (userInfo != null)
             {
-                if(assetType == AssetType.CallingCard && invType == (int)OpenMetaverse.InventoryType.CallingCard)
+                if(assetType == AssetType.CallingCard && invType == (int)LibreMetaverse.InventoryType.CallingCard)
                 {
                     //On 2015-12-15, a problem with calling cards occurred such that all calling cards
                     // would be duplicated by the viewer when logging in, which caused users to not

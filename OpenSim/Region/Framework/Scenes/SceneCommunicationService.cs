@@ -30,15 +30,15 @@ using System.Collections.Generic;
 using System.Net;
 using System.Reflection;
 using System.Threading;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using log4net;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Framework.Communications.Capabilities;
 using OpenSim.Region.Framework.Interfaces;
-using OSD = OpenMetaverse.StructuredData.OSD;
+using OSD = LibreMetaverse.StructuredData.OSD;
 using OpenSim.Region.Framework.Scenes.Serialization;
 using System.Threading.Tasks;
 

@@ -34,7 +34,7 @@ using System.Reflection;
 using log4net;
 using Nini.Config;
 using Mono.Addins;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;

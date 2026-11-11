@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace InWorldz.Region.Data.Thoosa.Serialization
 {
@@ -99,7 +99,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public ushort ProfileHollow;
 
         [ProtoMember(19)]
-        public OpenMetaverse.Vector3 Scale;
+        public LibreMetaverse.Vector3 Scale;
 
         [ProtoMember(20)]
         public byte State;
@@ -185,7 +185,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public float ProjectionAmbiance;
 
         [ProtoMember(46)]
-        public OpenMetaverse.PhysicsShapeType PreferredPhysicsShape;
+        public LibreMetaverse.PhysicsShapeType PreferredPhysicsShape;
 
         [ProtoMember(47)]
         public MediaEntrySnapshot[] MediaList;
@@ -332,10 +332,10 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
                 ProjectionEntry = this.ProjectionEntry,
                 ProjectionFocus = this.ProjectionFocus,
                 ProjectionFOV = this.ProjectionFOV,
-                ProjectionTextureUUID = new OpenMetaverse.UUID(this.ProjectionTextureId),
+                ProjectionTextureUUID = new LibreMetaverse.UUID(this.ProjectionTextureId),
                 Scale = this.Scale,
                 SculptEntry = this.SculptEntry,
-                SculptTexture = new OpenMetaverse.UUID(this.SculptTexture),
+                SculptTexture = new LibreMetaverse.UUID(this.SculptTexture),
                 SculptType = this.SculptType,
                 State = this.State,
                 TextureEntryBytes = this.TextureEntry,

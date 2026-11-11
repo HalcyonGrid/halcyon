@@ -33,7 +33,7 @@ using OpenSim.Tests.Common.Setup;
 using OpenSim.Region.Framework.Scenes;
 using Nini.Config;
 using OpenSim.Region.ScriptEngine.Shared.Api;
-using OpenMetaverse;
+using LibreMetaverse;
 using System;
 
 namespace OpenSim.Region.ScriptEngine.Shared.Tests

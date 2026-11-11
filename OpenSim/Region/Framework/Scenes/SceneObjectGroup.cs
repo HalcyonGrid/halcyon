@@ -32,8 +32,8 @@ using System.IO;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Physics.Manager;
@@ -2240,7 +2240,7 @@ namespace OpenSim.Region.Framework.Scenes
             UpdateFlags(UsePhysics, IsTemporary, IsPhantom, VDStatus, null);
         }
 
-        public void ApplyImpulse(OpenMetaverse.Vector3 impulse, bool local)
+        public void ApplyImpulse(LibreMetaverse.Vector3 impulse, bool local)
         {
             // We check if rootpart is null here because scripts don't delete if you delete the host.
             // This means that unfortunately, we can pass a null physics actor to Simulate!
@@ -2267,7 +2267,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public void ApplyAngularImpulse(OpenMetaverse.Vector3 impulse, bool local)
+        public void ApplyAngularImpulse(LibreMetaverse.Vector3 impulse, bool local)
         {
             // We check if rootpart is null here because scripts don't delete if you delete the host.
             // This means that unfortunately, we can pass a null physics actor to Simulate!
@@ -2294,7 +2294,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public void setAngularImpulse(OpenMetaverse.Vector3 impulse)
+        public void setAngularImpulse(LibreMetaverse.Vector3 impulse)
         {
             // We check if rootpart is null here because scripts don't delete if you delete the host.
             // This means that unfortunately, we can pass a null physics actor to Simulate!
@@ -2313,7 +2313,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public void SetForce(OpenMetaverse.Vector3 force, bool local)
+        public void SetForce(LibreMetaverse.Vector3 force, bool local)
         {
             // Scripts can run for a bit after an object (SOG) deletion.
             // Protect against passing null refs.
@@ -3185,7 +3185,7 @@ namespace OpenSim.Region.Framework.Scenes
                             rotationAxis.Normalize();
 
                             //m_log.Error("SCENE OBJECT GROUP]: rotation axis is " + rotationAxis);
-                            OpenMetaverse.Vector3 spinforce = new OpenMetaverse.Vector3(rotationAxis.X, rotationAxis.Y, rotationAxis.Z);
+                            LibreMetaverse.Vector3 spinforce = new LibreMetaverse.Vector3(rotationAxis.X, rotationAxis.Y, rotationAxis.Z);
                             physActor.SetGrabSpinVelocity(spinforce * 3.0f);
                         }
                     }
@@ -4826,7 +4826,7 @@ namespace OpenSim.Region.Framework.Scenes
             if (AttachmentPt == 0)
             {
                 // Stick it on left hand with Zero Offset from the attachment point.
-                AttachmentPt = (uint)OpenMetaverse.AttachmentPoint.LeftHand;
+                AttachmentPt = (uint)LibreMetaverse.AttachmentPoint.LeftHand;
                 attachPos = Vector3.Zero;
                 attachRot = Quaternion.Identity;
             }

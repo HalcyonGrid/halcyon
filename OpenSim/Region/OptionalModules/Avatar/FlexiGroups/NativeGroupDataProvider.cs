@@ -30,7 +30,7 @@
 
 using System;
 using System.Collections.Generic;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using System.Reflection;
 using OpenSim.Framework;
@@ -81,7 +81,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         #region IGroupDataProvider Members
 
-        public OpenMetaverse.UUID CreateGroup(GroupRequestID requestID, string name, string charter, bool showInList, OpenMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish, OpenMetaverse.UUID founderID)
+        public LibreMetaverse.UUID CreateGroup(GroupRequestID requestID, string name, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish, LibreMetaverse.UUID founderID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -125,7 +125,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private void SetAgentGroupSelectedRole(ISimpleDB db, OpenMetaverse.UUID agentID, OpenMetaverse.UUID groupID, OpenMetaverse.UUID roleID)
+        private void SetAgentGroupSelectedRole(ISimpleDB db, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
         {
             string query 
                 =   "UPDATE osgroupmembership " +
@@ -140,7 +140,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             db.QueryNoResults(query, parms);
         }
 
-        bool TestForPower(GroupRequestID requestID, OpenMetaverse.UUID agentID, OpenMetaverse.UUID groupID, ulong power)
+        bool TestForPower(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, ulong power)
         {
             GroupMembershipData membershipData = GetAgentGroupMembership(requestID, agentID, groupID);
             if (membershipData == null)
@@ -156,7 +156,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return true;
         }
 
-        public void UpdateGroup(GroupRequestID requestID, OpenMetaverse.UUID groupID, string charter, bool showInList, OpenMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish)
+        public void UpdateGroup(GroupRequestID requestID, LibreMetaverse.UUID groupID, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish)
         {
             if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.ChangeIdentity))
             {
@@ -197,7 +197,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             
         }
 
-        public OpenSim.Framework.GroupRecord GetGroupRecord(GroupRequestID requestID, OpenMetaverse.UUID GroupID, string GroupName)
+        public OpenSim.Framework.GroupRecord GetGroupRecord(GroupRequestID requestID, LibreMetaverse.UUID GroupID, string GroupName)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -309,7 +309,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return replyData;
         }
 
-        public List<OpenSim.Framework.GroupMembersData> GetGroupMembers(GroupRequestID requestID, OpenMetaverse.UUID GroupID, bool ownersOnly)
+        public List<OpenSim.Framework.GroupMembersData> GetGroupMembers(GroupRequestID requestID, LibreMetaverse.UUID GroupID, bool ownersOnly)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -387,7 +387,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return membersData;
         }
 
-        public void AddGroupRole(GroupRequestID requestID, OpenMetaverse.UUID groupID, OpenMetaverse.UUID roleID, string name, 
+        public void AddGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, string name, 
             string description, string title, ulong powers, bool skipPermissionTests)
         {
             if (!skipPermissionTests)
@@ -420,7 +420,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public void UpdateGroupRole(GroupRequestID requestID, OpenMetaverse.UUID groupID, OpenMetaverse.UUID roleID, 
+        public void UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
             string name, string description, string title, ulong powers)
         {
             if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.RoleProperties))
@@ -465,7 +465,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public void RemoveGroupRole(GroupRequestID requestID, OpenMetaverse.UUID groupID, OpenMetaverse.UUID roleID)
+        public void RemoveGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
         {
             if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.DeleteRole))
             {
@@ -494,7 +494,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public List<OpenSim.Framework.GroupRolesData> GetGroupRoles(GroupRequestID requestID, OpenMetaverse.UUID GroupID)
+        public List<OpenSim.Framework.GroupRolesData> GetGroupRoles(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
         {
             List<OpenSim.Framework.GroupRolesData> foundRoles = new List<OpenSim.Framework.GroupRolesData>();
 
@@ -567,7 +567,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return roleMembersData;
         }
 
-        public List<OpenSim.Framework.GroupRoleMembersData> GetGroupRoleMembers(GroupRequestID requestID, OpenMetaverse.UUID GroupID)
+        public List<OpenSim.Framework.GroupRoleMembersData> GetGroupRoleMembers(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
         {
             string query
                 =   " SELECT osrole.RoleID, osgrouprolemembership.AgentID " +
@@ -604,7 +604,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return mappedData;
         }
 
-        private void DoInsertGroupMembership(ISimpleDB db, OpenMetaverse.UUID agentID, OpenMetaverse.UUID groupID, OpenMetaverse.UUID roleID)
+        private void DoInsertGroupMembership(ISimpleDB db, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
         {
             string qInsMembership =
                 "INSERT INTO osgroupmembership (GroupID, AgentID, Contribution, ListInProfile, AcceptNotices, SelectedRoleID) " +
@@ -618,7 +618,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             db.QueryNoResults(qInsMembership, parms);
         }
 
-        private bool IsAgentMemberOfGroup(ISimpleDB db, OpenMetaverse.UUID agentID, OpenMetaverse.UUID groupID)
+        private bool IsAgentMemberOfGroup(ISimpleDB db, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID)
         {
             // If the caller intends to allow a group operation for a null group ID (e.g. ActivateGroup),
             // then the caller is the one that needs to check that case and support it.
@@ -692,7 +692,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private bool AgentCanJoinGroup(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, OpenMetaverse.UUID RoleID)
+        private bool AgentCanJoinGroup(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
         {
             GroupRecord record = GetGroupRecord(requestID, GroupID, null);
             if (record == null)
@@ -716,8 +716,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return false;
         }
 
-        public bool AddAgentToGroup(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, 
-            OpenMetaverse.UUID RoleID, bool skipPermissionTests)
+        public bool AddAgentToGroup(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, 
+            LibreMetaverse.UUID RoleID, bool skipPermissionTests)
         {
             if (GroupID == UUID.Zero)
                 return false;   // not a valid group
@@ -761,7 +761,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return true;
         }
 
-        public int RemoveAgentFromGroup(GroupRequestID requestID, OpenMetaverse.UUID RequesterID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID)
+        public int RemoveAgentFromGroup(GroupRequestID requestID, LibreMetaverse.UUID RequesterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
             // Extra check needed for group owner removals - cannot remove the Owner role unless you are the user
             GroupRecord groupRec = GetGroupRecord(requestID, GroupID, null);
@@ -831,8 +831,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return (int)Constants.GenericReturnCodes.SUCCESS;
         }
 
-        public int AddAgentToGroupInvite(GroupRequestID requestID, OpenMetaverse.UUID inviterID, OpenMetaverse.UUID inviteID, OpenMetaverse.UUID groupID, 
-            OpenMetaverse.UUID roleID, OpenMetaverse.UUID agentID, out string reason)
+        public int AddAgentToGroupInvite(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID inviteID, LibreMetaverse.UUID groupID, 
+            LibreMetaverse.UUID roleID, LibreMetaverse.UUID agentID, out string reason)
         {
             if (!this.TestForPower(requestID, inviterID, groupID, (ulong)GroupPowers.Invite))
             {
@@ -908,7 +908,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return (int)Constants.GenericReturnCodes.SUCCESS;
         }
 
-        public GroupInviteInfo GetAgentToGroupInvite(GroupRequestID requestID, OpenMetaverse.UUID inviteID)
+        public GroupInviteInfo GetAgentToGroupInvite(GroupRequestID requestID, LibreMetaverse.UUID inviteID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -944,7 +944,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return inviteInfo;
         }
 
-        public void RemoveAgentToGroupInvite(GroupRequestID requestID, OpenMetaverse.UUID inviteID)
+        public void RemoveAgentToGroupInvite(GroupRequestID requestID, LibreMetaverse.UUID inviteID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -961,7 +961,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private bool IsAgentInRole(ISimpleDB db, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, OpenMetaverse.UUID RoleID)
+        private bool IsAgentInRole(ISimpleDB db, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
         {
             string query
                 = "SELECT count(AgentID) as isMember " +
@@ -991,7 +991,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public bool AgentHasOwnerRole(ISimpleDB db, GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID)
+        public bool AgentHasOwnerRole(ISimpleDB db, GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
             GroupRecord groupInfo = GetGroupRecord(requestID, GroupID, null);
             if (groupInfo == null) return false;
@@ -999,7 +999,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return IsAgentInRole(db, AgentID, GroupID, groupInfo.OwnerRoleID);
         }
 
-        public bool CanAddAgentToRole(GroupRequestID requestID, OpenMetaverse.UUID inviterID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, OpenMetaverse.UUID RoleID, bool bypassChecks)
+        public bool CanAddAgentToRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID, bool bypassChecks)
         {
             bool success = false;
 
@@ -1024,7 +1024,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return success;
         }
 
-        public void AddAgentToGroupRole(GroupRequestID requestID, OpenMetaverse.UUID inviterID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, OpenMetaverse.UUID RoleID,
+        public void AddAgentToGroupRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID,
             bool bypassChecks)
         {
             if (!CanAddAgentToRole(requestID, inviterID, AgentID, GroupID, RoleID, bypassChecks))
@@ -1054,7 +1054,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public void RemoveAgentFromGroupRole(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, OpenMetaverse.UUID RoleID)
+        public void RemoveAgentFromGroupRole(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
         {
             if (!this.TestForPower(requestID, requestID.AgentID, GroupID, (ulong)GroupPowers.RemoveMember))
             {
@@ -1107,7 +1107,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public List<OpenSim.Framework.GroupRolesData> GetAgentGroupRoles(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID)
+        public List<OpenSim.Framework.GroupRolesData> GetAgentGroupRoles(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
             List<OpenSim.Framework.GroupRolesData> foundGroupRoles = new List<OpenSim.Framework.GroupRolesData>();
 
@@ -1145,7 +1145,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return foundGroupRoles;
         }
 
-        private bool AgentHasActiveGroup(ISimpleDB db, OpenMetaverse.UUID agentID)
+        private bool AgentHasActiveGroup(ISimpleDB db, LibreMetaverse.UUID agentID)
         {
             string query
                 = "SELECT COUNT(*) AS agentCount " +
@@ -1166,7 +1166,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public void SetAgentActiveGroup(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID)
+        public void SetAgentActiveGroup(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
             //only the agent making the call can change their own group
             if (requestID.AgentID != AgentID)
@@ -1209,7 +1209,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public OpenSim.Framework.GroupMembershipData GetAgentActiveMembership(GroupRequestID requestID, OpenMetaverse.UUID AgentID)
+        public OpenSim.Framework.GroupMembershipData GetAgentActiveMembership(GroupRequestID requestID, LibreMetaverse.UUID AgentID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -1280,7 +1280,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return foundMembership;
         }
 
-        public void SetAgentActiveGroupRole(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, OpenMetaverse.UUID RoleID)
+        public void SetAgentActiveGroupRole(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
         {
             //make sure the agent actually has the role they want to activate
             List<GroupRolesData> roles = GetAgentGroupRoles(requestID, AgentID, GroupID);
@@ -1317,7 +1317,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public void SetAgentGroupInfo(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID, bool AcceptNotices, bool ListInProfile)
+        public void SetAgentGroupInfo(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, bool AcceptNotices, bool ListInProfile)
         {
             //the agent making the reuqest must be the target agent
             if (requestID.AgentID != AgentID)
@@ -1346,7 +1346,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public OpenSim.Framework.GroupMembershipData GetAgentGroupMembership(GroupRequestID requestID, OpenMetaverse.UUID AgentID, OpenMetaverse.UUID GroupID)
+        public OpenSim.Framework.GroupMembershipData GetAgentGroupMembership(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
             //TODO?  Refactor?  This is very similar to another method, just different params and queries
             using (ISimpleDB db = GetConnection())
@@ -1405,7 +1405,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return powersResults[0];
         }
 
-        public uint GetAgentGroupCount(OpenMetaverse.UUID AgentID)
+        public uint GetAgentGroupCount(LibreMetaverse.UUID AgentID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -1428,7 +1428,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public List<OpenSim.Framework.GroupMembershipData> GetAgentGroupMemberships(GroupRequestID requestID, OpenMetaverse.UUID AgentID)
+        public List<OpenSim.Framework.GroupMembershipData> GetAgentGroupMemberships(GroupRequestID requestID, LibreMetaverse.UUID AgentID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -1504,7 +1504,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return groups;
         }
 
-        public bool AddGroupNotice(GroupRequestID requestID, OpenMetaverse.UUID groupID, OpenMetaverse.UUID noticeID, string fromName, string subject, string message, byte[] binaryBucket)
+        public bool AddGroupNotice(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID noticeID, string fromName, string subject, string message, byte[] binaryBucket)
         {
             if (!this.TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.SendNotices))
             {
@@ -1517,7 +1517,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 if (db == null)
                     return false;
 
-                string binBucketString = OpenMetaverse.Utils.BytesToHexString(binaryBucket, String.Empty);
+                string binBucketString = LibreMetaverse.Utils.BytesToHexString(binaryBucket, String.Empty);
 
                 string query = " INSERT INTO osgroupnotice" +
                                 " (GroupID, NoticeID, Timestamp, FromName, Subject, Message, BinaryBucket)" +
@@ -1541,7 +1541,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         // WARNING: This method does not initialize all notice fields, namely the fields stored in the binary bucket.
         // See FlexiGroups.cs method InitializeNoticeFromBucket() for an example.
-        public GroupNoticeInfo GetGroupNotice(GroupRequestID requestID, OpenMetaverse.UUID noticeID)
+        public GroupNoticeInfo GetGroupNotice(GroupRequestID requestID, LibreMetaverse.UUID noticeID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -1569,7 +1569,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         }
 
         // This fetches a summary list of all notices in the group.
-        public List<OpenSim.Framework.GroupNoticeData> GetGroupNotices(GroupRequestID requestID, OpenMetaverse.UUID GroupID)
+        public List<OpenSim.Framework.GroupNoticeData> GetGroupNotices(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
         {
             List<OpenSim.Framework.GroupNoticeData> foundNotices = new List<OpenSim.Framework.GroupNoticeData>();
 
@@ -1618,7 +1618,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 data.AssetType = bucket[1];
                 data.OwnerID = new UUID(bucket,2);
                 data.ItemID = new UUID(bucket,18);
-                data.Attachment = OpenMetaverse.Utils.BytesToString(bucket, 34, bucketLen - 34);
+                data.Attachment = LibreMetaverse.Utils.BytesToString(bucket, 34, bucketLen - 34);
             }
             return data;
         }

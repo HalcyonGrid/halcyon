@@ -40,8 +40,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Security.Authentication;
 using log4net;
 using Nwc.XmlRpc;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using Amib.Threading;
 using System.IO.Compression;
 

@@ -35,8 +35,8 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using log4net;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 
 namespace OpenSim.Framework
 {
@@ -322,7 +322,7 @@ namespace OpenSim.Framework
         }
 
         /// <summary>
-        /// Construct a PrimitiveBaseShape object from a OpenMetaverse.Primitive object
+        /// Construct a PrimitiveBaseShape object from a LibreMetaverse.Primitive object
         /// </summary>
         /// <param name="prim"></param>
         public PrimitiveBaseShape(Primitive prim)
@@ -356,14 +356,14 @@ namespace OpenSim.Framework
 
             if (prim.Sculpt != null)
             {
-                SculptEntry = (prim.Sculpt.Type != OpenMetaverse.SculptType.None);
+                SculptEntry = (prim.Sculpt.Type != LibreMetaverse.SculptType.None);
                 SculptData = prim.Sculpt.GetBytes();
                 SculptTexture = prim.Sculpt.SculptTexture;
                 SculptType = (byte)prim.Sculpt.Type;
             }
             else
             {
-                SculptType = (byte)OpenMetaverse.SculptType.None;
+                SculptType = (byte)LibreMetaverse.SculptType.None;
                 SculptTexture = UUID.Zero;
                 SculptData = new byte[0];
             }
@@ -1174,7 +1174,7 @@ namespace OpenSim.Framework
         }
 
         /// <summary>
-        /// Creates a OpenMetaverse.Primitive and populates it with converted PrimitiveBaseShape values
+        /// Creates a LibreMetaverse.Primitive and populates it with converted PrimitiveBaseShape values
         /// </summary>
         /// <returns></returns>
         public Primitive ToOmvPrimitive()
@@ -1186,14 +1186,14 @@ namespace OpenSim.Framework
 
 
         /// <summary>
-        /// Creates a OpenMetaverse.Primitive and populates it with converted PrimitiveBaseShape values
+        /// Creates a LibreMetaverse.Primitive and populates it with converted PrimitiveBaseShape values
         /// </summary>
         /// <param name="position"></param>
         /// <param name="rotation"></param>
         /// <returns></returns>
         public Primitive ToOmvPrimitive(Vector3 position, Quaternion rotation)
         {
-            OpenMetaverse.Primitive prim = new OpenMetaverse.Primitive();
+            LibreMetaverse.Primitive prim = new LibreMetaverse.Primitive();
 
             prim.Scale = this.Scale;
             prim.Position = position;
@@ -1202,7 +1202,7 @@ namespace OpenSim.Framework
             if (this.SculptEntry)
             {
                 prim.Sculpt = new Primitive.SculptData();
-                prim.Sculpt.Type = (OpenMetaverse.SculptType)this.SculptType;
+                prim.Sculpt.Type = (LibreMetaverse.SculptType)this.SculptType;
                 prim.Sculpt.SculptTexture = this.SculptTexture;
             }
 
@@ -1232,7 +1232,7 @@ namespace OpenSim.Framework
             prim.PrimData.PathRevolutions = 1.0f + 0.015f * this.PathRevolutions;
             prim.PrimData.PathSkew = 0.01f * this.PathSkew;
 
-            prim.PrimData.PCode = OpenMetaverse.PCode.Prim;
+            prim.PrimData.PCode = LibreMetaverse.PCode.Prim;
             prim.PrimData.State = 0;
 
             if (this.FlexiEntry)
@@ -1337,7 +1337,7 @@ namespace OpenSim.Framework
                 }
             }
 
-            // This should be implemented in OpenMetaverse.MediaEntry but isn't.
+            // This should be implemented in LibreMetaverse.MediaEntry but isn't.
             private MediaEntry MediaEntryCopy(MediaEntry entry)
             {
                 if (entry == null) return null;

@@ -32,7 +32,7 @@ using System.Threading;
 using System.Xml;
 using InWorldz.JWT;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework.Servers.HttpServer;
 
 namespace OpenSim.Framework.Console

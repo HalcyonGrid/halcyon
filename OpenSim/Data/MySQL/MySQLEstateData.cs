@@ -31,7 +31,7 @@ using System.Data;
 using System.Reflection;
 using log4net;
 using MySql.Data.MySqlClient;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 

@@ -40,17 +40,17 @@ namespace InWorldz.PhysxPhysics.Commands
     {
         private float _height;
         private float _radius;
-        private OpenMetaverse.Vector3 _position;
-        private OpenMetaverse.Quaternion _rotation;
+        private LibreMetaverse.Vector3 _position;
+        private LibreMetaverse.Quaternion _rotation;
         private bool _flying;
-        private OpenMetaverse.Vector3 _initialVelocity;
+        private LibreMetaverse.Vector3 _initialVelocity;
 
         public readonly ManualResetEventSlim FinshedEvent = new ManualResetEventSlim(false);
 
         public PhysxCharacter FinalActor;
 
-        public CreateCharacterCmd(float height, float radius, OpenMetaverse.Vector3 pos,
-            OpenMetaverse.Quaternion rot, bool flying, OpenMetaverse.Vector3 initialVelocity)
+        public CreateCharacterCmd(float height, float radius, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rot, bool flying, LibreMetaverse.Vector3 initialVelocity)
         {
             _height = height;
             _radius = radius;

@@ -68,7 +68,7 @@ namespace OpenSim.Framework.Communications.Messages
             return app;
         }
 
-        internal AvatarAppearance ToAppearance(OpenMetaverse.UUID owner)
+        internal AvatarAppearance ToAppearance(LibreMetaverse.UUID owner)
         {
             AvatarAppearance app =
                 new AvatarAppearance
@@ -82,15 +82,15 @@ namespace OpenSim.Framework.Communications.Messages
 
             for (int i = 0; i < AvatarWearable.MAX_WEARABLES && i < this.Wearables.Length; i++)
             {
-                OpenMetaverse.UUID itemID = new OpenMetaverse.UUID(this.Wearables[i].ItemId);
-                OpenMetaverse.UUID assetID = new OpenMetaverse.UUID(this.Wearables[i].AssetId);
+                LibreMetaverse.UUID itemID = new LibreMetaverse.UUID(this.Wearables[i].ItemId);
+                LibreMetaverse.UUID assetID = new LibreMetaverse.UUID(this.Wearables[i].AssetId);
 
                 wearables.Add(new AvatarWearable(i, itemID, assetID));
             }
 
             app.SetWearables(wearables);
 
-            var te = new OpenMetaverse.Primitive.TextureEntry(this.TextureEntry, 0, this.TextureEntry.Length);
+            var te = new LibreMetaverse.Primitive.TextureEntry(this.TextureEntry, 0, this.TextureEntry.Length);
             app.SetTextureEntries(te);
 
             app.SetHeight();

@@ -29,7 +29,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework.Servers.HttpServer;
 
 namespace OpenSim.Grid.Framework

@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using log4net;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Data;
 
 namespace OpenSim.Framework.Communications.Cache

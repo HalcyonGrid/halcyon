@@ -26,8 +26,8 @@
  */
 
 using System;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using log4net;
 using System.Reflection;
 
@@ -449,7 +449,7 @@ namespace OpenSim.Framework
             contents.WriteStartMap("item"); //Start item kvp
             //UUID assetID = UUID.Parse(retVal["assetID"].ToString());
 
-            if (this.AssetType != (int)OpenMetaverse.AssetType.Object)
+            if (this.AssetType != (int)LibreMetaverse.AssetType.Object)
             {
                 contents["asset_id"] = this.AssetID;
             }

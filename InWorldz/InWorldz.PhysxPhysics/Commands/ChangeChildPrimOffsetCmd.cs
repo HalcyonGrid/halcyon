@@ -40,14 +40,14 @@ namespace InWorldz.PhysxPhysics.Commands
     {
         private PhysxPrim _parent;
         private PhysxPrim _child;
-        private OpenMetaverse.Vector3 _newOffset;
-        private OpenMetaverse.Quaternion _rotOffset;
+        private LibreMetaverse.Vector3 _newOffset;
+        private LibreMetaverse.Quaternion _rotOffset;
 
         private List<PhysxPrim> _affectedPrims;
         private int _delayCount = 0;
 
-        public ChangeChildPrimOffsetCmd(PhysxPrim parent, PhysxPrim child, OpenMetaverse.Vector3 newOffset,
-            OpenMetaverse.Quaternion rotOffset)
+        public ChangeChildPrimOffsetCmd(PhysxPrim parent, PhysxPrim child, LibreMetaverse.Vector3 newOffset,
+            LibreMetaverse.Quaternion rotOffset)
         {
             Util.ThrowIfNull(parent, "parent");
             Util.ThrowIfNull(child, "child");

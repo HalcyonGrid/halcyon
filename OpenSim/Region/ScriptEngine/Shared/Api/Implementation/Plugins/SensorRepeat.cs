@@ -27,7 +27,7 @@
 
 using System;
 using System.Collections.Generic;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Region.Framework.Scenes;

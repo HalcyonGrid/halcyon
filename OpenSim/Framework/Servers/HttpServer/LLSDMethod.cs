@@ -26,7 +26,7 @@
  */
 
 using System.Net;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 
 namespace OpenSim.Framework.Servers.HttpServer
 {

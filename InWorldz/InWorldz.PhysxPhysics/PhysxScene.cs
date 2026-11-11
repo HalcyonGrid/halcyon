@@ -133,9 +133,9 @@ namespace InWorldz.PhysxPhysics
 
         private MovingIntegerAverage _frameTimeAvg = new MovingIntegerAverage(10);
 
-        private OpenMetaverse.UUID _regionId;
+        private LibreMetaverse.UUID _regionId;
 
-        internal OpenMetaverse.UUID RegionID
+        internal LibreMetaverse.UUID RegionID
         {
             get
             {
@@ -228,9 +228,9 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        internal OpenMetaverse.Vector2[] RegionWaterCurrents = null;
-        internal OpenMetaverse.Vector2[] RegionWindGround = null;
-        internal OpenMetaverse.Vector2[] RegionWindAloft = null;
+        internal LibreMetaverse.Vector2[] RegionWaterCurrents = null;
+        internal LibreMetaverse.Vector2[] RegionWindGround = null;
+        internal LibreMetaverse.Vector2[] RegionWindAloft = null;
         internal float[]                 RegionTerrainRanges = null;
         internal float[]                 RegionTerrainMaxHeights = null;
 
@@ -252,7 +252,7 @@ namespace InWorldz.PhysxPhysics
             DEFAULT_MATERIAL = _physics.CreateMaterial(0.5f, 0.5f, 0.15f);
         }
         
-        public override void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, OpenMetaverse.UUID regionId)
+        public override void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
         {
             _regionId = regionId;
             _mesher = meshmerizer;
@@ -472,7 +472,7 @@ namespace InWorldz.PhysxPhysics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-        public override PhysicsActor AddAvatar(string avName, OpenMetaverse.Vector3 position, OpenMetaverse.Quaternion rotation, OpenMetaverse.Vector3 size, bool isFlying, OpenMetaverse.Vector3 initialVelocity)
+        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
             this.QueueCommand(cmd);
@@ -987,7 +987,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override IMaterial FindMaterialImpl(OpenMetaverse.Material materialEnum)
+        public override IMaterial FindMaterialImpl(LibreMetaverse.Material materialEnum)
         {
             return Material.FindImpl(materialEnum);
         }
@@ -1031,7 +1031,7 @@ namespace InWorldz.PhysxPhysics
                 }
                 else
                 {
-                    OpenMetaverse.Vector3 pos = prim.Position;
+                    LibreMetaverse.Vector3 pos = prim.Position;
                     m_log.DebugFormat("[InWorldz.PhysX.Debugging]: {0} {1} at {2}/{3}/{4}", prim.SOPName, kvp.Value,
                         (int)(pos.X + 0.5), (int)(pos.Y + 0.5), (int)(pos.Z + 0.5));
                 }
@@ -1050,7 +1050,7 @@ namespace InWorldz.PhysxPhysics
             _collisionRepeatPrims.Remove(childPrim);
         }
 
-        public override void SendPhysicsWindData(OpenMetaverse.Vector2[] sea, OpenMetaverse.Vector2[] gnd, OpenMetaverse.Vector2[] air,
+        public override void SendPhysicsWindData(LibreMetaverse.Vector2[] sea, LibreMetaverse.Vector2[] gnd, LibreMetaverse.Vector2[] air,
                                                  float[] ranges, float[] maxheights)
         {
             QueueCommand(
@@ -1067,7 +1067,7 @@ namespace InWorldz.PhysxPhysics
             ));
         }
 
-        public override List<ContactResult> RayCastWorld(OpenMetaverse.Vector3 start, OpenMetaverse.Vector3 direction, float distance,
+        public override List<ContactResult> RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction, float distance,
             int hitAmounts)
         {
             List<ContactResult> contactResults = new List<ContactResult>();
@@ -1081,7 +1081,7 @@ namespace InWorldz.PhysxPhysics
             return contactResults;
         }
 
-        public override void RayCastWorld(OpenMetaverse.Vector3 start, OpenMetaverse.Vector3 direction, float distance,
+        public override void RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction, float distance,
             int hitAmounts, Action<List<ContactResult>> result)
         {
             QueueCommand(
@@ -1093,13 +1093,13 @@ namespace InWorldz.PhysxPhysics
             ));
         }
 
-        private void GetRayCastResults(OpenMetaverse.Vector3 start, OpenMetaverse.Vector3 direction,
+        private void GetRayCastResults(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction,
             float distance, int hitAmounts, Action<List<ContactResult>> result, PhysxScene scene)
         {
             int buffercount = 16;
             int maxbuffercount = 1024;
             PhysX.RaycastHit[] hits = null;
-            direction = OpenMetaverse.Vector3.Normalize(direction);
+            direction = LibreMetaverse.Vector3.Normalize(direction);
 
             //Increase the buffer count if the call indicates overflow. Prevent infinite loops.
             while (hits == null && buffercount <= maxbuffercount)

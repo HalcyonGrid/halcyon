@@ -27,7 +27,7 @@
 
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 using System;

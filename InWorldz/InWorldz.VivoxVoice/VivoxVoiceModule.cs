@@ -34,7 +34,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using Nini.Config;
 using Nwc.XmlRpc;

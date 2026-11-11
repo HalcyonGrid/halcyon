@@ -34,7 +34,7 @@ using System.Reflection;
 using System.Security.Authentication;
 using log4net;
 using Nwc.XmlRpc;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Servers.HttpServer;

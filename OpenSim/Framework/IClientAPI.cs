@@ -28,11 +28,11 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
+using LibreMetaverse.StructuredData;
 using System.Threading.Tasks;
-using TransactionInfoBlock = OpenMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
+using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
 
 namespace OpenSim.Framework
 {
@@ -486,7 +486,7 @@ namespace OpenSim.Framework
 
     public delegate void PlacesQuery(UUID QueryID, UUID TransactionID, string QueryText, uint QueryFlags, byte Category, string SimName, IClientAPI client);
     public delegate void AgentFOV(IClientAPI client, float verticalAngle);
-    public delegate void GrantUserRights(IClientAPI sender, OpenMetaverse.UUID grantor, OpenMetaverse.UUID grantee, int rights);
+    public delegate void GrantUserRights(IClientAPI sender, LibreMetaverse.UUID grantor, LibreMetaverse.UUID grantee, int rights);
 
 
     public delegate void AvatarInterestReply(IClientAPI client, UUID target, uint wantmask, string wanttext, uint skillsmask, string skillstext, string languages);

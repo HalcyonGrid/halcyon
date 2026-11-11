@@ -66,7 +66,7 @@ namespace OpenSim.Region.Physics.Manager
         /// <param name="config"></param>
         /// <returns></returns>
         public PhysicsScene GetPhysicsScene(string physEngineName, string meshEngineName, IConfigSource config, string regionName,
-            OpenMetaverse.UUID regionId)
+            LibreMetaverse.UUID regionId)
         {
             if (String.IsNullOrEmpty(physEngineName))
             {

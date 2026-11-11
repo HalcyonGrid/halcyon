@@ -28,7 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Framework.Servers.HttpServer;
 

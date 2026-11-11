@@ -32,7 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Framework.Geom;
 
 namespace OpenSim.Region.Framework.Scenes

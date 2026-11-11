@@ -35,7 +35,7 @@ using System.Text;
 using log4net;
 using System.Reflection;
 
-using OpenMetaverse;
+using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 using System.IO;
 using Amib.Threading;

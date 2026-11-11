@@ -38,9 +38,9 @@ namespace InWorldz.PhysxPhysics.Commands
     struct SetPositionCmd : ICommand
     {
         private PhysxPrim _prim;
-        private OpenMetaverse.Vector3 _newPosition;
+        private LibreMetaverse.Vector3 _newPosition;
 
-        public SetPositionCmd(PhysxPrim prim, OpenMetaverse.Vector3 newPos)
+        public SetPositionCmd(PhysxPrim prim, LibreMetaverse.Vector3 newPos)
         {
             _prim = prim;
             _newPosition = newPos;

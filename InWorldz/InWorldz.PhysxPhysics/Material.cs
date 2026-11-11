@@ -132,19 +132,19 @@ namespace InWorldz.PhysxPhysics
             GROUND = new Material(physics.CreateMaterial(0.4f, 0.35f, 0.05f), 1200.0f);
             GROUND.IsShared = true;
             // For navigable roads, people need a preset that acts mostly like ground.
-            STONE = new Material(physics.CreateMaterial(0.5f, 0.35f, 0.05f), 2400.0f, (int)OpenMetaverse.Material.Stone);
+            STONE = new Material(physics.CreateMaterial(0.5f, 0.35f, 0.05f), 2400.0f, (int)LibreMetaverse.Material.Stone);
             STONE.IsShared = true;
-            METAL = new Material(physics.CreateMaterial(0.3f, 0.25f, 0.4f), 2700.0f, (int)OpenMetaverse.Material.Metal);
+            METAL = new Material(physics.CreateMaterial(0.3f, 0.25f, 0.4f), 2700.0f, (int)LibreMetaverse.Material.Metal);
             METAL.IsShared = true;
-            GLASS = new Material(physics.CreateMaterial(0.2f, 0.15f, 0.7f), 2500.0f, (int)OpenMetaverse.Material.Glass);
+            GLASS = new Material(physics.CreateMaterial(0.2f, 0.15f, 0.7f), 2500.0f, (int)LibreMetaverse.Material.Glass);
             GLASS.IsShared = true;
-            WOOD = new Material(physics.CreateMaterial(0.6f, 0.55f, 0.5f), 1000.0f, (int)OpenMetaverse.Material.Wood);
+            WOOD = new Material(physics.CreateMaterial(0.6f, 0.55f, 0.5f), 1000.0f, (int)LibreMetaverse.Material.Wood);
             WOOD.IsShared = true;
-            FLESH = new Material(physics.CreateMaterial(0.9f, 0.8f, 0.3f), 1400.0f, (int)OpenMetaverse.Material.Flesh);
+            FLESH = new Material(physics.CreateMaterial(0.9f, 0.8f, 0.3f), 1400.0f, (int)LibreMetaverse.Material.Flesh);
             FLESH.IsShared = true;
-            PLASTIC = new Material(physics.CreateMaterial(0.4f, 0.35f, 0.7f), 900.0f, (int)OpenMetaverse.Material.Plastic);
+            PLASTIC = new Material(physics.CreateMaterial(0.4f, 0.35f, 0.7f), 900.0f, (int)LibreMetaverse.Material.Plastic);
             PLASTIC.IsShared = true;
-            RUBBER = new Material(physics.CreateMaterial(0.9f, 0.87f, 0.9f), 1100.0f, (int)OpenMetaverse.Material.Rubber);
+            RUBBER = new Material(physics.CreateMaterial(0.9f, 0.87f, 0.9f), 1100.0f, (int)LibreMetaverse.Material.Rubber);
             RUBBER.IsShared = true;
 
             MaterialsByOMVEnum = new Material[]
@@ -160,7 +160,7 @@ namespace InWorldz.PhysxPhysics
             };
         }
 
-        internal static IMaterial FindImpl(OpenMetaverse.Material materialEnum)
+        internal static IMaterial FindImpl(LibreMetaverse.Material materialEnum)
         {
             return MaterialsByOMVEnum[OpenSim.Framework.Util.Clamp<int>((int)materialEnum, 0, MaterialsByOMVEnum.Length - 1)];
         }
@@ -213,7 +213,7 @@ namespace InWorldz.PhysxPhysics
             GravityMultiplier = GRAVITY_MULTIPLIER_DEFAULT;
         }
 
-        public Material(PhysX.Physics physics, float staticFriction, float dynamicFriction, float restitution, float density, OpenMetaverse.Material presetNumber)
+        public Material(PhysX.Physics physics, float staticFriction, float dynamicFriction, float restitution, float density, LibreMetaverse.Material presetNumber)
             : this(physics, staticFriction, dynamicFriction, restitution, density, GRAVITY_MULTIPLIER_DEFAULT)
         {
             MaterialPreset = (int)presetNumber;
@@ -240,7 +240,7 @@ namespace InWorldz.PhysxPhysics
         {
             if (this.MaterialPreset != NO_PRESET)
             {
-                return (Material)FindImpl((OpenMetaverse.Material)this.MaterialPreset);
+                return (Material)FindImpl((LibreMetaverse.Material)this.MaterialPreset);
             }
             else
             {
@@ -253,7 +253,7 @@ namespace InWorldz.PhysxPhysics
         {
             if (this.MaterialPreset != NO_PRESET)
             {
-                return (Material)FindImpl((OpenMetaverse.Material)this.MaterialPreset);
+                return (Material)FindImpl((LibreMetaverse.Material)this.MaterialPreset);
             }
             else
             {

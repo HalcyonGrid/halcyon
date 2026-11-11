@@ -38,7 +38,7 @@ using log4net;
 using System.Reflection;
 using System.Threading;
 using System.Net;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse.StructuredData;
 using OpenSim.Framework.Servers.HttpServer;
 using System.IO;
 

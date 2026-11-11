@@ -32,7 +32,7 @@ using log4net;
 using Nini.Config;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
-using OpenMetaverse;
+using LibreMetaverse;
 using System.Collections.Generic;
 
 namespace OpenSim.Region.CoreModules.World.Archiver

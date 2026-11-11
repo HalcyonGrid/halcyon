@@ -37,10 +37,10 @@ using System.Threading;
 using System.Timers;
 using System.Xml;
 using Nini.Config;
-using OpenMetaverse;
-using OpenMetaverse.Imaging;
-using OpenMetaverse.Packets;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.Imaging;
+using LibreMetaverse.Packets;
+using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
 using OpenSim.Services.Interfaces;
 using OpenSim.Framework.Communications;
@@ -570,7 +570,7 @@ namespace OpenSim.Region.Framework.Scenes
                 PreloadMethods(type);
             }
 
-            foreach (var type in Assembly.GetAssembly(typeof(OpenMetaverse.Quaternion)).GetTypes())
+            foreach (var type in Assembly.GetAssembly(typeof(LibreMetaverse.Quaternion)).GetTypes())
             {
                 PreloadMethods(type);
             }
@@ -4785,7 +4785,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <param name="lookAt"></param>
         /// <param name="flags"></param>
         public void RequestTeleportToLocation(ScenePresence avatar, ulong regionHandle, Vector3 position,
-                                                      Vector3 lookAt, OpenMetaverse.TeleportFlags teleportFlags)
+                                                      Vector3 lookAt, LibreMetaverse.TeleportFlags teleportFlags)
         {
             if (avatar.IsInTransit || avatar.IsChildAgent)
             {

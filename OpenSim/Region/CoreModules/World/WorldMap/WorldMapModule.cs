@@ -33,16 +33,16 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Capabilities;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using Caps=OpenSim.Framework.Communications.Capabilities.Caps;
-using OSDArray=OpenMetaverse.StructuredData.OSDArray;
-using OSDMap=OpenMetaverse.StructuredData.OSDMap;
+using OSDArray=LibreMetaverse.StructuredData.OSDArray;
+using OSDMap=LibreMetaverse.StructuredData.OSDMap;
 using Amib.Threading;
 
 namespace OpenSim.Region.CoreModules.World.WorldMap

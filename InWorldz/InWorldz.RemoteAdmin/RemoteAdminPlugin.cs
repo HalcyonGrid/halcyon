@@ -41,7 +41,7 @@ using log4net;
 using Nini.Config;
 using Nwc.XmlRpc;
 
-using OpenMetaverse;
+using LibreMetaverse;
 
 using OpenSim;
 using OpenSim.Framework;

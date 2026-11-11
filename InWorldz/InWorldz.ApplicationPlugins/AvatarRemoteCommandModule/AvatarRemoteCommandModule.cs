@@ -39,8 +39,8 @@ using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using Nini.Config;
 using log4net;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using System.IO;
 
 namespace InWorldz.ApplicationPlugins.AvatarRemoteCommandModule

@@ -116,10 +116,10 @@ namespace InWorldz.Region.Data.Thoosa
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Serialization.TaskInventorySnapshot)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Serialization.KeyframeAnimationSnapshot)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Serialization.ItemPermissionBlockSnapshot)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenMetaverse.Vector3)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenMetaverse.Quaternion)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(LibreMetaverse.Vector3)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(LibreMetaverse.Quaternion)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Dictionary<System.Guid, byte[]>)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenMetaverse.PrimFlags)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(LibreMetaverse.PrimFlags)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenSim.Framework.ProfileShape)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenSim.Framework.HollowShape)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(System.Tuple<Serialization.SceneObjectGroupSnapshot, Serialization.ItemPermissionBlockSnapshot>)].CompileInPlace();

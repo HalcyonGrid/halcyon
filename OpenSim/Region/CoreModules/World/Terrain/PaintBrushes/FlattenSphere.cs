@@ -29,7 +29,7 @@ using System;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Interfaces;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace OpenSim.Region.CoreModules.World.Terrain.PaintBrushes
 {

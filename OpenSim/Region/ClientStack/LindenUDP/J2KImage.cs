@@ -27,8 +27,8 @@
 
 using System;
 using System.Collections.Generic;
-using OpenMetaverse;
-using OpenMetaverse.Imaging;
+using LibreMetaverse;
+using LibreMetaverse.Imaging;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using log4net;

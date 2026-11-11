@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using OpenSim.Region.Physics.Manager.Vehicle;
 using OpenSim.Framework;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using System.Reflection;
 
@@ -192,12 +192,12 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// These are common computed values used for the current simulation step.
         /// They are ephemeral and need not be stored in the persistent vehicle properties.
         /// </summary>
-        private OpenMetaverse.Quaternion vframe;
-        private OpenMetaverse.Quaternion rotation;
-        private OpenMetaverse.Vector3 worldAngularVel;
-        private OpenMetaverse.Vector3 worldLinearVel;
-        private OpenMetaverse.Vector3 localAngularVel;
-        private OpenMetaverse.Vector3 localLinearVel;
+        private LibreMetaverse.Quaternion vframe;
+        private LibreMetaverse.Quaternion rotation;
+        private LibreMetaverse.Vector3 worldAngularVel;
+        private LibreMetaverse.Vector3 worldLinearVel;
+        private LibreMetaverse.Vector3 localAngularVel;
+        private LibreMetaverse.Vector3 localLinearVel;
 
         public VehicleDynamics(PhysxPrim physxPrim, VehicleProperties shadowProps, PhysX.Physics physics, PhysxScene scene)
         {
@@ -351,7 +351,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <param name="param"></param>
         /// <param name="newValue"></param>
         /// <returns>clamped_newvalue</returns>
-        internal static OpenMetaverse.Quaternion ClampRotationParam(RotationParams param, OpenMetaverse.Quaternion newValue)
+        internal static LibreMetaverse.Quaternion ClampRotationParam(RotationParams param, LibreMetaverse.Quaternion newValue)
         {
             if (float.IsNaN(newValue.X))    newValue.X = 0;
             if (float.IsNaN(newValue.Y))    newValue.Y = 0;
@@ -361,14 +361,14 @@ namespace InWorldz.PhysxPhysics.Vehicle
             switch (param)
             {
                 case RotationParams.VehicleReferenceFrame:
-                    newValue = OpenMetaverse.Quaternion.Normalize(newValue);
+                    newValue = LibreMetaverse.Quaternion.Normalize(newValue);
                     break;
             }
 
             return newValue;
         }
 
-        internal void RotationParamChanged(RotationParams param, OpenMetaverse.Quaternion newValue)
+        internal void RotationParamChanged(RotationParams param, LibreMetaverse.Quaternion newValue)
         {
             // Update the active shadow copy.
             _props.ParamsRot[param] = newValue;
@@ -383,7 +383,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <param name="param"></param>
         /// <param name="newValue"></param>
         /// <returns>clamped_newvalue</returns>
-        internal static OpenMetaverse.Vector3 ClampVectorParam(VectorParams param, OpenMetaverse.Vector3 newValue)
+        internal static LibreMetaverse.Vector3 ClampVectorParam(VectorParams param, LibreMetaverse.Vector3 newValue)
         {
             if (float.IsNaN(newValue.X))    newValue.X = 0;
             if (float.IsNaN(newValue.Y))    newValue.Y = 0;
@@ -467,7 +467,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <param name="param"></param>
         /// <param name="newValue"></param>
         /// <returns></returns>
-        internal void VectorParamChanged(VectorParams param, OpenMetaverse.Vector3 newValue)
+        internal void VectorParamChanged(VectorParams param, LibreMetaverse.Vector3 newValue)
         {
             // Update the active shadow copy.
             _props.ParamsVec[param] = newValue;
@@ -509,7 +509,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Compatibility hack - This should be done as part of object rez, but
             // unfortunately, it isn't, so it is done here.
             _actor.StopRotLookAt();
-            _actor.SetMoveToTarget(OpenMetaverse.Vector3.Zero, 0);
+            _actor.SetMoveToTarget(LibreMetaverse.Vector3.Zero, 0);
 
             _actor.WakeUp();
         }
@@ -612,8 +612,8 @@ namespace InWorldz.PhysxPhysics.Vehicle
             else
                 worldLinearVel.Z  = worldLinearVel.Z * 0.5f + _actor.DynActorImpl.LinearVelocity.Z * 0.5f;
 
-            localAngularVel  = worldAngularVel * OpenMetaverse.Quaternion.Inverse(rotation);
-            localLinearVel   = worldLinearVel * OpenMetaverse.Quaternion.Inverse(rotation);
+            localAngularVel  = worldAngularVel * LibreMetaverse.Quaternion.Inverse(rotation);
+            localLinearVel   = worldLinearVel * LibreMetaverse.Quaternion.Inverse(rotation);
 
             //m_log.DebugFormat("[Vehicle Simulate] lvel={0} lspd={1} step={2} frame={3}", localLinearVel, localLinearVel, timeStep, frameNum);
 
@@ -674,7 +674,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             if (_actor.Position.Z - gnd < VehicleLimits.MaxGroundPenetration)
             {
-                OpenMetaverse.Vector3 zforce = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 zforce = LibreMetaverse.Vector3.Zero;
                 zforce.Z = 1.0f + Math.Abs(localLinearVel.Z * 3.0f);
                 _actor.DynActorImpl.AddForce(PhysUtil.OmvVectorToPhysx(zforce), PhysX.ForceMode.VelocityChange, true);
             }
@@ -712,7 +712,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Vertical attractor - Pointing  the local Z axis to the sky in the designated timescale.
             // Banking - induce yaw rotation (about the world z-axis) proportional to angle of roll (about the local x-axis).
             //
-            OpenMetaverse.Vector3 attractionForces = OpenMetaverse.Vector3.Zero;
+            LibreMetaverse.Vector3 attractionForces = LibreMetaverse.Vector3.Zero;
             if (VehicleLimits.DoVerticalAttractor)
             {
                 float angle;
@@ -803,10 +803,10 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 if (_camData.Valid)
                 {
                     // Orient the camera rotation to local vectors then get the left/right and up/down vectors.
-                    OpenMetaverse.Quaternion localcam  = _camData.CameraRotation * OpenMetaverse.Quaternion.Inverse(rotation);
-                    OpenMetaverse.Vector3    localLeft = new OpenMetaverse.Vector3(1, 0, 0) * localcam;
-                    OpenMetaverse.Vector3    localUp   = new OpenMetaverse.Vector3(0, 1, 0) * localcam;
-                    OpenMetaverse.Vector3    motordir  = _props.ParamsVec[VectorParams.VehicleAngularMotorDirection];
+                    LibreMetaverse.Quaternion localcam  = _camData.CameraRotation * LibreMetaverse.Quaternion.Inverse(rotation);
+                    LibreMetaverse.Vector3    localLeft = new LibreMetaverse.Vector3(1, 0, 0) * localcam;
+                    LibreMetaverse.Vector3    localUp   = new LibreMetaverse.Vector3(0, 1, 0) * localcam;
+                    LibreMetaverse.Vector3    motordir  = _props.ParamsVec[VectorParams.VehicleAngularMotorDirection];
 
                     //m_log.DebugFormat("[VehicleMouse] hrot={0} brot={1}", _camData.HeadRotation, _camData.BodyRotation);
 
@@ -846,13 +846,13 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     // Steering is proportional to the angular Y & Z motor direction.
                     if (steering && (xcam != 0 || ycam != 0))
                     {
-                        _motor.MoveAngular(new OpenMetaverse.Vector3(0, ycam * motordir.Y, xcam * motordir.Z));
+                        _motor.MoveAngular(new LibreMetaverse.Vector3(0, ycam * motordir.Y, xcam * motordir.Z));
                     }
 
                     // Banking is proportional to the angular X motor direction
                     if (banking && xcam != 0)
                     {
-                        _motor.MoveAngular(new OpenMetaverse.Vector3(-xcam * motordir.X, 0, 0));
+                        _motor.MoveAngular(new LibreMetaverse.Vector3(-xcam * motordir.X, 0, 0));
                     }
 
                     //m_log.DebugFormat("[VehicleCamData]: Cam: Rotation {0}, Position {1}", _camData.CameraRotation, _camData.CameraPosition);
@@ -920,9 +920,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
         internal void SimulateWindForces(float timeStep)
         {
-            OpenMetaverse.Vector3 windscale = _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency];
-            OpenMetaverse.Vector3 windvel   = _props.Dynamics.WindDirection * OpenMetaverse.Quaternion.Inverse(rotation);
-            OpenMetaverse.Vector3 wtensor   = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.MassSpaceInertiaTensor);
+            LibreMetaverse.Vector3 windscale = _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency];
+            LibreMetaverse.Vector3 windvel   = _props.Dynamics.WindDirection * LibreMetaverse.Quaternion.Inverse(rotation);
+            LibreMetaverse.Vector3 wtensor   = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.MassSpaceInertiaTensor);
 
             // The wind force tapers off once the vehicle achieves the current wind speed.
             if (localLinearVel.X * windvel.X >= 0)
@@ -940,7 +940,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             windvel.Z *= windscale.Z;
 
             // Linear wind induction
-            if (OpenMetaverse.Vector3.Mag(windvel) >= VehicleLimits.MinPhysicsForce)
+            if (LibreMetaverse.Vector3.Mag(windvel) >= VehicleLimits.MinPhysicsForce)
             {
                 if (VehicleLimits.DebugWind) m_log.DebugFormat("[Vehicle Wind] linear force={0} lvel={1}", windvel, localLinearVel);
 
@@ -954,7 +954,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             // Wind roll and pitch
             windscale = _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency];
-            OpenMetaverse.Vector3 windrot   = _props.Dynamics.WindDirection * OpenMetaverse.Quaternion.Inverse(rotation);
+            LibreMetaverse.Vector3 windrot   = _props.Dynamics.WindDirection * LibreMetaverse.Quaternion.Inverse(rotation);
 
             windvel.X = -windrot.Y;
             windvel.Y = windrot.X;
@@ -976,7 +976,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             windvel.Z = 0;
 
             // Wind roll induction
-            if (OpenMetaverse.Vector3.Mag(windvel) >= VehicleLimits.MinPhysicsForce)
+            if (LibreMetaverse.Vector3.Mag(windvel) >= VehicleLimits.MinPhysicsForce)
             {
                 //if (VehicleLimits.DebugWind) m_log.DebugFormat("[Vehicle Wind] angular force={0}", windforce);
 
@@ -1000,7 +1000,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // When these strong impulses are detected they will be compressed.
             // The timeStep passed to the simulate method does not always reflect actual elapsed time,
             // so a timestamp is used instead for the spike detection.
-            OpenMetaverse.Vector3 xyrot = PhysUtil.Rot2Euler(rotation);
+            LibreMetaverse.Vector3 xyrot = PhysUtil.Rot2Euler(rotation);
             xyrot.Z = 0;
             float angle = PhysUtil.Rot2Angle(Quaternion.CreateFromEulers(xyrot));
 
@@ -1011,7 +1011,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             if (Math.Abs(accel) > 100.0f)   //empirically determined magic number
             {
-                OpenMetaverse.Vector3 remvel = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.AngularVelocity) * Quaternion.Inverse(rotation);
+                LibreMetaverse.Vector3 remvel = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.AngularVelocity) * Quaternion.Inverse(rotation);
                 // Tame the X and Y rotations.
                 remvel.Z = 0;
                 remvel *= rotation;
@@ -1024,7 +1024,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             accel = (localLinearVel.Z - _props.Dynamics.LocalLinearVelocity.Z) / actualstep;
             if (accel > 50.0f) //empirically determined magic number
             {
-                OpenMetaverse.Vector3 remvel = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.LinearVelocity) * Quaternion.Inverse(rotation);
+                LibreMetaverse.Vector3 remvel = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.LinearVelocity) * Quaternion.Inverse(rotation);
                 // Tame vertical and some sideways velocity kicks.
                 remvel.X = 0;
                 remvel.Y *= 0.5f;
@@ -1042,7 +1042,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 (_props.Type == VehicleType.Boat || _props.Type == VehicleType.Sailboat) &&
                 (_props.Flags & VehicleFlags.HoverWaterOnly) != 0 &&
                 (_props.Flags & VehicleFlags.HoverTerrainOnly) == 0 &&
-                OpenMetaverse.Vector3.Mag(localLinearVel) > VehicleLimits.ThresholdLinearMotorDeltaV)
+                LibreMetaverse.Vector3.Mag(localLinearVel) > VehicleLimits.ThresholdLinearMotorDeltaV)
             {
                 float h2o       = _motor.GetWaterHeightBeneathVehicle();
                 Vector3 dfwd    = new Vector3(_actor.OBBobject.Extent.X * 0.9f,  0, -_actor.OBBobject.Extent.Z * 0.98f) * rotation;
@@ -1067,23 +1067,23 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     //m_log.DebugFormat("[Boat Drag] vel={0} extent={9} center={10} fwd={1},{2} back={3},{4} left={5},{6} right={7},{8}", localLinearVel, botfwd,gndfwd, botback,gndback, botleft,gndleft, botright,gndright, _actor.OBBobject.Extent, _actor.OBBobject.Center);
                     // Kill the linear motors.
                     _props.Dynamics.LinearDecayIndex = VehicleLimits.MaxDecayTimescale * 10.0f;
-                    _props.Dynamics.LinearTargetVelocity  = OpenMetaverse.Vector3.Zero;
+                    _props.Dynamics.LinearTargetVelocity  = LibreMetaverse.Vector3.Zero;
                 }
             }
         }
 
         internal void SimulateSledMovement(float timeStep)
         {
-            OpenMetaverse.Vector3 force = OpenMetaverse.Vector3.Zero;
+            LibreMetaverse.Vector3 force = LibreMetaverse.Vector3.Zero;
 
             // Compute the percentage of declination -1 (down) to +1 (up)
-            OpenMetaverse.Vector3 probe = new OpenMetaverse.Vector3(1f, 0f, 0f);
+            LibreMetaverse.Vector3 probe = new LibreMetaverse.Vector3(1f, 0f, 0f);
             probe *= rotation;
 
             // If the nose (z-axis) points downward, add some force along the X-axis.
             if (Math.Abs(probe.Z) > VehicleLimits.ThresholdDeflectionAngle)
             {
-                force = new OpenMetaverse.Vector3(-Settings.Instance.Gravity * 3.0f, 0f, 0f);
+                force = new LibreMetaverse.Vector3(-Settings.Instance.Gravity * 3.0f, 0f, 0f);
 
                 // The sled has a lower force assist going backwards. This helps
                 // gravity assist coasters to work with minimal or no external motors.
@@ -1125,7 +1125,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 {
                     float timepct = timeStep / timescale;
                     float efficiency = _props.ParamsFloat[FloatParams.VehicleAngularDeflectionEfficiency];
-                    float speed = Utils.Clamp(OpenMetaverse.Vector3.Mag(localLinearVel), 0, VehicleLimits.MaxLegacyLinearVelocity);
+                    float speed = Utils.Clamp(LibreMetaverse.Vector3.Mag(localLinearVel), 0, VehicleLimits.MaxLegacyLinearVelocity);
                     float speedpct = speed / VehicleLimits.MaxLegacyLinearVelocity;
 
                     // Compute the rotation between the x axis pointing vector and the linear direction.
@@ -1141,10 +1141,10 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     }
 
                     // Scale the force.
-                    vtwix = OpenMetaverse.Vector3.Normalize(vtwix) * speedpct * (float)Math.PI * timepct * efficiency * (float)Math.Log(1.0 + angle);
+                    vtwix = LibreMetaverse.Vector3.Normalize(vtwix) * speedpct * (float)Math.PI * timepct * efficiency * (float)Math.Log(1.0 + angle);
 
                     // Compute damping. Most damping occurs closest to the  target angle but releases at the sweet spot.
-                    OpenMetaverse.Vector3 remvel = OpenMetaverse.Vector3.Zero;
+                    LibreMetaverse.Vector3 remvel = LibreMetaverse.Vector3.Zero;
                     if (angle < VehicleLimits.ThresholdDeflectionAngle)
                     {
                         remvel = worldAngularVel * timepct * efficiency * (float)(Math.Log(1.0 + Math.PI - angle) / Math.Log(1.0 + Math.PI));
@@ -1175,8 +1175,8 @@ namespace InWorldz.PhysxPhysics.Vehicle
                  Math.Abs(worldLinearVel.Z) >= VehicleLimits.ThresholdLinearMotorDeltaV)
             {
                 float timescale  = Math.Max(_props.ParamsFloat[FloatParams.VehicleLinearDeflectionTimescale], timeStep);
-                OpenMetaverse.Vector3 newvel;
-                OpenMetaverse.Vector3 worldvel;
+                LibreMetaverse.Vector3 newvel;
+                LibreMetaverse.Vector3 worldvel;
 
                 if (timescale < VehicleLimits.MaxTimescale)
                 {
@@ -1186,12 +1186,12 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     float efficiency = _props.ParamsFloat[FloatParams.VehicleLinearDeflectionEfficiency];
 
                     // Determine the amount of velocity to shift
-                    OpenMetaverse.Vector3 remvel = -worldLinearVel;
-                    float speed = OpenMetaverse.Vector3.Mag(remvel);
-                    remvel = OpenMetaverse.Vector3.Normalize(remvel) * speed * timePct * efficiency;
+                    LibreMetaverse.Vector3 remvel = -worldLinearVel;
+                    float speed = LibreMetaverse.Vector3.Mag(remvel);
+                    remvel = LibreMetaverse.Vector3.Normalize(remvel) * speed * timePct * efficiency;
 
                     // add some velocity along the forward axis.
-                    newvel = new OpenMetaverse.Vector3(speed * timePct * efficiency,0,0) * rotation;
+                    newvel = new LibreMetaverse.Vector3(speed * timePct * efficiency,0,0) * rotation;
 
                     // Remove some velocity along the old axis
                     worldvel = newvel + remvel;
@@ -1215,22 +1215,22 @@ namespace InWorldz.PhysxPhysics.Vehicle
         #endregion
 
         #region Vertical Attractor & Banking
-        internal void SimulateVerticalAttractor(float timeStep, uint frameNum, out OpenMetaverse.Vector3 attractionForces, out float angle, out bool inverted)
+        internal void SimulateVerticalAttractor(float timeStep, uint frameNum, out LibreMetaverse.Vector3 attractionForces, out float angle, out bool inverted)
         {
             float timescale  = Math.Max(_props.ParamsFloat[FloatParams.VehicleVerticalAttractionTimescale], timeStep);
             float efficiency = _props.ParamsFloat[FloatParams.VehicleVerticalAttractionEfficiency];
             inverted = false;
             angle = 0.0f;
 
-            attractionForces = OpenMetaverse.Vector3.Zero;
+            attractionForces = LibreMetaverse.Vector3.Zero;
 
             if (timescale < VehicleLimits.MaxAttractTimescale)
             {
                 // Compute the X and Y axis deflection from vertical of the Z axis.
                 // The resuts are in the Z terms.
-                OpenMetaverse.Vector3 xrot = new Vector3(1, 0, 0) * rotation;
-                OpenMetaverse.Vector3 yrot = new Vector3(0, 1, 0) * rotation;
-                OpenMetaverse.Vector3 xyrot = PhysUtil.Rot2Euler(rotation);
+                LibreMetaverse.Vector3 xrot = new Vector3(1, 0, 0) * rotation;
+                LibreMetaverse.Vector3 yrot = new Vector3(0, 1, 0) * rotation;
+                LibreMetaverse.Vector3 xyrot = PhysUtil.Rot2Euler(rotation);
 
                 xyrot.Z = 0;
                 angle = Math.Abs(PhysUtil.Rot2Angle(Quaternion.CreateFromEulers(xyrot)));
@@ -1263,7 +1263,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     (frameNum - _props.Dynamics.LastVerticalFrameNumber) < (VehicleLimits.MaxAttractDormancy / timeStep))
                 {
                     // Compute restoration force in local coordinates
-                    OpenMetaverse.Vector3 vtwix = new OpenMetaverse.Vector3(-yrot.Z, xrot.Z, 0);
+                    LibreMetaverse.Vector3 vtwix = new LibreMetaverse.Vector3(-yrot.Z, xrot.Z, 0);
                     //m_log.DebugFormat("[VerticalAttractor] ang={0} lang={1} force={2} xr={3} yr={4}", angle, _props.Dynamics.LastVerticalAngle, vtwix, xrot, yrot);
 
                     // The cheat section: different vehicles have different undocumeted characerstics.
@@ -1302,8 +1302,8 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     }
 
                     // Apply efficiency which is really the damping factor.
-                    OpenMetaverse.Vector3 remvel = OpenMetaverse.Vector3.Zero;
-                    OpenMetaverse.Vector3 wtensor = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.MassSpaceInertiaTensor);
+                    LibreMetaverse.Vector3 remvel = LibreMetaverse.Vector3.Zero;
+                    LibreMetaverse.Vector3 wtensor = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.MassSpaceInertiaTensor);
                     remvel.X = localAngularVel.X * _motor.MovementExpGrowth(efficiency, 1.0f);
                     remvel.Y = localAngularVel.Y * _motor.MovementExpGrowth(efficiency, 1.0f);
 
@@ -1315,7 +1315,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     //vtwix.Z = 0;
 
 
-                    if (vtwix != OpenMetaverse.Vector3.Zero)
+                    if (vtwix != LibreMetaverse.Vector3.Zero)
                     {
                         // Apply angular velocity
                         attractionForces = vtwix * timeStep / timescale;
@@ -1353,7 +1353,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 {
                     float bankingmix = _props.ParamsFloat[FloatParams.VehicleBankingMix];
                     float xspeed = 0.0f;
-                    OpenMetaverse.Vector3 motordir = _props.ParamsVec[VectorParams.VehicleAngularMotorDirection];
+                    LibreMetaverse.Vector3 motordir = _props.ParamsVec[VectorParams.VehicleAngularMotorDirection];
 
                     // Cheat: Legacy vehicle support use velocity as an on/off switch. This support will
                     // make it proportional to the velocity and capped at the same speed as the static banking max.
@@ -1362,7 +1362,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     float xspeedpct = xspeed / VehicleLimits.MaxLegacyLinearVelocity;
 
                     // Compute the percentage of roll: -1 (down) to +1 (up)
-                    OpenMetaverse.Vector3 erot = new OpenMetaverse.Vector3(0f, 1f, 0f);
+                    LibreMetaverse.Vector3 erot = new LibreMetaverse.Vector3(0f, 1f, 0f);
                     erot *= rotation;
                     float xangle = erot.Z;
                     float attitude = (angle > Math.PI / 2.0) ? -1 : 1;
@@ -1401,9 +1401,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
         #region Angular & Linear Friction
         internal void SimulateAngularFriction(float timeStep)
         {
-            OpenMetaverse.Vector3 newvel;
-            OpenMetaverse.Vector3 worldvel;
-            OpenMetaverse.Vector3 frictionTS = _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale];
+            LibreMetaverse.Vector3 newvel;
+            LibreMetaverse.Vector3 worldvel;
+            LibreMetaverse.Vector3 frictionTS = _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale];
 
             if (frictionTS.X < VehicleLimits.MaxTimescale ||
                 frictionTS.Y < VehicleLimits.MaxTimescale ||
@@ -1442,13 +1442,13 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     Math.Abs(localAngularVel.Y) >= VehicleLimits.MinPhysicsForce*2 ||
                     Math.Abs(localAngularVel.Z) >= VehicleLimits.MinPhysicsForce*2)
                 {
-                    if (OpenMetaverse.Vector3.Mag(worldAngularVel) < VehicleLimits.ThresholdAngularFrictionDeltaV)
+                    if (LibreMetaverse.Vector3.Mag(worldAngularVel) < VehicleLimits.ThresholdAngularFrictionDeltaV)
                     {
                         worldvel = -worldAngularVel;
                         if (VehicleLimits.DebugAngularFriction) m_log.DebugFormat("[Vehicle friction] Angular all stop vel={0}", worldvel);
                     }
                     
-                    if (OpenMetaverse.Vector3.Mag(worldvel) > 0)
+                    if (LibreMetaverse.Vector3.Mag(worldvel) > 0)
                     {
                         _motor.AddTorque(worldvel, PhysX.ForceMode.VelocityChange, "friction");
                         if (VehicleLimits.DebugAngularFriction) m_log.DebugFormat("[Vehicle friction] Angular {0} local={1} avel={2}", worldvel, localAngularVel, worldAngularVel);
@@ -1459,9 +1459,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
         internal void SimulateLinearFriction(float timeStep)
         {
-            OpenMetaverse.Vector3 newvel;
-            OpenMetaverse.Vector3 worldvel;
-            OpenMetaverse.Vector3 frictionTS = _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale];
+            LibreMetaverse.Vector3 newvel;
+            LibreMetaverse.Vector3 worldvel;
+            LibreMetaverse.Vector3 frictionTS = _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale];
 
             if (frictionTS.X < VehicleLimits.MaxTimescale ||
                 frictionTS.Y < VehicleLimits.MaxTimescale ||
@@ -1501,13 +1501,13 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     Math.Abs(localLinearVel.Y) >= VehicleLimits.MinPhysicsForce*2 ||
                     Math.Abs(localLinearVel.Z) >= VehicleLimits.MinPhysicsForce*2)
                 {
-                    if (OpenMetaverse.Vector3.Mag(worldLinearVel) < VehicleLimits.ThresholdLinearFrictionDeltaV)
+                    if (LibreMetaverse.Vector3.Mag(worldLinearVel) < VehicleLimits.ThresholdLinearFrictionDeltaV)
                     {
                         worldvel = -worldLinearVel;
                         if (VehicleLimits.DebugLinearFriction) m_log.DebugFormat("[Vehicle friction] Linear all stop vel={0}", worldvel);
                     }
 
-                    if (OpenMetaverse.Vector3.Mag(worldvel) > 0)
+                    if (LibreMetaverse.Vector3.Mag(worldvel) > 0)
                     {
                         _motor.AddForce(worldvel, PhysX.ForceMode.VelocityChange, true);
                         if (VehicleLimits.DebugLinearFriction) m_log.DebugFormat("[Vehicle friction] Linear {0}", worldvel);
@@ -1686,17 +1686,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 // The parameters are also cleared to remove any previous keys that have been removed or renamed.
                 case VehicleType.None:
                     _props.ParamsVec.Clear();
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = OpenMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = LibreMetaverse.Vector3.Zero;
 
                     _props.ParamsFloat.Clear();
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.0f;
@@ -1720,23 +1720,23 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 0.0f;
 
                     _props.ParamsRot.Clear();
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags = 0;
                     break;
 
                 case VehicleType.Sled:
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(1000.0f, 1.0f, 1000.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = new OpenMetaverse.Vector3(0.0f, 0.0f, -0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(120.0f, 120.0f, 120.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(120.0f, 120.0f, 120.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = OpenMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(1000.0f, 1.0f, 1000.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = new LibreMetaverse.Vector3(0.0f, 0.0f, -0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(1000.0f, 1000.0f, 1000.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(120.0f, 120.0f, 120.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(120.0f, 120.0f, 120.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = LibreMetaverse.Vector3.Zero;
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.0f;
@@ -1758,24 +1758,24 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 0.0f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags = (VehicleFlags.NoDeflectionUp | VehicleFlags.LimitRollOnly | VehicleFlags.LimitMotorUp);
                     // ~(VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly | VehicleFlags.HoverGlobalHeight | VehicleFlags.HoverUpOnly);
                     break;
 
                 case VehicleType.Car:
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(100.0f, 0.1f, 10.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(100.0f, 100.0f, 0.3f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(0.5f, 1.0f, 1.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(0.2f, 0.2f, 0.05f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(10.0f, 2.0f, 2.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(0.3f, 0.3f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = OpenMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(100.0f, 0.1f, 10.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(100.0f, 100.0f, 0.3f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(0.5f, 1.0f, 1.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(0.2f, 0.2f, 0.05f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(10.0f, 2.0f, 2.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(0.3f, 0.3f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = LibreMetaverse.Vector3.Zero;
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.0f;
@@ -1797,24 +1797,24 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 0.75f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 2.5f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags = (VehicleFlags.NoDeflectionUp | VehicleFlags.LimitRollOnly | VehicleFlags.HoverUpOnly | VehicleFlags.LimitMotorUp);
                     // ~(VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly | VehicleFlags.HoverGlobalHeight);
                     break;
 
                 case VehicleType.Motorcycle:    // An InWorldz vehicle type
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(100.0f, 0.1f, 10.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(3.0f, 0.2f, 10.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = new OpenMetaverse.Vector3(0.0f, 0.0f, -0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(0.5f, 1.0f, 1.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(0.1f, 0.1f, 0.05f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(10.0f, 1.0f, 1.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(0.2f, 0.8f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = OpenMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(100.0f, 0.1f, 10.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(3.0f, 0.2f, 10.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = new LibreMetaverse.Vector3(0.0f, 0.0f, -0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(0.5f, 1.0f, 1.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(0.1f, 0.1f, 0.05f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(10.0f, 1.0f, 1.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(0.2f, 0.8f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = LibreMetaverse.Vector3.Zero;
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.0f;
@@ -1836,7 +1836,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 1.5f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 2.5f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags = (VehicleFlags.NoDeflectionUp | VehicleFlags.HoverUpOnly | VehicleFlags.LimitMotorUp | VehicleFlags.LimitMotorDown |
                                     VehicleFlags.LimitRollOnly | VehicleFlags.TorqueWorldZ);
@@ -1844,17 +1844,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     break;
 
                 case VehicleType.Boat:
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(200.0f, 0.5f, 3.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(10.0f, 1.0f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(1.0f, 5.0f, 5.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(0.2f, 2.0f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(1.0f, 10.0f, 10.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(0.3f, 0.3f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = OpenMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(200.0f, 0.5f, 3.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(10.0f, 1.0f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(1.0f, 5.0f, 5.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(0.2f, 2.0f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(1.0f, 10.0f, 10.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(0.3f, 0.3f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = LibreMetaverse.Vector3.Zero;
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.5f; // 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.8f;
@@ -1876,7 +1876,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 0.0f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags =  (VehicleFlags.NoDeflectionUp | VehicleFlags.HoverWaterOnly | VehicleFlags.LimitMotorUp | VehicleFlags.LimitMotorDown |
                                      VehicleFlags.TorqueWorldZ);
@@ -1884,17 +1884,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     break;
 
                 case VehicleType.Sailboat:  // An InWorldz vehicle type
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(200.0f, 0.5f, 3.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(10.0f, 1.0f, 0.2f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(1.0f, 5.0f, 5.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(2.0f, 2.0f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(1.0f, 10.0f, 10.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(0.3f, 0.3f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = new OpenMetaverse.Vector3(0.02f, 0.001f, 0.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = new OpenMetaverse.Vector3(0.1f, 0.01f, 0.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(200.0f, 0.5f, 3.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(10.0f, 1.0f, 0.2f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(1.0f, 5.0f, 5.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(2.0f, 2.0f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(1.0f, 10.0f, 10.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(0.3f, 0.3f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = new LibreMetaverse.Vector3(0.02f, 0.001f, 0.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = new LibreMetaverse.Vector3(0.1f, 0.01f, 0.0f);
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.0001f; // 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.8f;
@@ -1916,7 +1916,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 0.0f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags =  (VehicleFlags.NoDeflectionUp | VehicleFlags.HoverWaterOnly | VehicleFlags.LimitMotorUp | VehicleFlags.LimitMotorDown | 
                                      VehicleFlags.ReactToWind | VehicleFlags.ReactToCurrents | VehicleFlags.TorqueWorldZ);
@@ -1924,17 +1924,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     break;
 
                 case VehicleType.Airplane:
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(200.0f, 10.0f, 5.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(1.0f, 0.1f, 0.5f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(2.0f, 2.0f, 2.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(1.0f, 2.0f, 1.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(60.0f, 60.0f, 60.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(8.0f, 8.0f, 8.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = new OpenMetaverse.Vector3(0.1f, 0.0f, 0.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = new OpenMetaverse.Vector3(0.05f, 0.0f, 0.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(200.0f, 10.0f, 5.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(1.0f, 0.1f, 0.5f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(2.0f, 2.0f, 2.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(1.0f, 2.0f, 1.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(60.0f, 60.0f, 60.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(8.0f, 8.0f, 8.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = new LibreMetaverse.Vector3(0.1f, 0.0f, 0.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = new LibreMetaverse.Vector3(0.05f, 0.0f, 0.0f);
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.5f;
@@ -1956,7 +1956,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 0.0f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags =  (VehicleFlags.TorqueWorldZ | VehicleFlags.LimitRollOnly);
                     // ~(VehicleFlags.NoDeflectionUp | VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly | 
@@ -1964,17 +1964,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     break;
 
                 case VehicleType.Balloon:
-                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new OpenMetaverse.Vector3(1.0f, 1.0f, 5.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new OpenMetaverse.Vector3(2.0f, 0.5f, 1.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = OpenMetaverse.Vector3.Zero;
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new OpenMetaverse.Vector3(1.0f, 5.0f, 5.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new OpenMetaverse.Vector3(2.0f, 2.0f, 0.3f);
-                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new OpenMetaverse.Vector3(60.0f, 60.0f, 60.0f);
-                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new OpenMetaverse.Vector3(0.3f, 0.3f, 1.0f);
-                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = new OpenMetaverse.Vector3(0.1f, 0.1f, 0.1f);
-                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = new OpenMetaverse.Vector3(0.01f, 0.01f, 0.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(1.0f, 1.0f, 5.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(2.0f, 0.5f, 1.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDirection]         = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorOffset]             = LibreMetaverse.Vector3.Zero;
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale]          = new LibreMetaverse.Vector3(1.0f, 5.0f, 5.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale]         = new LibreMetaverse.Vector3(2.0f, 2.0f, 0.3f);
+                    _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale]     = new LibreMetaverse.Vector3(60.0f, 60.0f, 60.0f);
+                    _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale]    = new LibreMetaverse.Vector3(0.3f, 0.3f, 1.0f);
+                    _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency]          = new LibreMetaverse.Vector3(0.1f, 0.1f, 0.1f);
+                    _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency]         = new LibreMetaverse.Vector3(0.01f, 0.01f, 0.0f);
 
                     _props.ParamsFloat[FloatParams.VehicleHoverHeight]                  = 5.0f;
                     _props.ParamsFloat[FloatParams.VehicleHoverEfficiency]              = 0.8f;
@@ -1996,7 +1996,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAbove]           = 0.0f;
                     _props.ParamsFloat[FloatParams.VehicleDisableMotorsAfter]           = 0.0f;
 
-                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new OpenMetaverse.Quaternion(0f, 0f, 0f, 1f);
+                    _props.ParamsRot[RotationParams.VehicleReferenceFrame] = new LibreMetaverse.Quaternion(0f, 0f, 0f, 1f);
 
                     _props.Flags =  (VehicleFlags.ReactToWind);
                     // ~(VehicleFlags.NoDeflectionUp | VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly | 
@@ -2026,12 +2026,12 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// They are ephemeral and need not be stored in the persistent vehicle properties.
         /// </summary>
         private float timeStep;
-        private OpenMetaverse.Quaternion vframe;
-        private OpenMetaverse.Quaternion rotation;
-        private OpenMetaverse.Vector3 worldAngularVel;
-        private OpenMetaverse.Vector3 worldLinearVel;
-        private OpenMetaverse.Vector3 localAngularVel;
-        private OpenMetaverse.Vector3 localLinearVel;
+        private LibreMetaverse.Quaternion vframe;
+        private LibreMetaverse.Quaternion rotation;
+        private LibreMetaverse.Vector3 worldAngularVel;
+        private LibreMetaverse.Vector3 worldLinearVel;
+        private LibreMetaverse.Vector3 localAngularVel;
+        private LibreMetaverse.Vector3 localLinearVel;
 
         public VehicleMotor(ref PhysxPrim _actor, ref VehicleProperties _props, ref PhysX.Physics _physics, ref PhysxScene _scene)
         {
@@ -2042,9 +2042,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
         }
 
         internal void MetricsInit(float timeStep, 
-                           OpenMetaverse.Quaternion vframe,       OpenMetaverse.Quaternion rotation, 
-                           OpenMetaverse.Vector3 worldAngularVel, OpenMetaverse.Vector3 worldLinearVel,
-                           OpenMetaverse.Vector3 localAngularVel, OpenMetaverse.Vector3 localLinearVel)
+                           LibreMetaverse.Quaternion vframe,       LibreMetaverse.Quaternion rotation, 
+                           LibreMetaverse.Vector3 worldAngularVel, LibreMetaverse.Vector3 worldLinearVel,
+                           LibreMetaverse.Vector3 localAngularVel, LibreMetaverse.Vector3 localLinearVel)
         {
             this.timeStep = timeStep;
             this.vframe = vframe;
@@ -2105,10 +2105,10 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
         internal Boolean IsLinearMotorStalled()
         {
-            OpenMetaverse.Vector3 currpos   = _actor.Position;
-            OpenMetaverse.Vector3 lastpos   = _props.Dynamics.LastPosition;
-            OpenMetaverse.Vector3 posdelta  = currpos - lastpos;
-            float currspeed  = OpenMetaverse.Vector3.Mag(worldLinearVel);
+            LibreMetaverse.Vector3 currpos   = _actor.Position;
+            LibreMetaverse.Vector3 lastpos   = _props.Dynamics.LastPosition;
+            LibreMetaverse.Vector3 posdelta  = currpos - lastpos;
+            float currspeed  = LibreMetaverse.Vector3.Mag(worldLinearVel);
             float stposdelta = Vector3.Mag(_props.Dynamics.ShortTermPositionDelta);
             float stspeed    = stposdelta / timeStep;
 
@@ -2158,11 +2158,11 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Can be called outside of the simulation loop.
             if (_actor.DynActorImpl != null)
             {
-                OpenMetaverse.Quaternion vframe     = _props.ParamsRot[RotationParams.VehicleReferenceFrame];
-                OpenMetaverse.Quaternion rotation   = _actor.Rotation * vframe;
+                LibreMetaverse.Quaternion vframe     = _props.ParamsRot[RotationParams.VehicleReferenceFrame];
+                LibreMetaverse.Quaternion rotation   = _actor.Rotation * vframe;
 
-                _props.Dynamics.LocalLinearVelocity = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.LinearVelocity) * OpenMetaverse.Quaternion.Inverse(rotation);
-                _props.Dynamics.LocalAngularVelocity = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.AngularVelocity) * OpenMetaverse.Quaternion.Inverse(rotation);
+                _props.Dynamics.LocalLinearVelocity = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.LinearVelocity) * LibreMetaverse.Quaternion.Inverse(rotation);
+                _props.Dynamics.LocalAngularVelocity = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.AngularVelocity) * LibreMetaverse.Quaternion.Inverse(rotation);
             }
             _props.Dynamics.LastVerticalAngle   = 0.0f;
             _props.Dynamics.VerticalForceAdjust = 1.0f;
@@ -2170,16 +2170,16 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Motors off initially
             _props.Dynamics.LinearDecayIndex      = VehicleLimits.MaxDecayTimescale * 10.0f;
             _props.Dynamics.AngularDecayIndex     = VehicleLimits.MaxDecayTimescale * 10.0f;
-            _props.Dynamics.LinearTargetVelocity  = OpenMetaverse.Vector3.Zero;
-            _props.Dynamics.AngularTargetVelocity = OpenMetaverse.Vector3.Zero;
+            _props.Dynamics.LinearTargetVelocity  = LibreMetaverse.Vector3.Zero;
+            _props.Dynamics.AngularTargetVelocity = LibreMetaverse.Vector3.Zero;
 
             // Bank/turn motor off
             _props.Dynamics.BankingDirection      = 0;
             _props.Dynamics.BankingTargetVelocity = 0;
 
             // Delta is zero
-            _props.Dynamics.TargetLinearDelta   = OpenMetaverse.Vector3.Zero;
-            _props.Dynamics.TargetAngularDelta  = OpenMetaverse.Vector3.Zero;
+            _props.Dynamics.TargetLinearDelta   = LibreMetaverse.Vector3.Zero;
+            _props.Dynamics.TargetAngularDelta  = LibreMetaverse.Vector3.Zero;
         }
         
         // Get the ground height beneath the vehicle.
@@ -2289,7 +2289,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         // Raycastng in physx 3.2.x has bugs. Raycast single is broken, Raycast multiple returns an unordered list, determining the
         // hit array size has to be iterative. If a shape lies within another shape, that shape will be hit twice.
         //
-        internal PhysX.RaycastHit RaycastNearest(OpenMetaverse.Vector3  position, OpenMetaverse.Vector3 raydirection, float searchdist)
+        internal PhysX.RaycastHit RaycastNearest(LibreMetaverse.Vector3  position, LibreMetaverse.Vector3 raydirection, float searchdist)
         {
             int   buffercount = 16;
             int   maxbuffercount = 256;
@@ -2373,15 +2373,15 @@ namespace InWorldz.PhysxPhysics.Vehicle
         //
         // Motor add force that applies the vehicle linear offset.
         //
-        internal void AddForce(OpenMetaverse.Vector3 force, PhysX.ForceMode mode, bool wakeup)
+        internal void AddForce(LibreMetaverse.Vector3 force, PhysX.ForceMode mode, bool wakeup)
         {
-            OpenMetaverse.Vector3 loffset = _props.ParamsVec[VectorParams.VehicleLinearMotorOffset];
+            LibreMetaverse.Vector3 loffset = _props.ParamsVec[VectorParams.VehicleLinearMotorOffset];
 
             // Only wake up the object if the forces are above the threshold. Smaller forces, though
             // affecting the object sould permit it to sleep. This stops perpetual drifting issues.
             wakeup = (Vector3.Mag(force) > VehicleLimits.ThresholdLinearMotorDeltaV) ? true : false;
 
-            if (loffset == OpenMetaverse.Vector3.Zero)
+            if (loffset == LibreMetaverse.Vector3.Zero)
                 _actor.DynActorImpl.AddForce(PhysUtil.OmvVectorToPhysx(force), mode, wakeup);
             else
             {
@@ -2399,14 +2399,14 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
         #region Angular Motor Force Accumulators
         private bool AccumTorqueFirst;
-        private OpenMetaverse.Vector3 AccumTorqueVel;
-        private OpenMetaverse.Vector3 AccumTorqueImpulse;
+        private LibreMetaverse.Vector3 AccumTorqueVel;
+        private LibreMetaverse.Vector3 AccumTorqueImpulse;
 
         internal void TorqueInit()
         {
             AccumTorqueFirst   = true;
-            AccumTorqueVel     = OpenMetaverse.Vector3.Zero;
-            AccumTorqueImpulse = OpenMetaverse.Vector3.Zero;
+            AccumTorqueVel     = LibreMetaverse.Vector3.Zero;
+            AccumTorqueImpulse = LibreMetaverse.Vector3.Zero;
         }
 
         internal Vector3 GetTorque()
@@ -2418,9 +2418,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
         // Motor add torque. It acumulates velocity and impulse
         // torques separately so that they can be applied finally at the end of the physics frame.
         //
-        internal void AddTorque(OpenMetaverse.Vector3 force, PhysX.ForceMode mode, string code)
+        internal void AddTorque(LibreMetaverse.Vector3 force, PhysX.ForceMode mode, string code)
         {
-            OpenMetaverse.Vector3 torque = force;
+            LibreMetaverse.Vector3 torque = force;
             if (mode == PhysX.ForceMode.VelocityChange)
                 AccumTorqueVel += torque;
             if (mode == PhysX.ForceMode.Impulse)
@@ -2453,18 +2453,18 @@ namespace InWorldz.PhysxPhysics.Vehicle
             if (Math.Abs(AccumTorqueImpulse.Z) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse.Z = 0.0f;
             
             Boolean vwake = (Vector3.Mag(AccumTorqueVel) > VehicleLimits.ThresholdAngularMotorDeltaV) ? true : false;
-            if (AccumTorqueVel != OpenMetaverse.Vector3.Zero)
+            if (AccumTorqueVel != LibreMetaverse.Vector3.Zero)
                 _actor.DynActorImpl.AddTorque(PhysUtil.OmvVectorToPhysx(AccumTorqueVel), PhysX.ForceMode.VelocityChange, vwake);
             
             Boolean iwake = (Vector3.Mag(AccumTorqueImpulse) > VehicleLimits.ThresholdAngularMotorDeltaV) ? true : false;
-            if (AccumTorqueImpulse != OpenMetaverse.Vector3.Zero)
+            if (AccumTorqueImpulse != LibreMetaverse.Vector3.Zero)
                 _actor.DynActorImpl.AddTorque(PhysUtil.OmvVectorToPhysx(AccumTorqueImpulse), PhysX.ForceMode.Impulse, iwake);
 
-            if (VehicleLimits.DebugAngular && ((AccumTorqueImpulse != OpenMetaverse.Vector3.Zero) || (AccumTorqueVel != OpenMetaverse.Vector3.Zero)))
+            if (VehicleLimits.DebugAngular && ((AccumTorqueImpulse != LibreMetaverse.Vector3.Zero) || (AccumTorqueVel != LibreMetaverse.Vector3.Zero)))
                 m_log.DebugFormat("[VehicleMotor FinTorque] vel={0} impulse={1}", AccumTorqueVel * Quaternion.Inverse(rotation), AccumTorqueImpulse * Quaternion.Inverse(rotation));
             
-            AccumTorqueVel     = OpenMetaverse.Vector3.Zero;
-            AccumTorqueImpulse = OpenMetaverse.Vector3.Zero;
+            AccumTorqueVel     = LibreMetaverse.Vector3.Zero;
+            AccumTorqueImpulse = LibreMetaverse.Vector3.Zero;
             AccumTorqueFirst   = true;
         }
         #endregion
@@ -2472,7 +2472,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         //
         // Motor simulation entry point.
         //
-        internal void Simulate(float timeStep, uint frameNum, OpenMetaverse.Vector3 aforces)
+        internal void Simulate(float timeStep, uint frameNum, LibreMetaverse.Vector3 aforces)
         {
             // Called every physics frame while the object is awake to apply linear and angular motor forces.
             // The two motors have two exponential shifts that occur in parallel. Once is the ramping
@@ -2481,14 +2481,14 @@ namespace InWorldz.PhysxPhysics.Vehicle
             //
             // The ramping ranges from the current velocity to the goal velocity.
             // The decay ranges from the goal velocity to zero.
-            OpenMetaverse.Vector3 rfactor;
-            OpenMetaverse.Vector3 dfactor;
-            OpenMetaverse.Vector3 lastvel;
-            OpenMetaverse.Vector3 adjvel;
-            OpenMetaverse.Vector3 newvel;
-            OpenMetaverse.Vector3 worldvel;
-            OpenMetaverse.Vector3 timescale;
-            OpenMetaverse.Vector3 dirsign;
+            LibreMetaverse.Vector3 rfactor;
+            LibreMetaverse.Vector3 dfactor;
+            LibreMetaverse.Vector3 lastvel;
+            LibreMetaverse.Vector3 adjvel;
+            LibreMetaverse.Vector3 newvel;
+            LibreMetaverse.Vector3 worldvel;
+            LibreMetaverse.Vector3 timescale;
+            LibreMetaverse.Vector3 dirsign;
 
             this.timeStep = timeStep;
             float buoy = _props.ParamsFloat[FloatParams.VehicleBuoyancy];
@@ -2603,7 +2603,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             _props.Dynamics.LinearDecayIndex += timeStep;
 
             // If the decay hits maximum entropy no futher computations are required.
-            if (OpenMetaverse.Vector3.Mag(dfactor) == 0)
+            if (LibreMetaverse.Vector3.Mag(dfactor) == 0)
             {
                 // Reset the target velocities.
                 _props.Dynamics.LinearTargetVelocity = localLinearVel;
@@ -2666,11 +2666,11 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 if (rfactor.Z >= 0 && (dirsign.Z * (lastvel.Z - newvel.Z) > 0)) dfactor.Z = 0;
 
                 // Accelerate the decay when stalled.
-                if (OpenMetaverse.Vector3.Mag(dfactor) != 0 && IsLinearMotorStalled())
+                if (LibreMetaverse.Vector3.Mag(dfactor) != 0 && IsLinearMotorStalled())
                 {
-                    dfactor = OpenMetaverse.Vector3.Zero;
+                    dfactor = LibreMetaverse.Vector3.Zero;
                     _props.Dynamics.LinearDecayIndex = VehicleLimits.MaxDecayTimescale * 100.0f;
-                    _props.Dynamics.LinearTargetVelocity = OpenMetaverse.Vector3.Zero;
+                    _props.Dynamics.LinearTargetVelocity = LibreMetaverse.Vector3.Zero;
                     //m_log.DebugFormat("[VehicleMotor] LinearMotorSimulate: stalled");
                 }
 
@@ -2732,7 +2732,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             //--------------------------------------------------------------------------------------------------
             // Angular Motor Simulation
             //
-            worldvel = OpenMetaverse.Vector3.Zero;
+            worldvel = LibreMetaverse.Vector3.Zero;
             float angularz = 0;
 
             // Compute the decay factor then step to the next index.
@@ -2743,14 +2743,14 @@ namespace InWorldz.PhysxPhysics.Vehicle
             _props.Dynamics.AngularDecayIndex += timeStep;
 
             // If the decay hits maximum entropy no futher computations are required.
-            if (OpenMetaverse.Vector3.Mag(dfactor) == 0 || DisableMotors)
+            if (LibreMetaverse.Vector3.Mag(dfactor) == 0 || DisableMotors)
             {
-                _props.Dynamics.AngularTargetVelocity = OpenMetaverse.Vector3.Zero;
+                _props.Dynamics.AngularTargetVelocity = LibreMetaverse.Vector3.Zero;
             }
             else
             {
                 lastvel   = localAngularVel;
-                OpenMetaverse.Vector3 ztorque = OpenMetaverse.Vector3.Zero;
+                LibreMetaverse.Vector3 ztorque = LibreMetaverse.Vector3.Zero;
 
                 // Preflight world z-rotation mode.
                 if ((_props.Flags & VehicleFlags.TorqueWorldZ) != 0)
@@ -2759,7 +2759,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     lastvel   = worldAngularVel;
                     ztorque.Z = lastvel.Z;
                     lastvel.Z = 0;
-                    lastvel = lastvel * OpenMetaverse.Quaternion.Inverse(rotation);
+                    lastvel = lastvel * LibreMetaverse.Quaternion.Inverse(rotation);
 
                     // Save any velocity rotated into the local Z-axis.
                     // Replace the Z rotation with the world one for the rest of the calcs.
@@ -2892,12 +2892,12 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 if ((aforces.Z != 0 && _props.Dynamics.AngularDirection.Z == 0) || (rfactor.Z >= 0 && (dirsign.Z * (lastvel.Z - newvel.Z) > 0))) dfactor.Z = 0;
 
                 // Accelerate the angular decay when the linear motor stalled.
-                if (OpenMetaverse.Vector3.Mag(dfactor) != 0 && IsLinearMotorStalled())
+                if (LibreMetaverse.Vector3.Mag(dfactor) != 0 && IsLinearMotorStalled())
                 {
                
-                    dfactor = OpenMetaverse.Vector3.Zero;
+                    dfactor = LibreMetaverse.Vector3.Zero;
                     _props.Dynamics.AngularDecayIndex = VehicleLimits.MaxDecayTimescale * 100.0f;
-                    _props.Dynamics.AngularTargetVelocity = OpenMetaverse.Vector3.Zero;
+                    _props.Dynamics.AngularTargetVelocity = LibreMetaverse.Vector3.Zero;
                 }
 
                 // Apply decays to each axis.
@@ -3023,7 +3023,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
 
             // Blend angular Z and banking forces.
-            worldvel = OpenMetaverse.Vector3.Zero;
+            worldvel = LibreMetaverse.Vector3.Zero;
             worldvel.Z = bnewvel + angularz;
 
             // If the force drops below the threshold, do nothing to let the vehicle eventually sleep.
@@ -3038,13 +3038,13 @@ namespace InWorldz.PhysxPhysics.Vehicle
             }
         }
 
-        internal void SetLinearOffset(OpenMetaverse.Vector3 direction)
+        internal void SetLinearOffset(LibreMetaverse.Vector3 direction)
         {
             // Change center of linear force.
             // The offset is implemented in the motors.
         }
 
-        internal void MoveLinear(OpenMetaverse.Vector3 direction)
+        internal void MoveLinear(LibreMetaverse.Vector3 direction)
         {
             if (_props.Type == VehicleType.None) return;
             if (_actor.DynActorImpl == null) return;
@@ -3054,7 +3054,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Scale the target if the motor has been decaying.
             if (_props.Dynamics.LinearDecayIndex > VehicleLimits.ThresholdLinearMotorEngaged)
             {
-                OpenMetaverse.Vector3 timescale = _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale];
+                LibreMetaverse.Vector3 timescale = _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale];
                 _props.Dynamics.LinearTargetVelocity.X *= MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.X);
                 _props.Dynamics.LinearTargetVelocity.Y *= MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Y);
                 _props.Dynamics.LinearTargetVelocity.Z *= MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Z);
@@ -3077,7 +3077,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             if (VehicleLimits.DebugLinearMotor) m_log.DebugFormat("[MoveLinear] {0} mf={1} tvel={2} name={3}", direction, moahfubar, _props.Dynamics.LinearTargetVelocity, _actor.SOPName);
         }
 
-        internal void MoveAngular(OpenMetaverse.Vector3 direction)
+        internal void MoveAngular(LibreMetaverse.Vector3 direction)
         {
             if (_props.Type == VehicleType.None) return;
             if (_actor.DynActorImpl == null) return;
@@ -3087,7 +3087,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Scale the target if the motor has been decaying.
             if (_props.Dynamics.AngularDecayIndex > VehicleLimits.ThresholdAngularMotorEngaged)
             {
-                OpenMetaverse.Vector3 timescale = _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale];
+                LibreMetaverse.Vector3 timescale = _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale];
                 _props.Dynamics.AngularTargetVelocity.X *= MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.X);
                 _props.Dynamics.AngularTargetVelocity.Y *= MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Y);
                 _props.Dynamics.AngularTargetVelocity.Z *= MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Z);

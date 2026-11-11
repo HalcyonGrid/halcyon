@@ -31,15 +31,15 @@ using System.Reflection;
 using log4net;
 using Nini.Config;
 using Mono.Addins;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Services.Interfaces;
 
-using OSD = OpenMetaverse.StructuredData.OSD;
+using OSD = LibreMetaverse.StructuredData.OSD;
 using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
 
 namespace OpenSim.Region.CoreModules.Capabilities

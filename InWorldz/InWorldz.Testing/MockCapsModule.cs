@@ -39,16 +39,16 @@ namespace InWorldz.Testing
 {
     public class MockCapsModule : ICapabilitiesModule
     {
-        public ICapsControl CreateCaps(OpenMetaverse.UUID agentId, string path)
+        public ICapsControl CreateCaps(LibreMetaverse.UUID agentId, string path)
         {
             return new MockCapsControl();
         }
 
-        public void RemoveCaps(OpenMetaverse.UUID agentId)
+        public void RemoveCaps(LibreMetaverse.UUID agentId)
         {
         }
 
-        public OpenSim.Framework.Communications.Capabilities.Caps GetCapsForUser(OpenMetaverse.UUID agentId)
+        public OpenSim.Framework.Communications.Capabilities.Caps GetCapsForUser(LibreMetaverse.UUID agentId)
         {
             return null;
         }
@@ -57,25 +57,25 @@ namespace InWorldz.Testing
         {
         }
 
-        public Dictionary<ulong, string> GetChildrenSeeds(OpenMetaverse.UUID agentID)
+        public Dictionary<ulong, string> GetChildrenSeeds(LibreMetaverse.UUID agentID)
         {
             return null;
         }
 
-        public string GetChildSeed(OpenMetaverse.UUID agentID, ulong handle)
+        public string GetChildSeed(LibreMetaverse.UUID agentID, ulong handle)
         {
             return null;
         }
 
-        public void SetChildrenSeed(OpenMetaverse.UUID agentID, Dictionary<ulong, string> seeds)
+        public void SetChildrenSeed(LibreMetaverse.UUID agentID, Dictionary<ulong, string> seeds)
         {
         }
 
-        public void DropChildSeed(OpenMetaverse.UUID agentID, ulong handle)
+        public void DropChildSeed(LibreMetaverse.UUID agentID, ulong handle)
         {
         }
 
-        public string GetCapsPath(OpenMetaverse.UUID agentId)
+        public string GetCapsPath(LibreMetaverse.UUID agentId)
         {
             return agentId.ToString();
         }

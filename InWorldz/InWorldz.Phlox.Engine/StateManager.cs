@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using OpenMetaverse;
+using LibreMetaverse;
 using System.Threading;
 using InWorldz.Phlox.Serialization;
 using System.IO;

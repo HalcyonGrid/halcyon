@@ -28,8 +28,8 @@
 using System;
 using System.Text;
 
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 
 
 namespace OpenSim.Framework.Statistics

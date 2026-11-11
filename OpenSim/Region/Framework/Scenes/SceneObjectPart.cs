@@ -65,8 +65,8 @@ using System.Security.Permissions;
 using System.Xml;
 using System.Xml.Serialization;
 using log4net;
-using OpenMetaverse;
-using OpenMetaverse.Packets;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes.Scripting;
@@ -209,7 +209,7 @@ namespace OpenSim.Region.Framework.Scenes
         //        Not a big problem as long as the script that sets it remains in the prim on startup.
         //        for SL compatibility it should be persisted though (set sound / displaytext / particlesystem, kill script)
         public UUID Sound;
-        public byte SoundOptions;   // See OpenMetaverse.SoundFlags
+        public byte SoundOptions;   // See LibreMetaverse.SoundFlags
         public float SoundGain;
         public float SoundRadius = 20.0f;  // default sound radius from LSLSystemAPI.cs (moved here).
 
@@ -292,10 +292,10 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public const byte MIN_ATTACHMENT = (byte)OpenMetaverse.AttachmentPoint.Chest;           // 1
-        public const byte MIN_HUD        = (byte)OpenMetaverse.AttachmentPoint.HUDCenter2;      // 31
-        public const byte MAX_HUD        = (byte)OpenMetaverse.AttachmentPoint.HUDBottomRight;  // 38
-        public const byte MAX_ATTACHMENT = (byte)OpenMetaverse.AttachmentPoint.RightHindFoot;   // 55
+        public const byte MIN_ATTACHMENT = (byte)LibreMetaverse.AttachmentPoint.Chest;           // 1
+        public const byte MIN_HUD        = (byte)LibreMetaverse.AttachmentPoint.HUDCenter2;      // 31
+        public const byte MAX_HUD        = (byte)LibreMetaverse.AttachmentPoint.HUDBottomRight;  // 38
+        public const byte MAX_ATTACHMENT = (byte)LibreMetaverse.AttachmentPoint.RightHindFoot;   // 55
 
         // Attachment points with the high bit set must be converted to 7-bit before these calls.
         public static bool IsAttachmentPointOnHUD(uint attachPoint)
@@ -353,7 +353,7 @@ namespace OpenSim.Region.Framework.Scenes
         public Vector3 AttachedPos = Vector3.Zero;
 
         [XmlIgnore]
-        public OpenMetaverse.Vector3 RotationAxis_deprecated;  // Deprecated, not used.
+        public LibreMetaverse.Vector3 RotationAxis_deprecated;  // Deprecated, not used.
 
         [XmlIgnore]
         public bool VolumeDetectActive = false; // XmlIgnore set to avoid problems with persistance until I come to care for this
@@ -386,7 +386,7 @@ namespace OpenSim.Region.Framework.Scenes
         private byte m_clickAction = 0;
         private Color m_textColor = Color.Black;
         private string m_description = String.Empty;
-        // private OpenMetaverse.Vector3 m_lastRotationalVelocity = OpenMetaverse.Vector3.Zero;
+        // private LibreMetaverse.Vector3 m_lastRotationalVelocity = LibreMetaverse.Vector3.Zero;
         private int m_linkNum = 0;
         [XmlIgnore]
         private int m_scriptAccessPin = 0;
@@ -418,7 +418,7 @@ namespace OpenSim.Region.Framework.Scenes
         //unkown if this will be kept, added as a way of removing the group position from the group class
         protected Vector3 m_groupPosition;
         protected uint m_localId;
-        protected Material m_material = OpenMetaverse.Material.Wood; // Wood
+        protected Material m_material = LibreMetaverse.Material.Wood; // Wood
         protected string m_name;
         protected Vector3 m_offsetPosition;
 
@@ -509,9 +509,9 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        private Dictionary<OpenMetaverse.UUID, byte[]> _serializedScriptByteCode;
+        private Dictionary<LibreMetaverse.UUID, byte[]> _serializedScriptByteCode;
         [XmlIgnore]
-        public Dictionary<OpenMetaverse.UUID, byte[]> SerializedScriptByteCode
+        public Dictionary<LibreMetaverse.UUID, byte[]> SerializedScriptByteCode
         {
             get
             {
@@ -796,7 +796,7 @@ namespace OpenSim.Region.Framework.Scenes
         public uint ObjectFlags
         {
             get { return (uint)_flags; }
-            set { _flags = (OpenMetaverse.PrimFlags)value; }
+            set { _flags = (LibreMetaverse.PrimFlags)value; }
         }
 
         public UUID UUID
@@ -1970,7 +1970,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <param name="localGlobalTF">true for the local frame, false for the global frame</param>
         public void SetAngularImpulse(Vector3 impulsei, bool localGlobalTF)
         {
-            OpenMetaverse.Vector3 impulse = new OpenMetaverse.Vector3(impulsei.X, impulsei.Y, impulsei.Z);
+            LibreMetaverse.Vector3 impulse = new LibreMetaverse.Vector3(impulsei.X, impulsei.Y, impulsei.Z);
 
             if (localGlobalTF)
             {
@@ -1978,7 +1978,7 @@ namespace OpenSim.Region.Framework.Scenes
                 Quaternion AXgrot = grot;
                 Vector3 AXimpulsei = impulsei;
                 Vector3 newimpulse = AXimpulsei * AXgrot;
-                impulse = new OpenMetaverse.Vector3(newimpulse.X, newimpulse.Y, newimpulse.Z);
+                impulse = new LibreMetaverse.Vector3(newimpulse.X, newimpulse.Y, newimpulse.Z);
             }
 
             if (m_parentGroup != null)
@@ -2386,13 +2386,13 @@ namespace OpenSim.Region.Framework.Scenes
             return 0;
         }
 
-        public OpenMetaverse.Vector3 GetForce()
+        public LibreMetaverse.Vector3 GetForce()
         {
             PhysicsActor physActor = PhysActor;
             if (physActor != null)
                 return physActor.Force;
             else
-                return new OpenMetaverse.Vector3();
+                return new LibreMetaverse.Vector3();
         }
 
         public void GetProperties(IClientAPI client)
@@ -2834,7 +2834,7 @@ namespace OpenSim.Region.Framework.Scenes
                     detobj.rotQuat = presence.Rotation;
                     detobj.velVector = presence.Velocity;
                     detobj.linkNum = this.LinkNum;
-                    detobj.colliderType = (int)DetectedType.Agent | (int)(presence.Velocity != OpenMetaverse.Vector3.Zero ? DetectedType.Active : DetectedType.Passive);
+                    detobj.colliderType = (int)DetectedType.Agent | (int)(presence.Velocity != LibreMetaverse.Vector3.Zero ? DetectedType.Active : DetectedType.Passive);
                     colliding.Add(detobj);
                 }
             }
@@ -2877,7 +2877,7 @@ namespace OpenSim.Region.Framework.Scenes
             HandleGenericCollisionEvent(update, Scenes.ScriptEvents.collision, m_parentGroup.Scene.EventManager.TriggerScriptColliding, false);
         }
 
-        public void PhysicsOutOfBounds(OpenMetaverse.Vector3 pos)
+        public void PhysicsOutOfBounds(LibreMetaverse.Vector3 pos)
         {
             m_log.Warn("[PHYSICS]: Physical Object went out of bounds.");
             RemFlag(PrimFlags.Physics);
@@ -3471,7 +3471,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// </summary>
         /// <param name="force">Vector force</param>
         /// <param name="localGlobalTF">true for the local frame, false for the global frame</param>
-        public void SetForce(OpenMetaverse.Vector3 force, bool local)
+        public void SetForce(LibreMetaverse.Vector3 force, bool local)
         {
             if (m_parentGroup != null)
             {
@@ -3497,7 +3497,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public void SetVehicleVectorParam(Physics.Manager.Vehicle.VectorParams param, OpenMetaverse.Vector3 value)
+        public void SetVehicleVectorParam(Physics.Manager.Vehicle.VectorParams param, LibreMetaverse.Vector3 value)
         {
             PhysicsActor physActor = PhysActor;
             if (physActor != null)
@@ -4351,8 +4351,8 @@ namespace OpenSim.Region.Framework.Scenes
             tempShape.ReadInUpdateExtraParam(type, inUse, data);
             if (tempShape.SculptEntry)
             {
-                if ((tempShape.SculptType == (byte)OpenMetaverse.SculptType.Mesh) && 
-                      (m_shape.SculptType != (byte)OpenMetaverse.SculptType.Mesh))
+                if ((tempShape.SculptType == (byte)LibreMetaverse.SculptType.Mesh) && 
+                      (m_shape.SculptType != (byte)LibreMetaverse.SculptType.Mesh))
                 {
                     // Cannot change m_shape from non-mesh to mesh. Bypasses the mesh uploader.
                     return;
@@ -5116,8 +5116,8 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public void GatherTerseUpdate(out OpenMetaverse.Vector3 position, out OpenMetaverse.Quaternion rotation,
-            out OpenMetaverse.Vector3 velocity, out OpenMetaverse.Vector3 acceleration, out OpenMetaverse.Vector3 angularVelocity)
+        public void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation,
+            out LibreMetaverse.Vector3 velocity, out LibreMetaverse.Vector3 acceleration, out LibreMetaverse.Vector3 angularVelocity)
         {
             PhysicsActor myActor = PhysActor;
             if (myActor != null)
@@ -5127,8 +5127,8 @@ namespace OpenSim.Region.Framework.Scenes
             else
             {
                 position = LocalPos;
-                velocity = OpenMetaverse.Vector3.Zero;
-                acceleration = OpenMetaverse.Vector3.Zero;
+                velocity = LibreMetaverse.Vector3.Zero;
+                acceleration = LibreMetaverse.Vector3.Zero;
                 angularVelocity = m_angularVelocity;
                 rotation = RotationOffset;
             }

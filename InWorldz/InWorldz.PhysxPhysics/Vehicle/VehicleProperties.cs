@@ -65,13 +65,13 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// Rotation type parameter values for this vehicle
         /// </summary>
         [ProtoMember(4)]
-        public Dictionary<RotationParams, OpenMetaverse.Quaternion> ParamsRot;
+        public Dictionary<RotationParams, LibreMetaverse.Quaternion> ParamsRot;
 
         /// <summary>
         /// Vector type parameter values for this vehicle
         /// </summary>
         [ProtoMember(5)]
-        public Dictionary<VectorParams, OpenMetaverse.Vector3> ParamsVec;
+        public Dictionary<VectorParams, LibreMetaverse.Vector3> ParamsVec;
 
         /// <summary>
         /// All of the dynamic values for this vehicle
@@ -82,8 +82,8 @@ namespace InWorldz.PhysxPhysics.Vehicle
         public VehicleProperties()
         {
             ParamsFloat = new Dictionary<FloatParams, float>();
-            ParamsRot = new Dictionary<RotationParams, OpenMetaverse.Quaternion>();
-            ParamsVec = new Dictionary<VectorParams, OpenMetaverse.Vector3>();
+            ParamsRot = new Dictionary<RotationParams, LibreMetaverse.Quaternion>();
+            ParamsVec = new Dictionary<VectorParams, LibreMetaverse.Vector3>();
             // The simulation dynamics are created once (see CheckCreateVehicleProperties)
         }
 

@@ -31,9 +31,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using Nini.Config;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
-using OpenMetaverse.Messages.Linden;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using LibreMetaverse.Messages.Linden;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Capabilities;
 using OpenSim.Framework.Servers;
@@ -1640,7 +1640,7 @@ namespace OpenSim.Region.CoreModules.World.Land
             }
 
             ParcelPropertiesUpdateMessage properties = new ParcelPropertiesUpdateMessage();
-            OpenMetaverse.StructuredData.OSDMap args = (OpenMetaverse.StructuredData.OSDMap)OSDParser.DeserializeLLSDXml(request);
+            LibreMetaverse.StructuredData.OSDMap args = (LibreMetaverse.StructuredData.OSDMap)OSDParser.DeserializeLLSDXml(request);
 
             properties.Deserialize(args);
 

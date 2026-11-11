@@ -30,7 +30,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Net;
 
-using OpenMetaverse;
+using LibreMetaverse;
 using Nwc.XmlRpc;
 
 namespace OpenSim.Framework.Communications.Clients

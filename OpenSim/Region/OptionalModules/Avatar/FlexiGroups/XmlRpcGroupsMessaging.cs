@@ -33,8 +33,8 @@ using System.Reflection;
 using log4net;
 using Nini.Config;
 
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.Capabilities;
@@ -713,7 +713,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 m_log.WarnFormat("[GROUPS-MESSAGING]: IM: message({0})", im.message.ToString());
                 m_log.WarnFormat("[GROUPS-MESSAGING]: IM: offline({0})", im.offline.ToString());
                 m_log.WarnFormat("[GROUPS-MESSAGING]: IM: toAgentID({0})", im.toAgentID.ToString());
-                m_log.WarnFormat("[GROUPS-MESSAGING]: IM: binaryBucket({0})", OpenMetaverse.Utils.BytesToHexString(im.binaryBucket, "BinaryBucket"));
+                m_log.WarnFormat("[GROUPS-MESSAGING]: IM: binaryBucket({0})", LibreMetaverse.Utils.BytesToHexString(im.binaryBucket, "BinaryBucket"));
             }
         }
 

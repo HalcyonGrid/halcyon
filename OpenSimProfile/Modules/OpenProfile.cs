@@ -17,7 +17,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Xml;
-using OpenMetaverse;
+using LibreMetaverse;
 using log4net;
 using Nini.Config;
 using Nwc.XmlRpc;
