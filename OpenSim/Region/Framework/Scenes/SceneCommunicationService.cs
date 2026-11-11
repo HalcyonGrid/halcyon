@@ -365,22 +365,15 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        private void SendChildAgentDataUpdateCompleted(IAsyncResult iar)
-        {
-            SendChildAgentDataUpdateDelegate icon = (SendChildAgentDataUpdateDelegate) iar.AsyncState;
-            icon.EndInvoke(iar);
-        }
-
         public void SendChildAgentDataUpdate(AgentPosition cAgentData, ScenePresence presence)
         {
             foreach (ulong regionHandle in presence.KnownChildRegionHandles)
             {
                 if (regionHandle != m_regionInfo?.RegionHandle)
                 {
-                    SendChildAgentDataUpdateDelegate d = SendChildAgentDataUpdateAsync;
-                    d.BeginInvoke(cAgentData, regionHandle,
-                                  SendChildAgentDataUpdateCompleted,
-                                  d);
+                    // The callee logs and swallows its own failures.
+                    ulong handle = regionHandle;
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate { SendChildAgentDataUpdateAsync(cAgentData, handle); });
                 }
             }
         }

@@ -959,18 +959,19 @@ namespace OpenSim.Region.CoreModules.World.Estate
                 LookupUUID(uuidNameLookupList);
         }
 
-        private void LookupUUIDSCompleted(IAsyncResult iar)
-        {
-            LookupUUIDS icon = (LookupUUIDS)iar.AsyncState;
-            icon.EndInvoke(iar);
-        }
         private void LookupUUID(List<UUID> uuidLst)
         {
-            LookupUUIDS d = LookupUUIDsAsync;
-
-            d.BeginInvoke(uuidLst,
-                          LookupUUIDSCompleted,
-                          d);
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    LookupUUIDsAsync(uuidLst);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[ESTATE]: Name lookup for land stat report failed: {0}", e);
+                }
+            });
         }
         private void LookupUUIDsAsync(List<UUID> uuidLst)
         {

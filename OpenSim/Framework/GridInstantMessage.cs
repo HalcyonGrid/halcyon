@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System.Xml.Serialization;
 using System;
 using LibreMetaverse;
 
@@ -41,7 +42,16 @@ namespace OpenSim.Framework
         public string message;
         public Guid imSessionID;
         public byte offline;
+
+        [XmlIgnore]
         public Vector3 Position;
+
+        [XmlElement("Position")]
+        public XmlVector3 XmlPosition
+        {
+            get { return Position; }
+            set { Position = value; }
+        }
         public byte[] binaryBucket;
 
 

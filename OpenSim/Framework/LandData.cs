@@ -706,6 +706,7 @@ namespace OpenSim.Framework
         /// When teleporting is restricted to a certain point, this is the location 
         /// that the user will be redirected to
         /// </summary>
+        [XmlIgnore]
         public Vector3 UserLocation
         {
             get
@@ -718,10 +719,18 @@ namespace OpenSim.Framework
             }
         }
 
+        [XmlElement("UserLocation")]
+        public XmlVector3 XmlUserLocation
+        {
+            get { return UserLocation; }
+            set { UserLocation = value; }
+        }
+
         /// <summary>
         /// When teleporting is restricted to a certain point, this is the rotation 
         /// that the user will be positioned
         /// </summary>
+        [XmlIgnore]
         public Vector3 UserLookAt
         {
             get
@@ -732,6 +741,13 @@ namespace OpenSim.Framework
             {
                 _userLookAt = value;
             }
+        }
+
+        [XmlElement("UserLookAt")]
+        public XmlVector3 XmlUserLookAt
+        {
+            get { return UserLookAt; }
+            set { UserLookAt = value; }
         }
 
         /// <summary>

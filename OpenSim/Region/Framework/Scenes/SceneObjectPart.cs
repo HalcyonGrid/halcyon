@@ -361,6 +361,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         [XmlIgnore]
         public bool IsWaitingForFirstSpinUpdatePacket = false;
+
         [XmlIgnore]
         public Quaternion SpinOldOrientation = new Quaternion();
 
@@ -388,8 +389,10 @@ namespace OpenSim.Region.Framework.Scenes
         private string m_description = String.Empty;
         // private LibreMetaverse.Vector3 m_lastRotationalVelocity = LibreMetaverse.Vector3.Zero;
         private int m_linkNum = 0;
+
         [XmlIgnore]
         private int m_scriptAccessPin = 0;
+
         [XmlIgnore]
         private readonly Dictionary<UUID, ScriptEvents> m_scriptEvents = new Dictionary<UUID, ScriptEvents>();
         private string m_sitName = String.Empty;
@@ -510,6 +513,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         private Dictionary<LibreMetaverse.UUID, byte[]> _serializedScriptByteCode;
+
         [XmlIgnore]
         public Dictionary<LibreMetaverse.UUID, byte[]> SerializedScriptByteCode
         {
@@ -965,6 +969,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <summary>
         /// The position of the entire group that this prim belongs to.
         /// </summary>
+        [XmlIgnore]
         public Vector3 GroupPosition
         {
             get
@@ -987,6 +992,13 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 SetGroupPosition(value, false, false);
             }
+        }
+
+        [XmlElement("GroupPosition")]
+        public XmlVector3 XmlGroupPosition
+        {
+            get { return GroupPosition; }
+            set { GroupPosition = value; }
         }
 
         // Internal function that has all the logic but also allows the operation to be forced (even if in transit)
@@ -1041,6 +1053,7 @@ namespace OpenSim.Region.Framework.Scenes
             });
         }
         
+        [XmlIgnore]
         public Vector3 OffsetPosition
         {
             get 
@@ -1063,6 +1076,14 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        [XmlElement("OffsetPosition")]
+        public XmlVector3 XmlOffsetPosition
+        {
+            get { return OffsetPosition; }
+            set { OffsetPosition = value; }
+        }
+
+        [XmlIgnore]
         public Quaternion RotationOffset
         {
             get
@@ -1091,6 +1112,13 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        [XmlElement("RotationOffset")]
+        public XmlQuaternion XmlRotationOffset
+        {
+            get { return RotationOffset; }
+            set { RotationOffset = value; }
+        }
+
         [XmlIgnore]
         public Vector3 SerializedVelocity
         {
@@ -1101,6 +1129,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary></summary>
+        [XmlIgnore]
         public Vector3 Velocity
         {
             get
@@ -1132,6 +1161,13 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        [XmlElement("Velocity")]
+        public XmlVector3 XmlVelocity
+        {
+            get { return Velocity; }
+            set { Velocity = value; }
+        }
+
         public Vector3 GetWearerVelocity()
         {
             if (m_parentGroup == null || m_parentGroup.Scene == null)
@@ -1147,6 +1183,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <summary>
         /// This has been relegated to be TargetOmega ONLY. This does NOT represent physical rotational velocities any longer
         /// </summary>
+        [XmlIgnore]
         public Vector3 AngularVelocity //Should be renamed to AngularVelocityTarget in protobuf2
         {
             get
@@ -1175,9 +1212,17 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        [XmlElement("AngularVelocity")]
+        public XmlVector3 XmlAngularVelocity
+        {
+            get { return AngularVelocity; }
+            set { AngularVelocity = value; }
+        }
+
         /// <summary>
         /// Used to store and retrieve the physical angular velocity for serialization
         /// </summary>
+        [XmlIgnore]
         public Vector3 PhysicalAngularVelocity
         {
             get
@@ -1196,6 +1241,13 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 m_serializedPhysicalAngularVelocity = value;
             }
+        }
+
+        [XmlElement("PhysicalAngularVelocity")]
+        public XmlVector3 XmlPhysicalAngularVelocity
+        {
+            get { return PhysicalAngularVelocity; }
+            set { PhysicalAngularVelocity = value; }
         }
 
         [XmlIgnore]
@@ -1315,6 +1367,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
         
+        [XmlIgnore]
         public Vector3 Scale
         {
             get { return m_shape.Scale; }
@@ -1398,6 +1451,13 @@ namespace OpenSim.Region.Framework.Scenes
                     }
                 }
             }
+        }
+
+        [XmlElement("Scale")]
+        public XmlVector3 XmlScale
+        {
+            get { return Scale; }
+            set { Scale = value; }
         }
 
         /// <summary>
@@ -1545,16 +1605,32 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
 
+        [XmlIgnore]
         public Quaternion SitTargetOrientation
         {
             get { return m_sitTargetOrientation; }
             set { m_sitTargetOrientation = value; }
         }
 
+        [XmlElement("SitTargetOrientation")]
+        public XmlQuaternion XmlSitTargetOrientation
+        {
+            get { return SitTargetOrientation; }
+            set { SitTargetOrientation = value; }
+        }
+
+        [XmlIgnore]
         public Vector3 SitTargetPosition
         {
             get { return m_sitTargetPosition; }
             set { m_sitTargetPosition = value; }
+        }
+
+        [XmlElement("SitTargetPosition")]
+        public XmlVector3 XmlSitTargetPosition
+        {
+            get { return SitTargetPosition; }
+            set { SitTargetPosition = value; }
         }
 
         public bool Stopped
@@ -1665,28 +1741,60 @@ namespace OpenSim.Region.Framework.Scenes
             set { _prevAttPt = value; }
         }
 
+        [XmlIgnore]
         public Vector3 SavedAttachmentPos
         {
             get { return _prevAttPos; }
             set { _prevAttPos = value; }
         }
 
+        [XmlElement("SavedAttachmentPos")]
+        public XmlVector3 XmlSavedAttachmentPos
+        {
+            get { return SavedAttachmentPos; }
+            set { SavedAttachmentPos = value; }
+        }
+
+        [XmlIgnore]
         public Quaternion SavedAttachmentRot
         {
             get { return _prevAttRot; }
             set { _prevAttRot = value; }
         }
 
+        [XmlElement("SavedAttachmentRot")]
+        public XmlQuaternion XmlSavedAttachmentRot
+        {
+            get { return SavedAttachmentRot; }
+            set { SavedAttachmentRot = value; }
+        }
+
+        [XmlIgnore]
         public Vector3 StandTargetPos
         {
             get { return _standTargetPos; }
             set { _standTargetPos = value; }
         }
 
+        [XmlElement("StandTargetPos")]
+        public XmlVector3 XmlStandTargetPos
+        {
+            get { return StandTargetPos; }
+            set { StandTargetPos = value; }
+        }
+
+        [XmlIgnore]
         public Quaternion StandTargetRot
         {
             get { return _standTargetRot; }
             set { _standTargetRot = value; }
+        }
+
+        [XmlElement("StandTargetRot")]
+        public XmlQuaternion XmlStandTargetRot
+        {
+            get { return StandTargetRot; }
+            set { StandTargetRot = value; }
         }
 
         public PrimFlags Flags

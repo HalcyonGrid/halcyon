@@ -28,6 +28,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System.Xml.Serialization;
 using LibreMetaverse;
 using System;
 using System.Collections.Generic;
@@ -81,9 +82,45 @@ namespace OpenSim.Framework
         public int TimeLastTick { get; set; }
         public int TimeElapsed { get; set; }
         public TimeSpan[] TimeList { get; set; }
+
+        [XmlIgnore]
         public Vector3 InitialPosition { get; set; }
+
+        [XmlElement("InitialPosition")]
+        public XmlVector3 XmlInitialPosition
+        {
+            get { return InitialPosition; }
+            set { InitialPosition = value; }
+        }
+
+        [XmlIgnore]
         public Vector3[] PositionList { get; set; }
+
+        [XmlArray("PositionList"), XmlArrayItem("Vector3")]
+        public XmlVector3[] XmlPositionList
+        {
+            get { return XmlVector3.FromArray(PositionList); }
+            set { PositionList = XmlVector3.ToArray(value); }
+        }
+
+        [XmlIgnore]
         public Quaternion InitialRotation { get; set; }
+
+        [XmlElement("InitialRotation")]
+        public XmlQuaternion XmlInitialRotation
+        {
+            get { return InitialRotation; }
+            set { InitialRotation = value; }
+        }
+
+        [XmlIgnore]
         public Quaternion[] RotationList { get; set; }
+
+        [XmlArray("RotationList"), XmlArrayItem("Quaternion")]
+        public XmlQuaternion[] XmlRotationList
+        {
+            get { return XmlQuaternion.FromArray(RotationList); }
+            set { RotationList = XmlQuaternion.ToArray(value); }
+        }
     }
 }

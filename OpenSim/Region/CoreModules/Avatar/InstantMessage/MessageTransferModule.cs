@@ -439,30 +439,23 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         /// </summary>
         public delegate void GridInstantMessageDelegate(GridInstantMessage im, MessageResultNotification result, ulong prevRegionHandle, int tries);
 
-        protected virtual void GridInstantMessageCompleted(IAsyncResult iar)
-        {
-            try
-            {
-                GridInstantMessageDelegate icon =
-                        (GridInstantMessageDelegate)iar.AsyncState;
-                icon.EndInvoke(iar);
-            }
-            catch (System.Net.Sockets.SocketException e)
-            {
-                m_log.ErrorFormat("[INSTANT MESSAGE]: Network error sending instant message: {0}", e.Message);
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[INSTANT MESSAGE]: Sending instant message failed {0}", e);
-            }
-        }
-
-
         protected virtual void SendGridInstantMessageViaXMLRPC(GridInstantMessage im, MessageResultNotification result)
         {
-            GridInstantMessageDelegate d = SendGridInstantMessageViaXMLRPCAsync;
-
-            d.BeginInvoke(im, result, 0, 0, GridInstantMessageCompleted, d);
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    SendGridInstantMessageViaXMLRPCAsync(im, result, 0, 0);
+                }
+                catch (System.Net.Sockets.SocketException e)
+                {
+                    m_log.ErrorFormat("[INSTANT MESSAGE]: Network error sending instant message: {0}", e.Message);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[INSTANT MESSAGE]: Sending instant message failed {0}", e);
+                }
+            });
         }
 
         /// <summary>

@@ -194,7 +194,15 @@ namespace OpenSim.Framework
         public ProfileShape ProfileShape { get; set; }
         public HollowShape HollowShape { get; set; }
 
+        [XmlIgnore]
         public Vector3 Scale { get; set; }
+
+        [XmlElement("Scale")]
+        public XmlVector3 XmlScale
+        {
+            get { return Scale; }
+            set { Scale = value; }
+        }
         public byte State { get; set; }
 
         // Physics
