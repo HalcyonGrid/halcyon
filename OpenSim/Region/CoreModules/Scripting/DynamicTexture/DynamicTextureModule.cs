@@ -27,8 +27,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using Nini.Config;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
@@ -36,6 +34,7 @@ using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using log4net;
+using SkiaSharp;
 using System.Reflection;
 
 namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
@@ -315,64 +314,82 @@ namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
                 part.ScheduleFullUpdate(PrimUpdateFlags.Textures);
             }
 
-            private byte[] BlendTextures(byte[] frontImage, byte[] backImage, bool setNewAlpha, byte newAlpha)
+            public byte[] BlendTextures(byte[] frontImage, byte[] backImage, bool setNewAlpha, byte newAlpha)
             {
-                Image image;
+                SKBitmap image1;
+                SKBitmap image2;
 
-                if (GdiJ2KBridge.DecodeToImage(frontImage, out image))
+                if (J2K.TryDecode(frontImage, out image1))
                 {
-                    Bitmap image1 = new Bitmap(image);
-
-                    if (GdiJ2KBridge.DecodeToImage(backImage, out image))
+                    using (image1)
                     {
-                        Bitmap image2 = new Bitmap(image);
-
-                        if (setNewAlpha)
-                            SetAlpha(ref image1, newAlpha);
-
-                        Bitmap joint = MergeBitMaps(image1, image2);
-
-                        byte[] result = new byte[0];
-
-                        try
+                        if (J2K.TryDecode(backImage, out image2))
                         {
-                            result = GdiJ2KBridge.EncodeFromImage(joint, true);
-                        }
-                        catch (Exception)
-                        {
-                            m_log.Error("[DYNAMICTEXTUREMODULE]: OpenJpeg Encode Failed.  Empty byte data returned!");
-                        }
+                            using (image2)
+                            {
+                                SKBitmap front = setNewAlpha ? SetAlpha(image1, newAlpha) : image1;
 
-                        return result;
+                                using (SKBitmap joint = MergeBitMaps(front, image2))
+                                {
+                                    byte[] result = new byte[0];
+
+                                    try
+                                    {
+                                        result = J2K.Encode(joint, true);
+                                    }
+                                    catch (Exception)
+                                    {
+                                        m_log.Error("[DYNAMICTEXTUREMODULE]: OpenJpeg Encode Failed.  Empty byte data returned!");
+                                    }
+
+                                    if (!ReferenceEquals(front, image1))
+                                        front.Dispose();
+
+                                    return result;
+                                }
+                            }
+                        }
                     }
                 }
 
                 return null;
             }
 
-            public Bitmap MergeBitMaps(Bitmap front, Bitmap back)
+            public SKBitmap MergeBitMaps(SKBitmap front, SKBitmap back)
             {
-                Bitmap joint;
-                Graphics jG;
+                SKBitmap joint = new SKBitmap(new SKImageInfo(back.Width, back.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
 
-                joint = new Bitmap(back.Width, back.Height, PixelFormat.Format32bppArgb);
-                jG = Graphics.FromImage(joint);
+                using (SKCanvas canvas = new SKCanvas(joint))
+                using (SKImage backImage = SKImage.FromBitmap(back))
+                using (SKImage frontImage = SKImage.FromBitmap(front))
+                {
+                    // Both layers are stretched to the size of the back texture, back first
+                    SKRect dest = new SKRect(0, 0, back.Width, back.Height);
+                    SKSamplingOptions sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
 
-                jG.DrawImage(back, 0, 0, back.Width, back.Height);
-                jG.DrawImage(front, 0, 0, back.Width, back.Height);
+                    canvas.Clear(SKColors.Transparent);
+                    canvas.DrawImage(backImage, dest, sampling);
+                    canvas.DrawImage(frontImage, dest, sampling);
+                }
 
                 return joint;
             }
 
-            private void SetAlpha(ref Bitmap b, byte alpha)
+            private SKBitmap SetAlpha(SKBitmap b, byte alpha)
             {
+                // Replaces the alpha of every pixel, leaving the colour as it was. The decoded
+                // bitmap is copied to a known unpremultiplied layout first so the colour survives
+                // being made more transparent.
+                SKBitmap result = new SKBitmap(new SKImageInfo(b.Width, b.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
                 for (int w = 0; w < b.Width; w++)
                 {
                     for (int h = 0; h < b.Height; h++)
                     {
-                        b.SetPixel(w, h, Color.FromArgb(alpha, b.GetPixel(w, h)));
+                        result.SetPixel(w, h, b.GetPixel(w, h).WithAlpha(alpha));
                     }
                 }
+
+                return result;
             }
         }
 

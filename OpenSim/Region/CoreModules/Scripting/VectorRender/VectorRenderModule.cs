@@ -26,20 +26,18 @@
  */
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Net;
 using Nini.Config;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
+using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using log4net;
+using SkiaSharp;
 using System.Reflection;
-
-//using Cairo;
 
 namespace OpenSim.Region.CoreModules.Scripting.VectorRender
 {
@@ -93,20 +91,6 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
             return true;
         }
 
-        public void GetDrawStringSize(string text, string fontName, int fontSize, 
-                                      out double xSize, out double ySize)
-        {
-            Bitmap bitmap = new Bitmap(1024, 1024, PixelFormat.Format32bppArgb);
-            Graphics graph = Graphics.FromImage(bitmap);
-
-            Font myFont = new Font(fontName, fontSize);
-            SizeF stringSize = new SizeF();
-            stringSize = graph.MeasureString(text, myFont);
-            xSize = stringSize.Width;
-            ySize = stringSize.Height;
-        }
-
-
         #endregion
 
         #region IRegionModule Members
@@ -146,39 +130,63 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
 
         private void Draw(string data, UUID id, string extraParams)
         {
+            byte[] imageJ2000 = new byte[0];
+
+            using (SKBitmap bitmap = RenderBitmap(data, extraParams))
+            {
+                try
+                {
+                    imageJ2000 = J2K.Encode(bitmap, true);
+                }
+                catch (Exception)
+                {
+                    m_log.Error(
+                        "[VECTORRENDERMODULE]: OpenJpeg Encode Failed.  Empty byte data returned!");
+                }
+            }
+            m_textureManager.ReturnData(id, imageJ2000);
+        }
+
+        /// <summary>
+        /// Interprets the extra parameters and the drawing commands of a "vector" dynamic
+        /// texture and returns the resulting bitmap. This is the scene-independent part of
+        /// <see cref="Draw"/>.
+        /// </summary>
+        public static SKBitmap RenderBitmap(string data, string extraParams)
+        {
             // We need to cater for old scripts that didnt use extraParams neatly, they use either an integer size which represents both width and height, or setalpha
             // we will now support multiple comma seperated params in the form  width:256,height:512,alpha:255
             int width = 256;
             int height = 256;
             int alpha = 255; // 0 is transparent
-            Color bgColour = Color.White;  // Default background color
+            SKColor bgColour = SKColors.White;  // Default background color
             char altDataDelim = ';';
-            
+
             char[] paramDelimiter = { ',' };
             char[] nvpDelimiter = { ':' };
-           
+
             extraParams = extraParams.Trim();
             extraParams = extraParams.ToLower();
-            
+
             string[] nvps = extraParams.Split(paramDelimiter);
-            
+
             int temp = -1;
             foreach (string pair in nvps)
             {
                 string[] nvp = pair.Split(nvpDelimiter);
                 string name = String.Empty;
                 string value = String.Empty;
-                
+
                 if (nvp[0] != null)
-                {    
+                {
                     name = nvp[0].Trim();
                 }
-                
+
                 if (nvp.Length == 2)
                 {
                     value = nvp[1].Trim();
                 }
-                
+
                 switch (name)
                 {
                     case "width":
@@ -240,15 +248,7 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                           }
                           break;
                      case "bgcolour":
-                         int hex = 0;
-                         if (Int32.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out hex))
-                         {
-                             bgColour = Color.FromArgb(hex);
-                         } 
-                         else
-                         {
-                             bgColour = Color.FromName(value);
-                         }
+                         bgColour = ParseColour(value);
                          break;
                      case "altdatadelim":
                          altDataDelim = value.ToCharArray()[0];
@@ -264,7 +264,7 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                          }
                          else
                          {
-                             // this function used to accept an int on its own that represented both 
+                             // this function used to accept an int on its own that represented both
                              // width and height, this is to maintain backwards compat, could be removed
                              // but would break existing scripts
                              temp = parseIntParam(name);
@@ -272,66 +272,78 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                              {
                                  if (temp > 1024)
                                     temp = 1024;
-                                    
+
                                  if (temp < 128)
                                      temp = 128;
-                                  
+
                                  width = temp;
-                                 height = temp;   
+                                 height = temp;
                              }
                          }
-                     break;   
+                     break;
                 }
             }
 
-            Bitmap bitmap;
-            
+            SKBitmap bitmap;
+
             if (alpha == 256)
             {
-                bitmap = new Bitmap(width, height, PixelFormat.Format32bppRgb);
+                // No alpha channel at all
+                bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque));
             }
             else
             {
-                bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+                bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
             }
 
-            Graphics graph = Graphics.FromImage(bitmap);
-
-            // this is really just to save people filling the 
-            // background color in their scripts, only do when fully opaque
-            if (alpha >= 255)
+            using (SKCanvas graph = new SKCanvas(bitmap))
             {
-                graph.FillRectangle(new SolidBrush(bgColour), 0, 0, width, height); 
-            }
-
-            for (int w = 0; w < bitmap.Width; w++)
-            {
-                if (alpha <= 255) 
+                if (alpha == 256)
                 {
-                    for (int h = 0; h < bitmap.Height; h++)
+                    // A bitmap without alpha starts out black, the background colour is painted over that
+                    graph.Clear(SKColors.Black);
+                    using (SKPaint bgPaint = new SKPaint { Color = bgColour, Style = SKPaintStyle.Fill })
                     {
-                        bitmap.SetPixel(w, h, Color.FromArgb(alpha, bitmap.GetPixel(w, h)));
+                        graph.DrawRect(0, 0, width, height, bgPaint);
                     }
                 }
+                else if (alpha >= 255)
+                {
+                    // this is really just to save people filling the
+                    // background color in their scripts, only do when fully opaque.
+                    // The background is painted over a transparent black surface and the result is
+                    // then made fully opaque, so a fully transparent background colour comes out black.
+                    graph.Clear(bgColour.Alpha == 0 ? SKColors.Black : bgColour.WithAlpha(255));
+                }
+                else
+                {
+                    // Black at the requested transparency
+                    graph.Clear(new SKColor(0, 0, 0, (byte)alpha));
+                }
+
+                DrawCommands(data, graph, altDataDelim);
             }
 
-            GDIDraw(data, graph, altDataDelim);
-
-            byte[] imageJ2000 = new byte[0];
-
-            try
-            {
-                imageJ2000 = GdiJ2KBridge.EncodeFromImage(bitmap, true);
-            }
-            catch (Exception)
-            {
-                m_log.Error(
-                    "[VECTORRENDERMODULE]: OpenJpeg Encode Failed.  Empty byte data returned!");
-            }
-            m_textureManager.ReturnData(id, imageJ2000);
+            return bitmap;
         }
-        
-        private int parseIntParam(string strInt)
+
+        /// <summary>
+        /// Parses a colour given either as a hexadecimal ARGB value or as a colour name.
+        /// </summary>
+        private static SKColor ParseColour(string text)
+        {
+            int hex = 0;
+            if (Int32.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out hex))
+            {
+                return new SKColor(unchecked((uint)hex));
+            }
+
+            // this doesn't fail, it just returns a transparent black if nothing is found
+            System.Drawing.Color named = System.Drawing.Color.FromName(text);
+            return new SKColor(named.R, named.G, named.B, named.A);
+        }
+
+        private static int parseIntParam(string strInt)
         {
             int parsed;
             try
@@ -344,59 +356,74 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                 // m_log.Debug("Problem with Draw. Please verify parameters." + e.ToString());
                 parsed = -1;
             }
-            
+
             return parsed;
         }
 
-/*
-        private void CairoDraw(string data, System.Drawing.Graphics graph)
+        /// <summary>
+        /// The font a drawing script has selected. Sizes are in points at 96 dpi, as they were
+        /// with System.Drawing, and are converted to pixels for Skia.
+        /// </summary>
+        private sealed class ScriptFont
         {
-            using (Win32Surface draw = new Win32Surface(graph.GetHdc()))
+            public string Name = "Arial";
+            public float Size = 14;
+            public bool Bold;
+            public bool Italic;
+            public bool Underline;
+            public bool Strikeout;
+
+            /// <summary>
+            /// Creates the Skia font. The requested family may not exist on the host, in which
+            /// case Skia's default typeface is used instead.
+            /// </summary>
+            public SKFont CreateFont()
             {
-                Context contex = new Context(draw);
-
-                contex.Antialias = Antialias.None;    //fastest method but low quality
-                contex.LineWidth = 7;
-                char[] lineDelimiter = { ';' };
-                char[] partsDelimiter = { ',' };
-                string[] lines = data.Split(lineDelimiter);
-
-                foreach (string line in lines)
-                {
-                    string nextLine = line.Trim();
-
-                    if (nextLine.StartsWith("MoveTO"))
-                    {
-                        float x = 0;
-                        float y = 0;
-                        GetParams(partsDelimiter, ref nextLine, ref x, ref y);
-                        contex.MoveTo(x, y);
-                    }
-                    else if (nextLine.StartsWith("LineTo"))
-                    {
-                        float x = 0;
-                        float y = 0;
-                        GetParams(partsDelimiter, ref nextLine, ref x, ref y);
-                        contex.LineTo(x, y);
-                        contex.Stroke();
-                    }
-                }
+                return CreateSkFont(Name, Size, Bold, Italic);
             }
-            graph.ReleaseHdc();
         }
-*/
 
-        private void GDIDraw(string data, Graphics graph, char dataDelim)
+        private static SKFont CreateSkFont(string name, float sizeInPoints, bool bold, bool italic)
         {
-            Point startPoint = new Point(0, 0);
-            Point endPoint = new Point(0, 0);
-            Pen drawPen = new Pen(Color.Black, 7);
-            string fontName = "Arial";
-            float fontSize = 14;
-            Font myFont = new Font(fontName, fontSize);
-            SolidBrush myBrush = new SolidBrush(Color.Black);
-            
-            char[] lineDelimiter = {dataDelim};            
+            SKTypeface typeface = null;
+            try
+            {
+                typeface = SKTypeface.FromFamilyName(
+                    name,
+                    bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
+                    SKFontStyleWidth.Normal,
+                    italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+            }
+            catch (Exception)
+            {
+                // fall through to the default typeface
+            }
+
+            if (typeface == null)
+                typeface = SKTypeface.Default;
+
+            return new SKFont(typeface, sizeInPoints * 96f / 72f);
+        }
+
+        public void GetDrawStringSize(string text, string fontName, int fontSize,
+                                      out double xSize, out double ySize)
+        {
+            using (SKFont font = CreateSkFont(fontName, fontSize, false, false))
+            {
+                xSize = font.MeasureText(text);
+                ySize = font.Spacing;
+            }
+        }
+
+        private static void DrawCommands(string data, SKCanvas graph, char dataDelim)
+        {
+            System.Drawing.Point startPoint = new System.Drawing.Point(0, 0);
+            System.Drawing.Point endPoint = new System.Drawing.Point(0, 0);
+            float penWidth = 7;
+            SKColor penColour = SKColors.Black;
+            ScriptFont myFont = new ScriptFont();
+
+            char[] lineDelimiter = {dataDelim};
             char[] partsDelimiter = {','};
             string[] lines = data.Split(lineDelimiter);
 
@@ -419,7 +446,10 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                     GetParams(partsDelimiter, ref nextLine, 6, ref x, ref y);
                     endPoint.X = (int) x;
                     endPoint.Y = (int) y;
-                    graph.DrawLine(drawPen, startPoint, endPoint);
+                    using (SKPaint pen = CreatePen(penColour, penWidth))
+                    {
+                        graph.DrawLine(startPoint.X, startPoint.Y, endPoint.X, endPoint.Y, pen);
+                    }
                     startPoint.X = endPoint.X;
                     startPoint.Y = endPoint.Y;
                 }
@@ -427,7 +457,7 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                 {
                     nextLine = nextLine.Remove(0, 4);
                     nextLine = nextLine.Trim();
-                    graph.DrawString(nextLine, myFont, myBrush, startPoint);
+                    DrawText(graph, nextLine, myFont, penColour, startPoint);
                 }
                 else if (nextLine.StartsWith("Image"))
                 {
@@ -436,8 +466,18 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                     GetParams(partsDelimiter, ref nextLine, 5, ref x, ref y);
                     endPoint.X = (int) x;
                     endPoint.Y = (int) y;
-                    Image image = ImageHttpRequest(nextLine);
-                    graph.DrawImage(image, (float) startPoint.X, (float) startPoint.Y, x, y);
+                    using (SKBitmap image = ImageHttpRequest(nextLine.Trim()))
+                    {
+                        if (image != null)
+                        {
+                            using (SKImage skImage = SKImage.FromBitmap(image))
+                            {
+                                graph.DrawImage(skImage,
+                                    new SKRect(startPoint.X, startPoint.Y, startPoint.X + x, startPoint.Y + y),
+                                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                            }
+                        }
+                    }
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
@@ -448,7 +488,10 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                     GetParams(partsDelimiter, ref nextLine, 9, ref x, ref y);
                     endPoint.X = (int) x;
                     endPoint.Y = (int) y;
-                    graph.DrawRectangle(drawPen, startPoint.X, startPoint.Y, endPoint.X, endPoint.Y);
+                    using (SKPaint pen = CreatePen(penColour, penWidth))
+                    {
+                        graph.DrawRect(startPoint.X, startPoint.Y, endPoint.X, endPoint.Y, pen);
+                    }
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
@@ -459,7 +502,10 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                     GetParams(partsDelimiter, ref nextLine, 13, ref x, ref y);
                     endPoint.X = (int) x;
                     endPoint.Y = (int) y;
-                    graph.FillRectangle(myBrush, startPoint.X, startPoint.Y, endPoint.X, endPoint.Y);
+                    using (SKPaint brush = CreateBrush(penColour))
+                    {
+                        graph.DrawRect(startPoint.X, startPoint.Y, endPoint.X, endPoint.Y, brush);
+                    }
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
@@ -470,7 +516,12 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                     GetParams(partsDelimiter, ref nextLine, 7, ref x, ref y);
                     endPoint.X = (int) x;
                     endPoint.Y = (int) y;
-                    graph.DrawEllipse(drawPen, startPoint.X, startPoint.Y, endPoint.X, endPoint.Y);
+                    using (SKPaint pen = CreatePen(penColour, penWidth))
+                    {
+                        graph.DrawOval(
+                            new SKRect(startPoint.X, startPoint.Y, startPoint.X + endPoint.X, startPoint.Y + endPoint.Y),
+                            pen);
+                    }
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
@@ -478,8 +529,9 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                 {
                     nextLine = nextLine.Remove(0, 8);
                     nextLine = nextLine.Trim();
-                    fontSize = Convert.ToSingle(nextLine, CultureInfo.InvariantCulture);
-                    myFont = new Font(fontName, fontSize);
+                    myFont.Size = Convert.ToSingle(nextLine, CultureInfo.InvariantCulture);
+                    // A new System.Drawing.Font was created here, which dropped any style
+                    myFont.Bold = myFont.Italic = myFont.Underline = myFont.Strikeout = false;
                 }
                 else if (nextLine.StartsWith("FontProp"))
                 {
@@ -488,27 +540,23 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
 
                     string [] fprops = nextLine.Split(partsDelimiter);
                     foreach (string prop in  fprops) {
-                        
+
                         switch (prop)
                         {
                             case "B":
-                                if (!(myFont.Bold))
-                                    myFont = new Font(myFont, myFont.Style | FontStyle.Bold);
+                                myFont.Bold = true;
                             break;
                             case "I":
-                                if (!(myFont.Italic))
-                                    myFont = new Font(myFont, myFont.Style | FontStyle.Italic);
+                                myFont.Italic = true;
                             break;
                             case "U":
-                                if (!(myFont.Underline))
-                                    myFont = new Font(myFont, myFont.Style | FontStyle.Underline);
+                                myFont.Underline = true;
                             break;
                             case "S":
-                                if (!(myFont.Strikeout))
-                                    myFont = new Font(myFont, myFont.Style | FontStyle.Strikeout);
+                                myFont.Strikeout = true;
                             break;
                             case "R":
-                                myFont = new Font(myFont, FontStyle.Regular);
+                                myFont.Bold = myFont.Italic = myFont.Underline = myFont.Strikeout = false;
                             break;
                         }
                     }
@@ -516,35 +564,90 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                 else if (nextLine.StartsWith("FontName"))
                 {
                     nextLine = nextLine.Remove(0, 8);
-                    fontName = nextLine.Trim();
-                    myFont = new Font(fontName, fontSize);
+                    myFont.Name = nextLine.Trim();
+                    // A new System.Drawing.Font was created here, which dropped any style
+                    myFont.Bold = myFont.Italic = myFont.Underline = myFont.Strikeout = false;
                 }
                 else if (nextLine.StartsWith("PenSize"))
                 {
                     nextLine = nextLine.Remove(0, 7);
                     nextLine = nextLine.Trim();
-                    float size = Convert.ToSingle(nextLine, CultureInfo.InvariantCulture);
-                    drawPen.Width = size;
+                    penWidth = Convert.ToSingle(nextLine, CultureInfo.InvariantCulture);
                 }
                 else if (nextLine.StartsWith("PenColour"))
                 {
                     nextLine = nextLine.Remove(0, 9);
                     nextLine = nextLine.Trim();
-                    int hex = 0;
 
-                    Color newColour;
-                    if (Int32.TryParse(nextLine, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out hex))
+                    penColour = ParseColour(nextLine);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A paint for outlines. System.Drawing did not anti-alias shapes by default, so neither do we.
+        /// </summary>
+        private static SKPaint CreatePen(SKColor colour, float width)
+        {
+            return new SKPaint
+            {
+                Color = colour,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = width,
+                StrokeCap = SKStrokeCap.Butt,
+                IsAntialias = false
+            };
+        }
+
+        private static SKPaint CreateBrush(SKColor colour)
+        {
+            return new SKPaint
+            {
+                Color = colour,
+                Style = SKPaintStyle.Fill,
+                IsAntialias = false
+            };
+        }
+
+        /// <summary>
+        /// Draws text with its top left corner at the given point. System.Drawing positioned
+        /// strings by their top, Skia positions them by their baseline, hence the ascent offset.
+        /// </summary>
+        private static void DrawText(SKCanvas graph, string text, ScriptFont scriptFont, SKColor colour,
+                                     System.Drawing.Point topLeft)
+        {
+            using (SKFont font = scriptFont.CreateFont())
+            using (SKPaint paint = new SKPaint { Color = colour, Style = SKPaintStyle.Fill, IsAntialias = true })
+            {
+                SKFontMetrics metrics = font.Metrics;
+                float baseline = topLeft.Y - metrics.Ascent;
+
+                foreach (string textLine in text.Split('\n'))
+                {
+                    string drawn = textLine.TrimEnd('\r');
+                    graph.DrawText(drawn, topLeft.X, baseline, font, paint);
+
+                    if (scriptFont.Underline || scriptFont.Strikeout)
                     {
-                        newColour = Color.FromArgb(hex);
-                    } 
-                    else
-                    {
-                        // this doesn't fail, it just returns black if nothing is found
-                        newColour = Color.FromName(nextLine);
+                        float textWidth = font.MeasureText(drawn);
+                        using (SKPaint linePaint = new SKPaint { Color = colour, Style = SKPaintStyle.Fill, IsAntialias = false })
+                        {
+                            if (scriptFont.Underline)
+                            {
+                                float thickness = Math.Max(1f, metrics.UnderlineThickness ?? font.Size / 14f);
+                                float position = metrics.UnderlinePosition ?? font.Size / 10f;
+                                graph.DrawRect(topLeft.X, baseline + position, textWidth, thickness, linePaint);
+                            }
+                            if (scriptFont.Strikeout)
+                            {
+                                float thickness = Math.Max(1f, metrics.StrikeoutThickness ?? font.Size / 14f);
+                                float position = metrics.StrikeoutPosition ?? -font.Size / 4f;
+                                graph.DrawRect(topLeft.X, baseline + position, textWidth, thickness, linePaint);
+                            }
+                        }
                     }
 
-                    myBrush.Color = newColour;
-                    drawPen.Color = newColour;
+                    baseline += font.Spacing;
                 }
             }
         }
@@ -576,16 +679,34 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
             }
         }
 
-        private Bitmap ImageHttpRequest(string url)
+        /// <summary>
+        /// Fetches and decodes an image for the Image command. Returns null (after logging)
+        /// if it cannot be fetched or decoded, so that one bad URL does not abort the drawing.
+        /// </summary>
+        private static SKBitmap ImageHttpRequest(string url)
         {
-            WebRequest request = HttpWebRequest.Create(url);
-//Ckrinke: Comment out for now as 'str' is unused. Bring it back into play later when it is used.
-//Ckrinke            Stream str = null;
-            HttpWebResponse response = (HttpWebResponse) (request).GetResponse();
-            if (response.StatusCode == HttpStatusCode.OK)
+            try
             {
-                Bitmap image = new Bitmap(response.GetResponseStream());
-                return image;
+                WebRequest request = HttpWebRequest.Create(url);
+                using (HttpWebResponse response = (HttpWebResponse) (request).GetResponse())
+                {
+                    if (response.StatusCode == HttpStatusCode.OK)
+                    {
+                        using (Stream responseStream = response.GetResponseStream())
+                        using (MemoryStream buffered = new MemoryStream())
+                        {
+                            responseStream.CopyTo(buffered);
+                            SKBitmap image = SKBitmap.Decode(buffered.ToArray());
+                            if (image == null)
+                                m_log.WarnFormat("[VECTORRENDERMODULE]: Unable to decode the image at {0}", url);
+                            return image;
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[VECTORRENDERMODULE]: Unable to fetch the image at {0}: {1}", url, e.Message);
             }
 
             return null;

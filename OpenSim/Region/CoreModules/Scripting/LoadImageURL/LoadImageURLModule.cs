@@ -32,9 +32,11 @@ using System.Net;
 using Nini.Config;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
+using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using log4net;
+using SkiaSharp;
 using System.Reflection;
 
 namespace OpenSim.Region.CoreModules.Scripting.LoadImageURL
@@ -169,7 +171,20 @@ namespace OpenSim.Region.CoreModules.Scripting.LoadImageURL
                 HttpWebResponse response = (HttpWebResponse)request.EndGetResponse(result);
                 if (response.StatusCode == HttpStatusCode.OK)
                 {
-                    Bitmap image = new Bitmap(response.GetResponseStream());
+                    SKBitmap image;
+                    using (Stream responseStream = response.GetResponseStream())
+                    using (MemoryStream buffered = new MemoryStream())
+                    {
+                        responseStream.CopyTo(buffered);
+                        image = SKBitmap.Decode(buffered.ToArray());
+                    }
+
+                    if (image == null)
+                    {
+                        m_log.Error("[LOADIMAGEURLMODULE]: Unable to decode the image returned by the URL.");
+                        return;
+                    }
+
                     Size newsize;
 
                     // TODO: make this a bit less hard coded
@@ -198,16 +213,26 @@ namespace OpenSim.Region.CoreModules.Scripting.LoadImageURL
                         newsize = new Size(1024, 1024);
                     }
 
-                    Bitmap resize = new Bitmap(image, newsize);
                     byte[] imageJ2000 = new byte[0];
-                    
-                    try
+
+                    using (image)
+                    using (SKBitmap resize = image.Resize(new SKImageInfo(newsize.Width, newsize.Height),
+                                                          new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)))
                     {
-                        imageJ2000 = GdiJ2KBridge.EncodeFromImage(resize, true);
-                    } 
-                    catch (Exception)
-                    {
-                        m_log.Error("[LOADIMAGEURLMODULE]: OpenJpeg Encode Failed.  Empty byte data returned!");
+                        if (resize == null)
+                        {
+                            m_log.Error("[LOADIMAGEURLMODULE]: Unable to resize the image returned by the URL.");
+                            return;
+                        }
+
+                        try
+                        {
+                            imageJ2000 = J2K.Encode(resize, true);
+                        }
+                        catch (Exception)
+                        {
+                            m_log.Error("[LOADIMAGEURLMODULE]: OpenJpeg Encode Failed.  Empty byte data returned!");
+                        }
                     }
 
                     m_textureManager.ReturnData(state.RequestID, imageJ2000);
