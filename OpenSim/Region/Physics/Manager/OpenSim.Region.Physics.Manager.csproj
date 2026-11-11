@@ -12,7 +12,6 @@
     <PackageReference Include="LibreMetaverse.Types" />
     <PackageReference Include="log4net" />
     <PackageReference Include="nini-core" />
-    <PackageReference Include="NUnit" />
   </ItemGroup>
 
 </Project>

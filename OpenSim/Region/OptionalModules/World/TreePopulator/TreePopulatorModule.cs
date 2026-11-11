@@ -266,22 +266,22 @@ namespace OpenSim.Region.OptionalModules.World.TreePopulator
         {
             Vector3 position = new Vector3();
 
-            position.X = s_tree.AbsolutePosition.X + (1 * (-1 * Util.RandomClass.Next(1)));
+            position = position.WithX(s_tree.AbsolutePosition.X + (1 * (-1 * Util.RandomClass.Next(1))));
             if (position.X > 255)
-                position.X = 255;
+                position = position.WithX(255);
             if (position.X < 0)
-                position.X = 0;
-            position.Y = s_tree.AbsolutePosition.Y + (1 * (-1 * Util.RandomClass.Next(1)));
+                position = position.WithX(0);
+            position = position.WithY(s_tree.AbsolutePosition.Y + (1 * (-1 * Util.RandomClass.Next(1))));
             if (position.Y > 255)
-                position.Y = 255;
+                position = position.WithY(255);
             if (position.Y < 0)
-                position.Y = 0;
+                position = position.WithY(0);
 
             double randX = ((Util.RandomClass.NextDouble() * 2.0) - 1.0) * (s_tree.Scale.X * 3);
             double randY = ((Util.RandomClass.NextDouble() * 2.0) - 1.0) * (s_tree.Scale.X * 3);
 
-            position.X += (float) randX;
-            position.Y += (float) randY;
+            position = position.WithX(position.X + (float) randX);
+            position = position.WithY(position.Y + (float) randY);
 
             UUID uuid = m_scene.RegionInfo.EstateSettings.EstateOwner;
             if (uuid == UUID.Zero)
@@ -292,7 +292,7 @@ namespace OpenSim.Region.OptionalModules.World.TreePopulator
 
         private void CreateTree(UUID uuid, Vector3 position)
         {
-            position.Z = (float) m_scene.Heightmap[(int) position.X, (int) position.Y];
+            position = position.WithZ((float) m_scene.Heightmap[(int) position.X, (int) position.Y]);
 
             IVegetationModule module = m_scene.RequestModuleInterface<IVegetationModule>();
             

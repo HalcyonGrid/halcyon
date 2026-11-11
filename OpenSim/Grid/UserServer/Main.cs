@@ -185,7 +185,7 @@ namespace OpenSim.Grid.UserServer
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;
 
-            OpenSim.Framework.ConfigSettings settings = new ConfigSettings();
+            ConfigSettings settings = new ConfigSettings();
             settings.CoreConnectionString = startupConfig.GetString("core_connection_string");
 
             // Everything has defaults

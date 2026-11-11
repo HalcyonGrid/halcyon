@@ -30,10 +30,10 @@ using LibreMetaverse;
 namespace OpenSim.Framework
 {
     /// <summary>
-    /// Copy-with-one-component-changed helpers for the LibreMetaverse math types.
+    /// Copy-with-one-component-changed helpers for the LibreMetaverse math and colour types.
     /// </summary>
     /// <remarks>
-    /// The vector and quaternion structs became immutable in LibreMetaverse 3, so the
+    /// The vector, quaternion and colour structs became immutable in LibreMetaverse 3, so the
     /// old idiom <c>v.X = n;</c> is now written <c>v = v.WithX(n);</c>.
     /// </remarks>
     public static class VectorExtensions
@@ -58,5 +58,10 @@ namespace OpenSim.Framework
         public static Quaternion WithY(this Quaternion q, float y) => new Quaternion(q.X, y, q.Z, q.W);
         public static Quaternion WithZ(this Quaternion q, float z) => new Quaternion(q.X, q.Y, z, q.W);
         public static Quaternion WithW(this Quaternion q, float w) => new Quaternion(q.X, q.Y, q.Z, w);
+
+        public static Color4 WithR(this Color4 c, float r) => new Color4(r, c.G, c.B, c.A);
+        public static Color4 WithG(this Color4 c, float g) => new Color4(c.R, g, c.B, c.A);
+        public static Color4 WithB(this Color4 c, float b) => new Color4(c.R, c.G, b, c.A);
+        public static Color4 WithA(this Color4 c, float a) => new Color4(c.R, c.G, c.B, a);
     }
 }

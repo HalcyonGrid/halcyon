@@ -33,6 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
+using OpenSim.Framework;
 using OpenSim.Region.Framework.Scenes;
 
 namespace OpenSim.Region.FrameworkTests
@@ -120,9 +121,9 @@ namespace OpenSim.Region.FrameworkTests
             return part;
         }
 
-        public static OpenSim.Framework.PrimitiveBaseShape MockPrmitiveBaseShape()
+        public static PrimitiveBaseShape MockPrmitiveBaseShape()
         {
-            var shape = new OpenSim.Framework.PrimitiveBaseShape();
+            var shape = new PrimitiveBaseShape();
             shape.ExtraParams = new byte[] { 0xA, 0x9, 0x8, 0x7, 0x6, 0x5 };
             shape.FlexiDrag = 0.3f;
             shape.FlexiEntry = true;

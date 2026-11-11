@@ -73,12 +73,13 @@ namespace OpenSim.Region.FrameworkTests
                 deserGroup = SceneObjectSerializer.FromXml2Format(grpBytes);
             });
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(group, deserGroup), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(group, deserGroup);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]
@@ -112,10 +113,12 @@ namespace OpenSim.Region.FrameworkTests
                 }
             });
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            Assert.IsTrue(comp.Compare(shape, deserShape), comp.DifferencesString);
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+
+            ComparisonResult result = comp.Compare(shape, deserShape);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]

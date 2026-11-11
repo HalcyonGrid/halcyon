@@ -284,7 +284,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.XmlRpcGroups
                                     );
 
                                 eq.ChatterBoxSessionAgentListUpdates(
-                                    new UUID(groupID)
+                                    groupID
                                     , new UUID(msg.fromAgentID)
                                     , new UUID(msg.fromAgentID)
                                     , false //canVoiceChat
@@ -401,7 +401,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.XmlRpcGroups
 
                     IEventQueue queue = remoteClient.Scene.RequestModuleInterface<IEventQueue>();
                     queue.ChatterBoxSessionAgentListUpdates(
-                        new UUID(groupID)
+                        groupID
                         , new UUID(im.fromAgentID)
                         , new UUID(im.fromAgentID)
                         , false //canVoiceChat

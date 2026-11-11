@@ -50,7 +50,7 @@ namespace OpenSim
     /// <summary>
     /// Interactive OpenSim region server
     /// </summary>
-    public class OpenSim : OpenSimBase
+    public class HalcyonSimulator : OpenSimBase
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -73,7 +73,7 @@ namespace OpenSim
         private string m_timedScript = "disabled";
         private Timer m_scriptTimer;
 
-        public OpenSim(IConfigSource configSource) : base(configSource)
+        public HalcyonSimulator(IConfigSource configSource) : base(configSource)
         {
         }
 

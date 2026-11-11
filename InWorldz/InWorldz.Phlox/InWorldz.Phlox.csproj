@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Vendored, mostly generated code: do not let its warnings drown out our own. -->
+    <NoWarn>$(NoWarn);CS3021;CS0164;CS0105;CS0436</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="ByteCode.stg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Antlr3.Runtime" />
+    <PackageReference Include="C5" />
+    <PackageReference Include="LibreMetaverse.Types" />
+    <PackageReference Include="protobuf-net" />
+    <PackageReference Include="StringTemplate3" />
+  </ItemGroup>
+
+</Project>

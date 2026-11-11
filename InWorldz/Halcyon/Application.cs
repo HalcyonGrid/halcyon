@@ -148,7 +148,7 @@ namespace OpenSim
             }
             else
             {                       
-                m_sim = new OpenSim(configSource);
+                m_sim = new HalcyonSimulator(configSource);
                           
                 m_sim.Startup();
 

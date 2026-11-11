@@ -21,7 +21,6 @@
     <PackageReference Include="LibreMetaverse.Types" />
     <PackageReference Include="log4net" />
     <PackageReference Include="nini-core" />
-    <PackageReference Include="NUnit" />
     <PackageReference Include="SmartThreadPool.dll" />
     <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="XmlRpcCs" />

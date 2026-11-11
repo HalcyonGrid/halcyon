@@ -4568,9 +4568,9 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             Vector3 internDirec = new Vector3(velocity.X, velocity.Y, velocity.Z);
 
             internDirec = internDirec / 128.0f;
-            internDirec.X += 1;
-            internDirec.Y += 1;
-            internDirec.Z += 1;
+            internDirec = internDirec.WithX(internDirec.X + 1);
+            internDirec = internDirec.WithY(internDirec.Y + 1);
+            internDirec = internDirec.WithZ(internDirec.Z + 1);
 
             //m_log.DebugFormat("[CLIENT]: Avatar Terse Update: Vel {0}", velocity);
 
@@ -4790,7 +4790,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 objdata.TextureEntry = textureEntry;
             }
             Vector3 pos = new Vector3(objdata.ObjectData, 16);
-            pos.X = 100f;
+            pos = pos.WithX(100f);
             objdata.ID = 8880000;
             objdata.NameValue = Utils.StringToBytes("FirstName STRING RW SV Test \nLastName STRING RW SV User ");
             //Vector3 pos2 = new Vector3(100f, 100f, 23f);
@@ -12196,7 +12196,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             else
             {
                 int processedLength = 0;
-                int maxChunkSize = Settings.MAX_PACKET_SIZE - 100;
+                int maxChunkSize = 1200 - 100; // 1200 is the packet size limit the 1.x library defined as Settings.MAX_PACKET_SIZE
                 int packetNumber = 0;
                 int assetLength = asset.Data.Length;
 

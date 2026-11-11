@@ -43,6 +43,7 @@
     <Project Path="InWorldz/Halcyon/Halcyon.csproj" />
     <Project Path="InWorldz/InWorldz.ApplicationPlugins/InWorldz.ApplicationPlugins.csproj" />
     <Project Path="InWorldz/InWorldz.Phlox.Engine/InWorldz.Phlox.Engine.csproj" />
+    <Project Path="InWorldz/InWorldz.Phlox/InWorldz.Phlox.csproj" />
     <Project Path="InWorldz/InWorldz.Region.Data.Thoosa/InWorldz.Region.Data.Thoosa.csproj" />
     <Project Path="InWorldz/InWorldz.RemoteAdmin/InWorldz.RemoteAdmin.csproj" />
     <Project Path="InWorldz/InWorldz.Testing/InWorldz.Testing.csproj" />

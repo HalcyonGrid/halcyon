@@ -169,7 +169,7 @@ namespace OpenSim.Region.FrameworkTests
             var neighbors = srm.GetNeighborsSnapshot();
             Assert.AreEqual(1, neighbors.Count);
 
-            CompareObjects.Equals((SimpleRegionInfo)info, neighbors[0].RegionInfo);
+            Assert.IsTrue(new CompareLogic().Compare((SimpleRegionInfo)info, neighbors[0].RegionInfo).AreEqual);
 
             Assert.AreEqual(1, stateChangeCounts[NeighborStateChangeType.NeighborUp]);
             stateChangeCounts.Clear();
@@ -209,7 +209,7 @@ namespace OpenSim.Region.FrameworkTests
             var neighbors = srm.GetNeighborsSnapshot();
             Assert.AreEqual(1, neighbors.Count);
 
-            CompareObjects.Equals((SimpleRegionInfo)info, neighbors[0].RegionInfo);
+            Assert.IsTrue(new CompareLogic().Compare((SimpleRegionInfo)info, neighbors[0].RegionInfo).AreEqual);
 
             response.Dispose();
 

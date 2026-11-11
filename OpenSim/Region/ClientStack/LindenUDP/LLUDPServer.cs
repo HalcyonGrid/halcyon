@@ -109,7 +109,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// <summary>Handlers for incoming packets</summary>
         //PacketEventDictionary packetEvents = new PacketEventDictionary();
         /// <summary>Incoming packets that are awaiting handling</summary>
-        private LibreMetaverse.BlockingQueue<IncomingPacket> packetInbox = new LibreMetaverse.BlockingQueue<IncomingPacket>();
+        private readonly System.Collections.Concurrent.BlockingCollection<IncomingPacket> packetInbox = new System.Collections.Concurrent.BlockingCollection<IncomingPacket>();
         /// <summary></summary>
         //private UDPClientCollection m_clients = new UDPClientCollection();
         /// <summary>Bandwidth throttle for this UDP server</summary>
@@ -863,7 +863,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             #endregion Ping Check Handling
 
             // Inbox insertion
-            packetInbox.Enqueue(new IncomingPacket(udpClient, packet));
+            packetInbox.Add(new IncomingPacket(udpClient, packet));
         }
 
         #region BinaryStats
@@ -1060,9 +1060,9 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             {
                 try
                 {
-                    IncomingPacket incomingPacket = null;
+                    IncomingPacket incomingPacket;
 
-                    if (packetInbox.Dequeue(100, ref incomingPacket))
+                    if (packetInbox.TryTake(out incomingPacket, 100))
                         ProcessInPacket(incomingPacket);//, incomingPacket); Util.FireAndForget(ProcessInPacket, incomingPacket);
                 }
                 catch (Exception ex)
@@ -1075,7 +1075,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
             if (packetInbox.Count > 0)
                 m_log.Warn("[LLUDPSERVER]: IncomingPacketHandler is shutting down, dropping " + packetInbox.Count + " packets");
-            packetInbox.Clear();
+            while (packetInbox.TryTake(out _)) { }
 
             Watchdog.RemoveThread();
         }

@@ -39,7 +39,7 @@ using InWorldz.Phlox.Serialization;
 using System.IO;
 using log4net;
 using System.Reflection;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Framework;
 
@@ -60,7 +60,7 @@ namespace InWorldz.Phlox.Engine
         /// <summary>
         /// The connection to the databases is kept open for the duration of the application
         /// </summary>
-        private SQLiteConnection _connection;
+        private SqliteConnection _connection;
 
 
         private DateTime _lastReport = DateTime.Now;
@@ -140,7 +140,7 @@ namespace InWorldz.Phlox.Engine
 
         private void SetupAndOpenDatabase()
         {
-            _connection = new SQLiteConnection(
+            _connection = new SqliteConnection(
                 String.Format("Data Source={0}", this.GetDBFileName()));
 
             _connection.Open();
@@ -149,7 +149,7 @@ namespace InWorldz.Phlox.Engine
                                                 "FROM sqlite_master " +
                                                 "WHERE type = 'table' AND tbl_name='StateData';";
 
-            using (SQLiteCommand cmd = new SQLiteCommand(INITIALIZED_QUERY, _connection))
+            using (SqliteCommand cmd = new SqliteCommand(INITIALIZED_QUERY, _connection))
             {
                 long count = (long)cmd.ExecuteScalar();
 
@@ -160,7 +160,7 @@ namespace InWorldz.Phlox.Engine
                                                     "   state_data BLOB " +
                                                     ")";
 
-                    using (SQLiteCommand createCmd = new SQLiteCommand(SETUP_QUERY, _connection))
+                    using (SqliteCommand createCmd = new SqliteCommand(SETUP_QUERY, _connection))
                     {
                         createCmd.ExecuteNonQuery();
                     }
@@ -257,21 +257,22 @@ namespace InWorldz.Phlox.Engine
             lock (_connection)
             {
                 //write each state to disk
-                SQLiteTransaction transaction = _connection.BeginTransaction();
-
-                try
+                using (SqliteTransaction transaction = _connection.BeginTransaction())
                 {
-                    foreach (StateDataRequest req in data)
+                    try
                     {
-                        this.SaveStateToDisk(req);
-                    }
+                        foreach (StateDataRequest req in data)
+                        {
+                            this.SaveStateToDisk(req);
+                        }
 
-                    transaction.Commit();
-                }
-                catch
-                {
-                    transaction.Rollback();
-                    throw;
+                        transaction.Commit();
+                    }
+                    catch
+                    {
+                        transaction.Rollback();
+                        throw;
+                    }
                 }
             }
         }
@@ -346,7 +347,7 @@ namespace InWorldz.Phlox.Engine
 
             lock (_connection)
             {
-                using (SQLiteCommand cmd = new SQLiteCommand(deleteQuery.ToString(), _connection))
+                using (SqliteCommand cmd = new SqliteCommand(deleteQuery.ToString(), _connection))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -378,15 +379,15 @@ namespace InWorldz.Phlox.Engine
                 lock (_connection)
                 {
                     const string FIND_CMD = "SELECT state_data FROM StateData WHERE item_id = @itemId";
-                    using (SQLiteCommand cmd = new SQLiteCommand(FIND_CMD, _connection))
+                    using (SqliteCommand cmd = new SqliteCommand(FIND_CMD, _connection))
                     {
-                        SQLiteParameter itemIdParam = cmd.CreateParameter();
+                        SqliteParameter itemIdParam = cmd.CreateParameter();
                         itemIdParam.ParameterName = "@itemId";
                         itemIdParam.Value = itemId.Guid.ToString("N");
 
                         cmd.Parameters.Add(itemIdParam);
 
-                        using (SQLiteDataReader reader = cmd.ExecuteReader())
+                        using (SqliteDataReader reader = cmd.ExecuteReader())
                         {
                             if (reader.Read())
                             {
@@ -480,13 +481,17 @@ namespace InWorldz.Phlox.Engine
         private void WriteBlobRow(UUID uuid, MemoryStream ms)
         {
             const string INSERT_CMD = "INSERT OR REPLACE INTO StateData(item_id, state_data) VALUES(@itemId, @stateBlob)";
-            using (SQLiteCommand cmd = new SQLiteCommand(INSERT_CMD, _connection))
+            // CreateCommand enlists in the connection's open transaction; Microsoft.Data.Sqlite, unlike
+            // System.Data.SQLite, refuses to run a command that is not enlisted while one is pending.
+            using (SqliteCommand cmd = _connection.CreateCommand())
             {
-                SQLiteParameter itemIdParam = cmd.CreateParameter();
+                cmd.CommandText = INSERT_CMD;
+
+                SqliteParameter itemIdParam = cmd.CreateParameter();
                 itemIdParam.ParameterName = "@itemId";
                 itemIdParam.Value = uuid.Guid.ToString("N");
 
-                SQLiteParameter stateBlobParam = cmd.CreateParameter();
+                SqliteParameter stateBlobParam = cmd.CreateParameter();
                 stateBlobParam.ParameterName = "@stateBlob";
                 stateBlobParam.Value = ms.ToArray();
 

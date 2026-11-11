@@ -36,7 +36,7 @@ namespace OpenSim
     /// <summary>
     /// Consoleless OpenSimulator region server
     /// </summary>
-    public class OpenSimBackground : OpenSim
+    public class OpenSimBackground : HalcyonSimulator
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 

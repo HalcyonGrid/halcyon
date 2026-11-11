@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../InWorldz/InWorldz.Phlox/InWorldz.Phlox.csproj" />
     <ProjectReference Include="../../../InWorldz/InWorldz.Testing/InWorldz.Testing.csproj" />
     <ProjectReference Include="../../Framework/OpenSim.Framework.csproj" />
     <ProjectReference Include="../../Framework/Communications/OpenSim.Framework.Communications.csproj" />
@@ -30,15 +31,6 @@
     <PackageReference Include="protobuf-net" />
     <PackageReference Include="SmartThreadPool.dll" />
     <PackageReference Include="System.Drawing.Common" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Reference Include="Antlr3.Runtime">
-      <HintPath>../../../lib/Antlr3.Runtime.dll</HintPath>
-    </Reference>
-    <Reference Include="InWorldz.Phlox">
-      <HintPath>../../../lib/InWorldz.Phlox.dll</HintPath>
-    </Reference>
   </ItemGroup>
 
 </Project>

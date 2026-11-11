@@ -13,7 +13,6 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Runtime.Remoting.Lifetime;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -725,7 +724,7 @@ namespace InWorldz.Phlox.Engine
         private Quaternion Rot2Quaternion(LSL_Rotation r)
         {
             Quaternion q = r;   // LSL_Rotation and Quaternion are the same type
-            q.Normalize();
+            q = Quaternion.Normalize(q);
             return q;
         }
 
@@ -1430,7 +1429,7 @@ namespace InWorldz.Phlox.Engine
 
             // Maintain compatibility. llWind's legacy behavior is
             // that is does not return any z-data.
-            wind.Z = 0.0f;
+            wind = wind.WithZ(0.0f);
 
             return wind;
         }
@@ -1449,9 +1448,9 @@ namespace InWorldz.Phlox.Engine
 
                 Vector3 windSpeed = module.WindSpeed(x, y, z);
 
-                wind.X = windSpeed.X;
-                wind.Y = windSpeed.Y;
-                wind.Z = windSpeed.Z;
+                wind = wind.WithX(windSpeed.X);
+                wind = wind.WithY(windSpeed.Y);
+                wind = wind.WithZ(windSpeed.Z);
             }
             return wind;
         }
@@ -1576,11 +1575,11 @@ namespace InWorldz.Phlox.Engine
 
                     // Adjust them based on the flags.
                     if ((statusrotationaxis & ScriptBaseClass.STATUS_ROTATE_X) != 0)
-                        lockedaxis.X = locked;
+                        lockedaxis = lockedaxis.WithX(locked);
                     if ((statusrotationaxis & ScriptBaseClass.STATUS_ROTATE_Y) != 0)
-                        lockedaxis.Y = locked;
+                        lockedaxis = lockedaxis.WithY(locked);
                     if ((statusrotationaxis & ScriptBaseClass.STATUS_ROTATE_Z) != 0)
-                        lockedaxis.Z = locked;
+                        lockedaxis = lockedaxis.WithZ(locked);
 
                     // Convert the rotation axes to locked axes.
                     physActor.LockAngularMotion(lockedaxis);
@@ -1695,22 +1694,22 @@ namespace InWorldz.Phlox.Engine
             if (physActor != null && physActor.IsPhysical)
             {
                 if (scale.X > World.m_maxPhys)
-                    scale.X = World.m_maxPhys;
+                    scale = scale.WithX(World.m_maxPhys);
                 if (scale.Y > World.m_maxPhys)
-                    scale.Y = World.m_maxPhys;
+                    scale = scale.WithY(World.m_maxPhys);
                 if (scale.Z > World.m_maxPhys)
-                    scale.Z = World.m_maxPhys;
+                    scale = scale.WithZ(World.m_maxPhys);
             }
             if (scale.X > World.m_maxNonphys)
-                scale.X = World.m_maxNonphys;
+                scale = scale.WithX(World.m_maxNonphys);
             if (scale.Y > World.m_maxNonphys)
-                scale.Y = World.m_maxNonphys;
+                scale = scale.WithY(World.m_maxNonphys);
             if (scale.Z > World.m_maxNonphys)
-                scale.Z = World.m_maxNonphys;
+                scale = scale.WithZ(World.m_maxNonphys);
             Vector3 tmp = part.Scale;
-            tmp.X = (float)scale.X;
-            tmp.Y = (float)scale.Y;
-            tmp.Z = (float)scale.Z;
+            tmp = tmp.WithX((float)scale.X);
+            tmp = tmp.WithY((float)scale.Y);
+            tmp = tmp.WithZ((float)scale.Z);
             part.Scale = tmp;
             part.ScheduleFullUpdate(PrimUpdateFlags.FindBest);
 
@@ -1742,9 +1741,9 @@ namespace InWorldz.Phlox.Engine
             if (face >= 0 && face < part.GetNumberOfSides())
             {
                 texcolor = tex.CreateFace((uint)face).RGBA;
-                texcolor.R = Util.Clip((float)color.X, 0.0f, 1.0f);
-                texcolor.G = Util.Clip((float)color.Y, 0.0f, 1.0f);
-                texcolor.B = Util.Clip((float)color.Z, 0.0f, 1.0f);
+                texcolor = texcolor.WithR(Util.Clip((float)color.X, 0.0f, 1.0f));
+                texcolor = texcolor.WithG(Util.Clip((float)color.Y, 0.0f, 1.0f));
+                texcolor = texcolor.WithB(Util.Clip((float)color.Z, 0.0f, 1.0f));
                 tex.FaceTextures[face].RGBA = texcolor;
                 part.UpdateTexture(tex, Changed.COLOR);
                 return;
@@ -1756,15 +1755,15 @@ namespace InWorldz.Phlox.Engine
                     if (tex.FaceTextures[i] != null)
                     {
                         texcolor = tex.FaceTextures[i].RGBA;
-                        texcolor.R = Util.Clip((float)color.X, 0.0f, 1.0f);
-                        texcolor.G = Util.Clip((float)color.Y, 0.0f, 1.0f);
-                        texcolor.B = Util.Clip((float)color.Z, 0.0f, 1.0f);
+                        texcolor = texcolor.WithR(Util.Clip((float)color.X, 0.0f, 1.0f));
+                        texcolor = texcolor.WithG(Util.Clip((float)color.Y, 0.0f, 1.0f));
+                        texcolor = texcolor.WithB(Util.Clip((float)color.Z, 0.0f, 1.0f));
                         tex.FaceTextures[i].RGBA = texcolor;
                     }
                     texcolor = tex.DefaultTexture.RGBA;
-                    texcolor.R = Util.Clip((float)color.X, 0.0f, 1.0f);
-                    texcolor.G = Util.Clip((float)color.Y, 0.0f, 1.0f);
-                    texcolor.B = Util.Clip((float)color.Z, 0.0f, 1.0f);
+                    texcolor = texcolor.WithR(Util.Clip((float)color.X, 0.0f, 1.0f));
+                    texcolor = texcolor.WithG(Util.Clip((float)color.Y, 0.0f, 1.0f));
+                    texcolor = texcolor.WithB(Util.Clip((float)color.Z, 0.0f, 1.0f));
                     tex.DefaultTexture.RGBA = texcolor;
                 }
                 part.UpdateTexture(tex, Changed.COLOR);
@@ -1944,7 +1943,7 @@ namespace InWorldz.Phlox.Engine
             if (face >= 0 && face < part.GetNumberOfSides())
             {
                 texcolor = tex.CreateFace((uint)face).RGBA;
-                texcolor.A = Util.Clip((float)alpha, 0.0f, 1.0f);
+                texcolor = texcolor.WithA(Util.Clip((float)alpha, 0.0f, 1.0f));
                 tex.FaceTextures[face].RGBA = texcolor;
                 part.UpdateTexture(tex, Changed.COLOR);
                 return;
@@ -1956,12 +1955,12 @@ namespace InWorldz.Phlox.Engine
                     if (tex.FaceTextures[i] != null)
                     {
                         texcolor = tex.FaceTextures[i].RGBA;
-                        texcolor.A = Util.Clip((float)alpha, 0.0f, 1.0f);
+                        texcolor = texcolor.WithA(Util.Clip((float)alpha, 0.0f, 1.0f));
                         tex.FaceTextures[i].RGBA = texcolor;
                     }
                 }
                 texcolor = tex.DefaultTexture.RGBA;
-                texcolor.A = Util.Clip((float)alpha, 0.0f, 1.0f);
+                texcolor = texcolor.WithA(Util.Clip((float)alpha, 0.0f, 1.0f));
                 tex.DefaultTexture.RGBA = texcolor;
                 part.UpdateTexture(tex, Changed.COLOR);
                 return;
@@ -2090,23 +2089,23 @@ namespace InWorldz.Phlox.Engine
                 for (i = 0; i < part.GetNumberOfSides(); i++)
                 {
                     texcolor = tex.GetFace((uint)i).RGBA;
-                    rgb.X += texcolor.R;
-                    rgb.Y += texcolor.G;
-                    rgb.Z += texcolor.B;
+                    rgb = rgb.WithX(rgb.X + texcolor.R);
+                    rgb = rgb.WithY(rgb.Y + texcolor.G);
+                    rgb = rgb.WithZ(rgb.Z + texcolor.B);
                 }
 
-                rgb.X /= (float)part.GetNumberOfSides();
-                rgb.Y /= (float)part.GetNumberOfSides();
-                rgb.Z /= (float)part.GetNumberOfSides();
+                rgb = rgb.WithX(rgb.X / (float)part.GetNumberOfSides());
+                rgb = rgb.WithY(rgb.Y / (float)part.GetNumberOfSides());
+                rgb = rgb.WithZ(rgb.Z / (float)part.GetNumberOfSides());
 
                 return rgb;
             }
             if (face >= 0 && face < part.GetNumberOfSides())
             {
                 texcolor = tex.GetFace((uint)face).RGBA;
-                rgb.X = texcolor.R;
-                rgb.Y = texcolor.G;
-                rgb.Z = texcolor.B;
+                rgb = rgb.WithX(texcolor.R);
+                rgb = rgb.WithY(texcolor.G);
+                rgb = rgb.WithZ(texcolor.B);
                 return rgb;
             }
             else
@@ -2423,7 +2422,7 @@ namespace InWorldz.Phlox.Engine
         {
             LSL_Vector RootPos_v = new LSL_Vector(part.ParentGroup.AbsolutePosition);
             LSL_Vector Offset_v = new LSL_Vector(part.OffsetPosition);
-            LSL_Rotation RootRot_r = new LSL_Rotation(part.ParentGroup.GroupRotation);
+            LSL_Rotation RootRot_r = part.ParentGroup.GroupRotation;
             return (RootPos_v + (Offset_v * RootRot_r));
         }
 
@@ -2597,7 +2596,7 @@ namespace InWorldz.Phlox.Engine
         {
             if (force.Length() > 20000.0f)
             {
-                force.Normalize();
+                force = Vector3.Normalize(force);
                 force = force * 20000.0f;
             }
             m_host.ApplyImpulse(force, local != 0);
@@ -3325,7 +3324,7 @@ namespace InWorldz.Phlox.Engine
         public string iwRezPrim(LSL_List primParams, LSL_List particleSystem, LSL_List inventory,  LSL_Vector lslpos, LSL_Vector lslvel, LSL_Rotation lslrot, int param)
         {
             Vector3 pos = new Vector3(lslpos);
-            Quaternion rot = new Quaternion(lslrot);
+            Quaternion rot = lslrot;
             Vector3 vel = new Vector3(lslvel);
             SceneObjectPart part = null;
             SceneObjectGroup new_group = null;
@@ -3519,7 +3518,7 @@ namespace InWorldz.Phlox.Engine
 
                 //apply the rotation angle against this axis
                 newRot = LSL_Rotation.CreateFromAxisAngle(rotAxis, angle);
-                newRot.Normalize();
+                newRot = Quaternion.Normalize(newRot);
                 
                 //cross our new forward direction with world Z to get a local level RIGHT/LEFT vector
                 LSL_Vector newFwd = LSL_Vector.Normalize(forward * newRot);
@@ -6218,10 +6217,10 @@ namespace InWorldz.Phlox.Engine
                 float length = (float)Math.Sqrt(rot.X * rot.X + rot.Y * rot.Y +
                         rot.Z * rot.Z + rot.W * rot.W);
 
-                rot.X /= length;
-                rot.Y /= length;
-                rot.Z /= length;
-                rot.W /= length;
+                rot = rot.WithX(rot.X / length);
+                rot = rot.WithY(rot.Y / length);
+                rot = rot.WithZ(rot.Z / length);
+                rot = rot.WithW(rot.W / length);
 
             }
 
@@ -6250,10 +6249,10 @@ namespace InWorldz.Phlox.Engine
                 float length = (float)Math.Sqrt(rot.X * rot.X + rot.Y * rot.Y +
                         rot.Z * rot.Z + rot.W * rot.W);
 
-                rot.X /= length;
-                rot.Y /= length;
-                rot.Z /= length;
-                rot.W /= length;
+                rot = rot.WithX(rot.X / length);
+                rot = rot.WithY(rot.Y / length);
+                rot = rot.WithZ(rot.Z / length);
+                rot = rot.WithW(rot.W / length);
             }
 
             float angle = (float)(2 * Math.Acos(rot.W));
@@ -6390,17 +6389,10 @@ namespace InWorldz.Phlox.Engine
 
         public LSL_Vector llGetSunDirection()
         {
-            LSL_Vector SunDoubleVector3;
-            Vector3 SunFloatVector3;
-
             // sunPosition estate setting is set in OpenSim.Region.CoreModules.SunModule
-            // have to convert from Vector3 (float) to LSL_Vector (double)
-            SunFloatVector3 = World.RegionInfo.RegionSettings.SunVector;
-            SunDoubleVector3.X = (float)SunFloatVector3.X;
-            SunDoubleVector3.Y = (float)SunFloatVector3.Y;
-            SunDoubleVector3.Z = (float)SunFloatVector3.Z;
+            Vector3 SunFloatVector3 = World.RegionInfo.RegionSettings.SunVector;
 
-            return SunDoubleVector3;
+            return new LSL_Vector(SunFloatVector3.X, SunFloatVector3.Y, SunFloatVector3.Z);
         }
 
         public LSL_Vector llGetTextureOffset(int face)
@@ -6418,9 +6410,9 @@ namespace InWorldz.Phlox.Engine
             }
             if (face >= 0 && face < part.GetNumberOfSides())
             {
-                offset.X = tex.GetFace((uint)face).OffsetU;
-                offset.Y = tex.GetFace((uint)face).OffsetV;
-                offset.Z = 0.0f;
+                offset = offset.WithX(tex.GetFace((uint)face).OffsetU);
+                offset = offset.WithY(tex.GetFace((uint)face).OffsetV);
+                offset = offset.WithZ(0.0f);
                 return offset;
             }
             else
@@ -6432,15 +6424,11 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llGetTextureScale(int side)
         {
             Primitive.TextureEntry tex = m_host.Shape.Textures;
-            LSL_Vector scale;
             if (side == -1)
             {
                 side = 0;
             }
-            scale.X = tex.GetFace((uint)side).RepeatU;
-            scale.Y = tex.GetFace((uint)side).RepeatV;
-            scale.Z = 0.0f;
-            return scale;
+            return new LSL_Vector(tex.GetFace((uint)side).RepeatU, tex.GetFace((uint)side).RepeatV, 0.0f);
         }
 
         public float llGetTextureRot(int face)
@@ -8224,26 +8212,26 @@ namespace InWorldz.Phlox.Engine
 
                         case (int)ScriptBaseClass.PSYS_PART_START_COLOR:
                             tempv = rules.GetVector3Item(i + 1);
-                            prules.PartStartColor.R = (float)tempv.X;
-                            prules.PartStartColor.G = (float)tempv.Y;
-                            prules.PartStartColor.B = (float)tempv.Z;
+                            prules.PartStartColor = prules.PartStartColor.WithR((float)tempv.X);
+                            prules.PartStartColor = prules.PartStartColor.WithG((float)tempv.Y);
+                            prules.PartStartColor = prules.PartStartColor.WithB((float)tempv.Z);
                             break;
 
                         case (int)ScriptBaseClass.PSYS_PART_START_ALPHA:
                             tempf = (float)rules.GetLSLFloatItem(i + 1);
-                            prules.PartStartColor.A = tempf;
+                            prules.PartStartColor = prules.PartStartColor.WithA(tempf);
                             break;
 
                         case (int)ScriptBaseClass.PSYS_PART_END_COLOR:
                             tempv = rules.GetVector3Item(i + 1);
-                            prules.PartEndColor.R = (float)tempv.X;
-                            prules.PartEndColor.G = (float)tempv.Y;
-                            prules.PartEndColor.B = (float)tempv.Z;
+                            prules.PartEndColor = prules.PartEndColor.WithR((float)tempv.X);
+                            prules.PartEndColor = prules.PartEndColor.WithG((float)tempv.Y);
+                            prules.PartEndColor = prules.PartEndColor.WithB((float)tempv.Z);
                             break;
 
                         case (int)ScriptBaseClass.PSYS_PART_END_ALPHA:
                             tempf = (float)rules.GetLSLFloatItem(i + 1);
-                            prules.PartEndColor.A = tempf;
+                            prules.PartEndColor = prules.PartEndColor.WithA(tempf);
                             break;
 
                         case (int)ScriptBaseClass.PSYS_PART_START_SCALE:
@@ -8265,9 +8253,9 @@ namespace InWorldz.Phlox.Engine
 
                         case (int)ScriptBaseClass.PSYS_SRC_ACCEL:
                             tempv = rules.GetVector3Item(i + 1);
-                            prules.PartAcceleration.X = LimitFloat(tempv.X, 100.0f, true);
-                            prules.PartAcceleration.Y = LimitFloat(tempv.Y, 100.0f, true);
-                            prules.PartAcceleration.Z = LimitFloat(tempv.Z, 100.0f, true);
+                            prules.PartAcceleration = prules.PartAcceleration.WithX(LimitFloat(tempv.X, 100.0f, true));
+                            prules.PartAcceleration = prules.PartAcceleration.WithY(LimitFloat(tempv.Y, 100.0f, true));
+                            prules.PartAcceleration = prules.PartAcceleration.WithZ(LimitFloat(tempv.Z, 100.0f, true));
                             break;
 
                         case (int)ScriptBaseClass.PSYS_SRC_PATTERN:
@@ -8341,9 +8329,9 @@ namespace InWorldz.Phlox.Engine
                         case (int)ScriptBaseClass.PSYS_SRC_OMEGA:
                             // AL: This is an assumption, since it is the only thing that would match.
                             tempv = rules.GetVector3Item(i + 1);
-                            prules.AngularVelocity.X = (float)tempv.X;
-                            prules.AngularVelocity.Y = (float)tempv.Y;
-                            prules.AngularVelocity.Z = (float)tempv.Z;
+                            prules.AngularVelocity = prules.AngularVelocity.WithX((float)tempv.X);
+                            prules.AngularVelocity = prules.AngularVelocity.WithY((float)tempv.Y);
+                            prules.AngularVelocity = prules.AngularVelocity.WithZ((float)tempv.Z);
                             break;
 
                         case (int)ScriptBaseClass.PSYS_SRC_ANGLE_BEGIN:
@@ -9070,23 +9058,23 @@ namespace InWorldz.Phlox.Engine
             shapeBlock.ProfileCurve = (byte)holeshape;
             if (cut.X < 0f)
             {
-                cut.X = 0f;
+                cut = cut.WithX(0f);
             }
             if (cut.X > 1f)
             {
-                cut.X = 1f;
+                cut = cut.WithX(1f);
             }
             if (cut.Y < 0f)
             {
-                cut.Y = 0f;
+                cut = cut.WithY(0f);
             }
             if (cut.Y > 1f)
             {
-                cut.Y = 1f;
+                cut = cut.WithY(1f);
             }
             if (cut.Y - cut.X < 0.02f)
             {
-                cut.X = cut.Y - 0.02f;
+                cut = cut.WithX(cut.Y - 0.02f);
             }
             shapeBlock.ProfileBegin = (ushort)(50000 * cut.X);
             shapeBlock.ProfileEnd = (ushort)(50000 * (1 - cut.Y));
@@ -9101,19 +9089,19 @@ namespace InWorldz.Phlox.Engine
             shapeBlock.ProfileHollow = (ushort)(50000 * hollow);
             if (twist.X < -1.0f)
             {
-                twist.X = -1.0f;
+                twist = twist.WithX(-1.0f);
             }
             if (twist.X > 1.0f)
             {
-                twist.X = 1.0f;
+                twist = twist.WithX(1.0f);
             }
             if (twist.Y < -1.0f)
             {
-                twist.Y = -1.0f;
+                twist = twist.WithY(-1.0f);
             }
             if (twist.Y > 1.0f)
             {
-                twist.Y = 1.0f;
+                twist = twist.WithY(1.0f);
             }
             shapeBlock.PathTwistBegin = (sbyte)(100 * twist.X);
             shapeBlock.PathTwist = (sbyte)(100 * twist.Y);
@@ -9136,60 +9124,60 @@ namespace InWorldz.Phlox.Engine
 
             if (taper_b.X < 0f)
             {
-                taper_b.X = 0f;
+                taper_b = taper_b.WithX(0f);
             }
             if (taper_b.X > 2f)
             {
-                taper_b.X = 2f;
+                taper_b = taper_b.WithX(2f);
             }
             if (taper_b.Y < 0f)
             {
-                taper_b.Y = 0f;
+                taper_b = taper_b.WithY(0f);
             }
             if (taper_b.Y > 2f)
             {
-                taper_b.Y = 2f;
+                taper_b = taper_b.WithY(2f);
             }
             shapeBlock.PathScaleX = (byte)(100 * (2.0 - taper_b.X));
             shapeBlock.PathScaleY = (byte)(100 * (2.0 - taper_b.Y));
             if (topshear.X < -0.5f)
             {
-                topshear.X = -0.5f;
+                topshear = topshear.WithX(-0.5f);
             }
             if (topshear.X > 0.5f)
             {
-                topshear.X = 0.5f;
+                topshear = topshear.WithX(0.5f);
             }
             if (topshear.Y < -0.5f)
             {
-                topshear.Y = -0.5f;
+                topshear = topshear.WithY(-0.5f);
             }
             if (topshear.Y > 0.5f)
             {
-                topshear.Y = 0.5f;
+                topshear = topshear.WithY(0.5f);
             }
             shapeBlock.PathShearX = (byte)Primitive.PackPathShear(topshear.X);
             shapeBlock.PathShearY = (byte)Primitive.PackPathShear(topshear.Y);
 
             if (slice.X < 0f)
             {
-                slice.X = 0.0f;
+                slice = slice.WithX(0.0f);
             }
             if (slice.X > 0.98f)
             {
-                slice.X = 0.98f;
+                slice = slice.WithX(0.98f);
             }
             if (slice.Y < 0.02f)
             {
-                slice.Y = 0.02f;
+                slice = slice.WithY(0.02f);
             }
             if (slice.Y > 1.0f)
             {
-                slice.Y = 1.0f;
+                slice = slice.WithY(1.0f);
             }
             if (slice.Y - slice.X < 0.02f)
             {
-                slice.X = slice.Y - 0.02f;
+                slice = slice.WithX(slice.Y - 0.02f);
             }
             shapeBlock.PathBegin = (ushort)(50000 * slice.X);
             shapeBlock.PathEnd = (ushort)(50000 * (1 - slice.Y));
@@ -9215,23 +9203,23 @@ namespace InWorldz.Phlox.Engine
 
             if (dimple.X < 0f)
             {
-                dimple.X = 0f;
+                dimple = dimple.WithX(0f);
             }
             if (dimple.X > 1f)
             {
-                dimple.X = 1f;
+                dimple = dimple.WithX(1f);
             }
             if (dimple.Y < 0f)
             {
-                dimple.Y = 0f;
+                dimple = dimple.WithY(0f);
             }
             if (dimple.Y > 1f)
             {
-                dimple.Y = 1f;
+                dimple = dimple.WithY(1f);
             }
             if (dimple.Y - cut.X < 0.02f)
             {
-                dimple.X = cut.Y - 0.02f;
+                dimple = dimple.WithX(cut.Y - 0.02f);
             }
             shapeBlock.ProfileBegin = (ushort)(50000 * dimple.X);
             shapeBlock.ProfileEnd = (ushort)(50000 * (1 - dimple.Y));
@@ -9255,82 +9243,82 @@ namespace InWorldz.Phlox.Engine
 
             if (holesize.X < 0.01f)
             {
-                holesize.X = 0.01f;
+                holesize = holesize.WithX(0.01f);
             }
             if (holesize.X > 1f)
             {
-                holesize.X = 1f;
+                holesize = holesize.WithX(1f);
             }
             if (holesize.Y < 0.05f)
             {
-                holesize.Y = 0.05f;
+                holesize = holesize.WithY(0.05f);
             }
             if (holesize.Y > 0.5f)
             {
-                holesize.Y = 0.5f;
+                holesize = holesize.WithY(0.5f);
             }
             shapeBlock.PathScaleX = (byte)(100 * (2 - holesize.X));
             shapeBlock.PathScaleY = (byte)(100 * (2 - holesize.Y));
             if (topshear.X < -0.5f)
             {
-                topshear.X = -0.5f;
+                topshear = topshear.WithX(-0.5f);
             }
             if (topshear.X > 0.5f)
             {
-                topshear.X = 0.5f;
+                topshear = topshear.WithX(0.5f);
             }
             if (topshear.Y < -0.5f)
             {
-                topshear.Y = -0.5f;
+                topshear = topshear.WithY(-0.5f);
             }
             if (topshear.Y > 0.5f)
             {
-                topshear.Y = 0.5f;
+                topshear = topshear.WithY(0.5f);
             }
             shapeBlock.PathShearX = (byte)Primitive.PackPathShear(topshear.X);
             shapeBlock.PathShearY = (byte)Primitive.PackPathShear(topshear.Y);
             if (profilecut.X < 0f)
             {
-                profilecut.X = 0f;
+                profilecut = profilecut.WithX(0f);
             }
             if (profilecut.X > 1f)
             {
-                profilecut.X = 1f;
+                profilecut = profilecut.WithX(1f);
             }
             if (profilecut.Y < 0f)
             {
-                profilecut.Y = 0f;
+                profilecut = profilecut.WithY(0f);
             }
             if (profilecut.Y > 1f)
             {
-                profilecut.Y = 1f;
+                profilecut = profilecut.WithY(1f);
             }
             if (profilecut.Y - profilecut.X < 0.05f)
             {
-                profilecut.X = profilecut.Y - 0.05f;
+                profilecut = profilecut.WithX(profilecut.Y - 0.05f);
                 if (profilecut.X < 0.0f)
                 {
-                    profilecut.X = 0.0f;
-                    profilecut.Y = 0.05f;
+                    profilecut = profilecut.WithX(0.0f);
+                    profilecut = profilecut.WithY(0.05f);
                 }
             }
             shapeBlock.ProfileBegin = (ushort)(50000 * profilecut.X);
             shapeBlock.ProfileEnd = (ushort)(50000 * (1 - profilecut.Y));
             if (taper_a.X < -1f)
             {
-                taper_a.X = -1f;
+                taper_a = taper_a.WithX(-1f);
             }
             if (taper_a.X > 1f)
             {
-                taper_a.X = 1f;
+                taper_a = taper_a.WithX(1f);
             }
             if (taper_a.Y < -1f)
             {
-                taper_a.Y = -1f;
+                taper_a = taper_a.WithY(-1f);
             }
             if (taper_a.Y > 1f)
             {
-                taper_a.Y = 1f;
+                taper_a = taper_a.WithY(1f);
             }
             shapeBlock.PathTaperX = (sbyte)(100 * taper_a.X);
             shapeBlock.PathTaperY = (sbyte)(100 * taper_a.Y);
@@ -11686,7 +11674,7 @@ namespace InWorldz.Phlox.Engine
                                 {
                                     res.Add((int)(sitInfo.IsActive ? 1 : 0));
                                     res.Add(new LSL_Vector(sitInfo.Offset));
-                                    res.Add(new LSL_Rotation(sitInfo.Rotation));
+                                    res.Add(sitInfo.Rotation);
                                     continue;
                                 }
                             }
@@ -11694,7 +11682,7 @@ namespace InWorldz.Phlox.Engine
                             // No sit target info, or it's a ScenePresence.
                             res.Add((int)0);
                             res.Add(new LSL_Vector(Vector3.Zero));
-                            res.Add(new LSL_Rotation(Quaternion.Identity));
+                            res.Add(Quaternion.Identity);
                         }
                         break;
                 }
@@ -14134,7 +14122,7 @@ namespace InWorldz.Phlox.Engine
                         break;
                     case ScriptBaseClass.OBJECT_ROT:
                         Quaternion rot = av.Rotation;
-                        ret.Add(new LSL_Rotation(rot));
+                        ret.Add(rot);
                         break;
                     case ScriptBaseClass.OBJECT_VELOCITY:
                         Vector3 vel = av.Velocity;
@@ -15275,7 +15263,7 @@ namespace InWorldz.Phlox.Engine
             json = StripBOM(json);
             try
             {
-                OSD o = OSDParser.DeserializeJson(json);
+                OSD o = LitJsonOSD.DeserializeJson(json);
                 OSD specVal = JsonGetSpecific(o, specifiers, 0);
                 if (specVal == null) return ScriptBaseClass.JSON_INVALID;
                 string ret = OSDToJsonStringValue(specVal);
@@ -15299,7 +15287,7 @@ namespace InWorldz.Phlox.Engine
                 LitJson.JsonData json = DetectJson(text);
                 if (json == null)
                     json = new LitJson.JsonData(text);  // interpret non-json as a string
-                OSD o = OSDParser.DeserializeJson(json);
+                OSD o = LitJsonOSD.DeserializeJson(json);
                 return JsonNode2List(o);
             }
             catch (Exception)
@@ -15433,7 +15421,7 @@ namespace InWorldz.Phlox.Engine
                     {
                         array.Add(ListToJson(o));
                     }
-                    return OSDParser.SerializeJsonString(array);
+                    return LitJsonOSD.SerializeJsonString(array);
                 }
                 else if (type == ScriptBaseClass.JSON_OBJECT)
                 {
@@ -15446,7 +15434,7 @@ namespace InWorldz.Phlox.Engine
                             return ScriptBaseClass.JSON_INVALID;
                         map.Add((string)values.Data[i], ListToJson(values.Data[i + 1]));
                     }
-                    return OSDParser.SerializeJsonString(map);
+                    return LitJsonOSD.SerializeJsonString(map);
                 }
                 return ScriptBaseClass.JSON_INVALID;
             }
@@ -15569,7 +15557,7 @@ namespace InWorldz.Phlox.Engine
                         str = str.Substring(1, str.Length - 2);
                     json = new LitJson.JsonData(str);
                 }
-                return OSDParser.DeserializeJson(json);
+                return LitJsonOSD.DeserializeJson(json);
             }
 
             throw new Exception(ScriptBaseClass.JSON_INVALID);
@@ -15616,7 +15604,7 @@ namespace InWorldz.Phlox.Engine
                 if (jtype == LitJson.JsonType.None)
                     o = new OSDArray();
                 else
-                    o= OSDParser.DeserializeJson(str);
+                    o= LitJsonOSD.DeserializeJson(str);
                 JsonSetSpecific(null, o, specifiers, 0, value);
                 return OSDToJsonStringValue(o);
             }
@@ -15732,7 +15720,7 @@ namespace InWorldz.Phlox.Engine
             if (spec == null)
             {
                 LitJson.JsonData json = DetectJson(val);
-                return (json == null) ? OSD.FromString(val) : OSDParser.DeserializeJson(json);
+                return (json == null) ? OSD.FromString(val) : LitJsonOSD.DeserializeJson(json);
             }
 
             if (spec is int)
@@ -15757,7 +15745,7 @@ namespace InWorldz.Phlox.Engine
             if (json == null)
                 return ScriptBaseClass.JSON_INVALID;
 
-            OSD o = OSDParser.DeserializeJson(json);
+            OSD o = LitJsonOSD.DeserializeJson(json);
             OSD specVal = JsonGetSpecific(o, specifiers, 0);
             if (specVal == null)
                 return ScriptBaseClass.JSON_INVALID;
@@ -17129,7 +17117,7 @@ namespace InWorldz.Phlox.Engine
                     dataType == KeyframeAnimation.Data.Rotation)
                 {
                     LSL_Rotation rot = keyframes.GetQuaternionItem(i + (dataType == KeyframeAnimation.Data.Both ? 1 : 0));
-                    rot.Normalize();
+                    rot = Quaternion.Normalize(rot);
                     rotations.Add(rot);
                 }
                 float time = keyframes.GetLSLFloatItem(i + (dataType == KeyframeAnimation.Data.Both ? 2 : 1));
@@ -17765,7 +17753,7 @@ namespace InWorldz.Phlox.Engine
                 Util.ForceValidRegionXYZ(ref pos);
                 float zmin = (float)World.Heightmap.CalculateHeightAt(pos.X, pos.Y);
                 if (pos.Z < zmin)
-                    pos.Z = zmin;                
+                    pos = pos.WithZ(zmin);                
                 PositionsMap.Add(pos);
             }
 
