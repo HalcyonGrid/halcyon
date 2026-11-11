@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Scene, client and script engine stand-ins shared by the test projects. -->
+  <PropertyGroup>
+    <RootNamespace>InWorldz.Testing</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
+  </ItemGroup>
+
+</Project>

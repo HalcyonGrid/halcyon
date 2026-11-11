@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A region: the scene graph, the region modules that attach features to it, the viewer
+    client stack, region persistence, the physics abstraction and meshing, and the
+    in-process and grid-mode communication back ends.
+  -->
+  <PropertyGroup>
+    <RootNamespace>OpenSim.Region</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="FrameworkTests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+</Project>

@@ -1,40 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The region simulator executable. This project is the composition root: it is the only
+    place that sees every other assembly, and it decides what a running simulator is made of.
+  -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <RootNamespace>OpenSim</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Halcyon.addin.xml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="startuplogo.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Base/OpenSim.Base.csproj" />
-    <ProjectReference Include="../../OpenSim/Data/OpenSim.Data.csproj" />
-    <ProjectReference Include="../../OpenSim/Framework/OpenSim.Framework.csproj" />
-    <ProjectReference Include="../../OpenSim/Framework/Communications/OpenSim.Framework.Communications.csproj" />
-    <ProjectReference Include="../../OpenSim/Framework/Console/OpenSim.Framework.Console.csproj" />
-    <ProjectReference Include="../../OpenSim/Framework/Servers/OpenSim.Framework.Servers.csproj" />
-    <ProjectReference Include="../../OpenSim/Framework/Servers/HttpServer/OpenSim.Framework.Servers.HttpServer.csproj" />
-    <ProjectReference Include="../../OpenSim/Framework/Statistics/OpenSim.Framework.Statistics.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/ClientStack/OpenSim.Region.ClientStack.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/Communications/Local/OpenSim.Region.Communications.Local.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/Communications/OGS1/OpenSim.Region.Communications.OGS1.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/CoreModules/OpenSim.Region.CoreModules.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/Framework/OpenSim.Region.Framework.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/Interfaces/OpenSim.Region.Interfaces.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/Physics/Manager/OpenSim.Region.Physics.Manager.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="LibreMetaverse" />
-    <PackageReference Include="LibreMetaverse.StructuredData" />
-    <PackageReference Include="LibreMetaverse.Types" />
-    <PackageReference Include="log4net" />
-    <PackageReference Include="Mono.Addins" />
-    <PackageReference Include="nini-core" />
-    <PackageReference Include="XmlRpcCs" />
+    <ProjectReference Include="../InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
+    <ProjectReference Include="../../OpenSim/Region/Halcyon.Region.csproj" />
   </ItemGroup>
 
 </Project>

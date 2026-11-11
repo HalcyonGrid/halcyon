@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Hosts the Phlox LSL virtual machine inside a region and implements the LSL API
+    (the ll*, os*, iw* and bot* functions) against the scene.
+  -->
+  <PropertyGroup>
+    <RootNamespace>InWorldz.Phlox.Engine</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../InWorldz.Phlox/InWorldz.Phlox.csproj" />
+    <ProjectReference Include="../../OpenSim/Region/Halcyon.Region.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+</Project>

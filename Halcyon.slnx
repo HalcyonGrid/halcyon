@@ -1,84 +1,17 @@
 <Solution>
-  <Folder Name="/ApplicationPlugins/">
-    <Project Path="OpenSim/ApplicationPlugins/CreateCommsManager/OpenSim.ApplicationPlugins.CreateCommsManager.csproj" />
-    <Project Path="OpenSim/ApplicationPlugins/LoadRegions/OpenSim.ApplicationPlugins.LoadRegions.csproj" />
-    <Project Path="OpenSim/ApplicationPlugins/RegionModulesController/OpenSim.ApplicationPlugins.RegionModulesController.csproj" />
-  </Folder>
-  <Folder Name="/Base/">
-    <Project Path="OpenSim/Base/OpenSim.Base.csproj" />
-  </Folder>
-  <Folder Name="/Client/">
-    <Project Path="OpenSim/Client/Linden/OpenSim.Client.Linden.csproj" />
-  </Folder>
-  <Folder Name="/Data/">
-    <Project Path="Halcyon/Halcyon.Data.Inventory.MySQL/Halcyon.Data.Inventory.MySQL.csproj" />
-    <Project Path="OpenSim/Data/MySQL/OpenSim.Data.MySQL.csproj" />
-    <Project Path="OpenSim/Data/Null/OpenSim.Data.Null.csproj" />
-    <Project Path="OpenSim/Data/OpenSim.Data.csproj" />
-  </Folder>
-  <Folder Name="/Framework/">
-    <Project Path="OpenSim/Framework/AssetLoader/Filesystem/OpenSim.Framework.AssetLoader.Filesystem.csproj" />
-    <Project Path="OpenSim/Framework/Communications/OpenSim.Framework.Communications.csproj" />
-    <Project Path="OpenSim/Framework/Configuration/XML/OpenSim.Framework.Configuration.XML.csproj" />
-    <Project Path="OpenSim/Framework/Console/OpenSim.Framework.Console.csproj" />
-    <Project Path="OpenSim/Framework/OpenSim.Framework.csproj" />
-    <Project Path="OpenSim/Framework/RegionLoader/Filesystem/OpenSim.Framework.RegionLoader.Filesystem.csproj" />
-    <Project Path="OpenSim/Framework/RegionLoader/Web/OpenSim.Framework.RegionLoader.Web.csproj" />
-    <Project Path="OpenSim/Framework/Serialization/OpenSim.Framework.Serialization.csproj" />
-    <Project Path="OpenSim/Framework/Servers/HttpServer/OpenSim.Framework.Servers.HttpServer.csproj" />
-    <Project Path="OpenSim/Framework/Servers/OpenSim.Framework.Servers.csproj" />
-    <Project Path="OpenSim/Framework/Statistics/OpenSim.Framework.Statistics.csproj" />
-    <Project Path="OpenSim/Framework/Tests/OpenSim.Framework.Tests.csproj" />
-  </Folder>
-  <Folder Name="/Grid/">
-    <Project Path="OpenSim/Grid/Framework/OpenSim.Grid.Framework.csproj" />
-    <Project Path="OpenSim/Grid/GridServer.Modules/OpenSim.Grid.GridServer.Modules.csproj" />
-    <Project Path="OpenSim/Grid/GridServer/OpenSim.Grid.GridServer.csproj" />
-    <Project Path="OpenSim/Grid/MessagingServer.Modules/OpenSim.Grid.MessagingServer.Modules.csproj" />
-    <Project Path="OpenSim/Grid/MessagingServer/OpenSim.Grid.MessagingServer.csproj" />
-    <Project Path="OpenSim/Grid/UserServer.Modules/OpenSim.Grid.UserServer.Modules.csproj" />
-    <Project Path="OpenSim/Grid/UserServer/OpenSim.Grid.UserServer.csproj" />
-  </Folder>
-  <Folder Name="/InWorldz/">
+  <Folder Name="/src/">
     <Project Path="InWorldz/Halcyon/Halcyon.csproj" />
-    <Project Path="InWorldz/InWorldz.ApplicationPlugins/InWorldz.ApplicationPlugins.csproj" />
-    <Project Path="InWorldz/InWorldz.Phlox.Engine/InWorldz.Phlox.Engine.csproj" />
+    <Project Path="InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
     <Project Path="InWorldz/InWorldz.Phlox/InWorldz.Phlox.csproj" />
-    <Project Path="InWorldz/InWorldz.Region.Data.Thoosa/InWorldz.Region.Data.Thoosa.csproj" />
-    <Project Path="InWorldz/InWorldz.RemoteAdmin/InWorldz.RemoteAdmin.csproj" />
-    <Project Path="InWorldz/InWorldz.Testing/InWorldz.Testing.csproj" />
-    <Project Path="InWorldz/InWorldz.VivoxVoice/InWorldz.VivoxVoice.csproj" />
-    <Project Path="InWorldz/JWT/InWorldz.JWT.csproj" />
+    <Project Path="OpenSim/Framework/Halcyon.Framework.csproj" />
+    <Project Path="OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" />
+    <Project Path="OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" />
+    <Project Path="OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" />
+    <Project Path="OpenSim/Region/Halcyon.Region.csproj" />
   </Folder>
-  <Folder Name="/Region/">
-    <Project Path="OpenSim/Region/ClientStack/LindenUDP/OpenSim.Region.ClientStack.LindenUDP.csproj" />
-    <Project Path="OpenSim/Region/ClientStack/OpenSim.Region.ClientStack.csproj" />
-    <Project Path="OpenSim/Region/Communications/Local/OpenSim.Region.Communications.Local.csproj" />
-    <Project Path="OpenSim/Region/Communications/OGS1/OpenSim.Region.Communications.OGS1.csproj" />
-    <Project Path="OpenSim/Region/CoreModules/OpenSim.Region.CoreModules.csproj" />
-    <Project Path="OpenSim/Region/CoreModules/World/Terrain/DefaultEffects/OpenSim.Region.CoreModules.World.Terrain.DefaultEffects.csproj" />
-    <Project Path="OpenSim/Region/Framework/OpenSim.Region.Framework.csproj" />
-    <Project Path="OpenSim/Region/FrameworkTests/OpenSim.Region.FrameworkTests.csproj" />
-    <Project Path="OpenSim/Region/Interfaces/OpenSim.Region.Interfaces.csproj" />
-    <Project Path="OpenSim/Region/OptionalModules/OpenSim.Region.OptionalModules.csproj" />
-    <Project Path="OpenSim/Region/Physics/BasicPhysicsPlugin/OpenSim.Region.Physics.BasicPhysicsPlugin.csproj" />
-    <Project Path="OpenSim/Region/Physics/ConvexDecompositionDotNet/OpenSim.Region.Physics.ConvexDecompositionDotNet.csproj" />
-    <Project Path="OpenSim/Region/Physics/Manager/OpenSim.Region.Physics.Manager.csproj" />
-    <Project Path="OpenSim/Region/Physics/Meshing/OpenSim.Region.Physics.Meshing.csproj" />
-    <Project Path="OpenSim/Region/ScriptEngine/Shared/Api/Implementation/OpenSim.Region.ScriptEngine.Shared.Api.csproj" />
-    <Project Path="OpenSim/Region/ScriptEngine/Shared/Api/Runtime/OpenSim.Region.ScriptEngine.Shared.Api.Runtime.csproj" />
-    <Project Path="OpenSim/Region/ScriptEngine/Shared/OpenSim.Region.ScriptEngine.Shared.csproj" />
-    <Project Path="OpenSimProfile/Modules/OpenSimProfile.Modules.csproj" />
-  </Folder>
-  <Folder Name="/Servers/">
-    <Project Path="OpenSim/Servers/Base/OpenSim.Servers.Base.csproj" />
-  </Folder>
-  <Folder Name="/Services/">
-    <Project Path="OpenSim/Services/Base/OpenSim.Services.Base.csproj" />
-    <Project Path="OpenSim/Services/Interfaces/OpenSim.Services.Interfaces.csproj" />
-    <Project Path="OpenSim/Services/UserService/OpenSim.Services.UserService.csproj" />
-  </Folder>
-  <Folder Name="/Voice/">
-    <Project Path="MOSES/FreeswitchVoice/MOSES.FreeSwitchVoice.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="OpenSim/Framework/Tests/Halcyon.Framework.Tests.csproj" />
+    <Project Path="OpenSim/Region/FrameworkTests/Halcyon.Region.Tests.csproj" />
+    <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
   </Folder>
 </Solution>

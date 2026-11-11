@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Everything the simulator and the three grid servers share: core types, configuration,
+    console, HTTP and XML-RPC servers, inter-service communication, JWT, and grid-level
+    data access (users, grid, inventory) on MySQL.
+  -->
+  <PropertyGroup>
+    <RootNamespace>OpenSim.Framework</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="C5" />
+    <PackageReference Include="CoreJ2K.Skia" />
+    <PackageReference Include="InWorldz.Whip.Client" />
+    <PackageReference Include="LibreMetaverse" />
+    <PackageReference Include="LibreMetaverse.StructuredData" />
+    <PackageReference Include="LibreMetaverse.Types" />
+    <PackageReference Include="LitJson" />
+    <PackageReference Include="log4net" />
+    <PackageReference Include="Mono.Addins" />
+    <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="nini-core" />
+    <PackageReference Include="protobuf-net" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+    <PackageReference Include="SmartThreadPool.dll" />
+    <PackageReference Include="System.Drawing.Common" />
+    <PackageReference Include="XmlRpcCs" />
+  </ItemGroup>
+
+</Project>
