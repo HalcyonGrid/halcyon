@@ -1,6 +1,6 @@
 # 0022. Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out
 
-- Status: Accepted (targets and policy decided; implementation is handoff briefs 14 to 20; voice is open)
+- Status: Accepted (targets and policy decided; implementation is handoff briefs 14 to 20; voice decided by 0023: own WebRTC later)
 - Date: 2026-11-12
 
 ## Context
