@@ -10,10 +10,15 @@
     <Project Path="OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" />
     <Project Path="OpenSim/Region/Halcyon.Region.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" />
+    <Project Path="tools/Halcyon.Phlox.Tools/Halcyon.Phlox.Tools.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="OpenSim/Framework/Tests/Halcyon.Framework.Tests.csproj" />
     <Project Path="OpenSim/Region/FrameworkTests/Halcyon.Region.Tests.csproj" />
     <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
+    <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
     <Project Path="tests/Halcyon.Physics.Tests/Halcyon.Physics.Tests.csproj" />
     <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
   </Folder>
