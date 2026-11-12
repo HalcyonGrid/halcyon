@@ -76,7 +76,7 @@ see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `InWorldz/Halcyon/` | The simulator executable |
 | `OpenSim/Grid/` | The User, Grid and Messaging servers |
 | `bin/` | Run-time data: sample configuration, default assets, library inventory |
-| `docs/adr/` | Architecture decision records: why things are the way they are |
+| `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `doc/` | Older notes: JWT setup, remote admin API specs, bot script examples |
 

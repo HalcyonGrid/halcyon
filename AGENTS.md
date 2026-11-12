@@ -71,10 +71,15 @@ library inventory), not build output.
 
 ## Where decisions live
 
-`docs/adr/` holds the architecture decision records. Read the relevant one
-before changing something structural, and add a new record when you make a
-decision someone will later ask "why" about. Commit messages say what changed
-and why; `git log` is the progress log.
+`docs/adr/` holds the architecture decision records that bind Halcyon as a
+whole. A decision that concerns one project, and nobody who does not work on
+it, goes in that project's own series, `docs/<project>/adr/` (today `phlox`,
+`physics`, `assets`, `inventory` and `thoosa`; add a series when a project
+needs its first one). Every series is numbered without gaps. Cite a record
+from elsewhere as `ADR physics/0002`; a root record is just `ADR 0008`. Read
+the relevant record before changing something structural, and add a new one
+when you make a decision someone will later ask "why" about. Commit messages
+say what changed and why; `git log` is the progress log.
 
 ## Do not
 

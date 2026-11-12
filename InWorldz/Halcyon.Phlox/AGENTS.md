@@ -16,7 +16,7 @@ repository and was adapted to this layout.
 - `tools/Halcyon.Phlox.CompilerRunner/`: command-line compiler. `tools/Halcyon.Phlox.Tools/`:
   function-prototype and shim generation tooling (its inputs have drifted from the
   checked-in tables; see `docs/phlox/migration.md`).
-- `docs/phlox/`: architecture, migration status and bytecode notes. Decisions are in `docs/adr/`.
+- `docs/phlox/`: architecture, migration status and bytecode notes. Phlox's own decisions are in `docs/phlox/adr/`; decisions that bind all of Halcyon are in `docs/adr/`.
 
 ## Working agreements
 
@@ -25,7 +25,7 @@ repository and was adapted to this layout.
   records the compatibility impact. Scripts and saved script state in existing grids
   depend on them.
 - Prefer small, reviewable changes. When changing architecture or a lasting technical
-  direction, add or update a record in `docs/adr/`.
+  direction, add or update a record in `docs/phlox/adr/` (or in `docs/adr/` if it binds more than Phlox).
 - Keep documentation factual. Mark future work as planned and historical decisions as
   retrospective when the original rationale is not in the record.
 - Use `mise` for the SDK and tools; no machine-specific tool paths. Keep dependencies on
