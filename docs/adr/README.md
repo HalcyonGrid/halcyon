@@ -1,0 +1,53 @@
+# Architecture decision records
+
+Each file here records one decision that shaped Halcyon: what the situation was, what was
+decided, what followed from it, and the evidence. Records are numbered in the order they were
+written, not in the order the decisions were made, and are not edited once accepted; a change
+of mind is a new record that supersedes the old one. [ADR 0000](0000-record-architecture-decisions.md)
+explains the format.
+
+This series holds the decisions that bind Halcyon as a whole. A decision that concerns one project, and nobody who does not work on it, is recorded in that project's own series in `docs/<project>/adr/`, next to its documentation. Cite a record in this series by its number ("ADR 0008") and a record in a project series by series and number ("ADR physics/0002"); the number in a file name is its number within its own series. Every series is numbered without gaps.
+
+Records 0001 to 0007 were written in November 2026 from the git history, long after the
+decisions themselves. Many of the largest choices (the script engine, the physics engine, the
+asset server) were made inside InWorldz before the code was published in 2015 and left no
+written rationale; those records say plainly what is evidence and what is inference.
+
+| # | Decision | Status | Decided |
+|---|----------|--------|---------|
+| 0000 | [Record architecture decisions](0000-record-architecture-decisions.md) | Accepted | 2026-11-10 |
+| 0001 | [Fork from OpenSimulator 0.6.5](0001-fork-from-opensimulator-0-6-5.md) | Accepted | 2009-05 |
+| 0002 | [Phlox is the script engine](0002-phlox-script-engine.md) | Accepted | before 2015-09-11 |
+| 0003 | [Release as open source under the name Halcyon, and keep one codebase for many grids](0003-open-source-as-halcyon.md) | Accepted | 2015-09-07 |
+| 0004 | [Drop Prebuild; check in the project and solution files](0004-drop-prebuild-for-checked-in-projects.md) | Accepted | 2018-05-06 |
+| 0005 | [LibreMetaverse replaces libopenmetaverse](0005-libremetaverse-replaces-libopenmetaverse.md) | Accepted | 2016-12-05 |
+| 0006 | [JWT for remote admin and remote console, with a hand-written implementation](0006-jwt-for-remote-admin-and-console.md) | Accepted | 2016-09-08 |
+| 0007 | [Map subsystem removed ("killmap"), then partly restored](0007-map-subsystem-removed-then-restored.md) | Reversed | 2018-08-18 |
+
+Records from 0008 onward document the 2026 modernization (.NET 11, the consolidated project
+layout, the removal of run-time plugin loading, and so on).
+
+## Project series
+
+| Series | Covers | Records |
+| --- | --- | --- |
+| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 1 |
+| [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 1 |
+| [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement). | 1 |
+| [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
+
+## Records that changed number
+
+Earlier notes, briefs and commit messages may use the numbers these records were first given. Moving records out to project series and closing the gaps changed them:
+
+| Was | Now | Decision |
+| --- | --- | --- |
+| 0003 | physics/0001 | [PhysX is the physics engine; BasicPhysics is the fallback](../physics/adr/0001-physx-physics-engine.md) |
+| 0004 | assets/0001 | [Assets are stored in WHIP](../assets/adr/0001-whip-asset-server.md) |
+| 0005 | inventory/0001 | [Inventory storage: Cassandra with MySQL fallback, then MySQL only](../inventory/adr/0001-inventory-storage-cassandra-then-mysql.md) |
+| 0006 | thoosa/0001 | [Thoosa: protobuf serialization of scene objects](../thoosa/adr/0001-thoosa-protobuf-region-serialization.md) |
+| 0007 | 0003 | [Release as open source under the name Halcyon, and keep one codebase for many grids](0003-open-source-as-halcyon.md) |
+| 0008 | 0004 | [Drop Prebuild; check in the project and solution files](0004-drop-prebuild-for-checked-in-projects.md) |
+| 0009 | 0005 | [LibreMetaverse replaces libopenmetaverse](0005-libremetaverse-replaces-libopenmetaverse.md) |
+| 0010 | 0006 | [JWT for remote admin and remote console, with a hand-written implementation](0006-jwt-for-remote-admin-and-console.md) |
+| 0011 | 0007 | [Map subsystem removed ("killmap"), then partly restored](0007-map-subsystem-removed-then-restored.md) |
