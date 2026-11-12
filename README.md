@@ -21,7 +21,7 @@ about what it is before depending on it.
 | Tests | 78 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
 | Simulator | Starts standalone on Linux against MySQL, with assets on local disk and basic physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
 | Grid servers | Compile. Not yet started on .NET 11. |
-| Physics | **Basic physics only.** The PhysX engine is written against a Windows-only wrapper and is not built; the port to a cross-platform binding is planned. |
+| Physics | **Basic physics only, for now.** PhysX could not run off Windows and is being replaced by Jolt Physics ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)); the engine is chosen and proven, the port is not done. |
 | Windows | Not built or tested on this branch yet. |
 
 The last release that runs in production is on `master` (.NET Framework 4.7.1,

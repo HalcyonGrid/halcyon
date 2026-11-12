@@ -38,7 +38,7 @@ Records from 0008 onward document the 2026 modernization.
 
 | Series | Covers | Records |
 | --- | --- | --- |
-| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 1 |
+| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 2 |
 | [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
 | [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement). | 1 |
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
@@ -67,3 +67,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0026 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) |
 | 0027 | assets/0002 | [Assets go through Chattel; the simulator caches no assets](../assets/adr/0002-assets-through-chattel-no-simulator-cache.md) |
 | 0028 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) |
+| 0029 | physics/0002 | [Jolt Physics replaces PhysX](../physics/adr/0002-jolt-physics-replaces-physx.md) |

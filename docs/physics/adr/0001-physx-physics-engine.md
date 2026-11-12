@@ -1,6 +1,6 @@
 # 0001. PhysX is the physics engine; BasicPhysics is the fallback
 
-- Status: Accepted
+- Status: Superseded by [physics/0002](0002-jolt-physics-replaces-physx.md) as to the engine (2026-11-12). Basic physics remains the fallback.
 - Date: before 2015-09-11 (exact date not recorded); fallback role recorded 2015-09-28
 - Recorded: 2026-11-11, retrospectively from git history
 

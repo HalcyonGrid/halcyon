@@ -30,8 +30,8 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` | NUnit. `tests/legacy/` is not built: old fixtures awaiting triage |
 
 Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged.
-`InWorldz/InWorldz.PhysxPhysics/` is not in the solution (Windows-only wrapper,
-port pending). `bin/` holds run-time data (sample config, default assets,
+`InWorldz/InWorldz.PhysxPhysics/` is not in the solution: it is the old PhysX plugin,
+being ported to Jolt Physics (ADR physics/0002). `bin/` holds run-time data (sample config, default assets,
 library inventory), not build output.
 
 ## Rules that are easy to break
@@ -43,7 +43,7 @@ library inventory), not build output.
 2. **An abstraction needs two real implementations.** Do not add an interface,
    factory or provider for a thing that has one implementation; construct it.
    Keep an interface where two exist today (region storage: MySQL and null;
-   physics: PhysX and basic; communications: standalone and grid).
+   physics: Jolt and basic; communications: standalone and grid).
 3. **LibreMetaverse 3 structs are immutable.** `Vector3`, `Quaternion`,
    `Color4` cannot be assigned by component. Write `v = v.WithX(n)`
    (`OpenSim.Framework.VectorExtensions`).
