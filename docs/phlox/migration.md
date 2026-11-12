@@ -1,42 +1,43 @@
-# Modernization and migration
+# Modernization and migration status
 
-This document tracks the transition from the 2018 .NET Framework build to
-modern .NET. The target is SDK-style `net11.0`, using the .NET 11 SDK selected
-through the repository's `mise.toml`. See the related decisions in
-[`docs/adr/`](adr/).
+Phlox was moved from the 2018 .NET Framework build to SDK-style `net11.0` by its owner,
+and then imported into this repository (ADR 0024, 0025). This file records where that
+stands. Its decisions are ADR phlox/0001 to phlox/0003 (the history), 0008 to 0010 and 0015 (what was
+decided for the whole repository, Phlox included) and 0025 (the import and the ANTLR 4 plan).
 
-## Historical baseline
+## Done
 
-The last checked-in legacy project files target .NET Framework 4.7.1. They use
-classic MSBuild project files, `packages.config`, manually referenced ANTLR3
-assemblies, and x64 configurations. AppVeyor used Visual Studio 2017 on
-Windows and Mono on Ubuntu. The test project is NUnit-based and includes
-compiler, bytecode, VM, and state serialization fixtures.
+- SDK-style projects on `net11.0` for the library, the command-line runner, the tools and
+  the tests; the old `packages.config`, `app.config` and `AssemblyInfo.cs` are gone.
+- The .NET SDK and tools are pinned by this repository's `mise.toml`; versions of packages
+  are in `Directory.Packages.props`.
+- The generated parsers are reproducible on Linux: `mise run phlox:grammar` runs the ANTLR
+  3.5.3 Java tool and `mise run phlox:grammar:check` confirms nothing is stale. The 2018
+  .NET Framework generator (`antlr-dotnet-tool-3.3.1.7705`) and its `.bat` files were
+  removed; they remain in the history.
+- Phlox's own CI workflows, Dockerfile and AppVeyor file were retired; Halcyon's CI runs the
+  tests. They are kept in the history (`docs/phlox/retired/` in the import's merge commit).
+- 89 tests in `tests/Halcyon.Phlox.Tests` pass, including the serialized-state fixtures
+  (`StateTests/v1script.plx`, `phloxstate.plxs`). One container test of the command-line
+  compiler is in `tests/Halcyon.IntegrationTests/Phlox`.
+- C5 was removed from the library (`RuntimeState.EventQueue` is a `LinkedList`).
+- Two defects found by the new tests were fixed on import: culture-dependent number
+  parsing in the bytecode assembler, and unrecognised characters not rejecting a script.
 
-These are facts about the legacy baseline, not instructions for a new
-development environment. Existing serialized-state fixtures and observable LSL
-behavior are compatibility references during migration.
+## Open
 
-## Migration work
-
-- [ ] Convert library, runner, tooling, and test projects to SDK-style projects
-  targeting `net11.0`.
-- [ ] Select and pin the .NET SDK and required tools in `mise.toml`; use those
-  same versions in local instructions and CI.
-- [ ] Replace legacy package references with maintained compatible releases
-  and central package version management.
-- [ ] Resolve ANTLR3 runtime and generator packaging. Keep grammars and generated
-  C# aligned; do not describe the parser as ANTLR4 unless that complete
-  migration is done.
-- [ ] Replace the legacy AppVeyor build with GitHub Actions build and test
-  workflows for supported operating systems.
-- [ ] Preserve compiler, bytecode, runtime, and serialized-state behavior with
-  regression coverage. Record any intentional compatibility break in an ADR.
-- [ ] Add Testcontainers-based integration tests only for real external service
-  boundaries; the Phlox runtime's host interfaces are currently exercised
-  in-process.
-- [ ] Document verified restore, build, test, and tool-install commands after
-  the SDK projects and workflows land.
+- **ANTLR 4.** Antlr3.Runtime and StringTemplate3 last released in 2018. The port is handoff
+  brief 22, protected by golden bytecode output and a byte-identical rule. Do not call the
+  parser ANTLR 4 before the grammars, the generation and the runtime have all moved.
+- **`funcs.txt` has drifted.** `tools/Halcyon.Phlox.Tools` generates `Types/Defaults.cs`,
+  `Glue/SyscallShim.cs` and `Glue/ISystemAPI.cs` from `grammar/funcs.txt`, but on the current
+  files it stops with a parse error at line 450 and its output differs from the checked-in
+  tables, which are the truth. Until that is repaired, new LSL functions are added to those
+  three files and to `funcs.txt` by hand, in step, and `TableIndex` values never change.
+- **Unmerged Phlox branches.** `phlox/hal_prefixes` (HAL* names for the `IW*` constants and
+  `iw*` functions, aliased) and `phlox/euler-rotation-functions` (the Phlox half of an Euler
+  rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) were
+  kept as local branches, not merged. See the handoff status log for why.
 
 ## Compatibility checklist
 
@@ -44,9 +45,4 @@ behavior are compatibility references during migration.
 - Opcode values and bytecode assembler behavior.
 - Runtime numeric, string, list, event, and syscall semantics.
 - Existing state serialization fixtures, including older fixture versions.
-- Host integration interfaces and function names consumed by Halcyon.
-
-The checklist describes areas to validate; it does not claim that the
-modernization has already passed those checks. See the repository history for
-legacy context and the ADRs for decisions made during the transition.
-
+- Host integration interfaces and function names consumed by Halcyon (`InWorldz/InWorldz.Phlox.Engine`).

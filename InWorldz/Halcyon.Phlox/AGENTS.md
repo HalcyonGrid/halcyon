@@ -1,40 +1,52 @@
-# Repository guidance
+# Working on Halcyon.Phlox
 
-## Project overview
+Phlox is the LSL compiler and bytecode virtual machine (ADR 0002, 0024, 0025). This
+file adds to the root [AGENTS.md](../../AGENTS.md); it came with Phlox from its own
+repository and was adapted to this layout.
 
-Phlox is an LSL compiler and bytecode virtual machine. The main library is under
-`Source/Halcyon.Phlox`; `CompilerRunner` is a command-line host,
-`Halcyon.Phlox.Tools` contains grammar/function tooling, and `CompilerTests`
-contains compiler, VM, and state serialization tests. The canonical ANTLR3
-grammar sources live in `grammar/`.
+## Layout
+
+- `InWorldz/Halcyon.Phlox/` (here): compiler (`Compiler/`), bytecode assembler
+  (`ByteCompiler/`), runtime (`VM/`), values, listeners, syscall contracts and opcodes
+  (`Types/`), script and state serialization (`Serialization/`), and the host-facing
+  glue (`Glue/`).
+- `grammar/`: the ANTLR 3 grammar and template sources; see [grammar/AGENTS.md](grammar/AGENTS.md).
+- `tests/Halcyon.Phlox.Tests/`: compiler, bytecode, VM and serialized-state tests, with
+  the state fixtures. `tests/Halcyon.IntegrationTests/Phlox/`: the container test.
+- `tools/Halcyon.Phlox.CompilerRunner/`: command-line compiler. `tools/Halcyon.Phlox.Tools/`:
+  function-prototype and shim generation tooling (its inputs have drifted from the
+  checked-in tables; see `docs/phlox/migration.md`).
+- `docs/phlox/`: architecture, migration status and bytecode notes. Decisions are in `docs/adr/`.
 
 ## Working agreements
 
-- Keep user-visible behavior, LSL semantics, bytecode interpretation, and
-  serialized runtime-state compatibility stable unless a change explicitly
-  addresses them and records any compatibility impact.
-- Prefer small, reviewable changes. When changing architecture or a lasting
-  technical direction, add or update an ADR in `docs/adr/`.
-- Keep documentation factual. Mark future work as planned and historical
-  decisions as retrospective when the original rationale is not in the record.
-- Use the repository's `mise` configuration for the .NET SDK and other pinned
-  developer tools. Do not add machine-specific tool paths.
-- Keep dependencies on maintained compatible package releases and use central
-  package management where the project setup supports it.
-- Run the build and relevant tests for code changes when practical, and report
-  the exact commands and any environmental limits. Test suites should remain
-  deterministic and isolated; use Testcontainers only for integration tests
-  that need a real external service.
+- Keep user-visible behaviour, LSL semantics, bytecode interpretation and serialized
+  runtime-state compatibility stable unless a change explicitly addresses them and
+  records the compatibility impact. Scripts and saved script state in existing grids
+  depend on them.
+- Prefer small, reviewable changes. When changing architecture or a lasting technical
+  direction, add or update a record in `docs/adr/`.
+- Keep documentation factual. Mark future work as planned and historical decisions as
+  retrospective when the original rationale is not in the record.
+- Use `mise` for the SDK and tools; no machine-specific tool paths. Keep dependencies on
+  maintained compatible releases, versions in `Directory.Packages.props`.
+- Run the build and the relevant tests, and report the exact commands and any
+  environmental limits. `mise run test` runs the Phlox tests; they must stay
+  deterministic and isolated. Use Testcontainers only for tests that need a real
+  external service (`mise run test:integration`).
 
-## Repository layout
+## Source guidance
 
-- `Source/Halcyon.Phlox/`: compiler, bytecode compiler, runtime, serialization,
-  and host-facing glue.
-- `Source/CompilerRunner/`: executable runner.
-- `Source/Halcyon.Phlox.Tools/`: developer tooling.
-- `Source/CompilerTests/`: automated tests and serialized-state fixtures.
-- `grammar/`: grammar and generator inputs; see `grammar/AGENTS.md`.
-- `docs/adr/`: architecture decision records; see `docs/architecture.md` and
-  `docs/migration.md` for the current architectural map and modernization
-  status.
-
+- Public interfaces, syscall names, bytecode values and serialization contracts are
+  compatibility-sensitive. Check callers (`InWorldz/InWorldz.Phlox.Engine`) and the
+  fixtures in `tests/Halcyon.Phlox.Tests/StateTests` before changing them, and document an
+  intentional break in an ADR and `docs/phlox/migration.md`.
+- Keep the compiler front ends, bytecode generation, the interpreter and the host's
+  syscall and listener implementations distinct.
+- Phlox depends on nothing in Halcyon, and keeps it that way (ADR 0024). If it ever needs
+  a Halcyon type, merge the assemblies instead of adding an abstraction.
+- Avoid new runtime dependencies unless required.
+- Do not hand-edit generated lexer or parser code: change the grammar, run
+  `mise run phlox:grammar`, and check with `mise run phlox:grammar:check`.
+- Keep tests on observable language semantics, bytecode behaviour, runtime state and
+  compatibility.
