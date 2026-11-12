@@ -5,38 +5,33 @@ using System.Threading;
 using System.Threading.Tasks;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using DotNet.Testcontainers.Images;
 using Halcyon.Phlox.Serialization;
 using Halcyon.Phlox.VM;
 using NUnit.Framework;
 
-namespace Phlox.IntegrationTests
+namespace Halcyon.IntegrationTests
 {
+    /// <summary>
+    /// Runs the Phlox command-line compiler (tools/Halcyon.Phlox.CompilerRunner) in a stock .NET runtime
+    /// container, with no SDK and nothing of the repository but the runner's build output, and checks that
+    /// what it writes loads and runs in the VM. Needs Docker, like the rest of this project.
+    /// </summary>
     [TestFixture]
     [Category("Integration")]
     public sealed class CompilerContainerTests
     {
+        private const string RuntimeImage = "mcr.microsoft.com/dotnet/runtime:11.0.0";
         private const string ValidSource = "integer answer = 6 * 7; default { state_entry() { } }";
-        private IFutureDockerImage image;
+        private string runnerOutput;
 
         [OneTimeSetUp]
-        public async Task BuildPublishedCompilerImage()
+        public void LocateCompilerRunner()
         {
-            image = new ImageFromDockerfileBuilder()
-                .WithDockerfileDirectory(FindRepositoryRoot())
-                .WithDockerfile("Dockerfile")
-                .Build();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-            await image.CreateAsync(timeout.Token);
-        }
-
-        [OneTimeTearDown]
-        public async Task RemoveCompilerImage()
-        {
-            if (image != null)
-            {
-                await image.DisposeAsync();
-            }
+            // .../artifacts/bin/Halcyon.IntegrationTests/<configuration>/ -> .../artifacts/bin/Halcyon.Phlox.CompilerRunner/<configuration>/
+            var testOutput = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+            runnerOutput = Path.Combine(testOutput.Parent.Parent.FullName, "Halcyon.Phlox.CompilerRunner", testOutput.Name);
+            Assert.That(File.Exists(Path.Combine(runnerOutput, "CompilerRunner.dll")), Is.True,
+                "CompilerRunner build output not found at " + runnerOutput);
         }
 
         [TestCase(false)]
@@ -115,23 +110,12 @@ namespace Phlox.IntegrationTests
 
         private IContainer NewContainer(string source)
         {
-            return new ContainerBuilder(image)
+            return new ContainerBuilder(RuntimeImage)
                 .WithEntrypoint("/bin/sh")
                 .WithCommand("-c", "sleep infinity")
+                .WithResourceMapping(new DirectoryInfo(runnerOutput), "/app")
                 .WithResourceMapping(Encoding.UTF8.GetBytes(source), "/tmp/input.lsl")
                 .Build();
-        }
-
-        private static string FindRepositoryRoot()
-        {
-            for (var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory); directory != null; directory = directory.Parent)
-            {
-                if (File.Exists(Path.Combine(directory.FullName, "Phlox.sln")))
-                {
-                    return directory.FullName;
-                }
-            }
-            throw new DirectoryNotFoundException("Could not find Phlox.sln above the integration test assembly.");
         }
     }
 }
