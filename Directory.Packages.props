@@ -41,6 +41,11 @@
     <PackageVersion Include="MailKit" Version="5.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Physics">
+    <!-- Brings JoltPhysics.Native, which carries the native library for each platform. -->
+    <PackageVersion Include="JoltPhysicsSharp" Version="2.23.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Scripting (Phlox)">
     <PackageVersion Include="Antlr3.Runtime" Version="3.5.1" />
     <PackageVersion Include="StringTemplate3" Version="3.5.1" />

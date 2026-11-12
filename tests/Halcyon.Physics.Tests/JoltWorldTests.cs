@@ -1,0 +1,280 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading;
+using JoltPhysicsSharp;
+using NUnit.Framework;
+
+namespace Halcyon.Physics.Tests
+{
+    /// <summary>
+    /// Pins the conventions of <see cref="JoltWorld"/> and proves the engine capabilities the
+    /// Halcyon physics plugin depends on, with the real native library, headless.
+    /// </summary>
+    [TestFixture]
+    public class JoltWorldTests
+    {
+        private const int RegionSize = 256;
+        private const float Dt = 1f / 60f;
+
+        private JoltWorld m_world;
+
+        /// <summary>A tilted plane, different slopes east and north, so any axis mix-up shows.</summary>
+        private static float Height(float x, float y)
+        {
+            return 20f + 0.02f * x + 0.05f * y;
+        }
+
+        [SetUp]
+        public void CreateWorld()
+        {
+            m_world = new JoltWorld(new JoltWorldLimits());
+
+            float[] heights = new float[RegionSize * RegionSize];
+            for (int y = 0; y < RegionSize; y++)
+                for (int x = 0; x < RegionSize; x++)
+                    heights[y * RegionSize + x] = Height(x, y);
+
+            m_world.SetTerrain(heights, RegionSize);
+        }
+
+        [TearDown]
+        public void DestroyWorld()
+        {
+            m_world.Dispose();
+        }
+
+        private void Step(int steps)
+        {
+            for (int i = 0; i < steps; i++)
+                m_world.Step(Dt);
+        }
+
+        private BodyID AddBox(Vector3 position, float halfExtent, MotionType motion = MotionType.Dynamic)
+        {
+            BodyCreationSettings settings = new BodyCreationSettings(
+                new BoxShape(new Vector3(halfExtent)), position, Quaternion.Identity, motion,
+                motion == MotionType.Static ? JoltWorld.StaticLayer : JoltWorld.MovingLayer);
+
+            return m_world.Bodies.CreateAndAddBody(settings, Activation.Activate);
+        }
+
+        [TestCase(10.5f, 10.5f)]
+        [TestCase(64f, 200f)]
+        [TestCase(200.25f, 31.75f)]
+        [TestCase(250f, 250f)]
+        public void TerrainIsWhereTheHeightsSayItIs(float x, float y)
+        {
+            BodyID body;
+            Vector3 point;
+
+            Assert.That(m_world.RayCast(new Vector3(x, y, 200f), new Vector3(0f, 0f, -400f), out body, out point), Is.True);
+            Assert.That(m_world.IsTerrain(body), Is.True);
+            Assert.That(point.Z, Is.EqualTo(Height(x, y)).Within(0.01f));
+        }
+
+        [Test]
+        public void ReplacingTerrainLeavesOneTerrain()
+        {
+            float[] flat = new float[RegionSize * RegionSize];
+            Array.Fill(flat, 50f);
+            m_world.SetTerrain(flat, RegionSize);
+
+            BodyID body;
+            Vector3 point;
+            Assert.That(m_world.RayCast(new Vector3(100f, 100f, 200f), new Vector3(0f, 0f, -400f), out body, out point), Is.True);
+            Assert.That(point.Z, Is.EqualTo(50f).Within(0.01f));
+        }
+
+        [Test]
+        public void DynamicBoxFallsRestsOnTerrainAndSleeps()
+        {
+            BodyID box = AddBox(new Vector3(100f, 100f, Height(100f, 100f) + 5f), 0.5f);
+
+            Step(600);
+
+            Vector3 position = m_world.Bodies.GetPosition(box);
+            Assert.That(position.Z, Is.EqualTo(Height(position.X, position.Y) + 0.5f).Within(0.15f));
+            Assert.That(m_world.Bodies.IsActive(box), Is.False, "a body at rest should have gone to sleep");
+        }
+
+        [Test]
+        public void GravityPullsAlongNegativeZOnly()
+        {
+            BodyID box = AddBox(new Vector3(50f, 60f, 150f), 0.5f);
+
+            Step(30);
+
+            Vector3 position = m_world.Bodies.GetPosition(box);
+            Assert.That(position.X, Is.EqualTo(50f).Within(0.001f));
+            Assert.That(position.Y, Is.EqualTo(60f).Within(0.001f));
+            Assert.That(position.Z, Is.LessThan(149f));
+        }
+
+        [Test]
+        public void ContactCallbacksReachManagedCodeAndCanSetMaterial()
+        {
+            int added = 0, persisted = 0;
+
+            m_world.System.OnContactAdded += (PhysicsSystem system, in Body a, in Body b, in ContactManifold manifold, ref ContactSettings settings) =>
+            {
+                Interlocked.Increment(ref added);
+                settings.CombinedFriction = 0.9f;
+                settings.CombinedRestitution = 0f;
+            };
+            m_world.System.OnContactPersisted += (PhysicsSystem system, in Body a, in Body b, in ContactManifold manifold, ref ContactSettings settings) =>
+            {
+                Interlocked.Increment(ref persisted);
+            };
+
+            AddBox(new Vector3(100f, 100f, Height(100f, 100f) + 2f), 0.5f);
+            Step(240);
+
+            Assert.That(added, Is.GreaterThan(0));
+            Assert.That(persisted, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void CompoundBodyWithTwoPartsRests()
+        {
+            StaticCompoundShapeSettings compound = new StaticCompoundShapeSettings();
+            compound.AddShape(Vector3.Zero, Quaternion.Identity, new BoxShape(new Vector3(0.5f, 0.5f, 0.25f)), 1);
+            compound.AddShape(new Vector3(1f, 0f, 0f), Quaternion.Identity, new SphereShape(0.25f), 2);
+
+            BodyCreationSettings settings = new BodyCreationSettings(
+                compound, new Vector3(150f, 60f, Height(150f, 60f) + 5f), Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+            BodyID linkset = m_world.Bodies.CreateAndAddBody(settings, Activation.Activate);
+
+            Step(600);
+
+            Vector3 position = m_world.Bodies.GetPosition(linkset);
+            Assert.That(position.Z - Height(position.X, position.Y), Is.InRange(0f, 0.6f));
+        }
+
+        [Test]
+        public void SensorReportsContactButDoesNotBlock()
+        {
+            Vector3 centre = new Vector3(100f, 100f, Height(100f, 100f) + 3f);
+
+            BodyCreationSettings sensor = new BodyCreationSettings(
+                new BoxShape(new Vector3(2f)), centre, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
+            sensor.IsSensor = true;
+            BodyID sensorId = m_world.Bodies.CreateAndAddBody(sensor, Activation.DontActivate);
+
+            int sensorContacts = 0;
+            m_world.System.OnContactAdded += (PhysicsSystem system, in Body a, in Body b, in ContactManifold manifold, ref ContactSettings settings) =>
+            {
+                if (a.ID == sensorId || b.ID == sensorId)
+                    Interlocked.Increment(ref sensorContacts);
+            };
+
+            BodyID box = AddBox(centre + new Vector3(0f, 0f, 6f), 0.5f);
+            Step(600);
+
+            Vector3 position = m_world.Bodies.GetPosition(box);
+            Assert.That(sensorContacts, Is.GreaterThan(0), "the falling box passed through the sensor volume");
+            Assert.That(position.Z, Is.EqualTo(Height(position.X, position.Y) + 0.5f).Within(0.15f), "the sensor must not hold the box up");
+        }
+
+        [Test]
+        public void CharacterStandsWalksAndReportsContacts()
+        {
+            const float halfHeight = 0.6f, radius = 0.3f;
+
+            CharacterVirtualSettings settings = new CharacterVirtualSettings
+            {
+                Up = Vector3.UnitZ,
+                Shape = JoltWorld.CreateUprightCapsule(halfHeight, radius),
+                MaxSlopeAngle = MathF.PI / 4f,
+                Mass = 80f,
+                MaxStrength = 500f,
+            };
+
+            CharacterVirtual character = new CharacterVirtual(
+                settings, new Vector3(128f, 128f, Height(128f, 128f) + 3f), Quaternion.Identity, 0, m_world.System);
+
+            int contacts = 0;
+            character.OnContactAdded += (CharacterVirtual c, in CharacterContact contact, ref CharacterContactSettings s) => contacts++;
+
+            ExtendedUpdateSettings update = new ExtendedUpdateSettings();
+            Vector3 walk = Vector3.Zero;
+
+            for (int step = 0; step < 600; step++)
+            {
+                if (step == 240) walk = new Vector3(2f, 0f, 0f);     // after settling, 2 m/s east for 3 s
+                if (step == 420) walk = Vector3.Zero;
+
+                float fall = character.GroundState == GroundState.OnGround ? 0f : character.LinearVelocity.Z - 9.8f * Dt;
+                character.LinearVelocity = new Vector3(walk.X, walk.Y, fall);
+                character.ExtendedUpdate(Dt, update, JoltWorld.MovingLayer, m_world.System);
+
+                m_world.Step(Dt);
+            }
+
+            Vector3 position = character.Position;
+            Assert.That(character.GroundState, Is.EqualTo(GroundState.OnGround));
+            Assert.That(position.Z, Is.EqualTo(Height(position.X, position.Y) + halfHeight + radius).Within(0.15f));
+            Assert.That(position.X, Is.EqualTo(134f).Within(0.6f), "walked about six metres east");
+            Assert.That(position.Y, Is.EqualTo(128f).Within(0.1f), "and did not drift north or south on the slope");
+            Assert.That(contacts, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void OverlapFindsWhatIsThere()
+        {
+            // Guards the matrix workaround in JoltWorld.Overlap: if the binding's behaviour
+            // changes, this finds nothing (or the wrong thing) and fails.
+            Vector3 where = new Vector3(40f, 200f, Height(40f, 200f) + 30f);
+            BodyID box = AddBox(where, 0.5f, MotionType.Static);
+
+            List<CollideShapeResult> near = new List<CollideShapeResult>();
+            m_world.Overlap(new SphereShape(1f), where, Quaternion.Identity, near);
+
+            List<CollideShapeResult> far = new List<CollideShapeResult>();
+            m_world.Overlap(new SphereShape(1f), where + new Vector3(10f, 0f, 0f), Quaternion.Identity, far);
+
+            Assert.That(near, Has.Count.GreaterThan(0));
+            Assert.That(near.TrueForAll(hit => hit.BodyID2 == box), Is.True, "only the box is within a metre of that point");
+            Assert.That(far, Is.Empty);
+        }
+
+        [Test]
+        public void BodyUserDataRoundTrips()
+        {
+            BodyCreationSettings settings = new BodyCreationSettings(
+                new BoxShape(new Vector3(0.5f)), new Vector3(10f, 10f, 100f), Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+            settings.UserData = 0xC0FFEE;
+
+            BodyID body = m_world.Bodies.CreateAndAddBody(settings, Activation.Activate);
+
+            Assert.That(m_world.Bodies.GetUserData(body), Is.EqualTo((ulong)0xC0FFEE));
+        }
+    }
+}
