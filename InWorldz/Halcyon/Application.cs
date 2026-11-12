@@ -109,6 +109,7 @@ namespace OpenSim
 
             // Configure nIni aliases and localles
             Culture.SetCurrentCulture();
+            Culture.SetDefaultCulture(); // for the worker threads too: see Culture.SetDefaultCulture
 
             configSource.Alias.AddAlias("On", true);
             configSource.Alias.AddAlias("Off", false);

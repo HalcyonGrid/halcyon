@@ -74,6 +74,9 @@ namespace OpenSim.Grid.MessagingServer
             // Under any circumstance other than an explicit exit the exit code should be 1.
             Environment.ExitCode = 1;
 
+            // Worker threads must not take the operating system's culture (ADR 0025).
+            OpenSim.Framework.Culture.SetDefaultCulture();
+
             ServicePointManager.DefaultConnectionLimit = 12;
 
             // Add the arguments supplied when running the application to the configuration
