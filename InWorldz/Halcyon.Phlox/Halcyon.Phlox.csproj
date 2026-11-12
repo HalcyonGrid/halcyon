@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>LSL compiler and virtual machine for Halcyon.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Antlr3.Runtime" />
+    <PackageReference Include="StringTemplate3" />
+    <PackageReference Include="LibreMetaverse.Types" />
+    <PackageReference Include="protobuf-net" />
+    <EmbeddedResource Include="../../grammar/ByteCode.stg" LogicalName="Halcyon.Phlox.ByteCode.stg" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

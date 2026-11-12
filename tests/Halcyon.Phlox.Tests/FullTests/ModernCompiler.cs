@@ -1,0 +1,121 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+
+using Halcyon.Phlox.Serialization;
+using Halcyon.Phlox.Types;
+using LibreMetaverse;
+using NUnit.Framework;
+
+using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
+
+namespace CompilerTests.FullTests
+{
+    [TestFixture]
+    class ModernCompiler
+    {
+        private const string FloatScript = @"default
+        {
+            state_entry()
+            {
+                float value = 1.25;
+            }
+        }";
+
+        [Test]
+        public void FloatLiteralUsesDotDecimalUnderFrenchCulture()
+        {
+            CultureInfo originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+                TestListener listener = new TestListener();
+                MCompilerFrontend compiler = new MCompilerFrontend(listener);
+
+                var script = compiler.Compile(FloatScript);
+
+                Assert.That(listener.ErrorCount, Is.Zero);
+                Assert.That(script, Is.Not.Null);
+                Assert.That(script.ConstPool.OfType<float>(), Does.Contain(1.25f));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
+
+        [Test]
+        public void EmbeddedCompilerTemplatesWorkOutsideApplicationDirectory()
+        {
+            string originalDirectory = Directory.GetCurrentDirectory();
+            DirectoryInfo temporaryDirectory = Directory.CreateTempSubdirectory();
+            try
+            {
+                Directory.SetCurrentDirectory(temporaryDirectory.FullName);
+                TestListener listener = new TestListener();
+                MCompilerFrontend compiler = new MCompilerFrontend(listener);
+
+                var script = compiler.Compile(FloatScript);
+
+                Assert.That(listener.ErrorCount, Is.Zero);
+                Assert.That(script, Is.Not.Null);
+            }
+            finally
+            {
+                Directory.SetCurrentDirectory(originalDirectory);
+                temporaryDirectory.Delete(true);
+            }
+        }
+
+        [Test]
+        public void InvalidLexicalCharacterRejectsTheScript()
+        {
+            TestListener listener = new TestListener();
+            MCompilerFrontend compiler = new MCompilerFrontend(listener);
+            const string invalidScript = @"default { state_entry() { integer value = 1; $ } }";
+
+            var script = compiler.Compile(invalidScript);
+
+            Assert.That(script, Is.Null);
+            Assert.That(listener.ErrorCount, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void FailedCompileClearsBytecodeFromPreviousCompile()
+        {
+            TestListener listener = new TestListener();
+            MCompilerFrontend compiler = new MCompilerFrontend(listener, null, true);
+
+            Assert.That(compiler.Compile(FloatScript), Is.Not.Null);
+            Assert.That(compiler.GeneratedByteCode, Is.Not.Null.And.Not.Empty);
+
+            listener.Reset();
+            Assert.That(compiler.Compile("default {"), Is.Null);
+            Assert.That(compiler.GeneratedByteCode, Is.Null);
+        }
+
+        [Test]
+        public void LibreMetaverseImmutableVectorsAndRotationsRoundTripThroughProtobuf()
+        {
+            Vector3 vector = new Vector3(1.25f, -2.5f, 3.75f);
+            Quaternion rotation = new Quaternion(0.1f, 0.2f, 0.3f, 0.9f);
+
+            SerializedLSLPrimitive[] values =
+            {
+                SerializedLSLPrimitive.FromPrimitive(vector),
+                SerializedLSLPrimitive.FromPrimitive(rotation)
+            };
+
+            using (MemoryStream stream = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(stream, values);
+                stream.Position = 0;
+                SerializedLSLPrimitive[] restored = ProtoBuf.Serializer.Deserialize<SerializedLSLPrimitive[]>(stream);
+
+                Assert.That(restored[0].Value, Is.EqualTo(vector));
+                Assert.That(restored[1].Value, Is.EqualTo(rotation));
+            }
+        }
+    }
+}

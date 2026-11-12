@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "protobuf-net.Core": {
+        "type": "Transitive",
+        "resolved": "3.4.40",
+        "contentHash": "UDQ8fbEKqpQktJfFyqkZ22S7P01sJWNmqkYjzbwZdZUHFwHIDigmWIzxmExF7NjbNoTqmv2Dfsu3rOpRHXK5EA=="
+      },
+      "halcyon.phlox": {
+        "type": "Project",
+        "dependencies": {
+          "Antlr3.Runtime": "[3.5.1, )",
+          "LibreMetaverse.Types": "[3.3.0, )",
+          "StringTemplate3": "[3.5.1, )",
+          "protobuf-net": "[3.4.40, )"
+        }
+      },
+      "Antlr3.Runtime": {
+        "type": "CentralTransitive",
+        "requested": "[3.5.1, )",
+        "resolved": "3.5.1",
+        "contentHash": "ZwCEpLCLZXkjzf1lYEixp9hgVlYYk33ACHn6xjFyVhGRi2BpoYQez0qtatbetdylASWYTG+cGz0CGR4z66JM4w=="
+      },
+      "LibreMetaverse.Types": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.0, )",
+        "resolved": "3.3.0",
+        "contentHash": "s/dHRILy6/2gVV59W5J9cFkc8xxWRd/+tr9CCMcNDMjih+0JzYnkg9maCKE9HPg1Xu3IY90/8OBHMeMPFrr9Eg=="
+      },
+      "protobuf-net": {
+        "type": "CentralTransitive",
+        "requested": "[3.4.40, )",
+        "resolved": "3.4.40",
+        "contentHash": "Gds96uOs0bZlDfLIYHRMee1xmrWxUTLM9HSOlDzUmyzkTGDcMWw3Lgx9TPUxD94r+/E/Y9OEL5Cf3PiTHn9bfw==",
+        "dependencies": {
+          "protobuf-net.Core": "3.4.40"
+        }
+      },
+      "StringTemplate3": {
+        "type": "CentralTransitive",
+        "requested": "[3.5.1, )",
+        "resolved": "3.5.1",
+        "contentHash": "y2iFifJ+5bTSHlTFyAES17buElcHk4tU5GyAWtIUixE8oOvCeJxqPCYiZ/695d4skCdAFL62kx/K4fh3TQF+Kw==",
+        "dependencies": {
+          "Antlr3.Runtime": "3.5.1"
+        }
+      }
+    }
+  }
+}
