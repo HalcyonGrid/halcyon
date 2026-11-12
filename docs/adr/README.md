@@ -31,6 +31,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Accepted | 2026-11-11 |
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
+| 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) | Accepted | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -68,3 +69,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0027 | assets/0002 | [Assets go through Chattel; the simulator caches no assets](../assets/adr/0002-assets-through-chattel-no-simulator-cache.md) |
 | 0028 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) |
 | 0029 | physics/0002 | [Jolt Physics replaces PhysX](../physics/adr/0002-jolt-physics-replaces-physx.md) |
+| 0030 | 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) |
