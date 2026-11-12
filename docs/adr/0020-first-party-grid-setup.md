@@ -1,6 +1,6 @@
 # 0020. Grid setup becomes first-party: accounts, regions and a bootstrap command
 
-- Status: Accepted (design decided; implementation is handoff briefs 11 and 12)
+- Status: Accepted (design decided; implementation is handoff briefs 11 and 12). Point 1's deferral of a stronger password hash is lifted by 0021.
 - Date: 2026-11-12
 
 ## Context

@@ -36,6 +36,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) | Accepted | 2026-11-12 |
 | 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) | Accepted | 2026-11-12 |
 | 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) | Accepted | 2026-11-12 |
+| 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) | Accepted | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -78,3 +79,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0032 | 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) |
 | 0033 | 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) |
 | 0034 | 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) |
+| 0035 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) |
