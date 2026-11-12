@@ -17,7 +17,7 @@ Halcyon is a long-lived fork of OpenSimulator, taken from the OpenSimulator 0.6.
 A research pass on 2026-11-10 compared 899 non-test `.cs` files under `OpenSim/` from the import against upstream OpenSimulator, after stripping the licence header comment, normalising line endings and trimming trailing whitespace. Number of files identical after normalisation:
 
 | Upstream revision | Identical files of 899 |
-|---|---|
+| --- | --- |
 | 0.6.4.1 | 216 |
 | 0.6.5 / 0.6.5.1 | 298 (peak) |
 | 0.6.6 | 260 |

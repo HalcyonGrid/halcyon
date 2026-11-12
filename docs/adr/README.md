@@ -14,7 +14,7 @@ asset server) were made inside InWorldz before the code was published in 2015 an
 written rationale; those records say plainly what is evidence and what is inference.
 
 | # | Decision | Status | Decided |
-|---|----------|--------|---------|
+| --- | --- | --- | --- |
 | 0000 | [Record architecture decisions](0000-record-architecture-decisions.md) | Accepted | 2026-11-10 |
 | 0001 | [Fork from OpenSimulator 0.6.5](0001-fork-from-opensimulator-0-6-5.md) | Accepted | 2009-05 |
 | 0002 | [Phlox is the script engine](0002-phlox-script-engine.md) | Accepted | before 2015-09-11 |
@@ -23,9 +23,15 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0005 | [LibreMetaverse replaces libopenmetaverse](0005-libremetaverse-replaces-libopenmetaverse.md) | Accepted | 2016-12-05 |
 | 0006 | [JWT for remote admin and remote console, with a hand-written implementation](0006-jwt-for-remote-admin-and-console.md) | Accepted | 2016-09-08 |
 | 0007 | [Map subsystem removed ("killmap"), then partly restored](0007-map-subsystem-removed-then-restored.md) | Reversed | 2018-08-18 |
+| 0008 | [Target .NET 11 with SDK-style projects; drop .NET Framework and Mono](0008-target-dotnet-11-sdk-projects.md) | Accepted | 2026-11-10 |
+| 0009 | [mise manages the developer toolchain](0009-mise-for-developer-tooling.md) | Accepted | 2026-11-10 |
+| 0010 | [Dependencies come from NuGet, versions pinned centrally](0010-dependencies-from-nuget.md) | Accepted | 2026-11-10 |
+| 0011 | [Stay on LibreMetaverse 3 and adapt to its immutable structs](0011-libremetaverse-3-immutable-structs.md) | Accepted | 2026-11-11 |
+| 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted | 2026-11-11 |
+| 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Accepted | 2026-11-11 |
+| 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 
-Records from 0008 onward document the 2026 modernization (.NET 11, the consolidated project
-layout, the removal of run-time plugin loading, and so on).
+Records from 0008 onward document the 2026 modernization.
 
 ## Project series
 
@@ -51,3 +57,10 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0009 | 0005 | [LibreMetaverse replaces libopenmetaverse](0005-libremetaverse-replaces-libopenmetaverse.md) |
 | 0010 | 0006 | [JWT for remote admin and remote console, with a hand-written implementation](0006-jwt-for-remote-admin-and-console.md) |
 | 0011 | 0007 | [Map subsystem removed ("killmap"), then partly restored](0007-map-subsystem-removed-then-restored.md) |
+| 0020 | 0008 | [Target .NET 11 with SDK-style projects; drop .NET Framework and Mono](0008-target-dotnet-11-sdk-projects.md) |
+| 0021 | 0009 | [mise manages the developer toolchain](0009-mise-for-developer-tooling.md) |
+| 0022 | 0010 | [Dependencies come from NuGet, versions pinned centrally](0010-dependencies-from-nuget.md) |
+| 0023 | 0011 | [Stay on LibreMetaverse 3 and adapt to its immutable structs](0011-libremetaverse-3-immutable-structs.md) |
+| 0024 | 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) |
+| 0025 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) |
+| 0026 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) |

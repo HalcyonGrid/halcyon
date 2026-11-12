@@ -1,27 +1,81 @@
-# halcyon
+# Halcyon
 
-Halcyon 3D virtual world simulator.
+Halcyon is a 3D virtual world simulator: the server side of a grid that Second
+Life compatible viewers connect to.
 
-Halcyon was originally based on the OpenSimulator project but was forked in 2010 to provide a stable platform for everyday use under high load. We have concentrated on performance and stability to provide a strong, stable base originally for the InWorldz grid - and now your grid too!
+It began as a fork of [OpenSimulator](http://opensimulator.org/) 0.6.5 in 2009,
+made to give the [InWorldz](https://web.archive.org/web/20180806205343/https://inworldz.com/)
+grid a stable platform under heavy everyday load, and was released as open
+source in 2015. Its script engine (Phlox), physics integration (PhysX), asset
+server (WHIP) and region serialization (Thoosa) were written for that purpose
+and differ from OpenSimulator's.
 
-## Build Status
+## Status of this branch
 
-Current status: [![CD](https://github.com/HalcyonGrid/halcyon/actions/workflows/cd.yaml/badge.svg)](https://github.com/HalcyonGrid/halcyon/actions/workflows/cd.yaml)
+`modernize/dotnet11` is a breaking modernization of the code base. Be clear
+about what it is before depending on it.
 
-Latest release: [https://github.com/HalcyonGrid/halcyon/releases](https://github.com/HalcyonGrid/halcyon/releases)
+| Area | State |
+| --- | --- |
+| Build | .NET 11, SDK-style projects, eight assemblies. `mise run build` is clean on Linux. |
+| Unit tests | 64 pass on Linux. |
+| Simulator start-up | Starts on Linux, loads configuration, wires storage and modules, and reaches the asset server connection. Not yet run against a database and asset server, and not yet tested with a viewer. |
+| Grid servers | Compile. Not yet started on .NET 11. |
+| Physics | **Basic physics only.** The PhysX engine is written against a Windows-only wrapper and is not built; the port to a cross-platform binding is planned. |
+| Windows | Not built or tested on this branch yet. |
 
-For building and installation instructions, please see the [Halcyon wiki](https://github.com/HalcyonGrid/halcyon/wiki).
+The last release that runs in production is on `master` (.NET Framework 4.7.1,
+Windows and Mono).
 
-Halycon Wiki: [https://github.com/HalcyonGrid/halcyon/wiki](https://github.com/HalcyonGrid/halcyon/wiki)
+## Getting started
 
-## Tested operating systems
+You need [mise](https://mise.jdx.dev) and, for integration tests, Docker.
 
-At this time, only the following 64 bit operating systems are being tested against:
+```sh
+mise install        # installs the pinned .NET SDK
+mise run build
+mise run test
+```
 
-- Microsoft Windows 7
-- Microsoft Windows 10
-- Microsoft Windows Server 2008 R2
-- Microsoft Windows Server 2012 / 2012 R2
-- Ubuntu 22.04
+`mise tasks` lists everything else.
 
-Open source contributions are very welcome - especially in regard to testing on other operating systems. We are actively working to get the code to run with physics enabled on Linux, and are seeking to assist in the development of a PhysX wrapper that works well with 64 bit Linux distros.
+### Running a simulator
+
+A simulator needs a MySQL database with the Halcyon schema
+(`bin/halcyon-core-base.sql`, `bin/halcyon-rdb-base.sql`) and a
+[WHIP](https://github.com/HalcyonGrid/whip-server) asset server.
+
+1. Create a working directory and copy `bin/Halcyon.sample.ini` into it as
+   `Halcyon.ini`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
+2. Edit the connection strings (`core_connection_string`,
+   `rdb_connection_template`) and `asset_server_url`.
+3. Put a region definition in `Regions/` (see `share/RegionLoading`).
+4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
+
+Settings that used to name DLLs to load (`storage_plugin`,
+`clientstack_plugin`, `inventory_plugin`, and so on) no longer load anything;
+see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
+
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| `OpenSim/Framework/` | Halcyon.Framework: shared by the simulator and grid servers |
+| `OpenSim/Region/` | Halcyon.Region: the scene, region modules, client stack, persistence |
+| `InWorldz/InWorldz.Phlox.Engine/` | Halcyon.Scripting: the LSL API and script engine host |
+| `InWorldz/InWorldz.Phlox/` | The Phlox LSL compiler and virtual machine (vendored) |
+| `InWorldz/Halcyon/` | The simulator executable |
+| `OpenSim/Grid/` | The User, Grid and Messaging servers |
+| `bin/` | Run-time data: sample configuration, default assets, library inventory |
+| `docs/adr/` | Architecture decision records: why things are the way they are |
+| `doc/` | Older notes: JWT setup, remote admin API specs, bot script examples |
+
+Contributors and coding agents should read [AGENTS.md](AGENTS.md).
+
+## More
+
+- Releases: <https://github.com/HalcyonGrid/halcyon/releases>
+- Wiki (configuration and installation; parts describe the pre-.NET 11 build):
+  <https://github.com/HalcyonGrid/halcyon/wiki>
+- Licence: BSD 3-Clause, see [LICENSE](LICENSE). The vendored Phlox is
+  Apache-2.0, see `InWorldz/InWorldz.Phlox/LICENSE`.

@@ -1,0 +1,80 @@
+# Working in this repository
+
+Operating brief for coding agents and new contributors. Read this once at the
+start of a session; the README covers what Halcyon is and how to run it.
+
+## Build and test
+
+The toolchain is pinned in `mise.toml`. There is no system .NET to rely on.
+
+```sh
+mise install            # once
+mise run build          # dotnet build Halcyon.slnx
+mise run test           # unit tests, no containers
+mise run test:integration   # needs Docker
+```
+
+Use `mise exec -- dotnet ...` for anything else. Build output goes to
+`artifacts/`, never next to sources.
+
+## Layout
+
+| Project | Path | Role |
+| --- | --- | --- |
+| Halcyon.Framework | `OpenSim/Framework/` | Shared by the simulator and the grid servers: core types, config, console, HTTP/XML-RPC, JWT, grid-level MySQL data access, inventory storage |
+| Halcyon.Region | `OpenSim/Region/` | A region: scene graph, region modules, viewer client stack, region persistence, physics abstraction, meshing |
+| Halcyon.Scripting | `InWorldz/InWorldz.Phlox.Engine/` | Hosts the Phlox VM in a region; implements the LSL API |
+| InWorldz.Phlox | `InWorldz/InWorldz.Phlox/` | Vendored LSL compiler and VM. See its README before touching it |
+| Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
+| Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
+| Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` | NUnit. `tests/legacy/` is not built: old fixtures awaiting triage |
+
+Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged.
+`InWorldz/InWorldz.PhysxPhysics/` is not in the solution (Windows-only wrapper,
+port pending). `bin/` holds run-time data (sample config, default assets,
+library inventory), not build output.
+
+## Rules that are easy to break
+
+1. **No run-time discovery.** Nothing is loaded by name, by scanning a
+   directory, or through a plugin framework. A region module runs only if it is
+   listed in `InWorldz/Halcyon/Startup/RegionModuleCatalog.cs`. Startup steps
+   are an ordered list in `OpenSimBase.LoadPlugins`.
+2. **An abstraction needs two real implementations.** Do not add an interface,
+   factory or provider for a thing that has one implementation; construct it.
+   Keep an interface where two exist today (region storage: MySQL and null;
+   physics: PhysX and basic; communications: standalone and grid).
+3. **LibreMetaverse 3 structs are immutable.** `Vector3`, `Quaternion`,
+   `Color4` cannot be assigned by component. Write `v = v.WithX(n)`
+   (`OpenSim.Framework.VectorExtensions`).
+4. **XML-serialized vectors need a surrogate.** `XmlSerializer` silently writes
+   a read-only struct as an empty element. Any `Vector3`/`Quaternion` member of
+   a type that is XML-serialized must be `[XmlIgnore]` and paired with an
+   `XmlVector3`/`XmlQuaternion` property; see `OpenSim/Framework/XmlSurrogates.cs`.
+   `XmlSerializationGuardTests` enforces this; add new XML root types to its list.
+5. **Stored formats are contracts.** Object XML, Thoosa protobuf, the MySQL
+   schema and the XML-RPC messages between simulator and grid servers are read
+   by existing grids. Changing them is a migration, not a refactor.
+6. **LSL behaviour is a contract.** Scripts in existing grids depend on the
+   exact results of `ll*`, `os*`, `iw*` and `bot*` functions, including quirks.
+   Change behaviour in `LSLSystemAPI.cs` only on purpose, with a test.
+7. **One JPEG 2000 entry point.** Use `OpenSim.Framework.J2K`. Images are
+   SkiaSharp; `System.Drawing.Color`/`Point`/`Rectangle` are fine, GDI+
+   (`Bitmap`, `Graphics`) is not available on Linux and must not come back.
+8. **Legacy files have mixed line endings and BOMs.** Preserve what a file
+   has; do not reformat files you are not otherwise changing.
+
+## Where decisions live
+
+`docs/adr/` holds the architecture decision records. Read the relevant one
+before changing something structural, and add a new record when you make a
+decision someone will later ask "why" about. Commit messages say what changed
+and why; `git log` is the progress log.
+
+## Do not
+
+- Commit to `master`, push, or open pull requests unless asked.
+- Run `find`/`rm` from the repository root without excluding `./.claude`
+  (agent worktrees live there).
+- Delete the untracked `obj/` and `*.csproj.user` leftovers in old directories;
+  they belong to the owner's working copy.
