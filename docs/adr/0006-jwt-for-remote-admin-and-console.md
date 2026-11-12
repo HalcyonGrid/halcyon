@@ -1,6 +1,6 @@
 # 0006. JWT for remote admin and remote console, with a hand-written implementation
 
-- Status: Accepted
+- Status: Superseded by 0019
 - Date: 2016-09-08 (implementation chosen); 2017-03-06 (extended to remote admin)
 - Recorded: 2026-11-11, retrospectively from git history
 

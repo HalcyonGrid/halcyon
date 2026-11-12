@@ -1,0 +1,33 @@
+# 0020. Grid setup becomes first-party: accounts, regions and a bootstrap command
+
+- Status: Accepted (design decided; implementation is handoff briefs 11 and 12)
+- Date: 2026-11-12
+
+## Context
+
+Most Halcyon grids are set up with the website toolkit (ADR 0018). Reading it showed what it supplies because Halcyon does not: it creates accounts by inserting `users` rows itself, with the password formula and the starting inventory folders reimplemented in VB; it serves each region its definition from a website table over HTTP (`RegXML.aspx`); and its setup guide has the operator find and replace about a dozen `%Tag%` placeholders across several files, run `hc-database`, create a limited database user by hand and write a launch line per region.
+
+The owner decided (2026-11-12) that Halcyon should provide these directly, on top of the single admin API of ADR 0019, so that a grid can be set up and run without any website, and a website becomes an optional front end instead of a necessity.
+
+## Decision
+
+1. **Account API** (`/v1/users`, scopes `users:read` and `users:write`): create an account, read and search accounts, set a password, block and unblock, set a god level, soft-delete. Creation goes through the simulator's existing user-creation code (the same path as the console `create user` command), so the starting inventory and appearance come from one implementation, not a copy in each website. Passwords keep the existing scheme for now (ADR 0018); a stronger algorithm that verifies old hashes and upgrades on login is a separate, later decision and is not part of this work. Blocking uses the existing account-state markers and also writes the token not-valid-before marker (ADR 0019), so a blocked administrator is cut off at once.
+2. **Region provisioning** (`/v1/regions`, scopes `regions:read` and `regions:write`): create, read, update and delete **region definitions**, stored in a new, additive table `region_definitions` in the grid database (id, name, location, internal and external address and port, owner, estate, limits, status, timestamps; no existing table changes). A new region-info source, `region_info_source = "adminapi"`, lets a region process fetch its own definition by port using a token with scope `region:self`. The filesystem (TOML, and XML) and web-server (XML) sources of ADR 0016 and 0018 remain. The process that owns the data serves the routes: the user server in grid mode, the simulator in standalone.
+3. **Starting and stopping region processes is not Halcyon's job** (not part of this work). Operators use systemd, Windows services or containers. The API can ask a running region to shut down or alert through its console route; the bootstrap command (below) emits example service definitions.
+4. **One command line tool, `halcyon-admin`**, cross-platform, shipped in the release archives, which is both the client for the API and the bootstrap tool. It shares its database code with `hc-database` (ADR 0018), which remains under that name with the same command line. Commands: `grid init`, `user create|passwd|block|unblock|list`, `region create|list|show|update|delete`, `token create|list|revoke|revoke-all`, `console run`. API commands take a URL and a token (flags, environment variables `HALCYON_ADMIN_URL` and `HALCYON_ADMIN_TOKEN`, or a token file); the ones that must work before any process exists (`grid init`, and `region create` or `user create` with `--direct`) talk to the database.
+5. **`halcyon-admin grid init`** turns a handful of answers into a working grid: it creates the database and schema (the `hc-database` library, which also handles the MySQL 8.4 `sql_mode` caveat), creates the limited database user with the grants the toolkit's guide lists, writes `Halcyon.toml` and a `Region.toml` template filled in from the answers (grid name and nick, website URL, database and services addresses, WHIP address and password), creates the first administrator account and a service token for it, and prints the next steps with exact commands. It can emit example systemd units or a compose file. It is idempotent, has `--dry-run`, never overwrites a file without `--force`, takes secrets from the environment or files rather than flags where possible, and never logs them.
+6. **Order of dependencies:** the bootstrap command needs the database tool (brief 05), the TOML configuration (brief 07), the admin API and tokens (brief 10), and accounts and regions (brief 11), in that order. The website toolkit upgrade guide (brief 09 part 2) is written last and describes all of it.
+
+## Consequences
+
+- A grid operator can create a working grid from a terminal in minutes, and the website toolkits that exist can stop duplicating server logic and call the API instead, which also removes their need to insert into `users` directly.
+- Halcyon takes on responsibility for correctness of account creation and region definitions, which until now was spread across websites. It also takes the support burden when a command fails.
+- The stronger-password-hash decision is deferred on purpose and recorded as open.
+- Region processes started by a supervisor need a `region:self` token in their environment or configuration; the bootstrap command generates them.
+
+## Evidence
+
+- the website toolkit (read 2026-11-12): `Register.aspx.vb` (account insert, password formula), `RegXML.aspx.vb` and the `regionxml` table (region definitions served to regions), `HalcyonGridSetup.txt` (the tag-replacement table, `hc-database` command, grants, launch line).
+- The owner's decision of 2026-11-12 to supply these directly and to unify the administration interfaces.
+- The existing `create user` console command (`OpenSim/Grid/UserServer/UserServerCommandModule.cs`, `InWorldz/Halcyon/HalcyonSimulator.cs`), `RegionLoaderWebServer`.
+- Related: 0016, 0018, 0019, briefs 05, 07, 10, 11 and 12.

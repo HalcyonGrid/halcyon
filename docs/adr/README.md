@@ -21,7 +21,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0003 | [Release as open source under the name Halcyon, and keep one codebase for many grids](0003-open-source-as-halcyon.md) | Accepted | 2015-09-07 |
 | 0004 | [Drop Prebuild; check in the project and solution files](0004-drop-prebuild-for-checked-in-projects.md) | Accepted | 2018-05-06 |
 | 0005 | [LibreMetaverse replaces libopenmetaverse](0005-libremetaverse-replaces-libopenmetaverse.md) | Accepted | 2016-12-05 |
-| 0006 | [JWT for remote admin and remote console, with a hand-written implementation](0006-jwt-for-remote-admin-and-console.md) | Accepted | 2016-09-08 |
+| 0006 | [JWT for remote admin and remote console, with a hand-written implementation](0006-jwt-for-remote-admin-and-console.md) | Superseded by 0019 | 2016-09-08 |
 | 0007 | [Map subsystem removed ("killmap"), then partly restored](0007-map-subsystem-removed-then-restored.md) | Reversed | 2018-08-18 |
 | 0008 | [Target .NET 11 with SDK-style projects; drop .NET Framework and Mono](0008-target-dotnet-11-sdk-projects.md) | Accepted | 2026-11-10 |
 | 0009 | [mise manages the developer toolchain](0009-mise-for-developer-tooling.md) | Accepted | 2026-11-10 |
@@ -34,6 +34,8 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) | Accepted, refined by 0017 | 2026-11-12 |
 | 0017 | [A compatibility contract with the operator tooling around Halcyon](0017-downstream-compatibility-contract.md) | Superseded by 0018 | 2026-11-12 |
 | 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) | Accepted | 2026-11-12 |
+| 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) | Accepted | 2026-11-12 |
+| 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) | Accepted | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -74,3 +76,5 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0030 | 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) |
 | 0031 | 0017 | [A compatibility contract with the operator tooling around Halcyon](0017-downstream-compatibility-contract.md) |
 | 0032 | 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) |
+| 0033 | 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) |
+| 0034 | 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) |

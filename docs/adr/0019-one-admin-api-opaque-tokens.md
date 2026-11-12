@@ -1,0 +1,43 @@
+# 0019. One admin API with opaque tokens in a RESP-compatible store
+
+- Status: Accepted (design decided and the token-store approach proven by a spike; implementation is handoff brief 10)
+- Date: 2026-11-12
+- Supersedes: 0006
+
+## Context
+
+A running Halcyon process can be administered through two overlapping interfaces, both authenticated with JWTs or passwords:
+
+- **Remote console**: `OpenSim/Framework/Console/RemoteConsole.cs`, HTTP at `/StartSession/`, `/SessionCommand/`, `/ReadResponses/<id>/` (polling) and `/CloseSession/`, with a user name and password or a JWT, and a CORS allow-list.
+- **Remote admin**: `OpenSim/Framework/RemoteAdmin/RemoteAdmin.cs`, XML-RPC at `/xmlrpc/RemoteAdmin` with `Session.Login` (an **operating-system user name and password**), `Session.LoginWithToken` (a JWT with scope `remote-admin`), `Session.Logout` and `Console.Command`, which runs any console command.
+- **JWT issuing**: the user server (`OpenSim/Grid/UserServer/Modules/JWTAuthenticator.cs`) issues JWTs for avatars whose god level is at least 250, for scopes `remote-console` and `remote-admin`, signed with a certificate (`SSLCertFile`); the processes verify them with a hand-written implementation (`OpenSim/Framework/JWT/`, ADR 0006).
+
+The website toolkit's grid manager page uses the second interface: it logs in to `/xmlrpc/RemoteAdmin` and sends `Console.Command` (`alert general …`, restarts, quit) to region processes (ADR 0018). Both interfaces do the same job, run console commands, and neither can do the things a grid website actually needs: create an account, define a region, block a user.
+
+The owner dislikes JWTs, for the reasons that matter in practice here: a JWT cannot be revoked before it expires, its permissions are frozen at the moment it was issued, and it was implemented by hand. Region servers are separate processes, so revoking someone's access has to take effect in all of them at once.
+
+## Decision
+
+1. **One administration API replaces both interfaces.** HTTP with JSON bodies, versioned under `/v1`, described by an OpenAPI document served by the process. It is built on ASP.NET Core minimal APIs and Kestrel (part of the shared framework, so no new package) on its own listener with its own port and optional TLS (certificate configured in the new configuration layer, ADR 0016). Each process serves the routes for the data it owns and lists them at `GET /v1/capabilities`. Initial route groups: `auth`, `tokens`, `console` (`POST` a command and get its output; `GET` a server-sent-events stream of console output, replacing polling), `regions` and `users` (briefs 10 and 11).
+2. **Opaque tokens.** A token is 256 random bits, base64url, shown once when created. Nothing stores the token itself: the store key is its SHA-256 hash, so a leaked store does not leak usable tokens. The value under that key is a JSON **principal document**, denormalized and fully hydrated: user id and name, kind (`user`, `service` or `region`), the flat set of scopes, god level, estate roles, issued-at, absolute expiry, label and origin. Validating a request is one read.
+3. **Time to live and real-time revocation.** Tokens expire by TTL in the store, **sliding** (default 1 hour idle for user logins, refreshed on use), with an absolute cap stored in the document (default 12 hours; service tokens configurable). Revoking one token is deleting its key. **Revoking everything a principal holds** writes a "not valid before" timestamp at `halcyon:notbefore:<userId>`; validation reads the token and that key together and rejects a document issued earlier. That is atomic, constant-time, needs no index of a user's tokens and no server-side scripting, and takes effect in every process at once. Blocking an account, changing a god level or an estate role writes the same marker, so the next login re-hydrates permissions from the database. Tokens are never patched in place.
+4. **The store is any RESP-compatible server**, behind an `ITokenStore` interface with two implementations (ADR 0012's rule that an abstraction needs two): `RespTokenStore` on StackExchange.Redis, and `MemoryTokenStore` for a single process (the default for standalone; tokens vanish on restart; it cannot be shared, so a grid with several processes must configure a RESP server). **Recommended servers:** Valkey (BSD-3-Clause, Linux Foundation) on Linux, Garnet (MIT, Microsoft, written in .NET, runs on Windows) on Windows; Redis also works. No server-side scripting and no JSON module are required, so the default configuration of each works.
+5. **Fail closed.** If the store cannot be reached, admin requests are refused. Viewer login and region operation do not use these tokens and are unaffected.
+6. **Logging in and service tokens.** `POST /v1/auth/login` takes an avatar name and password, checks them with the existing password scheme (ADR 0018), requires a god level at or above a configured minimum for admin scopes, and rate-limits attempts (counters with TTL in the store). Automation, the website toolkit included, uses **service tokens** with chosen scopes, created by an administrator with `POST /v1/tokens` or the command line tool (ADR 0020), instead of a stored operating-system password.
+7. **Scopes (initial):** `console:execute`, `console:read`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, and `region:self` (what a region process uses to read its own definition, ADR 0020).
+8. **Removed, with no compatibility shim** (breaking changes are allowed, ADR 0018): the remote console HTTP interface, the XML-RPC remote admin, OS-user login, all JWT code (`InWorldz.JWT`, `OpenSim/Framework/JWT`, `JWTUserAuthenticationGateway`, `JWTAuthenticator`) and the signing use of `SSLCertFile`. The interactive local console is unchanged. The upgrade guide lists the replacement call for each removed one.
+
+## Consequences
+
+- Grid deployments gain one small service to run (Valkey or Garnet). Standalone and development need nothing.
+- Revocation is immediate and global; permissions are re-read from the database whenever they could have changed. The cost is a forced re-login after a permission change, which is acceptable for administrators.
+- Every grid manager built against the XML-RPC interface, the toolkit's included, must be changed. The documentation and the CLI make that a small edit.
+- The simulator gains a second HTTP stack (Kestrel) beside the old `BaseHttpServer` that serves viewers. It carries only this API; the old server stays for viewers.
+- Security properties to test: expired, revoked, not-valid-before and wrong-scope tokens are refused; tokens never appear in logs; stored keys are hashes; login attempts are throttled; TLS is available.
+
+## Evidence
+
+- Spike, 2026-11-12 (throwaway console program, StackExchange.Redis against Valkey 7.2 and Garnet 2.2.11 in containers): setting a JSON document with a TTL, sliding refresh keeping it alive past its first TTL, expiry after idle, and deletion all worked on both. Lua scripting, which an earlier draft used for revoke-all, **is disabled in Garnet's default configuration**, which is why revocation uses the not-valid-before marker instead. Valkey: 0.12 ms per sequential read, about 327,000 pipelined reads per second on the development machine.
+- Package and project checks on 2026-11-12: Garnet (microsoft/garnet, MIT, pushed 2026-11-12, NuGet 0.5.3 for the embedded server); Valkey (valkey-io/valkey, BSD-3-Clause, pushed 2026-11-12); StackExchange.Redis 3.4.35; Testcontainers.Redis 4.16.0 (used with the Valkey image).
+- The files named in the Context; the website toolkit `Administration/GridManager.aspx.vb` (read 2026-11-12) for the XML-RPC use.
+- Related: 0006 (superseded), 0012, 0015 (Testcontainers), 0016, 0018, 0020, briefs 10 and 11.
