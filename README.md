@@ -18,10 +18,10 @@ about what it is before depending on it.
 | Area | State |
 | --- | --- |
 | Build | .NET 11, SDK-style projects, eight assemblies. `mise run build` is clean on Linux. |
-| Tests | 78 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
+| Tests | 91 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
 | Simulator | Starts standalone on Linux against MySQL, with assets on local disk and basic physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
 | Grid servers | Compile. Not yet started on .NET 11. |
-| Physics | **Basic physics only, for now.** PhysX could not run off Windows and is being replaced by Jolt Physics ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)); the engine is chosen and proven, the port is not done. |
+| Physics | **Basic physics only, for now.** PhysX could not run off Windows and is being replaced by Jolt Physics ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)); the engine is chosen and its foundation is in place and tested (`InWorldz/Halcyon.Physics`), but the plugin port is not done. |
 | Windows | Not built or tested on this branch yet. |
 
 The last release that runs in production is on `master` (.NET Framework 4.7.1,

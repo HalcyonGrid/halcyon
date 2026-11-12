@@ -25,6 +25,7 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon.Region | `OpenSim/Region/` | A region: scene graph, region modules, viewer client stack, region persistence, physics abstraction, meshing |
 | Halcyon.Scripting | `InWorldz/InWorldz.Phlox.Engine/` | Hosts the Phlox VM in a region; implements the LSL API |
 | InWorldz.Phlox | `InWorldz/InWorldz.Phlox/` | Vendored LSL compiler and VM. See its README before touching it |
+| Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine. The only project that references JoltPhysicsSharp |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` | NUnit. `tests/legacy/` is not built: old fixtures awaiting triage |
