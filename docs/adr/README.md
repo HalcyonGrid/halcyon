@@ -37,6 +37,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) | Accepted | 2026-11-12 |
 | 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) | Accepted | 2026-11-12 |
 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) | Accepted | 2026-11-12 |
+| 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) | Accepted | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -80,3 +81,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0033 | 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) |
 | 0034 | 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) |
 | 0035 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) |
+| 0036 | 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) |

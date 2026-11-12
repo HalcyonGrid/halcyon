@@ -1,0 +1,68 @@
+# Viewer support
+
+What current viewers need from a simulator, what Halcyon provides, and the plan to
+close the gap. The decision behind it is ADR 0022. This document is the working
+reference: update a row in the same commit as the change that alters it.
+
+## Target viewers
+
+| Viewer | Status for Halcyon | Why |
+| --- | --- | --- |
+| **Firestorm, OpenSim build** (7.x) | **Primary target.** Every feature is tested against it. | The viewer most Halcyon and OpenSim users run. Its OpenSim build keeps fallbacks that Linden Lab's viewer dropped (client-side baking, UDP assets, UDP inventory, legacy Windlight, Vivox) and adds the modern paths (AISv3, ViewerAsset, EEP, PBR, WebRTC). |
+| **Cool VL Viewer** | Supported, tested before a release. | Actively maintained (1.32.4 stable, September 2026); fully OpenSim-compatible by its own description, including viewer-side baking and Lightshare. |
+| **Kokua** | Supported on a best-effort basis. | Maintained (26.2, May 2026); Second Life and OpenSim. |
+| Alchemy, Singularity, others | Not targeted. | Not updated in over a year (Alchemy's last build was a January 2025 beta, by the 2026 viewer round-ups), or long abandoned. |
+| **Linden Lab's Second Life viewer** | **Not a target; the protocol reference.** | It has no client-side baking (avatars would not rez without a server-side bake service), uses only Second Life's voice, and has no third-party grid selection. Its source is the most precise description of the current protocol, so plans cite it. |
+
+## Method
+
+On 2026-11-12, `indra/newview/llviewerregion.cpp` was read from the `develop` branch of
+`secondlife/viewer` and the `master` branch of `FirestormViewer/phoenix-firestorm`: the
+list of capabilities each requests at region connection (116 and 118 names). That list was
+compared with the capabilities Halcyon registers (41). The Firestorm sources for
+appearance, texture and asset fetching, inventory fetching, environment and voice were read
+for their `#ifdef OPENSIM` branches, which show what Firestorm still supports only for grids
+like this one. Viewer source is read for the protocol only; no viewer code is copied.
+
+## The gap
+
+Legend for "Halcyon today": **yes**, **partial**, **no**. "Plan" names the handoff brief.
+
+| Area | What current viewers do | Halcyon today | Plan |
+| --- | --- | --- | --- |
+| **Automated viewer-level test** | n/a | **no**: nothing logs in like a viewer in the test suite | **14**: headless LibreMetaverse client in the integration tests |
+| Capability names | Both viewers request `FetchInventory2`, `FetchInventoryDescendents2`, `FetchLib2`, `FetchLibDescendents2`, `UpdateScriptAgent`, `UpdateScriptTask`, `NewFileAgentInventory` | yes, plus old names no viewer requests any more: `WebFetchInventoryDescendents`, `FetchInventory`, `FetchInventoryDescendents`, `FetchLib`, `FetchLibDescendents`, `UpdateScriptAgentInventory`, `UpdateScriptTaskInventory`, `ObjectAdd`, `NewFileAgentInventoryVariablePrice` | **14** removes the old names |
+| Simulator features | `SimulatorFeatures` drives many viewer switches: `BakesOnMeshEnabled`, `MeshRezEnabled`, `god_names`, `OpenSimExtras` (grid name, URLs, export), animated-object limits, `AvatarHoverHeightEnabled` | partial: mesh, materials, hover height, `OpenSimExtras` | **14** (and each feature brief adds its own switch) |
+| Asset download | Linden viewer: `ViewerAsset` only. Firestorm: `ViewerAsset`, else `GetTexture` / `GetMesh` / `GetMesh2`, else UDP | `GetTexture`, `GetMesh` (served by aperture or the simulator); UDP `RequestImage` and `TransferRequest` | **14** adds `ViewerAsset` (all asset types, through Chattel); **19** retires UDP |
+| Task inventory | `RequestTaskInventory`, `CreateTaskInventoryItem` capabilities | UDP and Xfer only | **14** |
+| Inventory | AISv3 (`InventoryAPIv3`, `LibraryAPIv3`) preferred by both; `FetchInventoryDescendents2` otherwise; Firestorm keeps UDP fetch only for OpenSim | `FetchInventoryDescendents2` and friends; UDP | **18** adds AISv3; **19** retires UDP fetch |
+| Inventory thumbnails | `InventoryThumbnailUpload`, a thumbnail field on items and folders | no | **18** |
+| Avatar appearance | Linden viewer: server-side baking only. Firestorm OpenSim: client-side ("legacy") baking still supported, checks the region's bake version | client-side baking, 6 bake slots (`BAKE_INDICES` 8, 9, 10, 11, 19, 20) | **15**: **Bakes on Mesh** (11 slots: adds left arm, left leg, aux 1 to 3) with client-side baking. Server-side baking is not planned (ADR 0022) |
+| Animated mesh (animesh) | `ObjectAnimation` UDP message, `ObjectAnimation` capability, LSL `llStartObjectAnimation` and friends | no | **15** |
+| Environment | EEP: `ExtEnvironment` capability, settings assets (sky, water, day cycle), `UpdateSettingsAgentInventory` / `UpdateSettingsTaskInventory`, per-parcel environment. Firestorm translates legacy Windlight only for OpenSim | legacy Windlight through `EnvironmentSettings` | **16**: EEP, with conversion of existing region settings; **19** retires the legacy capability |
+| Materials | PBR (glTF) material assets, `ModifyMaterialParams` capability, `GenericStreamingMessage` for per-face overrides, `UpdateMaterialAgentInventory` / `UpdateMaterialTaskInventory`; terrain PBR; legacy (Blinn-Phong) materials still drawn | legacy materials (`RenderMaterials`) | **17** |
+| Voice | Linden: WebRTC only (grid-wide in Second Life since 2026-05-05). Firestorm OpenSim: Vivox for OpenSim grids, WebRTC when the region says `voice_server_type = webrtc` | Vivox module (InWorldz contract era) | **Owner decision** (see ADR 0022): Vivox is ending for OpenSim-style grids; a self-hosted WebRTC service (Janus-based, as being built for OpenSimulator) is the likely successor |
+| Display names | `GetDisplayNames`, `SetDisplayName` | no | **20** |
+| Profiles | `AgentProfile`, `UploadAgentProfileImage` (replaces the old UDP profile messages and web profiles) | UDP profile messages | **20** |
+| Social and groups | `AcceptFriendship`, `DeclineFriendship`, `AcceptGroupInvite`, `DeclineGroupInvite`, `ReadOfflineMsgs`, `GroupAPIv1` (group member list) | UDP; `GroupMemberData` | **20** |
+| Estates and regions | `EstateAccess`, `EstateChangeInfo`, `DispatchRegionInfo`, `RegionObjects` (region object list), `LandResources`, `AttachmentResources` | UDP | **20** |
+| Scripting UI | `LSLSyntax` (keyword file for the editor), `ScriptDefinitions` | no | **20** (generated from Phlox's function table) |
+| Experiences, pathfinding, Lua (SLua), puppetry, game controller, marketplace, `ViewerBenefits` | Second Life only | no | **Not planned** (ADR 0022) |
+| Variable-size regions | Firestorm supports them on OpenSim | no | **Not planned now** (ADR 0022): physics, terrain, map and crossings all assume 256 m |
+
+## Sources
+
+- Viewer source, read 2026-11-12: `secondlife/viewer` (`develop`) and
+  `FirestormViewer/phoenix-firestorm` (`master`), files `llviewerregion.cpp`,
+  `llvoavatarself.cpp`, `llappearancemgr.cpp`, `lltexturefetch.cpp`,
+  `llviewerassetstorage.cpp`, `llaisapi.cpp`, `llinventorymodelbackgroundfetch.cpp`,
+  `llenvironment.cpp`, `llvoiceclient.cpp`.
+- Second Life release notes and the weekly viewer summaries at modemworld.me (2026),
+  including "WebRTC goes grid-wide in Second Life, May 5th, 2026".
+- OpenSimulator 0.9.3.0 release notes (PBR materials and terrain PBR, reflection probes) and
+  the OpenSimulator Community Conference talk on WebRTC voice for OpenSimulator.
+- Cool VL Viewer and Kokua entries in the Second Life Third Party Viewer Directory and
+  their 2026 release notes.
+- LibreMetaverse 3.3.0 (the protocol library Halcyon uses) already defines
+  `GenericStreamingMessage`, `ObjectAnimation`, `LargeGenericMessage` and the Bakes on
+  Mesh bake slots, checked in the package on 2026-11-12.
