@@ -51,7 +51,12 @@ namespace OpenSim.Framework
         /// </summary>
         public static SKBitmap Decode(byte[] j2kData)
         {
-            return SKBitmapJ2kExtensions.FromJ2KBytes(j2kData);
+            using (SKBitmap decoded = SKBitmapJ2kExtensions.FromJ2KBytes(j2kData))
+            {
+                // CoreJ2K hands back a bitmap whose pixels can be overwritten by the next
+                // decode, so take a private copy for the caller.
+                return decoded?.Copy();
+            }
         }
 
         /// <summary>

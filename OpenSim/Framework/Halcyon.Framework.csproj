@@ -28,7 +28,6 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SmartThreadPool.dll" />
-    <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="XmlRpcCs" />
   </ItemGroup>
 

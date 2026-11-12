@@ -399,6 +399,28 @@ namespace OpenSim.Region.CoreModules.Scripting.VectorRender
                 // fall through to the default typeface
             }
 
+            // The host often lacks the requested family (Arial, say). GDI+ fell back to a sans serif
+            // face, so prefer that to whatever Skia picks when nothing matches.
+            if (typeface == null || !String.Equals(typeface.FamilyName, name, StringComparison.OrdinalIgnoreCase))
+            {
+                SKTypeface sans = null;
+                try
+                {
+                    sans = SKTypeface.FromFamilyName(
+                        "sans-serif",
+                        bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
+                        SKFontStyleWidth.Normal,
+                        italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+                }
+                catch (Exception)
+                {
+                    // keep whatever we have
+                }
+
+                if (sans != null)
+                    typeface = sans;
+            }
+
             if (typeface == null)
                 typeface = SKTypeface.Default;
 

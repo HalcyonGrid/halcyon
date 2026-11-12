@@ -29,7 +29,6 @@
     <PackageVersion Include="protobuf-net" Version="3.4.40" />
     <PackageVersion Include="MySqlConnector" Version="2.6.2" />
     <PackageVersion Include="MailKit" Version="5.0.0" />
-    <PackageVersion Include="System.Drawing.Common" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Scripting (Phlox)">

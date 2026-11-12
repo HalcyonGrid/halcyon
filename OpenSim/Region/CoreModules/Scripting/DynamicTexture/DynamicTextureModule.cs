@@ -360,8 +360,10 @@ namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
                 SKBitmap joint = new SKBitmap(new SKImageInfo(back.Width, back.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
 
                 using (SKCanvas canvas = new SKCanvas(joint))
-                using (SKImage backImage = SKImage.FromBitmap(back))
-                using (SKImage frontImage = SKImage.FromBitmap(front))
+                using (SKBitmap backPremul = ToPremul(back))
+                using (SKBitmap frontPremul = ToPremul(front))
+                using (SKImage backImage = SKImage.FromBitmap(backPremul))
+                using (SKImage frontImage = SKImage.FromBitmap(frontPremul))
                 {
                     // Both layers are stretched to the size of the back texture, back first
                     SKRect dest = new SKRect(0, 0, back.Width, back.Height);
@@ -373,6 +375,18 @@ namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
                 }
 
                 return joint;
+            }
+
+            /// <summary>
+            /// Copies a bitmap into the premultiplied RGBA layout that canvases composite from.
+            /// </summary>
+            private static SKBitmap ToPremul(SKBitmap source)
+            {
+                SKBitmap copy = new SKBitmap(new SKImageInfo(source.Width, source.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+                using (SKPixmap pixels = source.PeekPixels())
+                if (pixels == null || !pixels.ReadPixels(copy.Info, copy.GetPixels(), copy.RowBytes))
+                    throw new InvalidOperationException("Unable to convert the texture to premultiplied RGBA");
+                return copy;
             }
 
             private SKBitmap SetAlpha(SKBitmap b, byte alpha)
