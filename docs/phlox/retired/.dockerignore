@@ -1,7 +1,0 @@
-.git
-**/bin
-**/obj
-**/TestResults
-artifacts
-.vs
-.idea

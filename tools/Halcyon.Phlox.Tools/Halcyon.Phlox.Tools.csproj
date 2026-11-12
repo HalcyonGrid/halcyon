@@ -3,6 +3,6 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
   </ItemGroup>
 </Project>

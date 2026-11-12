@@ -9,18 +9,20 @@ import tempfile
 import urllib.request
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
+GRAMMAR = Path(__file__).resolve().parent
+LIBRARY = GRAMMAR.parent
+ROOT = LIBRARY.parents[1]  # repository root
 URL = 'https://www.antlr3.org/download/antlr-3.5.3-complete.jar'
 SHA256 = 'e781de9b3e2cc1297dfdaf656da946a1fd22f449bd9e0ce1e12d488976887f83'
 OUTPUTS = {
-    'Source/Halcyon.Phlox/Compiler': ['LSLLexer', 'LSLParser', 'Def', 'Types', 'Gen', 'Analyze'],
-    'Source/Halcyon.Phlox/ByteCompiler': ['AssemblerLexer', 'AssemblerParser'],
-    'Source/Halcyon.Phlox.Tools': ['FuncProtoToShimLexer', 'FuncProtoToShimParser'],
+    'InWorldz/Halcyon.Phlox/Compiler': ['LSLLexer', 'LSLParser', 'Def', 'Types', 'Gen', 'Analyze'],
+    'InWorldz/Halcyon.Phlox/ByteCompiler': ['AssemblerLexer', 'AssemblerParser'],
+    'tools/Halcyon.Phlox.Tools': ['FuncProtoToShimLexer', 'FuncProtoToShimParser'],
 }
 
 
 def generator():
-    cache = ROOT / '.cache' / 'antlr'
+    cache = ROOT / 'artifacts' / 'antlr'
     cache.mkdir(parents=True, exist_ok=True)
     original = cache / 'antlr-3.5.3-complete.jar'
     if not original.exists():
@@ -30,7 +32,7 @@ def generator():
             raise RuntimeError('ANTLR download checksum mismatch')
         original.write_bytes(data)
     if hashlib.sha256(original.read_bytes()).hexdigest() != SHA256:
-        raise RuntimeError('Cached ANTLR checksum mismatch; remove .cache/antlr and retry')
+        raise RuntimeError('Cached ANTLR checksum mismatch; remove artifacts/antlr and retry')
     # The Java release bundles stale CSharp3 templates. Correct their null
     # guards, removed Java-model property, and template-list element type.
     # Patches apply to the generator, never hand-edit generated C#.
@@ -65,7 +67,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='phlox-grammar-') as directory:
         subprocess.run(['java', '-jar', str(generator()), '-o', directory,
                         'LSL.g', 'Def.g', 'Types.g', 'Gen.g', 'Analyze.g',
-                        'Assembler.g', 'FuncProtoToShim.g'], cwd=ROOT / 'grammar', check=True)
+                        'Assembler.g', 'FuncProtoToShim.g'], cwd=GRAMMAR, check=True)
         stale = []
         for target, names in OUTPUTS.items():
             for name in names:
@@ -79,7 +81,7 @@ def main():
                 else:
                     path.write_text(text, newline='\n')
         if stale:
-            parser.exit(1, 'Generated grammar files are stale; run mise run grammar:\n' + '\n'.join(stale) + '\n')
+            parser.exit(1, 'Generated grammar files are stale; run mise run phlox:grammar:\n' + '\n'.join(stale) + '\n')
         print('Grammar artifacts verified.' if args.check else 'Grammar artifacts regenerated.')
 
 
