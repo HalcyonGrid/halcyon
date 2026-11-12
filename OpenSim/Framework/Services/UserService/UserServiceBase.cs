@@ -44,19 +44,10 @@ namespace OpenSim.Services.UserService
             if (userConfig == null)
                 throw new Exception("No UserService configuration");
 
-            string dllName = userConfig.GetString("StorageProvider",
-                    String.Empty);
-
-            if (String.IsNullOrEmpty(dllName))
-                throw new Exception("No StorageProvider configured");
-
             string connString = userConfig.GetString("ConnectionString",
                     String.Empty);
 
-            m_Database = LoadPlugin<IUserDataPlugin>(dllName);
-
-            if (m_Database == null)
-                throw new Exception("Could not find a storage interface in the given module");
+            m_Database = new OpenSim.Data.MySQL.MySQLUserData();
 
             m_Database.Initialize(connString);
         }

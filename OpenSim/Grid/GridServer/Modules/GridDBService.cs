@@ -62,8 +62,13 @@ namespace OpenSim.Grid.GridServer.Modules
         /// </param>
         public void AddPlugin(string provider, string connect)
         {
-            _plugins = DataPluginFactory.LoadDataPlugins<IGridDataPlugin>(provider, connect);
-            _logplugins = DataPluginFactory.LoadDataPlugins<ILogDataPlugin>(provider, connect);
+            OpenSim.Data.MySQL.MySQLGridData gridData = new OpenSim.Data.MySQL.MySQLGridData();
+            gridData.Initialize(connect);
+            _plugins = new List<IGridDataPlugin> { gridData };
+
+            OpenSim.Data.MySQL.MySQLLogData logData = new OpenSim.Data.MySQL.MySQLLogData();
+            logData.Initialize(connect);
+            _logplugins = new List<ILogDataPlugin> { logData };
         }
 
         public int GetNumberOfPlugins()

@@ -45,21 +45,4 @@ namespace OpenSim
         /// </summary>
         void PostInitialize();
     }
-
-
-    public class ApplicationPluginInitializer : PluginInitializerBase
-    {
-        private OpenSimBase server;
-
-        public ApplicationPluginInitializer(OpenSimBase s)
-        {
-            server = s;
-        }
-
-        public override void Initialize(IPlugin plugin)
-        {
-            IApplicationPlugin p = plugin as IApplicationPlugin;
-            p.Initialize(server);
-        }
-    }
 }

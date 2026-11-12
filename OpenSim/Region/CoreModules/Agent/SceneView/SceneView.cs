@@ -33,7 +33,6 @@ using System;
 using System.Reflection;
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
@@ -54,7 +53,6 @@ namespace OpenSim.Region.CoreModules.Agent.SceneView
     /// off of other scene parameters as well;
     /// </remarks>
 
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class SceneViewModule : ISceneViewModule, INonSharedRegionModule
     {
         #region Declares

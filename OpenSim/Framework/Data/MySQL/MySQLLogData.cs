@@ -35,7 +35,7 @@ namespace OpenSim.Data.MySQL
     /// <summary>
     /// An interface to the log database for MySQL
     /// </summary>
-    internal class MySQLLogData : ILogDataPlugin
+    public class MySQLLogData : ILogDataPlugin
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 

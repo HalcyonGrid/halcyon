@@ -36,7 +36,6 @@ using System.Linq;
 
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 
 using LibreMetaverse;
 using LibreMetaverse.Messages.Linden;
@@ -68,7 +67,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
     public delegate UpdateItemResponse UpdateTaskScript(UUID itemID, UUID primID, bool isScriptRunning, byte[] data); 
 
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class InventoryCapsModule : INonSharedRegionModule
     {
 

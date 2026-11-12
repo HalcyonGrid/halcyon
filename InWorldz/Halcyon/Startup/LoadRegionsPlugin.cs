@@ -129,7 +129,6 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
             }
 
             m_openSim.ModuleLoader.PostInitialize();
-            m_openSim.ModuleLoader.ClearCache();
 
             foreach (var region in loadedRegions)
             {

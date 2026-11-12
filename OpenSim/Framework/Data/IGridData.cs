@@ -127,15 +127,4 @@ namespace OpenSim.Data
         /// <returns></returns>
         ReservationData GetReservationAtPoint(uint x, uint y);
     }
-
-    public class GridDataInitializer : PluginInitializerBase
-    {
-        private string connect;
-        public GridDataInitializer (string s) { connect = s; }
-        public override void Initialize (IPlugin plugin)
-        {
-            IGridDataPlugin p = plugin as IGridDataPlugin;
-            p.Initialize (connect);
-        }
-    }
 }

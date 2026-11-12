@@ -40,8 +40,6 @@ namespace OpenSim.Region.Framework
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        public Dictionary<string, Assembly> LoadedAssemblys = new Dictionary<string, Assembly>();
-
         private readonly List<IRegionModule> m_loadedModules = new List<IRegionModule>();
         private readonly Dictionary<string, IRegionModule> m_loadedSharedModules = new Dictionary<string, IRegionModule>();
         private readonly IConfigSource m_config;
@@ -61,15 +59,31 @@ namespace OpenSim.Region.Framework
             }
         }
 
-        public List<IRegionModule> PickupModules(Scene scene, string moduleDir)
+        /// <summary>
+        /// Creates the given modules for a region. Non-shared modules are initialized against the
+        /// scene straight away; shared ones are held, once, until InitializeSharedModules.
+        /// </summary>
+        public List<IRegionModule> PickupModules(Scene scene, IEnumerable<Type> moduleTypes)
         {
-            DirectoryInfo dir = new DirectoryInfo(moduleDir);
             List<IRegionModule> modules = new List<IRegionModule>();
 
-            foreach (FileInfo fileInfo in dir.GetFiles("*.dll"))
+            foreach (Type moduleType in moduleTypes)
             {
-                modules.AddRange(LoadRegionModules(fileInfo.FullName, scene));
+                IRegionModule module = (IRegionModule)Activator.CreateInstance(moduleType);
+
+                if (!module.IsSharedModule)
+                {
+                    m_log.InfoFormat("[MODULES]:    [{0}]: Initializing.", module.Name);
+                    InitializeModule(module, scene);
+                    modules.Add(module);
+                }
+                else
+                {
+                    m_log.InfoFormat("[MODULES]:    [{0}]: Loading Shared Module.", module.Name);
+                    LoadSharedModule(module);
+                }
             }
+
             return modules;
         }
 
@@ -107,131 +121,12 @@ namespace OpenSim.Region.Framework
         /// </summary>
         /// <param name="dllName"></param>
         /// <param name="moduleName"></param>
-        public void LoadSharedModule(string dllName, string moduleName)
-        {
-            IRegionModule module = LoadModule(dllName, moduleName);
-
-            if (module != null)
-                LoadSharedModule(module);
-        }
-
-        /// <summary>
-        ///  Loads/initializes a Module instance that can be used by multiple Regions
-        /// </summary>
-        /// <param name="module"></param>
         public void LoadSharedModule(IRegionModule module)
         {
             if (!m_loadedSharedModules.ContainsKey(module.Name))
             {
                 m_loadedSharedModules.Add(module.Name, module);
             }
-        }
-
-        public List<IRegionModule> LoadRegionModules(string dllName, Scene scene)
-        {
-            IRegionModule[] modules = LoadModules(dllName);
-            List<IRegionModule> initializedModules = new List<IRegionModule>();
-
-            if (modules.Length > 0)
-            {
-                m_log.InfoFormat("[MODULES]: Found Module Library [{0}]", dllName);
-                foreach (IRegionModule module in modules)
-                {
-                    if (!module.IsSharedModule)
-                    {
-                        m_log.InfoFormat("[MODULES]:    [{0}]: Initializing.", module.Name);
-                        InitializeModule(module, scene);
-                        initializedModules.Add(module);
-                    }
-                    else
-                    {
-                        m_log.InfoFormat("[MODULES]:    [{0}]: Loading Shared Module.", module.Name);
-                        LoadSharedModule(module);
-                    }
-                }
-            }
-            return initializedModules;
-        }
-
-        public void LoadRegionModule(string dllName, string moduleName, Scene scene)
-        {
-            IRegionModule module = LoadModule(dllName, moduleName);
-            if (module != null)
-            {
-                InitializeModule(module, scene);
-            }
-        }
-
-        /// <summary>
-        /// Loads a external Module (if not already loaded) and creates a new instance of it.
-        /// </summary>
-        /// <param name="dllName"></param>
-        /// <param name="moduleName"></param>
-        public IRegionModule LoadModule(string dllName, string moduleName)
-        {
-            IRegionModule[] modules = LoadModules(dllName);
-
-            foreach (IRegionModule module in modules)
-            {
-                if ((module != null) && (module.Name == moduleName))
-                {
-                    return module;
-                }
-            }
-
-            return null;
-        }
-
-        public IRegionModule[] LoadModules(string dllName)
-        {
-            //m_log.DebugFormat("[MODULES]: Looking for modules in {0}", dllName);
-            
-            List<IRegionModule> modules = new List<IRegionModule>();
-
-            Assembly pluginAssembly;
-            if (!LoadedAssemblys.TryGetValue(dllName, out pluginAssembly))
-            {
-                try
-                {
-                    pluginAssembly = Assembly.LoadFrom(dllName);
-                    LoadedAssemblys.Add(dllName, pluginAssembly);
-                }
-                catch (BadImageFormatException)
-                {
-                    //m_log.InfoFormat("[MODULES]: The file [{0}] is not a module assembly.", e.FileName);
-                }
-            }
-
-            if (pluginAssembly != null)
-            {
-                try
-                {
-                    foreach (Type pluginType in pluginAssembly.GetTypes())
-                    {
-                        if (pluginType.IsPublic)
-                        {
-                            if (!pluginType.IsAbstract)
-                            {
-                                if (typeof(IRegionModule).IsAssignableFrom(pluginType))
-                                {
-                                    modules.Add((IRegionModule)Activator.CreateInstance(pluginType));
-                                }
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat(
-                        "[MODULES]: Could not load types for plugin DLL {0}.  Exception {1} {2}", 
-                        pluginAssembly.FullName, e.Message, e.StackTrace);
-                    
-                    // justincc: Right now this is fatal to really get the user's attention
-                    throw;
-                }
-            }
-
-            return modules.ToArray();
         }
 
         public void PostInitialize()
@@ -245,11 +140,6 @@ namespace OpenSim.Region.Framework
             {
                 module.PostInitialize();
             }
-        }
-
-        public void ClearCache()
-        {
-            LoadedAssemblys.Clear();
         }
 
         public void UnloadModule(IRegionModule rm)

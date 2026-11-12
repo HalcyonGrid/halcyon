@@ -193,12 +193,7 @@ namespace OpenSim.Grid.UserServer
             settings.InventorySource = inventoryConfig.GetString("legacy_inventory_source", settings.CoreConnectionString);
             settings.InventorySource = inventoryConfig.GetString("inventory_connection_string", settings.InventorySource);
 
-            PluginLoader<IInventoryStoragePlugin> loader = new PluginLoader<IInventoryStoragePlugin>();
-            loader.Add("/OpenSim/InventoryStorage", new PluginProviderFilter(settings.InventoryPlugin));
-            loader.Load();
-
-            if (loader.Plugin != null)
-                loader.Plugin.Initialize(settings);
+            new Halcyon.Data.Inventory.MySQL.MySqlInventoryPlugin().Initialize(settings);
         }
 
         /// <summary>

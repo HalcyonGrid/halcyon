@@ -29,7 +29,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using log4net;
-using Mono.Addins;
 using Nini.Config;
 using LibreMetaverse;
 using OpenSim.Framework;
@@ -90,7 +89,7 @@ namespace OpenSim.Region.CoreModules
                 m_frame = 0;
 
                 // Register all the Wind Model Plug-ins
-                foreach (IWindModelPlugin windPlugin in AddinManager.GetExtensionObjects("/OpenSim/WindModule", false))
+                foreach (IWindModelPlugin windPlugin in new IWindModelPlugin[] { new OpenSim.Region.CoreModules.World.Wind.Plugins.ConfigurableWind(), new OpenSim.Region.CoreModules.World.Wind.Plugins.SimpleRandomWind(), new OpenSim.Region.CoreModules.World.Wind.Plugins.ZephyrWind() })
                 {
                     m_log.InfoFormat("[WIND] Found Plugin: {0}", windPlugin.Name);
                     m_availableWindPlugins.Add(windPlugin.Name, windPlugin);

@@ -508,26 +508,8 @@ namespace OpenSim.Framework
 
         private static IGenericConfig LoadConfigDll(string dllName)
         {
-            Assembly pluginAssembly = Assembly.LoadFrom(dllName);
-            IGenericConfig plug = null;
-
-            foreach (Type pluginType in pluginAssembly.GetTypes())
-            {
-                if (pluginType.IsPublic)
-                {
-                    if (!pluginType.IsAbstract)
-                    {
-                        if (typeof(IGenericConfig).IsAssignableFrom(pluginType))
-                        {
-                            plug =
-                                (IGenericConfig) Activator.CreateInstance(pluginAssembly.GetType(pluginType.ToString()));
-                        }
-                    }
-                }
-            }
-
-            pluginAssembly = null;
-            return plug;
+            // XML is the only configuration file format; the name is ignored.
+            return new OpenSim.Framework.Configuration.XML.XmlConfiguration();
         }
     }
 }

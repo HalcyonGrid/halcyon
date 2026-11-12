@@ -55,38 +55,31 @@ namespace OpenSim.Region.Framework
             m_dataStore = storage;
         }
 
-        public StorageManager(string dllName, string connectionstring, string estateconnectionstring)
+        /// <summary>
+        /// Creates the region and estate stores.
+        /// </summary>
+        /// <param name="storageKind">
+        /// "mysql" or "null". The names of the DLLs that used to be loaded for these
+        /// ("OpenSim.Data.MySQL.dll", "OpenSim.Data.Null.dll") are still accepted.
+        /// </param>
+        public StorageManager(string storageKind, string connectionstring, string estateconnectionstring)
         {
-            m_log.Info("[DATASTORE]: Attempting to load " + dllName);
-            Assembly pluginAssembly = Assembly.LoadFrom(dllName);
-
-            foreach (Type pluginType in pluginAssembly.GetTypes())
+            if (!String.IsNullOrEmpty(storageKind) && storageKind.IndexOf("null", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                if (pluginType.IsPublic)
-                {
-                    if (typeof(IRegionDataStore).IsAssignableFrom(pluginType))
-                    {
-                        IRegionDataStore plug =
-                            (IRegionDataStore) Activator.CreateInstance(pluginAssembly.GetType(pluginType.ToString()));
-                        plug.Initialize(connectionstring);
-
-                        m_dataStore = plug;
-
-                        m_log.Info("[DATASTORE]: Added IRegionDataStore Interface");
-                    }
-
-                    if (typeof(IEstateDataStore).IsAssignableFrom(pluginType))
-                    {
-                        IEstateDataStore estPlug =
-                            (IEstateDataStore) Activator.CreateInstance(pluginAssembly.GetType(pluginType.ToString()));
-                        estPlug.Initialize(estateconnectionstring);
-
-                        m_estateDataStore = estPlug;
-                    }
-                }
+                // Nothing is persisted, and there is no estate store. For tests and throwaway regions.
+                m_log.Warn("[DATASTORE]: Using the null region store: nothing in this region will be saved");
+                m_dataStore = new OpenSim.Data.Null.NullDataStore();
+                m_dataStore.Initialize(connectionstring);
+                return;
             }
 
-            //TODO: Add checking and warning to make sure it initialized.
+            m_log.Info("[DATASTORE]: Using the MySQL region and estate stores");
+
+            m_dataStore = new OpenSim.Data.MySQL.MySQLDataStore();
+            m_dataStore.Initialize(connectionstring);
+
+            m_estateDataStore = new OpenSim.Data.MySQL.MySQLEstateStore();
+            m_estateDataStore.Initialize(estateconnectionstring);
         }
     }
 }

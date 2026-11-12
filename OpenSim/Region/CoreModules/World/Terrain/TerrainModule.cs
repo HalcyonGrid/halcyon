@@ -348,45 +348,10 @@ namespace OpenSim.Region.CoreModules.World.Terrain
         private void LoadPlugins()
         {
             m_plugineffects = new Dictionary<string, ITerrainEffect>();
-            // Load the files in the Terrain/ dir
-            string[] files = Directory.GetFiles("Terrain");
-            foreach (string file in files)
-            {
-                m_log.Info("Loading effects in " + file);
-                try
-                {
-                    Assembly library = Assembly.LoadFrom(file);
-                    foreach (Type pluginType in library.GetTypes())
-                    {
-                        try
-                        {
-                            if (pluginType.IsAbstract || pluginType.IsNotPublic)
-                                continue;
 
-                            string typeName = pluginType.Name;
-
-                            if (typeof(ITerrainEffect).IsAssignableFrom(pluginType))
-                            {
-                                ITerrainEffect terEffect = (ITerrainEffect) Activator.CreateInstance(library.GetType(pluginType.ToString()));
-
-                                InstallPlugin(typeName, terEffect);
-                            }
-                            else if (typeof(ITerrainLoader).IsAssignableFrom(pluginType))
-                            {
-                                ITerrainLoader terLoader = (ITerrainLoader) Activator.CreateInstance(library.GetType(pluginType.ToString()));
-                                m_loaders[terLoader.FileExtension] = terLoader;
-                                m_log.Info("L ... " + typeName);
-                            }
-                        }
-                        catch (AmbiguousMatchException)
-                        {
-                        }
-                    }
-                }
-                catch (BadImageFormatException)
-                {
-                }
-            }
+            // Effects used to be discovered by scanning the DLLs in a Terrain/ directory.
+            // There is one, and it is compiled in.
+            InstallPlugin("ChannelDigger", new OpenSim.Region.Modules.Terrain.Extensions.DefaultEffects.Effects.ChannelDigger());
         }
 
         public void InstallPlugin(string pluginName, ITerrainEffect effect)

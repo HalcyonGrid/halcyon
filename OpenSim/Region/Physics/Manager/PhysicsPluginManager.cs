@@ -108,100 +108,32 @@ namespace OpenSim.Region.Physics.Manager
         /// Load all plugins in assemblies at the given path
         /// </summary>
         /// <param name="pluginsPath"></param>
-        public void LoadPluginsFromAssemblies(string assembliesPath)
+        /// <summary>
+        /// Makes a physics engine selectable by its name through the [Startup] physics setting.
+        /// </summary>
+        public void AddPhysicsPlugin(IPhysicsPlugin plugin)
         {
-            // Walk all assemblies (DLLs effectively) and see if they are home
-            // of a plugin that is of interest for us
-            string[] pluginFiles = Directory.GetFiles(assembliesPath, "*.dll");
+            plugin.Init();
 
-            for (int i = 0; i < pluginFiles.Length; i++)
+            if (!_PhysPlugins.ContainsKey(plugin.GetName()))
             {
-                LoadPluginsFromAssembly(pluginFiles[i]);
+                _PhysPlugins.Add(plugin.GetName(), plugin);
+                m_log.Info("[PHYSICS]: Added physics engine: " + plugin.GetName());
             }
         }
 
         /// <summary>
-        /// Load plugins from an assembly at the given path
+        /// Makes a meshing engine selectable by its name through the [Startup] meshing setting.
         /// </summary>
-        /// <param name="assemblyPath"></param>
-        public void LoadPluginsFromAssembly(string assemblyPath)
+        public void AddMeshingPlugin(IMeshingPlugin plugin)
         {
-            // TODO / NOTE
-            // The assembly named 'OpenSim.Region.Physics.BasicPhysicsPlugin' was loaded from
-            // 'file:///C:/OpenSim/trunk2/bin/Physics/OpenSim.Region.Physics.BasicPhysicsPlugin.dll'
-            // using the LoadFrom context. The use of this context can result in unexpected behavior
-            // for serialization, casting and dependency resolution. In almost all cases, it is recommended
-            // that the LoadFrom context be avoided. This can be done by installing assemblies in the
-            // Global Assembly Cache or in the ApplicationBase directory and using Assembly.
-            // Load when explicitly loading assemblies.
-            Assembly pluginAssembly = null;
-            Type[] types = null;
-
-            try
+            if (!_MeshPlugins.ContainsKey(plugin.GetName()))
             {
-                pluginAssembly = Assembly.LoadFrom(assemblyPath);
+                _MeshPlugins.Add(plugin.GetName(), plugin);
+                m_log.Info("[PHYSICS]: Added meshing engine: " + plugin.GetName());
             }
-            catch (Exception ex)
-            {
-                m_log.Error("[PHYSICS]: Failed to load plugin from " + assemblyPath, ex);
-            }
-
-            if (pluginAssembly != null)
-            {
-                try
-                {
-                    types = pluginAssembly.GetTypes();
-                }
-                catch (ReflectionTypeLoadException ex)
-                {
-                    m_log.Error("[PHYSICS]: Failed to enumerate types in plugin from " + assemblyPath + ": " +
-                        ex.LoaderExceptions[0].Message, ex);
-                }
-                catch (Exception ex)
-                {
-                    m_log.Error("[PHYSICS]: Failed to enumerate types in plugin from " + assemblyPath, ex);
-                }
-
-                if (types != null)
-                {
-                    foreach (Type pluginType in types)
-                    {
-                        if (pluginType.IsPublic)
-                        {
-                            if (!pluginType.IsAbstract)
-                            {
-                                if (typeof(IPhysicsPlugin).IsAssignableFrom(pluginType))
-                                {
-                                    IPhysicsPlugin plug =
-                                        (IPhysicsPlugin)Activator.CreateInstance(pluginAssembly.GetType(pluginType.ToString()));
-                                    plug.Init();
-                                    if (!_PhysPlugins.ContainsKey(plug.GetName()))
-                                    {
-                                        _PhysPlugins.Add(plug.GetName(), plug);
-                                        m_log.Info("[PHYSICS]: Added physics engine: " + plug.GetName());
-                                    }
-                                }
-
-                                if (typeof(IMeshingPlugin).IsAssignableFrom(pluginType))
-                                {
-                                    IMeshingPlugin plug =
-                                        (IMeshingPlugin)Activator.CreateInstance(pluginAssembly.GetType(pluginType.ToString()));
-                                    if (!_MeshPlugins.ContainsKey(plug.GetName()))
-                                    {
-                                        _MeshPlugins.Add(plug.GetName(), plug);
-                                        m_log.Info("[PHYSICS]: Added meshing engine: " + plug.GetName());
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            pluginAssembly = null;
         }
 
-        //---
         public static void PhysicsPluginMessage(string message, bool isWarning)
         {
             if (isWarning)

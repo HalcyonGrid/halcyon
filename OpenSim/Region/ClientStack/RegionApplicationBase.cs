@@ -153,13 +153,21 @@ namespace OpenSim.Region.ClientStack
         /// The name of the OpenSim scene this physics scene is serving.  This will be used in log messages.  
         /// </param>
         /// <returns></returns>
+        /// <summary>
+        /// Adds physics engines that live outside the region assembly.
+        /// </summary>
+        protected virtual void RegisterPhysicsEngines(PhysicsPluginManager manager)
+        {
+        }
+
         protected PhysicsScene GetPhysicsScene(
             string engine, string meshEngine, IConfigSource config, string osSceneIdentifier,
             UUID regionId)
         {
-            PhysicsPluginManager physicsPluginManager;
-            physicsPluginManager = new PhysicsPluginManager();
-            physicsPluginManager.LoadPluginsFromAssemblies("Physics");
+            PhysicsPluginManager physicsPluginManager = new PhysicsPluginManager();
+            physicsPluginManager.AddMeshingPlugin(new OpenSim.Region.Physics.Meshing.MeshmerizerPlugin());
+            physicsPluginManager.AddPhysicsPlugin(new OpenSim.Region.Physics.BasicPhysicsPlugin.BasicPhysicsPlugin());
+            RegisterPhysicsEngines(physicsPluginManager);
             
             return physicsPluginManager.GetPhysicsScene(engine, meshEngine, config, osSceneIdentifier, regionId);
         }

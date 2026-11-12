@@ -30,7 +30,6 @@ using System.Collections;
 using System.Reflection;
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
@@ -55,7 +54,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
     /// NOTE: Part of this code was adapted from the Aurora project, specifically
     /// the normal part of the response in the capability handler.
     /// </remarks>
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class SimulatorFeaturesModule : ISharedRegionModule, ISimulatorFeaturesModule
     {
         private static readonly ILog m_log =

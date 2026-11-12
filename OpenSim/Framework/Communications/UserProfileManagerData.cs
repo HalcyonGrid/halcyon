@@ -75,7 +75,9 @@ namespace OpenSim.Framework.Communications
         /// </param>
         public void AddPlugin(string provider, string connect)
         {
-            m_plugins.AddRange(DataPluginFactory.LoadDataPlugins<IUserDataPlugin>(provider, connect));
+            OpenSim.Data.MySQL.MySQLUserData plugin = new OpenSim.Data.MySQL.MySQLUserData();
+            plugin.Initialize(connect);
+            m_plugins.Add(plugin);
         }
 
         #region UserProfile

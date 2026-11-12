@@ -25,6 +25,11 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using InWorldz.ApplicationPlugins.ChatLog;
+using InWorldz.RemoteAdmin;
+using OpenSim.ApplicationPlugins.CreateCommsManager;
+using OpenSim.ApplicationPlugins.LoadRegions;
+using OpenSim.ApplicationPlugins.RegionModulesController;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -164,11 +169,22 @@ namespace OpenSim
 
         protected virtual void LoadPlugins()
         {
-            PluginLoader<IApplicationPlugin> loader =
-                new PluginLoader<IApplicationPlugin>(new ApplicationPluginInitializer(this));
+            // The startup sequence, in order. Each step is initialized here and gets a
+            // PostInitialize call once all of them exist.
+            m_plugins = new List<IApplicationPlugin>
+            {
+                new RegionModulesControllerPlugin(),
+                new CreateCommsManagerPlugin(),
+                new LoadRegionsPlugin(),
+                new RemoteAdminPlugin(),
+                new InworldzChatLogMessageFileBackend(),
+            };
 
-            loader.Load("/OpenSim/Startup");
-            m_plugins = loader.Plugins;
+            foreach (IApplicationPlugin plugin in m_plugins)
+            {
+                m_log.InfoFormat("[STARTUP]: Initializing {0}", plugin.Name);
+                plugin.Initialize(this);
+            }
         }
 
         protected override List<string> GetHelpTopics()
@@ -307,17 +323,13 @@ namespace OpenSim
                 throw new Exception("No asset server specified");
             }
 
-            AssetClientPluginInitializer linit = new AssetClientPluginInitializer(m_configSettings);
-
-            //todo: hack to handle transition from whip
-            if (mode.ToUpper() == "WHIP") mode = mode.ToUpper();
-
-            assetServer = loadAssetServer(mode, linit);
-
-            if (assetServer == null)
+            if (!mode.Equals("whip", StringComparison.OrdinalIgnoreCase))
             {
-                throw new Exception(String.Format("Asset server {0} could not be loaded", mode));
+                throw new Exception(String.Format("Asset server '{0}' is not supported; the only asset_database is \"whip\"", mode));
             }
+
+            assetServer = new InWorldz.Whip.Client.AssetClient();
+            assetServer.Initialize(m_configSettings);
 
             // Initialize the asset cache, passing a reference to the selected
             // asset server interface.
@@ -326,45 +338,6 @@ namespace OpenSim
             assetServer.Start();
         }
 
-        // This method loads the identified asset server, passing an approrpiately
-        // initialized Initialize wrapper. There should to be exactly one match,
-        // if not, then the first match is used.
-        private IAssetServer loadAssetServer(string id, PluginInitializerBase pi)
-        {
-            if (!String.IsNullOrEmpty(id))
-            {
-                m_log.DebugFormat("[HALCYONBASE] Attempting to load asset server id={0}", id);
-
-                try
-                {
-                    PluginLoader<IAssetServer> loader = new PluginLoader<IAssetServer>(pi);
-                    loader.AddFilter(PLUGIN_ASSET_SERVER_CLIENT, new PluginProviderFilter(id));
-                    loader.Load(PLUGIN_ASSET_SERVER_CLIENT);
-
-                    if (loader.Plugins.Count > 0)
-                    {
-                        m_log.DebugFormat("[HALCYONBASE] Asset server {0} loaded", id);
-                        return (IAssetServer) loader.Plugins[0];
-                    }
-                }
-                catch (Exception e)
-                {
-                    m_log.DebugFormat("[HALCYONBASE] Asset server {0} not loaded ({1})", id, e.Message);
-                }
-            }
-            return null;
-        }
-
-        /// <summary>
-        /// Attempt to instantiate an IAssetCache implementation, using the
-        /// provided IAssetServer reference.
-        /// An asset cache implementation must provide a constructor that
-        /// accepts two parameters;
-        ///   [1] A ConfigSettings reference.
-        ///   [2] An IAssetServer reference.
-        /// The AssetCache value is obtained from the 
-        /// [StartUp]/AssetCache value in the configuration file.
-        /// </summary>
         protected virtual IAssetCache ResolveAssetCache(IAssetServer assetServer)
         {
             return new Framework.Communications.Cache.AssetCache(assetServer);
@@ -431,7 +404,7 @@ namespace OpenSim
 
             m_log.Info("[MODULES]: Loading Region's modules (old style)");
 
-            List<IRegionModule> modules = m_moduleLoader.PickupModules(scene, ".");
+            List<IRegionModule> modules = m_moduleLoader.PickupModules(scene, RegionModuleCatalog.LegacyRegionModules);
 
             // This needs to be ahead of the script engine load, so the
             // script module can pick up events exposed by a module
@@ -656,7 +629,7 @@ namespace OpenSim
 
         protected override ClientStackManager CreateClientStackManager()
         {
-            return new ClientStackManager(m_configSettings.ClientstackDll);
+            return new ClientStackManager();
         }
 
         protected override Scene CreateScene(RegionInfo regionInfo, StorageManager storageManager)

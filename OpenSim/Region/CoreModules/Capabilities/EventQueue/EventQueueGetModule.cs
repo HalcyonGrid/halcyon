@@ -32,7 +32,6 @@ using System.Net;
 using System.Reflection;
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 
 using LibreMetaverse;
 using LibreMetaverse.Messages.Linden;
@@ -49,7 +48,6 @@ using System.IO.Compression;
 
 namespace OpenSim.Region.CoreModules.Capabilities
 {
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class EventQueueGetModule : IEventQueue, INonSharedRegionModule
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);

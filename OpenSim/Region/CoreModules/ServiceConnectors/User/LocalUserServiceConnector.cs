@@ -71,19 +71,7 @@ namespace OpenSim.Region.CoreModules.ServiceConnectors.User
                         return;
                     }
 
-                    string serviceDll = userConfig.GetString("LocalServiceModule",
-                            String.Empty);
-
-                    if (String.IsNullOrEmpty(serviceDll))
-                    {
-                        m_log.Error("[USER CONNECTOR]: No LocalServiceModule named in section UserService");
-                        return;
-                    }
-
-                    Object[] args = new Object[] { source };
-                    m_UserService =
-                            ServerUtils.LoadPlugin<IUserService>(serviceDll,
-                            args);
+                    m_UserService = new OpenSim.Services.UserService.UserService(source);
 
                     if (m_UserService == null)
                     {

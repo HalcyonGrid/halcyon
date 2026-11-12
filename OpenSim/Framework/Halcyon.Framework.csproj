@@ -22,7 +22,6 @@
     <PackageReference Include="LibreMetaverse.Types" />
     <PackageReference Include="LitJson" />
     <PackageReference Include="log4net" />
-    <PackageReference Include="Mono.Addins" />
     <PackageReference Include="MySqlConnector" />
     <PackageReference Include="nini-core" />
     <PackageReference Include="protobuf-net" />

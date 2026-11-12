@@ -105,21 +105,6 @@ namespace OpenSim.Framework
         AssetStats GetStats(bool resetStats);
     }
 
-    public class AssetClientPluginInitializer : PluginInitializerBase
-    {
-        private ConfigSettings config;
-
-        public AssetClientPluginInitializer (ConfigSettings p_sv)
-        {
-            config = p_sv;
-        }
-        public override void Initialize (IPlugin plugin)
-        {
-            IAssetServer p = plugin as IAssetServer;
-            p.Initialize (config);
-        }
-    }
-
     public interface IAssetPlugin
     {
         IAssetServer GetAssetServer();

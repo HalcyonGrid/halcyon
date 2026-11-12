@@ -53,11 +53,7 @@ namespace OpenSim.Region.Communications.OGS1
             m_messageService = userServices;
             m_avatarService = (IAvatarService)m_userService;
 
-            PluginLoader<IInventoryStoragePlugin> loader = new PluginLoader<IInventoryStoragePlugin>();
-            loader.Add("/OpenSim/InventoryStorage", new PluginProviderFilter(configSettings.InventoryPlugin));
-            loader.Load();
-
-            loader.Plugin.Initialize(configSettings);
+            new Halcyon.Data.Inventory.MySQL.MySqlInventoryPlugin().Initialize(configSettings);
         }
     }
 }

@@ -225,15 +225,4 @@ namespace OpenSim.Data
         void SaveUserPreferences(UserPreferencesData userPrefs);
         UserPreferencesData RetrieveUserPreferences(UUID userId);
     }
-
-    public class UserDataInitializer : PluginInitializerBase
-    {
-        private string connect;
-        public UserDataInitializer (string s) { connect = s; }
-        public override void Initialize (IPlugin plugin)
-        {
-            IUserDataPlugin p = plugin as IUserDataPlugin;
-            p.Initialize (connect);
-        }
-    }
 }

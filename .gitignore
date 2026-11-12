@@ -272,3 +272,6 @@ bin/startuplogo\.txt
 # mise local overrides
 mise.local.toml
 .mise.local.toml
+
+# Agent worktrees created by Claude Code
+/.claude/worktrees/

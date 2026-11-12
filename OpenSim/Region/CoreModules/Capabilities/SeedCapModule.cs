@@ -31,7 +31,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 using LibreMetaverse;
 using OpenSim.Framework.Communications.Capabilities;
 using OpenSim.Framework.Servers.HttpServer;
@@ -49,7 +48,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
     /// Handles the request by  client to fetch caps from a list available.
     /// This doesnt check the request, just returns what we know about.
     /// </remarks>
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class SeedCapModule : ISharedRegionModule
     {
         private static readonly ILog m_log =

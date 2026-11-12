@@ -30,7 +30,6 @@ using System.Collections;
 using System.Reflection;
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework.Servers.HttpServer;
@@ -44,7 +43,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
     /// <summary>
     /// MeshUploadFlag capability. This is required for uploading Mesh.
     /// </summary>
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class MeshUploadFlagModule : INonSharedRegionModule
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);

@@ -61,20 +61,4 @@ namespace OpenSim.Framework
         /// </summary>
         void Initialize();
     }
-
-    /// <summary>
-    /// Any plugins which need to pass parameters to their initializers must
-    /// inherit this class and use it to set the PluginLoader Initializer property
-    /// </summary>
-    public class PluginInitializerBase
-    {
-        // this would be a lot simpler if C# supported currying or typedefs
-
-        // default initialization
-        public virtual void Initialize (IPlugin plugin)
-        {
-            plugin.Initialize();
-        }
-    }
-
 }

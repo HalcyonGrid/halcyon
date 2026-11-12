@@ -14,7 +14,7 @@ using Nini.Config;
 
 namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
 {
-    class FriendPermissionsModule : INonSharedRegionModule
+    public class FriendPermissionsModule : INonSharedRegionModule
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 

@@ -776,14 +776,7 @@ namespace OpenSim
                         }
                         break;
                     case "load":
-                        if (cmdparams.Length > 1)
-                        {
-                            foreach (Scene s in new ArrayList(m_sceneManager.Scenes))
-                            {
-                                m_console.Notice("Loading module: " + cmdparams[1]);
-                                m_moduleLoader.LoadRegionModules(cmdparams[1], s);
-                            }
-                        }
+                        m_console.Notice("Modules can no longer be loaded from a DLL at run time. The modules a simulator runs are listed in RegionModuleCatalog.");
                         break;
                 }
             }

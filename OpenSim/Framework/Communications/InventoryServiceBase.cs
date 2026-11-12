@@ -64,11 +64,7 @@ namespace OpenSim.Framework.Communications
         /// </param>
         /// <param name="connect">
         /// The connection string for the storage backend.
-        /// </param>
-        public void AddPlugin(string provider, string connect)
-        {
-            m_plugins.AddRange(DataPluginFactory.LoadDataPlugins<IInventoryDataPlugin>(provider, connect));
-        }        
+        /// </param>        
 
         #endregion
 

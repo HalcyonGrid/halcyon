@@ -38,7 +38,7 @@ using OpenSim.Region.CoreModules.World.Wind;
 
 namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 {
-    class ZephyrWind : Mono.Addins.TypeExtensionNode, IWindModelPlugin
+    class ZephyrWind : IWindModelPlugin
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private OpenSim.Region.Framework.Scenes.Scene _scene;

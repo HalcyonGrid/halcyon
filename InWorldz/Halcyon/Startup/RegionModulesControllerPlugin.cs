@@ -29,7 +29,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using log4net;
-using Mono.Addins;
 using Nini.Config;
 using OpenSim;
 using OpenSim.Region.Framework.Interfaces;
@@ -52,10 +51,10 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
         private string m_name;
 
         // Internal lists to collect information about modules present
-        private List<TypeExtensionNode> m_nonSharedModules =
-                new List<TypeExtensionNode>();
-        private List<TypeExtensionNode> m_sharedModules =
-                new List<TypeExtensionNode>();
+        private List<RegionModuleEntry> m_nonSharedModules =
+                new List<RegionModuleEntry>();
+        private List<RegionModuleEntry> m_sharedModules =
+                new List<RegionModuleEntry>();
 
         // List of shared module instances, for adding to Scenes
         private List<ISharedRegionModule> m_sharedInstances =
@@ -70,14 +69,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
             m_log.DebugFormat("[REGIONMODULES]: Initializing...");
 
             // Who we are
-            string id = AddinManager.CurrentAddin.Id;
-
-            // Make friendly name
-            int pos = id.LastIndexOf(".");
-            if (pos == -1)
-                m_name = id;
-            else
-                m_name = id.Substring(pos + 1);
+            m_name = "RegionModulesController";
 
             // The [Modules] section in the ini file
             IConfig modulesConfig =
@@ -86,8 +78,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
                 modulesConfig = m_openSim.ConfigSource.Source.AddConfig("Modules");
 
             // Scan modules and load all that aren't disabled
-            foreach (TypeExtensionNode node in
-                    AddinManager.GetExtensionNodes("/OpenSim/RegionModules"))
+            foreach (RegionModuleEntry node in RegionModuleCatalog.RegionModules)
             {
                 if (typeof(ISharedRegionModule).IsAssignableFrom(node.Type))
                 {
@@ -118,7 +109,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
             // must provide a constructor with a port in the future.
             // For now, we do this so migration is easy.
             //
-            foreach (TypeExtensionNode node in m_sharedModules)
+            foreach (RegionModuleEntry node in m_sharedModules)
             {
                 Object[] ctorArgs = new Object[] { (uint)0 };
 
@@ -203,7 +194,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
         {
             get
             {
-                return AddinManager.CurrentAddin.Version;
+                return "1.0";
             }
         }
 
@@ -223,7 +214,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
         /// <param name="node"></param>
         /// <param name="modulesConfig">The config section</param>
         /// <returns>true if the module is enabled, false if it is disabled</returns>
-        protected bool CheckModuleEnabled(TypeExtensionNode node, IConfig modulesConfig)
+        protected bool CheckModuleEnabled(RegionModuleEntry node, IConfig modulesConfig)
         {
             // Get the config string
             string moduleString =
@@ -315,7 +306,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
 
             // Scan for, and load, nonshared modules
             List<INonSharedRegionModule> list = new List<INonSharedRegionModule>();
-            foreach (TypeExtensionNode node in m_nonSharedModules)
+            foreach (RegionModuleEntry node in m_nonSharedModules)
             {
                 Object[] ctorArgs = new Object[] {0};
 

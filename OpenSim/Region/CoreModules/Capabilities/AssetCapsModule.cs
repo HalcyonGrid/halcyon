@@ -32,7 +32,6 @@ using System.Net;
 
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -49,7 +48,6 @@ using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 
 namespace OpenSim.Region.CoreModules.Capabilities
 {
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class AssetCapsModule : INonSharedRegionModule
     {
         private static readonly ILog m_log =

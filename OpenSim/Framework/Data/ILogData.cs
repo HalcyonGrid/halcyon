@@ -73,15 +73,4 @@ namespace OpenSim.Data
         /// </summary>
         void Initialize(string connect);
     }
-
-    public class LogDataInitializer : PluginInitializerBase
-    {
-        private string connect;
-        public LogDataInitializer (string s) { connect = s; }
-        public override void Initialize (IPlugin plugin)
-        {
-            ILogDataPlugin p = plugin as ILogDataPlugin;
-            p.Initialize (connect);
-        }
-    }
 }

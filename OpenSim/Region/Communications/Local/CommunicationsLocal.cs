@@ -45,11 +45,7 @@ namespace OpenSim.Region.Communications.Local
             LibraryRootFolder libraryRootFolder) 
             : base(serversInfo, httpServer, assetCache, libraryRootFolder)
         {
-            PluginLoader<IInventoryStoragePlugin> loader = new PluginLoader<IInventoryStoragePlugin>();
-            loader.Add("/OpenSim/InventoryStorage", new PluginProviderFilter(configSettings.InventoryPlugin));
-            loader.Load();
-
-            loader.Plugin.Initialize(configSettings);
+            new Halcyon.Data.Inventory.MySQL.MySqlInventoryPlugin().Initialize(configSettings);
             
 
             LocalUserServices lus 

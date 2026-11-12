@@ -34,15 +34,4 @@ namespace OpenSim.Grid.GridServer
     {
         void Initialize(GridServerBase gridServer);
     }
-
-    public class GridPluginInitializer : PluginInitializerBase
-    {
-        private GridServerBase server;
-        public GridPluginInitializer (GridServerBase s) { server = s; }
-        public override void Initialize (IPlugin plugin)
-        {
-            IGridPlugin p = plugin as IGridPlugin;
-            p.Initialize (server);
-        }
-    }
 }

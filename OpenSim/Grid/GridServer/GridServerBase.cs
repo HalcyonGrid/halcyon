@@ -130,11 +130,10 @@ namespace OpenSim.Grid.GridServer
 
         protected virtual void LoadPlugins()
         {
-            PluginLoader<IGridPlugin> loader =
-                new PluginLoader<IGridPlugin>(new GridPluginInitializer(this));
+            m_plugins = new List<IGridPlugin> { new OpenSim.Grid.GridServer.Modules.GridServerPlugin() };
 
-            loader.Load("/OpenSim/GridServer");
-            m_plugins = loader.Plugins;
+            foreach (IGridPlugin plugin in m_plugins)
+                plugin.Initialize(this);
         }
 
         public override void ShutdownSpecific()

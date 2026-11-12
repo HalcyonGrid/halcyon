@@ -39,8 +39,6 @@
   </ItemGroup>
 
   <ItemGroup Label="Scheduled for removal">
-    <!-- Runtime plugin loading; goes away with the plugin architecture. -->
-    <PackageVersion Include="Mono.Addins" Version="1.4.1" />
     <!-- Direct WHIP access; replaced by Chattel. -->
     <PackageVersion Include="InWorldz.Whip.Client" Version="1.1.0.6" />
   </ItemGroup>

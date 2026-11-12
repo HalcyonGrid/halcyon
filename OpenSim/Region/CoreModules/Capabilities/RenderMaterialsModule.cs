@@ -32,7 +32,6 @@ using System.IO;
 using System.IO.Compression;
 
 using Nini.Config;
-using Mono.Addins;
 using log4net;
 
 using LibreMetaverse;
@@ -51,7 +50,6 @@ using System.Text;
 
 namespace OpenSim.Region.CoreModules.Capabilities
 {
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule", Id = "RenderMaterialsModule")]
     public class RenderMaterialsModule : INonSharedRegionModule
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);

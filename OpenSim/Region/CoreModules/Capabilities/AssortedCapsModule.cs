@@ -32,7 +32,6 @@ using System.Reflection;
 
 using log4net;
 using Nini.Config;
-using Mono.Addins;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
@@ -46,7 +45,6 @@ using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
 
 namespace OpenSim.Region.CoreModules.Capabilities
 {
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule")]
     public class AssortedCapsModule : INonSharedRegionModule
     {
         private static readonly ILog m_log = 

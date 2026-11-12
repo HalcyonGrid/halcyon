@@ -193,15 +193,4 @@ namespace OpenSim.Data
         /// <returns>All items in the folders</returns>
         List<InventoryItemBase> getItemsInFolders(IEnumerable<InventoryFolderBase> folders);
     }
-
-    public class InventoryDataInitializer : PluginInitializerBase
-    {
-        private string connect;
-        public InventoryDataInitializer (string s) { connect = s; }
-        public override void Initialize (IPlugin plugin)
-        {
-            IInventoryDataPlugin p = plugin as IInventoryDataPlugin;
-            p.Initialize (connect);
-        }
-    }
 }

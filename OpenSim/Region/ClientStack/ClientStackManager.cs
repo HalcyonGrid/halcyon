@@ -38,51 +38,6 @@ namespace OpenSim.Region.ClientStack
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private Type plugin;
-        private Assembly pluginAssembly;
-
-        public ClientStackManager(string dllName) 
-        {
-            m_log.Info("[CLIENTSTACK]: Attempting to load " + dllName);
-
-            try
-            {
-                plugin = null;
-                pluginAssembly = Assembly.LoadFrom(dllName);
-
-                foreach (Type pluginType in pluginAssembly.GetTypes())
-                {
-                    if (pluginType.IsPublic)
-                    {
-                        if (typeof(IClientNetworkServer).IsAssignableFrom(pluginType))
-                        {
-                            m_log.Info("[CLIENTSTACK]: Added IClientNetworkServer Interface");
-                            plugin = pluginType;
-                            return;
-                        }
-                    }
-                }
-            }
-            catch (ReflectionTypeLoadException e)
-            {
-                foreach (Exception e2 in e.LoaderExceptions)
-                {
-                    m_log.Error(e2.ToString());
-                }
-                throw;
-            }
-        }
-        
-        /// <summary>
-        /// Create a server that can set up sessions for virtual world client <-> server communications
-        /// </summary>
-        /// <param name="_listenIP"></param>
-        /// <param name="port"></param>
-        /// <param name="proxyPortOffset"></param>
-        /// <param name="allow_alternate_port"></param>
-        /// <param name="assetCache"></param>
-        /// <param name="authenticateClass"></param>
-        /// <returns></returns>
         public IClientNetworkServer CreateServer(
             IPAddress _listenIP, ref uint port, int proxyPortOffset, bool allow_alternate_port,
             IAssetCache assetCache)
@@ -108,20 +63,9 @@ namespace OpenSim.Region.ClientStack
             IPAddress _listenIP, ref uint port, int proxyPortOffset, bool allow_alternate_port, IConfigSource configSource,
             IAssetCache assetCache)
         {            
-            if (plugin != null)
-            {
-                IClientNetworkServer server =
-                    (IClientNetworkServer)Activator.CreateInstance(pluginAssembly.GetType(plugin.ToString()));
-                
-                server.Initialize(
-                    _listenIP, ref port, proxyPortOffset, allow_alternate_port, 
-                    configSource);
-                
-                return server;
-            }
-            
-            m_log.Error("[CLIENTSTACK]: Couldn't initialize a new server");
-            return null;
+            IClientNetworkServer server = new OpenSim.Region.ClientStack.LindenUDP.LLUDPServerShim();
+            server.Initialize(_listenIP, ref port, proxyPortOffset, allow_alternate_port, configSource);
+            return server;
         }
     }
 }

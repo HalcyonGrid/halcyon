@@ -34,7 +34,6 @@ using System.IO;
 using System.Web;
 using System.Xml;
 using log4net;
-using Mono.Addins;
 using Nini.Config;
 using LibreMetaverse;
 using LibreMetaverse.Messages.Linden;
@@ -53,7 +52,6 @@ using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 
 namespace OpenSim.Region.CoreModules.World.Media.Moap
 {
-    [Extension(Path = "/OpenSim/RegionModules", NodeName = "RegionModule", Id = "MoapModule")]
     public class MoapModule : INonSharedRegionModule, IMoapModule
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);

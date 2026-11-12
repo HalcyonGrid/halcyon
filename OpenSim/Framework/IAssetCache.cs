@@ -90,22 +90,4 @@ namespace OpenSim.Framework
         /// <param name="transferRequest"></param>        
         void AddAssetRequest(IClientAPI userInfo, TransferRequestPacket transferRequest);
     }
-
-    public class AssetCachePluginInitializer : PluginInitializerBase
-    {
-        private ConfigSettings config;
-        private IAssetServer   server;
-
-        public AssetCachePluginInitializer (ConfigSettings p_sv, IAssetServer p_as)
-        {
-            config = p_sv;
-            server = p_as;
-        }
-        public override void Initialize (IPlugin plugin)
-        {
-            IAssetCache p = plugin as IAssetCache;
-            p.Initialize (config, server);
-        }
-    }
-
 }
