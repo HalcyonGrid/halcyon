@@ -124,6 +124,17 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 	public const int WHILE_STMT=53;
 	public const int WS=54;
 
+		// Lexer.ReportError prints the message but never counts it, so a script containing a character
+		// the lexer cannot match used to be handed on to the parser and compiled. Count it: the front end
+		// rejects the script when NumberOfSyntaxErrors is not zero, and the message itself goes to the
+		// same trace destination (and so the same listener) as the parser's.
+		public override void ReportError(RecognitionException e)
+		{
+			state.syntaxErrors++;
+			base.ReportError(e);
+		}
+
+
 	// delegates
 	// delegators
 
@@ -165,11 +176,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = ASSIGN_EQ;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:9:11: ( '=' )
+			// LSL.g:20:11: ( '=' )
 			DebugEnterAlt(1);
-			// LSL.g:9:13: '='
+			// LSL.g:20:13: '='
 			{
-			DebugLocation(9, 13);
+			DebugLocation(20, 13);
 			Match('=');
 
 			}
@@ -200,11 +211,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = COMMA;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:10:7: ( ',' )
+			// LSL.g:21:7: ( ',' )
 			DebugEnterAlt(1);
-			// LSL.g:10:9: ','
+			// LSL.g:21:9: ','
 			{
-			DebugLocation(10, 9);
+			DebugLocation(21, 9);
 			Match(',');
 
 			}
@@ -235,11 +246,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__55;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:11:7: ( '!' )
+			// LSL.g:22:7: ( '!' )
 			DebugEnterAlt(1);
-			// LSL.g:11:9: '!'
+			// LSL.g:22:9: '!'
 			{
-			DebugLocation(11, 9);
+			DebugLocation(22, 9);
 			Match('!');
 
 			}
@@ -270,11 +281,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__56;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:12:7: ( '!=' )
+			// LSL.g:23:7: ( '!=' )
 			DebugEnterAlt(1);
-			// LSL.g:12:9: '!='
+			// LSL.g:23:9: '!='
 			{
-			DebugLocation(12, 9);
+			DebugLocation(23, 9);
 			Match("!=");
 
 
@@ -306,11 +317,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__57;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:13:7: ( '%' )
+			// LSL.g:24:7: ( '%' )
 			DebugEnterAlt(1);
-			// LSL.g:13:9: '%'
+			// LSL.g:24:9: '%'
 			{
-			DebugLocation(13, 9);
+			DebugLocation(24, 9);
 			Match('%');
 
 			}
@@ -341,11 +352,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__58;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:14:7: ( '%=' )
+			// LSL.g:25:7: ( '%=' )
 			DebugEnterAlt(1);
-			// LSL.g:14:9: '%='
+			// LSL.g:25:9: '%='
 			{
-			DebugLocation(14, 9);
+			DebugLocation(25, 9);
 			Match("%=");
 
 
@@ -377,11 +388,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__59;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:15:7: ( '&&' )
+			// LSL.g:26:7: ( '&&' )
 			DebugEnterAlt(1);
-			// LSL.g:15:9: '&&'
+			// LSL.g:26:9: '&&'
 			{
-			DebugLocation(15, 9);
+			DebugLocation(26, 9);
 			Match("&&");
 
 
@@ -413,11 +424,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__60;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:16:7: ( '&' )
+			// LSL.g:27:7: ( '&' )
 			DebugEnterAlt(1);
-			// LSL.g:16:9: '&'
+			// LSL.g:27:9: '&'
 			{
-			DebugLocation(16, 9);
+			DebugLocation(27, 9);
 			Match('&');
 
 			}
@@ -448,11 +459,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__61;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:17:7: ( '*' )
+			// LSL.g:28:7: ( '*' )
 			DebugEnterAlt(1);
-			// LSL.g:17:9: '*'
+			// LSL.g:28:9: '*'
 			{
-			DebugLocation(17, 9);
+			DebugLocation(28, 9);
 			Match('*');
 
 			}
@@ -483,11 +494,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__62;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:18:7: ( '*=' )
+			// LSL.g:29:7: ( '*=' )
 			DebugEnterAlt(1);
-			// LSL.g:18:9: '*='
+			// LSL.g:29:9: '*='
 			{
-			DebugLocation(18, 9);
+			DebugLocation(29, 9);
 			Match("*=");
 
 
@@ -519,11 +530,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__63;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:19:7: ( '+' )
+			// LSL.g:30:7: ( '+' )
 			DebugEnterAlt(1);
-			// LSL.g:19:9: '+'
+			// LSL.g:30:9: '+'
 			{
-			DebugLocation(19, 9);
+			DebugLocation(30, 9);
 			Match('+');
 
 			}
@@ -554,11 +565,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__64;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:20:7: ( '++' )
+			// LSL.g:31:7: ( '++' )
 			DebugEnterAlt(1);
-			// LSL.g:20:9: '++'
+			// LSL.g:31:9: '++'
 			{
-			DebugLocation(20, 9);
+			DebugLocation(31, 9);
 			Match("++");
 
 
@@ -590,11 +601,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__65;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:21:7: ( '+=' )
+			// LSL.g:32:7: ( '+=' )
 			DebugEnterAlt(1);
-			// LSL.g:21:9: '+='
+			// LSL.g:32:9: '+='
 			{
-			DebugLocation(21, 9);
+			DebugLocation(32, 9);
 			Match("+=");
 
 
@@ -626,11 +637,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__66;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:22:7: ( '--' )
+			// LSL.g:33:7: ( '--' )
 			DebugEnterAlt(1);
-			// LSL.g:22:9: '--'
+			// LSL.g:33:9: '--'
 			{
-			DebugLocation(22, 9);
+			DebugLocation(33, 9);
 			Match("--");
 
 
@@ -662,11 +673,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__67;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:23:7: ( '-=' )
+			// LSL.g:34:7: ( '-=' )
 			DebugEnterAlt(1);
-			// LSL.g:23:9: '-='
+			// LSL.g:34:9: '-='
 			{
-			DebugLocation(23, 9);
+			DebugLocation(34, 9);
 			Match("-=");
 
 
@@ -698,11 +709,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__68;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:24:7: ( '.' )
+			// LSL.g:35:7: ( '.' )
 			DebugEnterAlt(1);
-			// LSL.g:24:9: '.'
+			// LSL.g:35:9: '.'
 			{
-			DebugLocation(24, 9);
+			DebugLocation(35, 9);
 			Match('.');
 
 			}
@@ -733,11 +744,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__69;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:25:7: ( '/' )
+			// LSL.g:36:7: ( '/' )
 			DebugEnterAlt(1);
-			// LSL.g:25:9: '/'
+			// LSL.g:36:9: '/'
 			{
-			DebugLocation(25, 9);
+			DebugLocation(36, 9);
 			Match('/');
 
 			}
@@ -768,11 +779,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__70;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:26:7: ( '/=' )
+			// LSL.g:37:7: ( '/=' )
 			DebugEnterAlt(1);
-			// LSL.g:26:9: '/='
+			// LSL.g:37:9: '/='
 			{
-			DebugLocation(26, 9);
+			DebugLocation(37, 9);
 			Match("/=");
 
 
@@ -804,11 +815,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__71;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:27:7: ( '<<' )
+			// LSL.g:38:7: ( '<<' )
 			DebugEnterAlt(1);
-			// LSL.g:27:9: '<<'
+			// LSL.g:38:9: '<<'
 			{
-			DebugLocation(27, 9);
+			DebugLocation(38, 9);
 			Match("<<");
 
 
@@ -840,11 +851,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__72;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:28:7: ( '<<=' )
+			// LSL.g:39:7: ( '<<=' )
 			DebugEnterAlt(1);
-			// LSL.g:28:9: '<<='
+			// LSL.g:39:9: '<<='
 			{
-			DebugLocation(28, 9);
+			DebugLocation(39, 9);
 			Match("<<=");
 
 
@@ -876,11 +887,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__73;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:29:7: ( '<=' )
+			// LSL.g:40:7: ( '<=' )
 			DebugEnterAlt(1);
-			// LSL.g:29:9: '<='
+			// LSL.g:40:9: '<='
 			{
-			DebugLocation(29, 9);
+			DebugLocation(40, 9);
 			Match("<=");
 
 
@@ -912,11 +923,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__74;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:30:7: ( '==' )
+			// LSL.g:41:7: ( '==' )
 			DebugEnterAlt(1);
-			// LSL.g:30:9: '=='
+			// LSL.g:41:9: '=='
 			{
-			DebugLocation(30, 9);
+			DebugLocation(41, 9);
 			Match("==");
 
 
@@ -948,11 +959,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__75;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:31:7: ( '>=' )
+			// LSL.g:42:7: ( '>=' )
 			DebugEnterAlt(1);
-			// LSL.g:31:9: '>='
+			// LSL.g:42:9: '>='
 			{
-			DebugLocation(31, 9);
+			DebugLocation(42, 9);
 			Match(">=");
 
 
@@ -984,11 +995,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__76;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:32:7: ( '>>' )
+			// LSL.g:43:7: ( '>>' )
 			DebugEnterAlt(1);
-			// LSL.g:32:9: '>>'
+			// LSL.g:43:9: '>>'
 			{
-			DebugLocation(32, 9);
+			DebugLocation(43, 9);
 			Match(">>");
 
 
@@ -1020,11 +1031,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__77;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:33:7: ( '>>=' )
+			// LSL.g:44:7: ( '>>=' )
 			DebugEnterAlt(1);
-			// LSL.g:33:9: '>>='
+			// LSL.g:44:9: '>>='
 			{
-			DebugLocation(33, 9);
+			DebugLocation(44, 9);
 			Match(">>=");
 
 
@@ -1056,11 +1067,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__78;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:34:7: ( '@' )
+			// LSL.g:45:7: ( '@' )
 			DebugEnterAlt(1);
-			// LSL.g:34:9: '@'
+			// LSL.g:45:9: '@'
 			{
-			DebugLocation(34, 9);
+			DebugLocation(45, 9);
 			Match('@');
 
 			}
@@ -1091,11 +1102,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__79;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:35:7: ( '[' )
+			// LSL.g:46:7: ( '[' )
 			DebugEnterAlt(1);
-			// LSL.g:35:9: '['
+			// LSL.g:46:9: '['
 			{
-			DebugLocation(35, 9);
+			DebugLocation(46, 9);
 			Match('[');
 
 			}
@@ -1126,11 +1137,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__80;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:36:7: ( ']' )
+			// LSL.g:47:7: ( ']' )
 			DebugEnterAlt(1);
-			// LSL.g:36:9: ']'
+			// LSL.g:47:9: ']'
 			{
-			DebugLocation(36, 9);
+			DebugLocation(47, 9);
 			Match(']');
 
 			}
@@ -1161,11 +1172,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__81;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:37:7: ( '^' )
+			// LSL.g:48:7: ( '^' )
 			DebugEnterAlt(1);
-			// LSL.g:37:9: '^'
+			// LSL.g:48:9: '^'
 			{
-			DebugLocation(37, 9);
+			DebugLocation(48, 9);
 			Match('^');
 
 			}
@@ -1196,11 +1207,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__82;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:38:7: ( 'default' )
+			// LSL.g:49:7: ( 'default' )
 			DebugEnterAlt(1);
-			// LSL.g:38:9: 'default'
+			// LSL.g:49:9: 'default'
 			{
-			DebugLocation(38, 9);
+			DebugLocation(49, 9);
 			Match("default");
 
 
@@ -1232,11 +1243,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__83;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:39:7: ( 'do' )
+			// LSL.g:50:7: ( 'do' )
 			DebugEnterAlt(1);
-			// LSL.g:39:9: 'do'
+			// LSL.g:50:9: 'do'
 			{
-			DebugLocation(39, 9);
+			DebugLocation(50, 9);
 			Match("do");
 
 
@@ -1268,11 +1279,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__84;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:40:7: ( 'else' )
+			// LSL.g:51:7: ( 'else' )
 			DebugEnterAlt(1);
-			// LSL.g:40:9: 'else'
+			// LSL.g:51:9: 'else'
 			{
-			DebugLocation(40, 9);
+			DebugLocation(51, 9);
 			Match("else");
 
 
@@ -1304,11 +1315,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__85;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:41:7: ( 'for' )
+			// LSL.g:52:7: ( 'for' )
 			DebugEnterAlt(1);
-			// LSL.g:41:9: 'for'
+			// LSL.g:52:9: 'for'
 			{
-			DebugLocation(41, 9);
+			DebugLocation(52, 9);
 			Match("for");
 
 
@@ -1340,11 +1351,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__86;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:42:7: ( 'if' )
+			// LSL.g:53:7: ( 'if' )
 			DebugEnterAlt(1);
-			// LSL.g:42:9: 'if'
+			// LSL.g:53:9: 'if'
 			{
-			DebugLocation(42, 9);
+			DebugLocation(53, 9);
 			Match("if");
 
 
@@ -1376,11 +1387,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__87;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:43:7: ( 'jump' )
+			// LSL.g:54:7: ( 'jump' )
 			DebugEnterAlt(1);
-			// LSL.g:43:9: 'jump'
+			// LSL.g:54:9: 'jump'
 			{
-			DebugLocation(43, 9);
+			DebugLocation(54, 9);
 			Match("jump");
 
 
@@ -1412,11 +1423,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__88;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:44:7: ( 'return' )
+			// LSL.g:55:7: ( 'return' )
 			DebugEnterAlt(1);
-			// LSL.g:44:9: 'return'
+			// LSL.g:55:9: 'return'
 			{
-			DebugLocation(44, 9);
+			DebugLocation(55, 9);
 			Match("return");
 
 
@@ -1448,11 +1459,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__89;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:45:7: ( 'state' )
+			// LSL.g:56:7: ( 'state' )
 			DebugEnterAlt(1);
-			// LSL.g:45:9: 'state'
+			// LSL.g:56:9: 'state'
 			{
-			DebugLocation(45, 9);
+			DebugLocation(56, 9);
 			Match("state");
 
 
@@ -1484,11 +1495,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__90;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:46:7: ( 'while' )
+			// LSL.g:57:7: ( 'while' )
 			DebugEnterAlt(1);
-			// LSL.g:46:9: 'while'
+			// LSL.g:57:9: 'while'
 			{
-			DebugLocation(46, 9);
+			DebugLocation(57, 9);
 			Match("while");
 
 
@@ -1520,11 +1531,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__91;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:47:7: ( '{' )
+			// LSL.g:58:7: ( '{' )
 			DebugEnterAlt(1);
-			// LSL.g:47:9: '{'
+			// LSL.g:58:9: '{'
 			{
-			DebugLocation(47, 9);
+			DebugLocation(58, 9);
 			Match('{');
 
 			}
@@ -1555,11 +1566,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__92;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:48:7: ( '|' )
+			// LSL.g:59:7: ( '|' )
 			DebugEnterAlt(1);
-			// LSL.g:48:9: '|'
+			// LSL.g:59:9: '|'
 			{
-			DebugLocation(48, 9);
+			DebugLocation(59, 9);
 			Match('|');
 
 			}
@@ -1590,11 +1601,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__93;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:49:7: ( '||' )
+			// LSL.g:60:7: ( '||' )
 			DebugEnterAlt(1);
-			// LSL.g:49:9: '||'
+			// LSL.g:60:9: '||'
 			{
-			DebugLocation(49, 9);
+			DebugLocation(60, 9);
 			Match("||");
 
 
@@ -1626,11 +1637,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__94;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:50:7: ( '}' )
+			// LSL.g:61:7: ( '}' )
 			DebugEnterAlt(1);
-			// LSL.g:50:9: '}'
+			// LSL.g:61:9: '}'
 			{
-			DebugLocation(50, 9);
+			DebugLocation(61, 9);
 			Match('}');
 
 			}
@@ -1661,11 +1672,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = T__95;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:51:7: ( '~' )
+			// LSL.g:62:7: ( '~' )
 			DebugEnterAlt(1);
-			// LSL.g:51:9: '~'
+			// LSL.g:62:9: '~'
 			{
-			DebugLocation(51, 9);
+			DebugLocation(62, 9);
 			Match('~');
 
 			}
@@ -1696,12 +1707,12 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = TYPE;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:330:6: ( ( 'integer' | 'float' | 'key' | 'vector' | 'rotation' | 'string' | 'list' ) )
+			// LSL.g:343:6: ( ( 'integer' | 'float' | 'key' | 'vector' | 'rotation' | 'string' | 'list' ) )
 			DebugEnterAlt(1);
-			// LSL.g:330:8: ( 'integer' | 'float' | 'key' | 'vector' | 'rotation' | 'string' | 'list' )
+			// LSL.g:343:8: ( 'integer' | 'float' | 'key' | 'vector' | 'rotation' | 'string' | 'list' )
 			{
-			DebugLocation(330, 8);
-			// LSL.g:330:8: ( 'integer' | 'float' | 'key' | 'vector' | 'rotation' | 'string' | 'list' )
+			DebugLocation(343, 8);
+			// LSL.g:343:8: ( 'integer' | 'float' | 'key' | 'vector' | 'rotation' | 'string' | 'list' )
 			int alt1=7;
 			try { DebugEnterSubRule(1);
 			try { DebugEnterDecision(1, false);
@@ -1755,9 +1766,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:330:9: 'integer'
+				// LSL.g:343:9: 'integer'
 				{
-				DebugLocation(330, 9);
+				DebugLocation(343, 9);
 				Match("integer");
 
 
@@ -1765,9 +1776,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:330:19: 'float'
+				// LSL.g:343:19: 'float'
 				{
-				DebugLocation(330, 19);
+				DebugLocation(343, 19);
 				Match("float");
 
 
@@ -1775,9 +1786,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:330:27: 'key'
+				// LSL.g:343:27: 'key'
 				{
-				DebugLocation(330, 27);
+				DebugLocation(343, 27);
 				Match("key");
 
 
@@ -1785,9 +1796,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:330:33: 'vector'
+				// LSL.g:343:33: 'vector'
 				{
-				DebugLocation(330, 33);
+				DebugLocation(343, 33);
 				Match("vector");
 
 
@@ -1795,9 +1806,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 5:
 				DebugEnterAlt(5);
-				// LSL.g:330:42: 'rotation'
+				// LSL.g:343:42: 'rotation'
 				{
-				DebugLocation(330, 42);
+				DebugLocation(343, 42);
 				Match("rotation");
 
 
@@ -1805,9 +1816,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 6:
 				DebugEnterAlt(6);
-				// LSL.g:330:53: 'string'
+				// LSL.g:343:53: 'string'
 				{
-				DebugLocation(330, 53);
+				DebugLocation(343, 53);
 				Match("string");
 
 
@@ -1815,9 +1826,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 7:
 				DebugEnterAlt(7);
-				// LSL.g:330:62: 'list'
+				// LSL.g:343:62: 'list'
 				{
-				DebugLocation(330, 62);
+				DebugLocation(343, 62);
 				Match("list");
 
 
@@ -1856,11 +1867,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = ID;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:333:4: ( ( 'a' .. 'z' | 'A' .. 'Z' | '_' ) ( 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' )* )
+			// LSL.g:346:4: ( ( 'a' .. 'z' | 'A' .. 'Z' | '_' ) ( 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' )* )
 			DebugEnterAlt(1);
-			// LSL.g:333:6: ( 'a' .. 'z' | 'A' .. 'Z' | '_' ) ( 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' )*
+			// LSL.g:346:6: ( 'a' .. 'z' | 'A' .. 'Z' | '_' ) ( 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' )*
 			{
-			DebugLocation(333, 6);
+			DebugLocation(346, 6);
 			if ((input.LA(1)>='A' && input.LA(1)<='Z')||input.LA(1)=='_'||(input.LA(1)>='a' && input.LA(1)<='z'))
 			{
 				input.Consume();
@@ -1873,8 +1884,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				throw mse;
 			}
 
-			DebugLocation(333, 30);
-			// LSL.g:333:30: ( 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' )*
+			DebugLocation(346, 30);
+			// LSL.g:346:30: ( 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' )*
 			try { DebugEnterSubRule(2);
 			while (true)
 			{
@@ -1895,7 +1906,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 					DebugEnterAlt(1);
 					// LSL.g:
 					{
-					DebugLocation(333, 30);
+					DebugLocation(346, 30);
 					input.Consume();
 
 
@@ -1939,17 +1950,17 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		TraceIn("NEWLINE", 46);
 		try
 		{
-			// LSL.g:338:9: ( ( ( '\\r' )? '\\n' ) )
+			// LSL.g:351:9: ( ( ( '\\r' )? '\\n' ) )
 			DebugEnterAlt(1);
-			// LSL.g:338:11: ( ( '\\r' )? '\\n' )
+			// LSL.g:351:11: ( ( '\\r' )? '\\n' )
 			{
-			DebugLocation(338, 11);
-			// LSL.g:338:11: ( ( '\\r' )? '\\n' )
+			DebugLocation(351, 11);
+			// LSL.g:351:11: ( ( '\\r' )? '\\n' )
 			DebugEnterAlt(1);
-			// LSL.g:338:12: ( '\\r' )? '\\n'
+			// LSL.g:351:12: ( '\\r' )? '\\n'
 			{
-			DebugLocation(338, 12);
-			// LSL.g:338:12: ( '\\r' )?
+			DebugLocation(351, 12);
+			// LSL.g:351:12: ( '\\r' )?
 			int alt3=2;
 			try { DebugEnterSubRule(3);
 			try { DebugEnterDecision(3, false);
@@ -1964,9 +1975,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:338:12: '\\r'
+				// LSL.g:351:12: '\\r'
 				{
-				DebugLocation(338, 12);
+				DebugLocation(351, 12);
 				Match('\r');
 
 				}
@@ -1975,7 +1986,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			}
 			} finally { DebugExitSubRule(3); }
 
-			DebugLocation(338, 18);
+			DebugLocation(351, 18);
 			Match('\n');
 
 			}
@@ -2007,12 +2018,12 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = WS;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:341:2: ( ( '\\t' | ' ' | ( '\\r' '\\n' | '\\r' | '\\n' ) ) )
+			// LSL.g:354:2: ( ( '\\t' | ' ' | ( '\\r' '\\n' | '\\r' | '\\n' ) ) )
 			DebugEnterAlt(1);
-			// LSL.g:342:3: ( '\\t' | ' ' | ( '\\r' '\\n' | '\\r' | '\\n' ) )
+			// LSL.g:355:3: ( '\\t' | ' ' | ( '\\r' '\\n' | '\\r' | '\\n' ) )
 			{
-			DebugLocation(342, 3);
-			// LSL.g:342:3: ( '\\t' | ' ' | ( '\\r' '\\n' | '\\r' | '\\n' ) )
+			DebugLocation(355, 3);
+			// LSL.g:355:3: ( '\\t' | ' ' | ( '\\r' '\\n' | '\\r' | '\\n' ) )
 			int alt5=3;
 			try { DebugEnterSubRule(5);
 			try { DebugEnterDecision(5, false);
@@ -2047,28 +2058,28 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:343:4: '\\t'
+				// LSL.g:356:4: '\\t'
 				{
-				DebugLocation(343, 4);
+				DebugLocation(356, 4);
 				Match('\t');
 
 				}
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:345:4: ' '
+				// LSL.g:358:4: ' '
 				{
-				DebugLocation(345, 4);
+				DebugLocation(358, 4);
 				Match(' ');
 
 				}
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:347:4: ( '\\r' '\\n' | '\\r' | '\\n' )
+				// LSL.g:360:4: ( '\\r' '\\n' | '\\r' | '\\n' )
 				{
-				DebugLocation(347, 4);
-				// LSL.g:347:4: ( '\\r' '\\n' | '\\r' | '\\n' )
+				DebugLocation(360, 4);
+				// LSL.g:360:4: ( '\\r' '\\n' | '\\r' | '\\n' )
 				int alt4=3;
 				try { DebugEnterSubRule(4);
 				try { DebugEnterDecision(4, false);
@@ -2102,29 +2113,29 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:347:6: '\\r' '\\n'
+					// LSL.g:360:6: '\\r' '\\n'
 					{
-					DebugLocation(347, 6);
+					DebugLocation(360, 6);
 					Match('\r');
-					DebugLocation(347, 11);
+					DebugLocation(360, 11);
 					Match('\n');
 
 					}
 					break;
 				case 2:
 					DebugEnterAlt(2);
-					// LSL.g:348:6: '\\r'
+					// LSL.g:361:6: '\\r'
 					{
-					DebugLocation(348, 6);
+					DebugLocation(361, 6);
 					Match('\r');
 
 					}
 					break;
 				case 3:
 					DebugEnterAlt(3);
-					// LSL.g:349:6: '\\n'
+					// LSL.g:362:6: '\\n'
 					{
-					DebugLocation(349, 6);
+					DebugLocation(362, 6);
 					Match('\n');
 
 					}
@@ -2140,7 +2151,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			}
 			} finally { DebugExitSubRule(5); }
 
-			DebugLocation(352, 3);
+			DebugLocation(365, 3);
 			 _channel=TokenChannels.Hidden;
 
 			}
@@ -2171,11 +2182,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = SEMI;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:355:6: ( ';' )
+			// LSL.g:368:6: ( ';' )
 			DebugEnterAlt(1);
-			// LSL.g:355:8: ';'
+			// LSL.g:368:8: ';'
 			{
-			DebugLocation(355, 8);
+			DebugLocation(368, 8);
 			Match(';');
 
 			}
@@ -2206,11 +2217,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = LT;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:358:4: ( '<' )
+			// LSL.g:371:4: ( '<' )
 			DebugEnterAlt(1);
-			// LSL.g:358:6: '<'
+			// LSL.g:371:6: '<'
 			{
-			DebugLocation(358, 6);
+			DebugLocation(371, 6);
 			Match('<');
 
 			}
@@ -2241,11 +2252,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = GT;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:361:4: ( '>' )
+			// LSL.g:374:4: ( '>' )
 			DebugEnterAlt(1);
-			// LSL.g:361:6: '>'
+			// LSL.g:374:6: '>'
 			{
-			DebugLocation(361, 6);
+			DebugLocation(374, 6);
 			Match('>');
 
 			}
@@ -2276,11 +2287,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = MINUS;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:364:6: ( '-' )
+			// LSL.g:377:6: ( '-' )
 			DebugEnterAlt(1);
-			// LSL.g:364:8: '-'
+			// LSL.g:377:8: '-'
 			{
-			DebugLocation(364, 8);
+			DebugLocation(377, 8);
 			Match('-');
 
 			}
@@ -2311,11 +2322,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = LPAREN;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:366:8: ( '(' )
+			// LSL.g:379:8: ( '(' )
 			DebugEnterAlt(1);
-			// LSL.g:366:10: '('
+			// LSL.g:379:10: '('
 			{
-			DebugLocation(366, 10);
+			DebugLocation(379, 10);
 			Match('(');
 
 			}
@@ -2346,11 +2357,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = RPAREN;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:369:8: ( ')' )
+			// LSL.g:382:8: ( ')' )
 			DebugEnterAlt(1);
-			// LSL.g:369:10: ')'
+			// LSL.g:382:10: ')'
 			{
-			DebugLocation(369, 10);
+			DebugLocation(382, 10);
 			Match(')');
 
 			}
@@ -2381,15 +2392,15 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = COMMENT_SINGLE;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:373:2: ( '//' (~ ( '\\n' | '\\r' ) )* ( '\\r' )? ( '\\n' | EOF ) )
+			// LSL.g:386:2: ( '//' (~ ( '\\n' | '\\r' ) )* ( '\\r' )? ( '\\n' | EOF ) )
 			DebugEnterAlt(1);
-			// LSL.g:373:4: '//' (~ ( '\\n' | '\\r' ) )* ( '\\r' )? ( '\\n' | EOF )
+			// LSL.g:386:4: '//' (~ ( '\\n' | '\\r' ) )* ( '\\r' )? ( '\\n' | EOF )
 			{
-			DebugLocation(373, 4);
+			DebugLocation(386, 4);
 			Match("//");
 
-			DebugLocation(373, 9);
-			// LSL.g:373:9: (~ ( '\\n' | '\\r' ) )*
+			DebugLocation(386, 9);
+			// LSL.g:386:9: (~ ( '\\n' | '\\r' ) )*
 			try { DebugEnterSubRule(6);
 			while (true)
 			{
@@ -2410,7 +2421,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 					DebugEnterAlt(1);
 					// LSL.g:
 					{
-					DebugLocation(373, 9);
+					DebugLocation(386, 9);
 					input.Consume();
 
 
@@ -2427,8 +2438,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 			} finally { DebugExitSubRule(6); }
 
-			DebugLocation(373, 23);
-			// LSL.g:373:23: ( '\\r' )?
+			DebugLocation(386, 23);
+			// LSL.g:386:23: ( '\\r' )?
 			int alt7=2;
 			try { DebugEnterSubRule(7);
 			try { DebugEnterDecision(7, false);
@@ -2443,9 +2454,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:373:23: '\\r'
+				// LSL.g:386:23: '\\r'
 				{
-				DebugLocation(373, 23);
+				DebugLocation(386, 23);
 				Match('\r');
 
 				}
@@ -2454,8 +2465,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			}
 			} finally { DebugExitSubRule(7); }
 
-			DebugLocation(373, 29);
-			// LSL.g:373:29: ( '\\n' | EOF )
+			DebugLocation(386, 29);
+			// LSL.g:386:29: ( '\\n' | EOF )
 			int alt8=2;
 			try { DebugEnterSubRule(8);
 			try { DebugEnterDecision(8, false);
@@ -2474,18 +2485,18 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:373:30: '\\n'
+				// LSL.g:386:30: '\\n'
 				{
-				DebugLocation(373, 30);
+				DebugLocation(386, 30);
 				Match('\n');
 
 				}
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:373:37: EOF
+				// LSL.g:386:37: EOF
 				{
-				DebugLocation(373, 37);
+				DebugLocation(386, 37);
 				Match(EOF);
 
 				}
@@ -2494,7 +2505,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			}
 			} finally { DebugExitSubRule(8); }
 
-			DebugLocation(373, 42);
+			DebugLocation(386, 42);
 			_channel=TokenChannels.Hidden;
 
 			}
@@ -2525,15 +2536,15 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = COMMENT_BLOCK;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:377:2: ( '/*' ( options {greedy=false; } : . )* '*/' )
+			// LSL.g:390:2: ( '/*' ( options {greedy=false; } : . )* '*/' )
 			DebugEnterAlt(1);
-			// LSL.g:377:4: '/*' ( options {greedy=false; } : . )* '*/'
+			// LSL.g:390:4: '/*' ( options {greedy=false; } : . )* '*/'
 			{
-			DebugLocation(377, 4);
+			DebugLocation(390, 4);
 			Match("/*");
 
-			DebugLocation(377, 9);
-			// LSL.g:377:9: ( options {greedy=false; } : . )*
+			DebugLocation(390, 9);
+			// LSL.g:390:9: ( options {greedy=false; } : . )*
 			try { DebugEnterSubRule(9);
 			while (true)
 			{
@@ -2567,9 +2578,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:377:37: .
+					// LSL.g:390:37: .
 					{
-					DebugLocation(377, 37);
+					DebugLocation(390, 37);
 					MatchAny();
 
 					}
@@ -2585,10 +2596,10 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 			} finally { DebugExitSubRule(9); }
 
-			DebugLocation(377, 42);
+			DebugLocation(390, 42);
 			Match("*/");
 
-			DebugLocation(377, 47);
+			DebugLocation(390, 47);
 			 _channel=TokenChannels.Hidden;
 
 			}
@@ -2619,14 +2630,14 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = STRING_LITERAL;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:381:2: ( '\"' ( ESC_SEQ |~ ( '\\\\' | '\"' ) )* '\"' )
+			// LSL.g:394:2: ( '\"' ( ESC_SEQ |~ ( '\\\\' | '\"' ) )* '\"' )
 			DebugEnterAlt(1);
-			// LSL.g:381:5: '\"' ( ESC_SEQ |~ ( '\\\\' | '\"' ) )* '\"'
+			// LSL.g:394:5: '\"' ( ESC_SEQ |~ ( '\\\\' | '\"' ) )* '\"'
 			{
-			DebugLocation(381, 5);
+			DebugLocation(394, 5);
 			Match('\"');
-			DebugLocation(381, 9);
-			// LSL.g:381:9: ( ESC_SEQ |~ ( '\\\\' | '\"' ) )*
+			DebugLocation(394, 9);
+			// LSL.g:394:9: ( ESC_SEQ |~ ( '\\\\' | '\"' ) )*
 			try { DebugEnterSubRule(10);
 			while (true)
 			{
@@ -2649,18 +2660,18 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:381:11: ESC_SEQ
+					// LSL.g:394:11: ESC_SEQ
 					{
-					DebugLocation(381, 11);
+					DebugLocation(394, 11);
 					mESC_SEQ();
 
 					}
 					break;
 				case 2:
 					DebugEnterAlt(2);
-					// LSL.g:381:21: ~ ( '\\\\' | '\"' )
+					// LSL.g:394:21: ~ ( '\\\\' | '\"' )
 					{
-					DebugLocation(381, 21);
+					DebugLocation(394, 21);
 					input.Consume();
 
 
@@ -2677,7 +2688,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 			} finally { DebugExitSubRule(10); }
 
-			DebugLocation(381, 36);
+			DebugLocation(394, 36);
 			Match('\"');
 
 			}
@@ -2706,13 +2717,13 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		TraceIn("ESC_SEQ", 57);
 		try
 		{
-			// LSL.g:387:5: ( '\\\\' ( 't' | 'n' | '\\\"' | '\\\\' ) )
+			// LSL.g:400:5: ( '\\\\' ( 't' | 'n' | '\\\"' | '\\\\' ) )
 			DebugEnterAlt(1);
-			// LSL.g:387:9: '\\\\' ( 't' | 'n' | '\\\"' | '\\\\' )
+			// LSL.g:400:9: '\\\\' ( 't' | 'n' | '\\\"' | '\\\\' )
 			{
-			DebugLocation(387, 9);
+			DebugLocation(400, 9);
 			Match('\\');
-			DebugLocation(387, 14);
+			DebugLocation(400, 14);
 			if (input.LA(1)=='\"'||input.LA(1)=='\\'||input.LA(1)=='n'||input.LA(1)=='t')
 			{
 				input.Consume();
@@ -2752,7 +2763,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = INTEGER_LITERAL;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:390:2: ( ( '0' .. '9' )+ | '0x' ( '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' )+ )
+			// LSL.g:403:2: ( ( '0' .. '9' )+ | '0x' ( '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' )+ )
 			int alt13=2;
 			try { DebugEnterDecision(13, false);
 			int LA13_1 = input.LA(1);
@@ -2785,10 +2796,10 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:390:4: ( '0' .. '9' )+
+				// LSL.g:403:4: ( '0' .. '9' )+
 				{
-				DebugLocation(390, 4);
-				// LSL.g:390:4: ( '0' .. '9' )+
+				DebugLocation(403, 4);
+				// LSL.g:403:4: ( '0' .. '9' )+
 				int cnt11=0;
 				try { DebugEnterSubRule(11);
 				while (true)
@@ -2810,7 +2821,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 						DebugEnterAlt(1);
 						// LSL.g:
 						{
-						DebugLocation(390, 4);
+						DebugLocation(403, 4);
 						input.Consume();
 
 
@@ -2837,13 +2848,13 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:391:4: '0x' ( '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' )+
+				// LSL.g:404:4: '0x' ( '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' )+
 				{
-				DebugLocation(391, 4);
+				DebugLocation(404, 4);
 				Match("0x");
 
-				DebugLocation(391, 9);
-				// LSL.g:391:9: ( '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' )+
+				DebugLocation(404, 9);
+				// LSL.g:404:9: ( '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' )+
 				int cnt12=0;
 				try { DebugEnterSubRule(12);
 				while (true)
@@ -2865,7 +2876,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 						DebugEnterAlt(1);
 						// LSL.g:
 						{
-						DebugLocation(391, 9);
+						DebugLocation(404, 9);
 						input.Consume();
 
 
@@ -2918,7 +2929,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		{
 			int _type = FLOAT_LITERAL;
 			int _channel = DefaultTokenChannel;
-			// LSL.g:395:2: ( ( '0' .. '9' )+ '.' ( '0' .. '9' )* ( EXPONENT )? | '.' ( '0' .. '9' )+ ( EXPONENT )? | ( '0' .. '9' )+ EXPONENT )
+			// LSL.g:408:2: ( ( '0' .. '9' )+ '.' ( '0' .. '9' )* ( EXPONENT )? | '.' ( '0' .. '9' )+ ( EXPONENT )? | ( '0' .. '9' )+ EXPONENT )
 			int alt20=3;
 			try { DebugEnterDecision(20, false);
 			try
@@ -2935,10 +2946,10 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:395:6: ( '0' .. '9' )+ '.' ( '0' .. '9' )* ( EXPONENT )?
+				// LSL.g:408:6: ( '0' .. '9' )+ '.' ( '0' .. '9' )* ( EXPONENT )?
 				{
-				DebugLocation(395, 6);
-				// LSL.g:395:6: ( '0' .. '9' )+
+				DebugLocation(408, 6);
+				// LSL.g:408:6: ( '0' .. '9' )+
 				int cnt14=0;
 				try { DebugEnterSubRule(14);
 				while (true)
@@ -2960,7 +2971,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 						DebugEnterAlt(1);
 						// LSL.g:
 						{
-						DebugLocation(395, 6);
+						DebugLocation(408, 6);
 						input.Consume();
 
 
@@ -2982,10 +2993,10 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 				} finally { DebugExitSubRule(14); }
 
-				DebugLocation(395, 18);
+				DebugLocation(408, 18);
 				Match('.');
-				DebugLocation(395, 22);
-				// LSL.g:395:22: ( '0' .. '9' )*
+				DebugLocation(408, 22);
+				// LSL.g:408:22: ( '0' .. '9' )*
 				try { DebugEnterSubRule(15);
 				while (true)
 				{
@@ -3006,7 +3017,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 						DebugEnterAlt(1);
 						// LSL.g:
 						{
-						DebugLocation(395, 22);
+						DebugLocation(408, 22);
 						input.Consume();
 
 
@@ -3023,8 +3034,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 				} finally { DebugExitSubRule(15); }
 
-				DebugLocation(395, 34);
-				// LSL.g:395:34: ( EXPONENT )?
+				DebugLocation(408, 34);
+				// LSL.g:408:34: ( EXPONENT )?
 				int alt16=2;
 				try { DebugEnterSubRule(16);
 				try { DebugEnterDecision(16, false);
@@ -3039,9 +3050,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:395:34: EXPONENT
+					// LSL.g:408:34: EXPONENT
 					{
-					DebugLocation(395, 34);
+					DebugLocation(408, 34);
 					mEXPONENT();
 
 					}
@@ -3055,12 +3066,12 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:396:6: '.' ( '0' .. '9' )+ ( EXPONENT )?
+				// LSL.g:409:6: '.' ( '0' .. '9' )+ ( EXPONENT )?
 				{
-				DebugLocation(396, 6);
+				DebugLocation(409, 6);
 				Match('.');
-				DebugLocation(396, 10);
-				// LSL.g:396:10: ( '0' .. '9' )+
+				DebugLocation(409, 10);
+				// LSL.g:409:10: ( '0' .. '9' )+
 				int cnt17=0;
 				try { DebugEnterSubRule(17);
 				while (true)
@@ -3082,7 +3093,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 						DebugEnterAlt(1);
 						// LSL.g:
 						{
-						DebugLocation(396, 10);
+						DebugLocation(409, 10);
 						input.Consume();
 
 
@@ -3104,8 +3115,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 				} finally { DebugExitSubRule(17); }
 
-				DebugLocation(396, 22);
-				// LSL.g:396:22: ( EXPONENT )?
+				DebugLocation(409, 22);
+				// LSL.g:409:22: ( EXPONENT )?
 				int alt18=2;
 				try { DebugEnterSubRule(18);
 				try { DebugEnterDecision(18, false);
@@ -3120,9 +3131,9 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:396:22: EXPONENT
+					// LSL.g:409:22: EXPONENT
 					{
-					DebugLocation(396, 22);
+					DebugLocation(409, 22);
 					mEXPONENT();
 
 					}
@@ -3136,10 +3147,10 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:397:6: ( '0' .. '9' )+ EXPONENT
+				// LSL.g:410:6: ( '0' .. '9' )+ EXPONENT
 				{
-				DebugLocation(397, 6);
-				// LSL.g:397:6: ( '0' .. '9' )+
+				DebugLocation(410, 6);
+				// LSL.g:410:6: ( '0' .. '9' )+
 				int cnt19=0;
 				try { DebugEnterSubRule(19);
 				while (true)
@@ -3161,7 +3172,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 						DebugEnterAlt(1);
 						// LSL.g:
 						{
-						DebugLocation(397, 6);
+						DebugLocation(410, 6);
 						input.Consume();
 
 
@@ -3183,7 +3194,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 
 				} finally { DebugExitSubRule(19); }
 
-				DebugLocation(397, 18);
+				DebugLocation(410, 18);
 				mEXPONENT();
 
 				}
@@ -3214,11 +3225,11 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 		TraceIn("EXPONENT", 60);
 		try
 		{
-			// LSL.g:402:10: ( ( 'e' | 'E' ) ( '+' | '-' )? ( '0' .. '9' )+ )
+			// LSL.g:415:10: ( ( 'e' | 'E' ) ( '+' | '-' )? ( '0' .. '9' )+ )
 			DebugEnterAlt(1);
-			// LSL.g:402:12: ( 'e' | 'E' ) ( '+' | '-' )? ( '0' .. '9' )+
+			// LSL.g:415:12: ( 'e' | 'E' ) ( '+' | '-' )? ( '0' .. '9' )+
 			{
-			DebugLocation(402, 12);
+			DebugLocation(415, 12);
 			if (input.LA(1)=='E'||input.LA(1)=='e')
 			{
 				input.Consume();
@@ -3231,8 +3242,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				throw mse;
 			}
 
-			DebugLocation(402, 22);
-			// LSL.g:402:22: ( '+' | '-' )?
+			DebugLocation(415, 22);
+			// LSL.g:415:22: ( '+' | '-' )?
 			int alt21=2;
 			try { DebugEnterSubRule(21);
 			try { DebugEnterDecision(21, false);
@@ -3249,7 +3260,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 				DebugEnterAlt(1);
 				// LSL.g:
 				{
-				DebugLocation(402, 22);
+				DebugLocation(415, 22);
 				input.Consume();
 
 
@@ -3259,8 +3270,8 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			}
 			} finally { DebugExitSubRule(21); }
 
-			DebugLocation(402, 33);
-			// LSL.g:402:33: ( '0' .. '9' )+
+			DebugLocation(415, 33);
+			// LSL.g:415:33: ( '0' .. '9' )+
 			int cnt22=0;
 			try { DebugEnterSubRule(22);
 			while (true)
@@ -3282,7 +3293,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 					DebugEnterAlt(1);
 					// LSL.g:
 					{
-					DebugLocation(402, 33);
+					DebugLocation(415, 33);
 					input.Consume();
 
 
@@ -3918,7 +3929,7 @@ public partial class LSLLexer : Antlr.Runtime.Lexer
 			this.transition = DFA20_transition;
 		}
 
-		public override string Description { get { return "394:1: FLOAT_LITERAL : ( ( '0' .. '9' )+ '.' ( '0' .. '9' )* ( EXPONENT )? | '.' ( '0' .. '9' )+ ( EXPONENT )? | ( '0' .. '9' )+ EXPONENT );"; } }
+		public override string Description { get { return "407:1: FLOAT_LITERAL : ( ( '0' .. '9' )+ '.' ( '0' .. '9' )* ( EXPONENT )? | '.' ( '0' .. '9' )+ ( EXPONENT )? | ( '0' .. '9' )+ EXPONENT );"; } }
 
 		public override void Error(NoViableAltException nvae)
 		{

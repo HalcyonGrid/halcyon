@@ -211,7 +211,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_prog();
 	partial void LeaveRule_prog();
 	// $ANTLR start "prog"
-	// LSL.g:95:8: public prog : ( globalStmt )+ EOF ;
+	// LSL.g:108:8: public prog : ( globalStmt )+ EOF ;
 	[GrammarRule("prog")]
 	public AstParserRuleReturnScope<LSLAst, IToken> prog()
 	{
@@ -229,19 +229,19 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 		LSLAst EOF2_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "prog");
-		DebugLocation(95, 1);
+		DebugLocation(108, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 1)) { return retval; }
 
-			// LSL.g:96:3: ( ( globalStmt )+ EOF )
+			// LSL.g:109:3: ( ( globalStmt )+ EOF )
 			DebugEnterAlt(1);
-			// LSL.g:96:3: ( globalStmt )+ EOF
+			// LSL.g:109:3: ( globalStmt )+ EOF
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(96, 3);
-			// LSL.g:96:3: ( globalStmt )+
+			DebugLocation(109, 3);
+			// LSL.g:109:3: ( globalStmt )+
 			int cnt1=0;
 			try { DebugEnterSubRule(1);
 			while (true)
@@ -261,10 +261,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:96:3: globalStmt
+					// LSL.g:109:3: globalStmt
 					{
-					DebugLocation(96, 3);
-					PushFollow(Follow._globalStmt_in_prog283);
+					DebugLocation(109, 3);
+					PushFollow(Follow._globalStmt_in_prog292);
 					globalStmt1=globalStmt();
 					PopFollow();
 					if (state.failed) return retval;
@@ -289,8 +289,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			} finally { DebugExitSubRule(1); }
 
-			DebugLocation(96, 15);
-			EOF2=(IToken)Match(input,EOF,Follow._EOF_in_prog286); if (state.failed) return retval;
+			DebugLocation(109, 15);
+			EOF2=(IToken)Match(input,EOF,Follow._EOF_in_prog295); if (state.failed) return retval;
 			if (state.backtracking == 0) {
 			EOF2_tree = (LSLAst)adaptor.Create(EOF2);
 			adaptor.AddChild(root_0, EOF2_tree);
@@ -320,7 +320,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 1, prog_StartIndex); }
 
 		}
-		DebugLocation(97, 1);
+		DebugLocation(110, 1);
 		} finally { DebugExitRule(GrammarFileName, "prog"); }
 		return retval;
 
@@ -330,7 +330,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_globalStmt();
 	partial void LeaveRule_globalStmt();
 	// $ANTLR start "globalStmt"
-	// LSL.g:99:1: globalStmt : ( varDecl | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| funcDef | stateDef );
+	// LSL.g:112:1: globalStmt : ( varDecl | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| funcDef | stateDef );
 	[GrammarRule("globalStmt")]
 	private AstParserRuleReturnScope<LSLAst, IToken> globalStmt()
 	{
@@ -354,12 +354,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst COMMENT_SINGLE5_tree = default(LSLAst);
 		LSLAst COMMENT_BLOCK6_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "globalStmt");
-		DebugLocation(99, 1);
+		DebugLocation(112, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 2)) { return retval; }
 
-			// LSL.g:100:2: ( varDecl | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| funcDef | stateDef )
+			// LSL.g:113:2: ( varDecl | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| funcDef | stateDef )
 			int alt2=6;
 			try { DebugEnterDecision(2, false);
 			switch (input.LA(1))
@@ -437,12 +437,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:100:4: varDecl
+				// LSL.g:113:4: varDecl
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(100, 4);
-				PushFollow(Follow._varDecl_in_globalStmt299);
+				DebugLocation(113, 4);
+				PushFollow(Follow._varDecl_in_globalStmt308);
 				varDecl3=varDecl();
 				PopFollow();
 				if (state.failed) return retval;
@@ -452,45 +452,45 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:101:4: NEWLINE !
+				// LSL.g:114:4: NEWLINE !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(101, 11);
-				NEWLINE4=(IToken)Match(input,NEWLINE,Follow._NEWLINE_in_globalStmt304); if (state.failed) return retval;
+				DebugLocation(114, 11);
+				NEWLINE4=(IToken)Match(input,NEWLINE,Follow._NEWLINE_in_globalStmt313); if (state.failed) return retval;
 
 				}
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:102:4: COMMENT_SINGLE !
+				// LSL.g:115:4: COMMENT_SINGLE !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(102, 18);
-				COMMENT_SINGLE5=(IToken)Match(input,COMMENT_SINGLE,Follow._COMMENT_SINGLE_in_globalStmt310); if (state.failed) return retval;
+				DebugLocation(115, 18);
+				COMMENT_SINGLE5=(IToken)Match(input,COMMENT_SINGLE,Follow._COMMENT_SINGLE_in_globalStmt319); if (state.failed) return retval;
 
 				}
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:103:5: COMMENT_BLOCK !
+				// LSL.g:116:5: COMMENT_BLOCK !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(103, 18);
-				COMMENT_BLOCK6=(IToken)Match(input,COMMENT_BLOCK,Follow._COMMENT_BLOCK_in_globalStmt317); if (state.failed) return retval;
+				DebugLocation(116, 18);
+				COMMENT_BLOCK6=(IToken)Match(input,COMMENT_BLOCK,Follow._COMMENT_BLOCK_in_globalStmt326); if (state.failed) return retval;
 
 				}
 				break;
 			case 5:
 				DebugEnterAlt(5);
-				// LSL.g:104:4: funcDef
+				// LSL.g:117:4: funcDef
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(104, 4);
-				PushFollow(Follow._funcDef_in_globalStmt323);
+				DebugLocation(117, 4);
+				PushFollow(Follow._funcDef_in_globalStmt332);
 				funcDef7=funcDef();
 				PopFollow();
 				if (state.failed) return retval;
@@ -500,12 +500,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 6:
 				DebugEnterAlt(6);
-				// LSL.g:105:4: stateDef
+				// LSL.g:118:4: stateDef
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(105, 4);
-				PushFollow(Follow._stateDef_in_globalStmt328);
+				DebugLocation(118, 4);
+				PushFollow(Follow._stateDef_in_globalStmt337);
 				stateDef8=stateDef();
 				PopFollow();
 				if (state.failed) return retval;
@@ -537,7 +537,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 2, globalStmt_StartIndex); }
 
 		}
-		DebugLocation(106, 1);
+		DebugLocation(119, 1);
 		} finally { DebugExitRule(GrammarFileName, "globalStmt"); }
 		return retval;
 
@@ -547,7 +547,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_stateDef();
 	partial void LeaveRule_stateDef();
 	// $ANTLR start "stateDef"
-	// LSL.g:108:1: stateDef : ( 'state' ID stateBlock -> ^( STATE_DEF[$ID] ID stateBlock ) |d= 'default' stateBlock -> ^( STATE_DEF[$d] $d stateBlock ) );
+	// LSL.g:121:1: stateDef : ( 'state' ID stateBlock -> ^( STATE_DEF[$ID] ID stateBlock ) |d= 'default' stateBlock -> ^( STATE_DEF[$d] $d stateBlock ) );
 	[GrammarRule("stateDef")]
 	private AstParserRuleReturnScope<LSLAst, IToken> stateDef()
 	{
@@ -574,12 +574,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_ID=new RewriteRuleITokenStream(adaptor,"token ID");
 		RewriteRuleSubtreeStream stream_stateBlock=new RewriteRuleSubtreeStream(adaptor,"rule stateBlock");
 		try { DebugEnterRule(GrammarFileName, "stateDef");
-		DebugLocation(108, 1);
+		DebugLocation(121, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 3)) { return retval; }
 
-			// LSL.g:109:2: ( 'state' ID stateBlock -> ^( STATE_DEF[$ID] ID stateBlock ) |d= 'default' stateBlock -> ^( STATE_DEF[$d] $d stateBlock ) )
+			// LSL.g:122:2: ( 'state' ID stateBlock -> ^( STATE_DEF[$ID] ID stateBlock ) |d= 'default' stateBlock -> ^( STATE_DEF[$d] $d stateBlock ) )
 			int alt3=2;
 			try { DebugEnterDecision(3, false);
 			int LA3_1 = input.LA(1);
@@ -604,18 +604,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:109:4: 'state' ID stateBlock
+				// LSL.g:122:4: 'state' ID stateBlock
 				{
-				DebugLocation(109, 4);
-				string_literal9=(IToken)Match(input,89,Follow._89_in_stateDef339); if (state.failed) return retval;
+				DebugLocation(122, 4);
+				string_literal9=(IToken)Match(input,89,Follow._89_in_stateDef348); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_89.Add(string_literal9);
 
-				DebugLocation(109, 12);
-				ID10=(IToken)Match(input,ID,Follow._ID_in_stateDef341); if (state.failed) return retval;
+				DebugLocation(122, 12);
+				ID10=(IToken)Match(input,ID,Follow._ID_in_stateDef350); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ID.Add(ID10);
 
-				DebugLocation(109, 15);
-				PushFollow(Follow._stateBlock_in_stateDef343);
+				DebugLocation(122, 15);
+				PushFollow(Follow._stateBlock_in_stateDef352);
 				stateBlock11=stateBlock();
 				PopFollow();
 				if (state.failed) return retval;
@@ -635,18 +635,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 109:26: -> ^( STATE_DEF[$ID] ID stateBlock )
+				// 122:26: -> ^( STATE_DEF[$ID] ID stateBlock )
 				{
-					DebugLocation(109, 29);
-					// LSL.g:109:29: ^( STATE_DEF[$ID] ID stateBlock )
+					DebugLocation(122, 29);
+					// LSL.g:122:29: ^( STATE_DEF[$ID] ID stateBlock )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(109, 31);
+					DebugLocation(122, 31);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(STATE_DEF, ID10), root_1);
 
-					DebugLocation(109, 46);
+					DebugLocation(122, 46);
 					adaptor.AddChild(root_1, stream_ID.NextNode());
-					DebugLocation(109, 49);
+					DebugLocation(122, 49);
 					adaptor.AddChild(root_1, stream_stateBlock.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -662,19 +662,19 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:110:4: d= 'default' stateBlock
+				// LSL.g:123:4: d= 'default' stateBlock
 				{
-				DebugLocation(110, 5);
-				d=(IToken)Match(input,82,Follow._82_in_stateDef361); if (state.failed) return retval;
+				DebugLocation(123, 5);
+				d=(IToken)Match(input,82,Follow._82_in_stateDef370); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_82.Add(d);
 
-				DebugLocation(110, 16);
-				PushFollow(Follow._stateBlock_in_stateDef363);
+				DebugLocation(123, 16);
+				PushFollow(Follow._stateBlock_in_stateDef372);
 				stateBlock12=stateBlock();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_stateBlock.Add(stateBlock12.Tree);
-				DebugLocation(110, 27);
+				DebugLocation(123, 27);
 				if (state.backtracking == 0)
 				{
 					d.Type = ID;
@@ -695,18 +695,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 110:43: -> ^( STATE_DEF[$d] $d stateBlock )
+				// 123:43: -> ^( STATE_DEF[$d] $d stateBlock )
 				{
-					DebugLocation(110, 46);
-					// LSL.g:110:46: ^( STATE_DEF[$d] $d stateBlock )
+					DebugLocation(123, 46);
+					// LSL.g:123:46: ^( STATE_DEF[$d] $d stateBlock )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(110, 48);
+					DebugLocation(123, 48);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(STATE_DEF, d), root_1);
 
-					DebugLocation(110, 63);
+					DebugLocation(123, 63);
 					adaptor.AddChild(root_1, stream_d.NextNode());
-					DebugLocation(110, 65);
+					DebugLocation(123, 65);
 					adaptor.AddChild(root_1, stream_stateBlock.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -744,7 +744,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 3, stateDef_StartIndex); }
 
 		}
-		DebugLocation(111, 1);
+		DebugLocation(124, 1);
 		} finally { DebugExitRule(GrammarFileName, "stateDef"); }
 		return retval;
 
@@ -754,7 +754,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_stateBlock();
 	partial void LeaveRule_stateBlock();
 	// $ANTLR start "stateBlock"
-	// LSL.g:113:1: stateBlock : '{' ( stateBlockContent )* '}' -> ^( STATE_BLOCK ( stateBlockContent )* ) ;
+	// LSL.g:126:1: stateBlock : '{' ( stateBlockContent )* '}' -> ^( STATE_BLOCK ( stateBlockContent )* ) ;
 	[GrammarRule("stateBlock")]
 	private AstParserRuleReturnScope<LSLAst, IToken> stateBlock()
 	{
@@ -777,21 +777,21 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_94=new RewriteRuleITokenStream(adaptor,"token 94");
 		RewriteRuleSubtreeStream stream_stateBlockContent=new RewriteRuleSubtreeStream(adaptor,"rule stateBlockContent");
 		try { DebugEnterRule(GrammarFileName, "stateBlock");
-		DebugLocation(113, 1);
+		DebugLocation(126, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 4)) { return retval; }
 
-			// LSL.g:114:2: ( '{' ( stateBlockContent )* '}' -> ^( STATE_BLOCK ( stateBlockContent )* ) )
+			// LSL.g:127:2: ( '{' ( stateBlockContent )* '}' -> ^( STATE_BLOCK ( stateBlockContent )* ) )
 			DebugEnterAlt(1);
-			// LSL.g:114:4: '{' ( stateBlockContent )* '}'
+			// LSL.g:127:4: '{' ( stateBlockContent )* '}'
 			{
-			DebugLocation(114, 4);
-			char_literal13=(IToken)Match(input,91,Follow._91_in_stateBlock389); if (state.failed) return retval;
+			DebugLocation(127, 4);
+			char_literal13=(IToken)Match(input,91,Follow._91_in_stateBlock398); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_91.Add(char_literal13);
 
-			DebugLocation(114, 8);
-			// LSL.g:114:8: ( stateBlockContent )*
+			DebugLocation(127, 8);
+			// LSL.g:127:8: ( stateBlockContent )*
 			try { DebugEnterSubRule(4);
 			while (true)
 			{
@@ -810,10 +810,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:114:8: stateBlockContent
+					// LSL.g:127:8: stateBlockContent
 					{
-					DebugLocation(114, 8);
-					PushFollow(Follow._stateBlockContent_in_stateBlock391);
+					DebugLocation(127, 8);
+					PushFollow(Follow._stateBlockContent_in_stateBlock400);
 					stateBlockContent14=stateBlockContent();
 					PopFollow();
 					if (state.failed) return retval;
@@ -832,8 +832,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			} finally { DebugExitSubRule(4); }
 
-			DebugLocation(114, 27);
-			char_literal15=(IToken)Match(input,94,Follow._94_in_stateBlock394); if (state.failed) return retval;
+			DebugLocation(127, 27);
+			char_literal15=(IToken)Match(input,94,Follow._94_in_stateBlock403); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_94.Add(char_literal15);
 
 
@@ -851,20 +851,20 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 114:31: -> ^( STATE_BLOCK ( stateBlockContent )* )
+			// 127:31: -> ^( STATE_BLOCK ( stateBlockContent )* )
 			{
-				DebugLocation(114, 34);
-				// LSL.g:114:34: ^( STATE_BLOCK ( stateBlockContent )* )
+				DebugLocation(127, 34);
+				// LSL.g:127:34: ^( STATE_BLOCK ( stateBlockContent )* )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(114, 36);
+				DebugLocation(127, 36);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(STATE_BLOCK, "STATE_BLOCK"), root_1);
 
-				DebugLocation(114, 48);
-				// LSL.g:114:48: ( stateBlockContent )*
+				DebugLocation(127, 48);
+				// LSL.g:127:48: ( stateBlockContent )*
 				while ( stream_stateBlockContent.HasNext )
 				{
-					DebugLocation(114, 48);
+					DebugLocation(127, 48);
 					adaptor.AddChild(root_1, stream_stateBlockContent.NextTree());
 
 				}
@@ -903,7 +903,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 4, stateBlock_StartIndex); }
 
 		}
-		DebugLocation(115, 1);
+		DebugLocation(128, 1);
 		} finally { DebugExitRule(GrammarFileName, "stateBlock"); }
 		return retval;
 
@@ -913,7 +913,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_stateBlockContent();
 	partial void LeaveRule_stateBlockContent();
 	// $ANTLR start "stateBlockContent"
-	// LSL.g:117:1: stateBlockContent : ( NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| eventDef );
+	// LSL.g:130:1: stateBlockContent : ( NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| eventDef );
 	[GrammarRule("stateBlockContent")]
 	private AstParserRuleReturnScope<LSLAst, IToken> stateBlockContent()
 	{
@@ -935,12 +935,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst COMMENT_SINGLE17_tree = default(LSLAst);
 		LSLAst COMMENT_BLOCK18_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "stateBlockContent");
-		DebugLocation(117, 1);
+		DebugLocation(130, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 5)) { return retval; }
 
-			// LSL.g:118:2: ( NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| eventDef )
+			// LSL.g:131:2: ( NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !| eventDef )
 			int alt5=4;
 			try { DebugEnterDecision(5, false);
 			switch (input.LA(1))
@@ -979,45 +979,45 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:119:3: NEWLINE !
+				// LSL.g:132:3: NEWLINE !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(119, 10);
-				NEWLINE16=(IToken)Match(input,NEWLINE,Follow._NEWLINE_in_stateBlockContent418); if (state.failed) return retval;
+				DebugLocation(132, 10);
+				NEWLINE16=(IToken)Match(input,NEWLINE,Follow._NEWLINE_in_stateBlockContent427); if (state.failed) return retval;
 
 				}
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:120:4: COMMENT_SINGLE !
+				// LSL.g:133:4: COMMENT_SINGLE !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(120, 18);
-				COMMENT_SINGLE17=(IToken)Match(input,COMMENT_SINGLE,Follow._COMMENT_SINGLE_in_stateBlockContent424); if (state.failed) return retval;
+				DebugLocation(133, 18);
+				COMMENT_SINGLE17=(IToken)Match(input,COMMENT_SINGLE,Follow._COMMENT_SINGLE_in_stateBlockContent433); if (state.failed) return retval;
 
 				}
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:121:5: COMMENT_BLOCK !
+				// LSL.g:134:5: COMMENT_BLOCK !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(121, 18);
-				COMMENT_BLOCK18=(IToken)Match(input,COMMENT_BLOCK,Follow._COMMENT_BLOCK_in_stateBlockContent431); if (state.failed) return retval;
+				DebugLocation(134, 18);
+				COMMENT_BLOCK18=(IToken)Match(input,COMMENT_BLOCK,Follow._COMMENT_BLOCK_in_stateBlockContent440); if (state.failed) return retval;
 
 				}
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:122:4: eventDef
+				// LSL.g:135:4: eventDef
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(122, 4);
-				PushFollow(Follow._eventDef_in_stateBlockContent437);
+				DebugLocation(135, 4);
+				PushFollow(Follow._eventDef_in_stateBlockContent446);
 				eventDef19=eventDef();
 				PopFollow();
 				if (state.failed) return retval;
@@ -1049,7 +1049,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 5, stateBlockContent_StartIndex); }
 
 		}
-		DebugLocation(123, 1);
+		DebugLocation(136, 1);
 		} finally { DebugExitRule(GrammarFileName, "stateBlockContent"); }
 		return retval;
 
@@ -1059,7 +1059,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_funcDef();
 	partial void LeaveRule_funcDef();
 	// $ANTLR start "funcDef"
-	// LSL.g:125:1: funcDef : ( TYPE )? ID LPAREN ( paramList )? RPAREN funcBlock -> ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock ) ;
+	// LSL.g:138:1: funcDef : ( TYPE )? ID LPAREN ( paramList )? RPAREN funcBlock -> ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock ) ;
 	[GrammarRule("funcDef")]
 	private AstParserRuleReturnScope<LSLAst, IToken> funcDef()
 	{
@@ -1090,17 +1090,17 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleSubtreeStream stream_funcBlock=new RewriteRuleSubtreeStream(adaptor,"rule funcBlock");
 		RewriteRuleSubtreeStream stream_paramList=new RewriteRuleSubtreeStream(adaptor,"rule paramList");
 		try { DebugEnterRule(GrammarFileName, "funcDef");
-		DebugLocation(125, 1);
+		DebugLocation(138, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 6)) { return retval; }
 
-			// LSL.g:125:8: ( ( TYPE )? ID LPAREN ( paramList )? RPAREN funcBlock -> ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock ) )
+			// LSL.g:138:8: ( ( TYPE )? ID LPAREN ( paramList )? RPAREN funcBlock -> ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock ) )
 			DebugEnterAlt(1);
-			// LSL.g:125:10: ( TYPE )? ID LPAREN ( paramList )? RPAREN funcBlock
+			// LSL.g:138:10: ( TYPE )? ID LPAREN ( paramList )? RPAREN funcBlock
 			{
-			DebugLocation(125, 10);
-			// LSL.g:125:10: ( TYPE )?
+			DebugLocation(138, 10);
+			// LSL.g:138:10: ( TYPE )?
 			int alt6=2;
 			try { DebugEnterSubRule(6);
 			try { DebugEnterDecision(6, false);
@@ -1115,10 +1115,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:125:11: TYPE
+				// LSL.g:138:11: TYPE
 				{
-				DebugLocation(125, 11);
-				TYPE20=(IToken)Match(input,TYPE,Follow._TYPE_in_funcDef447); if (state.failed) return retval;
+				DebugLocation(138, 11);
+				TYPE20=(IToken)Match(input,TYPE,Follow._TYPE_in_funcDef456); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_TYPE.Add(TYPE20);
 
 
@@ -1128,16 +1128,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			}
 			} finally { DebugExitSubRule(6); }
 
-			DebugLocation(125, 18);
-			ID21=(IToken)Match(input,ID,Follow._ID_in_funcDef451); if (state.failed) return retval;
+			DebugLocation(138, 18);
+			ID21=(IToken)Match(input,ID,Follow._ID_in_funcDef460); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID21);
 
-			DebugLocation(125, 21);
-			LPAREN22=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcDef453); if (state.failed) return retval;
+			DebugLocation(138, 21);
+			LPAREN22=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcDef462); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_LPAREN.Add(LPAREN22);
 
-			DebugLocation(125, 28);
-			// LSL.g:125:28: ( paramList )?
+			DebugLocation(138, 28);
+			// LSL.g:138:28: ( paramList )?
 			int alt7=2;
 			try { DebugEnterSubRule(7);
 			try { DebugEnterDecision(7, false);
@@ -1152,10 +1152,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:125:29: paramList
+				// LSL.g:138:29: paramList
 				{
-				DebugLocation(125, 29);
-				PushFollow(Follow._paramList_in_funcDef456);
+				DebugLocation(138, 29);
+				PushFollow(Follow._paramList_in_funcDef465);
 				paramList23=paramList();
 				PopFollow();
 				if (state.failed) return retval;
@@ -1167,12 +1167,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			}
 			} finally { DebugExitSubRule(7); }
 
-			DebugLocation(125, 41);
-			RPAREN24=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcDef460); if (state.failed) return retval;
+			DebugLocation(138, 41);
+			RPAREN24=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcDef469); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_RPAREN.Add(RPAREN24);
 
-			DebugLocation(125, 48);
-			PushFollow(Follow._funcBlock_in_funcDef462);
+			DebugLocation(138, 48);
+			PushFollow(Follow._funcBlock_in_funcDef471);
 			funcBlock25=funcBlock();
 			PopFollow();
 			if (state.failed) return retval;
@@ -1192,36 +1192,36 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 126:3: -> ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock )
+			// 139:3: -> ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock )
 			{
-				DebugLocation(126, 6);
-				// LSL.g:126:6: ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock )
+				DebugLocation(139, 6);
+				// LSL.g:139:6: ^( METHOD_DEF ( TYPE )? ID ( paramList )? funcBlock )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(126, 8);
+				DebugLocation(139, 8);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(METHOD_DEF, "METHOD_DEF"), root_1);
 
-				DebugLocation(126, 19);
-				// LSL.g:126:19: ( TYPE )?
+				DebugLocation(139, 19);
+				// LSL.g:139:19: ( TYPE )?
 				if (stream_TYPE.HasNext)
 				{
-					DebugLocation(126, 19);
+					DebugLocation(139, 19);
 					adaptor.AddChild(root_1, stream_TYPE.NextNode());
 
 				}
 				stream_TYPE.Reset();
-				DebugLocation(126, 25);
+				DebugLocation(139, 25);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
-				DebugLocation(126, 28);
-				// LSL.g:126:28: ( paramList )?
+				DebugLocation(139, 28);
+				// LSL.g:139:28: ( paramList )?
 				if (stream_paramList.HasNext)
 				{
-					DebugLocation(126, 28);
+					DebugLocation(139, 28);
 					adaptor.AddChild(root_1, stream_paramList.NextTree());
 
 				}
 				stream_paramList.Reset();
-				DebugLocation(126, 39);
+				DebugLocation(139, 39);
 				adaptor.AddChild(root_1, stream_funcBlock.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -1257,7 +1257,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 6, funcDef_StartIndex); }
 
 		}
-		DebugLocation(127, 1);
+		DebugLocation(140, 1);
 		} finally { DebugExitRule(GrammarFileName, "funcDef"); }
 		return retval;
 
@@ -1267,7 +1267,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_funcBlock();
 	partial void LeaveRule_funcBlock();
 	// $ANTLR start "funcBlock"
-	// LSL.g:129:1: funcBlock : '{' ( funcBlockContent )* '}' -> ^( FUNC_BLOCK ( funcBlockContent )* ) ;
+	// LSL.g:142:1: funcBlock : '{' ( funcBlockContent )* '}' -> ^( FUNC_BLOCK ( funcBlockContent )* ) ;
 	[GrammarRule("funcBlock")]
 	private AstParserRuleReturnScope<LSLAst, IToken> funcBlock()
 	{
@@ -1290,21 +1290,21 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_94=new RewriteRuleITokenStream(adaptor,"token 94");
 		RewriteRuleSubtreeStream stream_funcBlockContent=new RewriteRuleSubtreeStream(adaptor,"rule funcBlockContent");
 		try { DebugEnterRule(GrammarFileName, "funcBlock");
-		DebugLocation(129, 1);
+		DebugLocation(142, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 7)) { return retval; }
 
-			// LSL.g:130:2: ( '{' ( funcBlockContent )* '}' -> ^( FUNC_BLOCK ( funcBlockContent )* ) )
+			// LSL.g:143:2: ( '{' ( funcBlockContent )* '}' -> ^( FUNC_BLOCK ( funcBlockContent )* ) )
 			DebugEnterAlt(1);
-			// LSL.g:130:4: '{' ( funcBlockContent )* '}'
+			// LSL.g:143:4: '{' ( funcBlockContent )* '}'
 			{
-			DebugLocation(130, 4);
-			char_literal26=(IToken)Match(input,91,Follow._91_in_funcBlock491); if (state.failed) return retval;
+			DebugLocation(143, 4);
+			char_literal26=(IToken)Match(input,91,Follow._91_in_funcBlock500); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_91.Add(char_literal26);
 
-			DebugLocation(130, 8);
-			// LSL.g:130:8: ( funcBlockContent )*
+			DebugLocation(143, 8);
+			// LSL.g:143:8: ( funcBlockContent )*
 			try { DebugEnterSubRule(8);
 			while (true)
 			{
@@ -1323,10 +1323,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:130:8: funcBlockContent
+					// LSL.g:143:8: funcBlockContent
 					{
-					DebugLocation(130, 8);
-					PushFollow(Follow._funcBlockContent_in_funcBlock493);
+					DebugLocation(143, 8);
+					PushFollow(Follow._funcBlockContent_in_funcBlock502);
 					funcBlockContent27=funcBlockContent();
 					PopFollow();
 					if (state.failed) return retval;
@@ -1345,8 +1345,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			} finally { DebugExitSubRule(8); }
 
-			DebugLocation(130, 26);
-			char_literal28=(IToken)Match(input,94,Follow._94_in_funcBlock496); if (state.failed) return retval;
+			DebugLocation(143, 26);
+			char_literal28=(IToken)Match(input,94,Follow._94_in_funcBlock505); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_94.Add(char_literal28);
 
 
@@ -1364,20 +1364,20 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 130:30: -> ^( FUNC_BLOCK ( funcBlockContent )* )
+			// 143:30: -> ^( FUNC_BLOCK ( funcBlockContent )* )
 			{
-				DebugLocation(130, 33);
-				// LSL.g:130:33: ^( FUNC_BLOCK ( funcBlockContent )* )
+				DebugLocation(143, 33);
+				// LSL.g:143:33: ^( FUNC_BLOCK ( funcBlockContent )* )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(130, 35);
+				DebugLocation(143, 35);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(FUNC_BLOCK, "FUNC_BLOCK"), root_1);
 
-				DebugLocation(130, 46);
-				// LSL.g:130:46: ( funcBlockContent )*
+				DebugLocation(143, 46);
+				// LSL.g:143:46: ( funcBlockContent )*
 				while ( stream_funcBlockContent.HasNext )
 				{
-					DebugLocation(130, 46);
+					DebugLocation(143, 46);
 					adaptor.AddChild(root_1, stream_funcBlockContent.NextTree());
 
 				}
@@ -1416,7 +1416,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 7, funcBlock_StartIndex); }
 
 		}
-		DebugLocation(131, 1);
+		DebugLocation(144, 1);
 		} finally { DebugExitRule(GrammarFileName, "funcBlock"); }
 		return retval;
 
@@ -1426,7 +1426,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_statement();
 	partial void LeaveRule_statement();
 	// $ANTLR start "statement"
-	// LSL.g:133:1: statement : ( funcBlock | funcBlockContent );
+	// LSL.g:146:1: statement : ( funcBlock | funcBlockContent );
 	[GrammarRule("statement")]
 	private AstParserRuleReturnScope<LSLAst, IToken> statement()
 	{
@@ -1443,12 +1443,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		AstParserRuleReturnScope<LSLAst, IToken> funcBlockContent30 = default(AstParserRuleReturnScope<LSLAst, IToken>);
 
 		try { DebugEnterRule(GrammarFileName, "statement");
-		DebugLocation(133, 1);
+		DebugLocation(146, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 8)) { return retval; }
 
-			// LSL.g:134:2: ( funcBlock | funcBlockContent )
+			// LSL.g:147:2: ( funcBlock | funcBlockContent )
 			int alt9=2;
 			try { DebugEnterDecision(9, false);
 			int LA9_1 = input.LA(1);
@@ -1489,12 +1489,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:134:4: funcBlock
+				// LSL.g:147:4: funcBlock
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(134, 4);
-				PushFollow(Follow._funcBlock_in_statement516);
+				DebugLocation(147, 4);
+				PushFollow(Follow._funcBlock_in_statement525);
 				funcBlock29=funcBlock();
 				PopFollow();
 				if (state.failed) return retval;
@@ -1504,12 +1504,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:135:4: funcBlockContent
+				// LSL.g:148:4: funcBlockContent
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(135, 4);
-				PushFollow(Follow._funcBlockContent_in_statement521);
+				DebugLocation(148, 4);
+				PushFollow(Follow._funcBlockContent_in_statement530);
 				funcBlockContent30=funcBlockContent();
 				PopFollow();
 				if (state.failed) return retval;
@@ -1541,7 +1541,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 8, statement_StartIndex); }
 
 		}
-		DebugLocation(136, 1);
+		DebugLocation(149, 1);
 		} finally { DebugExitRule(GrammarFileName, "statement"); }
 		return retval;
 
@@ -1551,7 +1551,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_exprStatement();
 	partial void LeaveRule_exprStatement();
 	// $ANTLR start "exprStatement"
-	// LSL.g:138:1: exprStatement : ( SEMI | expression SEMI !);
+	// LSL.g:151:1: exprStatement : ( SEMI | expression SEMI !);
 	[GrammarRule("exprStatement")]
 	private AstParserRuleReturnScope<LSLAst, IToken> exprStatement()
 	{
@@ -1571,12 +1571,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst SEMI31_tree = default(LSLAst);
 		LSLAst SEMI33_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "exprStatement");
-		DebugLocation(138, 1);
+		DebugLocation(151, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 9)) { return retval; }
 
-			// LSL.g:139:2: ( SEMI | expression SEMI !)
+			// LSL.g:152:2: ( SEMI | expression SEMI !)
 			int alt10=2;
 			try { DebugEnterDecision(10, false);
 			int LA10_1 = input.LA(1);
@@ -1601,12 +1601,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:139:4: SEMI
+				// LSL.g:152:4: SEMI
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(139, 4);
-				SEMI31=(IToken)Match(input,SEMI,Follow._SEMI_in_exprStatement532); if (state.failed) return retval;
+				DebugLocation(152, 4);
+				SEMI31=(IToken)Match(input,SEMI,Follow._SEMI_in_exprStatement541); if (state.failed) return retval;
 				if (state.backtracking == 0) {
 				SEMI31_tree = (LSLAst)adaptor.Create(SEMI31);
 				adaptor.AddChild(root_0, SEMI31_tree);
@@ -1616,18 +1616,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:140:4: expression SEMI !
+				// LSL.g:153:4: expression SEMI !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(140, 4);
-				PushFollow(Follow._expression_in_exprStatement537);
+				DebugLocation(153, 4);
+				PushFollow(Follow._expression_in_exprStatement546);
 				expression32=expression();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) adaptor.AddChild(root_0, expression32.Tree);
-				DebugLocation(140, 19);
-				SEMI33=(IToken)Match(input,SEMI,Follow._SEMI_in_exprStatement539); if (state.failed) return retval;
+				DebugLocation(153, 19);
+				SEMI33=(IToken)Match(input,SEMI,Follow._SEMI_in_exprStatement548); if (state.failed) return retval;
 
 				}
 				break;
@@ -1655,7 +1655,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 9, exprStatement_StartIndex); }
 
 		}
-		DebugLocation(141, 1);
+		DebugLocation(154, 1);
 		} finally { DebugExitRule(GrammarFileName, "exprStatement"); }
 		return retval;
 
@@ -1665,7 +1665,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_label();
 	partial void LeaveRule_label();
 	// $ANTLR start "label"
-	// LSL.g:143:1: label : '@' ID -> ^( LABEL ID ) ;
+	// LSL.g:156:1: label : '@' ID -> ^( LABEL ID ) ;
 	[GrammarRule("label")]
 	private AstParserRuleReturnScope<LSLAst, IToken> label()
 	{
@@ -1686,21 +1686,21 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_78=new RewriteRuleITokenStream(adaptor,"token 78");
 		RewriteRuleITokenStream stream_ID=new RewriteRuleITokenStream(adaptor,"token ID");
 		try { DebugEnterRule(GrammarFileName, "label");
-		DebugLocation(143, 1);
+		DebugLocation(156, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 10)) { return retval; }
 
-			// LSL.g:143:7: ( '@' ID -> ^( LABEL ID ) )
+			// LSL.g:156:7: ( '@' ID -> ^( LABEL ID ) )
 			DebugEnterAlt(1);
-			// LSL.g:144:2: '@' ID
+			// LSL.g:157:2: '@' ID
 			{
-			DebugLocation(144, 2);
-			char_literal34=(IToken)Match(input,78,Follow._78_in_label553); if (state.failed) return retval;
+			DebugLocation(157, 2);
+			char_literal34=(IToken)Match(input,78,Follow._78_in_label562); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_78.Add(char_literal34);
 
-			DebugLocation(144, 6);
-			ID35=(IToken)Match(input,ID,Follow._ID_in_label555); if (state.failed) return retval;
+			DebugLocation(157, 6);
+			ID35=(IToken)Match(input,ID,Follow._ID_in_label564); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID35);
 
 
@@ -1718,16 +1718,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 144:9: -> ^( LABEL ID )
+			// 157:9: -> ^( LABEL ID )
 			{
-				DebugLocation(144, 12);
-				// LSL.g:144:12: ^( LABEL ID )
+				DebugLocation(157, 12);
+				// LSL.g:157:12: ^( LABEL ID )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(144, 14);
+				DebugLocation(157, 14);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(LABEL, "LABEL"), root_1);
 
-				DebugLocation(144, 20);
+				DebugLocation(157, 20);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
 
 				adaptor.AddChild(root_0, root_1);
@@ -1763,7 +1763,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 10, label_StartIndex); }
 
 		}
-		DebugLocation(145, 1);
+		DebugLocation(158, 1);
 		} finally { DebugExitRule(GrammarFileName, "label"); }
 		return retval;
 
@@ -1773,7 +1773,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_funcBlockContent();
 	partial void LeaveRule_funcBlockContent();
 	// $ANTLR start "funcBlockContent"
-	// LSL.g:147:1: funcBlockContent : ( SEMI | ( LPAREN )? lhs ( '.' subscript= ID )? (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' ) expression ( RPAREN )? SEMI -> {$subscript!=null}? ^( $t ^( SUBSCRIPT lhs $subscript) expression ) -> ^( $t lhs expression ) |i= 'if' '(' expression ')' s= statement ( 'else' e= statement )? -> ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) ) |w= 'while' '(' expression ')' statement -> ^( WHILE_STMT[$w] expression statement ) |f= 'for' '(' init= exprStatement cond= exprStatement (loop= expression )? ')' statement -> ^( FOR_STMT[$f] statement $init $cond ( $loop)? ) |d= 'do' statement 'while' '(' expression ')' SEMI -> ^( DO_WHILE_STMT[$d] expression statement ) | varDecl | funcCall -> ^( EXPR funcCall ) | '++' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_INCREMENT ID ) ) -> ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | '--' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_DECREMENT ID ) ) -> ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '++' SEMI -> {$subscript == null}? ^( EXPR ^( POST_INCREMENT ID ) ) -> ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '--' SEMI -> {$subscript == null}? ^( EXPR ^( POST_DECREMENT ID ) ) -> ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) |r= 'return' ( expression )? SEMI -> ^( RETURN_STMT[$r] ( expression )? ) |stateNode= 'state' ( ID | 'default' ) SEMI -> ^( STATE_CHG[$stateNode] ( ID )? ) | label SEMI !| 'jump' ID SEMI -> ^( JUMP_STMT ID ) | funcBlock | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !);
+	// LSL.g:160:1: funcBlockContent : ( SEMI | ( LPAREN )? lhs ( '.' subscript= ID )? (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' ) expression ( RPAREN )? SEMI -> {$subscript!=null}? ^( $t ^( SUBSCRIPT lhs $subscript) expression ) -> ^( $t lhs expression ) |i= 'if' '(' expression ')' s= statement ( 'else' e= statement )? -> ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) ) |w= 'while' '(' expression ')' statement -> ^( WHILE_STMT[$w] expression statement ) |f= 'for' '(' init= exprStatement cond= exprStatement (loop= expression )? ')' statement -> ^( FOR_STMT[$f] statement $init $cond ( $loop)? ) |d= 'do' statement 'while' '(' expression ')' SEMI -> ^( DO_WHILE_STMT[$d] expression statement ) | varDecl | funcCall -> ^( EXPR funcCall ) | '++' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_INCREMENT ID ) ) -> ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | '--' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_DECREMENT ID ) ) -> ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '++' SEMI -> {$subscript == null}? ^( EXPR ^( POST_INCREMENT ID ) ) -> ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '--' SEMI -> {$subscript == null}? ^( EXPR ^( POST_DECREMENT ID ) ) -> ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) |r= 'return' ( expression )? SEMI -> ^( RETURN_STMT[$r] ( expression )? ) |stateNode= 'state' ( ID | 'default' ) SEMI -> ^( STATE_CHG[$stateNode] ( ID )? ) | label SEMI !| 'jump' ID SEMI -> ^( JUMP_STMT ID ) | funcBlock | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !);
 	[GrammarRule("funcBlockContent")]
 	private AstParserRuleReturnScope<LSLAst, IToken> funcBlockContent()
 	{
@@ -1937,12 +1937,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleSubtreeStream stream_exprStatement=new RewriteRuleSubtreeStream(adaptor,"rule exprStatement");
 		RewriteRuleSubtreeStream stream_funcCall=new RewriteRuleSubtreeStream(adaptor,"rule funcCall");
 		try { DebugEnterRule(GrammarFileName, "funcBlockContent");
-		DebugLocation(147, 1);
+		DebugLocation(160, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 11)) { return retval; }
 
-			// LSL.g:148:2: ( SEMI | ( LPAREN )? lhs ( '.' subscript= ID )? (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' ) expression ( RPAREN )? SEMI -> {$subscript!=null}? ^( $t ^( SUBSCRIPT lhs $subscript) expression ) -> ^( $t lhs expression ) |i= 'if' '(' expression ')' s= statement ( 'else' e= statement )? -> ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) ) |w= 'while' '(' expression ')' statement -> ^( WHILE_STMT[$w] expression statement ) |f= 'for' '(' init= exprStatement cond= exprStatement (loop= expression )? ')' statement -> ^( FOR_STMT[$f] statement $init $cond ( $loop)? ) |d= 'do' statement 'while' '(' expression ')' SEMI -> ^( DO_WHILE_STMT[$d] expression statement ) | varDecl | funcCall -> ^( EXPR funcCall ) | '++' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_INCREMENT ID ) ) -> ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | '--' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_DECREMENT ID ) ) -> ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '++' SEMI -> {$subscript == null}? ^( EXPR ^( POST_INCREMENT ID ) ) -> ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '--' SEMI -> {$subscript == null}? ^( EXPR ^( POST_DECREMENT ID ) ) -> ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) |r= 'return' ( expression )? SEMI -> ^( RETURN_STMT[$r] ( expression )? ) |stateNode= 'state' ( ID | 'default' ) SEMI -> ^( STATE_CHG[$stateNode] ( ID )? ) | label SEMI !| 'jump' ID SEMI -> ^( JUMP_STMT ID ) | funcBlock | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !)
+			// LSL.g:161:2: ( SEMI | ( LPAREN )? lhs ( '.' subscript= ID )? (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' ) expression ( RPAREN )? SEMI -> {$subscript!=null}? ^( $t ^( SUBSCRIPT lhs $subscript) expression ) -> ^( $t lhs expression ) |i= 'if' '(' expression ')' s= statement ( 'else' e= statement )? -> ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) ) |w= 'while' '(' expression ')' statement -> ^( WHILE_STMT[$w] expression statement ) |f= 'for' '(' init= exprStatement cond= exprStatement (loop= expression )? ')' statement -> ^( FOR_STMT[$f] statement $init $cond ( $loop)? ) |d= 'do' statement 'while' '(' expression ')' SEMI -> ^( DO_WHILE_STMT[$d] expression statement ) | varDecl | funcCall -> ^( EXPR funcCall ) | '++' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_INCREMENT ID ) ) -> ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | '--' ID ( '.' subscript= ID )? SEMI -> {$subscript == null}? ^( EXPR ^( PRE_DECREMENT ID ) ) -> ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '++' SEMI -> {$subscript == null}? ^( EXPR ^( POST_INCREMENT ID ) ) -> ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) ) | ID ( '.' subscript= ID )? '--' SEMI -> {$subscript == null}? ^( EXPR ^( POST_DECREMENT ID ) ) -> ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) ) |r= 'return' ( expression )? SEMI -> ^( RETURN_STMT[$r] ( expression )? ) |stateNode= 'state' ( ID | 'default' ) SEMI -> ^( STATE_CHG[$stateNode] ( ID )? ) | label SEMI !| 'jump' ID SEMI -> ^( JUMP_STMT ID ) | funcBlock | NEWLINE !| COMMENT_SINGLE !| COMMENT_BLOCK !)
 			int alt23=20;
 			try { DebugEnterDecision(23, false);
 			switch (input.LA(1))
@@ -2137,12 +2137,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:149:3: SEMI
+				// LSL.g:162:3: SEMI
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(149, 3);
-				SEMI36=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent578); if (state.failed) return retval;
+				DebugLocation(162, 3);
+				SEMI36=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent587); if (state.failed) return retval;
 				if (state.backtracking == 0) {
 				SEMI36_tree = (LSLAst)adaptor.Create(SEMI36);
 				adaptor.AddChild(root_0, SEMI36_tree);
@@ -2152,10 +2152,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:151:4: ( LPAREN )? lhs ( '.' subscript= ID )? (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' ) expression ( RPAREN )? SEMI
+				// LSL.g:164:4: ( LPAREN )? lhs ( '.' subscript= ID )? (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' ) expression ( RPAREN )? SEMI
 				{
-				DebugLocation(151, 4);
-				// LSL.g:151:4: ( LPAREN )?
+				DebugLocation(164, 4);
+				// LSL.g:164:4: ( LPAREN )?
 				int alt11=2;
 				try { DebugEnterSubRule(11);
 				try { DebugEnterDecision(11, false);
@@ -2170,10 +2170,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:151:4: LPAREN
+					// LSL.g:164:4: LPAREN
 					{
-					DebugLocation(151, 4);
-					LPAREN37=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent585); if (state.failed) return retval;
+					DebugLocation(164, 4);
+					LPAREN37=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent594); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_LPAREN.Add(LPAREN37);
 
 
@@ -2183,14 +2183,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(11); }
 
-				DebugLocation(151, 12);
-				PushFollow(Follow._lhs_in_funcBlockContent588);
+				DebugLocation(164, 12);
+				PushFollow(Follow._lhs_in_funcBlockContent597);
 				lhs38=lhs();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_lhs.Add(lhs38.Tree);
-				DebugLocation(151, 16);
-				// LSL.g:151:16: ( '.' subscript= ID )?
+				DebugLocation(164, 16);
+				// LSL.g:164:16: ( '.' subscript= ID )?
 				int alt12=2;
 				try { DebugEnterSubRule(12);
 				try { DebugEnterDecision(12, false);
@@ -2205,14 +2205,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:151:17: '.' subscript= ID
+					// LSL.g:164:17: '.' subscript= ID
 					{
-					DebugLocation(151, 17);
-					char_literal39=(IToken)Match(input,68,Follow._68_in_funcBlockContent591); if (state.failed) return retval;
+					DebugLocation(164, 17);
+					char_literal39=(IToken)Match(input,68,Follow._68_in_funcBlockContent600); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_68.Add(char_literal39);
 
-					DebugLocation(151, 30);
-					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent595); if (state.failed) return retval;
+					DebugLocation(164, 30);
+					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent604); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ID.Add(subscript);
 
 
@@ -2222,8 +2222,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(12); }
 
-				DebugLocation(151, 36);
-				// LSL.g:151:36: (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' )
+				DebugLocation(164, 36);
+				// LSL.g:164:36: (t= '=' |t= '+=' |t= '-=' |t= '*=' |t= '/=' |t= '%=' |t= '<<=' |t= '>>=' )
 				int alt13=8;
 				try { DebugEnterSubRule(13);
 				try { DebugEnterDecision(13, false);
@@ -2283,10 +2283,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:151:37: t= '='
+					// LSL.g:164:37: t= '='
 					{
-					DebugLocation(151, 38);
-					t=(IToken)Match(input,ASSIGN_EQ,Follow._ASSIGN_EQ_in_funcBlockContent602); if (state.failed) return retval;
+					DebugLocation(164, 38);
+					t=(IToken)Match(input,ASSIGN_EQ,Follow._ASSIGN_EQ_in_funcBlockContent611); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ASSIGN_EQ.Add(t);
 
 
@@ -2294,10 +2294,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 2:
 					DebugEnterAlt(2);
-					// LSL.g:151:45: t= '+='
+					// LSL.g:164:45: t= '+='
 					{
-					DebugLocation(151, 46);
-					t=(IToken)Match(input,65,Follow._65_in_funcBlockContent608); if (state.failed) return retval;
+					DebugLocation(164, 46);
+					t=(IToken)Match(input,65,Follow._65_in_funcBlockContent617); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_65.Add(t);
 
 
@@ -2305,10 +2305,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 3:
 					DebugEnterAlt(3);
-					// LSL.g:151:54: t= '-='
+					// LSL.g:164:54: t= '-='
 					{
-					DebugLocation(151, 55);
-					t=(IToken)Match(input,67,Follow._67_in_funcBlockContent614); if (state.failed) return retval;
+					DebugLocation(164, 55);
+					t=(IToken)Match(input,67,Follow._67_in_funcBlockContent623); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_67.Add(t);
 
 
@@ -2316,10 +2316,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 4:
 					DebugEnterAlt(4);
-					// LSL.g:151:63: t= '*='
+					// LSL.g:164:63: t= '*='
 					{
-					DebugLocation(151, 64);
-					t=(IToken)Match(input,62,Follow._62_in_funcBlockContent620); if (state.failed) return retval;
+					DebugLocation(164, 64);
+					t=(IToken)Match(input,62,Follow._62_in_funcBlockContent629); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_62.Add(t);
 
 
@@ -2327,10 +2327,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 5:
 					DebugEnterAlt(5);
-					// LSL.g:151:72: t= '/='
+					// LSL.g:164:72: t= '/='
 					{
-					DebugLocation(151, 73);
-					t=(IToken)Match(input,70,Follow._70_in_funcBlockContent626); if (state.failed) return retval;
+					DebugLocation(164, 73);
+					t=(IToken)Match(input,70,Follow._70_in_funcBlockContent635); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_70.Add(t);
 
 
@@ -2338,10 +2338,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 6:
 					DebugEnterAlt(6);
-					// LSL.g:151:81: t= '%='
+					// LSL.g:164:81: t= '%='
 					{
-					DebugLocation(151, 82);
-					t=(IToken)Match(input,58,Follow._58_in_funcBlockContent632); if (state.failed) return retval;
+					DebugLocation(164, 82);
+					t=(IToken)Match(input,58,Follow._58_in_funcBlockContent641); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_58.Add(t);
 
 
@@ -2349,10 +2349,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 7:
 					DebugEnterAlt(7);
-					// LSL.g:151:90: t= '<<='
+					// LSL.g:164:90: t= '<<='
 					{
-					DebugLocation(151, 91);
-					t=(IToken)Match(input,72,Follow._72_in_funcBlockContent638); if (state.failed) return retval;
+					DebugLocation(164, 91);
+					t=(IToken)Match(input,72,Follow._72_in_funcBlockContent647); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_72.Add(t);
 
 
@@ -2360,10 +2360,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 8:
 					DebugEnterAlt(8);
-					// LSL.g:151:100: t= '>>='
+					// LSL.g:164:100: t= '>>='
 					{
-					DebugLocation(151, 101);
-					t=(IToken)Match(input,77,Follow._77_in_funcBlockContent644); if (state.failed) return retval;
+					DebugLocation(164, 101);
+					t=(IToken)Match(input,77,Follow._77_in_funcBlockContent653); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_77.Add(t);
 
 
@@ -2373,14 +2373,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(13); }
 
-				DebugLocation(151, 109);
-				PushFollow(Follow._expression_in_funcBlockContent647);
+				DebugLocation(164, 109);
+				PushFollow(Follow._expression_in_funcBlockContent656);
 				expression40=expression();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expression.Add(expression40.Tree);
-				DebugLocation(151, 120);
-				// LSL.g:151:120: ( RPAREN )?
+				DebugLocation(164, 120);
+				// LSL.g:164:120: ( RPAREN )?
 				int alt14=2;
 				try { DebugEnterSubRule(14);
 				try { DebugEnterDecision(14, false);
@@ -2395,10 +2395,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:151:120: RPAREN
+					// LSL.g:164:120: RPAREN
 					{
-					DebugLocation(151, 120);
-					RPAREN41=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent649); if (state.failed) return retval;
+					DebugLocation(164, 120);
+					RPAREN41=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent658); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_RPAREN.Add(RPAREN41);
 
 
@@ -2408,8 +2408,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(14); }
 
-				DebugLocation(151, 128);
-				SEMI42=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent652); if (state.failed) return retval;
+				DebugLocation(164, 128);
+				SEMI42=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent661); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI42);
 
 
@@ -2429,49 +2429,49 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 152:4: -> {$subscript!=null}? ^( $t ^( SUBSCRIPT lhs $subscript) expression )
+				// 165:4: -> {$subscript!=null}? ^( $t ^( SUBSCRIPT lhs $subscript) expression )
 				if (subscript!=null)
 				{
-					DebugLocation(152, 27);
-					// LSL.g:152:27: ^( $t ^( SUBSCRIPT lhs $subscript) expression )
+					DebugLocation(165, 27);
+					// LSL.g:165:27: ^( $t ^( SUBSCRIPT lhs $subscript) expression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(152, 30);
+					DebugLocation(165, 30);
 					root_1 = (LSLAst)adaptor.BecomeRoot(stream_t.NextNode(), root_1);
 
-					DebugLocation(152, 32);
-					// LSL.g:152:32: ^( SUBSCRIPT lhs $subscript)
+					DebugLocation(165, 32);
+					// LSL.g:165:32: ^( SUBSCRIPT lhs $subscript)
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(152, 34);
+					DebugLocation(165, 34);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(SUBSCRIPT, "SUBSCRIPT"), root_2);
 
-					DebugLocation(152, 44);
+					DebugLocation(165, 44);
 					adaptor.AddChild(root_2, stream_lhs.NextTree());
-					DebugLocation(152, 49);
+					DebugLocation(165, 49);
 					adaptor.AddChild(root_2, stream_subscript.NextNode());
 
 					adaptor.AddChild(root_1, root_2);
 					}
-					DebugLocation(152, 60);
+					DebugLocation(165, 60);
 					adaptor.AddChild(root_1, stream_expression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
 					}
 
 				}
-				else // 153:4: -> ^( $t lhs expression )
+				else // 166:4: -> ^( $t lhs expression )
 				{
-					DebugLocation(153, 7);
-					// LSL.g:153:7: ^( $t lhs expression )
+					DebugLocation(166, 7);
+					// LSL.g:166:7: ^( $t lhs expression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(153, 10);
+					DebugLocation(166, 10);
 					root_1 = (LSLAst)adaptor.BecomeRoot(stream_t.NextNode(), root_1);
 
-					DebugLocation(153, 12);
+					DebugLocation(166, 12);
 					adaptor.AddChild(root_1, stream_lhs.NextTree());
-					DebugLocation(153, 16);
+					DebugLocation(166, 16);
 					adaptor.AddChild(root_1, stream_expression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -2487,34 +2487,34 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:155:4: i= 'if' '(' expression ')' s= statement ( 'else' e= statement )?
+				// LSL.g:168:4: i= 'if' '(' expression ')' s= statement ( 'else' e= statement )?
 				{
-				DebugLocation(155, 5);
-				i=(IToken)Match(input,86,Follow._86_in_funcBlockContent701); if (state.failed) return retval;
+				DebugLocation(168, 5);
+				i=(IToken)Match(input,86,Follow._86_in_funcBlockContent710); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_86.Add(i);
 
-				DebugLocation(155, 11);
-				char_literal43=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent703); if (state.failed) return retval;
+				DebugLocation(168, 11);
+				char_literal43=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent712); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_LPAREN.Add(char_literal43);
 
-				DebugLocation(155, 15);
-				PushFollow(Follow._expression_in_funcBlockContent705);
+				DebugLocation(168, 15);
+				PushFollow(Follow._expression_in_funcBlockContent714);
 				expression44=expression();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expression.Add(expression44.Tree);
-				DebugLocation(155, 26);
-				char_literal45=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent707); if (state.failed) return retval;
+				DebugLocation(168, 26);
+				char_literal45=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent716); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_RPAREN.Add(char_literal45);
 
-				DebugLocation(155, 31);
-				PushFollow(Follow._statement_in_funcBlockContent711);
+				DebugLocation(168, 31);
+				PushFollow(Follow._statement_in_funcBlockContent720);
 				s=statement();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_statement.Add(s.Tree);
-				DebugLocation(155, 42);
-				// LSL.g:155:42: ( 'else' e= statement )?
+				DebugLocation(168, 42);
+				// LSL.g:168:42: ( 'else' e= statement )?
 				int alt15=2;
 				try { DebugEnterSubRule(15);
 				try { DebugEnterDecision(15, false);
@@ -2534,14 +2534,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:155:43: 'else' e= statement
+					// LSL.g:168:43: 'else' e= statement
 					{
-					DebugLocation(155, 43);
-					string_literal46=(IToken)Match(input,84,Follow._84_in_funcBlockContent714); if (state.failed) return retval;
+					DebugLocation(168, 43);
+					string_literal46=(IToken)Match(input,84,Follow._84_in_funcBlockContent723); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_84.Add(string_literal46);
 
-					DebugLocation(155, 51);
-					PushFollow(Follow._statement_in_funcBlockContent718);
+					DebugLocation(168, 51);
+					PushFollow(Follow._statement_in_funcBlockContent727);
 					e=statement();
 					PopFollow();
 					if (state.failed) return retval;
@@ -2570,31 +2570,31 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 156:4: -> ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) )
+				// 169:4: -> ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) )
 				{
-					DebugLocation(156, 7);
-					// LSL.g:156:7: ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) )
+					DebugLocation(169, 7);
+					// LSL.g:169:7: ^( IF_STMT[$i] expression $s ^( ELSE_PART ( $e)? ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(156, 9);
+					DebugLocation(169, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(IF_STMT, i), root_1);
 
-					DebugLocation(156, 21);
+					DebugLocation(169, 21);
 					adaptor.AddChild(root_1, stream_expression.NextTree());
-					DebugLocation(156, 33);
+					DebugLocation(169, 33);
 					adaptor.AddChild(root_1, stream_s.NextTree());
-					DebugLocation(156, 35);
-					// LSL.g:156:35: ^( ELSE_PART ( $e)? )
+					DebugLocation(169, 35);
+					// LSL.g:169:35: ^( ELSE_PART ( $e)? )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(156, 37);
+					DebugLocation(169, 37);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(ELSE_PART, "ELSE_PART"), root_2);
 
-					DebugLocation(156, 48);
-					// LSL.g:156:48: ( $e)?
+					DebugLocation(169, 48);
+					// LSL.g:169:48: ( $e)?
 					if (stream_e.HasNext)
 					{
-						DebugLocation(156, 48);
+						DebugLocation(169, 48);
 						adaptor.AddChild(root_2, stream_e.NextTree());
 
 					}
@@ -2616,28 +2616,28 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:158:4: w= 'while' '(' expression ')' statement
+				// LSL.g:171:4: w= 'while' '(' expression ')' statement
 				{
-				DebugLocation(158, 5);
-				w=(IToken)Match(input,90,Follow._90_in_funcBlockContent753); if (state.failed) return retval;
+				DebugLocation(171, 5);
+				w=(IToken)Match(input,90,Follow._90_in_funcBlockContent762); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_90.Add(w);
 
-				DebugLocation(158, 14);
-				char_literal47=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent755); if (state.failed) return retval;
+				DebugLocation(171, 14);
+				char_literal47=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent764); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_LPAREN.Add(char_literal47);
 
-				DebugLocation(158, 18);
-				PushFollow(Follow._expression_in_funcBlockContent757);
+				DebugLocation(171, 18);
+				PushFollow(Follow._expression_in_funcBlockContent766);
 				expression48=expression();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expression.Add(expression48.Tree);
-				DebugLocation(158, 29);
-				char_literal49=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent759); if (state.failed) return retval;
+				DebugLocation(171, 29);
+				char_literal49=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent768); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_RPAREN.Add(char_literal49);
 
-				DebugLocation(158, 33);
-				PushFollow(Follow._statement_in_funcBlockContent761);
+				DebugLocation(171, 33);
+				PushFollow(Follow._statement_in_funcBlockContent770);
 				statement50=statement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -2657,18 +2657,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 158:43: -> ^( WHILE_STMT[$w] expression statement )
+				// 171:43: -> ^( WHILE_STMT[$w] expression statement )
 				{
-					DebugLocation(158, 46);
-					// LSL.g:158:46: ^( WHILE_STMT[$w] expression statement )
+					DebugLocation(171, 46);
+					// LSL.g:171:46: ^( WHILE_STMT[$w] expression statement )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(158, 48);
+					DebugLocation(171, 48);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(WHILE_STMT, w), root_1);
 
-					DebugLocation(158, 63);
+					DebugLocation(171, 63);
 					adaptor.AddChild(root_1, stream_expression.NextTree());
-					DebugLocation(158, 74);
+					DebugLocation(171, 74);
 					adaptor.AddChild(root_1, stream_statement.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -2684,30 +2684,30 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 5:
 				DebugEnterAlt(5);
-				// LSL.g:160:4: f= 'for' '(' init= exprStatement cond= exprStatement (loop= expression )? ')' statement
+				// LSL.g:173:4: f= 'for' '(' init= exprStatement cond= exprStatement (loop= expression )? ')' statement
 				{
-				DebugLocation(160, 5);
-				f=(IToken)Match(input,85,Follow._85_in_funcBlockContent781); if (state.failed) return retval;
+				DebugLocation(173, 5);
+				f=(IToken)Match(input,85,Follow._85_in_funcBlockContent790); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_85.Add(f);
 
-				DebugLocation(160, 12);
-				char_literal51=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent783); if (state.failed) return retval;
+				DebugLocation(173, 12);
+				char_literal51=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent792); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_LPAREN.Add(char_literal51);
 
-				DebugLocation(160, 20);
-				PushFollow(Follow._exprStatement_in_funcBlockContent787);
+				DebugLocation(173, 20);
+				PushFollow(Follow._exprStatement_in_funcBlockContent796);
 				init=exprStatement();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_exprStatement.Add(init.Tree);
-				DebugLocation(160, 39);
-				PushFollow(Follow._exprStatement_in_funcBlockContent791);
+				DebugLocation(173, 39);
+				PushFollow(Follow._exprStatement_in_funcBlockContent800);
 				cond=exprStatement();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_exprStatement.Add(cond.Tree);
-				DebugLocation(160, 58);
-				// LSL.g:160:58: (loop= expression )?
+				DebugLocation(173, 58);
+				// LSL.g:173:58: (loop= expression )?
 				int alt16=2;
 				try { DebugEnterSubRule(16);
 				try { DebugEnterDecision(16, false);
@@ -2722,10 +2722,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:160:58: loop= expression
+					// LSL.g:173:58: loop= expression
 					{
-					DebugLocation(160, 58);
-					PushFollow(Follow._expression_in_funcBlockContent795);
+					DebugLocation(173, 58);
+					PushFollow(Follow._expression_in_funcBlockContent804);
 					loop=expression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -2737,12 +2737,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(16); }
 
-				DebugLocation(160, 71);
-				char_literal52=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent798); if (state.failed) return retval;
+				DebugLocation(173, 71);
+				char_literal52=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent807); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_RPAREN.Add(char_literal52);
 
-				DebugLocation(160, 75);
-				PushFollow(Follow._statement_in_funcBlockContent800);
+				DebugLocation(173, 75);
+				PushFollow(Follow._statement_in_funcBlockContent809);
 				statement53=statement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -2765,26 +2765,26 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 161:4: -> ^( FOR_STMT[$f] statement $init $cond ( $loop)? )
+				// 174:4: -> ^( FOR_STMT[$f] statement $init $cond ( $loop)? )
 				{
-					DebugLocation(161, 7);
-					// LSL.g:161:7: ^( FOR_STMT[$f] statement $init $cond ( $loop)? )
+					DebugLocation(174, 7);
+					// LSL.g:174:7: ^( FOR_STMT[$f] statement $init $cond ( $loop)? )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(161, 9);
+					DebugLocation(174, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(FOR_STMT, f), root_1);
 
-					DebugLocation(161, 22);
+					DebugLocation(174, 22);
 					adaptor.AddChild(root_1, stream_statement.NextTree());
-					DebugLocation(161, 33);
+					DebugLocation(174, 33);
 					adaptor.AddChild(root_1, stream_init.NextTree());
-					DebugLocation(161, 39);
+					DebugLocation(174, 39);
 					adaptor.AddChild(root_1, stream_cond.NextTree());
-					DebugLocation(161, 45);
-					// LSL.g:161:45: ( $loop)?
+					DebugLocation(174, 45);
+					// LSL.g:174:45: ( $loop)?
 					if (stream_loop.HasNext)
 					{
-						DebugLocation(161, 45);
+						DebugLocation(174, 45);
 						adaptor.AddChild(root_1, stream_loop.NextTree());
 
 					}
@@ -2803,38 +2803,38 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 6:
 				DebugEnterAlt(6);
-				// LSL.g:163:4: d= 'do' statement 'while' '(' expression ')' SEMI
+				// LSL.g:176:4: d= 'do' statement 'while' '(' expression ')' SEMI
 				{
-				DebugLocation(163, 5);
-				d=(IToken)Match(input,83,Follow._83_in_funcBlockContent831); if (state.failed) return retval;
+				DebugLocation(176, 5);
+				d=(IToken)Match(input,83,Follow._83_in_funcBlockContent840); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_83.Add(d);
 
-				DebugLocation(163, 11);
-				PushFollow(Follow._statement_in_funcBlockContent833);
+				DebugLocation(176, 11);
+				PushFollow(Follow._statement_in_funcBlockContent842);
 				statement54=statement();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_statement.Add(statement54.Tree);
-				DebugLocation(163, 21);
-				string_literal55=(IToken)Match(input,90,Follow._90_in_funcBlockContent835); if (state.failed) return retval;
+				DebugLocation(176, 21);
+				string_literal55=(IToken)Match(input,90,Follow._90_in_funcBlockContent844); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_90.Add(string_literal55);
 
-				DebugLocation(163, 29);
-				char_literal56=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent837); if (state.failed) return retval;
+				DebugLocation(176, 29);
+				char_literal56=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcBlockContent846); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_LPAREN.Add(char_literal56);
 
-				DebugLocation(163, 33);
-				PushFollow(Follow._expression_in_funcBlockContent839);
+				DebugLocation(176, 33);
+				PushFollow(Follow._expression_in_funcBlockContent848);
 				expression57=expression();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expression.Add(expression57.Tree);
-				DebugLocation(163, 44);
-				char_literal58=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent841); if (state.failed) return retval;
+				DebugLocation(176, 44);
+				char_literal58=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcBlockContent850); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_RPAREN.Add(char_literal58);
 
-				DebugLocation(163, 48);
-				SEMI59=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent843); if (state.failed) return retval;
+				DebugLocation(176, 48);
+				SEMI59=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent852); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI59);
 
 
@@ -2852,18 +2852,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 164:4: -> ^( DO_WHILE_STMT[$d] expression statement )
+				// 177:4: -> ^( DO_WHILE_STMT[$d] expression statement )
 				{
-					DebugLocation(164, 7);
-					// LSL.g:164:7: ^( DO_WHILE_STMT[$d] expression statement )
+					DebugLocation(177, 7);
+					// LSL.g:177:7: ^( DO_WHILE_STMT[$d] expression statement )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(164, 9);
+					DebugLocation(177, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(DO_WHILE_STMT, d), root_1);
 
-					DebugLocation(164, 27);
+					DebugLocation(177, 27);
 					adaptor.AddChild(root_1, stream_expression.NextTree());
-					DebugLocation(164, 38);
+					DebugLocation(177, 38);
 					adaptor.AddChild(root_1, stream_statement.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -2879,12 +2879,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 7:
 				DebugEnterAlt(7);
-				// LSL.g:166:4: varDecl
+				// LSL.g:179:4: varDecl
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(166, 4);
-				PushFollow(Follow._varDecl_in_funcBlockContent864);
+				DebugLocation(179, 4);
+				PushFollow(Follow._varDecl_in_funcBlockContent873);
 				varDecl60=varDecl();
 				PopFollow();
 				if (state.failed) return retval;
@@ -2894,10 +2894,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 8:
 				DebugEnterAlt(8);
-				// LSL.g:167:4: funcCall
+				// LSL.g:180:4: funcCall
 				{
-				DebugLocation(167, 4);
-				PushFollow(Follow._funcCall_in_funcBlockContent869);
+				DebugLocation(180, 4);
+				PushFollow(Follow._funcCall_in_funcBlockContent878);
 				funcCall61=funcCall();
 				PopFollow();
 				if (state.failed) return retval;
@@ -2917,16 +2917,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 167:13: -> ^( EXPR funcCall )
+				// 180:13: -> ^( EXPR funcCall )
 				{
-					DebugLocation(167, 16);
-					// LSL.g:167:16: ^( EXPR funcCall )
+					DebugLocation(180, 16);
+					// LSL.g:180:16: ^( EXPR funcCall )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(167, 18);
+					DebugLocation(180, 18);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(167, 23);
+					DebugLocation(180, 23);
 					adaptor.AddChild(root_1, stream_funcCall.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -2942,18 +2942,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 9:
 				DebugEnterAlt(9);
-				// LSL.g:169:4: '++' ID ( '.' subscript= ID )? SEMI
+				// LSL.g:182:4: '++' ID ( '.' subscript= ID )? SEMI
 				{
-				DebugLocation(169, 4);
-				string_literal62=(IToken)Match(input,64,Follow._64_in_funcBlockContent884); if (state.failed) return retval;
+				DebugLocation(182, 4);
+				string_literal62=(IToken)Match(input,64,Follow._64_in_funcBlockContent893); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_64.Add(string_literal62);
 
-				DebugLocation(169, 9);
-				ID63=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent886); if (state.failed) return retval;
+				DebugLocation(182, 9);
+				ID63=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent895); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ID.Add(ID63);
 
-				DebugLocation(169, 12);
-				// LSL.g:169:12: ( '.' subscript= ID )?
+				DebugLocation(182, 12);
+				// LSL.g:182:12: ( '.' subscript= ID )?
 				int alt17=2;
 				try { DebugEnterSubRule(17);
 				try { DebugEnterDecision(17, false);
@@ -2968,14 +2968,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:169:13: '.' subscript= ID
+					// LSL.g:182:13: '.' subscript= ID
 					{
-					DebugLocation(169, 13);
-					char_literal64=(IToken)Match(input,68,Follow._68_in_funcBlockContent889); if (state.failed) return retval;
+					DebugLocation(182, 13);
+					char_literal64=(IToken)Match(input,68,Follow._68_in_funcBlockContent898); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_68.Add(char_literal64);
 
-					DebugLocation(169, 26);
-					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent893); if (state.failed) return retval;
+					DebugLocation(182, 26);
+					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent902); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ID.Add(subscript);
 
 
@@ -2985,8 +2985,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(17); }
 
-				DebugLocation(169, 32);
-				SEMI65=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent897); if (state.failed) return retval;
+				DebugLocation(182, 32);
+				SEMI65=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent906); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI65);
 
 
@@ -3005,24 +3005,24 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 170:4: -> {$subscript == null}? ^( EXPR ^( PRE_INCREMENT ID ) )
+				// 183:4: -> {$subscript == null}? ^( EXPR ^( PRE_INCREMENT ID ) )
 				if (subscript == null)
 				{
-					DebugLocation(170, 29);
-					// LSL.g:170:29: ^( EXPR ^( PRE_INCREMENT ID ) )
+					DebugLocation(183, 29);
+					// LSL.g:183:29: ^( EXPR ^( PRE_INCREMENT ID ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(170, 31);
+					DebugLocation(183, 31);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(170, 36);
-					// LSL.g:170:36: ^( PRE_INCREMENT ID )
+					DebugLocation(183, 36);
+					// LSL.g:183:36: ^( PRE_INCREMENT ID )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(170, 38);
+					DebugLocation(183, 38);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PRE_INCREMENT, "PRE_INCREMENT"), root_2);
 
-					DebugLocation(170, 52);
+					DebugLocation(183, 52);
 					adaptor.AddChild(root_2, stream_ID.NextNode());
 
 					adaptor.AddChild(root_1, root_2);
@@ -3032,32 +3032,32 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 
 				}
-				else // 171:4: -> ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
+				else // 184:4: -> ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
 				{
-					DebugLocation(171, 7);
-					// LSL.g:171:7: ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
+					DebugLocation(184, 7);
+					// LSL.g:184:7: ^( EXPR ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(171, 9);
+					DebugLocation(184, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(171, 14);
-					// LSL.g:171:14: ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) )
+					DebugLocation(184, 14);
+					// LSL.g:184:14: ^( PRE_INCREMENT ^( SUBSCRIPT ID $subscript) )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(171, 16);
+					DebugLocation(184, 16);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PRE_INCREMENT, "PRE_INCREMENT"), root_2);
 
-					DebugLocation(171, 30);
-					// LSL.g:171:30: ^( SUBSCRIPT ID $subscript)
+					DebugLocation(184, 30);
+					// LSL.g:184:30: ^( SUBSCRIPT ID $subscript)
 					{
 					LSLAst root_3 = (LSLAst)adaptor.Nil();
-					DebugLocation(171, 32);
+					DebugLocation(184, 32);
 					root_3 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(SUBSCRIPT, "SUBSCRIPT"), root_3);
 
-					DebugLocation(171, 42);
+					DebugLocation(184, 42);
 					adaptor.AddChild(root_3, stream_ID.NextNode());
-					DebugLocation(171, 46);
+					DebugLocation(184, 46);
 					adaptor.AddChild(root_3, stream_subscript.NextNode());
 
 					adaptor.AddChild(root_2, root_3);
@@ -3079,18 +3079,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 10:
 				DebugEnterAlt(10);
-				// LSL.g:173:4: '--' ID ( '.' subscript= ID )? SEMI
+				// LSL.g:186:4: '--' ID ( '.' subscript= ID )? SEMI
 				{
-				DebugLocation(173, 4);
-				string_literal66=(IToken)Match(input,66,Follow._66_in_funcBlockContent946); if (state.failed) return retval;
+				DebugLocation(186, 4);
+				string_literal66=(IToken)Match(input,66,Follow._66_in_funcBlockContent955); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_66.Add(string_literal66);
 
-				DebugLocation(173, 9);
-				ID67=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent948); if (state.failed) return retval;
+				DebugLocation(186, 9);
+				ID67=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent957); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ID.Add(ID67);
 
-				DebugLocation(173, 12);
-				// LSL.g:173:12: ( '.' subscript= ID )?
+				DebugLocation(186, 12);
+				// LSL.g:186:12: ( '.' subscript= ID )?
 				int alt18=2;
 				try { DebugEnterSubRule(18);
 				try { DebugEnterDecision(18, false);
@@ -3105,14 +3105,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:173:13: '.' subscript= ID
+					// LSL.g:186:13: '.' subscript= ID
 					{
-					DebugLocation(173, 13);
-					char_literal68=(IToken)Match(input,68,Follow._68_in_funcBlockContent951); if (state.failed) return retval;
+					DebugLocation(186, 13);
+					char_literal68=(IToken)Match(input,68,Follow._68_in_funcBlockContent960); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_68.Add(char_literal68);
 
-					DebugLocation(173, 26);
-					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent955); if (state.failed) return retval;
+					DebugLocation(186, 26);
+					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent964); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ID.Add(subscript);
 
 
@@ -3122,8 +3122,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(18); }
 
-				DebugLocation(173, 32);
-				SEMI69=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent959); if (state.failed) return retval;
+				DebugLocation(186, 32);
+				SEMI69=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent968); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI69);
 
 
@@ -3142,24 +3142,24 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 174:4: -> {$subscript == null}? ^( EXPR ^( PRE_DECREMENT ID ) )
+				// 187:4: -> {$subscript == null}? ^( EXPR ^( PRE_DECREMENT ID ) )
 				if (subscript == null)
 				{
-					DebugLocation(174, 29);
-					// LSL.g:174:29: ^( EXPR ^( PRE_DECREMENT ID ) )
+					DebugLocation(187, 29);
+					// LSL.g:187:29: ^( EXPR ^( PRE_DECREMENT ID ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(174, 31);
+					DebugLocation(187, 31);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(174, 36);
-					// LSL.g:174:36: ^( PRE_DECREMENT ID )
+					DebugLocation(187, 36);
+					// LSL.g:187:36: ^( PRE_DECREMENT ID )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(174, 38);
+					DebugLocation(187, 38);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PRE_DECREMENT, "PRE_DECREMENT"), root_2);
 
-					DebugLocation(174, 52);
+					DebugLocation(187, 52);
 					adaptor.AddChild(root_2, stream_ID.NextNode());
 
 					adaptor.AddChild(root_1, root_2);
@@ -3169,32 +3169,32 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 
 				}
-				else // 175:4: -> ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
+				else // 188:4: -> ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
 				{
-					DebugLocation(175, 7);
-					// LSL.g:175:7: ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
+					DebugLocation(188, 7);
+					// LSL.g:188:7: ^( EXPR ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(175, 9);
+					DebugLocation(188, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(175, 14);
-					// LSL.g:175:14: ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) )
+					DebugLocation(188, 14);
+					// LSL.g:188:14: ^( PRE_DECREMENT ^( SUBSCRIPT ID $subscript) )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(175, 16);
+					DebugLocation(188, 16);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PRE_DECREMENT, "PRE_DECREMENT"), root_2);
 
-					DebugLocation(175, 30);
-					// LSL.g:175:30: ^( SUBSCRIPT ID $subscript)
+					DebugLocation(188, 30);
+					// LSL.g:188:30: ^( SUBSCRIPT ID $subscript)
 					{
 					LSLAst root_3 = (LSLAst)adaptor.Nil();
-					DebugLocation(175, 32);
+					DebugLocation(188, 32);
 					root_3 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(SUBSCRIPT, "SUBSCRIPT"), root_3);
 
-					DebugLocation(175, 42);
+					DebugLocation(188, 42);
 					adaptor.AddChild(root_3, stream_ID.NextNode());
-					DebugLocation(175, 46);
+					DebugLocation(188, 46);
 					adaptor.AddChild(root_3, stream_subscript.NextNode());
 
 					adaptor.AddChild(root_2, root_3);
@@ -3216,14 +3216,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 11:
 				DebugEnterAlt(11);
-				// LSL.g:177:4: ID ( '.' subscript= ID )? '++' SEMI
+				// LSL.g:190:4: ID ( '.' subscript= ID )? '++' SEMI
 				{
-				DebugLocation(177, 4);
-				ID70=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1006); if (state.failed) return retval;
+				DebugLocation(190, 4);
+				ID70=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1015); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ID.Add(ID70);
 
-				DebugLocation(177, 7);
-				// LSL.g:177:7: ( '.' subscript= ID )?
+				DebugLocation(190, 7);
+				// LSL.g:190:7: ( '.' subscript= ID )?
 				int alt19=2;
 				try { DebugEnterSubRule(19);
 				try { DebugEnterDecision(19, false);
@@ -3238,14 +3238,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:177:8: '.' subscript= ID
+					// LSL.g:190:8: '.' subscript= ID
 					{
-					DebugLocation(177, 8);
-					char_literal71=(IToken)Match(input,68,Follow._68_in_funcBlockContent1009); if (state.failed) return retval;
+					DebugLocation(190, 8);
+					char_literal71=(IToken)Match(input,68,Follow._68_in_funcBlockContent1018); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_68.Add(char_literal71);
 
-					DebugLocation(177, 21);
-					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1013); if (state.failed) return retval;
+					DebugLocation(190, 21);
+					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1022); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ID.Add(subscript);
 
 
@@ -3255,12 +3255,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(19); }
 
-				DebugLocation(177, 27);
-				string_literal72=(IToken)Match(input,64,Follow._64_in_funcBlockContent1017); if (state.failed) return retval;
+				DebugLocation(190, 27);
+				string_literal72=(IToken)Match(input,64,Follow._64_in_funcBlockContent1026); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_64.Add(string_literal72);
 
-				DebugLocation(177, 32);
-				SEMI73=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1019); if (state.failed) return retval;
+				DebugLocation(190, 32);
+				SEMI73=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1028); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI73);
 
 
@@ -3279,24 +3279,24 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 178:4: -> {$subscript == null}? ^( EXPR ^( POST_INCREMENT ID ) )
+				// 191:4: -> {$subscript == null}? ^( EXPR ^( POST_INCREMENT ID ) )
 				if (subscript == null)
 				{
-					DebugLocation(178, 29);
-					// LSL.g:178:29: ^( EXPR ^( POST_INCREMENT ID ) )
+					DebugLocation(191, 29);
+					// LSL.g:191:29: ^( EXPR ^( POST_INCREMENT ID ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(178, 31);
+					DebugLocation(191, 31);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(178, 36);
-					// LSL.g:178:36: ^( POST_INCREMENT ID )
+					DebugLocation(191, 36);
+					// LSL.g:191:36: ^( POST_INCREMENT ID )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(178, 38);
+					DebugLocation(191, 38);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(POST_INCREMENT, "POST_INCREMENT"), root_2);
 
-					DebugLocation(178, 53);
+					DebugLocation(191, 53);
 					adaptor.AddChild(root_2, stream_ID.NextNode());
 
 					adaptor.AddChild(root_1, root_2);
@@ -3306,32 +3306,32 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 
 				}
-				else // 179:4: -> ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
+				else // 192:4: -> ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
 				{
-					DebugLocation(179, 7);
-					// LSL.g:179:7: ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
+					DebugLocation(192, 7);
+					// LSL.g:192:7: ^( EXPR ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(179, 9);
+					DebugLocation(192, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(179, 14);
-					// LSL.g:179:14: ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) )
+					DebugLocation(192, 14);
+					// LSL.g:192:14: ^( POST_INCREMENT ^( SUBSCRIPT ID $subscript) )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(179, 16);
+					DebugLocation(192, 16);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(POST_INCREMENT, "POST_INCREMENT"), root_2);
 
-					DebugLocation(179, 31);
-					// LSL.g:179:31: ^( SUBSCRIPT ID $subscript)
+					DebugLocation(192, 31);
+					// LSL.g:192:31: ^( SUBSCRIPT ID $subscript)
 					{
 					LSLAst root_3 = (LSLAst)adaptor.Nil();
-					DebugLocation(179, 33);
+					DebugLocation(192, 33);
 					root_3 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(SUBSCRIPT, "SUBSCRIPT"), root_3);
 
-					DebugLocation(179, 43);
+					DebugLocation(192, 43);
 					adaptor.AddChild(root_3, stream_ID.NextNode());
-					DebugLocation(179, 47);
+					DebugLocation(192, 47);
 					adaptor.AddChild(root_3, stream_subscript.NextNode());
 
 					adaptor.AddChild(root_2, root_3);
@@ -3353,14 +3353,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 12:
 				DebugEnterAlt(12);
-				// LSL.g:181:4: ID ( '.' subscript= ID )? '--' SEMI
+				// LSL.g:194:4: ID ( '.' subscript= ID )? '--' SEMI
 				{
-				DebugLocation(181, 4);
-				ID74=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1068); if (state.failed) return retval;
+				DebugLocation(194, 4);
+				ID74=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1077); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ID.Add(ID74);
 
-				DebugLocation(181, 7);
-				// LSL.g:181:7: ( '.' subscript= ID )?
+				DebugLocation(194, 7);
+				// LSL.g:194:7: ( '.' subscript= ID )?
 				int alt20=2;
 				try { DebugEnterSubRule(20);
 				try { DebugEnterDecision(20, false);
@@ -3375,14 +3375,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:181:8: '.' subscript= ID
+					// LSL.g:194:8: '.' subscript= ID
 					{
-					DebugLocation(181, 8);
-					char_literal75=(IToken)Match(input,68,Follow._68_in_funcBlockContent1071); if (state.failed) return retval;
+					DebugLocation(194, 8);
+					char_literal75=(IToken)Match(input,68,Follow._68_in_funcBlockContent1080); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_68.Add(char_literal75);
 
-					DebugLocation(181, 21);
-					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1075); if (state.failed) return retval;
+					DebugLocation(194, 21);
+					subscript=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1084); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ID.Add(subscript);
 
 
@@ -3392,12 +3392,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(20); }
 
-				DebugLocation(181, 27);
-				string_literal76=(IToken)Match(input,66,Follow._66_in_funcBlockContent1079); if (state.failed) return retval;
+				DebugLocation(194, 27);
+				string_literal76=(IToken)Match(input,66,Follow._66_in_funcBlockContent1088); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_66.Add(string_literal76);
 
-				DebugLocation(181, 32);
-				SEMI77=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1081); if (state.failed) return retval;
+				DebugLocation(194, 32);
+				SEMI77=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1090); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI77);
 
 
@@ -3416,24 +3416,24 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 182:4: -> {$subscript == null}? ^( EXPR ^( POST_DECREMENT ID ) )
+				// 195:4: -> {$subscript == null}? ^( EXPR ^( POST_DECREMENT ID ) )
 				if (subscript == null)
 				{
-					DebugLocation(182, 29);
-					// LSL.g:182:29: ^( EXPR ^( POST_DECREMENT ID ) )
+					DebugLocation(195, 29);
+					// LSL.g:195:29: ^( EXPR ^( POST_DECREMENT ID ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(182, 31);
+					DebugLocation(195, 31);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(182, 36);
-					// LSL.g:182:36: ^( POST_DECREMENT ID )
+					DebugLocation(195, 36);
+					// LSL.g:195:36: ^( POST_DECREMENT ID )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(182, 38);
+					DebugLocation(195, 38);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(POST_DECREMENT, "POST_DECREMENT"), root_2);
 
-					DebugLocation(182, 53);
+					DebugLocation(195, 53);
 					adaptor.AddChild(root_2, stream_ID.NextNode());
 
 					adaptor.AddChild(root_1, root_2);
@@ -3443,32 +3443,32 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 
 				}
-				else // 183:4: -> ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
+				else // 196:4: -> ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
 				{
-					DebugLocation(183, 7);
-					// LSL.g:183:7: ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
+					DebugLocation(196, 7);
+					// LSL.g:196:7: ^( EXPR ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) ) )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(183, 9);
+					DebugLocation(196, 9);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, "EXPR"), root_1);
 
-					DebugLocation(183, 14);
-					// LSL.g:183:14: ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) )
+					DebugLocation(196, 14);
+					// LSL.g:196:14: ^( POST_DECREMENT ^( SUBSCRIPT ID $subscript) )
 					{
 					LSLAst root_2 = (LSLAst)adaptor.Nil();
-					DebugLocation(183, 16);
+					DebugLocation(196, 16);
 					root_2 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(POST_DECREMENT, "POST_DECREMENT"), root_2);
 
-					DebugLocation(183, 31);
-					// LSL.g:183:31: ^( SUBSCRIPT ID $subscript)
+					DebugLocation(196, 31);
+					// LSL.g:196:31: ^( SUBSCRIPT ID $subscript)
 					{
 					LSLAst root_3 = (LSLAst)adaptor.Nil();
-					DebugLocation(183, 33);
+					DebugLocation(196, 33);
 					root_3 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(SUBSCRIPT, "SUBSCRIPT"), root_3);
 
-					DebugLocation(183, 43);
+					DebugLocation(196, 43);
 					adaptor.AddChild(root_3, stream_ID.NextNode());
-					DebugLocation(183, 47);
+					DebugLocation(196, 47);
 					adaptor.AddChild(root_3, stream_subscript.NextNode());
 
 					adaptor.AddChild(root_2, root_3);
@@ -3490,14 +3490,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 13:
 				DebugEnterAlt(13);
-				// LSL.g:185:4: r= 'return' ( expression )? SEMI
+				// LSL.g:198:4: r= 'return' ( expression )? SEMI
 				{
-				DebugLocation(185, 5);
-				r=(IToken)Match(input,88,Follow._88_in_funcBlockContent1132); if (state.failed) return retval;
+				DebugLocation(198, 5);
+				r=(IToken)Match(input,88,Follow._88_in_funcBlockContent1141); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_88.Add(r);
 
-				DebugLocation(185, 15);
-				// LSL.g:185:15: ( expression )?
+				DebugLocation(198, 15);
+				// LSL.g:198:15: ( expression )?
 				int alt21=2;
 				try { DebugEnterSubRule(21);
 				try { DebugEnterDecision(21, false);
@@ -3512,10 +3512,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:185:15: expression
+					// LSL.g:198:15: expression
 					{
-					DebugLocation(185, 15);
-					PushFollow(Follow._expression_in_funcBlockContent1134);
+					DebugLocation(198, 15);
+					PushFollow(Follow._expression_in_funcBlockContent1143);
 					expression78=expression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -3527,8 +3527,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(21); }
 
-				DebugLocation(185, 27);
-				SEMI79=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1137); if (state.failed) return retval;
+				DebugLocation(198, 27);
+				SEMI79=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1146); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI79);
 
 
@@ -3546,20 +3546,20 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 185:32: -> ^( RETURN_STMT[$r] ( expression )? )
+				// 198:32: -> ^( RETURN_STMT[$r] ( expression )? )
 				{
-					DebugLocation(185, 35);
-					// LSL.g:185:35: ^( RETURN_STMT[$r] ( expression )? )
+					DebugLocation(198, 35);
+					// LSL.g:198:35: ^( RETURN_STMT[$r] ( expression )? )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(185, 37);
+					DebugLocation(198, 37);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(RETURN_STMT, r), root_1);
 
-					DebugLocation(185, 53);
-					// LSL.g:185:53: ( expression )?
+					DebugLocation(198, 53);
+					// LSL.g:198:53: ( expression )?
 					if (stream_expression.HasNext)
 					{
-						DebugLocation(185, 53);
+						DebugLocation(198, 53);
 						adaptor.AddChild(root_1, stream_expression.NextTree());
 
 					}
@@ -3578,14 +3578,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 14:
 				DebugEnterAlt(14);
-				// LSL.g:186:4: stateNode= 'state' ( ID | 'default' ) SEMI
+				// LSL.g:199:4: stateNode= 'state' ( ID | 'default' ) SEMI
 				{
-				DebugLocation(186, 13);
-				stateNode=(IToken)Match(input,89,Follow._89_in_funcBlockContent1154); if (state.failed) return retval;
+				DebugLocation(199, 13);
+				stateNode=(IToken)Match(input,89,Follow._89_in_funcBlockContent1163); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_89.Add(stateNode);
 
-				DebugLocation(186, 22);
-				// LSL.g:186:22: ( ID | 'default' )
+				DebugLocation(199, 22);
+				// LSL.g:199:22: ( ID | 'default' )
 				int alt22=2;
 				try { DebugEnterSubRule(22);
 				try { DebugEnterDecision(22, false);
@@ -3611,10 +3611,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:186:23: ID
+					// LSL.g:199:23: ID
 					{
-					DebugLocation(186, 23);
-					ID80=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1157); if (state.failed) return retval;
+					DebugLocation(199, 23);
+					ID80=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1166); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_ID.Add(ID80);
 
 
@@ -3622,10 +3622,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 2:
 					DebugEnterAlt(2);
-					// LSL.g:186:28: 'default'
+					// LSL.g:199:28: 'default'
 					{
-					DebugLocation(186, 28);
-					string_literal81=(IToken)Match(input,82,Follow._82_in_funcBlockContent1161); if (state.failed) return retval;
+					DebugLocation(199, 28);
+					string_literal81=(IToken)Match(input,82,Follow._82_in_funcBlockContent1170); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_82.Add(string_literal81);
 
 
@@ -3635,8 +3635,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				}
 				} finally { DebugExitSubRule(22); }
 
-				DebugLocation(186, 39);
-				SEMI82=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1164); if (state.failed) return retval;
+				DebugLocation(199, 39);
+				SEMI82=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1173); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI82);
 
 
@@ -3654,20 +3654,20 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 186:44: -> ^( STATE_CHG[$stateNode] ( ID )? )
+				// 199:44: -> ^( STATE_CHG[$stateNode] ( ID )? )
 				{
-					DebugLocation(186, 47);
-					// LSL.g:186:47: ^( STATE_CHG[$stateNode] ( ID )? )
+					DebugLocation(199, 47);
+					// LSL.g:199:47: ^( STATE_CHG[$stateNode] ( ID )? )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(186, 49);
+					DebugLocation(199, 49);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(STATE_CHG, stateNode), root_1);
 
-					DebugLocation(186, 71);
-					// LSL.g:186:71: ( ID )?
+					DebugLocation(199, 71);
+					// LSL.g:199:71: ( ID )?
 					if (stream_ID.HasNext)
 					{
-						DebugLocation(186, 71);
+						DebugLocation(199, 71);
 						adaptor.AddChild(root_1, stream_ID.NextNode());
 
 					}
@@ -3686,35 +3686,35 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 15:
 				DebugEnterAlt(15);
-				// LSL.g:187:4: label SEMI !
+				// LSL.g:200:4: label SEMI !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(187, 4);
-				PushFollow(Follow._label_in_funcBlockContent1179);
+				DebugLocation(200, 4);
+				PushFollow(Follow._label_in_funcBlockContent1188);
 				label83=label();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) adaptor.AddChild(root_0, label83.Tree);
-				DebugLocation(187, 14);
-				SEMI84=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1181); if (state.failed) return retval;
+				DebugLocation(200, 14);
+				SEMI84=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1190); if (state.failed) return retval;
 
 				}
 				break;
 			case 16:
 				DebugEnterAlt(16);
-				// LSL.g:188:4: 'jump' ID SEMI
+				// LSL.g:201:4: 'jump' ID SEMI
 				{
-				DebugLocation(188, 4);
-				string_literal85=(IToken)Match(input,87,Follow._87_in_funcBlockContent1187); if (state.failed) return retval;
+				DebugLocation(201, 4);
+				string_literal85=(IToken)Match(input,87,Follow._87_in_funcBlockContent1196); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_87.Add(string_literal85);
 
-				DebugLocation(188, 11);
-				ID86=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1189); if (state.failed) return retval;
+				DebugLocation(201, 11);
+				ID86=(IToken)Match(input,ID,Follow._ID_in_funcBlockContent1198); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ID.Add(ID86);
 
-				DebugLocation(188, 14);
-				SEMI87=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1191); if (state.failed) return retval;
+				DebugLocation(201, 14);
+				SEMI87=(IToken)Match(input,SEMI,Follow._SEMI_in_funcBlockContent1200); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_SEMI.Add(SEMI87);
 
 
@@ -3732,16 +3732,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 188:19: -> ^( JUMP_STMT ID )
+				// 201:19: -> ^( JUMP_STMT ID )
 				{
-					DebugLocation(188, 22);
-					// LSL.g:188:22: ^( JUMP_STMT ID )
+					DebugLocation(201, 22);
+					// LSL.g:201:22: ^( JUMP_STMT ID )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(188, 24);
+					DebugLocation(201, 24);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(JUMP_STMT, "JUMP_STMT"), root_1);
 
-					DebugLocation(188, 34);
+					DebugLocation(201, 34);
 					adaptor.AddChild(root_1, stream_ID.NextNode());
 
 					adaptor.AddChild(root_0, root_1);
@@ -3757,12 +3757,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 17:
 				DebugEnterAlt(17);
-				// LSL.g:189:4: funcBlock
+				// LSL.g:202:4: funcBlock
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(189, 4);
-				PushFollow(Follow._funcBlock_in_funcBlockContent1204);
+				DebugLocation(202, 4);
+				PushFollow(Follow._funcBlock_in_funcBlockContent1213);
 				funcBlock88=funcBlock();
 				PopFollow();
 				if (state.failed) return retval;
@@ -3772,34 +3772,34 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 18:
 				DebugEnterAlt(18);
-				// LSL.g:190:4: NEWLINE !
+				// LSL.g:203:4: NEWLINE !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(190, 11);
-				NEWLINE89=(IToken)Match(input,NEWLINE,Follow._NEWLINE_in_funcBlockContent1210); if (state.failed) return retval;
+				DebugLocation(203, 11);
+				NEWLINE89=(IToken)Match(input,NEWLINE,Follow._NEWLINE_in_funcBlockContent1219); if (state.failed) return retval;
 
 				}
 				break;
 			case 19:
 				DebugEnterAlt(19);
-				// LSL.g:191:4: COMMENT_SINGLE !
+				// LSL.g:204:4: COMMENT_SINGLE !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(191, 18);
-				COMMENT_SINGLE90=(IToken)Match(input,COMMENT_SINGLE,Follow._COMMENT_SINGLE_in_funcBlockContent1216); if (state.failed) return retval;
+				DebugLocation(204, 18);
+				COMMENT_SINGLE90=(IToken)Match(input,COMMENT_SINGLE,Follow._COMMENT_SINGLE_in_funcBlockContent1225); if (state.failed) return retval;
 
 				}
 				break;
 			case 20:
 				DebugEnterAlt(20);
-				// LSL.g:192:5: COMMENT_BLOCK !
+				// LSL.g:205:5: COMMENT_BLOCK !
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(192, 18);
-				COMMENT_BLOCK91=(IToken)Match(input,COMMENT_BLOCK,Follow._COMMENT_BLOCK_in_funcBlockContent1223); if (state.failed) return retval;
+				DebugLocation(205, 18);
+				COMMENT_BLOCK91=(IToken)Match(input,COMMENT_BLOCK,Follow._COMMENT_BLOCK_in_funcBlockContent1232); if (state.failed) return retval;
 
 				}
 				break;
@@ -3827,7 +3827,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 11, funcBlockContent_StartIndex); }
 
 		}
-		DebugLocation(193, 1);
+		DebugLocation(206, 1);
 		} finally { DebugExitRule(GrammarFileName, "funcBlockContent"); }
 		return retval;
 
@@ -3837,7 +3837,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_lhs();
 	partial void LeaveRule_lhs();
 	// $ANTLR start "lhs"
-	// LSL.g:195:1: lhs : ID -> ^( EXPR[$ID] ID ) ;
+	// LSL.g:208:1: lhs : ID -> ^( EXPR[$ID] ID ) ;
 	[GrammarRule("lhs")]
 	private AstParserRuleReturnScope<LSLAst, IToken> lhs()
 	{
@@ -3855,17 +3855,17 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst ID92_tree = default(LSLAst);
 		RewriteRuleITokenStream stream_ID=new RewriteRuleITokenStream(adaptor,"token ID");
 		try { DebugEnterRule(GrammarFileName, "lhs");
-		DebugLocation(195, 27);
+		DebugLocation(208, 27);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 12)) { return retval; }
 
-			// LSL.g:195:5: ( ID -> ^( EXPR[$ID] ID ) )
+			// LSL.g:208:5: ( ID -> ^( EXPR[$ID] ID ) )
 			DebugEnterAlt(1);
-			// LSL.g:195:7: ID
+			// LSL.g:208:7: ID
 			{
-			DebugLocation(195, 7);
-			ID92=(IToken)Match(input,ID,Follow._ID_in_lhs1235); if (state.failed) return retval;
+			DebugLocation(208, 7);
+			ID92=(IToken)Match(input,ID,Follow._ID_in_lhs1244); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID92);
 
 
@@ -3883,16 +3883,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 195:10: -> ^( EXPR[$ID] ID )
+			// 208:10: -> ^( EXPR[$ID] ID )
 			{
-				DebugLocation(195, 13);
-				// LSL.g:195:13: ^( EXPR[$ID] ID )
+				DebugLocation(208, 13);
+				// LSL.g:208:13: ^( EXPR[$ID] ID )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(195, 15);
+				DebugLocation(208, 15);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, ID92), root_1);
 
-				DebugLocation(195, 25);
+				DebugLocation(208, 25);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
 
 				adaptor.AddChild(root_0, root_1);
@@ -3928,7 +3928,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 12, lhs_StartIndex); }
 
 		}
-		DebugLocation(195, 27);
+		DebugLocation(208, 27);
 		} finally { DebugExitRule(GrammarFileName, "lhs"); }
 		return retval;
 
@@ -3938,7 +3938,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_funcCall();
 	partial void LeaveRule_funcCall();
 	// $ANTLR start "funcCall"
-	// LSL.g:197:1: funcCall : ID '(' callParamList ')' SEMI -> ^( METHOD_CALL[$ID] ID callParamList ) ;
+	// LSL.g:210:1: funcCall : ID '(' callParamList ')' SEMI -> ^( METHOD_CALL[$ID] ID callParamList ) ;
 	[GrammarRule("funcCall")]
 	private AstParserRuleReturnScope<LSLAst, IToken> funcCall()
 	{
@@ -3967,35 +3967,35 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_ID=new RewriteRuleITokenStream(adaptor,"token ID");
 		RewriteRuleSubtreeStream stream_callParamList=new RewriteRuleSubtreeStream(adaptor,"rule callParamList");
 		try { DebugEnterRule(GrammarFileName, "funcCall");
-		DebugLocation(197, 1);
+		DebugLocation(210, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 13)) { return retval; }
 
-			// LSL.g:197:9: ( ID '(' callParamList ')' SEMI -> ^( METHOD_CALL[$ID] ID callParamList ) )
+			// LSL.g:210:9: ( ID '(' callParamList ')' SEMI -> ^( METHOD_CALL[$ID] ID callParamList ) )
 			DebugEnterAlt(1);
-			// LSL.g:197:11: ID '(' callParamList ')' SEMI
+			// LSL.g:210:11: ID '(' callParamList ')' SEMI
 			{
-			DebugLocation(197, 11);
-			ID93=(IToken)Match(input,ID,Follow._ID_in_funcCall1252); if (state.failed) return retval;
+			DebugLocation(210, 11);
+			ID93=(IToken)Match(input,ID,Follow._ID_in_funcCall1261); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID93);
 
-			DebugLocation(197, 14);
-			char_literal94=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcCall1254); if (state.failed) return retval;
+			DebugLocation(210, 14);
+			char_literal94=(IToken)Match(input,LPAREN,Follow._LPAREN_in_funcCall1263); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_LPAREN.Add(char_literal94);
 
-			DebugLocation(197, 18);
-			PushFollow(Follow._callParamList_in_funcCall1256);
+			DebugLocation(210, 18);
+			PushFollow(Follow._callParamList_in_funcCall1265);
 			callParamList95=callParamList();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_callParamList.Add(callParamList95.Tree);
-			DebugLocation(197, 32);
-			char_literal96=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcCall1258); if (state.failed) return retval;
+			DebugLocation(210, 32);
+			char_literal96=(IToken)Match(input,RPAREN,Follow._RPAREN_in_funcCall1267); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_RPAREN.Add(char_literal96);
 
-			DebugLocation(197, 36);
-			SEMI97=(IToken)Match(input,SEMI,Follow._SEMI_in_funcCall1260); if (state.failed) return retval;
+			DebugLocation(210, 36);
+			SEMI97=(IToken)Match(input,SEMI,Follow._SEMI_in_funcCall1269); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_SEMI.Add(SEMI97);
 
 
@@ -4013,18 +4013,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 197:41: -> ^( METHOD_CALL[$ID] ID callParamList )
+			// 210:41: -> ^( METHOD_CALL[$ID] ID callParamList )
 			{
-				DebugLocation(197, 44);
-				// LSL.g:197:44: ^( METHOD_CALL[$ID] ID callParamList )
+				DebugLocation(210, 44);
+				// LSL.g:210:44: ^( METHOD_CALL[$ID] ID callParamList )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(197, 46);
+				DebugLocation(210, 46);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(METHOD_CALL, ID93), root_1);
 
-				DebugLocation(197, 63);
+				DebugLocation(210, 63);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
-				DebugLocation(197, 66);
+				DebugLocation(210, 66);
 				adaptor.AddChild(root_1, stream_callParamList.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -4060,7 +4060,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 13, funcCall_StartIndex); }
 
 		}
-		DebugLocation(198, 1);
+		DebugLocation(211, 1);
 		} finally { DebugExitRule(GrammarFileName, "funcCall"); }
 		return retval;
 
@@ -4070,7 +4070,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_eventDef();
 	partial void LeaveRule_eventDef();
 	// $ANTLR start "eventDef"
-	// LSL.g:200:1: eventDef : ID LPAREN ( paramList )? RPAREN funcBlock -> ^( EVENT_DEF ID ( paramList )? funcBlock ) ;
+	// LSL.g:213:1: eventDef : ID LPAREN ( paramList )? RPAREN funcBlock -> ^( EVENT_DEF ID ( paramList )? funcBlock ) ;
 	[GrammarRule("eventDef")]
 	private AstParserRuleReturnScope<LSLAst, IToken> eventDef()
 	{
@@ -4098,25 +4098,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleSubtreeStream stream_funcBlock=new RewriteRuleSubtreeStream(adaptor,"rule funcBlock");
 		RewriteRuleSubtreeStream stream_paramList=new RewriteRuleSubtreeStream(adaptor,"rule paramList");
 		try { DebugEnterRule(GrammarFileName, "eventDef");
-		DebugLocation(200, 1);
+		DebugLocation(213, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 14)) { return retval; }
 
-			// LSL.g:200:9: ( ID LPAREN ( paramList )? RPAREN funcBlock -> ^( EVENT_DEF ID ( paramList )? funcBlock ) )
+			// LSL.g:213:9: ( ID LPAREN ( paramList )? RPAREN funcBlock -> ^( EVENT_DEF ID ( paramList )? funcBlock ) )
 			DebugEnterAlt(1);
-			// LSL.g:200:11: ID LPAREN ( paramList )? RPAREN funcBlock
+			// LSL.g:213:11: ID LPAREN ( paramList )? RPAREN funcBlock
 			{
-			DebugLocation(200, 11);
-			ID98=(IToken)Match(input,ID,Follow._ID_in_eventDef1280); if (state.failed) return retval;
+			DebugLocation(213, 11);
+			ID98=(IToken)Match(input,ID,Follow._ID_in_eventDef1289); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID98);
 
-			DebugLocation(200, 14);
-			LPAREN99=(IToken)Match(input,LPAREN,Follow._LPAREN_in_eventDef1282); if (state.failed) return retval;
+			DebugLocation(213, 14);
+			LPAREN99=(IToken)Match(input,LPAREN,Follow._LPAREN_in_eventDef1291); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_LPAREN.Add(LPAREN99);
 
-			DebugLocation(200, 21);
-			// LSL.g:200:21: ( paramList )?
+			DebugLocation(213, 21);
+			// LSL.g:213:21: ( paramList )?
 			int alt24=2;
 			try { DebugEnterSubRule(24);
 			try { DebugEnterDecision(24, false);
@@ -4131,10 +4131,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:200:22: paramList
+				// LSL.g:213:22: paramList
 				{
-				DebugLocation(200, 22);
-				PushFollow(Follow._paramList_in_eventDef1285);
+				DebugLocation(213, 22);
+				PushFollow(Follow._paramList_in_eventDef1294);
 				paramList100=paramList();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4146,12 +4146,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			}
 			} finally { DebugExitSubRule(24); }
 
-			DebugLocation(200, 34);
-			RPAREN101=(IToken)Match(input,RPAREN,Follow._RPAREN_in_eventDef1289); if (state.failed) return retval;
+			DebugLocation(213, 34);
+			RPAREN101=(IToken)Match(input,RPAREN,Follow._RPAREN_in_eventDef1298); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_RPAREN.Add(RPAREN101);
 
-			DebugLocation(200, 41);
-			PushFollow(Follow._funcBlock_in_eventDef1291);
+			DebugLocation(213, 41);
+			PushFollow(Follow._funcBlock_in_eventDef1300);
 			funcBlock102=funcBlock();
 			PopFollow();
 			if (state.failed) return retval;
@@ -4171,27 +4171,27 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 201:3: -> ^( EVENT_DEF ID ( paramList )? funcBlock )
+			// 214:3: -> ^( EVENT_DEF ID ( paramList )? funcBlock )
 			{
-				DebugLocation(201, 6);
-				// LSL.g:201:6: ^( EVENT_DEF ID ( paramList )? funcBlock )
+				DebugLocation(214, 6);
+				// LSL.g:214:6: ^( EVENT_DEF ID ( paramList )? funcBlock )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(201, 8);
+				DebugLocation(214, 8);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EVENT_DEF, "EVENT_DEF"), root_1);
 
-				DebugLocation(201, 18);
+				DebugLocation(214, 18);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
-				DebugLocation(201, 21);
-				// LSL.g:201:21: ( paramList )?
+				DebugLocation(214, 21);
+				// LSL.g:214:21: ( paramList )?
 				if (stream_paramList.HasNext)
 				{
-					DebugLocation(201, 21);
+					DebugLocation(214, 21);
 					adaptor.AddChild(root_1, stream_paramList.NextTree());
 
 				}
 				stream_paramList.Reset();
-				DebugLocation(201, 32);
+				DebugLocation(214, 32);
 				adaptor.AddChild(root_1, stream_funcBlock.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -4227,7 +4227,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 14, eventDef_StartIndex); }
 
 		}
-		DebugLocation(202, 1);
+		DebugLocation(215, 1);
 		} finally { DebugExitRule(GrammarFileName, "eventDef"); }
 		return retval;
 
@@ -4237,7 +4237,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_paramList();
 	partial void LeaveRule_paramList();
 	// $ANTLR start "paramList"
-	// LSL.g:204:1: paramList : paramDecl ( ',' paramDecl )* -> ( paramDecl )+ ;
+	// LSL.g:217:1: paramList : paramDecl ( ',' paramDecl )* -> ( paramDecl )+ ;
 	[GrammarRule("paramList")]
 	private AstParserRuleReturnScope<LSLAst, IToken> paramList()
 	{
@@ -4258,23 +4258,23 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_COMMA=new RewriteRuleITokenStream(adaptor,"token COMMA");
 		RewriteRuleSubtreeStream stream_paramDecl=new RewriteRuleSubtreeStream(adaptor,"rule paramDecl");
 		try { DebugEnterRule(GrammarFileName, "paramList");
-		DebugLocation(204, 1);
+		DebugLocation(217, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 15)) { return retval; }
 
-			// LSL.g:205:2: ( paramDecl ( ',' paramDecl )* -> ( paramDecl )+ )
+			// LSL.g:218:2: ( paramDecl ( ',' paramDecl )* -> ( paramDecl )+ )
 			DebugEnterAlt(1);
-			// LSL.g:205:4: paramDecl ( ',' paramDecl )*
+			// LSL.g:218:4: paramDecl ( ',' paramDecl )*
 			{
-			DebugLocation(205, 4);
-			PushFollow(Follow._paramDecl_in_paramList1318);
+			DebugLocation(218, 4);
+			PushFollow(Follow._paramDecl_in_paramList1327);
 			paramDecl103=paramDecl();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_paramDecl.Add(paramDecl103.Tree);
-			DebugLocation(205, 14);
-			// LSL.g:205:14: ( ',' paramDecl )*
+			DebugLocation(218, 14);
+			// LSL.g:218:14: ( ',' paramDecl )*
 			try { DebugEnterSubRule(25);
 			while (true)
 			{
@@ -4293,14 +4293,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:205:15: ',' paramDecl
+					// LSL.g:218:15: ',' paramDecl
 					{
-					DebugLocation(205, 15);
-					char_literal104=(IToken)Match(input,COMMA,Follow._COMMA_in_paramList1321); if (state.failed) return retval;
+					DebugLocation(218, 15);
+					char_literal104=(IToken)Match(input,COMMA,Follow._COMMA_in_paramList1330); if (state.failed) return retval;
 					if (state.backtracking == 0) stream_COMMA.Add(char_literal104);
 
-					DebugLocation(205, 19);
-					PushFollow(Follow._paramDecl_in_paramList1323);
+					DebugLocation(218, 19);
+					PushFollow(Follow._paramDecl_in_paramList1332);
 					paramDecl105=paramDecl();
 					PopFollow();
 					if (state.failed) return retval;
@@ -4334,16 +4334,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 205:31: -> ( paramDecl )+
+			// 218:31: -> ( paramDecl )+
 			{
-				DebugLocation(205, 34);
+				DebugLocation(218, 34);
 				if (!(stream_paramDecl.HasNext))
 				{
 					throw new RewriteEarlyExitException();
 				}
 				while ( stream_paramDecl.HasNext )
 				{
-					DebugLocation(205, 34);
+					DebugLocation(218, 34);
 					adaptor.AddChild(root_0, stream_paramDecl.NextTree());
 
 				}
@@ -4379,7 +4379,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 15, paramList_StartIndex); }
 
 		}
-		DebugLocation(206, 1);
+		DebugLocation(219, 1);
 		} finally { DebugExitRule(GrammarFileName, "paramList"); }
 		return retval;
 
@@ -4389,7 +4389,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_paramDecl();
 	partial void LeaveRule_paramDecl();
 	// $ANTLR start "paramDecl"
-	// LSL.g:208:1: paramDecl : TYPE ID -> ^( PARAM_DECL TYPE ID ) ;
+	// LSL.g:221:1: paramDecl : TYPE ID -> ^( PARAM_DECL TYPE ID ) ;
 	[GrammarRule("paramDecl")]
 	private AstParserRuleReturnScope<LSLAst, IToken> paramDecl()
 	{
@@ -4410,21 +4410,21 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_ID=new RewriteRuleITokenStream(adaptor,"token ID");
 		RewriteRuleITokenStream stream_TYPE=new RewriteRuleITokenStream(adaptor,"token TYPE");
 		try { DebugEnterRule(GrammarFileName, "paramDecl");
-		DebugLocation(208, 1);
+		DebugLocation(221, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 16)) { return retval; }
 
-			// LSL.g:209:2: ( TYPE ID -> ^( PARAM_DECL TYPE ID ) )
+			// LSL.g:222:2: ( TYPE ID -> ^( PARAM_DECL TYPE ID ) )
 			DebugEnterAlt(1);
-			// LSL.g:209:4: TYPE ID
+			// LSL.g:222:4: TYPE ID
 			{
-			DebugLocation(209, 4);
-			TYPE106=(IToken)Match(input,TYPE,Follow._TYPE_in_paramDecl1342); if (state.failed) return retval;
+			DebugLocation(222, 4);
+			TYPE106=(IToken)Match(input,TYPE,Follow._TYPE_in_paramDecl1351); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_TYPE.Add(TYPE106);
 
-			DebugLocation(209, 9);
-			ID107=(IToken)Match(input,ID,Follow._ID_in_paramDecl1344); if (state.failed) return retval;
+			DebugLocation(222, 9);
+			ID107=(IToken)Match(input,ID,Follow._ID_in_paramDecl1353); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID107);
 
 
@@ -4442,18 +4442,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 209:12: -> ^( PARAM_DECL TYPE ID )
+			// 222:12: -> ^( PARAM_DECL TYPE ID )
 			{
-				DebugLocation(209, 15);
-				// LSL.g:209:15: ^( PARAM_DECL TYPE ID )
+				DebugLocation(222, 15);
+				// LSL.g:222:15: ^( PARAM_DECL TYPE ID )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(209, 17);
+				DebugLocation(222, 17);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PARAM_DECL, "PARAM_DECL"), root_1);
 
-				DebugLocation(209, 28);
+				DebugLocation(222, 28);
 				adaptor.AddChild(root_1, stream_TYPE.NextNode());
-				DebugLocation(209, 33);
+				DebugLocation(222, 33);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
 
 				adaptor.AddChild(root_0, root_1);
@@ -4489,7 +4489,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 16, paramDecl_StartIndex); }
 
 		}
-		DebugLocation(210, 1);
+		DebugLocation(223, 1);
 		} finally { DebugExitRule(GrammarFileName, "paramDecl"); }
 		return retval;
 
@@ -4499,7 +4499,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_varDecl();
 	partial void LeaveRule_varDecl();
 	// $ANTLR start "varDecl"
-	// LSL.g:212:1: varDecl : TYPE ID ( '=' expression )? SEMI -> ^( VAR_DECL[$TYPE] TYPE ID ( expression )? ) ;
+	// LSL.g:225:1: varDecl : TYPE ID ( '=' expression )? SEMI -> ^( VAR_DECL[$TYPE] TYPE ID ( expression )? ) ;
 	[GrammarRule("varDecl")]
 	private AstParserRuleReturnScope<LSLAst, IToken> varDecl()
 	{
@@ -4528,25 +4528,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_TYPE=new RewriteRuleITokenStream(adaptor,"token TYPE");
 		RewriteRuleSubtreeStream stream_expression=new RewriteRuleSubtreeStream(adaptor,"rule expression");
 		try { DebugEnterRule(GrammarFileName, "varDecl");
-		DebugLocation(212, 1);
+		DebugLocation(225, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 17)) { return retval; }
 
-			// LSL.g:212:9: ( TYPE ID ( '=' expression )? SEMI -> ^( VAR_DECL[$TYPE] TYPE ID ( expression )? ) )
+			// LSL.g:225:9: ( TYPE ID ( '=' expression )? SEMI -> ^( VAR_DECL[$TYPE] TYPE ID ( expression )? ) )
 			DebugEnterAlt(1);
-			// LSL.g:212:11: TYPE ID ( '=' expression )? SEMI
+			// LSL.g:225:11: TYPE ID ( '=' expression )? SEMI
 			{
-			DebugLocation(212, 11);
-			TYPE108=(IToken)Match(input,TYPE,Follow._TYPE_in_varDecl1365); if (state.failed) return retval;
+			DebugLocation(225, 11);
+			TYPE108=(IToken)Match(input,TYPE,Follow._TYPE_in_varDecl1374); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_TYPE.Add(TYPE108);
 
-			DebugLocation(212, 16);
-			ID109=(IToken)Match(input,ID,Follow._ID_in_varDecl1367); if (state.failed) return retval;
+			DebugLocation(225, 16);
+			ID109=(IToken)Match(input,ID,Follow._ID_in_varDecl1376); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_ID.Add(ID109);
 
-			DebugLocation(212, 19);
-			// LSL.g:212:19: ( '=' expression )?
+			DebugLocation(225, 19);
+			// LSL.g:225:19: ( '=' expression )?
 			int alt26=2;
 			try { DebugEnterSubRule(26);
 			try { DebugEnterDecision(26, false);
@@ -4561,14 +4561,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:212:20: '=' expression
+				// LSL.g:225:20: '=' expression
 				{
-				DebugLocation(212, 20);
-				char_literal110=(IToken)Match(input,ASSIGN_EQ,Follow._ASSIGN_EQ_in_varDecl1370); if (state.failed) return retval;
+				DebugLocation(225, 20);
+				char_literal110=(IToken)Match(input,ASSIGN_EQ,Follow._ASSIGN_EQ_in_varDecl1379); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_ASSIGN_EQ.Add(char_literal110);
 
-				DebugLocation(212, 24);
-				PushFollow(Follow._expression_in_varDecl1372);
+				DebugLocation(225, 24);
+				PushFollow(Follow._expression_in_varDecl1381);
 				expression111=expression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4580,8 +4580,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			}
 			} finally { DebugExitSubRule(26); }
 
-			DebugLocation(212, 37);
-			SEMI112=(IToken)Match(input,SEMI,Follow._SEMI_in_varDecl1376); if (state.failed) return retval;
+			DebugLocation(225, 37);
+			SEMI112=(IToken)Match(input,SEMI,Follow._SEMI_in_varDecl1385); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_SEMI.Add(SEMI112);
 
 
@@ -4599,24 +4599,24 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 212:42: -> ^( VAR_DECL[$TYPE] TYPE ID ( expression )? )
+			// 225:42: -> ^( VAR_DECL[$TYPE] TYPE ID ( expression )? )
 			{
-				DebugLocation(212, 45);
-				// LSL.g:212:45: ^( VAR_DECL[$TYPE] TYPE ID ( expression )? )
+				DebugLocation(225, 45);
+				// LSL.g:225:45: ^( VAR_DECL[$TYPE] TYPE ID ( expression )? )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(212, 47);
+				DebugLocation(225, 47);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(VAR_DECL, TYPE108), root_1);
 
-				DebugLocation(212, 63);
+				DebugLocation(225, 63);
 				adaptor.AddChild(root_1, stream_TYPE.NextNode());
-				DebugLocation(212, 68);
+				DebugLocation(225, 68);
 				adaptor.AddChild(root_1, stream_ID.NextNode());
-				DebugLocation(212, 71);
-				// LSL.g:212:71: ( expression )?
+				DebugLocation(225, 71);
+				// LSL.g:225:71: ( expression )?
 				if (stream_expression.HasNext)
 				{
-					DebugLocation(212, 71);
+					DebugLocation(225, 71);
 					adaptor.AddChild(root_1, stream_expression.NextTree());
 
 				}
@@ -4655,7 +4655,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 17, varDecl_StartIndex); }
 
 		}
-		DebugLocation(213, 1);
+		DebugLocation(226, 1);
 		} finally { DebugExitRule(GrammarFileName, "varDecl"); }
 		return retval;
 
@@ -4665,7 +4665,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_callParamList();
 	partial void LeaveRule_callParamList();
 	// $ANTLR start "callParamList"
-	// LSL.g:215:1: callParamList : ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST );
+	// LSL.g:228:1: callParamList : ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST );
 	[GrammarRule("callParamList")]
 	private AstParserRuleReturnScope<LSLAst, IToken> callParamList()
 	{
@@ -4686,12 +4686,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_COMMA=new RewriteRuleITokenStream(adaptor,"token COMMA");
 		RewriteRuleSubtreeStream stream_expr=new RewriteRuleSubtreeStream(adaptor,"rule expr");
 		try { DebugEnterRule(GrammarFileName, "callParamList");
-		DebugLocation(215, 1);
+		DebugLocation(228, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 18)) { return retval; }
 
-			// LSL.g:216:2: ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST )
+			// LSL.g:229:2: ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST )
 			int alt28=2;
 			try { DebugEnterDecision(28, false);
 			int LA28_1 = input.LA(1);
@@ -4716,16 +4716,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:216:4: expr ( ',' expr )*
+				// LSL.g:229:4: expr ( ',' expr )*
 				{
-				DebugLocation(216, 4);
-				PushFollow(Follow._expr_in_callParamList1402);
+				DebugLocation(229, 4);
+				PushFollow(Follow._expr_in_callParamList1411);
 				expr113=expr();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expr.Add(expr113.Tree);
-				DebugLocation(216, 9);
-				// LSL.g:216:9: ( ',' expr )*
+				DebugLocation(229, 9);
+				// LSL.g:229:9: ( ',' expr )*
 				try { DebugEnterSubRule(27);
 				while (true)
 				{
@@ -4744,14 +4744,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:216:10: ',' expr
+						// LSL.g:229:10: ',' expr
 						{
-						DebugLocation(216, 10);
-						char_literal114=(IToken)Match(input,COMMA,Follow._COMMA_in_callParamList1405); if (state.failed) return retval;
+						DebugLocation(229, 10);
+						char_literal114=(IToken)Match(input,COMMA,Follow._COMMA_in_callParamList1414); if (state.failed) return retval;
 						if (state.backtracking == 0) stream_COMMA.Add(char_literal114);
 
-						DebugLocation(216, 14);
-						PushFollow(Follow._expr_in_callParamList1407);
+						DebugLocation(229, 14);
+						PushFollow(Follow._expr_in_callParamList1416);
 						expr115=expr();
 						PopFollow();
 						if (state.failed) return retval;
@@ -4785,23 +4785,23 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 216:21: -> ^( ELIST ( expr )+ )
+				// 229:21: -> ^( ELIST ( expr )+ )
 				{
-					DebugLocation(216, 24);
-					// LSL.g:216:24: ^( ELIST ( expr )+ )
+					DebugLocation(229, 24);
+					// LSL.g:229:24: ^( ELIST ( expr )+ )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(216, 26);
+					DebugLocation(229, 26);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(ELIST, "ELIST"), root_1);
 
-					DebugLocation(216, 32);
+					DebugLocation(229, 32);
 					if (!(stream_expr.HasNext))
 					{
 						throw new RewriteEarlyExitException();
 					}
 					while ( stream_expr.HasNext )
 					{
-						DebugLocation(216, 32);
+						DebugLocation(229, 32);
 						adaptor.AddChild(root_1, stream_expr.NextTree());
 
 					}
@@ -4820,7 +4820,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:217:4:
+				// LSL.g:230:4:
 				{
 
 				{
@@ -4836,9 +4836,9 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 217:4: -> ELIST
+				// 230:4: -> ELIST
 				{
-					DebugLocation(217, 7);
+					DebugLocation(230, 7);
 					adaptor.AddChild(root_0, (LSLAst)adaptor.Create(ELIST, "ELIST"));
 
 				}
@@ -4873,7 +4873,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 18, callParamList_StartIndex); }
 
 		}
-		DebugLocation(218, 1);
+		DebugLocation(231, 1);
 		} finally { DebugExitRule(GrammarFileName, "callParamList"); }
 		return retval;
 
@@ -4883,7 +4883,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_expression();
 	partial void LeaveRule_expression();
 	// $ANTLR start "expression"
-	// LSL.g:220:1: expression : expr -> ^( EXPR[$expr.start] expr ) ;
+	// LSL.g:233:1: expression : expr -> ^( EXPR[$expr.start] expr ) ;
 	[GrammarRule("expression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> expression()
 	{
@@ -4900,17 +4900,17 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 		RewriteRuleSubtreeStream stream_expr=new RewriteRuleSubtreeStream(adaptor,"rule expr");
 		try { DebugEnterRule(GrammarFileName, "expression");
-		DebugLocation(220, 5);
+		DebugLocation(233, 5);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 19)) { return retval; }
 
-			// LSL.g:221:6: ( expr -> ^( EXPR[$expr.start] expr ) )
+			// LSL.g:234:6: ( expr -> ^( EXPR[$expr.start] expr ) )
 			DebugEnterAlt(1);
-			// LSL.g:221:8: expr
+			// LSL.g:234:8: expr
 			{
-			DebugLocation(221, 8);
-			PushFollow(Follow._expr_in_expression1440);
+			DebugLocation(234, 8);
+			PushFollow(Follow._expr_in_expression1449);
 			expr116=expr();
 			PopFollow();
 			if (state.failed) return retval;
@@ -4930,16 +4930,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 221:13: -> ^( EXPR[$expr.start] expr )
+			// 234:13: -> ^( EXPR[$expr.start] expr )
 			{
-				DebugLocation(221, 16);
-				// LSL.g:221:16: ^( EXPR[$expr.start] expr )
+				DebugLocation(234, 16);
+				// LSL.g:234:16: ^( EXPR[$expr.start] expr )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(221, 18);
+				DebugLocation(234, 18);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(EXPR, (expr116!=null?((IToken)expr116.Start):default(IToken))), root_1);
 
-				DebugLocation(221, 36);
+				DebugLocation(234, 36);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -4975,7 +4975,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 19, expression_StartIndex); }
 
 		}
-		DebugLocation(222, 5);
+		DebugLocation(235, 5);
 		} finally { DebugExitRule(GrammarFileName, "expression"); }
 		return retval;
 
@@ -4985,7 +4985,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_expr();
 	partial void LeaveRule_expr();
 	// $ANTLR start "expr"
-	// LSL.g:224:1: expr : assignmentExpression ;
+	// LSL.g:237:1: expr : assignmentExpression ;
 	[GrammarRule("expr")]
 	private AstParserRuleReturnScope<LSLAst, IToken> expr()
 	{
@@ -5001,19 +5001,19 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		AstParserRuleReturnScope<LSLAst, IToken> assignmentExpression117 = default(AstParserRuleReturnScope<LSLAst, IToken>);
 
 		try { DebugEnterRule(GrammarFileName, "expr");
-		DebugLocation(224, 1);
+		DebugLocation(237, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 20)) { return retval; }
 
-			// LSL.g:224:6: ( assignmentExpression )
+			// LSL.g:237:6: ( assignmentExpression )
 			DebugEnterAlt(1);
-			// LSL.g:224:8: assignmentExpression
+			// LSL.g:237:8: assignmentExpression
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(224, 8);
-			PushFollow(Follow._assignmentExpression_in_expr1463);
+			DebugLocation(237, 8);
+			PushFollow(Follow._assignmentExpression_in_expr1472);
 			assignmentExpression117=assignmentExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -5043,7 +5043,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 20, expr_StartIndex); }
 
 		}
-		DebugLocation(225, 1);
+		DebugLocation(238, 1);
 		} finally { DebugExitRule(GrammarFileName, "expr"); }
 		return retval;
 
@@ -5053,7 +5053,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_assignmentExpression();
 	partial void LeaveRule_assignmentExpression();
 	// $ANTLR start "assignmentExpression"
-	// LSL.g:227:1: assignmentExpression : booleanExpression ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )* ;
+	// LSL.g:240:1: assignmentExpression : booleanExpression ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )* ;
 	[GrammarRule("assignmentExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> assignmentExpression()
 	{
@@ -5086,25 +5086,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst string_literal125_tree = default(LSLAst);
 		LSLAst string_literal126_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "assignmentExpression");
-		DebugLocation(227, 1);
+		DebugLocation(240, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 21)) { return retval; }
 
-			// LSL.g:228:2: ( booleanExpression ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )* )
+			// LSL.g:241:2: ( booleanExpression ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:228:4: booleanExpression ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )*
+			// LSL.g:241:4: booleanExpression ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(228, 4);
-			PushFollow(Follow._booleanExpression_in_assignmentExpression1475);
+			DebugLocation(241, 4);
+			PushFollow(Follow._booleanExpression_in_assignmentExpression1484);
 			booleanExpression118=booleanExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, booleanExpression118.Tree);
-			DebugLocation(228, 22);
-			// LSL.g:228:22: ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )*
+			DebugLocation(241, 22);
+			// LSL.g:241:22: ( ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression )*
 			try { DebugEnterSubRule(30);
 			while (true)
 			{
@@ -5215,10 +5215,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:228:23: ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression
+					// LSL.g:241:23: ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^) assignmentExpression
 					{
-					DebugLocation(228, 23);
-					// LSL.g:228:23: ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^)
+					DebugLocation(241, 23);
+					// LSL.g:241:23: ( '=' ^| '+=' ^| '-=' ^| '*=' ^| '/=' ^| '%=' ^| '<<=' ^| '>>=' ^)
 					int alt29=8;
 					try { DebugEnterSubRule(29);
 					try { DebugEnterDecision(29, false);
@@ -5278,10 +5278,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:228:24: '=' ^
+						// LSL.g:241:24: '=' ^
 						{
-						DebugLocation(228, 27);
-						char_literal119=(IToken)Match(input,ASSIGN_EQ,Follow._ASSIGN_EQ_in_assignmentExpression1479); if (state.failed) return retval;
+						DebugLocation(241, 27);
+						char_literal119=(IToken)Match(input,ASSIGN_EQ,Follow._ASSIGN_EQ_in_assignmentExpression1488); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal119_tree = (LSLAst)adaptor.Create(char_literal119);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal119_tree, root_0);
@@ -5291,10 +5291,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:228:31: '+=' ^
+						// LSL.g:241:31: '+=' ^
 						{
-						DebugLocation(228, 35);
-						string_literal120=(IToken)Match(input,65,Follow._65_in_assignmentExpression1484); if (state.failed) return retval;
+						DebugLocation(241, 35);
+						string_literal120=(IToken)Match(input,65,Follow._65_in_assignmentExpression1493); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal120_tree = (LSLAst)adaptor.Create(string_literal120);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal120_tree, root_0);
@@ -5304,10 +5304,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 3:
 						DebugEnterAlt(3);
-						// LSL.g:228:39: '-=' ^
+						// LSL.g:241:39: '-=' ^
 						{
-						DebugLocation(228, 43);
-						string_literal121=(IToken)Match(input,67,Follow._67_in_assignmentExpression1489); if (state.failed) return retval;
+						DebugLocation(241, 43);
+						string_literal121=(IToken)Match(input,67,Follow._67_in_assignmentExpression1498); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal121_tree = (LSLAst)adaptor.Create(string_literal121);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal121_tree, root_0);
@@ -5317,10 +5317,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 4:
 						DebugEnterAlt(4);
-						// LSL.g:228:47: '*=' ^
+						// LSL.g:241:47: '*=' ^
 						{
-						DebugLocation(228, 51);
-						string_literal122=(IToken)Match(input,62,Follow._62_in_assignmentExpression1494); if (state.failed) return retval;
+						DebugLocation(241, 51);
+						string_literal122=(IToken)Match(input,62,Follow._62_in_assignmentExpression1503); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal122_tree = (LSLAst)adaptor.Create(string_literal122);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal122_tree, root_0);
@@ -5330,10 +5330,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 5:
 						DebugEnterAlt(5);
-						// LSL.g:228:55: '/=' ^
+						// LSL.g:241:55: '/=' ^
 						{
-						DebugLocation(228, 59);
-						string_literal123=(IToken)Match(input,70,Follow._70_in_assignmentExpression1499); if (state.failed) return retval;
+						DebugLocation(241, 59);
+						string_literal123=(IToken)Match(input,70,Follow._70_in_assignmentExpression1508); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal123_tree = (LSLAst)adaptor.Create(string_literal123);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal123_tree, root_0);
@@ -5343,10 +5343,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 6:
 						DebugEnterAlt(6);
-						// LSL.g:228:63: '%=' ^
+						// LSL.g:241:63: '%=' ^
 						{
-						DebugLocation(228, 67);
-						string_literal124=(IToken)Match(input,58,Follow._58_in_assignmentExpression1504); if (state.failed) return retval;
+						DebugLocation(241, 67);
+						string_literal124=(IToken)Match(input,58,Follow._58_in_assignmentExpression1513); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal124_tree = (LSLAst)adaptor.Create(string_literal124);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal124_tree, root_0);
@@ -5356,10 +5356,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 7:
 						DebugEnterAlt(7);
-						// LSL.g:228:71: '<<=' ^
+						// LSL.g:241:71: '<<=' ^
 						{
-						DebugLocation(228, 76);
-						string_literal125=(IToken)Match(input,72,Follow._72_in_assignmentExpression1509); if (state.failed) return retval;
+						DebugLocation(241, 76);
+						string_literal125=(IToken)Match(input,72,Follow._72_in_assignmentExpression1518); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal125_tree = (LSLAst)adaptor.Create(string_literal125);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal125_tree, root_0);
@@ -5369,10 +5369,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 8:
 						DebugEnterAlt(8);
-						// LSL.g:228:80: '>>=' ^
+						// LSL.g:241:80: '>>=' ^
 						{
-						DebugLocation(228, 85);
-						string_literal126=(IToken)Match(input,77,Follow._77_in_assignmentExpression1514); if (state.failed) return retval;
+						DebugLocation(241, 85);
+						string_literal126=(IToken)Match(input,77,Follow._77_in_assignmentExpression1523); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal126_tree = (LSLAst)adaptor.Create(string_literal126);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal126_tree, root_0);
@@ -5384,8 +5384,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(29); }
 
-					DebugLocation(228, 88);
-					PushFollow(Follow._assignmentExpression_in_assignmentExpression1518);
+					DebugLocation(241, 88);
+					PushFollow(Follow._assignmentExpression_in_assignmentExpression1527);
 					assignmentExpression127=assignmentExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -5429,7 +5429,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 21, assignmentExpression_StartIndex); }
 
 		}
-		DebugLocation(229, 1);
+		DebugLocation(242, 1);
 		} finally { DebugExitRule(GrammarFileName, "assignmentExpression"); }
 		return retval;
 
@@ -5439,7 +5439,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_booleanExpression();
 	partial void LeaveRule_booleanExpression();
 	// $ANTLR start "booleanExpression"
-	// LSL.g:231:1: booleanExpression : bitwiseExpression ( ( '||' ^| '&&' ^) bitwiseExpression )* ;
+	// LSL.g:244:1: booleanExpression : bitwiseExpression ( ( '||' ^| '&&' ^) bitwiseExpression )* ;
 	[GrammarRule("booleanExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> booleanExpression()
 	{
@@ -5460,25 +5460,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst string_literal129_tree = default(LSLAst);
 		LSLAst string_literal130_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "booleanExpression");
-		DebugLocation(231, 1);
+		DebugLocation(244, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 22)) { return retval; }
 
-			// LSL.g:232:2: ( bitwiseExpression ( ( '||' ^| '&&' ^) bitwiseExpression )* )
+			// LSL.g:245:2: ( bitwiseExpression ( ( '||' ^| '&&' ^) bitwiseExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:232:4: bitwiseExpression ( ( '||' ^| '&&' ^) bitwiseExpression )*
+			// LSL.g:245:4: bitwiseExpression ( ( '||' ^| '&&' ^) bitwiseExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(232, 4);
-			PushFollow(Follow._bitwiseExpression_in_booleanExpression1532);
+			DebugLocation(245, 4);
+			PushFollow(Follow._bitwiseExpression_in_booleanExpression1541);
 			bitwiseExpression128=bitwiseExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, bitwiseExpression128.Tree);
-			DebugLocation(232, 22);
-			// LSL.g:232:22: ( ( '||' ^| '&&' ^) bitwiseExpression )*
+			DebugLocation(245, 22);
+			// LSL.g:245:22: ( ( '||' ^| '&&' ^) bitwiseExpression )*
 			try { DebugEnterSubRule(32);
 			while (true)
 			{
@@ -5497,10 +5497,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:232:23: ( '||' ^| '&&' ^) bitwiseExpression
+					// LSL.g:245:23: ( '||' ^| '&&' ^) bitwiseExpression
 					{
-					DebugLocation(232, 23);
-					// LSL.g:232:23: ( '||' ^| '&&' ^)
+					DebugLocation(245, 23);
+					// LSL.g:245:23: ( '||' ^| '&&' ^)
 					int alt31=2;
 					try { DebugEnterSubRule(31);
 					try { DebugEnterDecision(31, false);
@@ -5526,10 +5526,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:232:24: '||' ^
+						// LSL.g:245:24: '||' ^
 						{
-						DebugLocation(232, 28);
-						string_literal129=(IToken)Match(input,93,Follow._93_in_booleanExpression1536); if (state.failed) return retval;
+						DebugLocation(245, 28);
+						string_literal129=(IToken)Match(input,93,Follow._93_in_booleanExpression1545); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal129_tree = (LSLAst)adaptor.Create(string_literal129);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal129_tree, root_0);
@@ -5539,10 +5539,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:232:32: '&&' ^
+						// LSL.g:245:32: '&&' ^
 						{
-						DebugLocation(232, 36);
-						string_literal130=(IToken)Match(input,59,Follow._59_in_booleanExpression1541); if (state.failed) return retval;
+						DebugLocation(245, 36);
+						string_literal130=(IToken)Match(input,59,Follow._59_in_booleanExpression1550); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal130_tree = (LSLAst)adaptor.Create(string_literal130);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal130_tree, root_0);
@@ -5554,8 +5554,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(31); }
 
-					DebugLocation(232, 39);
-					PushFollow(Follow._bitwiseExpression_in_booleanExpression1545);
+					DebugLocation(245, 39);
+					PushFollow(Follow._bitwiseExpression_in_booleanExpression1554);
 					bitwiseExpression131=bitwiseExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -5599,7 +5599,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 22, booleanExpression_StartIndex); }
 
 		}
-		DebugLocation(233, 1);
+		DebugLocation(246, 1);
 		} finally { DebugExitRule(GrammarFileName, "booleanExpression"); }
 		return retval;
 
@@ -5609,7 +5609,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_bitwiseExpression();
 	partial void LeaveRule_bitwiseExpression();
 	// $ANTLR start "bitwiseExpression"
-	// LSL.g:235:1: bitwiseExpression : equalityExpression ( ( '|' ^| '&' ^| '^' ^) equalityExpression )* ;
+	// LSL.g:248:1: bitwiseExpression : equalityExpression ( ( '|' ^| '&' ^| '^' ^) equalityExpression )* ;
 	[GrammarRule("bitwiseExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> bitwiseExpression()
 	{
@@ -5632,25 +5632,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst char_literal134_tree = default(LSLAst);
 		LSLAst char_literal135_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "bitwiseExpression");
-		DebugLocation(235, 1);
+		DebugLocation(248, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 23)) { return retval; }
 
-			// LSL.g:236:2: ( equalityExpression ( ( '|' ^| '&' ^| '^' ^) equalityExpression )* )
+			// LSL.g:249:2: ( equalityExpression ( ( '|' ^| '&' ^| '^' ^) equalityExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:236:4: equalityExpression ( ( '|' ^| '&' ^| '^' ^) equalityExpression )*
+			// LSL.g:249:4: equalityExpression ( ( '|' ^| '&' ^| '^' ^) equalityExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(236, 4);
-			PushFollow(Follow._equalityExpression_in_bitwiseExpression1558);
+			DebugLocation(249, 4);
+			PushFollow(Follow._equalityExpression_in_bitwiseExpression1567);
 			equalityExpression132=equalityExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, equalityExpression132.Tree);
-			DebugLocation(236, 23);
-			// LSL.g:236:23: ( ( '|' ^| '&' ^| '^' ^) equalityExpression )*
+			DebugLocation(249, 23);
+			// LSL.g:249:23: ( ( '|' ^| '&' ^| '^' ^) equalityExpression )*
 			try { DebugEnterSubRule(34);
 			while (true)
 			{
@@ -5669,10 +5669,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:236:24: ( '|' ^| '&' ^| '^' ^) equalityExpression
+					// LSL.g:249:24: ( '|' ^| '&' ^| '^' ^) equalityExpression
 					{
-					DebugLocation(236, 24);
-					// LSL.g:236:24: ( '|' ^| '&' ^| '^' ^)
+					DebugLocation(249, 24);
+					// LSL.g:249:24: ( '|' ^| '&' ^| '^' ^)
 					int alt33=3;
 					try { DebugEnterSubRule(33);
 					try { DebugEnterDecision(33, false);
@@ -5707,10 +5707,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:236:25: '|' ^
+						// LSL.g:249:25: '|' ^
 						{
-						DebugLocation(236, 28);
-						char_literal133=(IToken)Match(input,92,Follow._92_in_bitwiseExpression1562); if (state.failed) return retval;
+						DebugLocation(249, 28);
+						char_literal133=(IToken)Match(input,92,Follow._92_in_bitwiseExpression1571); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal133_tree = (LSLAst)adaptor.Create(char_literal133);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal133_tree, root_0);
@@ -5720,10 +5720,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:236:32: '&' ^
+						// LSL.g:249:32: '&' ^
 						{
-						DebugLocation(236, 35);
-						char_literal134=(IToken)Match(input,60,Follow._60_in_bitwiseExpression1567); if (state.failed) return retval;
+						DebugLocation(249, 35);
+						char_literal134=(IToken)Match(input,60,Follow._60_in_bitwiseExpression1576); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal134_tree = (LSLAst)adaptor.Create(char_literal134);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal134_tree, root_0);
@@ -5733,10 +5733,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 3:
 						DebugEnterAlt(3);
-						// LSL.g:236:39: '^' ^
+						// LSL.g:249:39: '^' ^
 						{
-						DebugLocation(236, 42);
-						char_literal135=(IToken)Match(input,81,Follow._81_in_bitwiseExpression1572); if (state.failed) return retval;
+						DebugLocation(249, 42);
+						char_literal135=(IToken)Match(input,81,Follow._81_in_bitwiseExpression1581); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal135_tree = (LSLAst)adaptor.Create(char_literal135);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal135_tree, root_0);
@@ -5748,8 +5748,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(33); }
 
-					DebugLocation(236, 45);
-					PushFollow(Follow._equalityExpression_in_bitwiseExpression1576);
+					DebugLocation(249, 45);
+					PushFollow(Follow._equalityExpression_in_bitwiseExpression1585);
 					equalityExpression136=equalityExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -5793,7 +5793,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 23, bitwiseExpression_StartIndex); }
 
 		}
-		DebugLocation(237, 1);
+		DebugLocation(250, 1);
 		} finally { DebugExitRule(GrammarFileName, "bitwiseExpression"); }
 		return retval;
 
@@ -5803,7 +5803,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_equalityExpression();
 	partial void LeaveRule_equalityExpression();
 	// $ANTLR start "equalityExpression"
-	// LSL.g:239:1: equalityExpression : relationalExpression ( ( '!=' ^| '==' ^) relationalExpression )* ;
+	// LSL.g:252:1: equalityExpression : relationalExpression ( ( '!=' ^| '==' ^) relationalExpression )* ;
 	[GrammarRule("equalityExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> equalityExpression()
 	{
@@ -5824,25 +5824,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst string_literal138_tree = default(LSLAst);
 		LSLAst string_literal139_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "equalityExpression");
-		DebugLocation(239, 1);
+		DebugLocation(252, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 24)) { return retval; }
 
-			// LSL.g:240:2: ( relationalExpression ( ( '!=' ^| '==' ^) relationalExpression )* )
+			// LSL.g:253:2: ( relationalExpression ( ( '!=' ^| '==' ^) relationalExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:240:4: relationalExpression ( ( '!=' ^| '==' ^) relationalExpression )*
+			// LSL.g:253:4: relationalExpression ( ( '!=' ^| '==' ^) relationalExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(240, 4);
-			PushFollow(Follow._relationalExpression_in_equalityExpression1591);
+			DebugLocation(253, 4);
+			PushFollow(Follow._relationalExpression_in_equalityExpression1600);
 			relationalExpression137=relationalExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, relationalExpression137.Tree);
-			DebugLocation(240, 25);
-			// LSL.g:240:25: ( ( '!=' ^| '==' ^) relationalExpression )*
+			DebugLocation(253, 25);
+			// LSL.g:253:25: ( ( '!=' ^| '==' ^) relationalExpression )*
 			try { DebugEnterSubRule(36);
 			while (true)
 			{
@@ -5861,10 +5861,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:240:26: ( '!=' ^| '==' ^) relationalExpression
+					// LSL.g:253:26: ( '!=' ^| '==' ^) relationalExpression
 					{
-					DebugLocation(240, 26);
-					// LSL.g:240:26: ( '!=' ^| '==' ^)
+					DebugLocation(253, 26);
+					// LSL.g:253:26: ( '!=' ^| '==' ^)
 					int alt35=2;
 					try { DebugEnterSubRule(35);
 					try { DebugEnterDecision(35, false);
@@ -5890,10 +5890,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:240:27: '!=' ^
+						// LSL.g:253:27: '!=' ^
 						{
-						DebugLocation(240, 31);
-						string_literal138=(IToken)Match(input,56,Follow._56_in_equalityExpression1595); if (state.failed) return retval;
+						DebugLocation(253, 31);
+						string_literal138=(IToken)Match(input,56,Follow._56_in_equalityExpression1604); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal138_tree = (LSLAst)adaptor.Create(string_literal138);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal138_tree, root_0);
@@ -5903,10 +5903,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:240:35: '==' ^
+						// LSL.g:253:35: '==' ^
 						{
-						DebugLocation(240, 39);
-						string_literal139=(IToken)Match(input,74,Follow._74_in_equalityExpression1600); if (state.failed) return retval;
+						DebugLocation(253, 39);
+						string_literal139=(IToken)Match(input,74,Follow._74_in_equalityExpression1609); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal139_tree = (LSLAst)adaptor.Create(string_literal139);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal139_tree, root_0);
@@ -5918,8 +5918,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(35); }
 
-					DebugLocation(240, 42);
-					PushFollow(Follow._relationalExpression_in_equalityExpression1604);
+					DebugLocation(253, 42);
+					PushFollow(Follow._relationalExpression_in_equalityExpression1613);
 					relationalExpression140=relationalExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -5963,7 +5963,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 24, equalityExpression_StartIndex); }
 
 		}
-		DebugLocation(241, 1);
+		DebugLocation(254, 1);
 		} finally { DebugExitRule(GrammarFileName, "equalityExpression"); }
 		return retval;
 
@@ -5973,7 +5973,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_relationalExpression();
 	partial void LeaveRule_relationalExpression();
 	// $ANTLR start "relationalExpression"
-	// LSL.g:243:1: relationalExpression : binaryBitwiseExpression ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )* ;
+	// LSL.g:256:1: relationalExpression : binaryBitwiseExpression ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )* ;
 	[GrammarRule("relationalExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> relationalExpression()
 	{
@@ -5998,25 +5998,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst string_literal144_tree = default(LSLAst);
 		LSLAst string_literal145_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "relationalExpression");
-		DebugLocation(243, 1);
+		DebugLocation(256, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 25)) { return retval; }
 
-			// LSL.g:244:2: ( binaryBitwiseExpression ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )* )
+			// LSL.g:257:2: ( binaryBitwiseExpression ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:244:4: binaryBitwiseExpression ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )*
+			// LSL.g:257:4: binaryBitwiseExpression ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(244, 4);
-			PushFollow(Follow._binaryBitwiseExpression_in_relationalExpression1617);
+			DebugLocation(257, 4);
+			PushFollow(Follow._binaryBitwiseExpression_in_relationalExpression1626);
 			binaryBitwiseExpression141=binaryBitwiseExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, binaryBitwiseExpression141.Tree);
-			DebugLocation(244, 28);
-			// LSL.g:244:28: ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )*
+			DebugLocation(257, 28);
+			// LSL.g:257:28: ( ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression )*
 			try { DebugEnterSubRule(38);
 			while (true)
 			{
@@ -6046,10 +6046,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:244:29: ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression
+					// LSL.g:257:29: ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^) {...}? binaryBitwiseExpression
 					{
-					DebugLocation(244, 29);
-					// LSL.g:244:29: ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^)
+					DebugLocation(257, 29);
+					// LSL.g:257:29: ( '<' ^|{...}? => '>' ^| '<=' ^|{...}? => '>=' ^)
 					int alt37=4;
 					try { DebugEnterSubRule(37);
 					try { DebugEnterDecision(37, false);
@@ -6083,10 +6083,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:244:30: '<' ^
+						// LSL.g:257:30: '<' ^
 						{
-						DebugLocation(244, 33);
-						char_literal142=(IToken)Match(input,LT,Follow._LT_in_relationalExpression1621); if (state.failed) return retval;
+						DebugLocation(257, 33);
+						char_literal142=(IToken)Match(input,LT,Follow._LT_in_relationalExpression1630); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal142_tree = (LSLAst)adaptor.Create(char_literal142);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal142_tree, root_0);
@@ -6096,16 +6096,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:244:37: {...}? => '>' ^
+						// LSL.g:257:37: {...}? => '>' ^
 						{
-						DebugLocation(244, 37);
+						DebugLocation(257, 37);
 						if (!((GTNotDisabled())))
 						{
 							if (state.backtracking>0) {state.failed=true; return retval;}
 							throw new FailedPredicateException(input, "relationalExpression", "GTNotDisabled()");
 						}
-						DebugLocation(244, 62);
-						char_literal143=(IToken)Match(input,GT,Follow._GT_in_relationalExpression1630); if (state.failed) return retval;
+						DebugLocation(257, 62);
+						char_literal143=(IToken)Match(input,GT,Follow._GT_in_relationalExpression1639); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal143_tree = (LSLAst)adaptor.Create(char_literal143);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal143_tree, root_0);
@@ -6115,10 +6115,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 3:
 						DebugEnterAlt(3);
-						// LSL.g:244:66: '<=' ^
+						// LSL.g:257:66: '<=' ^
 						{
-						DebugLocation(244, 70);
-						string_literal144=(IToken)Match(input,73,Follow._73_in_relationalExpression1635); if (state.failed) return retval;
+						DebugLocation(257, 70);
+						string_literal144=(IToken)Match(input,73,Follow._73_in_relationalExpression1644); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal144_tree = (LSLAst)adaptor.Create(string_literal144);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal144_tree, root_0);
@@ -6128,16 +6128,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 4:
 						DebugEnterAlt(4);
-						// LSL.g:244:74: {...}? => '>=' ^
+						// LSL.g:257:74: {...}? => '>=' ^
 						{
-						DebugLocation(244, 74);
+						DebugLocation(257, 74);
 						if (!((GTNotDisabled())))
 						{
 							if (state.backtracking>0) {state.failed=true; return retval;}
 							throw new FailedPredicateException(input, "relationalExpression", "GTNotDisabled()");
 						}
-						DebugLocation(244, 100);
-						string_literal145=(IToken)Match(input,75,Follow._75_in_relationalExpression1644); if (state.failed) return retval;
+						DebugLocation(257, 100);
+						string_literal145=(IToken)Match(input,75,Follow._75_in_relationalExpression1653); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal145_tree = (LSLAst)adaptor.Create(string_literal145);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal145_tree, root_0);
@@ -6149,14 +6149,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(37); }
 
-					DebugLocation(244, 103);
+					DebugLocation(257, 103);
 					if (!((IsNotVector())))
 					{
 						if (state.backtracking>0) {state.failed=true; return retval;}
 						throw new FailedPredicateException(input, "relationalExpression", "IsNotVector()");
 					}
-					DebugLocation(244, 120);
-					PushFollow(Follow._binaryBitwiseExpression_in_relationalExpression1650);
+					DebugLocation(257, 120);
+					PushFollow(Follow._binaryBitwiseExpression_in_relationalExpression1659);
 					binaryBitwiseExpression146=binaryBitwiseExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -6200,7 +6200,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 25, relationalExpression_StartIndex); }
 
 		}
-		DebugLocation(245, 1);
+		DebugLocation(258, 1);
 		} finally { DebugExitRule(GrammarFileName, "relationalExpression"); }
 		return retval;
 
@@ -6210,7 +6210,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_binaryBitwiseExpression();
 	partial void LeaveRule_binaryBitwiseExpression();
 	// $ANTLR start "binaryBitwiseExpression"
-	// LSL.g:247:1: binaryBitwiseExpression : additiveExpression ( ( '<<' ^| '>>' ^) additiveExpression )* ;
+	// LSL.g:260:1: binaryBitwiseExpression : additiveExpression ( ( '<<' ^| '>>' ^) additiveExpression )* ;
 	[GrammarRule("binaryBitwiseExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> binaryBitwiseExpression()
 	{
@@ -6231,25 +6231,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst string_literal148_tree = default(LSLAst);
 		LSLAst string_literal149_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "binaryBitwiseExpression");
-		DebugLocation(247, 1);
+		DebugLocation(260, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 26)) { return retval; }
 
-			// LSL.g:248:2: ( additiveExpression ( ( '<<' ^| '>>' ^) additiveExpression )* )
+			// LSL.g:261:2: ( additiveExpression ( ( '<<' ^| '>>' ^) additiveExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:248:4: additiveExpression ( ( '<<' ^| '>>' ^) additiveExpression )*
+			// LSL.g:261:4: additiveExpression ( ( '<<' ^| '>>' ^) additiveExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(248, 4);
-			PushFollow(Follow._additiveExpression_in_binaryBitwiseExpression1663);
+			DebugLocation(261, 4);
+			PushFollow(Follow._additiveExpression_in_binaryBitwiseExpression1672);
 			additiveExpression147=additiveExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, additiveExpression147.Tree);
-			DebugLocation(248, 23);
-			// LSL.g:248:23: ( ( '<<' ^| '>>' ^) additiveExpression )*
+			DebugLocation(261, 23);
+			// LSL.g:261:23: ( ( '<<' ^| '>>' ^) additiveExpression )*
 			try { DebugEnterSubRule(40);
 			while (true)
 			{
@@ -6268,10 +6268,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:248:24: ( '<<' ^| '>>' ^) additiveExpression
+					// LSL.g:261:24: ( '<<' ^| '>>' ^) additiveExpression
 					{
-					DebugLocation(248, 24);
-					// LSL.g:248:24: ( '<<' ^| '>>' ^)
+					DebugLocation(261, 24);
+					// LSL.g:261:24: ( '<<' ^| '>>' ^)
 					int alt39=2;
 					try { DebugEnterSubRule(39);
 					try { DebugEnterDecision(39, false);
@@ -6297,10 +6297,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:248:25: '<<' ^
+						// LSL.g:261:25: '<<' ^
 						{
-						DebugLocation(248, 29);
-						string_literal148=(IToken)Match(input,71,Follow._71_in_binaryBitwiseExpression1667); if (state.failed) return retval;
+						DebugLocation(261, 29);
+						string_literal148=(IToken)Match(input,71,Follow._71_in_binaryBitwiseExpression1676); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal148_tree = (LSLAst)adaptor.Create(string_literal148);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal148_tree, root_0);
@@ -6310,10 +6310,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:248:33: '>>' ^
+						// LSL.g:261:33: '>>' ^
 						{
-						DebugLocation(248, 37);
-						string_literal149=(IToken)Match(input,76,Follow._76_in_binaryBitwiseExpression1672); if (state.failed) return retval;
+						DebugLocation(261, 37);
+						string_literal149=(IToken)Match(input,76,Follow._76_in_binaryBitwiseExpression1681); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						string_literal149_tree = (LSLAst)adaptor.Create(string_literal149);
 						root_0 = (LSLAst)adaptor.BecomeRoot(string_literal149_tree, root_0);
@@ -6325,8 +6325,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(39); }
 
-					DebugLocation(248, 40);
-					PushFollow(Follow._additiveExpression_in_binaryBitwiseExpression1676);
+					DebugLocation(261, 40);
+					PushFollow(Follow._additiveExpression_in_binaryBitwiseExpression1685);
 					additiveExpression150=additiveExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -6370,7 +6370,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 26, binaryBitwiseExpression_StartIndex); }
 
 		}
-		DebugLocation(249, 1);
+		DebugLocation(262, 1);
 		} finally { DebugExitRule(GrammarFileName, "binaryBitwiseExpression"); }
 		return retval;
 
@@ -6380,7 +6380,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_additiveExpression();
 	partial void LeaveRule_additiveExpression();
 	// $ANTLR start "additiveExpression"
-	// LSL.g:251:1: additiveExpression : multiplicativeExpression ( ( '+' ^| '-' ^) multiplicativeExpression )* ;
+	// LSL.g:264:1: additiveExpression : multiplicativeExpression ( ( '+' ^| '-' ^) multiplicativeExpression )* ;
 	[GrammarRule("additiveExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> additiveExpression()
 	{
@@ -6401,25 +6401,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst char_literal152_tree = default(LSLAst);
 		LSLAst char_literal153_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "additiveExpression");
-		DebugLocation(251, 1);
+		DebugLocation(264, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 27)) { return retval; }
 
-			// LSL.g:252:2: ( multiplicativeExpression ( ( '+' ^| '-' ^) multiplicativeExpression )* )
+			// LSL.g:265:2: ( multiplicativeExpression ( ( '+' ^| '-' ^) multiplicativeExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:252:4: multiplicativeExpression ( ( '+' ^| '-' ^) multiplicativeExpression )*
+			// LSL.g:265:4: multiplicativeExpression ( ( '+' ^| '-' ^) multiplicativeExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(252, 4);
-			PushFollow(Follow._multiplicativeExpression_in_additiveExpression1689);
+			DebugLocation(265, 4);
+			PushFollow(Follow._multiplicativeExpression_in_additiveExpression1698);
 			multiplicativeExpression151=multiplicativeExpression();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, multiplicativeExpression151.Tree);
-			DebugLocation(252, 29);
-			// LSL.g:252:29: ( ( '+' ^| '-' ^) multiplicativeExpression )*
+			DebugLocation(265, 29);
+			// LSL.g:265:29: ( ( '+' ^| '-' ^) multiplicativeExpression )*
 			try { DebugEnterSubRule(42);
 			while (true)
 			{
@@ -6438,10 +6438,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:252:30: ( '+' ^| '-' ^) multiplicativeExpression
+					// LSL.g:265:30: ( '+' ^| '-' ^) multiplicativeExpression
 					{
-					DebugLocation(252, 30);
-					// LSL.g:252:30: ( '+' ^| '-' ^)
+					DebugLocation(265, 30);
+					// LSL.g:265:30: ( '+' ^| '-' ^)
 					int alt41=2;
 					try { DebugEnterSubRule(41);
 					try { DebugEnterDecision(41, false);
@@ -6467,10 +6467,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:252:31: '+' ^
+						// LSL.g:265:31: '+' ^
 						{
-						DebugLocation(252, 34);
-						char_literal152=(IToken)Match(input,63,Follow._63_in_additiveExpression1693); if (state.failed) return retval;
+						DebugLocation(265, 34);
+						char_literal152=(IToken)Match(input,63,Follow._63_in_additiveExpression1702); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal152_tree = (LSLAst)adaptor.Create(char_literal152);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal152_tree, root_0);
@@ -6480,10 +6480,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:252:38: '-' ^
+						// LSL.g:265:38: '-' ^
 						{
-						DebugLocation(252, 41);
-						char_literal153=(IToken)Match(input,MINUS,Follow._MINUS_in_additiveExpression1698); if (state.failed) return retval;
+						DebugLocation(265, 41);
+						char_literal153=(IToken)Match(input,MINUS,Follow._MINUS_in_additiveExpression1707); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						char_literal153_tree = (LSLAst)adaptor.Create(char_literal153);
 						root_0 = (LSLAst)adaptor.BecomeRoot(char_literal153_tree, root_0);
@@ -6495,8 +6495,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					}
 					} finally { DebugExitSubRule(41); }
 
-					DebugLocation(252, 44);
-					PushFollow(Follow._multiplicativeExpression_in_additiveExpression1702);
+					DebugLocation(265, 44);
+					PushFollow(Follow._multiplicativeExpression_in_additiveExpression1711);
 					multiplicativeExpression154=multiplicativeExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -6540,7 +6540,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 27, additiveExpression_StartIndex); }
 
 		}
-		DebugLocation(253, 1);
+		DebugLocation(266, 1);
 		} finally { DebugExitRule(GrammarFileName, "additiveExpression"); }
 		return retval;
 
@@ -6550,7 +6550,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_multiplicativeExpression();
 	partial void LeaveRule_multiplicativeExpression();
 	// $ANTLR start "multiplicativeExpression"
-	// LSL.g:255:1: multiplicativeExpression : ( unaryExpression ) ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )* ;
+	// LSL.g:268:1: multiplicativeExpression : ( unaryExpression ) ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )* ;
 	[GrammarRule("multiplicativeExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> multiplicativeExpression()
 	{
@@ -6575,24 +6575,24 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst char_literal158_tree = default(LSLAst);
 		LSLAst char_literal160_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "multiplicativeExpression");
-		DebugLocation(255, 1);
+		DebugLocation(268, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 28)) { return retval; }
 
-			// LSL.g:256:2: ( ( unaryExpression ) ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )* )
+			// LSL.g:269:2: ( ( unaryExpression ) ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )* )
 			DebugEnterAlt(1);
-			// LSL.g:256:4: ( unaryExpression ) ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )*
+			// LSL.g:269:4: ( unaryExpression ) ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(256, 4);
-			// LSL.g:256:4: ( unaryExpression )
+			DebugLocation(269, 4);
+			// LSL.g:269:4: ( unaryExpression )
 			DebugEnterAlt(1);
-			// LSL.g:256:5: unaryExpression
+			// LSL.g:269:5: unaryExpression
 			{
-			DebugLocation(256, 5);
-			PushFollow(Follow._unaryExpression_in_multiplicativeExpression1716);
+			DebugLocation(269, 5);
+			PushFollow(Follow._unaryExpression_in_multiplicativeExpression1725);
 			unaryExpression155=unaryExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -6600,8 +6600,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			}
 
-			DebugLocation(256, 22);
-			// LSL.g:256:22: ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )*
+			DebugLocation(269, 22);
+			// LSL.g:269:22: ( '*' ^ unaryExpression | '/' ^ unaryExpression | '%' ^ unaryExpression )*
 			try { DebugEnterSubRule(43);
 			while (true)
 			{
@@ -6631,16 +6631,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:256:23: '*' ^ unaryExpression
+					// LSL.g:269:23: '*' ^ unaryExpression
 					{
-					DebugLocation(256, 26);
-					char_literal156=(IToken)Match(input,61,Follow._61_in_multiplicativeExpression1720); if (state.failed) return retval;
+					DebugLocation(269, 26);
+					char_literal156=(IToken)Match(input,61,Follow._61_in_multiplicativeExpression1729); if (state.failed) return retval;
 					if (state.backtracking == 0) {
 					char_literal156_tree = (LSLAst)adaptor.Create(char_literal156);
 					root_0 = (LSLAst)adaptor.BecomeRoot(char_literal156_tree, root_0);
 					}
-					DebugLocation(256, 28);
-					PushFollow(Follow._unaryExpression_in_multiplicativeExpression1723);
+					DebugLocation(269, 28);
+					PushFollow(Follow._unaryExpression_in_multiplicativeExpression1732);
 					unaryExpression157=unaryExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -6650,16 +6650,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 2:
 					DebugEnterAlt(2);
-					// LSL.g:256:46: '/' ^ unaryExpression
+					// LSL.g:269:46: '/' ^ unaryExpression
 					{
-					DebugLocation(256, 49);
-					char_literal158=(IToken)Match(input,69,Follow._69_in_multiplicativeExpression1727); if (state.failed) return retval;
+					DebugLocation(269, 49);
+					char_literal158=(IToken)Match(input,69,Follow._69_in_multiplicativeExpression1736); if (state.failed) return retval;
 					if (state.backtracking == 0) {
 					char_literal158_tree = (LSLAst)adaptor.Create(char_literal158);
 					root_0 = (LSLAst)adaptor.BecomeRoot(char_literal158_tree, root_0);
 					}
-					DebugLocation(256, 51);
-					PushFollow(Follow._unaryExpression_in_multiplicativeExpression1730);
+					DebugLocation(269, 51);
+					PushFollow(Follow._unaryExpression_in_multiplicativeExpression1739);
 					unaryExpression159=unaryExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -6669,16 +6669,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					break;
 				case 3:
 					DebugEnterAlt(3);
-					// LSL.g:256:69: '%' ^ unaryExpression
+					// LSL.g:269:69: '%' ^ unaryExpression
 					{
-					DebugLocation(256, 72);
-					char_literal160=(IToken)Match(input,57,Follow._57_in_multiplicativeExpression1734); if (state.failed) return retval;
+					DebugLocation(269, 72);
+					char_literal160=(IToken)Match(input,57,Follow._57_in_multiplicativeExpression1743); if (state.failed) return retval;
 					if (state.backtracking == 0) {
 					char_literal160_tree = (LSLAst)adaptor.Create(char_literal160);
 					root_0 = (LSLAst)adaptor.BecomeRoot(char_literal160_tree, root_0);
 					}
-					DebugLocation(256, 74);
-					PushFollow(Follow._unaryExpression_in_multiplicativeExpression1737);
+					DebugLocation(269, 74);
+					PushFollow(Follow._unaryExpression_in_multiplicativeExpression1746);
 					unaryExpression161=unaryExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -6722,7 +6722,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 28, multiplicativeExpression_StartIndex); }
 
 		}
-		DebugLocation(257, 1);
+		DebugLocation(270, 1);
 		} finally { DebugExitRule(GrammarFileName, "multiplicativeExpression"); }
 		return retval;
 
@@ -6732,7 +6732,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_unaryExpression();
 	partial void LeaveRule_unaryExpression();
 	// $ANTLR start "unaryExpression"
-	// LSL.g:259:1: unaryExpression : (op= '-' unaryExpression -> ^( UNARY_MINUS[$op] unaryExpression ) |op= '!' unaryExpression -> ^( UNARY_BOOL_NOT[$op] unaryExpression ) |op= '~' unaryExpression -> ^( UNARY_BIT_NOT[$op] unaryExpression ) | typeCastExpression );
+	// LSL.g:272:1: unaryExpression : (op= '-' unaryExpression -> ^( UNARY_MINUS[$op] unaryExpression ) |op= '!' unaryExpression -> ^( UNARY_BOOL_NOT[$op] unaryExpression ) |op= '~' unaryExpression -> ^( UNARY_BIT_NOT[$op] unaryExpression ) | typeCastExpression );
 	[GrammarRule("unaryExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> unaryExpression()
 	{
@@ -6757,12 +6757,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_MINUS=new RewriteRuleITokenStream(adaptor,"token MINUS");
 		RewriteRuleSubtreeStream stream_unaryExpression=new RewriteRuleSubtreeStream(adaptor,"rule unaryExpression");
 		try { DebugEnterRule(GrammarFileName, "unaryExpression");
-		DebugLocation(259, 1);
+		DebugLocation(272, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 29)) { return retval; }
 
-			// LSL.g:260:2: (op= '-' unaryExpression -> ^( UNARY_MINUS[$op] unaryExpression ) |op= '!' unaryExpression -> ^( UNARY_BOOL_NOT[$op] unaryExpression ) |op= '~' unaryExpression -> ^( UNARY_BIT_NOT[$op] unaryExpression ) | typeCastExpression )
+			// LSL.g:273:2: (op= '-' unaryExpression -> ^( UNARY_MINUS[$op] unaryExpression ) |op= '!' unaryExpression -> ^( UNARY_BOOL_NOT[$op] unaryExpression ) |op= '~' unaryExpression -> ^( UNARY_BIT_NOT[$op] unaryExpression ) | typeCastExpression )
 			int alt44=4;
 			try { DebugEnterDecision(44, false);
 			switch (input.LA(1))
@@ -6809,14 +6809,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:261:3: op= '-' unaryExpression
+				// LSL.g:274:3: op= '-' unaryExpression
 				{
-				DebugLocation(261, 5);
-				op=(IToken)Match(input,MINUS,Follow._MINUS_in_unaryExpression1755); if (state.failed) return retval;
+				DebugLocation(274, 5);
+				op=(IToken)Match(input,MINUS,Follow._MINUS_in_unaryExpression1764); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_MINUS.Add(op);
 
-				DebugLocation(261, 10);
-				PushFollow(Follow._unaryExpression_in_unaryExpression1757);
+				DebugLocation(274, 10);
+				PushFollow(Follow._unaryExpression_in_unaryExpression1766);
 				unaryExpression162=unaryExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6836,16 +6836,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 261:26: -> ^( UNARY_MINUS[$op] unaryExpression )
+				// 274:26: -> ^( UNARY_MINUS[$op] unaryExpression )
 				{
-					DebugLocation(261, 29);
-					// LSL.g:261:29: ^( UNARY_MINUS[$op] unaryExpression )
+					DebugLocation(274, 29);
+					// LSL.g:274:29: ^( UNARY_MINUS[$op] unaryExpression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(261, 31);
+					DebugLocation(274, 31);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(UNARY_MINUS, op), root_1);
 
-					DebugLocation(261, 48);
+					DebugLocation(274, 48);
 					adaptor.AddChild(root_1, stream_unaryExpression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -6861,14 +6861,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:262:4: op= '!' unaryExpression
+				// LSL.g:275:4: op= '!' unaryExpression
 				{
-				DebugLocation(262, 6);
-				op=(IToken)Match(input,55,Follow._55_in_unaryExpression1773); if (state.failed) return retval;
+				DebugLocation(275, 6);
+				op=(IToken)Match(input,55,Follow._55_in_unaryExpression1782); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_55.Add(op);
 
-				DebugLocation(262, 11);
-				PushFollow(Follow._unaryExpression_in_unaryExpression1775);
+				DebugLocation(275, 11);
+				PushFollow(Follow._unaryExpression_in_unaryExpression1784);
 				unaryExpression163=unaryExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6888,16 +6888,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 262:27: -> ^( UNARY_BOOL_NOT[$op] unaryExpression )
+				// 275:27: -> ^( UNARY_BOOL_NOT[$op] unaryExpression )
 				{
-					DebugLocation(262, 30);
-					// LSL.g:262:30: ^( UNARY_BOOL_NOT[$op] unaryExpression )
+					DebugLocation(275, 30);
+					// LSL.g:275:30: ^( UNARY_BOOL_NOT[$op] unaryExpression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(262, 32);
+					DebugLocation(275, 32);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(UNARY_BOOL_NOT, op), root_1);
 
-					DebugLocation(262, 52);
+					DebugLocation(275, 52);
 					adaptor.AddChild(root_1, stream_unaryExpression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -6913,14 +6913,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:263:4: op= '~' unaryExpression
+				// LSL.g:276:4: op= '~' unaryExpression
 				{
-				DebugLocation(263, 6);
-				op=(IToken)Match(input,95,Follow._95_in_unaryExpression1791); if (state.failed) return retval;
+				DebugLocation(276, 6);
+				op=(IToken)Match(input,95,Follow._95_in_unaryExpression1800); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_95.Add(op);
 
-				DebugLocation(263, 11);
-				PushFollow(Follow._unaryExpression_in_unaryExpression1793);
+				DebugLocation(276, 11);
+				PushFollow(Follow._unaryExpression_in_unaryExpression1802);
 				unaryExpression164=unaryExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6940,16 +6940,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 263:27: -> ^( UNARY_BIT_NOT[$op] unaryExpression )
+				// 276:27: -> ^( UNARY_BIT_NOT[$op] unaryExpression )
 				{
-					DebugLocation(263, 30);
-					// LSL.g:263:30: ^( UNARY_BIT_NOT[$op] unaryExpression )
+					DebugLocation(276, 30);
+					// LSL.g:276:30: ^( UNARY_BIT_NOT[$op] unaryExpression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(263, 32);
+					DebugLocation(276, 32);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(UNARY_BIT_NOT, op), root_1);
 
-					DebugLocation(263, 51);
+					DebugLocation(276, 51);
 					adaptor.AddChild(root_1, stream_unaryExpression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -6965,12 +6965,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:264:4: typeCastExpression
+				// LSL.g:277:4: typeCastExpression
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(264, 4);
-				PushFollow(Follow._typeCastExpression_in_unaryExpression1807);
+				DebugLocation(277, 4);
+				PushFollow(Follow._typeCastExpression_in_unaryExpression1816);
 				typeCastExpression165=typeCastExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7002,7 +7002,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 29, unaryExpression_StartIndex); }
 
 		}
-		DebugLocation(265, 1);
+		DebugLocation(278, 1);
 		} finally { DebugExitRule(GrammarFileName, "unaryExpression"); }
 		return retval;
 
@@ -7012,7 +7012,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_typeCastExpression();
 	partial void LeaveRule_typeCastExpression();
 	// $ANTLR start "typeCastExpression"
-	// LSL.g:267:1: typeCastExpression : ( LPAREN TYPE RPAREN unaryExpression -> ^( TYPE_CAST TYPE unaryExpression ) | preIncDecExpression );
+	// LSL.g:280:1: typeCastExpression : ( LPAREN TYPE RPAREN unaryExpression -> ^( TYPE_CAST TYPE unaryExpression ) | preIncDecExpression );
 	[GrammarRule("typeCastExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> typeCastExpression()
 	{
@@ -7039,12 +7039,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_TYPE=new RewriteRuleITokenStream(adaptor,"token TYPE");
 		RewriteRuleSubtreeStream stream_unaryExpression=new RewriteRuleSubtreeStream(adaptor,"rule unaryExpression");
 		try { DebugEnterRule(GrammarFileName, "typeCastExpression");
-		DebugLocation(267, 1);
+		DebugLocation(280, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 30)) { return retval; }
 
-			// LSL.g:268:2: ( LPAREN TYPE RPAREN unaryExpression -> ^( TYPE_CAST TYPE unaryExpression ) | preIncDecExpression )
+			// LSL.g:281:2: ( LPAREN TYPE RPAREN unaryExpression -> ^( TYPE_CAST TYPE unaryExpression ) | preIncDecExpression )
 			int alt45=2;
 			try { DebugEnterDecision(45, false);
 			int LA45_1 = input.LA(1);
@@ -7085,22 +7085,22 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:268:4: LPAREN TYPE RPAREN unaryExpression
+				// LSL.g:281:4: LPAREN TYPE RPAREN unaryExpression
 				{
-				DebugLocation(268, 4);
-				LPAREN166=(IToken)Match(input,LPAREN,Follow._LPAREN_in_typeCastExpression1818); if (state.failed) return retval;
+				DebugLocation(281, 4);
+				LPAREN166=(IToken)Match(input,LPAREN,Follow._LPAREN_in_typeCastExpression1827); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_LPAREN.Add(LPAREN166);
 
-				DebugLocation(268, 11);
-				TYPE167=(IToken)Match(input,TYPE,Follow._TYPE_in_typeCastExpression1820); if (state.failed) return retval;
+				DebugLocation(281, 11);
+				TYPE167=(IToken)Match(input,TYPE,Follow._TYPE_in_typeCastExpression1829); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_TYPE.Add(TYPE167);
 
-				DebugLocation(268, 16);
-				RPAREN168=(IToken)Match(input,RPAREN,Follow._RPAREN_in_typeCastExpression1822); if (state.failed) return retval;
+				DebugLocation(281, 16);
+				RPAREN168=(IToken)Match(input,RPAREN,Follow._RPAREN_in_typeCastExpression1831); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_RPAREN.Add(RPAREN168);
 
-				DebugLocation(268, 23);
-				PushFollow(Follow._unaryExpression_in_typeCastExpression1824);
+				DebugLocation(281, 23);
+				PushFollow(Follow._unaryExpression_in_typeCastExpression1833);
 				unaryExpression169=unaryExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7120,18 +7120,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 268:39: -> ^( TYPE_CAST TYPE unaryExpression )
+				// 281:39: -> ^( TYPE_CAST TYPE unaryExpression )
 				{
-					DebugLocation(268, 42);
-					// LSL.g:268:42: ^( TYPE_CAST TYPE unaryExpression )
+					DebugLocation(281, 42);
+					// LSL.g:281:42: ^( TYPE_CAST TYPE unaryExpression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(268, 44);
+					DebugLocation(281, 44);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(TYPE_CAST, "TYPE_CAST"), root_1);
 
-					DebugLocation(268, 54);
+					DebugLocation(281, 54);
 					adaptor.AddChild(root_1, stream_TYPE.NextNode());
-					DebugLocation(268, 59);
+					DebugLocation(281, 59);
 					adaptor.AddChild(root_1, stream_unaryExpression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -7147,12 +7147,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:269:4: preIncDecExpression
+				// LSL.g:282:4: preIncDecExpression
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(269, 4);
-				PushFollow(Follow._preIncDecExpression_in_typeCastExpression1839);
+				DebugLocation(282, 4);
+				PushFollow(Follow._preIncDecExpression_in_typeCastExpression1848);
 				preIncDecExpression170=preIncDecExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7184,7 +7184,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 30, typeCastExpression_StartIndex); }
 
 		}
-		DebugLocation(270, 1);
+		DebugLocation(283, 1);
 		} finally { DebugExitRule(GrammarFileName, "typeCastExpression"); }
 		return retval;
 
@@ -7194,7 +7194,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_preIncDecExpression();
 	partial void LeaveRule_preIncDecExpression();
 	// $ANTLR start "preIncDecExpression"
-	// LSL.g:272:1: preIncDecExpression : (op= '++' postfixExpression -> ^( PRE_INCREMENT[$op] postfixExpression ) |op= '--' postfixExpression -> ^( PRE_DECREMENT[$op] postfixExpression ) | postfixExpression );
+	// LSL.g:285:1: preIncDecExpression : (op= '++' postfixExpression -> ^( PRE_INCREMENT[$op] postfixExpression ) |op= '--' postfixExpression -> ^( PRE_DECREMENT[$op] postfixExpression ) | postfixExpression );
 	[GrammarRule("preIncDecExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> preIncDecExpression()
 	{
@@ -7217,12 +7217,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_64=new RewriteRuleITokenStream(adaptor,"token 64");
 		RewriteRuleSubtreeStream stream_postfixExpression=new RewriteRuleSubtreeStream(adaptor,"rule postfixExpression");
 		try { DebugEnterRule(GrammarFileName, "preIncDecExpression");
-		DebugLocation(272, 1);
+		DebugLocation(285, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 31)) { return retval; }
 
-			// LSL.g:273:2: (op= '++' postfixExpression -> ^( PRE_INCREMENT[$op] postfixExpression ) |op= '--' postfixExpression -> ^( PRE_DECREMENT[$op] postfixExpression ) | postfixExpression )
+			// LSL.g:286:2: (op= '++' postfixExpression -> ^( PRE_INCREMENT[$op] postfixExpression ) |op= '--' postfixExpression -> ^( PRE_DECREMENT[$op] postfixExpression ) | postfixExpression )
 			int alt46=3;
 			try { DebugEnterDecision(46, false);
 			switch (input.LA(1))
@@ -7262,14 +7262,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:273:4: op= '++' postfixExpression
+				// LSL.g:286:4: op= '++' postfixExpression
 				{
-				DebugLocation(273, 6);
-				op=(IToken)Match(input,64,Follow._64_in_preIncDecExpression1852); if (state.failed) return retval;
+				DebugLocation(286, 6);
+				op=(IToken)Match(input,64,Follow._64_in_preIncDecExpression1861); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_64.Add(op);
 
-				DebugLocation(273, 12);
-				PushFollow(Follow._postfixExpression_in_preIncDecExpression1854);
+				DebugLocation(286, 12);
+				PushFollow(Follow._postfixExpression_in_preIncDecExpression1863);
 				postfixExpression171=postfixExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7289,16 +7289,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 273:31: -> ^( PRE_INCREMENT[$op] postfixExpression )
+				// 286:31: -> ^( PRE_INCREMENT[$op] postfixExpression )
 				{
-					DebugLocation(273, 34);
-					// LSL.g:273:34: ^( PRE_INCREMENT[$op] postfixExpression )
+					DebugLocation(286, 34);
+					// LSL.g:286:34: ^( PRE_INCREMENT[$op] postfixExpression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(273, 36);
+					DebugLocation(286, 36);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PRE_INCREMENT, op), root_1);
 
-					DebugLocation(273, 55);
+					DebugLocation(286, 55);
 					adaptor.AddChild(root_1, stream_postfixExpression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -7314,14 +7314,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:274:4: op= '--' postfixExpression
+				// LSL.g:287:4: op= '--' postfixExpression
 				{
-				DebugLocation(274, 6);
-				op=(IToken)Match(input,66,Follow._66_in_preIncDecExpression1871); if (state.failed) return retval;
+				DebugLocation(287, 6);
+				op=(IToken)Match(input,66,Follow._66_in_preIncDecExpression1880); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_66.Add(op);
 
-				DebugLocation(274, 12);
-				PushFollow(Follow._postfixExpression_in_preIncDecExpression1873);
+				DebugLocation(287, 12);
+				PushFollow(Follow._postfixExpression_in_preIncDecExpression1882);
 				postfixExpression172=postfixExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7341,16 +7341,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 274:30: -> ^( PRE_DECREMENT[$op] postfixExpression )
+				// 287:30: -> ^( PRE_DECREMENT[$op] postfixExpression )
 				{
-					DebugLocation(274, 33);
-					// LSL.g:274:33: ^( PRE_DECREMENT[$op] postfixExpression )
+					DebugLocation(287, 33);
+					// LSL.g:287:33: ^( PRE_DECREMENT[$op] postfixExpression )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(274, 35);
+					DebugLocation(287, 35);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(PRE_DECREMENT, op), root_1);
 
-					DebugLocation(274, 54);
+					DebugLocation(287, 54);
 					adaptor.AddChild(root_1, stream_postfixExpression.NextTree());
 
 					adaptor.AddChild(root_0, root_1);
@@ -7366,12 +7366,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:275:4: postfixExpression
+				// LSL.g:288:4: postfixExpression
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(275, 4);
-				PushFollow(Follow._postfixExpression_in_preIncDecExpression1887);
+				DebugLocation(288, 4);
+				PushFollow(Follow._postfixExpression_in_preIncDecExpression1896);
 				postfixExpression173=postfixExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7403,7 +7403,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 31, preIncDecExpression_StartIndex); }
 
 		}
-		DebugLocation(276, 1);
+		DebugLocation(289, 1);
 		} finally { DebugExitRule(GrammarFileName, "preIncDecExpression"); }
 		return retval;
 
@@ -7413,7 +7413,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_postfixExpression();
 	partial void LeaveRule_postfixExpression();
 	// $ANTLR start "postfixExpression"
-	// LSL.g:279:1: postfixExpression : primary ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )* ;
+	// LSL.g:292:1: postfixExpression : primary ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )* ;
 	[GrammarRule("postfixExpression")]
 	private AstParserRuleReturnScope<LSLAst, IToken> postfixExpression()
 	{
@@ -7436,25 +7436,25 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		LSLAst char_literal176_tree = default(LSLAst);
 		LSLAst ID177_tree = default(LSLAst);
 		try { DebugEnterRule(GrammarFileName, "postfixExpression");
-		DebugLocation(279, 4);
+		DebugLocation(292, 4);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 32)) { return retval; }
 
-			// LSL.g:280:5: ( primary ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )* )
+			// LSL.g:293:5: ( primary ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )* )
 			DebugEnterAlt(1);
-			// LSL.g:280:9: primary ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )*
+			// LSL.g:293:9: primary ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )*
 			{
 			root_0 = (LSLAst)adaptor.Nil();
 
-			DebugLocation(280, 9);
-			PushFollow(Follow._primary_in_postfixExpression1904);
+			DebugLocation(293, 9);
+			PushFollow(Follow._primary_in_postfixExpression1913);
 			primary174=primary();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) adaptor.AddChild(root_0, primary174.Tree);
-			DebugLocation(281, 6);
-			// LSL.g:281:6: ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )*
+			DebugLocation(294, 6);
+			// LSL.g:294:6: ( (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID ) )*
 			try { DebugEnterSubRule(48);
 			while (true)
 			{
@@ -7473,10 +7473,10 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// LSL.g:282:7: (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID )
+					// LSL.g:295:7: (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID )
 					{
-					DebugLocation(282, 7);
-					// LSL.g:282:7: (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID )
+					DebugLocation(295, 7);
+					// LSL.g:295:7: (r= '(' ^ callParamList ')' !|r= '++' ^|r= '--' ^|r= '.' ^ ID )
 					int alt47=4;
 					try { DebugEnterSubRule(47);
 					try { DebugEnterDecision(47, false);
@@ -7516,23 +7516,23 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:282:9: r= '(' ^ callParamList ')' !
+						// LSL.g:295:9: r= '(' ^ callParamList ')' !
 						{
-						DebugLocation(282, 10);
-						r=(IToken)Match(input,LPAREN,Follow._LPAREN_in_postfixExpression1923); if (state.failed) return retval;
+						DebugLocation(295, 10);
+						r=(IToken)Match(input,LPAREN,Follow._LPAREN_in_postfixExpression1932); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						r_tree = (LSLAst)adaptor.Create(r);
 						root_0 = (LSLAst)adaptor.BecomeRoot(r_tree, root_0);
 						}
-						DebugLocation(282, 16);
-						PushFollow(Follow._callParamList_in_postfixExpression1926);
+						DebugLocation(295, 16);
+						PushFollow(Follow._callParamList_in_postfixExpression1935);
 						callParamList175=callParamList();
 						PopFollow();
 						if (state.failed) return retval;
 						if (state.backtracking == 0) adaptor.AddChild(root_0, callParamList175.Tree);
-						DebugLocation(282, 33);
-						char_literal176=(IToken)Match(input,RPAREN,Follow._RPAREN_in_postfixExpression1928); if (state.failed) return retval;
-						DebugLocation(282, 35);
+						DebugLocation(295, 33);
+						char_literal176=(IToken)Match(input,RPAREN,Follow._RPAREN_in_postfixExpression1937); if (state.failed) return retval;
+						DebugLocation(295, 35);
 						if (state.backtracking == 0)
 						{
 							r.Type = METHOD_CALL;
@@ -7542,15 +7542,15 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 2:
 						DebugEnterAlt(2);
-						// LSL.g:283:9: r= '++' ^
+						// LSL.g:296:9: r= '++' ^
 						{
-						DebugLocation(283, 10);
-						r=(IToken)Match(input,64,Follow._64_in_postfixExpression1943); if (state.failed) return retval;
+						DebugLocation(296, 10);
+						r=(IToken)Match(input,64,Follow._64_in_postfixExpression1952); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						r_tree = (LSLAst)adaptor.Create(r);
 						root_0 = (LSLAst)adaptor.BecomeRoot(r_tree, root_0);
 						}
-						DebugLocation(283, 17);
+						DebugLocation(296, 17);
 						if (state.backtracking == 0)
 						{
 							r.Type = POST_INCREMENT;
@@ -7560,15 +7560,15 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 3:
 						DebugEnterAlt(3);
-						// LSL.g:284:9: r= '--' ^
+						// LSL.g:297:9: r= '--' ^
 						{
-						DebugLocation(284, 10);
-						r=(IToken)Match(input,66,Follow._66_in_postfixExpression1958); if (state.failed) return retval;
+						DebugLocation(297, 10);
+						r=(IToken)Match(input,66,Follow._66_in_postfixExpression1967); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						r_tree = (LSLAst)adaptor.Create(r);
 						root_0 = (LSLAst)adaptor.BecomeRoot(r_tree, root_0);
 						}
-						DebugLocation(284, 17);
+						DebugLocation(297, 17);
 						if (state.backtracking == 0)
 						{
 							r.Type = POST_DECREMENT;
@@ -7578,21 +7578,21 @@ public partial class LSLParser : Antlr.Runtime.Parser
 						break;
 					case 4:
 						DebugEnterAlt(4);
-						// LSL.g:285:9: r= '.' ^ ID
+						// LSL.g:298:9: r= '.' ^ ID
 						{
-						DebugLocation(285, 10);
-						r=(IToken)Match(input,68,Follow._68_in_postfixExpression1973); if (state.failed) return retval;
+						DebugLocation(298, 10);
+						r=(IToken)Match(input,68,Follow._68_in_postfixExpression1982); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						r_tree = (LSLAst)adaptor.Create(r);
 						root_0 = (LSLAst)adaptor.BecomeRoot(r_tree, root_0);
 						}
-						DebugLocation(285, 16);
-						ID177=(IToken)Match(input,ID,Follow._ID_in_postfixExpression1976); if (state.failed) return retval;
+						DebugLocation(298, 16);
+						ID177=(IToken)Match(input,ID,Follow._ID_in_postfixExpression1985); if (state.failed) return retval;
 						if (state.backtracking == 0) {
 						ID177_tree = (LSLAst)adaptor.Create(ID177);
 						adaptor.AddChild(root_0, ID177_tree);
 						}
-						DebugLocation(285, 19);
+						DebugLocation(298, 19);
 						if (state.backtracking == 0)
 						{
 							r.Type = SUBSCRIPT;
@@ -7643,7 +7643,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 32, postfixExpression_StartIndex); }
 
 		}
-		DebugLocation(288, 4);
+		DebugLocation(301, 4);
 		} finally { DebugExitRule(GrammarFileName, "postfixExpression"); }
 		return retval;
 
@@ -7653,7 +7653,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_primary();
 	partial void LeaveRule_primary();
 	// $ANTLR start "primary"
-	// LSL.g:292:1: primary : ( STRING_LITERAL | INTEGER_LITERAL | FLOAT_LITERAL | vecLiteral | listLiteral | rotLiteral | ID | '(' expression ')' -> expression );
+	// LSL.g:305:1: primary : ( STRING_LITERAL | INTEGER_LITERAL | FLOAT_LITERAL | vecLiteral | listLiteral | rotLiteral | ID | '(' expression ')' -> expression );
 	[GrammarRule("primary")]
 	private AstParserRuleReturnScope<LSLAst, IToken> primary()
 	{
@@ -7687,12 +7687,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_RPAREN=new RewriteRuleITokenStream(adaptor,"token RPAREN");
 		RewriteRuleSubtreeStream stream_expression=new RewriteRuleSubtreeStream(adaptor,"rule expression");
 		try { DebugEnterRule(GrammarFileName, "primary");
-		DebugLocation(292, 1);
+		DebugLocation(305, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 33)) { return retval; }
 
-			// LSL.g:293:2: ( STRING_LITERAL | INTEGER_LITERAL | FLOAT_LITERAL | vecLiteral | listLiteral | rotLiteral | ID | '(' expression ')' -> expression )
+			// LSL.g:306:2: ( STRING_LITERAL | INTEGER_LITERAL | FLOAT_LITERAL | vecLiteral | listLiteral | rotLiteral | ID | '(' expression ')' -> expression )
 			int alt49=8;
 			try { DebugEnterDecision(49, false);
 			switch (input.LA(1))
@@ -7762,12 +7762,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:293:4: STRING_LITERAL
+				// LSL.g:306:4: STRING_LITERAL
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(293, 4);
-				STRING_LITERAL178=(IToken)Match(input,STRING_LITERAL,Follow._STRING_LITERAL_in_primary2011); if (state.failed) return retval;
+				DebugLocation(306, 4);
+				STRING_LITERAL178=(IToken)Match(input,STRING_LITERAL,Follow._STRING_LITERAL_in_primary2020); if (state.failed) return retval;
 				if (state.backtracking == 0) {
 				STRING_LITERAL178_tree = (LSLAst)adaptor.Create(STRING_LITERAL178);
 				adaptor.AddChild(root_0, STRING_LITERAL178_tree);
@@ -7777,12 +7777,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:294:4: INTEGER_LITERAL
+				// LSL.g:307:4: INTEGER_LITERAL
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(294, 4);
-				INTEGER_LITERAL179=(IToken)Match(input,INTEGER_LITERAL,Follow._INTEGER_LITERAL_in_primary2016); if (state.failed) return retval;
+				DebugLocation(307, 4);
+				INTEGER_LITERAL179=(IToken)Match(input,INTEGER_LITERAL,Follow._INTEGER_LITERAL_in_primary2025); if (state.failed) return retval;
 				if (state.backtracking == 0) {
 				INTEGER_LITERAL179_tree = (LSLAst)adaptor.Create(INTEGER_LITERAL179);
 				adaptor.AddChild(root_0, INTEGER_LITERAL179_tree);
@@ -7792,12 +7792,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:295:5: FLOAT_LITERAL
+				// LSL.g:308:5: FLOAT_LITERAL
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(295, 5);
-				FLOAT_LITERAL180=(IToken)Match(input,FLOAT_LITERAL,Follow._FLOAT_LITERAL_in_primary2022); if (state.failed) return retval;
+				DebugLocation(308, 5);
+				FLOAT_LITERAL180=(IToken)Match(input,FLOAT_LITERAL,Follow._FLOAT_LITERAL_in_primary2031); if (state.failed) return retval;
 				if (state.backtracking == 0) {
 				FLOAT_LITERAL180_tree = (LSLAst)adaptor.Create(FLOAT_LITERAL180);
 				adaptor.AddChild(root_0, FLOAT_LITERAL180_tree);
@@ -7807,12 +7807,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:296:4: vecLiteral
+				// LSL.g:309:4: vecLiteral
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(296, 4);
-				PushFollow(Follow._vecLiteral_in_primary2027);
+				DebugLocation(309, 4);
+				PushFollow(Follow._vecLiteral_in_primary2036);
 				vecLiteral181=vecLiteral();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7822,12 +7822,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 5:
 				DebugEnterAlt(5);
-				// LSL.g:297:4: listLiteral
+				// LSL.g:310:4: listLiteral
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(297, 4);
-				PushFollow(Follow._listLiteral_in_primary2032);
+				DebugLocation(310, 4);
+				PushFollow(Follow._listLiteral_in_primary2041);
 				listLiteral182=listLiteral();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7837,12 +7837,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 6:
 				DebugEnterAlt(6);
-				// LSL.g:298:4: rotLiteral
+				// LSL.g:311:4: rotLiteral
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(298, 4);
-				PushFollow(Follow._rotLiteral_in_primary2037);
+				DebugLocation(311, 4);
+				PushFollow(Follow._rotLiteral_in_primary2046);
 				rotLiteral183=rotLiteral();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7852,12 +7852,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 7:
 				DebugEnterAlt(7);
-				// LSL.g:299:4: ID
+				// LSL.g:312:4: ID
 				{
 				root_0 = (LSLAst)adaptor.Nil();
 
-				DebugLocation(299, 4);
-				ID184=(IToken)Match(input,ID,Follow._ID_in_primary2042); if (state.failed) return retval;
+				DebugLocation(312, 4);
+				ID184=(IToken)Match(input,ID,Follow._ID_in_primary2051); if (state.failed) return retval;
 				if (state.backtracking == 0) {
 				ID184_tree = (LSLAst)adaptor.Create(ID184);
 				adaptor.AddChild(root_0, ID184_tree);
@@ -7867,20 +7867,20 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 8:
 				DebugEnterAlt(8);
-				// LSL.g:300:4: '(' expression ')'
+				// LSL.g:313:4: '(' expression ')'
 				{
-				DebugLocation(300, 4);
-				char_literal185=(IToken)Match(input,LPAREN,Follow._LPAREN_in_primary2047); if (state.failed) return retval;
+				DebugLocation(313, 4);
+				char_literal185=(IToken)Match(input,LPAREN,Follow._LPAREN_in_primary2056); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_LPAREN.Add(char_literal185);
 
-				DebugLocation(300, 8);
-				PushFollow(Follow._expression_in_primary2049);
+				DebugLocation(313, 8);
+				PushFollow(Follow._expression_in_primary2058);
 				expression186=expression();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expression.Add(expression186.Tree);
-				DebugLocation(300, 19);
-				char_literal187=(IToken)Match(input,RPAREN,Follow._RPAREN_in_primary2051); if (state.failed) return retval;
+				DebugLocation(313, 19);
+				char_literal187=(IToken)Match(input,RPAREN,Follow._RPAREN_in_primary2060); if (state.failed) return retval;
 				if (state.backtracking == 0) stream_RPAREN.Add(char_literal187);
 
 
@@ -7898,9 +7898,9 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 300:23: -> expression
+				// 313:23: -> expression
 				{
-					DebugLocation(300, 26);
+					DebugLocation(313, 26);
 					adaptor.AddChild(root_0, stream_expression.NextTree());
 
 				}
@@ -7935,7 +7935,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 33, primary_StartIndex); }
 
 		}
-		DebugLocation(301, 1);
+		DebugLocation(314, 1);
 		} finally { DebugExitRule(GrammarFileName, "primary"); }
 		return retval;
 
@@ -7945,7 +7945,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_vecLiteral();
 	partial void LeaveRule_vecLiteral();
 	// $ANTLR start "vecLiteral"
-	// LSL.g:303:1: vecLiteral : LT expr ',' expr ',' expr GT -> ^( VECTOR_LITERAL[$LT] expr expr expr ) ;
+	// LSL.g:316:1: vecLiteral : LT expr ',' expr ',' expr GT -> ^( VECTOR_LITERAL[$LT] expr expr expr ) ;
 	[GrammarRule("vecLiteral")]
 	private AstParserRuleReturnScope<LSLAst, IToken> vecLiteral()
 	{
@@ -7976,47 +7976,47 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleSubtreeStream stream_expr=new RewriteRuleSubtreeStream(adaptor,"rule expr");
 		 GTDisabled = true;
 		try { DebugEnterRule(GrammarFileName, "vecLiteral");
-		DebugLocation(303, 1);
+		DebugLocation(316, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 34)) { return retval; }
 
-			// LSL.g:305:2: ( LT expr ',' expr ',' expr GT -> ^( VECTOR_LITERAL[$LT] expr expr expr ) )
+			// LSL.g:318:2: ( LT expr ',' expr ',' expr GT -> ^( VECTOR_LITERAL[$LT] expr expr expr ) )
 			DebugEnterAlt(1);
-			// LSL.g:305:4: LT expr ',' expr ',' expr GT
+			// LSL.g:318:4: LT expr ',' expr ',' expr GT
 			{
-			DebugLocation(305, 4);
-			LT188=(IToken)Match(input,LT,Follow._LT_in_vecLiteral2071); if (state.failed) return retval;
+			DebugLocation(318, 4);
+			LT188=(IToken)Match(input,LT,Follow._LT_in_vecLiteral2080); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_LT.Add(LT188);
 
-			DebugLocation(305, 7);
-			PushFollow(Follow._expr_in_vecLiteral2073);
+			DebugLocation(318, 7);
+			PushFollow(Follow._expr_in_vecLiteral2082);
 			expr189=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr189.Tree);
-			DebugLocation(305, 12);
-			char_literal190=(IToken)Match(input,COMMA,Follow._COMMA_in_vecLiteral2075); if (state.failed) return retval;
+			DebugLocation(318, 12);
+			char_literal190=(IToken)Match(input,COMMA,Follow._COMMA_in_vecLiteral2084); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_COMMA.Add(char_literal190);
 
-			DebugLocation(305, 16);
-			PushFollow(Follow._expr_in_vecLiteral2077);
+			DebugLocation(318, 16);
+			PushFollow(Follow._expr_in_vecLiteral2086);
 			expr191=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr191.Tree);
-			DebugLocation(305, 21);
-			char_literal192=(IToken)Match(input,COMMA,Follow._COMMA_in_vecLiteral2079); if (state.failed) return retval;
+			DebugLocation(318, 21);
+			char_literal192=(IToken)Match(input,COMMA,Follow._COMMA_in_vecLiteral2088); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_COMMA.Add(char_literal192);
 
-			DebugLocation(305, 25);
-			PushFollow(Follow._expr_in_vecLiteral2081);
+			DebugLocation(318, 25);
+			PushFollow(Follow._expr_in_vecLiteral2090);
 			expr193=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr193.Tree);
-			DebugLocation(305, 30);
-			GT194=(IToken)Match(input,GT,Follow._GT_in_vecLiteral2083); if (state.failed) return retval;
+			DebugLocation(318, 30);
+			GT194=(IToken)Match(input,GT,Follow._GT_in_vecLiteral2092); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_GT.Add(GT194);
 
 
@@ -8034,20 +8034,20 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 305:33: -> ^( VECTOR_LITERAL[$LT] expr expr expr )
+			// 318:33: -> ^( VECTOR_LITERAL[$LT] expr expr expr )
 			{
-				DebugLocation(305, 36);
-				// LSL.g:305:36: ^( VECTOR_LITERAL[$LT] expr expr expr )
+				DebugLocation(318, 36);
+				// LSL.g:318:36: ^( VECTOR_LITERAL[$LT] expr expr expr )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(305, 38);
+				DebugLocation(318, 38);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(VECTOR_LITERAL, LT188), root_1);
 
-				DebugLocation(305, 58);
+				DebugLocation(318, 58);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
-				DebugLocation(305, 63);
+				DebugLocation(318, 63);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
-				DebugLocation(305, 68);
+				DebugLocation(318, 68);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -8086,7 +8086,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				GTDisabled = false;
 
 		}
-		DebugLocation(306, 1);
+		DebugLocation(319, 1);
 		} finally { DebugExitRule(GrammarFileName, "vecLiteral"); }
 		return retval;
 
@@ -8096,7 +8096,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_rotLiteral();
 	partial void LeaveRule_rotLiteral();
 	// $ANTLR start "rotLiteral"
-	// LSL.g:312:1: rotLiteral : LT expr ',' expr ',' expr ',' expr GT -> ^( ROTATION_LITERAL[$LT] expr expr expr expr ) ;
+	// LSL.g:325:1: rotLiteral : LT expr ',' expr ',' expr ',' expr GT -> ^( ROTATION_LITERAL[$LT] expr expr expr expr ) ;
 	[GrammarRule("rotLiteral")]
 	private AstParserRuleReturnScope<LSLAst, IToken> rotLiteral()
 	{
@@ -8130,57 +8130,57 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleSubtreeStream stream_expr=new RewriteRuleSubtreeStream(adaptor,"rule expr");
 		 GTDisabled = true;
 		try { DebugEnterRule(GrammarFileName, "rotLiteral");
-		DebugLocation(312, 1);
+		DebugLocation(325, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 35)) { return retval; }
 
-			// LSL.g:314:2: ( LT expr ',' expr ',' expr ',' expr GT -> ^( ROTATION_LITERAL[$LT] expr expr expr expr ) )
+			// LSL.g:327:2: ( LT expr ',' expr ',' expr ',' expr GT -> ^( ROTATION_LITERAL[$LT] expr expr expr expr ) )
 			DebugEnterAlt(1);
-			// LSL.g:314:4: LT expr ',' expr ',' expr ',' expr GT
+			// LSL.g:327:4: LT expr ',' expr ',' expr ',' expr GT
 			{
-			DebugLocation(314, 4);
-			LT195=(IToken)Match(input,LT,Follow._LT_in_rotLiteral2117); if (state.failed) return retval;
+			DebugLocation(327, 4);
+			LT195=(IToken)Match(input,LT,Follow._LT_in_rotLiteral2126); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_LT.Add(LT195);
 
-			DebugLocation(314, 7);
-			PushFollow(Follow._expr_in_rotLiteral2119);
+			DebugLocation(327, 7);
+			PushFollow(Follow._expr_in_rotLiteral2128);
 			expr196=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr196.Tree);
-			DebugLocation(314, 12);
-			char_literal197=(IToken)Match(input,COMMA,Follow._COMMA_in_rotLiteral2121); if (state.failed) return retval;
+			DebugLocation(327, 12);
+			char_literal197=(IToken)Match(input,COMMA,Follow._COMMA_in_rotLiteral2130); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_COMMA.Add(char_literal197);
 
-			DebugLocation(314, 16);
-			PushFollow(Follow._expr_in_rotLiteral2123);
+			DebugLocation(327, 16);
+			PushFollow(Follow._expr_in_rotLiteral2132);
 			expr198=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr198.Tree);
-			DebugLocation(314, 21);
-			char_literal199=(IToken)Match(input,COMMA,Follow._COMMA_in_rotLiteral2125); if (state.failed) return retval;
+			DebugLocation(327, 21);
+			char_literal199=(IToken)Match(input,COMMA,Follow._COMMA_in_rotLiteral2134); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_COMMA.Add(char_literal199);
 
-			DebugLocation(314, 25);
-			PushFollow(Follow._expr_in_rotLiteral2127);
+			DebugLocation(327, 25);
+			PushFollow(Follow._expr_in_rotLiteral2136);
 			expr200=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr200.Tree);
-			DebugLocation(314, 30);
-			char_literal201=(IToken)Match(input,COMMA,Follow._COMMA_in_rotLiteral2129); if (state.failed) return retval;
+			DebugLocation(327, 30);
+			char_literal201=(IToken)Match(input,COMMA,Follow._COMMA_in_rotLiteral2138); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_COMMA.Add(char_literal201);
 
-			DebugLocation(314, 34);
-			PushFollow(Follow._expr_in_rotLiteral2131);
+			DebugLocation(327, 34);
+			PushFollow(Follow._expr_in_rotLiteral2140);
 			expr202=expr();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_expr.Add(expr202.Tree);
-			DebugLocation(314, 39);
-			GT203=(IToken)Match(input,GT,Follow._GT_in_rotLiteral2133); if (state.failed) return retval;
+			DebugLocation(327, 39);
+			GT203=(IToken)Match(input,GT,Follow._GT_in_rotLiteral2142); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_GT.Add(GT203);
 
 
@@ -8198,22 +8198,22 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 314:42: -> ^( ROTATION_LITERAL[$LT] expr expr expr expr )
+			// 327:42: -> ^( ROTATION_LITERAL[$LT] expr expr expr expr )
 			{
-				DebugLocation(314, 45);
-				// LSL.g:314:45: ^( ROTATION_LITERAL[$LT] expr expr expr expr )
+				DebugLocation(327, 45);
+				// LSL.g:327:45: ^( ROTATION_LITERAL[$LT] expr expr expr expr )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(314, 47);
+				DebugLocation(327, 47);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(ROTATION_LITERAL, LT195), root_1);
 
-				DebugLocation(314, 69);
+				DebugLocation(327, 69);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
-				DebugLocation(314, 74);
+				DebugLocation(327, 74);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
-				DebugLocation(314, 79);
+				DebugLocation(327, 79);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
-				DebugLocation(314, 84);
+				DebugLocation(327, 84);
 				adaptor.AddChild(root_1, stream_expr.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -8252,7 +8252,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				GTDisabled = false;
 
 		}
-		DebugLocation(315, 1);
+		DebugLocation(328, 1);
 		} finally { DebugExitRule(GrammarFileName, "rotLiteral"); }
 		return retval;
 
@@ -8262,7 +8262,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_listLiteral();
 	partial void LeaveRule_listLiteral();
 	// $ANTLR start "listLiteral"
-	// LSL.g:321:1: listLiteral : lo= '[' listContents ']' -> ^( LIST_LITERAL[$lo] listContents ) ;
+	// LSL.g:334:1: listLiteral : lo= '[' listContents ']' -> ^( LIST_LITERAL[$lo] listContents ) ;
 	[GrammarRule("listLiteral")]
 	private AstParserRuleReturnScope<LSLAst, IToken> listLiteral()
 	{
@@ -8285,27 +8285,27 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_80=new RewriteRuleITokenStream(adaptor,"token 80");
 		RewriteRuleSubtreeStream stream_listContents=new RewriteRuleSubtreeStream(adaptor,"rule listContents");
 		try { DebugEnterRule(GrammarFileName, "listLiteral");
-		DebugLocation(321, 1);
+		DebugLocation(334, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 36)) { return retval; }
 
-			// LSL.g:322:2: (lo= '[' listContents ']' -> ^( LIST_LITERAL[$lo] listContents ) )
+			// LSL.g:335:2: (lo= '[' listContents ']' -> ^( LIST_LITERAL[$lo] listContents ) )
 			DebugEnterAlt(1);
-			// LSL.g:322:4: lo= '[' listContents ']'
+			// LSL.g:335:4: lo= '[' listContents ']'
 			{
-			DebugLocation(322, 6);
-			lo=(IToken)Match(input,79,Follow._79_in_listLiteral2165); if (state.failed) return retval;
+			DebugLocation(335, 6);
+			lo=(IToken)Match(input,79,Follow._79_in_listLiteral2174); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_79.Add(lo);
 
-			DebugLocation(322, 11);
-			PushFollow(Follow._listContents_in_listLiteral2167);
+			DebugLocation(335, 11);
+			PushFollow(Follow._listContents_in_listLiteral2176);
 			listContents204=listContents();
 			PopFollow();
 			if (state.failed) return retval;
 			if (state.backtracking == 0) stream_listContents.Add(listContents204.Tree);
-			DebugLocation(322, 24);
-			char_literal205=(IToken)Match(input,80,Follow._80_in_listLiteral2169); if (state.failed) return retval;
+			DebugLocation(335, 24);
+			char_literal205=(IToken)Match(input,80,Follow._80_in_listLiteral2178); if (state.failed) return retval;
 			if (state.backtracking == 0) stream_80.Add(char_literal205);
 
 
@@ -8323,16 +8323,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 			root_0 = (LSLAst)adaptor.Nil();
-			// 322:28: -> ^( LIST_LITERAL[$lo] listContents )
+			// 335:28: -> ^( LIST_LITERAL[$lo] listContents )
 			{
-				DebugLocation(322, 31);
-				// LSL.g:322:31: ^( LIST_LITERAL[$lo] listContents )
+				DebugLocation(335, 31);
+				// LSL.g:335:31: ^( LIST_LITERAL[$lo] listContents )
 				{
 				LSLAst root_1 = (LSLAst)adaptor.Nil();
-				DebugLocation(322, 33);
+				DebugLocation(335, 33);
 				root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(LIST_LITERAL, lo), root_1);
 
-				DebugLocation(322, 51);
+				DebugLocation(335, 51);
 				adaptor.AddChild(root_1, stream_listContents.NextTree());
 
 				adaptor.AddChild(root_0, root_1);
@@ -8368,7 +8368,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 36, listLiteral_StartIndex); }
 
 		}
-		DebugLocation(323, 1);
+		DebugLocation(336, 1);
 		} finally { DebugExitRule(GrammarFileName, "listLiteral"); }
 		return retval;
 
@@ -8378,7 +8378,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	partial void EnterRule_listContents();
 	partial void LeaveRule_listContents();
 	// $ANTLR start "listContents"
-	// LSL.g:325:1: listContents : ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST );
+	// LSL.g:338:1: listContents : ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST );
 	[GrammarRule("listContents")]
 	private AstParserRuleReturnScope<LSLAst, IToken> listContents()
 	{
@@ -8399,12 +8399,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		RewriteRuleITokenStream stream_COMMA=new RewriteRuleITokenStream(adaptor,"token COMMA");
 		RewriteRuleSubtreeStream stream_expr=new RewriteRuleSubtreeStream(adaptor,"rule expr");
 		try { DebugEnterRule(GrammarFileName, "listContents");
-		DebugLocation(325, 1);
+		DebugLocation(338, 1);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 37)) { return retval; }
 
-			// LSL.g:326:2: ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST )
+			// LSL.g:339:2: ( expr ( ',' expr )* -> ^( ELIST ( expr )+ ) | -> ELIST )
 			int alt51=2;
 			try { DebugEnterDecision(51, false);
 			int LA51_1 = input.LA(1);
@@ -8429,16 +8429,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:326:4: expr ( ',' expr )*
+				// LSL.g:339:4: expr ( ',' expr )*
 				{
-				DebugLocation(326, 4);
-				PushFollow(Follow._expr_in_listContents2189);
+				DebugLocation(339, 4);
+				PushFollow(Follow._expr_in_listContents2198);
 				expr206=expr();
 				PopFollow();
 				if (state.failed) return retval;
 				if (state.backtracking == 0) stream_expr.Add(expr206.Tree);
-				DebugLocation(326, 9);
-				// LSL.g:326:9: ( ',' expr )*
+				DebugLocation(339, 9);
+				// LSL.g:339:9: ( ',' expr )*
 				try { DebugEnterSubRule(50);
 				while (true)
 				{
@@ -8457,14 +8457,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 					{
 					case 1:
 						DebugEnterAlt(1);
-						// LSL.g:326:10: ',' expr
+						// LSL.g:339:10: ',' expr
 						{
-						DebugLocation(326, 10);
-						char_literal207=(IToken)Match(input,COMMA,Follow._COMMA_in_listContents2192); if (state.failed) return retval;
+						DebugLocation(339, 10);
+						char_literal207=(IToken)Match(input,COMMA,Follow._COMMA_in_listContents2201); if (state.failed) return retval;
 						if (state.backtracking == 0) stream_COMMA.Add(char_literal207);
 
-						DebugLocation(326, 14);
-						PushFollow(Follow._expr_in_listContents2194);
+						DebugLocation(339, 14);
+						PushFollow(Follow._expr_in_listContents2203);
 						expr208=expr();
 						PopFollow();
 						if (state.failed) return retval;
@@ -8498,23 +8498,23 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 326:21: -> ^( ELIST ( expr )+ )
+				// 339:21: -> ^( ELIST ( expr )+ )
 				{
-					DebugLocation(326, 24);
-					// LSL.g:326:24: ^( ELIST ( expr )+ )
+					DebugLocation(339, 24);
+					// LSL.g:339:24: ^( ELIST ( expr )+ )
 					{
 					LSLAst root_1 = (LSLAst)adaptor.Nil();
-					DebugLocation(326, 26);
+					DebugLocation(339, 26);
 					root_1 = (LSLAst)adaptor.BecomeRoot((LSLAst)adaptor.Create(ELIST, "ELIST"), root_1);
 
-					DebugLocation(326, 32);
+					DebugLocation(339, 32);
 					if (!(stream_expr.HasNext))
 					{
 						throw new RewriteEarlyExitException();
 					}
 					while ( stream_expr.HasNext )
 					{
-						DebugLocation(326, 32);
+						DebugLocation(339, 32);
 						adaptor.AddChild(root_1, stream_expr.NextTree());
 
 					}
@@ -8533,7 +8533,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:327:4:
+				// LSL.g:340:4:
 				{
 
 				{
@@ -8549,9 +8549,9 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
-				// 327:4: -> ELIST
+				// 340:4: -> ELIST
 				{
-					DebugLocation(327, 7);
+					DebugLocation(340, 7);
 					adaptor.AddChild(root_0, (LSLAst)adaptor.Create(ELIST, "ELIST"));
 
 				}
@@ -8586,7 +8586,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			if (state.backtracking > 0) { Memoize(input, 37, listContents_StartIndex); }
 
 		}
-		DebugLocation(328, 1);
+		DebugLocation(341, 1);
 		} finally { DebugExitRule(GrammarFileName, "listContents"); }
 		return retval;
 
@@ -8604,12 +8604,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred15_LSL_fragment", 52);
 		try
 		{
-			// LSL.g:134:4: ( funcBlock )
+			// LSL.g:147:4: ( funcBlock )
 			DebugEnterAlt(1);
-			// LSL.g:134:4: funcBlock
+			// LSL.g:147:4: funcBlock
 			{
-			DebugLocation(134, 4);
-			PushFollow(Follow._funcBlock_in_synpred15_LSL516);
+			DebugLocation(147, 4);
+			PushFollow(Follow._funcBlock_in_synpred15_LSL525);
 			funcBlock();
 			PopFollow();
 			if (state.failed) return;
@@ -8639,14 +8639,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred29_LSL_fragment", 66);
 		try
 		{
-			// LSL.g:155:43: ( 'else' e= statement )
+			// LSL.g:168:43: ( 'else' e= statement )
 			DebugEnterAlt(1);
-			// LSL.g:155:43: 'else' e= statement
+			// LSL.g:168:43: 'else' e= statement
 			{
-			DebugLocation(155, 43);
-			Match(input,84,Follow._84_in_synpred29_LSL714); if (state.failed) return;
-			DebugLocation(155, 51);
-			PushFollow(Follow._statement_in_synpred29_LSL718);
+			DebugLocation(168, 43);
+			Match(input,84,Follow._84_in_synpred29_LSL723); if (state.failed) return;
+			DebugLocation(168, 51);
+			PushFollow(Follow._statement_in_synpred29_LSL727);
 			e=statement();
 			PopFollow();
 			if (state.failed) return;
@@ -8674,11 +8674,11 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred66_LSL_fragment", 103);
 		try
 		{
-			// LSL.g:228:23: ( ( '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '<<=' | '>>=' ) assignmentExpression )
+			// LSL.g:241:23: ( ( '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '<<=' | '>>=' ) assignmentExpression )
 			DebugEnterAlt(1);
-			// LSL.g:228:23: ( '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '<<=' | '>>=' ) assignmentExpression
+			// LSL.g:241:23: ( '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '<<=' | '>>=' ) assignmentExpression
 			{
-			DebugLocation(228, 23);
+			DebugLocation(241, 23);
 			if (input.LA(1)==ASSIGN_EQ||input.LA(1)==58||input.LA(1)==62||input.LA(1)==65||input.LA(1)==67||input.LA(1)==70||input.LA(1)==72||input.LA(1)==77)
 			{
 				input.Consume();
@@ -8692,8 +8692,8 @@ public partial class LSLParser : Antlr.Runtime.Parser
 				throw mse;
 			}
 
-			DebugLocation(228, 88);
-			PushFollow(Follow._assignmentExpression_in_synpred66_LSL1518);
+			DebugLocation(241, 88);
+			PushFollow(Follow._assignmentExpression_in_synpred66_LSL1527);
 			assignmentExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -8721,18 +8721,18 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred75_LSL_fragment", 112);
 		try
 		{
-			// LSL.g:244:37: ({...}? => '>' )
+			// LSL.g:257:37: ({...}? => '>' )
 			DebugEnterAlt(1);
-			// LSL.g:244:37: {...}? => '>'
+			// LSL.g:257:37: {...}? => '>'
 			{
-			DebugLocation(244, 37);
+			DebugLocation(257, 37);
 			if (!((GTNotDisabled())))
 			{
 				if (state.backtracking>0) {state.failed=true; return;}
 				throw new FailedPredicateException(input, "synpred75_LSL", "GTNotDisabled()");
 			}
-			DebugLocation(244, 59);
-			Match(input,GT,Follow._GT_in_synpred75_LSL1630); if (state.failed) return;
+			DebugLocation(257, 59);
+			Match(input,GT,Follow._GT_in_synpred75_LSL1639); if (state.failed) return;
 
 			}
 
@@ -8757,12 +8757,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred77_LSL_fragment", 114);
 		try
 		{
-			// LSL.g:244:29: ( ( '<' |{...}? => '>' | '<=' |{...}? => '>=' ) {...}? binaryBitwiseExpression )
+			// LSL.g:257:29: ( ( '<' |{...}? => '>' | '<=' |{...}? => '>=' ) {...}? binaryBitwiseExpression )
 			DebugEnterAlt(1);
-			// LSL.g:244:29: ( '<' |{...}? => '>' | '<=' |{...}? => '>=' ) {...}? binaryBitwiseExpression
+			// LSL.g:257:29: ( '<' |{...}? => '>' | '<=' |{...}? => '>=' ) {...}? binaryBitwiseExpression
 			{
-			DebugLocation(244, 29);
-			// LSL.g:244:29: ( '<' |{...}? => '>' | '<=' |{...}? => '>=' )
+			DebugLocation(257, 29);
+			// LSL.g:257:29: ( '<' |{...}? => '>' | '<=' |{...}? => '>=' )
 			int alt64=4;
 			try { DebugEnterSubRule(64);
 			try { DebugEnterDecision(64, false);
@@ -8796,49 +8796,49 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			{
 			case 1:
 				DebugEnterAlt(1);
-				// LSL.g:244:30: '<'
+				// LSL.g:257:30: '<'
 				{
-				DebugLocation(244, 30);
-				Match(input,LT,Follow._LT_in_synpred77_LSL1621); if (state.failed) return;
+				DebugLocation(257, 30);
+				Match(input,LT,Follow._LT_in_synpred77_LSL1630); if (state.failed) return;
 
 				}
 				break;
 			case 2:
 				DebugEnterAlt(2);
-				// LSL.g:244:37: {...}? => '>'
+				// LSL.g:257:37: {...}? => '>'
 				{
-				DebugLocation(244, 37);
+				DebugLocation(257, 37);
 				if (!((GTNotDisabled())))
 				{
 					if (state.backtracking>0) {state.failed=true; return;}
 					throw new FailedPredicateException(input, "synpred77_LSL", "GTNotDisabled()");
 				}
-				DebugLocation(244, 59);
-				Match(input,GT,Follow._GT_in_synpred77_LSL1630); if (state.failed) return;
+				DebugLocation(257, 59);
+				Match(input,GT,Follow._GT_in_synpred77_LSL1639); if (state.failed) return;
 
 				}
 				break;
 			case 3:
 				DebugEnterAlt(3);
-				// LSL.g:244:66: '<='
+				// LSL.g:257:66: '<='
 				{
-				DebugLocation(244, 66);
-				Match(input,73,Follow._73_in_synpred77_LSL1635); if (state.failed) return;
+				DebugLocation(257, 66);
+				Match(input,73,Follow._73_in_synpred77_LSL1644); if (state.failed) return;
 
 				}
 				break;
 			case 4:
 				DebugEnterAlt(4);
-				// LSL.g:244:74: {...}? => '>='
+				// LSL.g:257:74: {...}? => '>='
 				{
-				DebugLocation(244, 74);
+				DebugLocation(257, 74);
 				if (!((GTNotDisabled())))
 				{
 					if (state.backtracking>0) {state.failed=true; return;}
 					throw new FailedPredicateException(input, "synpred77_LSL", "GTNotDisabled()");
 				}
-				DebugLocation(244, 96);
-				Match(input,75,Follow._75_in_synpred77_LSL1644); if (state.failed) return;
+				DebugLocation(257, 96);
+				Match(input,75,Follow._75_in_synpred77_LSL1653); if (state.failed) return;
 
 				}
 				break;
@@ -8846,14 +8846,14 @@ public partial class LSLParser : Antlr.Runtime.Parser
 			}
 			} finally { DebugExitSubRule(64); }
 
-			DebugLocation(244, 103);
+			DebugLocation(257, 103);
 			if (!((IsNotVector())))
 			{
 				if (state.backtracking>0) {state.failed=true; return;}
 				throw new FailedPredicateException(input, "synpred77_LSL", "IsNotVector()");
 			}
-			DebugLocation(244, 120);
-			PushFollow(Follow._binaryBitwiseExpression_in_synpred77_LSL1650);
+			DebugLocation(257, 120);
+			PushFollow(Follow._binaryBitwiseExpression_in_synpred77_LSL1659);
 			binaryBitwiseExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -8881,12 +8881,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred98_LSL_fragment", 135);
 		try
 		{
-			// LSL.g:296:4: ( vecLiteral )
+			// LSL.g:309:4: ( vecLiteral )
 			DebugEnterAlt(1);
-			// LSL.g:296:4: vecLiteral
+			// LSL.g:309:4: vecLiteral
 			{
-			DebugLocation(296, 4);
-			PushFollow(Follow._vecLiteral_in_synpred98_LSL2027);
+			DebugLocation(309, 4);
+			PushFollow(Follow._vecLiteral_in_synpred98_LSL2036);
 			vecLiteral();
 			PopFollow();
 			if (state.failed) return;
@@ -8914,12 +8914,12 @@ public partial class LSLParser : Antlr.Runtime.Parser
 		TraceIn("synpred100_LSL_fragment", 137);
 		try
 		{
-			// LSL.g:298:4: ( rotLiteral )
+			// LSL.g:311:4: ( rotLiteral )
 			DebugEnterAlt(1);
-			// LSL.g:298:4: rotLiteral
+			// LSL.g:311:4: rotLiteral
 			{
-			DebugLocation(298, 4);
-			PushFollow(Follow._rotLiteral_in_synpred100_LSL2037);
+			DebugLocation(311, 4);
+			PushFollow(Follow._rotLiteral_in_synpred100_LSL2046);
 			rotLiteral();
 			PopFollow();
 			if (state.failed) return;
@@ -8965,262 +8965,262 @@ public partial class LSLParser : Antlr.Runtime.Parser
 	#region Follow sets
 	private static class Follow
 	{
-		public static readonly BitSet _globalStmt_in_prog283 = new BitSet(new ulong[]{0x4000800800C0UL,0x2040000UL});
-		public static readonly BitSet _EOF_in_prog286 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _varDecl_in_globalStmt299 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _NEWLINE_in_globalStmt304 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _COMMENT_SINGLE_in_globalStmt310 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _COMMENT_BLOCK_in_globalStmt317 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _funcDef_in_globalStmt323 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _stateDef_in_globalStmt328 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _89_in_stateDef339 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_stateDef341 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
-		public static readonly BitSet _stateBlock_in_stateDef343 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _82_in_stateDef361 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
-		public static readonly BitSet _stateBlock_in_stateDef363 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _91_in_stateBlock389 = new BitSet(new ulong[]{0x800800C0UL,0x40000000UL});
-		public static readonly BitSet _stateBlockContent_in_stateBlock391 = new BitSet(new ulong[]{0x800800C0UL,0x40000000UL});
-		public static readonly BitSet _94_in_stateBlock394 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _NEWLINE_in_stateBlockContent418 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _COMMENT_SINGLE_in_stateBlockContent424 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _COMMENT_BLOCK_in_stateBlockContent431 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _eventDef_in_stateBlockContent437 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _TYPE_in_funcDef447 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcDef451 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_funcDef453 = new BitSet(new ulong[]{0x408000000000UL});
-		public static readonly BitSet _paramList_in_funcDef456 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_funcDef460 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
-		public static readonly BitSet _funcBlock_in_funcDef462 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _91_in_funcBlock491 = new BitSet(new ulong[]{0x4100840800C0UL,0x4FE84005UL});
-		public static readonly BitSet _funcBlockContent_in_funcBlock493 = new BitSet(new ulong[]{0x4100840800C0UL,0x4FE84005UL});
-		public static readonly BitSet _94_in_funcBlock496 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _funcBlock_in_statement516 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _funcBlockContent_in_statement521 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SEMI_in_exprStatement532 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _expression_in_exprStatement537 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_exprStatement539 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _78_in_label553 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_label555 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent578 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _LPAREN_in_funcBlockContent585 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _lhs_in_funcBlockContent588 = new BitSet(new ulong[]{0x4400000000000010UL,0x215AUL});
-		public static readonly BitSet _68_in_funcBlockContent591 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent595 = new BitSet(new ulong[]{0x4400000000000010UL,0x214AUL});
-		public static readonly BitSet _ASSIGN_EQ_in_funcBlockContent602 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _65_in_funcBlockContent608 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _67_in_funcBlockContent614 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _62_in_funcBlockContent620 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _70_in_funcBlockContent626 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _58_in_funcBlockContent632 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _72_in_funcBlockContent638 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _77_in_funcBlockContent644 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_funcBlockContent647 = new BitSet(new ulong[]{0x18000000000UL});
-		public static readonly BitSet _RPAREN_in_funcBlockContent649 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent652 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _86_in_funcBlockContent701 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_funcBlockContent703 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_funcBlockContent705 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_funcBlockContent707 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
-		public static readonly BitSet _statement_in_funcBlockContent711 = new BitSet(new ulong[]{0x2UL,0x100000UL});
-		public static readonly BitSet _84_in_funcBlockContent714 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
-		public static readonly BitSet _statement_in_funcBlockContent718 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _90_in_funcBlockContent753 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_funcBlockContent755 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_funcBlockContent757 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_funcBlockContent759 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
-		public static readonly BitSet _statement_in_funcBlockContent761 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _85_in_funcBlockContent781 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_funcBlockContent783 = new BitSet(new ulong[]{0x8011004C488000UL,0x80008005UL});
-		public static readonly BitSet _exprStatement_in_funcBlockContent787 = new BitSet(new ulong[]{0x8011004C488000UL,0x80008005UL});
-		public static readonly BitSet _exprStatement_in_funcBlockContent791 = new BitSet(new ulong[]{0x8010804C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_funcBlockContent795 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_funcBlockContent798 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
-		public static readonly BitSet _statement_in_funcBlockContent800 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _83_in_funcBlockContent831 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
-		public static readonly BitSet _statement_in_funcBlockContent833 = new BitSet(new ulong[]{0x0UL,0x4000000UL});
-		public static readonly BitSet _90_in_funcBlockContent835 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_funcBlockContent837 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_funcBlockContent839 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_funcBlockContent841 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent843 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _varDecl_in_funcBlockContent864 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _funcCall_in_funcBlockContent869 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _64_in_funcBlockContent884 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent886 = new BitSet(new ulong[]{0x10000000000UL,0x10UL});
-		public static readonly BitSet _68_in_funcBlockContent889 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent893 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent897 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _66_in_funcBlockContent946 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent948 = new BitSet(new ulong[]{0x10000000000UL,0x10UL});
-		public static readonly BitSet _68_in_funcBlockContent951 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent955 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent959 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _ID_in_funcBlockContent1006 = new BitSet(new ulong[]{0x0UL,0x11UL});
-		public static readonly BitSet _68_in_funcBlockContent1009 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent1013 = new BitSet(new ulong[]{0x0UL,0x1UL});
-		public static readonly BitSet _64_in_funcBlockContent1017 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent1019 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _ID_in_funcBlockContent1068 = new BitSet(new ulong[]{0x0UL,0x14UL});
-		public static readonly BitSet _68_in_funcBlockContent1071 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent1075 = new BitSet(new ulong[]{0x0UL,0x4UL});
-		public static readonly BitSet _66_in_funcBlockContent1079 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent1081 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _88_in_funcBlockContent1132 = new BitSet(new ulong[]{0x8011004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_funcBlockContent1134 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent1137 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _89_in_funcBlockContent1154 = new BitSet(new ulong[]{0x80000UL,0x40000UL});
-		public static readonly BitSet _ID_in_funcBlockContent1157 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _82_in_funcBlockContent1161 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent1164 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _label_in_funcBlockContent1179 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent1181 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _87_in_funcBlockContent1187 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_funcBlockContent1189 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcBlockContent1191 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _funcBlock_in_funcBlockContent1204 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _NEWLINE_in_funcBlockContent1210 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _COMMENT_SINGLE_in_funcBlockContent1216 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _COMMENT_BLOCK_in_funcBlockContent1223 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _ID_in_lhs1235 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _ID_in_funcCall1252 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_funcCall1254 = new BitSet(new ulong[]{0x8010804C488000UL,0x80008005UL});
-		public static readonly BitSet _callParamList_in_funcCall1256 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_funcCall1258 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_funcCall1260 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _ID_in_eventDef1280 = new BitSet(new ulong[]{0x4000000UL});
-		public static readonly BitSet _LPAREN_in_eventDef1282 = new BitSet(new ulong[]{0x408000000000UL});
-		public static readonly BitSet _paramList_in_eventDef1285 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_eventDef1289 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
-		public static readonly BitSet _funcBlock_in_eventDef1291 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _paramDecl_in_paramList1318 = new BitSet(new ulong[]{0x22UL});
-		public static readonly BitSet _COMMA_in_paramList1321 = new BitSet(new ulong[]{0x400000000000UL});
-		public static readonly BitSet _paramDecl_in_paramList1323 = new BitSet(new ulong[]{0x22UL});
-		public static readonly BitSet _TYPE_in_paramDecl1342 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_paramDecl1344 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _TYPE_in_varDecl1365 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_varDecl1367 = new BitSet(new ulong[]{0x10000000010UL});
-		public static readonly BitSet _ASSIGN_EQ_in_varDecl1370 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_varDecl1372 = new BitSet(new ulong[]{0x10000000000UL});
-		public static readonly BitSet _SEMI_in_varDecl1376 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _expr_in_callParamList1402 = new BitSet(new ulong[]{0x22UL});
-		public static readonly BitSet _COMMA_in_callParamList1405 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_callParamList1407 = new BitSet(new ulong[]{0x22UL});
-		public static readonly BitSet _expr_in_expression1440 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _assignmentExpression_in_expr1463 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _booleanExpression_in_assignmentExpression1475 = new BitSet(new ulong[]{0x4400000000000012UL,0x214AUL});
-		public static readonly BitSet _ASSIGN_EQ_in_assignmentExpression1479 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _65_in_assignmentExpression1484 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _67_in_assignmentExpression1489 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _62_in_assignmentExpression1494 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _70_in_assignmentExpression1499 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _58_in_assignmentExpression1504 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _72_in_assignmentExpression1509 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _77_in_assignmentExpression1514 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _assignmentExpression_in_assignmentExpression1518 = new BitSet(new ulong[]{0x4400000000000012UL,0x214AUL});
-		public static readonly BitSet _bitwiseExpression_in_booleanExpression1532 = new BitSet(new ulong[]{0x800000000000002UL,0x20000000UL});
-		public static readonly BitSet _93_in_booleanExpression1536 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _59_in_booleanExpression1541 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _bitwiseExpression_in_booleanExpression1545 = new BitSet(new ulong[]{0x800000000000002UL,0x20000000UL});
-		public static readonly BitSet _equalityExpression_in_bitwiseExpression1558 = new BitSet(new ulong[]{0x1000000000000002UL,0x10020000UL});
-		public static readonly BitSet _92_in_bitwiseExpression1562 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _60_in_bitwiseExpression1567 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _81_in_bitwiseExpression1572 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _equalityExpression_in_bitwiseExpression1576 = new BitSet(new ulong[]{0x1000000000000002UL,0x10020000UL});
-		public static readonly BitSet _relationalExpression_in_equalityExpression1591 = new BitSet(new ulong[]{0x100000000000002UL,0x400UL});
-		public static readonly BitSet _56_in_equalityExpression1595 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _74_in_equalityExpression1600 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _relationalExpression_in_equalityExpression1604 = new BitSet(new ulong[]{0x100000000000002UL,0x400UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_relationalExpression1617 = new BitSet(new ulong[]{0x8040002UL,0xA00UL});
-		public static readonly BitSet _LT_in_relationalExpression1621 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _GT_in_relationalExpression1630 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _73_in_relationalExpression1635 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _75_in_relationalExpression1644 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_relationalExpression1650 = new BitSet(new ulong[]{0x8040002UL,0xA00UL});
-		public static readonly BitSet _additiveExpression_in_binaryBitwiseExpression1663 = new BitSet(new ulong[]{0x2UL,0x1080UL});
-		public static readonly BitSet _71_in_binaryBitwiseExpression1667 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _76_in_binaryBitwiseExpression1672 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _additiveExpression_in_binaryBitwiseExpression1676 = new BitSet(new ulong[]{0x2UL,0x1080UL});
-		public static readonly BitSet _multiplicativeExpression_in_additiveExpression1689 = new BitSet(new ulong[]{0x8000000040000002UL});
-		public static readonly BitSet _63_in_additiveExpression1693 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _MINUS_in_additiveExpression1698 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _multiplicativeExpression_in_additiveExpression1702 = new BitSet(new ulong[]{0x8000000040000002UL});
-		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1716 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
-		public static readonly BitSet _61_in_multiplicativeExpression1720 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1723 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
-		public static readonly BitSet _69_in_multiplicativeExpression1727 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1730 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
-		public static readonly BitSet _57_in_multiplicativeExpression1734 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1737 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
-		public static readonly BitSet _MINUS_in_unaryExpression1755 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_unaryExpression1757 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _55_in_unaryExpression1773 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_unaryExpression1775 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _95_in_unaryExpression1791 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_unaryExpression1793 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _typeCastExpression_in_unaryExpression1807 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _LPAREN_in_typeCastExpression1818 = new BitSet(new ulong[]{0x400000000000UL});
-		public static readonly BitSet _TYPE_in_typeCastExpression1820 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_typeCastExpression1822 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _unaryExpression_in_typeCastExpression1824 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _preIncDecExpression_in_typeCastExpression1839 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _64_in_preIncDecExpression1852 = new BitSet(new ulong[]{0x10000C488000UL,0x8000UL});
-		public static readonly BitSet _postfixExpression_in_preIncDecExpression1854 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _66_in_preIncDecExpression1871 = new BitSet(new ulong[]{0x10000C488000UL,0x8000UL});
-		public static readonly BitSet _postfixExpression_in_preIncDecExpression1873 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _postfixExpression_in_preIncDecExpression1887 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _primary_in_postfixExpression1904 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
-		public static readonly BitSet _LPAREN_in_postfixExpression1923 = new BitSet(new ulong[]{0x8010804C488000UL,0x80008005UL});
-		public static readonly BitSet _callParamList_in_postfixExpression1926 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_postfixExpression1928 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
-		public static readonly BitSet _64_in_postfixExpression1943 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
-		public static readonly BitSet _66_in_postfixExpression1958 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
-		public static readonly BitSet _68_in_postfixExpression1973 = new BitSet(new ulong[]{0x80000UL});
-		public static readonly BitSet _ID_in_postfixExpression1976 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
-		public static readonly BitSet _STRING_LITERAL_in_primary2011 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _INTEGER_LITERAL_in_primary2016 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _FLOAT_LITERAL_in_primary2022 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _vecLiteral_in_primary2027 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _listLiteral_in_primary2032 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _rotLiteral_in_primary2037 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _ID_in_primary2042 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _LPAREN_in_primary2047 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expression_in_primary2049 = new BitSet(new ulong[]{0x8000000000UL});
-		public static readonly BitSet _RPAREN_in_primary2051 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _LT_in_vecLiteral2071 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_vecLiteral2073 = new BitSet(new ulong[]{0x20UL});
-		public static readonly BitSet _COMMA_in_vecLiteral2075 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_vecLiteral2077 = new BitSet(new ulong[]{0x20UL});
-		public static readonly BitSet _COMMA_in_vecLiteral2079 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_vecLiteral2081 = new BitSet(new ulong[]{0x40000UL});
-		public static readonly BitSet _GT_in_vecLiteral2083 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _LT_in_rotLiteral2117 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_rotLiteral2119 = new BitSet(new ulong[]{0x20UL});
-		public static readonly BitSet _COMMA_in_rotLiteral2121 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_rotLiteral2123 = new BitSet(new ulong[]{0x20UL});
-		public static readonly BitSet _COMMA_in_rotLiteral2125 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_rotLiteral2127 = new BitSet(new ulong[]{0x20UL});
-		public static readonly BitSet _COMMA_in_rotLiteral2129 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_rotLiteral2131 = new BitSet(new ulong[]{0x40000UL});
-		public static readonly BitSet _GT_in_rotLiteral2133 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _79_in_listLiteral2165 = new BitSet(new ulong[]{0x8010004C488000UL,0x80018005UL});
-		public static readonly BitSet _listContents_in_listLiteral2167 = new BitSet(new ulong[]{0x0UL,0x10000UL});
-		public static readonly BitSet _80_in_listLiteral2169 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _expr_in_listContents2189 = new BitSet(new ulong[]{0x22UL});
-		public static readonly BitSet _COMMA_in_listContents2192 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _expr_in_listContents2194 = new BitSet(new ulong[]{0x22UL});
-		public static readonly BitSet _funcBlock_in_synpred15_LSL516 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _84_in_synpred29_LSL714 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
-		public static readonly BitSet _statement_in_synpred29_LSL718 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _set_in_synpred66_LSL1478 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _assignmentExpression_in_synpred66_LSL1518 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _GT_in_synpred75_LSL1630 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _LT_in_synpred77_LSL1621 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _GT_in_synpred77_LSL1630 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _73_in_synpred77_LSL1635 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _75_in_synpred77_LSL1644 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_synpred77_LSL1650 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _vecLiteral_in_synpred98_LSL2027 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _rotLiteral_in_synpred100_LSL2037 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _globalStmt_in_prog292 = new BitSet(new ulong[]{0x4000800800C0UL,0x2040000UL});
+		public static readonly BitSet _EOF_in_prog295 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _varDecl_in_globalStmt308 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _NEWLINE_in_globalStmt313 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _COMMENT_SINGLE_in_globalStmt319 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _COMMENT_BLOCK_in_globalStmt326 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _funcDef_in_globalStmt332 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _stateDef_in_globalStmt337 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _89_in_stateDef348 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_stateDef350 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
+		public static readonly BitSet _stateBlock_in_stateDef352 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _82_in_stateDef370 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
+		public static readonly BitSet _stateBlock_in_stateDef372 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _91_in_stateBlock398 = new BitSet(new ulong[]{0x800800C0UL,0x40000000UL});
+		public static readonly BitSet _stateBlockContent_in_stateBlock400 = new BitSet(new ulong[]{0x800800C0UL,0x40000000UL});
+		public static readonly BitSet _94_in_stateBlock403 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _NEWLINE_in_stateBlockContent427 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _COMMENT_SINGLE_in_stateBlockContent433 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _COMMENT_BLOCK_in_stateBlockContent440 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _eventDef_in_stateBlockContent446 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _TYPE_in_funcDef456 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcDef460 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_funcDef462 = new BitSet(new ulong[]{0x408000000000UL});
+		public static readonly BitSet _paramList_in_funcDef465 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_funcDef469 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
+		public static readonly BitSet _funcBlock_in_funcDef471 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _91_in_funcBlock500 = new BitSet(new ulong[]{0x4100840800C0UL,0x4FE84005UL});
+		public static readonly BitSet _funcBlockContent_in_funcBlock502 = new BitSet(new ulong[]{0x4100840800C0UL,0x4FE84005UL});
+		public static readonly BitSet _94_in_funcBlock505 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _funcBlock_in_statement525 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _funcBlockContent_in_statement530 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SEMI_in_exprStatement541 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _expression_in_exprStatement546 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_exprStatement548 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _78_in_label562 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_label564 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent587 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _LPAREN_in_funcBlockContent594 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _lhs_in_funcBlockContent597 = new BitSet(new ulong[]{0x4400000000000010UL,0x215AUL});
+		public static readonly BitSet _68_in_funcBlockContent600 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent604 = new BitSet(new ulong[]{0x4400000000000010UL,0x214AUL});
+		public static readonly BitSet _ASSIGN_EQ_in_funcBlockContent611 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _65_in_funcBlockContent617 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _67_in_funcBlockContent623 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _62_in_funcBlockContent629 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _70_in_funcBlockContent635 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _58_in_funcBlockContent641 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _72_in_funcBlockContent647 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _77_in_funcBlockContent653 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_funcBlockContent656 = new BitSet(new ulong[]{0x18000000000UL});
+		public static readonly BitSet _RPAREN_in_funcBlockContent658 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent661 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _86_in_funcBlockContent710 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_funcBlockContent712 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_funcBlockContent714 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_funcBlockContent716 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
+		public static readonly BitSet _statement_in_funcBlockContent720 = new BitSet(new ulong[]{0x2UL,0x100000UL});
+		public static readonly BitSet _84_in_funcBlockContent723 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
+		public static readonly BitSet _statement_in_funcBlockContent727 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _90_in_funcBlockContent762 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_funcBlockContent764 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_funcBlockContent766 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_funcBlockContent768 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
+		public static readonly BitSet _statement_in_funcBlockContent770 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _85_in_funcBlockContent790 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_funcBlockContent792 = new BitSet(new ulong[]{0x8011004C488000UL,0x80008005UL});
+		public static readonly BitSet _exprStatement_in_funcBlockContent796 = new BitSet(new ulong[]{0x8011004C488000UL,0x80008005UL});
+		public static readonly BitSet _exprStatement_in_funcBlockContent800 = new BitSet(new ulong[]{0x8010804C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_funcBlockContent804 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_funcBlockContent807 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
+		public static readonly BitSet _statement_in_funcBlockContent809 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _83_in_funcBlockContent840 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
+		public static readonly BitSet _statement_in_funcBlockContent842 = new BitSet(new ulong[]{0x0UL,0x4000000UL});
+		public static readonly BitSet _90_in_funcBlockContent844 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_funcBlockContent846 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_funcBlockContent848 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_funcBlockContent850 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent852 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _varDecl_in_funcBlockContent873 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _funcCall_in_funcBlockContent878 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _64_in_funcBlockContent893 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent895 = new BitSet(new ulong[]{0x10000000000UL,0x10UL});
+		public static readonly BitSet _68_in_funcBlockContent898 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent902 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent906 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _66_in_funcBlockContent955 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent957 = new BitSet(new ulong[]{0x10000000000UL,0x10UL});
+		public static readonly BitSet _68_in_funcBlockContent960 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent964 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent968 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _ID_in_funcBlockContent1015 = new BitSet(new ulong[]{0x0UL,0x11UL});
+		public static readonly BitSet _68_in_funcBlockContent1018 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent1022 = new BitSet(new ulong[]{0x0UL,0x1UL});
+		public static readonly BitSet _64_in_funcBlockContent1026 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent1028 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _ID_in_funcBlockContent1077 = new BitSet(new ulong[]{0x0UL,0x14UL});
+		public static readonly BitSet _68_in_funcBlockContent1080 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent1084 = new BitSet(new ulong[]{0x0UL,0x4UL});
+		public static readonly BitSet _66_in_funcBlockContent1088 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent1090 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _88_in_funcBlockContent1141 = new BitSet(new ulong[]{0x8011004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_funcBlockContent1143 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent1146 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _89_in_funcBlockContent1163 = new BitSet(new ulong[]{0x80000UL,0x40000UL});
+		public static readonly BitSet _ID_in_funcBlockContent1166 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _82_in_funcBlockContent1170 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent1173 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _label_in_funcBlockContent1188 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent1190 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _87_in_funcBlockContent1196 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_funcBlockContent1198 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcBlockContent1200 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _funcBlock_in_funcBlockContent1213 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _NEWLINE_in_funcBlockContent1219 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _COMMENT_SINGLE_in_funcBlockContent1225 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _COMMENT_BLOCK_in_funcBlockContent1232 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _ID_in_lhs1244 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _ID_in_funcCall1261 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_funcCall1263 = new BitSet(new ulong[]{0x8010804C488000UL,0x80008005UL});
+		public static readonly BitSet _callParamList_in_funcCall1265 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_funcCall1267 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_funcCall1269 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _ID_in_eventDef1289 = new BitSet(new ulong[]{0x4000000UL});
+		public static readonly BitSet _LPAREN_in_eventDef1291 = new BitSet(new ulong[]{0x408000000000UL});
+		public static readonly BitSet _paramList_in_eventDef1294 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_eventDef1298 = new BitSet(new ulong[]{0x0UL,0x8000000UL});
+		public static readonly BitSet _funcBlock_in_eventDef1300 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _paramDecl_in_paramList1327 = new BitSet(new ulong[]{0x22UL});
+		public static readonly BitSet _COMMA_in_paramList1330 = new BitSet(new ulong[]{0x400000000000UL});
+		public static readonly BitSet _paramDecl_in_paramList1332 = new BitSet(new ulong[]{0x22UL});
+		public static readonly BitSet _TYPE_in_paramDecl1351 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_paramDecl1353 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _TYPE_in_varDecl1374 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_varDecl1376 = new BitSet(new ulong[]{0x10000000010UL});
+		public static readonly BitSet _ASSIGN_EQ_in_varDecl1379 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_varDecl1381 = new BitSet(new ulong[]{0x10000000000UL});
+		public static readonly BitSet _SEMI_in_varDecl1385 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _expr_in_callParamList1411 = new BitSet(new ulong[]{0x22UL});
+		public static readonly BitSet _COMMA_in_callParamList1414 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_callParamList1416 = new BitSet(new ulong[]{0x22UL});
+		public static readonly BitSet _expr_in_expression1449 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _assignmentExpression_in_expr1472 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _booleanExpression_in_assignmentExpression1484 = new BitSet(new ulong[]{0x4400000000000012UL,0x214AUL});
+		public static readonly BitSet _ASSIGN_EQ_in_assignmentExpression1488 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _65_in_assignmentExpression1493 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _67_in_assignmentExpression1498 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _62_in_assignmentExpression1503 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _70_in_assignmentExpression1508 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _58_in_assignmentExpression1513 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _72_in_assignmentExpression1518 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _77_in_assignmentExpression1523 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _assignmentExpression_in_assignmentExpression1527 = new BitSet(new ulong[]{0x4400000000000012UL,0x214AUL});
+		public static readonly BitSet _bitwiseExpression_in_booleanExpression1541 = new BitSet(new ulong[]{0x800000000000002UL,0x20000000UL});
+		public static readonly BitSet _93_in_booleanExpression1545 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _59_in_booleanExpression1550 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _bitwiseExpression_in_booleanExpression1554 = new BitSet(new ulong[]{0x800000000000002UL,0x20000000UL});
+		public static readonly BitSet _equalityExpression_in_bitwiseExpression1567 = new BitSet(new ulong[]{0x1000000000000002UL,0x10020000UL});
+		public static readonly BitSet _92_in_bitwiseExpression1571 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _60_in_bitwiseExpression1576 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _81_in_bitwiseExpression1581 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _equalityExpression_in_bitwiseExpression1585 = new BitSet(new ulong[]{0x1000000000000002UL,0x10020000UL});
+		public static readonly BitSet _relationalExpression_in_equalityExpression1600 = new BitSet(new ulong[]{0x100000000000002UL,0x400UL});
+		public static readonly BitSet _56_in_equalityExpression1604 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _74_in_equalityExpression1609 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _relationalExpression_in_equalityExpression1613 = new BitSet(new ulong[]{0x100000000000002UL,0x400UL});
+		public static readonly BitSet _binaryBitwiseExpression_in_relationalExpression1626 = new BitSet(new ulong[]{0x8040002UL,0xA00UL});
+		public static readonly BitSet _LT_in_relationalExpression1630 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _GT_in_relationalExpression1639 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _73_in_relationalExpression1644 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _75_in_relationalExpression1653 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _binaryBitwiseExpression_in_relationalExpression1659 = new BitSet(new ulong[]{0x8040002UL,0xA00UL});
+		public static readonly BitSet _additiveExpression_in_binaryBitwiseExpression1672 = new BitSet(new ulong[]{0x2UL,0x1080UL});
+		public static readonly BitSet _71_in_binaryBitwiseExpression1676 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _76_in_binaryBitwiseExpression1681 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _additiveExpression_in_binaryBitwiseExpression1685 = new BitSet(new ulong[]{0x2UL,0x1080UL});
+		public static readonly BitSet _multiplicativeExpression_in_additiveExpression1698 = new BitSet(new ulong[]{0x8000000040000002UL});
+		public static readonly BitSet _63_in_additiveExpression1702 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _MINUS_in_additiveExpression1707 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _multiplicativeExpression_in_additiveExpression1711 = new BitSet(new ulong[]{0x8000000040000002UL});
+		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1725 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
+		public static readonly BitSet _61_in_multiplicativeExpression1729 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1732 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
+		public static readonly BitSet _69_in_multiplicativeExpression1736 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1739 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
+		public static readonly BitSet _57_in_multiplicativeExpression1743 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_multiplicativeExpression1746 = new BitSet(new ulong[]{0x2200000000000002UL,0x20UL});
+		public static readonly BitSet _MINUS_in_unaryExpression1764 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_unaryExpression1766 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _55_in_unaryExpression1782 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_unaryExpression1784 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _95_in_unaryExpression1800 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_unaryExpression1802 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _typeCastExpression_in_unaryExpression1816 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _LPAREN_in_typeCastExpression1827 = new BitSet(new ulong[]{0x400000000000UL});
+		public static readonly BitSet _TYPE_in_typeCastExpression1829 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_typeCastExpression1831 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _unaryExpression_in_typeCastExpression1833 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _preIncDecExpression_in_typeCastExpression1848 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _64_in_preIncDecExpression1861 = new BitSet(new ulong[]{0x10000C488000UL,0x8000UL});
+		public static readonly BitSet _postfixExpression_in_preIncDecExpression1863 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _66_in_preIncDecExpression1880 = new BitSet(new ulong[]{0x10000C488000UL,0x8000UL});
+		public static readonly BitSet _postfixExpression_in_preIncDecExpression1882 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _postfixExpression_in_preIncDecExpression1896 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _primary_in_postfixExpression1913 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
+		public static readonly BitSet _LPAREN_in_postfixExpression1932 = new BitSet(new ulong[]{0x8010804C488000UL,0x80008005UL});
+		public static readonly BitSet _callParamList_in_postfixExpression1935 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_postfixExpression1937 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
+		public static readonly BitSet _64_in_postfixExpression1952 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
+		public static readonly BitSet _66_in_postfixExpression1967 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
+		public static readonly BitSet _68_in_postfixExpression1982 = new BitSet(new ulong[]{0x80000UL});
+		public static readonly BitSet _ID_in_postfixExpression1985 = new BitSet(new ulong[]{0x4000002UL,0x15UL});
+		public static readonly BitSet _STRING_LITERAL_in_primary2020 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _INTEGER_LITERAL_in_primary2025 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _FLOAT_LITERAL_in_primary2031 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _vecLiteral_in_primary2036 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _listLiteral_in_primary2041 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _rotLiteral_in_primary2046 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _ID_in_primary2051 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _LPAREN_in_primary2056 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expression_in_primary2058 = new BitSet(new ulong[]{0x8000000000UL});
+		public static readonly BitSet _RPAREN_in_primary2060 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _LT_in_vecLiteral2080 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_vecLiteral2082 = new BitSet(new ulong[]{0x20UL});
+		public static readonly BitSet _COMMA_in_vecLiteral2084 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_vecLiteral2086 = new BitSet(new ulong[]{0x20UL});
+		public static readonly BitSet _COMMA_in_vecLiteral2088 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_vecLiteral2090 = new BitSet(new ulong[]{0x40000UL});
+		public static readonly BitSet _GT_in_vecLiteral2092 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _LT_in_rotLiteral2126 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_rotLiteral2128 = new BitSet(new ulong[]{0x20UL});
+		public static readonly BitSet _COMMA_in_rotLiteral2130 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_rotLiteral2132 = new BitSet(new ulong[]{0x20UL});
+		public static readonly BitSet _COMMA_in_rotLiteral2134 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_rotLiteral2136 = new BitSet(new ulong[]{0x20UL});
+		public static readonly BitSet _COMMA_in_rotLiteral2138 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_rotLiteral2140 = new BitSet(new ulong[]{0x40000UL});
+		public static readonly BitSet _GT_in_rotLiteral2142 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _79_in_listLiteral2174 = new BitSet(new ulong[]{0x8010004C488000UL,0x80018005UL});
+		public static readonly BitSet _listContents_in_listLiteral2176 = new BitSet(new ulong[]{0x0UL,0x10000UL});
+		public static readonly BitSet _80_in_listLiteral2178 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _expr_in_listContents2198 = new BitSet(new ulong[]{0x22UL});
+		public static readonly BitSet _COMMA_in_listContents2201 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _expr_in_listContents2203 = new BitSet(new ulong[]{0x22UL});
+		public static readonly BitSet _funcBlock_in_synpred15_LSL525 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _84_in_synpred29_LSL723 = new BitSet(new ulong[]{0x4100840800C0UL,0xFE84005UL});
+		public static readonly BitSet _statement_in_synpred29_LSL727 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _set_in_synpred66_LSL1487 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _assignmentExpression_in_synpred66_LSL1527 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _GT_in_synpred75_LSL1639 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _LT_in_synpred77_LSL1630 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _GT_in_synpred77_LSL1639 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _73_in_synpred77_LSL1644 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _75_in_synpred77_LSL1653 = new BitSet(new ulong[]{0x8010004C488000UL,0x80008005UL});
+		public static readonly BitSet _binaryBitwiseExpression_in_synpred77_LSL1659 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _vecLiteral_in_synpred98_LSL2036 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _rotLiteral_in_synpred100_LSL2046 = new BitSet(new ulong[]{0x2UL});
 	}
 	#endregion Follow sets
 }

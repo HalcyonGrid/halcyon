@@ -112,7 +112,7 @@ namespace Halcyon.Phlox.Glue
 
                 if (lex.NumberOfSyntaxErrors > 0 || p.NumberOfSyntaxErrors > 0)
                 {
-                    _listener.Error(Convert.ToString(p.NumberOfSyntaxErrors) + " syntax error(s)");
+                    _listener.Error(Convert.ToString(lex.NumberOfSyntaxErrors + p.NumberOfSyntaxErrors, System.Globalization.CultureInfo.InvariantCulture) + " syntax error(s)");
                     return null;
                 }
 

@@ -89,6 +89,19 @@ tokens {
 	}
 }
 
+@lexer::members
+{
+	// Lexer.ReportError prints the message but never counts it, so a script containing a character
+	// the lexer cannot match used to be handed on to the parser and compiled. Count it: the front end
+	// rejects the script when NumberOfSyntaxErrors is not zero, and the message itself goes to the
+	// same trace destination (and so the same listener) as the parser's.
+	public override void ReportError(RecognitionException e)
+	{
+		state.syntaxErrors++;
+		base.ReportError(e);
+	}
+}
+
 @parser::namespace { Halcyon.Phlox.Compiler } // Or just @namespace { ... }
 @lexer::namespace { Halcyon.Phlox.Compiler }
 
