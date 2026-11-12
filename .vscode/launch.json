@@ -1,43 +1,48 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    // Launches the servers built by `mise run build` (the default build task).
+    // Each needs a working directory holding its configuration; see the README.
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Launch User Server",
-            "type": "mono",
+            "name": "Simulator",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/OpenSim.Grid.UserServer.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Launch Messaging Server",
-            "type": "mono",
+            "name": "User Server",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/OpenSim.Grid.MessagingServer.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.UserServer/debug/Halcyon.UserServer.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Launch Grid Server",
-            "type": "mono",
+            "name": "Grid Server",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/OpenSim.Grid.GridServer.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.GridServer/debug/Halcyon.GridServer.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Launch Region Server",
-            "type": "mono",
+            "name": "Messaging Server",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/Halcyon.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.MessagingServer/debug/Halcyon.MessagingServer.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Attach",
-            "type": "mono",
-            "request": "attach",
-            "address": "localhost",
-            "port": 55555
+            "name": "Attach to process",
+            "type": "coreclr",
+            "request": "attach"
         }
     ]
 }

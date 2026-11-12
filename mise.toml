@@ -28,13 +28,15 @@ run = "dotnet build Halcyon.slnx"
 description = "Build the whole solution (Release)"
 run = "dotnet build Halcyon.slnx -c Release"
 
+# Extra arguments after `--` are passed to dotnet test, for example:
+#   mise run test -- --logger trx
 [tasks.test]
 description = "Run the fast unit tests (no containers needed)"
 run = "dotnet test Halcyon.slnx --filter 'Category!=Integration'"
 
 [tasks."test:integration"]
 description = "Run the Testcontainers-backed integration tests (needs Docker)"
-run = "dotnet test Halcyon.slnx --filter 'Category=Integration'"
+run = "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj"
 
 [tasks."test:all"]
 description = "Run every test"

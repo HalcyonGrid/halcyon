@@ -275,3 +275,6 @@ mise.local.toml
 
 # Agent worktrees created by Claude Code
 /.claude/worktrees/
+
+# Local working directory for running the servers from the editor
+/run/
