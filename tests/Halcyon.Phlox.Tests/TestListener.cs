@@ -70,8 +70,13 @@ namespace CompilerTests
 
         public bool MessagesContain(string search)
         {
-            return _errorMessagesCollector.ToString().Contains(search) ||
+            return ErrorMessages().Contains(search) ||
                 _traceDestination.ToString().Contains(search);
+        }
+
+        public string ErrorMessages()
+        {
+            return _errorMessagesCollector.ToString();
         }
 
         public void CompilationFinished()

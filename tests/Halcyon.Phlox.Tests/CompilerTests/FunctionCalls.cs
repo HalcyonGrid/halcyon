@@ -29,7 +29,7 @@ namespace CompilerTests.CompilerUnitTests
                     ";
 
             Compiler.Compile(new ANTLRStringStream(test));
-            Assert.IsTrue(Listener.ErrorCount == 0);
+            Assert.AreEqual(0, Listener.ErrorCount, Listener.ErrorMessages());
         }
 
         [Test]
