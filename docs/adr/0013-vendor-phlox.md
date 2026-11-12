@@ -1,6 +1,6 @@
 # 0013. Vendor the Phlox compiler and virtual machine
 
-- Status: Accepted
+- Status: Accepted; to be superseded by 0024 when Phlox is imported
 - Date: 2026-11-11
 
 ## Context

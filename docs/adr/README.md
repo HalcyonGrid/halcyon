@@ -39,6 +39,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) | Accepted | 2026-11-12 |
 | 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) | Accepted | 2026-11-12 |
 | 0023 | [Halcyon will build its own WebRTC voice, but not in this release](0023-own-webrtc-voice-later.md) | Accepted | 2026-11-12 |
+| 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) | Accepted | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -84,3 +85,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0035 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) |
 | 0036 | 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) |
 | 0037 | 0023 | [Halcyon will build its own WebRTC voice, but not in this release](0023-own-webrtc-voice-later.md) |
+| 0038 | 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) |
