@@ -231,7 +231,7 @@ namespace Halcyon.Phlox.ByteCompiler
                         strippedText = symbolText.Substring(1);
                     }
 
-                    int num = Int32.Parse(strippedText.Substring(2), System.Globalization.NumberStyles.HexNumber);
+                    int num = Int32.Parse(strippedText.Substring(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
                     if (symbolText.StartsWith("-"))
                     {
                         return -num;
@@ -243,7 +243,7 @@ namespace Halcyon.Phlox.ByteCompiler
                 }
                 else
                 {
-                    return Int32.Parse(symbolText);
+                    return Int32.Parse(symbolText, System.Globalization.CultureInfo.InvariantCulture);
                 }
             }
             catch (OverflowException)
@@ -290,7 +290,7 @@ namespace Halcyon.Phlox.ByteCompiler
             switch (operand.Type)
             {
                 case AssemblerParser.INT: val = ConvertToInt(operand.Text); break;
-                case AssemblerParser.FLOAT: val = GetConstantPoolIndex(Convert.ToSingle(operand.Text)); break;
+                case AssemblerParser.FLOAT: val = GetConstantPoolIndex(Convert.ToSingle(operand.Text, System.Globalization.CultureInfo.InvariantCulture)); break;
                 case AssemblerParser.STRING: val = GetConstantPoolIndex(UnescapeStringChars(operand.Text)); break;
                 case AssemblerParser.VECTOR: val = GetConstantPoolIndex(Vector3.Parse(operand.Text)); break;
                 case AssemblerParser.ROTATION: val = GetConstantPoolIndex(Quaternion.Parse(operand.Text)); break;

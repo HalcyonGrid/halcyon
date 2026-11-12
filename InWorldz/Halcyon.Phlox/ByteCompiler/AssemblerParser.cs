@@ -329,7 +329,7 @@ public partial class AssemblerParser : Antlr.Runtime.Parser
 		IToken INT1 = default(IToken);
 
 		try { DebugEnterRule(GrammarFileName, "globals");
-		DebugLocation(45, 70);
+		DebugLocation(45, 133);
 		try
 		{
 			// Assembler.g:45:9: ( ( NEWLINE )* '.globals' INT NEWLINE )
@@ -381,7 +381,7 @@ public partial class AssemblerParser : Antlr.Runtime.Parser
 			DebugLocation(45, 35);
 			Match(input,NEWLINE,Follow._NEWLINE_in_globals118);
 			DebugLocation(45, 43);
-			DefineDataSize((INT1!=null?int.Parse(INT1.Text):0));
+			DefineDataSize(int.Parse((INT1!=null?INT1.Text:default(string)), System.Globalization.CultureInfo.InvariantCulture));
 
 			}
 
@@ -397,7 +397,7 @@ public partial class AssemblerParser : Antlr.Runtime.Parser
 			LeaveRule("globals", 2);
 			LeaveRule_globals();
 		}
-		DebugLocation(45, 70);
+		DebugLocation(45, 133);
 		} finally { DebugExitRule(GrammarFileName, "globals"); }
 		return;
 
@@ -449,7 +449,7 @@ public partial class AssemblerParser : Antlr.Runtime.Parser
 			DebugLocation(51, 69);
 			Match(input,NEWLINE,Follow._NEWLINE_in_functionDeclaration164);
 			DebugLocation(52, 9);
-			DefineFunction(name, (a!=null?int.Parse(a.Text):0), (lo!=null?int.Parse(lo.Text):0));
+			DefineFunction(name, int.Parse((a!=null?a.Text:default(string)), System.Globalization.CultureInfo.InvariantCulture), int.Parse((lo!=null?lo.Text:default(string)), System.Globalization.CultureInfo.InvariantCulture));
 
 			}
 
@@ -522,7 +522,7 @@ public partial class AssemblerParser : Antlr.Runtime.Parser
 			DebugLocation(56, 82);
 			Match(input,NEWLINE,Follow._NEWLINE_in_eventHandlerDecl229);
 			DebugLocation(57, 9);
-			DefineEventHandler(state, name, (a!=null?int.Parse(a.Text):0), (lo!=null?int.Parse(lo.Text):0));
+			DefineEventHandler(state, name, int.Parse((a!=null?a.Text:default(string)), System.Globalization.CultureInfo.InvariantCulture), int.Parse((lo!=null?lo.Text:default(string)), System.Globalization.CultureInfo.InvariantCulture));
 
 			}
 

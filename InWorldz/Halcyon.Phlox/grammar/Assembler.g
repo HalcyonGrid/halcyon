@@ -42,19 +42,19 @@ public program
    
 // how much data space
 // START: data
-globals : NEWLINE* '.globals' INT NEWLINE {DefineDataSize($INT.int);} ;
+globals : NEWLINE* '.globals' INT NEWLINE {DefineDataSize(int.Parse($INT.text, System.Globalization.CultureInfo.InvariantCulture));} ;
 // END: data
 
 //  .def fact: args=1, locals=0
 // START: func
 functionDeclaration
     :   '.def' name=ID ':' 'args' '=' a=INT ',' 'locals' '=' lo=INT NEWLINE
-        {DefineFunction($name, $a.int, $lo.int);}
+        {DefineFunction($name, int.Parse($a.text, System.Globalization.CultureInfo.InvariantCulture), int.Parse($lo.text, System.Globalization.CultureInfo.InvariantCulture));}
     ;
     
 eventHandlerDecl
     :   '.evt' state=ID '/' name=ID ':' 'args' '=' a=INT ',' 'locals' '=' lo=INT NEWLINE
-        {DefineEventHandler($state, $name, $a.int, $lo.int);}
+        {DefineEventHandler($state, $name, int.Parse($a.text, System.Globalization.CultureInfo.InvariantCulture), int.Parse($lo.text, System.Globalization.CultureInfo.InvariantCulture));}
     ;
 // END: func
 

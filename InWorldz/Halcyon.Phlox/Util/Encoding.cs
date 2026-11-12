@@ -10,7 +10,7 @@ namespace Halcyon.Phlox.Util
 {
     internal class Encoding
     {
-        private static readonly CultureInfo _cultureInfo = new CultureInfo("en-US", true);
+        private static readonly CultureInfo _cultureInfo = CultureInfo.InvariantCulture;
 
         public static int GetInt(byte[] memory, int index)
         {
@@ -60,11 +60,11 @@ namespace Halcyon.Phlox.Util
                 {
                     if (v.Contains("x") || v.Contains("X"))
                     {
-                        value = int.Parse(v.Substring(2), System.Globalization.NumberStyles.HexNumber);
+                        value = int.Parse(v.Substring(2), System.Globalization.NumberStyles.HexNumber, _cultureInfo);
                     }
                     else
                     {
-                        value = int.Parse(v, System.Globalization.NumberStyles.Integer);
+                        value = int.Parse(v, System.Globalization.NumberStyles.Integer, _cultureInfo);
                     }
                 }
                 catch (OverflowException)
@@ -114,29 +114,29 @@ namespace Halcyon.Phlox.Util
 
         public static string Vector3ToStringWith5FractionalDigits(Vector3 vPrimitive)
         {
-            return String.Format("<{0:0.00000}, {1:0.00000}, {2:0.00000}>", vPrimitive.X, vPrimitive.Y, vPrimitive.Z);
+            return String.Format(_cultureInfo, "<{0:0.00000}, {1:0.00000}, {2:0.00000}>", vPrimitive.X, vPrimitive.Y, vPrimitive.Z);
         }
 
         public static string QuaternionToStringWith5FractionalDigits(Quaternion rPrimitive)
         {
-            return String.Format("<{0:0.00000}, {1:0.00000}, {2:0.00000}, {3:0.00000}>",
+            return String.Format(_cultureInfo, "<{0:0.00000}, {1:0.00000}, {2:0.00000}, {3:0.00000}>",
                 rPrimitive.X, rPrimitive.Y, rPrimitive.Z, rPrimitive.W);
         }
 
         public static string Vector3ToStringWith6FractionalDigits(Vector3 vPrimitive)
         {
-            return String.Format("<{0:0.000000}, {1:0.000000}, {2:0.000000}>", vPrimitive.X, vPrimitive.Y, vPrimitive.Z);
+            return String.Format(_cultureInfo, "<{0:0.000000}, {1:0.000000}, {2:0.000000}>", vPrimitive.X, vPrimitive.Y, vPrimitive.Z);
         }
 
         public static string QuaternionToStringWith6FractionalDigits(Quaternion rPrimitive)
         {
-            return String.Format("<{0:0.000000}, {1:0.000000}, {2:0.000000}, {3:0.000000}>",
+            return String.Format(_cultureInfo, "<{0:0.000000}, {1:0.000000}, {2:0.000000}, {3:0.000000}>",
                 rPrimitive.X, rPrimitive.Y, rPrimitive.Z, rPrimitive.W);
         }
 
         public static string FloatToStringWith6FractionalDigits(float f)
         {
-            return f.ToString("0.000000");
+            return f.ToString("0.000000", _cultureInfo);
         }
     }
 }
