@@ -64,24 +64,24 @@ namespace InWorldz.Phlox.Engine
         /// <summary>
         /// Holds a list of all scripts regardless of their run state
         /// </summary>
-        private Dictionary<UUID, VM.Interpreter> _allScripts = new Dictionary<UUID, VM.Interpreter>();
+        private Dictionary<UUID, Halcyon.Phlox.VM.Interpreter> _allScripts = new Dictionary<UUID, Halcyon.Phlox.VM.Interpreter>();
 
 
         /// <summary>
         /// Scripts that are ready to run now
         /// </summary>
-        private LinkedList<VM.Interpreter> _runQueue = new LinkedList<VM.Interpreter>();
+        private LinkedList<Halcyon.Phlox.VM.Interpreter> _runQueue = new LinkedList<Halcyon.Phlox.VM.Interpreter>();
 
         /// <summary>
         /// The next script that will run
         /// </summary>
-        private LinkedListNode<VM.Interpreter> _nextScheduledScript;
+        private LinkedListNode<Halcyon.Phlox.VM.Interpreter> _nextScheduledScript;
 
         /// <summary>
         /// An index to running scripts for fast removal
         /// </summary>
-        private Dictionary<UUID, LinkedListNode<VM.Interpreter>> _runningScriptsIndex
-            = new Dictionary<UUID, LinkedListNode<VM.Interpreter>>();
+        private Dictionary<UUID, LinkedListNode<Halcyon.Phlox.VM.Interpreter>> _runningScriptsIndex
+            = new Dictionary<UUID, LinkedListNode<Halcyon.Phlox.VM.Interpreter>>();
 
 
         private struct SleepingScript : IComparable<SleepingScript>
@@ -164,7 +164,7 @@ namespace InWorldz.Phlox.Engine
         private struct PendingEvent
         {
             public UUID ItemId;
-            public VM.PostedEvent EventInfo;
+            public Halcyon.Phlox.VM.PostedEvent EventInfo;
         }
 
         /// <summary>
@@ -251,7 +251,7 @@ namespace InWorldz.Phlox.Engine
         /// <summary>
         /// Touch information updates waiting to be passed to their host scripts in applicable
         /// </summary>
-        private Dictionary<UUID, VM.DetectVariables[]> _pendingTouchInfoUpdates = new Dictionary<UUID,VM.DetectVariables[]>();
+        private Dictionary<UUID, Halcyon.Phlox.VM.DetectVariables[]> _pendingTouchInfoUpdates = new Dictionary<UUID,Halcyon.Phlox.VM.DetectVariables[]>();
 
         /// <summary>
         /// Threadpool to service async calls
@@ -298,7 +298,7 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         /// <param name="itemId"></param>
         /// <param name="eventInfo"></param>
-        public void PostEvent(UUID itemId, VM.PostedEvent eventInfo)
+        public void PostEvent(UUID itemId, Halcyon.Phlox.VM.PostedEvent eventInfo)
         {
             lock (_pendingEvents)
             {
@@ -308,7 +308,7 @@ namespace InWorldz.Phlox.Engine
             _workArrived();
         }
         
-        private void PerformAsyncCall(Glue.SyscallShim.LongRunSyscallDelegate syscallDelegate)
+        private void PerformAsyncCall(Halcyon.Phlox.Glue.SyscallShim.LongRunSyscallDelegate syscallDelegate)
         {
             //OpenSim.Framework.Util.FireAndForget(delegate(object obj) { syscallDelegate(); });
             _asyncCallPool.QueueWorkItem(
@@ -326,7 +326,7 @@ namespace InWorldz.Phlox.Engine
                 );
         }
 
-        internal void FinishedLoading(LoadUnloadRequest loadRequest, VM.CompiledScript script, VM.RuntimeState state)
+        internal void FinishedLoading(LoadUnloadRequest loadRequest, Halcyon.Phlox.VM.CompiledScript script, Halcyon.Phlox.VM.RuntimeState state)
         {
             if (_allScripts.ContainsKey(loadRequest.ItemId))
             {
@@ -340,8 +340,8 @@ namespace InWorldz.Phlox.Engine
                 return;
             }
 
-            VM.Interpreter interp = null;
-            InWorldz.Phlox.Glue.SyscallShim shim = new Glue.SyscallShim(this.PerformAsyncCall);
+            Halcyon.Phlox.VM.Interpreter interp = null;
+            Halcyon.Phlox.Glue.SyscallShim shim = new Halcyon.Phlox.Glue.SyscallShim(this.PerformAsyncCall);
             LSLSystemAPI sysApi = new LSLSystemAPI(_engine, loadRequest.Prim, loadRequest.Prim.LocalId, loadRequest.ItemId);
             shim.SystemAPI = sysApi;
 
@@ -349,25 +349,25 @@ namespace InWorldz.Phlox.Engine
             {
                 if (state != null)
                 {
-                    interp = new VM.Interpreter(script, state, shim);
+                    interp = new Halcyon.Phlox.VM.Interpreter(script, state, shim);
                     interp.ItemId = loadRequest.ItemId;
                     shim.Interpreter = interp;
                     sysApi.Script = interp;
                 }
                 else
                 {
-                    interp = new VM.Interpreter(script, shim);
+                    interp = new Halcyon.Phlox.VM.Interpreter(script, shim);
                     interp.ItemId = loadRequest.ItemId;
                     shim.Interpreter = interp;
                     sysApi.Script = interp;
 
                     //no state means we need to fire state entry
-                    interp.ScriptState.RunState = VM.RuntimeState.Status.Running;
+                    interp.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Running;
                     sysApi.OnScriptReset();    // there is no state, initialize LSL (reset) as a new script (e.g. runtime perms)
-                    this.PostEvent(interp.ItemId, new VM.PostedEvent { EventType = Types.SupportedEventList.Events.STATE_ENTRY, Args = new object[0] });
+                    this.PostEvent(interp.ItemId, new Halcyon.Phlox.VM.PostedEvent { EventType = Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY, Args = new object[0] });
                 }
             }
-            catch (VM.VMException e)
+            catch (Halcyon.Phlox.VM.VMException e)
             {
                 //an out of memory exception can be thrown here from loading the script
                 //bytecode
@@ -384,7 +384,7 @@ namespace InWorldz.Phlox.Engine
 
 
             //hook up to state changes
-            interp.OnStateChg += new VM.Interpreter.StateChgDelegate(interp_OnStateChg);
+            interp.OnStateChg += new Halcyon.Phlox.VM.Interpreter.StateChgDelegate(interp_OnStateChg);
 
             if (loadRequest.StartParam.HasValue)
             {
@@ -393,19 +393,19 @@ namespace InWorldz.Phlox.Engine
 
             if (loadRequest.PostOnRez)
             {
-                this.PostEvent(interp.ItemId, new VM.PostedEvent { EventType = Types.SupportedEventList.Events.ON_REZ, Args = new object[] { interp.ScriptState.StartParameter } });
+                this.PostEvent(interp.ItemId, new Halcyon.Phlox.VM.PostedEvent { EventType = Halcyon.Phlox.Types.SupportedEventList.Events.ON_REZ, Args = new object[] { interp.ScriptState.StartParameter } });
             }
 
             interp.SetScriptEventFlags();
 
             //Send the CHANGED_REGION_START if the script supports it and it is requested
             if (loadRequest.ChangedRegionStart &&
-                interp.Script.FindEvent(interp.ScriptState.LSLState, (int)Types.SupportedEventList.Events.CHANGED) != null)
+                interp.Script.FindEvent(interp.ScriptState.LSLState, (int)Halcyon.Phlox.Types.SupportedEventList.Events.CHANGED) != null)
             {
                 const int CHANGED_REGION_START = 0x400;
                 this.PostEvent(interp.ItemId, 
-                    new VM.PostedEvent { 
-                        EventType = Types.SupportedEventList.Events.CHANGED, 
+                    new Halcyon.Phlox.VM.PostedEvent { 
+                        EventType = Halcyon.Phlox.Types.SupportedEventList.Events.CHANGED, 
                         Args = new object[] { CHANGED_REGION_START } });
             }
 
@@ -414,7 +414,7 @@ namespace InWorldz.Phlox.Engine
             //if this script is loaded disabled, set the flag for parcel disable
             if (loadRequest.StartLocalDisabled && !loadRequest.Prim.ParentGroup.HasAvatarControls)
             {
-                interp.ScriptState.LocalDisable |= VM.RuntimeState.LocalDisableFlag.Parcel;
+                interp.ScriptState.LocalDisable |= Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.Parcel;
                 _log.InfoFormat("[Phlox]: Script {0}, asset {1} disabled on load (parcel scripts disabled)", loadRequest.ItemId, script.AssetId);
             }
 
@@ -437,29 +437,30 @@ namespace InWorldz.Phlox.Engine
         /// Schedules events or puts the script into the proper runstate 
         /// </summary>
         /// <param name="interp"></param>
-        private void InjectScript(VM.Interpreter interp, bool fromCrossing)
+        private void InjectScript(Halcyon.Phlox.VM.Interpreter interp, bool fromCrossing)
         {
             if (interp.ScriptState.Enabled)
             {
                 switch (interp.ScriptState.RunState)
                 {
-                    case VM.RuntimeState.Status.Running:
+                    case Halcyon.Phlox.VM.RuntimeState.Status.Running:
                         this.AddToRunQueue(interp);
                         break;
 
-                    case VM.RuntimeState.Status.Sleeping:
+                    case Halcyon.Phlox.VM.RuntimeState.Status.Sleeping:
                         UInt64 readyOn = interp.ScriptState.NextWakeup;
                         this.SetAndTrackSleep(interp, readyOn);
                         break;
 
-                    case VM.RuntimeState.Status.Waiting:
+                    case Halcyon.Phlox.VM.RuntimeState.Status.Waiting:
                         //we were waiting, now we're injected.. do we have events?
                         //this can happen when events are posted to a script in crossing wait
                         while (interp.ScriptState.EventQueue.Count > 0)
                         {
-                            VM.PostedEvent nextEvent = interp.ScriptState.EventQueue.Dequeue();
+                            Halcyon.Phlox.VM.PostedEvent nextEvent = interp.ScriptState.EventQueue.First.Value;
+                            interp.ScriptState.EventQueue.RemoveFirst();
 
-                            VM.EventInfo eventCallInfo = this.DoStateTransitionAndFindEventHandler(nextEvent, interp);
+                            Halcyon.Phlox.VM.EventInfo eventCallInfo = this.DoStateTransitionAndFindEventHandler(nextEvent, interp);
                             if (eventCallInfo != null)
                             {
                                 StartEvent(nextEvent, interp, eventCallInfo);
@@ -488,12 +489,12 @@ namespace InWorldz.Phlox.Engine
         /// Injects events that were sent before a script was loaded into the target script
         /// </summary>
         /// <param name="interp"></param>
-        private void InjectDeferredEvents(VM.Interpreter script)
+        private void InjectDeferredEvents(Halcyon.Phlox.VM.Interpreter script)
         {
             DeferredEventManager.DefferredEvents deferredEvents = _deferredEvents.FindEvents(script.ItemId);
             if (deferredEvents != null)
             {
-                foreach (VM.PostedEvent evt in deferredEvents.EventList)
+                foreach (Halcyon.Phlox.VM.PostedEvent evt in deferredEvents.EventList)
                 {
                     this.PostEvent(script.ItemId, evt);
                 }
@@ -510,7 +511,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        void interp_OnStateChg(VM.Interpreter script, int newState)
+        void interp_OnStateChg(Halcyon.Phlox.VM.Interpreter script, int newState)
         {
             //remove all pending timers and sleep waits
             UnregisterScriptFromNotifications(script);
@@ -522,11 +523,11 @@ namespace InWorldz.Phlox.Engine
             //lock events so that these two are always one following the other
             lock (_pendingEvents)
             {
-                this.PostEvent(script.ItemId, new VM.PostedEvent { EventType = Types.SupportedEventList.Events.STATE_EXIT, Args = new object[0] });
+                this.PostEvent(script.ItemId, new Halcyon.Phlox.VM.PostedEvent { EventType = Halcyon.Phlox.Types.SupportedEventList.Events.STATE_EXIT, Args = new object[0] });
                 
-                this.PostEvent(script.ItemId, new VM.PostedEvent
+                this.PostEvent(script.ItemId, new Halcyon.Phlox.VM.PostedEvent
                 {
-                    EventType = Types.SupportedEventList.Events.STATE_ENTRY,
+                    EventType = Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY,
                     Args = new object[0],
                     TransitionToState = newState
                 });
@@ -566,12 +567,12 @@ namespace InWorldz.Phlox.Engine
             try
             {
                 //find the script and grab the state the caller is looking for
-                VM.Interpreter script = null;
+                Halcyon.Phlox.VM.Interpreter script = null;
                 if (_allScripts.TryGetValue(req.ItemId, out script))
                 {
                     //if the script is in a long syscall, we cant process it yet
                     //when the syscall returns we will handle it then 
-                    if (script.ScriptState.RunState == VM.RuntimeState.Status.Syscall)
+                    if (script.ScriptState.RunState == Halcyon.Phlox.VM.RuntimeState.Status.Syscall)
                     {
                         List<StateDataRequest> existingRequests;
 
@@ -591,7 +592,7 @@ namespace InWorldz.Phlox.Engine
 
                     try
                     {
-                        Serialization.SerializedRuntimeState serState = Serialization.SerializedRuntimeState.FromRuntimeState(script.ScriptState);
+                        Halcyon.Phlox.Serialization.SerializedRuntimeState serState = Halcyon.Phlox.Serialization.SerializedRuntimeState.FromRuntimeState(script.ScriptState);
 
                         if (req.PreSerialize)
                         {
@@ -611,7 +612,7 @@ namespace InWorldz.Phlox.Engine
                             req.CurrentLocalEnableState = script.ScriptState.LocalDisable;
                         }
                     }
-                    catch (Serialization.SerializationException e)
+                    catch (Halcyon.Phlox.Serialization.SerializationException e)
                     {
                         _log.ErrorFormat("[Phlox]: Unable to request state for {0} due to exception: {1}", script.ItemId, e);
                         req.RawStateData = null;
@@ -643,7 +644,7 @@ namespace InWorldz.Phlox.Engine
             return true;
         }
 
-        private void SetAndTrackTimer(VM.Interpreter script, UInt64 readyOn, bool fromStateRestore)
+        private void SetAndTrackTimer(Halcyon.Phlox.VM.Interpreter script, UInt64 readyOn, bool fromStateRestore)
         {
             //reset the timer
             C5.IPriorityQueueHandle<SleepingScript> newHandle = null;
@@ -667,7 +668,7 @@ namespace InWorldz.Phlox.Engine
             script.ScriptState.RemovePendingTimerEvent();
         }
 
-        private void SetAndTrackSleep(VM.Interpreter script, UInt64 readyOn)
+        private void SetAndTrackSleep(Halcyon.Phlox.VM.Interpreter script, UInt64 readyOn)
         {
             //set the sleep wakeup
             C5.IPriorityQueueHandle<SleepingScript> newHandle = null;
@@ -699,7 +700,7 @@ namespace InWorldz.Phlox.Engine
 
             foreach (SyscallReturn ret in returns)
             {
-                VM.Interpreter script;
+                Halcyon.Phlox.VM.Interpreter script;
 
                 if (_allScripts.TryGetValue(ret.ItemId, out script))
                 {
@@ -710,7 +711,7 @@ namespace InWorldz.Phlox.Engine
                         _stateRequestsWaitingOnSyscall.Remove(ret.ItemId);
                     }
 
-                    if (script.ScriptState.RunState != VM.RuntimeState.Status.Syscall)
+                    if (script.ScriptState.RunState != Halcyon.Phlox.VM.RuntimeState.Status.Syscall)
                     {
                         //this script has been reset, post any requests and continue
                         if (requests != null)
@@ -731,12 +732,12 @@ namespace InWorldz.Phlox.Engine
 
                     if (ret.Delay == 0)
                     {
-                        script.ScriptState.RunState = VM.RuntimeState.Status.Running;
+                        script.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Running;
                         this.AddToRunQueue(script);
                     }
                     else
                     {
-                        script.ScriptState.RunState = VM.RuntimeState.Status.Sleeping;
+                        script.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Sleeping;
                         script.ScriptState.NextWakeup = OpenSim.Framework.Util.GetLongTickCount() + (UInt64)ret.Delay;
                         this.SetAndTrackSleep(script, script.ScriptState.NextWakeup);
                     }
@@ -791,26 +792,26 @@ namespace InWorldz.Phlox.Engine
         public bool CheckForRunstateChange()
         {
             //most common case, the script is still running
-            if (_nextScheduledScript.Value.ScriptState.RunState == VM.RuntimeState.Status.Running)
+            if (_nextScheduledScript.Value.ScriptState.RunState == Halcyon.Phlox.VM.RuntimeState.Status.Running)
             {
                 return false;
             }
 
             switch (_nextScheduledScript.Value.ScriptState.RunState)
             {
-                case VM.RuntimeState.Status.Sleeping:
+                case Halcyon.Phlox.VM.RuntimeState.Status.Sleeping:
                     TransitionToSleep();
                     break;
 
-                case VM.RuntimeState.Status.Waiting:
+                case Halcyon.Phlox.VM.RuntimeState.Status.Waiting:
                     TransitionToWait();
                     break;
 
-                case VM.RuntimeState.Status.Killed:
+                case Halcyon.Phlox.VM.RuntimeState.Status.Killed:
                     TransitionToKilled();
                     break;
 
-                case VM.RuntimeState.Status.Syscall:
+                case Halcyon.Phlox.VM.RuntimeState.Status.Syscall:
                     TransitionToSyscall();
                     break;
             }
@@ -837,7 +838,7 @@ namespace InWorldz.Phlox.Engine
             //this script has transitioned to a halt, if there are events, post them and leave this script
             //on the run queue. if there are no events, remove from the run queue. If we are returning 
             //from a sleep and the script still has an active timer, repost the sleep timeout
-            VM.Interpreter movedScript = _nextScheduledScript.Value;
+            Halcyon.Phlox.VM.Interpreter movedScript = _nextScheduledScript.Value;
 
             //if there was an event, it's finished now, unref it
             movedScript.ScriptState.RunningEvent = null;
@@ -845,9 +846,10 @@ namespace InWorldz.Phlox.Engine
             //look for an event on the queue that this script can service
             while (movedScript.ScriptState.EventQueue.Count > 0)
             {
-                VM.PostedEvent nextEvent = movedScript.ScriptState.EventQueue.Dequeue();
+                Halcyon.Phlox.VM.PostedEvent nextEvent = movedScript.ScriptState.EventQueue.First.Value;
+                movedScript.ScriptState.EventQueue.RemoveFirst();
 
-                VM.EventInfo eventCallInfo = this.DoStateTransitionAndFindEventHandler(nextEvent, movedScript);
+                Halcyon.Phlox.VM.EventInfo eventCallInfo = this.DoStateTransitionAndFindEventHandler(nextEvent, movedScript);
                 this.CheckAndResetTouchWait(movedScript, nextEvent);
 
                 if (eventCallInfo != null)
@@ -858,7 +860,7 @@ namespace InWorldz.Phlox.Engine
                         //push the stack and reposition the instruction pointer
                         movedScript.ScriptState.DoEvent(eventCallInfo, nextEvent, nextEvent.Args);
                     }
-                    catch (VM.VMException e)
+                    catch (Halcyon.Phlox.VM.VMException e)
                     {
                         //an out of memory exception can be thrown here
                         _log.ErrorFormat("[Phlox]: Error while starting event for script {0}, asset {1}: {2}", movedScript.ItemId, movedScript.Script.AssetId, e);
@@ -891,15 +893,12 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         /// <param name="movedScript"></param>
         /// <param name="eventCallInfo"></param>
-        private void CheckAndResetTimerWait(VM.Interpreter movedScript, VM.EventInfo eventCallInfo)
+        private void CheckAndResetTimerWait(Halcyon.Phlox.VM.Interpreter movedScript, Halcyon.Phlox.VM.EventInfo eventCallInfo)
         {
-            VM.PostedEvent timerEventUnused;
-            if (eventCallInfo.EventType == (int)Types.SupportedEventList.Events.TIMER &&
+            if (eventCallInfo.EventType == (int)Halcyon.Phlox.Types.SupportedEventList.Events.TIMER &&
                 movedScript.ScriptState.TimerInterval > 0 &&
                 !_timerSleepHandles.ContainsKey(movedScript.ItemId) &&
-                !movedScript.ScriptState.EventQueue.Find(
-                    (evt) => {return evt.EventType == Types.SupportedEventList.Events.TIMER;}, 
-                    out timerEventUnused))
+                !System.Linq.Enumerable.Any(movedScript.ScriptState.EventQueue, evt => evt.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TIMER))
             {
                 this.ScriptSetTimer(movedScript);
             }
@@ -910,20 +909,20 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         /// <param name="movedScript">The script</param>
         /// <param name="potentialNextEvent">The next event that could POTENTIALLY be run, the script does not necessarily have to have a handler for the event</param>
-        private void CheckAndResetTouchWait(VM.Interpreter movedScript, VM.PostedEvent potentialNextEvent)
+        private void CheckAndResetTouchWait(Halcyon.Phlox.VM.Interpreter movedScript, Halcyon.Phlox.VM.PostedEvent potentialNextEvent)
         {
             //if we got a touch start and this script supports it we should also start a repeat
             //of touch()
-            if (potentialNextEvent.EventType == Types.SupportedEventList.Events.TOUCH_START &&
-                movedScript.Script.FindEvent(movedScript.ScriptState.LSLState, (int)Types.SupportedEventList.Events.TOUCH) != null &&
+            if (potentialNextEvent.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_START &&
+                movedScript.Script.FindEvent(movedScript.ScriptState.LSLState, (int)Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH) != null &&
                 movedScript.ScriptState.TouchActive == false)
             {
                 movedScript.ScriptState.TouchActive = true;
                 movedScript.ScriptState.CurrentTouchDetectVars = potentialNextEvent.DetectVars;
                 ResetTouchInterval(movedScript);
             } 
-            else if (potentialNextEvent.EventType == Types.SupportedEventList.Events.TOUCH_END &&
-                movedScript.Script.FindEvent(movedScript.ScriptState.LSLState, (int)Types.SupportedEventList.Events.TOUCH) != null &&
+            else if (potentialNextEvent.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_END &&
+                movedScript.Script.FindEvent(movedScript.ScriptState.LSLState, (int)Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH) != null &&
                 movedScript.ScriptState.TouchActive == true)
             {
                 movedScript.ScriptState.TouchActive = false;
@@ -937,7 +936,7 @@ namespace InWorldz.Phlox.Engine
                     _sleepingScripts.Delete(sleepHandle);
                 }
             }
-            else if (potentialNextEvent.EventType == Types.SupportedEventList.Events.TOUCH &&
+            else if (potentialNextEvent.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH &&
                 movedScript.ScriptState.TouchActive)
             {
                 potentialNextEvent.DetectVars = movedScript.ScriptState.CurrentTouchDetectVars;
@@ -946,7 +945,7 @@ namespace InWorldz.Phlox.Engine
         }
 
         private const UInt64 TOUCH_REPEAT_INTERVAL = 100;
-        private void ResetTouchInterval(VM.Interpreter movedScript)
+        private void ResetTouchInterval(Halcyon.Phlox.VM.Interpreter movedScript)
         {
             // Touch can be queued at any point, so we make sure we dont already have one waiting
             // to ensure only one touch event on the queue at once
@@ -968,7 +967,7 @@ namespace InWorldz.Phlox.Engine
 
         private void TransitionToSleep()
         {
-            VM.Interpreter movedScript = _nextScheduledScript.Value;
+            Halcyon.Phlox.VM.Interpreter movedScript = _nextScheduledScript.Value;
             _runQueue.Remove(_nextScheduledScript);
             _runningScriptsIndex.Remove(_nextScheduledScript.Value.ItemId);
 
@@ -1002,10 +1001,10 @@ namespace InWorldz.Phlox.Engine
                         _touchSleepHandles.Remove(sleeper.ItemId);
                     }
 
-                    VM.Interpreter script;
+                    Halcyon.Phlox.VM.Interpreter script;
                     if (_allScripts.TryGetValue(sleeper.ItemId, out script))
                     {
-                        if (script.ScriptState.RunState == VM.RuntimeState.Status.Killed ||
+                        if (script.ScriptState.RunState == Halcyon.Phlox.VM.RuntimeState.Status.Killed ||
                             script.ScriptState.Enabled == false)
                         {
                             continue;
@@ -1021,9 +1020,9 @@ namespace InWorldz.Phlox.Engine
                         {
                             //secondly this could be a timer signal
                             this.PostEvent(sleeper.ItemId,
-                                new VM.PostedEvent
+                                new Halcyon.Phlox.VM.PostedEvent
                                 {
-                                    EventType = Types.SupportedEventList.Events.TIMER,
+                                    EventType = Halcyon.Phlox.Types.SupportedEventList.Events.TIMER,
                                     Args = new object[0]
                                 });
                         }
@@ -1034,9 +1033,9 @@ namespace InWorldz.Phlox.Engine
                             {
                                 //finally this can be a repeating touch event
                                 this.PostEvent(sleeper.ItemId,
-                                    new VM.PostedEvent
+                                    new Halcyon.Phlox.VM.PostedEvent
                                     {
-                                        EventType = Types.SupportedEventList.Events.TOUCH,
+                                        EventType = Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH,
                                         Args = new object[] { 1 }, //this will need to change if we end up ever doing touch* right
                                         DetectVars = script.ScriptState.CurrentTouchDetectVars
                                     });
@@ -1103,7 +1102,7 @@ namespace InWorldz.Phlox.Engine
             return false;
         }
 
-        private void AddToScriptQueue(VM.Interpreter script, VM.PostedEvent evt)
+        private void AddToScriptQueue(Halcyon.Phlox.VM.Interpreter script, Halcyon.Phlox.VM.PostedEvent evt)
         {
             script.ScriptState.QueueEvent(evt);
         }
@@ -1123,13 +1122,13 @@ namespace InWorldz.Phlox.Engine
             foreach (PendingEvent pendingEvt in pendingEvents)
             {
                 //make sure the script exists
-                VM.Interpreter script;
+                Halcyon.Phlox.VM.Interpreter script;
                 if (_allScripts.TryGetValue(pendingEvt.ItemId, out script))
                 {
-                    if (script.ScriptState.RunState == VM.RuntimeState.Status.Killed ||
+                    if (script.ScriptState.RunState == Halcyon.Phlox.VM.RuntimeState.Status.Killed ||
                         !script.ScriptState.Enabled)
                     {
-                        if (pendingEvt.EventInfo.EventType == Types.SupportedEventList.Events.STATE_ENTRY)
+                        if (pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY)
                         {
                             //killed and disabled scripts should no longer respond to outside stimuli
                             //however, when a script is saved with the enabled checkbox off, we must allow
@@ -1137,7 +1136,7 @@ namespace InWorldz.Phlox.Engine
                             this.AddToScriptQueue(script, pendingEvt.EventInfo);
                             continue;
                         }
-                        else if (script.ScriptState.GeneralEnable && script.ScriptState.LocalDisable == VM.RuntimeState.LocalDisableFlag.CrossingWait)
+                        else if (script.ScriptState.GeneralEnable && script.ScriptState.LocalDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait)
                         {
                             //CrossingWait scripts should not drop events. They will be enabled after a few ms and everything
                             //should be queued
@@ -1152,12 +1151,12 @@ namespace InWorldz.Phlox.Engine
 
                     //transitioning here seems wrong, but a state entry event means the script must already
                     //be in wait
-                    VM.EventInfo eventCallInfo = DoStateTransitionAndFindEventHandler(pendingEvt.EventInfo, script);
+                    Halcyon.Phlox.VM.EventInfo eventCallInfo = DoStateTransitionAndFindEventHandler(pendingEvt.EventInfo, script);
                     this.CheckAndResetTouchWait(script, pendingEvt.EventInfo);
 
                     if (eventCallInfo != null)
                     {
-                        if (script.ScriptState.RunState == VM.RuntimeState.Status.Waiting)
+                        if (script.ScriptState.RunState == Halcyon.Phlox.VM.RuntimeState.Status.Waiting)
                         {
                             //this is the butter state, we can start this event running right away
                             StartEvent(pendingEvt.EventInfo, script, eventCallInfo);
@@ -1172,10 +1171,10 @@ namespace InWorldz.Phlox.Engine
                             //server with control events, this appears to be some kind of race on the
                             //viewer
 
-                            if (pendingEvt.EventInfo.EventType == Types.SupportedEventList.Events.CONTROL &&
+                            if (pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL &&
                                 (int)pendingEvt.EventInfo.Args[2] == 0)
                             {
-                                if (!script.ScriptState.IsEventQueued(Types.SupportedEventList.Events.CONTROL))
+                                if (!script.ScriptState.IsEventQueued(Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL))
                                 {
                                     this.AddToScriptQueue(script, pendingEvt.EventInfo);
                                 }
@@ -1196,7 +1195,7 @@ namespace InWorldz.Phlox.Engine
             
         }
 
-        private void StartEvent(VM.PostedEvent eventInfo, VM.Interpreter script, VM.EventInfo eventCallInfo)
+        private void StartEvent(Halcyon.Phlox.VM.PostedEvent eventInfo, Halcyon.Phlox.VM.Interpreter script, Halcyon.Phlox.VM.EventInfo eventCallInfo)
         {
             try
             {
@@ -1205,7 +1204,7 @@ namespace InWorldz.Phlox.Engine
 
                 this.AddToRunQueue(script);
             }
-            catch (VM.VMException e)
+            catch (Halcyon.Phlox.VM.VMException e)
             {
                 //we can get a memory error here when trying to set up the event
                 //stack frames
@@ -1213,32 +1212,32 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        private VM.EventInfo DoStateTransitionAndFindEventHandler(VM.PostedEvent eventInfo, VM.Interpreter script)
+        private Halcyon.Phlox.VM.EventInfo DoStateTransitionAndFindEventHandler(Halcyon.Phlox.VM.PostedEvent eventInfo, Halcyon.Phlox.VM.Interpreter script)
         {
             //if this event includes a state transition we need to check that state for
             //the event def
-            if (eventInfo.TransitionToState != VM.PostedEvent.NO_TRANSITION)
+            if (eventInfo.TransitionToState != Halcyon.Phlox.VM.PostedEvent.NO_TRANSITION)
             {
                 script.ScriptState.LSLState = eventInfo.TransitionToState;
                 script.SetScriptEventFlags();
 
                 //also reset timer if the timer event exists
-                VM.EventInfo evtInfo = script.Script.FindEvent(eventInfo.TransitionToState, (int)Types.SupportedEventList.Events.TIMER);
+                Halcyon.Phlox.VM.EventInfo evtInfo = script.Script.FindEvent(eventInfo.TransitionToState, (int)Halcyon.Phlox.Types.SupportedEventList.Events.TIMER);
                 if (evtInfo != null)
                 {
                     this.CheckAndResetTimerWait(script, evtInfo);
                 }
             }
 
-            VM.EventInfo eventCallInfo = script.Script.FindEvent(script.ScriptState.LSLState, (int)eventInfo.EventType);
+            Halcyon.Phlox.VM.EventInfo eventCallInfo = script.Script.FindEvent(script.ScriptState.LSLState, (int)eventInfo.EventType);
 
 
             return eventCallInfo;
         }
 
-        private void AddToRunQueue(VM.Interpreter script)
+        private void AddToRunQueue(Halcyon.Phlox.VM.Interpreter script)
         {
-            LinkedListNode<VM.Interpreter> entry = _runQueue.AddLast(script);
+            LinkedListNode<Halcyon.Phlox.VM.Interpreter> entry = _runQueue.AddLast(script);
 
             //am I also the first one on the queue?!
             if (_runQueue.Count == 1)
@@ -1251,7 +1250,7 @@ namespace InWorldz.Phlox.Engine
             _runningScriptsIndex.Add(script.ItemId, entry);
 
             //im running
-            script.ScriptState.RunState = VM.RuntimeState.Status.Running;
+            script.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Running;
         }
 
         private void ProcessWaitingListen()
@@ -1261,21 +1260,21 @@ namespace InWorldz.Phlox.Engine
                 IWorldCommListenerInfo info = _worldComm.GetNextMessage();
                 if (info != null)
                 {
-                    VM.DetectVariables[] detectVariables = new VM.DetectVariables[0];
+                    Halcyon.Phlox.VM.DetectVariables[] detectVariables = new Halcyon.Phlox.VM.DetectVariables[0];
                     if (!_worldComm.UUIDIsPrim(info.GetHostID()))
                     {
                         //It's a botListen, give it the detect param for iwDetectedBot
-                        detectVariables = new VM.DetectVariables[1]
+                        detectVariables = new Halcyon.Phlox.VM.DetectVariables[1]
                         {
-                            new VM.DetectVariables() { BotID = info.GetHostID().ToString() }
+                            new Halcyon.Phlox.VM.DetectVariables() { BotID = info.GetHostID().ToString() }
                         };
                     }
 
                     //post event to the proper script
                     this.PostEvent(info.GetItemID(),
-                        new VM.PostedEvent
+                        new Halcyon.Phlox.VM.PostedEvent
                         {
-                            EventType = Types.SupportedEventList.Events.LISTEN,
+                            EventType = Halcyon.Phlox.Types.SupportedEventList.Events.LISTEN,
                             Args = new object[4] {
                             info.GetChannel(),
                             info.GetName(),
@@ -1318,7 +1317,7 @@ namespace InWorldz.Phlox.Engine
 
         private void ProcessTouchInfoUpdates()
         {
-            List<KeyValuePair<UUID, VM.DetectVariables[]>> updates = null;
+            List<KeyValuePair<UUID, Halcyon.Phlox.VM.DetectVariables[]>> updates = null;
             lock (_pendingTouchInfoUpdates)
             {
                 if (_pendingTouchInfoUpdates.Count == 0)
@@ -1326,14 +1325,14 @@ namespace InWorldz.Phlox.Engine
                     return;
                 }
 
-                updates = new List<KeyValuePair<UUID, VM.DetectVariables[]>>(_pendingTouchInfoUpdates);
+                updates = new List<KeyValuePair<UUID, Halcyon.Phlox.VM.DetectVariables[]>>(_pendingTouchInfoUpdates);
                 _pendingTouchInfoUpdates.Clear();
             }
 
             foreach (var update in updates)
             {
                 //try to find the script
-                VM.Interpreter script;
+                Halcyon.Phlox.VM.Interpreter script;
                 if (_allScripts.TryGetValue(update.Key, out script))
                 {
                     //make sure the script has a touch active
@@ -1358,7 +1357,7 @@ namespace InWorldz.Phlox.Engine
             int iterations = 0;
             while (_nextScheduledScript != null && iterations < INSTRUCTION_FREQUENCY)
             {
-                LinkedListNode<VM.Interpreter> followingScript = _nextScheduledScript.Next;
+                LinkedListNode<Halcyon.Phlox.VM.Interpreter> followingScript = _nextScheduledScript.Next;
 
                 int timesliceInstructions = 0;
 
@@ -1371,7 +1370,7 @@ namespace InWorldz.Phlox.Engine
                     }
                     catch (Exception e)
                     {
-                        VM.Interpreter script = _nextScheduledScript.Value;
+                        Halcyon.Phlox.VM.Interpreter script = _nextScheduledScript.Value;
 
                         TerminateScriptWithError(e, script);
                     }
@@ -1409,14 +1408,14 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        private void ReportSlowTimeslice(VM.Interpreter script, double msTaken)
+        private void ReportSlowTimeslice(Halcyon.Phlox.VM.Interpreter script, double msTaken)
         {
             string bytecodeDisplay = this.GenerateBacktrace(script, 32);
             _log.WarnFormat("[Phlox]: Slow timeslice for asset {0} ({1} ms). Backtrace leading up to IP at {2}: [{3}]",
                 script.Script.AssetId, msTaken, script.ScriptState.IP.ToString("X") + "h", bytecodeDisplay);
         }
 
-        private string GenerateBacktrace(VM.Interpreter script, int numBytes)
+        private string GenerateBacktrace(Halcyon.Phlox.VM.Interpreter script, int numBytes)
         {
             int startAt = script.ScriptState.IP - numBytes;
             if (startAt < 0) startAt = 0;
@@ -1430,9 +1429,9 @@ namespace InWorldz.Phlox.Engine
             return bitString.Replace('-', ' ');
         }
 
-        private void TerminateScriptWithError(Exception e, VM.Interpreter script)
+        private void TerminateScriptWithError(Exception e, Halcyon.Phlox.VM.Interpreter script)
         {
-            script.ScriptState.RunState = VM.RuntimeState.Status.Killed;
+            script.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Killed;
 
             script.TraceExecution = false;
 
@@ -1461,7 +1460,7 @@ namespace InWorldz.Phlox.Engine
 
         public bool ResetNow(UUID resetId)
         {
-            VM.Interpreter script;
+            Halcyon.Phlox.VM.Interpreter script;
             if (_allScripts.TryGetValue(resetId, out script))
             {
                 //remove all pending events
@@ -1471,7 +1470,7 @@ namespace InWorldz.Phlox.Engine
                 script.SetScriptEventFlags();
 
                 //reset also fires state entry
-                this.PostEvent(resetId, new VM.PostedEvent { EventType = Types.SupportedEventList.Events.STATE_ENTRY, Args = new object[0] });
+                this.PostEvent(resetId, new Halcyon.Phlox.VM.PostedEvent { EventType = Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY, Args = new object[0] });
 
                 if (!_runningScriptsIndex.ContainsKey(resetId) && script.ScriptState.Enabled)
                 {
@@ -1484,7 +1483,7 @@ namespace InWorldz.Phlox.Engine
             return false;
         }
 
-        private void AfterDisable(VM.Interpreter script, Types.ScriptUnloadReason unloadReason, VM.RuntimeState.LocalDisableFlag ldFlag, StopScriptReason stopScriptReason)
+        private void AfterDisable(Halcyon.Phlox.VM.Interpreter script, Halcyon.Phlox.Types.ScriptUnloadReason unloadReason, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag ldFlag, StopScriptReason stopScriptReason)
         {
             this.RemoveFromRunQueue(script.ItemId);
 
@@ -1493,7 +1492,7 @@ namespace InWorldz.Phlox.Engine
             script.ScriptState.StateCapturedOn = OpenSim.Framework.Util.GetLongTickCount();
         }
 
-        private void DisableScript(VM.Interpreter script, EnableDisableFlag flag)
+        private void DisableScript(Halcyon.Phlox.VM.Interpreter script, EnableDisableFlag flag)
         {
             bool wasEnabled = script.ScriptState.Enabled;
 
@@ -1507,51 +1506,51 @@ namespace InWorldz.Phlox.Engine
 
                         if (wasEnabled)
                         {
-                            this.AfterDisable(script, Types.ScriptUnloadReason.GloballyDisabled, VM.RuntimeState.LocalDisableFlag.None, StopScriptReason.None);
+                            this.AfterDisable(script, Halcyon.Phlox.Types.ScriptUnloadReason.GloballyDisabled, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None, StopScriptReason.None);
                         }
                     }
                     break;
 
                 case EnableDisableFlag.ParcelDisable:
-                    if ((script.ScriptState.LocalDisable & VM.RuntimeState.LocalDisableFlag.Parcel) == 0)
+                    if ((script.ScriptState.LocalDisable & Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.Parcel) == 0)
                     {
-                        script.ScriptState.LocalDisable |= VM.RuntimeState.LocalDisableFlag.Parcel;
+                        script.ScriptState.LocalDisable |= Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.Parcel;
                         _log.InfoFormat("[Phlox]: Disabling script {0} locally", script.ItemId);
 
                         if (wasEnabled)
                         {
-                            this.AfterDisable(script, Types.ScriptUnloadReason.LocallyDisabled, VM.RuntimeState.LocalDisableFlag.Parcel, StopScriptReason.None);
+                            this.AfterDisable(script, Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.Parcel, StopScriptReason.None);
                         }
                     }
                     break;
 
                 case EnableDisableFlag.CrossingWaitDisable:
-                    if ((script.ScriptState.LocalDisable & VM.RuntimeState.LocalDisableFlag.CrossingWait) == 0)
+                    if ((script.ScriptState.LocalDisable & Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait) == 0)
                     {
-                        script.ScriptState.LocalDisable |= VM.RuntimeState.LocalDisableFlag.CrossingWait;
+                        script.ScriptState.LocalDisable |= Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait;
                         //_log.InfoFormat("[Phlox]: Disabling script {0} locally (crossing wait)", script.ItemId);
 
                         if (wasEnabled)
                         {
-                            this.AfterDisable(script, Types.ScriptUnloadReason.LocallyDisabled, VM.RuntimeState.LocalDisableFlag.CrossingWait, StopScriptReason.Crossing);
+                            this.AfterDisable(script, Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait, StopScriptReason.Crossing);
                         }
                     }
                     break;
 
                 case EnableDisableFlag.DerezDisable:
-                    if ((script.ScriptState.LocalDisable & VM.RuntimeState.LocalDisableFlag.CrossingWait) == 0)
+                    if ((script.ScriptState.LocalDisable & Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait) == 0)
                     {
                         //_log.InfoFormat("[Phlox]: Disabling script {0} locally (derez)", script.ItemId);
                         if (wasEnabled)
                         {
-                            this.AfterDisable(script, Types.ScriptUnloadReason.LocallyDisabled, VM.RuntimeState.LocalDisableFlag.None, StopScriptReason.Derez);
+                            this.AfterDisable(script, Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None, StopScriptReason.Derez);
                         }
                     }
                     break;
             }
         }
 
-        private void EnableScript(VM.Interpreter script, EnableDisableFlag flag)
+        private void EnableScript(Halcyon.Phlox.VM.Interpreter script, EnableDisableFlag flag)
         {
             switch (flag)
             {
@@ -1565,18 +1564,18 @@ namespace InWorldz.Phlox.Engine
                     break;
 
                 case EnableDisableFlag.ParcelEnable:
-                    if ((script.ScriptState.LocalDisable & VM.RuntimeState.LocalDisableFlag.Parcel) != 0)
+                    if ((script.ScriptState.LocalDisable & Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.Parcel) != 0)
                     {
-                        script.ScriptState.LocalDisable &= ~VM.RuntimeState.LocalDisableFlag.Parcel;
+                        script.ScriptState.LocalDisable &= ~Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.Parcel;
                         _log.InfoFormat("[Phlox]: Enabling script {0} locally", script.ItemId);
                         this.InjectScript(script, false);
                     }
                     break;
 
                 case EnableDisableFlag.CrossingWaitEnable:
-                    if ((script.ScriptState.LocalDisable & VM.RuntimeState.LocalDisableFlag.CrossingWait) != 0)
+                    if ((script.ScriptState.LocalDisable & Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait) != 0)
                     {
-                        script.ScriptState.LocalDisable &= ~VM.RuntimeState.LocalDisableFlag.CrossingWait;
+                        script.ScriptState.LocalDisable &= ~Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait;
                         _log.InfoFormat("[Phlox]: Enabling script {0} locally (crossing wait)", script.ItemId);
                         this.InjectScript(script, false);
                     }
@@ -1597,7 +1596,7 @@ namespace InWorldz.Phlox.Engine
                 enableDisable = _pendingEnableDisableRequests.Dequeue();
             }
 
-            VM.Interpreter script;
+            Halcyon.Phlox.VM.Interpreter script;
             if (_allScripts.TryGetValue(enableDisable.ItemId, out script))
             {
                 switch (enableDisable.Flag)
@@ -1625,9 +1624,9 @@ namespace InWorldz.Phlox.Engine
             return false;
         }
 
-        internal VM.Interpreter FindScript(UUID itemId)
+        internal Halcyon.Phlox.VM.Interpreter FindScript(UUID itemId)
         {
-            VM.Interpreter script;
+            Halcyon.Phlox.VM.Interpreter script;
             if (_allScripts.TryGetValue(itemId, out script))
             {
                 return script;
@@ -1638,7 +1637,7 @@ namespace InWorldz.Phlox.Engine
 
         private void RemoveFromRunQueue(UUID itemId)
         {
-            LinkedListNode<VM.Interpreter> runningScript;
+            LinkedListNode<Halcyon.Phlox.VM.Interpreter> runningScript;
 
             if (_nextScheduledScript != null)
             {
@@ -1672,7 +1671,7 @@ namespace InWorldz.Phlox.Engine
         /// <param name="itemId"></param>
         internal void DoUnload(UUID itemId, LoadUnloadRequest unloadReq)
         {
-            VM.Interpreter script;
+            Halcyon.Phlox.VM.Interpreter script;
             if (_allScripts.TryGetValue(itemId, out script))
             {
                 this.RemoveFromRunQueue(itemId);
@@ -1680,7 +1679,7 @@ namespace InWorldz.Phlox.Engine
                 UnregisterScriptFromNotifications(script);
 
                 //tell the api we're unloading
-                script.OnUnload(Types.ScriptUnloadReason.Unloaded, VM.RuntimeState.LocalDisableFlag.None);
+                script.OnUnload(Halcyon.Phlox.Types.ScriptUnloadReason.Unloaded, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None);
 
                 //finally remove from all scripts
                 _allScripts.Remove(itemId);
@@ -1691,7 +1690,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        private void UnregisterScriptFromNotifications(VM.Interpreter script)
+        private void UnregisterScriptFromNotifications(Halcyon.Phlox.VM.Interpreter script)
         {
             //also remove all other references
             C5.IPriorityQueueHandle<SleepingScript> sleepHandle;
@@ -1746,7 +1745,7 @@ namespace InWorldz.Phlox.Engine
 
             if (req.ReqType == ScriptInfoRequest.Type.ScriptRunningRequest)
             {
-                VM.Interpreter script;
+                Halcyon.Phlox.VM.Interpreter script;
                 if (_allScripts.TryGetValue(req.ItemId, out script))
                 {
                     req.IsRunning = script.ScriptState.Enabled;
@@ -1758,17 +1757,17 @@ namespace InWorldz.Phlox.Engine
             }
             else if (req.ReqType == ScriptInfoRequest.Type.ScriptEnabledDetailsRequest)
             {
-                req.DetailedEnabledInfo = new List<Tuple<UUID, bool, VM.RuntimeState.LocalDisableFlag>>();
+                req.DetailedEnabledInfo = new List<Tuple<UUID, bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag>>();
                 foreach (UUID id in req.ScriptItemList)
                 {
-                    VM.Interpreter script;
+                    Halcyon.Phlox.VM.Interpreter script;
                     if (_allScripts.TryGetValue(id, out script))
                     {
-                        req.DetailedEnabledInfo.Add(new Tuple<UUID, bool, VM.RuntimeState.LocalDisableFlag>(id, script.ScriptState.GeneralEnable, script.ScriptState.LocalDisable));
+                        req.DetailedEnabledInfo.Add(new Tuple<UUID, bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag>(id, script.ScriptState.GeneralEnable, script.ScriptState.LocalDisable));
                     }
                     else
                     {
-                        req.DetailedEnabledInfo.Add(new Tuple<UUID, bool, VM.RuntimeState.LocalDisableFlag>(id, false, VM.RuntimeState.LocalDisableFlag.None));
+                        req.DetailedEnabledInfo.Add(new Tuple<UUID, bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag>(id, false, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None));
                     }
                 }
             }
@@ -1797,7 +1796,7 @@ namespace InWorldz.Phlox.Engine
             _workArrived();
         }
 
-        private void ScriptSetTimer(VM.Interpreter script)
+        private void ScriptSetTimer(Halcyon.Phlox.VM.Interpreter script)
         {
             if (script.ScriptState.TimerInterval > 0)
             {
@@ -1845,7 +1844,7 @@ namespace InWorldz.Phlox.Engine
         /// <param name="sec"></param>
         internal void SetTimer(UUID itemID, float sec)
         {
-            VM.Interpreter script;
+            Halcyon.Phlox.VM.Interpreter script;
             if (_allScripts.TryGetValue(itemID, out script))
             {
                 script.ScriptState.TimerInterval = (int)(sec * 1000);
@@ -1892,7 +1891,7 @@ namespace InWorldz.Phlox.Engine
 
             foreach (var scriptIdUserId in waitingScripts)
             {
-                VM.Interpreter script;
+                Halcyon.Phlox.VM.Interpreter script;
                 if (_allScripts.TryGetValue(scriptIdUserId.Item1, out script))
                 {
                     script.OnGroupCrossedAvatarReady(scriptIdUserId.Item2);
@@ -1905,7 +1904,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        internal void UpdateTouchData(UUID itemId, VM.DetectVariables[] det)
+        internal void UpdateTouchData(UUID itemId, Halcyon.Phlox.VM.DetectVariables[] det)
         {
             lock (_pendingTouchInfoUpdates)
             {
@@ -1938,7 +1937,7 @@ namespace InWorldz.Phlox.Engine
             {
                 if (cmd.CommandType == PendingCommand.PCType.StopAllTraces)
                 {
-                    foreach (VM.Interpreter script in _allScripts.Values)
+                    foreach (Halcyon.Phlox.VM.Interpreter script in _allScripts.Values)
                     {
                         script.TraceExecution = false;
                     }

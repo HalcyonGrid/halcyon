@@ -35,7 +35,7 @@ using System.Text;
 
 using LibreMetaverse;
 using System.Threading;
-using InWorldz.Phlox.Serialization;
+using Halcyon.Phlox.Serialization;
 using System.IO;
 using log4net;
 using System.Reflection;
@@ -77,7 +77,7 @@ namespace InWorldz.Phlox.Engine
         /// <summary>
         /// All scripts that have changed since their last save
         /// </summary>
-        private Dictionary<UUID, VM.Interpreter> _dirtyScripts = new Dictionary<UUID, VM.Interpreter>();
+        private Dictionary<UUID, Halcyon.Phlox.VM.Interpreter> _dirtyScripts = new Dictionary<UUID, Halcyon.Phlox.VM.Interpreter>();
 
         /// <summary>
         /// Stores scripts that have been saved and are on the delay list prevnting them from saving again
@@ -178,7 +178,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        public void ScriptChanged(VM.Interpreter script)
+        public void ScriptChanged(Halcyon.Phlox.VM.Interpreter script)
         {
             lock (_scriptChangeLock)
             {
@@ -372,7 +372,7 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         /// <param name="itemId"></param>
         /// <returns></returns>
-        public VM.RuntimeState LoadStateFromDisk(UUID itemId)
+        public Halcyon.Phlox.VM.RuntimeState LoadStateFromDisk(UUID itemId)
         {
             try
             {
@@ -416,7 +416,7 @@ namespace InWorldz.Phlox.Engine
             return null;
         }
 
-        internal VM.RuntimeState LoadStateFromPrim(UUID currId, UUID oldId, SceneObjectPart sop)
+        internal Halcyon.Phlox.VM.RuntimeState LoadStateFromPrim(UUID currId, UUID oldId, SceneObjectPart sop)
         {
             string oldIdState = null;
             string newIdState = null;
@@ -445,7 +445,7 @@ namespace InWorldz.Phlox.Engine
             return null;
         }
 
-        private static VM.RuntimeState DeserializeScriptState(UUID currId, byte[] rawState)
+        private static Halcyon.Phlox.VM.RuntimeState DeserializeScriptState(UUID currId, byte[] rawState)
         {
             using (MemoryStream loadStream = new MemoryStream(rawState))
             {
@@ -457,7 +457,7 @@ namespace InWorldz.Phlox.Engine
                         return runstate.ToRuntimeState();
                     }
                 }
-                catch (Serialization.SerializationException e)
+                catch (Halcyon.Phlox.Serialization.SerializationException e)
                 {
                     _log.ErrorFormat("[Phlox]: Unable to load script state for {0} from prim data: {1}", currId, e);
                 }
@@ -511,7 +511,7 @@ namespace InWorldz.Phlox.Engine
 
             //write all pending script states with direct access since 
             //the execution scheduler is stopped
-            foreach (KeyValuePair<UUID, VM.Interpreter> script in _dirtyScripts)
+            foreach (KeyValuePair<UUID, Halcyon.Phlox.VM.Interpreter> script in _dirtyScripts)
             {
                 SerializedRuntimeState runstate = SerializedRuntimeState.FromRuntimeState(script.Value.ScriptState);
                 _needsSaving[script.Key] = new StateDataRequest { ItemId = script.Key, RawStateData = runstate };

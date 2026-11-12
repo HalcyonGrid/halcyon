@@ -83,7 +83,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        public List<Tuple<UUID, bool, VM.RuntimeState.LocalDisableFlag>> DetailedEnabledInfo { get; set; }
+        public List<Tuple<UUID, bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag>> DetailedEnabledInfo { get; set; }
 
         private IEnumerable<UUID> _scriptItemsToCheck;
         public IEnumerable<UUID> ScriptItemList

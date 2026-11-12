@@ -36,12 +36,12 @@ using OpenSim.Framework;
 using System.IO;
 
 using LibreMetaverse;
-using InWorldz.Phlox.VM;
+using Halcyon.Phlox.VM;
 using log4net;
 using System.Reflection;
 using System.Diagnostics;
 
-using InWorldz.Phlox.Serialization;
+using Halcyon.Phlox.Serialization;
 using OpenSim.Region.ScriptEngine.Shared.Api;
 
 namespace InWorldz.Phlox.Engine
@@ -201,7 +201,7 @@ namespace InWorldz.Phlox.Engine
             bool rc = false;
 
             // Find based on the item ID
-            VM.Interpreter loadedScript = _exeScheduler.FindScript(unloadReq.ItemId);
+            Halcyon.Phlox.VM.Interpreter loadedScript = _exeScheduler.FindScript(unloadReq.ItemId);
 
             if (loadedScript != null)
             {
@@ -253,7 +253,7 @@ namespace InWorldz.Phlox.Engine
             }
 
 
-            List<Types.ILSLListener> subListeners = new List<Types.ILSLListener>();
+            List<Halcyon.Phlox.Types.ILSLListener> subListeners = new List<Halcyon.Phlox.Types.ILSLListener>();
             foreach (LoadUnloadRequest request in loadedScript.Requests)
             {
                 if (request.Listener != null)
@@ -263,14 +263,14 @@ namespace InWorldz.Phlox.Engine
             }
 
             //perform compilation
-            Glue.CompilerFrontend frontend;
+            Halcyon.Phlox.Glue.CompilerFrontend frontend;
             if (subListeners.Count == 0)
             {
-                frontend = new Glue.CompilerFrontend(new LogOutputListener(loadedScript.Requests), ".");
+                frontend = new Halcyon.Phlox.Glue.CompilerFrontend(new LogOutputListener(loadedScript.Requests));
             }
             else
             {
-                frontend = new Glue.CompilerFrontend(new MulticastCompilerListener(subListeners), ".");
+                frontend = new Halcyon.Phlox.Glue.CompilerFrontend(new MulticastCompilerListener(subListeners));
             }
 
             try
@@ -448,7 +448,7 @@ namespace InWorldz.Phlox.Engine
                 //deserialize and load
                 using (MemoryStream ms = new MemoryStream(serializedCompiledScript))
                 {
-                    Serialization.SerializedScript script = ProtoBuf.Serializer.Deserialize<Serialization.SerializedScript>(ms);
+                    Halcyon.Phlox.Serialization.SerializedScript script = ProtoBuf.Serializer.Deserialize<Halcyon.Phlox.Serialization.SerializedScript>(ms);
                     if (script == null)
                     {
                         _log.ErrorFormat("[Phlox]: LOADER: Script data contained in prim failed to deserialize");

@@ -40,7 +40,7 @@ using OpenSim.Region.ScriptEngine.Shared.Api.Plugins;
 using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
 using OpenSim.Region.ScriptEngine.Interfaces;
 
-using LSL_List = InWorldz.Phlox.Types.LSLList;
+using LSL_List = Halcyon.Phlox.Types.LSLList;
 using LSL_Rotation = LibreMetaverse.Quaternion;
 using LSL_Vector = LibreMetaverse.Vector3;
 
@@ -52,7 +52,7 @@ namespace InWorldz.Phlox.Engine
 {
     using Util = OpenSim.Framework.Util;
 
-    public class LSLSystemAPI : InWorldz.Phlox.Glue.ISystemAPI
+    public class LSLSystemAPI : Halcyon.Phlox.Glue.ISystemAPI
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -89,7 +89,7 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         private Dictionary<int, int> _listenRemap = new Dictionary<int, int>();
 
-        public VM.Interpreter Script
+        public Halcyon.Phlox.VM.Interpreter Script
         {
             get
             {
@@ -102,7 +102,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        private VM.Interpreter _thisScript;
+        private Halcyon.Phlox.VM.Interpreter _thisScript;
 
         /// <summary>
         /// Random number generator used for all scripts. This does not have to be 
@@ -143,14 +143,14 @@ namespace InWorldz.Phlox.Engine
 
         protected void ScriptSleep(int delay)   // in milliseconds
         {
-            if (_thisScript.ScriptState.RunState != VM.RuntimeState.Status.Syscall)
+            if (_thisScript.ScriptState.RunState != Halcyon.Phlox.VM.RuntimeState.Status.Syscall)
             {
                 //delay = (int)((float)delay * m_ScriptDelayFactor);
                 if (delay == 0)
                     return;
 
                 _thisScript.ScriptState.NextWakeup = OpenSim.Framework.Util.GetLongTickCount() + (UInt64)delay;
-                _thisScript.ScriptState.RunState = VM.RuntimeState.Status.Sleeping;
+                _thisScript.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Sleeping;
             }
         }
 
@@ -230,7 +230,7 @@ namespace InWorldz.Phlox.Engine
             RemoveAllAsyncHandlers();
         }
 
-        public void OnScriptUnloaded(Phlox.Types.ScriptUnloadReason reason, Phlox.VM.RuntimeState.LocalDisableFlag localFlag)
+        public void OnScriptUnloaded(Halcyon.Phlox.Types.ScriptUnloadReason reason, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag localFlag)
         {
             RemoveAllAsyncHandlers();
             m_host.RemoveScriptEvents(m_itemID);
@@ -242,9 +242,9 @@ namespace InWorldz.Phlox.Engine
             //for a crossing wait when the object gets to the other side it wont have the
             //correct controls flags to reenable controls on the next region
             // m_log.WarnFormat("[LSL]: OnScriptUnloaded {0} reason={1}, localFlag={2}", m_itemID, reason, localFlag);
-            if (reason != Types.ScriptUnloadReason.LocallyDisabled || localFlag != VM.RuntimeState.LocalDisableFlag.CrossingWait)
+            if (reason != Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled || localFlag != Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait)
             {
-                if (reason != Types.ScriptUnloadReason.Unloaded)    // called a second time with this reason after already disabling
+                if (reason != Halcyon.Phlox.Types.ScriptUnloadReason.Unloaded)    // called a second time with this reason after already disabling
                     this.ReleaseControlsInternal(true, false, false, false);
             }
 
@@ -282,7 +282,7 @@ namespace InWorldz.Phlox.Engine
         public void OnScriptInjected(bool fromCrossing)
         {
             //add current listeners back
-            foreach (VM.ActiveListen activeListen in _thisScript.ScriptState.ActiveListens.Values)
+            foreach (Halcyon.Phlox.VM.ActiveListen activeListen in _thisScript.ScriptState.ActiveListens.Values)
             {
                 if (activeListen != null)
                 {
@@ -294,17 +294,17 @@ namespace InWorldz.Phlox.Engine
             foreach (KeyValuePair<int, object[]> kvp in new List<KeyValuePair<int, object[]>>(_thisScript.ScriptState.MiscAttributes))
             {
                 TaskInventoryItem item = null;
-                switch ((VM.RuntimeState.MiscAttr)kvp.Key)
+                switch ((Halcyon.Phlox.VM.RuntimeState.MiscAttr)kvp.Key)
                 {
-                    case VM.RuntimeState.MiscAttr.SensorRepeat:
+                    case Halcyon.Phlox.VM.RuntimeState.MiscAttr.SensorRepeat:
                         this.llSensorRepeat((string)kvp.Value[0], (string)kvp.Value[1], (int)kvp.Value[2], (float)kvp.Value[3],
                             (float)kvp.Value[4], (float)kvp.Value[5]);
                         break;
 
-                    case VM.RuntimeState.MiscAttr.VolumeDetect:
+                    case Halcyon.Phlox.VM.RuntimeState.MiscAttr.VolumeDetect:
                         this.llVolumeDetect((int)kvp.Value[0]);
                         break;
-                    case VM.RuntimeState.MiscAttr.SilentEstateManagement:
+                    case Halcyon.Phlox.VM.RuntimeState.MiscAttr.SilentEstateManagement:
                         bool silentEstate = false;
                         lock (m_host.TaskInventory)
                         {
@@ -327,7 +327,7 @@ namespace InWorldz.Phlox.Engine
                         if (item != null)
                             PermsChange(item, item.PermsGranter, item.PermsMask);
                         break;
-                    case VM.RuntimeState.MiscAttr.Control:
+                    case Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control:
                         if (m_host.IsAttachment || !fromCrossing)
                         {
                             lock (m_host.TaskInventory)
@@ -355,112 +355,112 @@ namespace InWorldz.Phlox.Engine
             int eventFlags = 0;
 
             if (_thisScript.ScriptState.GeneralEnable && _thisScript.ScriptState.Enabled            // Scripts enabled, and Running checked?
-                && (_thisScript.ScriptState.LocalDisable == VM.RuntimeState.LocalDisableFlag.None)) // not parcel disabled or crossing wait
+                && (_thisScript.ScriptState.LocalDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None)) // not parcel disabled or crossing wait
             {
-                foreach (VM.EventInfo evt in _thisScript.Script.StateEvents[_thisScript.ScriptState.LSLState])
+                foreach (Halcyon.Phlox.VM.EventInfo evt in _thisScript.Script.StateEvents[_thisScript.ScriptState.LSLState])
                 {
-                    eventFlags |= this.MapToEventFlag((Types.SupportedEventList.Events)evt.EventType);
+                    eventFlags |= this.MapToEventFlag((Halcyon.Phlox.Types.SupportedEventList.Events)evt.EventType);
                 }
             }
 
             m_host.SetScriptEvents(_thisScript.ItemId, eventFlags);
         }
 
-        private int MapToEventFlag(Types.SupportedEventList.Events evt)
+        private int MapToEventFlag(Halcyon.Phlox.Types.SupportedEventList.Events evt)
         {
             switch (evt)
             {
-                case Types.SupportedEventList.Events.AT_ROT_TARGET:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.AT_ROT_TARGET:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.at_rot_target;
 
-                case Types.SupportedEventList.Events.AT_TARGET:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.AT_TARGET:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.at_target;
 
-                case Types.SupportedEventList.Events.ATTACH:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.ATTACH:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.attach;
 
-                case Types.SupportedEventList.Events.BOT_UPDATE:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.BOT_UPDATE:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.bot_update;
 
-                case Types.SupportedEventList.Events.COLLISION:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.collision;
 
-                case Types.SupportedEventList.Events.COLLISION_END:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_END:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.collision_end;
 
-                case Types.SupportedEventList.Events.COLLISION_START:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_START:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.collision_start;
 
-                case Types.SupportedEventList.Events.CONTROL:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.control;
 
-                case Types.SupportedEventList.Events.DATASERVER:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.DATASERVER:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.dataserver;
 
-                case Types.SupportedEventList.Events.EMAIL:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.EMAIL:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.email;
 
-                case Types.SupportedEventList.Events.HTTP_RESPONSE:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.HTTP_RESPONSE:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.http_response;
 
-                case Types.SupportedEventList.Events.LAND_COLLISION:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.land_collision;
 
-                case Types.SupportedEventList.Events.LAND_COLLISION_END:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_END:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.land_collision_end;
 
-                case Types.SupportedEventList.Events.LAND_COLLISION_START:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_START:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.land_collision_start;
 
-                case Types.SupportedEventList.Events.LISTEN:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.LISTEN:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.listen;
 
-                case Types.SupportedEventList.Events.MONEY:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.MONEY:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.money;
 
-                case Types.SupportedEventList.Events.MOVING_END:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_END:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.moving_end;
 
-                case Types.SupportedEventList.Events.MOVING_START:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_START:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.moving_start;
 
-                case Types.SupportedEventList.Events.NOT_AT_ROT_TARGET:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_ROT_TARGET:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
 
-                case Types.SupportedEventList.Events.NOT_AT_TARGET:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_TARGET:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.not_at_target;
 
-                case Types.SupportedEventList.Events.OBJECT_REZ:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.OBJECT_REZ:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.object_rez;
 
-                case Types.SupportedEventList.Events.REMOTE_DATA:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.REMOTE_DATA:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.remote_data;
 
-                case Types.SupportedEventList.Events.RUN_TIME_PERMISSIONS:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.RUN_TIME_PERMISSIONS:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
 
-                case Types.SupportedEventList.Events.STATE_ENTRY:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.state_entry;
 
-                case Types.SupportedEventList.Events.STATE_EXIT:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_EXIT:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.state_exit;
 
-                case Types.SupportedEventList.Events.TIMER:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.TIMER:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.timer;
 
-                case Types.SupportedEventList.Events.TOUCH:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.touch;
 
-                case Types.SupportedEventList.Events.TOUCH_END:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_END:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.touch_end;
 
-                case Types.SupportedEventList.Events.TOUCH_START:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_START:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.touch_start;
 
-                case Types.SupportedEventList.Events.CHANGED:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.CHANGED:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.changed;
 
-                case Types.SupportedEventList.Events.TRANSACTION_RESULT:
+                case Halcyon.Phlox.Types.SupportedEventList.Events.TRANSACTION_RESULT:
                     return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.transaction_result;
             }
 
@@ -473,7 +473,7 @@ namespace InWorldz.Phlox.Engine
         public void OnGroupCrossedAvatarReady(UUID avatarId)
         {
             object[] controlParams;
-            if (_thisScript.ScriptState.MiscAttributes.TryGetValue((int)VM.RuntimeState.MiscAttr.Control, out controlParams))
+            if (_thisScript.ScriptState.MiscAttributes.TryGetValue((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control, out controlParams))
             {
                 lock (m_host.TaskInventory)
                 {
@@ -1111,7 +1111,7 @@ namespace InWorldz.Phlox.Engine
             int handle = this.ListenInternal(channelID, name, ID, msg);
 
             _thisScript.ScriptState.AddActiveListen(
-                new VM.ActiveListen { Handle = handle, Channel = channelID, Name = name, Key = ID, Message = msg });
+                new Halcyon.Phlox.VM.ActiveListen { Handle = handle, Channel = channelID, Name = name, Key = ID, Message = msg });
 
             return handle;
         }
@@ -1157,7 +1157,7 @@ namespace InWorldz.Phlox.Engine
             UUID.TryParse(id, out keyID);
 
             AsyncCommands.SensorRepeatPlugin.SetSenseRepeatEvent(m_localID, m_itemID, name, keyID, type, range, arc, rate, m_host);
-            _thisScript.ScriptState.MiscAttributes[(int)VM.RuntimeState.MiscAttr.SensorRepeat] =
+            _thisScript.ScriptState.MiscAttributes[(int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.SensorRepeat] =
                 new object[6] { name, id, type, range, arc, rate };
         }
 
@@ -1165,7 +1165,7 @@ namespace InWorldz.Phlox.Engine
         {
             
             AsyncCommands.SensorRepeatPlugin.UnSetSenseRepeaterEvents(m_localID, m_itemID);
-            _thisScript.ScriptState.MiscAttributes.Remove((int)VM.RuntimeState.MiscAttr.SensorRepeat);
+            _thisScript.ScriptState.MiscAttributes.Remove((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.SensorRepeat);
         }
 
         public string resolveName(UUID objecUUID)
@@ -1196,7 +1196,7 @@ namespace InWorldz.Phlox.Engine
         public string llDetectedName(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return String.Empty;
             return detectedParams.Name;
@@ -1205,7 +1205,7 @@ namespace InWorldz.Phlox.Engine
         public string llDetectedKey(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return String.Empty;
             return detectedParams.Key.ToString();
@@ -1214,7 +1214,7 @@ namespace InWorldz.Phlox.Engine
         public string llDetectedOwner(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return String.Empty;
             return detectedParams.Owner.ToString();
@@ -1223,7 +1223,7 @@ namespace InWorldz.Phlox.Engine
         public int llDetectedType(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return 0;
             return (int)(detectedParams.Type);
@@ -1232,7 +1232,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedPos(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return new LSL_Vector();
             return detectedParams.Pos;
@@ -1241,7 +1241,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedVel(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return new LSL_Vector();
             return detectedParams.Vel;
@@ -1250,7 +1250,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedGrab(int number)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return Vector3.Zero;
 
@@ -1260,7 +1260,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Rotation llDetectedRot(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return new LSL_Rotation();
             return detectedParams.Rot;
@@ -1269,7 +1269,7 @@ namespace InWorldz.Phlox.Engine
         public int llDetectedGroup(int number)
         {
             
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return 0;
             if (m_host.GroupID.ToString() == detectedParams.Group)
@@ -1280,7 +1280,7 @@ namespace InWorldz.Phlox.Engine
         public int llDetectedLinkNumber(int number)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(number);
             if (detectedParams == null)
                 return 0;
 
@@ -1293,7 +1293,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedTouchBinormal(int index)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
             if (detectedParams == null)
                 return new LSL_Vector();
             return detectedParams.TouchBinormal;
@@ -1305,7 +1305,7 @@ namespace InWorldz.Phlox.Engine
         public int llDetectedTouchFace(int index)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
             if (detectedParams == null)
                 return -1;
             return detectedParams.TouchFace;
@@ -1317,7 +1317,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedTouchNormal(int index)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
             if (detectedParams == null)
                 return new LSL_Vector();
             return detectedParams.TouchNormal;
@@ -1329,7 +1329,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedTouchPos(int index)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
             if (detectedParams == null)
                 return new LSL_Vector();
             return detectedParams.TouchPos;
@@ -1341,7 +1341,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedTouchST(int index)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
             if (detectedParams == null)
                 return new LSL_Vector(-1.0f, -1.0f, 0.0f);
             return detectedParams.TouchST;
@@ -1353,7 +1353,7 @@ namespace InWorldz.Phlox.Engine
         public LSL_Vector llDetectedTouchUV(int index)
         {
 
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(index);
             if (detectedParams == null)
                 return new LSL_Vector(-1.0f, -1.0f, 0.0f);
             return detectedParams.TouchUV;
@@ -1364,7 +1364,7 @@ namespace InWorldz.Phlox.Engine
             if (m_host.ParentGroup.IsAttachment)
                 return; // silently fail. See http://wiki.secondlife.com/wiki/LlDie
             m_ScriptEngine.World.DeleteSceneObject(m_host.ParentGroup, false);
-            _thisScript.ScriptState.RunState = VM.RuntimeState.Status.Killed;
+            _thisScript.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Killed;
         }
 
         private LSL_Vector ValidLocation(float argx, float argy, float argz, bool limitGround)
@@ -3617,10 +3617,10 @@ namespace InWorldz.Phlox.Engine
                     if (CheckRuntimePerms(item, item.PermsGranter, ScriptBaseClass.PERMISSION_TAKE_CONTROLS))
                     {
                         // Check for a redundant late request (e.g. attachment on crossing).
-                        if (!_thisScript.ScriptState.MiscAttributes.ContainsKey((int)VM.RuntimeState.MiscAttr.Control))
+                        if (!_thisScript.ScriptState.MiscAttributes.ContainsKey((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control))
                         {
                             // We don't already have controls, take them.
-                            _thisScript.ScriptState.MiscAttributes[(int)VM.RuntimeState.MiscAttr.Control] = new object[] { controls, accept, pass_on };
+                            _thisScript.ScriptState.MiscAttributes[(int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control] = new object[] { controls, accept, pass_on };
                         }
                         item.HasScriptedControls = true;
                         m_host.ParentGroup.RecalcAvatarControls();
@@ -3647,7 +3647,7 @@ namespace InWorldz.Phlox.Engine
         private void ReleaseControlsInternal(bool isUnloading, bool releasePerms, bool silent, bool checkPerms, out int oldControls, out int oldPassOn)
         {
             object[] controlParams;
-            if (_thisScript.ScriptState.MiscAttributes.TryGetValue((int)VM.RuntimeState.MiscAttr.Control, out controlParams))
+            if (_thisScript.ScriptState.MiscAttributes.TryGetValue((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control, out controlParams))
             {
                 oldControls = (int)controlParams[0];
                 oldPassOn = (int)controlParams[2];
@@ -3687,9 +3687,9 @@ namespace InWorldz.Phlox.Engine
             bool hadControls = item.HasScriptedControls;
 
             // All prechecks complete. After this point we must fully release controls.
-            if (_thisScript.ScriptState.MiscAttributes.ContainsKey((int)VM.RuntimeState.MiscAttr.Control))
+            if (_thisScript.ScriptState.MiscAttributes.ContainsKey((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control))
             {
-                _thisScript.ScriptState.MiscAttributes.Remove((int)VM.RuntimeState.MiscAttr.Control);
+                _thisScript.ScriptState.MiscAttributes.Remove((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control);
             }
             item.HasScriptedControls = false;
             m_host.ParentGroup.RecalcAvatarControls();
@@ -4407,7 +4407,7 @@ namespace InWorldz.Phlox.Engine
         private void PermsChange(TaskInventoryItem item, UUID granter, int mask)
         {
             int silentEstateManagement = (mask & ScriptBaseClass.PERMISSION_SILENT_ESTATE_MANAGEMENT) != 0 ? 1 : 0;
-            _thisScript.ScriptState.MiscAttributes[(int)VM.RuntimeState.MiscAttr.SilentEstateManagement] = new object[1] { silentEstateManagement };
+            _thisScript.ScriptState.MiscAttributes[(int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.SilentEstateManagement] = new object[1] { silentEstateManagement };
 
             if (item != null)
             {
@@ -6557,7 +6557,7 @@ namespace InWorldz.Phlox.Engine
 
             //LL returns strings here and doesnt seem to test if 
             //this is in fact a valid UUID
-            if (src.GetItemType(index) == Types.VarType.String)
+            if (src.GetItemType(index) == Halcyon.Phlox.Types.VarType.String)
             {
                 return src.GetLSLStringItem(index);
             }
@@ -8855,12 +8855,12 @@ namespace InWorldz.Phlox.Engine
 
                     if (detect == 1)
                     {
-                        _thisScript.ScriptState.MiscAttributes[(int)VM.RuntimeState.MiscAttr.VolumeDetect]
+                        _thisScript.ScriptState.MiscAttributes[(int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.VolumeDetect]
                                 = new object[1] { 1 };
                     }
                     else
                     {
-                        _thisScript.ScriptState.MiscAttributes.Remove((int)VM.RuntimeState.MiscAttr.VolumeDetect);
+                        _thisScript.ScriptState.MiscAttributes.Remove((int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.VolumeDetect);
                     }
                 }
             }
@@ -13471,7 +13471,7 @@ namespace InWorldz.Phlox.Engine
         public void llMapDestination(string simname, LSL_Vector pos, LSL_Vector lookAt)
         {
             UUID targetAvatar = UUID.Zero;
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(0);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(0);
 
             // Figure out who to apply this to.
             if (detectedParams != null) // e.g. touch_start, someone clicked
@@ -17692,11 +17692,11 @@ namespace InWorldz.Phlox.Engine
                 Dictionary<int, object> dictOptions = new Dictionary<int, object>();
                 for (int i = 0; i < options.Length; i += 2)
                 {
-                    if (options.GetItemType(i) != Types.VarType.Integer)
+                    if (options.GetItemType(i) != Halcyon.Phlox.Types.VarType.Integer)
                         return ScriptBaseClass.BOT_ERROR;//Bad value
-                    if (options.GetItemType(i + 1) != Types.VarType.Integer &&
-                        options.GetItemType(i + 1) != Types.VarType.Float &&
-                        options.GetItemType(i + 1) != Types.VarType.Vector)
+                    if (options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Integer &&
+                        options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Float &&
+                        options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Vector)
                         return ScriptBaseClass.BOT_ERROR;//bad
 
                     // This uses a Dictionary so avoid exception adding the same key ...
@@ -17741,10 +17741,10 @@ namespace InWorldz.Phlox.Engine
             for (int i = 0; i < positions.Length; i++)
             {
                 LSL_Vector pos;
-                if (positions.GetItemType(i) == Types.VarType.Vector)
+                if (positions.GetItemType(i) == Halcyon.Phlox.Types.VarType.Vector)
                     pos = positions.GetVector3Item(i);
-                else if(positions.GetItemType(i) == Types.VarType.Float ||
-                    positions.GetItemType(i) == Types.VarType.Integer)
+                else if(positions.GetItemType(i) == Halcyon.Phlox.Types.VarType.Float ||
+                    positions.GetItemType(i) == Halcyon.Phlox.Types.VarType.Integer)
                     pos = new LSL_Vector(positions.GetLSLFloatItem(i), 0, 0);
                 else
                 {
@@ -17760,7 +17760,7 @@ namespace InWorldz.Phlox.Engine
             List<TravelMode> TravelMap = new List<TravelMode>();
             for (int i = 0; i < movementType.Length; i++)
             {
-                if (movementType.GetItemType(i) != Types.VarType.Integer)
+                if (movementType.GetItemType(i) != Halcyon.Phlox.Types.VarType.Integer)
                     return;//Bad value
                 int travel = movementType.GetLSLIntegerItem(i);
                 TravelMap.Add((TravelMode)travel);
@@ -17772,10 +17772,10 @@ namespace InWorldz.Phlox.Engine
             Dictionary<int, object> dictOptions = new Dictionary<int, object>();
             for (int i = 0; i < options.Length; i += 2)
             {
-                if (options.GetItemType(i) != Types.VarType.Integer)
+                if (options.GetItemType(i) != Halcyon.Phlox.Types.VarType.Integer)
                     return;//Bad value
-                if (options.GetItemType(i + 1) != Types.VarType.Integer &&
-                    options.GetItemType(i + 1) != Types.VarType.Float)
+                if (options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Integer &&
+                    options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Float)
                     return;//bad
 
                 // This uses a Dictionary so avoid exception adding the same key ...
@@ -17800,10 +17800,10 @@ namespace InWorldz.Phlox.Engine
             Dictionary<int, object> dictOptions = new Dictionary<int, object>();
             for (int i = 0; i < options.Length; i += 2)
             {
-                if (options.GetItemType(i) != Types.VarType.Integer)
+                if (options.GetItemType(i) != Halcyon.Phlox.Types.VarType.Integer)
                     return;//bad
-                if (options.GetItemType(i + 1) != Types.VarType.Integer &&
-                    options.GetItemType(i + 1) != Types.VarType.Float)
+                if (options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Integer &&
+                    options.GetItemType(i + 1) != Halcyon.Phlox.Types.VarType.Float)
                     return;//bad
 
                 // This uses a Dictionary so avoid exception adding the same key ...
@@ -18090,7 +18090,7 @@ namespace InWorldz.Phlox.Engine
 
         public string iwDetectedBot()
         {
-            VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(0);
+            Halcyon.Phlox.VM.DetectVariables detectedParams = _thisScript.ScriptState.GetDetectVariables(0);
             if (detectedParams == null)
                 return String.Empty;
             return detectedParams.BotID;

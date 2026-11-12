@@ -464,7 +464,7 @@ namespace InWorldz.Phlox.Engine
                     "bot_update", new object[] {
                     botID.ToString(),
                     flag,
-                    new InWorldz.Phlox.Types.LSLList(parameters) },
+                    new Halcyon.Phlox.Types.LSLList(parameters) },
                     new DetectParams[0]));
         }
 

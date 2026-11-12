@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../InWorldz.Phlox/InWorldz.Phlox.csproj" />
+    <ProjectReference Include="../Halcyon.Phlox/Halcyon.Phlox.csproj" />
     <ProjectReference Include="../../OpenSim/Region/Halcyon.Region.csproj" />
   </ItemGroup>
 

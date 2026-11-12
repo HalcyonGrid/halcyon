@@ -36,7 +36,7 @@ using System.Text;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
-using InWorldz.Phlox.Serialization;
+using Halcyon.Phlox.Serialization;
 using OpenSim.Region.Framework.Interfaces;
 
 namespace InWorldz.Phlox.Engine
@@ -109,7 +109,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        public VM.RuntimeState.LocalDisableFlag CurrentLocalEnableState { get; set; }
+        public Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag CurrentLocalEnableState { get; set; }
 
         /// <summary>
         /// Whether or not to disable the script after collecting the

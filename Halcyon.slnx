@@ -3,7 +3,7 @@
     <Project Path="InWorldz/Halcyon.Physics/Halcyon.Physics.csproj" />
     <Project Path="InWorldz/Halcyon/Halcyon.csproj" />
     <Project Path="InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
-    <Project Path="InWorldz/InWorldz.Phlox/InWorldz.Phlox.csproj" />
+    <Project Path="InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
     <Project Path="OpenSim/Framework/Halcyon.Framework.csproj" />
     <Project Path="OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" />
     <Project Path="OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" />

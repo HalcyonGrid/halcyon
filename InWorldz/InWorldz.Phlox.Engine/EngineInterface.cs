@@ -39,8 +39,8 @@ using OpenSim.Region.Framework.Scenes;
 using log4net;
 using System.Reflection;
 
-using InWorldz.Phlox.Glue;
-using InWorldz.Phlox.Types;
+using Halcyon.Phlox.Glue;
+using Halcyon.Phlox.Types;
 using OpenSim.Framework;
 using LibreMetaverse;
 using Nini.Config;
@@ -127,7 +127,7 @@ namespace InWorldz.Phlox.Engine
                 PreloadMethods(type);
             }
 
-            foreach (var type in Assembly.GetAssembly(typeof(InWorldz.Phlox.VM.Interpreter)).GetTypes())
+            foreach (var type in Assembly.GetAssembly(typeof(Halcyon.Phlox.VM.Interpreter)).GetTypes())
             {
                 PreloadMethods(type);
             }
@@ -194,7 +194,7 @@ namespace InWorldz.Phlox.Engine
 
             _scene.StackModuleInterface<IScriptModule>(this);
 
-            Phlox.Util.Preloader.Preload();
+            Halcyon.Phlox.Util.Preloader.Preload();
         }
 
         void EventManager_OnGroupEndInTransit(SceneObjectGroup sog, bool transitSuccess)
@@ -326,7 +326,7 @@ namespace InWorldz.Phlox.Engine
         void EventManager_OnCompileScript(string scriptSource, OpenSim.Region.Framework.Interfaces.ICompilationListener compListener)
         {
             //compile script to get error output only, do not start a run
-            CompilerFrontend frontEnd = new CompilerFrontend(new CompilationListenerAdaptor(compListener), ".");
+            CompilerFrontend frontEnd = new CompilerFrontend(new CompilationListenerAdaptor(compListener));
             frontEnd.Compile(scriptSource);
         }
 
@@ -484,9 +484,9 @@ namespace InWorldz.Phlox.Engine
             get { return this; }
         }
 
-        VM.DetectVariables DetectParamsToDetectVariables(OpenSim.Region.ScriptEngine.Shared.DetectParams parm)
+        Halcyon.Phlox.VM.DetectVariables DetectParamsToDetectVariables(OpenSim.Region.ScriptEngine.Shared.DetectParams parm)
         {
-            return new VM.DetectVariables
+            return new Halcyon.Phlox.VM.DetectVariables
             {
                 Grab = parm.OffsetPos,
                 Key = parm.Key.ToString(),
@@ -509,14 +509,14 @@ namespace InWorldz.Phlox.Engine
 
         }
 
-        VM.DetectVariables[] DetectParamsArrayToDetectVariablesArray(OpenSim.Region.ScriptEngine.Shared.DetectParams[] parms)
+        Halcyon.Phlox.VM.DetectVariables[] DetectParamsArrayToDetectVariablesArray(OpenSim.Region.ScriptEngine.Shared.DetectParams[] parms)
         {
             if (parms == null)
             {
-                return new VM.DetectVariables[0];
+                return new Halcyon.Phlox.VM.DetectVariables[0];
             }
 
-            VM.DetectVariables[] retVars = new VM.DetectVariables[parms.Length];
+            Halcyon.Phlox.VM.DetectVariables[] retVars = new Halcyon.Phlox.VM.DetectVariables[parms.Length];
             for (int i = 0; i < parms.Length; i++)
             {
                 retVars[i] = this.DetectParamsToDetectVariables(parms[i]);
@@ -528,10 +528,10 @@ namespace InWorldz.Phlox.Engine
         public bool PostScriptEvent(LibreMetaverse.UUID itemID, OpenSim.Region.ScriptEngine.Shared.EventParams parms)
         {
             FunctionSig eventInfo = _eventList.GetEventByName(parms.EventName);
-            VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(parms.DetectParams);
+            Halcyon.Phlox.VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(parms.DetectParams);
 
-            VM.PostedEvent evt = 
-                new VM.PostedEvent { 
+            Halcyon.Phlox.VM.PostedEvent evt = 
+                new Halcyon.Phlox.VM.PostedEvent { 
                     EventType = (SupportedEventList.Events) eventInfo.TableIndex, 
                     Args = parms.Params,
                     DetectVars = detectVars
@@ -588,7 +588,7 @@ namespace InWorldz.Phlox.Engine
         /// <returns></returns>
         public bool GetScriptState(LibreMetaverse.UUID itemID)
         {
-            VM.Interpreter script = _exeScheduler.FindScript(itemID);
+            Halcyon.Phlox.VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script == null)
                 return false;
             return script.ScriptState.Enabled;
@@ -638,7 +638,7 @@ namespace InWorldz.Phlox.Engine
                 IList<TaskInventoryItem> scripts = part.Inventory.GetScripts();
                 foreach (TaskInventoryItem script in scripts)
                 {
-                    VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(det);
+                    Halcyon.Phlox.VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(det);
                     _exeScheduler.UpdateTouchData(script.ItemID, detectVars);
                 }
             }
@@ -724,7 +724,7 @@ namespace InWorldz.Phlox.Engine
 
             if (!success) return null;
 
-            Serialization.SerializedRuntimeState state = (Serialization.SerializedRuntimeState)req.RawStateData;
+            Halcyon.Phlox.Serialization.SerializedRuntimeState state = (Halcyon.Phlox.Serialization.SerializedRuntimeState)req.RawStateData;
 
             ScriptRuntimeInformation info = new ScriptRuntimeInformation
             {
@@ -760,7 +760,7 @@ namespace InWorldz.Phlox.Engine
         /// <returns></returns>
         public float GetTotalRuntime(UUID itemID)
         {
-            VM.Interpreter script = _exeScheduler.FindScript(itemID);
+            Halcyon.Phlox.VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script != null)
             {
                 return script.ScriptState.TotalRuntime;
@@ -770,7 +770,7 @@ namespace InWorldz.Phlox.Engine
         }
         public int GetFreeMemory(UUID itemID)
         {
-            VM.Interpreter script = _exeScheduler.FindScript(itemID);
+            Halcyon.Phlox.VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script != null)
             {
                 return script.ScriptState.MemInfo.MemoryFree;
@@ -780,7 +780,7 @@ namespace InWorldz.Phlox.Engine
         }
         public int GetUsedMemory(UUID itemID)
         {
-            VM.Interpreter script = _exeScheduler.FindScript(itemID);
+            Halcyon.Phlox.VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script != null)
             {
                 return script.ScriptState.MemInfo.MemoryUsed;
@@ -791,12 +791,12 @@ namespace InWorldz.Phlox.Engine
         public int GetMaxMemory()
         {
             // Same for all scripts.
-            return VM.MemoryInfo.MAX_MEMORY;
+            return Halcyon.Phlox.VM.MemoryInfo.MAX_MEMORY;
         }
 
         public float GetAverageScriptTime(UUID itemID)
         {
-            VM.Interpreter script = _exeScheduler.FindScript(itemID);
+            Halcyon.Phlox.VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script != null)
             {
                 return script.GetAverageScriptTime();
@@ -813,14 +813,14 @@ namespace InWorldz.Phlox.Engine
         /// <returns></returns>
         public float GetEventQueueFreeSpacePercentage(UUID itemID)
         {
-            VM.Interpreter script = _exeScheduler.FindScript(itemID);
+            Halcyon.Phlox.VM.Interpreter script = _exeScheduler.FindScript(itemID);
             if (script == null)
                 return 1.0f;
 
-            if (script.ScriptState.EventQueue.Count >= VM.RuntimeState.MAX_EVENT_QUEUE_SIZE)
+            if (script.ScriptState.EventQueue.Count >= Halcyon.Phlox.VM.RuntimeState.MAX_EVENT_QUEUE_SIZE)
                 return 0.0f; // No space
             else
-                return 1.0f - (float)script.ScriptState.EventQueue.Count / VM.RuntimeState.MAX_EVENT_QUEUE_SIZE;
+                return 1.0f - (float)script.ScriptState.EventQueue.Count / Halcyon.Phlox.VM.RuntimeState.MAX_EVENT_QUEUE_SIZE;
         }
 
         /// <summary>

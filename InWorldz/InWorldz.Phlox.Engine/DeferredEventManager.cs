@@ -47,7 +47,7 @@ namespace InWorldz.Phlox.Engine
 
         public class DefferredEvents
         {
-            public IList<VM.PostedEvent> EventList;
+            public IList<Halcyon.Phlox.VM.PostedEvent> EventList;
             public IList<EnableDisableFlag> EnableDisableList;
             public IList<UUID> GroupCrossedAvatarsReadyList;
         }
@@ -57,7 +57,7 @@ namespace InWorldz.Phlox.Engine
             public UUID ItemId;
             public ulong ExpiresOn;
             
-            public List<VM.PostedEvent> EvtList = new List<VM.PostedEvent>();
+            public List<Halcyon.Phlox.VM.PostedEvent> EvtList = new List<Halcyon.Phlox.VM.PostedEvent>();
             public List<EnableDisableFlag> EnableDisableList = new List<EnableDisableFlag>();
             public List<UUID> GroupCrossedAvatarsReadyList = new List<UUID>();
 
@@ -66,7 +66,7 @@ namespace InWorldz.Phlox.Engine
             public DeferredEventList(UUID itemId)
             {
                 ItemId = itemId;
-                ExpiresOn = Util.Clock.GetLongTickCount() + (EXPIRATION_SECONDS * 1000);
+                ExpiresOn = Halcyon.Phlox.Util.Clock.GetLongTickCount() + (EXPIRATION_SECONDS * 1000);
             }
 
             #region IComparable<DeferredEventList> Members
@@ -97,7 +97,7 @@ namespace InWorldz.Phlox.Engine
         /// </summary>
         /// <param name="itemId"></param>
         /// <param name="eventInfo"></param>
-        public void AddEvent(UUID itemId, VM.PostedEvent eventInfo)
+        public void AddEvent(UUID itemId, Halcyon.Phlox.VM.PostedEvent eventInfo)
         {
             DeferredEventList eventList;
             if (_eventsByScript.TryGetValue(itemId, out eventList))
@@ -157,7 +157,7 @@ namespace InWorldz.Phlox.Engine
             while (_sortedEvents.Count > 0)
             {
                 DeferredEventList list = _sortedEvents.FindMin();
-                if (Util.Clock.GetLongTickCount() >= list.ExpiresOn)
+                if (Halcyon.Phlox.Util.Clock.GetLongTickCount() >= list.ExpiresOn)
                 {
                     Delete(list);
                 }
