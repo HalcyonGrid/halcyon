@@ -38,7 +38,7 @@ Records from 0008 onward document the 2026 modernization.
 | Series | Covers | Records |
 | --- | --- | --- |
 | [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 1 |
-| [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 1 |
+| [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
 | [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement). | 1 |
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
 
@@ -64,3 +64,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0024 | 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) |
 | 0025 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) |
 | 0026 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) |
+| 0027 | assets/0002 | [Assets go through Chattel; the simulator caches no assets](../assets/adr/0002-assets-through-chattel-no-simulator-cache.md) |

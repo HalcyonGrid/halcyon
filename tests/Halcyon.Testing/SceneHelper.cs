@@ -47,7 +47,7 @@ namespace InWorldz.Testing
             //2130706433 = 127.0.0.1
             BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
             var commsManager = new OpenSim.Framework.Communications.CommunicationsManager(new OpenSim.Framework.NetworkServersInfo(), server,
-                    new AssetCache(), new LibraryRootFolder(".", "Library"));
+                    CreateLocalAssetStore(), new LibraryRootFolder(".", "Library"));
             var gridSvc = new SceneCommunicationService(commsManager);
             var regionInfo =  new OpenSim.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
@@ -69,6 +69,17 @@ namespace InWorldz.Testing
         public static void TearDownScene(Scene scene)
         {
             ((BaseHttpServer)scene.CommsManager.HttpServer).Stop();
+        }
+    
+        /// <summary>
+        /// An asset store with no asset server behind it: Chattel's local storage in a
+        /// throwaway directory. Real reads and writes, nothing shared between test runs.
+        /// </summary>
+        public static OpenSim.Framework.AssetStore CreateLocalAssetStore()
+        {
+            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "halcyon-test-assets-" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(directory);
+            return new OpenSim.Framework.AssetStore(new Chattel.ChattelConfiguration(directory));
         }
     }
 }

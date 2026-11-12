@@ -37,7 +37,7 @@ namespace OpenSim.Region.Communications.OGS1
     {
         public CommunicationsOGS1(
             NetworkServersInfo serversInfo, BaseHttpServer httpServer, 
-            IAssetCache assetCache, LibraryRootFolder libraryRootFolder,
+            AssetStore assetCache, LibraryRootFolder libraryRootFolder,
             ConfigSettings configSettings)
             : base(serversInfo, httpServer, assetCache, libraryRootFolder)
         {

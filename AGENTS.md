@@ -58,10 +58,13 @@ library inventory), not build output.
 6. **LSL behaviour is a contract.** Scripts in existing grids depend on the
    exact results of `ll*`, `os*`, `iw*` and `bot*` functions, including quirks.
    Change behaviour in `LSLSystemAPI.cs` only on purpose, with a test.
-7. **One JPEG 2000 entry point.** Use `OpenSim.Framework.J2K`. Images are
+7. **No asset caching in the simulator.** Assets are read and written through
+   `OpenSim.Framework.AssetStore` (Chattel). Do not add a cache of assets, or of
+   "asset not found", in front of it; see ADR assets/0002.
+8. **One JPEG 2000 entry point.** Use `OpenSim.Framework.J2K`. Images are
    SkiaSharp; `System.Drawing.Color`/`Point`/`Rectangle` are fine, GDI+
    (`Bitmap`, `Graphics`) is not available on Linux and must not come back.
-8. **Legacy files have mixed line endings and BOMs.** Preserve what a file
+9. **Legacy files have mixed line endings and BOMs.** Preserve what a file
    has; do not reformat files you are not otherwise changing.
 
 ## Where decisions live

@@ -87,7 +87,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
         private int m_debugPacketLevel;
 
-        private readonly IAssetCache m_assetCache;
+        private readonly AssetStore m_assetCache;
         private int m_cachedTextureSerial;
 
         private object m_primUpdatesLock = new object();

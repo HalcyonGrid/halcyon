@@ -40,7 +40,7 @@ namespace OpenSim.Region.ClientStack
 
         public IClientNetworkServer CreateServer(
             IPAddress _listenIP, ref uint port, int proxyPortOffset, bool allow_alternate_port,
-            IAssetCache assetCache)
+            AssetStore assetCache)
         {    
             return CreateServer(
                 _listenIP, ref port, proxyPortOffset, allow_alternate_port, null, assetCache);                                               
@@ -61,7 +61,7 @@ namespace OpenSim.Region.ClientStack
         /// <returns></returns>        
         public IClientNetworkServer CreateServer(
             IPAddress _listenIP, ref uint port, int proxyPortOffset, bool allow_alternate_port, IConfigSource configSource,
-            IAssetCache assetCache)
+            AssetStore assetCache)
         {            
             IClientNetworkServer server = new OpenSim.Region.ClientStack.LindenUDP.LLUDPServerShim();
             server.Initialize(_listenIP, ref port, proxyPortOffset, allow_alternate_port, configSource);

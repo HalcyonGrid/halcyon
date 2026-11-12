@@ -55,7 +55,7 @@ namespace InWorldz.Phlox.Engine
         private static readonly ILog _log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         
-        private IAssetCache _assetCache;
+        private AssetStore _assetCache;
 
         private ExecutionScheduler _exeScheduler;
 
@@ -151,7 +151,7 @@ namespace InWorldz.Phlox.Engine
         private LRUCache<UUID, CompiledScript> _unloadedScriptCache = new LRUCache<UUID, CompiledScript>(MAX_CACHED_UNLOADED_SCRIPTS);
 
 
-        public ScriptLoader(IAssetCache assetCache, ExecutionScheduler exeScheduler, 
+        public ScriptLoader(AssetStore assetCache, ExecutionScheduler exeScheduler, 
             WorkArrivedDelegate workArrived, EngineInterface engineInterface)
         {
             _assetCache = assetCache;

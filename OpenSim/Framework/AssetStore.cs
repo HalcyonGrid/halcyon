@@ -1,0 +1,456 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using Chattel;
+using InWorldz.Data.Assets.Stratus;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
+using log4net;
+using Nini.Config;
+
+namespace OpenSim.Framework
+{
+    /// <summary>
+    /// The simulator's access to assets. Reads and writes go to the asset servers through
+    /// Chattel; nothing is cached here.
+    /// </summary>
+    /// <remarks>
+    /// This replaces the AssetStore / IAssetServer / IAssetReceiver arrangement. That design
+    /// remembered for five minutes that an asset was missing, so an asset uploaded through one
+    /// simulator could stay invisible to another, and (in the Cloud Files client) it answered
+    /// reads from a write that had not yet succeeded. Assets are immutable and the asset
+    /// servers are the source of truth, so every request is simply made.
+    ///
+    /// Chattel can keep a local on-disk copy of everything it reads and writes. That is a cache
+    /// under another name, so it is off unless [Assets] LocalStoragePath is set. With local
+    /// storage and no asset_server_url, the simulator runs with assets on local disk only, which
+    /// suits development and tests.
+    /// </remarks>
+    public sealed class AssetStore
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private readonly ChattelReader m_reader;
+        private readonly ChattelWriter m_writer;
+
+        private long m_reads;
+        private long m_readsNotFound;
+        private long m_writes;
+        private long m_writesAlreadyPresent;
+
+        /// <param name="readConfiguration">Where assets are read from.</param>
+        /// <param name="writeConfiguration">Where assets are written to. Usually the same.</param>
+        public AssetStore(ChattelConfiguration readConfiguration, ChattelConfiguration writeConfiguration)
+        {
+            m_reader = new ChattelReader(readConfiguration);
+            m_writer = new ChattelWriter(writeConfiguration);
+        }
+
+        public AssetStore(ChattelConfiguration configuration)
+            : this(configuration, configuration)
+        {
+        }
+
+        /// <summary>
+        /// Builds the store from Halcyon.ini.
+        /// </summary>
+        /// <remarks>
+        /// [Network] asset_server_url is one of
+        ///   whip://password@host:port
+        ///   R:whip://password@host:port,W:whip://password@host:port   (read from one, write to another)
+        /// [Assets] LocalStoragePath, WriteCacheFile and WriteCacheRecordCount are optional and
+        /// are passed to Chattel as they are.
+        /// </remarks>
+        public static AssetStore FromConfig(IConfigSource source)
+        {
+            IConfig network = source.Configs["Network"];
+            IConfig assets = source.Configs["Assets"];
+
+            string url = network != null ? network.GetString("asset_server_url", String.Empty) : String.Empty;
+            string localStoragePath = assets != null ? assets.GetString("LocalStoragePath", String.Empty) : String.Empty;
+            string writeCacheFile = assets != null ? assets.GetString("WriteCacheFile", String.Empty) : String.Empty;
+            uint writeCacheRecords = assets != null ? (uint)assets.GetInt("WriteCacheRecordCount", 0) : 0;
+
+            if (String.IsNullOrEmpty(localStoragePath))
+                localStoragePath = null;
+            if (String.IsNullOrEmpty(writeCacheFile) || localStoragePath == null)
+                writeCacheFile = null;
+
+            if (String.IsNullOrEmpty(url))
+            {
+                if (localStoragePath == null)
+                    throw new Exception("No asset storage configured: set [Network] asset_server_url, or [Assets] LocalStoragePath for local-only assets");
+
+                m_log.Warn("[ASSETS]: No asset_server_url set; assets are kept only in local storage at " + localStoragePath);
+                Directory.CreateDirectory(localStoragePath);
+                return new AssetStore(new ChattelConfiguration(localStoragePath));
+            }
+
+            if (localStoragePath != null)
+                Directory.CreateDirectory(localStoragePath);
+
+            Chattel.IAssetServer readServer;
+            Chattel.IAssetServer writeServer;
+            ParseServers(url, out readServer, out writeServer);
+
+            ChattelConfiguration readConfiguration = new ChattelConfiguration(localStoragePath, writeCacheFile, writeCacheRecords, readServer);
+            ChattelConfiguration writeConfiguration = ReferenceEquals(readServer, writeServer)
+                ? readConfiguration
+                : new ChattelConfiguration(localStoragePath, writeCacheFile, writeCacheRecords, writeServer);
+
+            return new AssetStore(readConfiguration, writeConfiguration);
+        }
+
+        private static void ParseServers(string url, out Chattel.IAssetServer readServer, out Chattel.IAssetServer writeServer)
+        {
+            if (!url.Contains(","))
+            {
+                readServer = writeServer = ParseWhipUrl(url, "asset server");
+                return;
+            }
+
+            readServer = writeServer = null;
+
+            foreach (string part in url.Split(','))
+            {
+                string entry = part.Trim();
+                if (entry.StartsWith("R:", StringComparison.OrdinalIgnoreCase) && readServer == null)
+                    readServer = ParseWhipUrl(entry.Substring(2), "asset read server");
+                else if (entry.StartsWith("W:", StringComparison.OrdinalIgnoreCase) && writeServer == null)
+                    writeServer = ParseWhipUrl(entry.Substring(2), "asset write server");
+                else
+                    throw new Exception("Invalid asset_server_url: expected exactly one R: and one W: entry, got '" + url + "'");
+            }
+
+            if (readServer == null || writeServer == null)
+                throw new Exception("Invalid asset_server_url: expected exactly one R: and one W: entry, got '" + url + "'");
+        }
+
+        private static Chattel.IAssetServer ParseWhipUrl(string url, string title)
+        {
+            // whip://password@host:port
+            const string scheme = "whip://";
+            if (!url.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Invalid asset server URL '" + url + "': only whip:// is supported");
+
+            string rest = url.Substring(scheme.Length);
+            int at = rest.LastIndexOf('@');
+            int colon = rest.LastIndexOf(':');
+            if (at < 0 || colon < at)
+                throw new Exception("Invalid asset server URL: expected whip://password@host:port");
+
+            string password = rest.Substring(0, at);
+            string host = rest.Substring(at + 1, colon - at - 1);
+            int port = Convert.ToInt32(rest.Substring(colon + 1).TrimEnd('/'));
+
+            return new AssetServerWHIP(title, host, port, password);
+        }
+
+        /// <summary>
+        /// Fetches an asset, blocking until the asset servers answer. Returns null if the asset
+        /// does not exist or the caller is not allowed to have it.
+        /// </summary>
+        public AssetBase GetAsset(UUID assetID, AssetRequestInfo reqInfo)
+        {
+            reqInfo.AssetId = assetID;
+
+            AssetBase asset = Fetch(assetID);
+
+            return IsAssetRetrievalAllowed(asset, reqInfo) ? asset : null;
+        }
+
+        /// <summary>
+        /// Fetches an asset without blocking the caller. The callback is always invoked exactly
+        /// once, on a pool thread, with null if the asset does not exist or may not be handed out.
+        /// </summary>
+        public void GetAsset(UUID assetID, AssetRequestCallback callback, AssetRequestInfo reqInfo)
+        {
+            reqInfo.AssetId = assetID;
+            reqInfo.Callback = callback;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                AssetBase asset = null;
+
+                try
+                {
+                    asset = Fetch(assetID);
+
+                    if (!IsAssetRetrievalAllowed(asset, reqInfo))
+                        asset = null;
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("[ASSETS]: Error while retrieving asset {0}: {1}", assetID, e.Message);
+                }
+
+                try
+                {
+                    callback(assetID, asset);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[ASSETS]: Asset callback for {0} threw: {1}", assetID, e);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Stores an asset. Storing an asset that already exists is not an error: assets are
+        /// immutable, so the stored copy is the same data.
+        /// </summary>
+        public void AddAsset(AssetBase asset, AssetRequestInfo reqInfo)
+        {
+            reqInfo.AssetId = asset.FullID;
+
+            if (!IsAssetStorageAllowed(asset, reqInfo))
+            {
+                throw new NotSupportedException(String.Format("Not allowing asset storage ID:{0} Type:{1} Source:{2}",
+                    asset.ID, asset.Type, reqInfo.Origin));
+            }
+
+            Store(asset);
+        }
+
+        /// <summary>
+        /// Answers a viewer's asset transfer request.
+        /// </summary>
+        public void AddAssetRequest(IClientAPI userInfo, TransferRequestPacket transferRequest)
+        {
+            AssetRequestInfo reqInfo = new AssetRequestInfo(transferRequest, userInfo);
+
+            GetAsset(reqInfo.AssetId, delegate(UUID assetId, AssetBase asset) { userInfo.SendAsset(asset, reqInfo); }, reqInfo);
+        }
+
+        public void ShowState(bool resetStats)
+        {
+            m_log.InfoFormat("[ASSETS]: reads {0} ({1} not found), writes {2} ({3} already present). No assets are cached by the simulator.",
+                Interlocked.Read(ref m_reads), Interlocked.Read(ref m_readsNotFound),
+                Interlocked.Read(ref m_writes), Interlocked.Read(ref m_writesAlreadyPresent));
+
+            if (resetStats)
+            {
+                Interlocked.Exchange(ref m_reads, 0);
+                Interlocked.Exchange(ref m_readsNotFound, 0);
+                Interlocked.Exchange(ref m_writes, 0);
+                Interlocked.Exchange(ref m_writesAlreadyPresent, 0);
+            }
+        }
+
+        /// <summary>
+        /// Stores the default asset set (the library textures, sounds, animations and so on
+        /// listed by AssetSets.xml) the first time a simulator starts against an asset server.
+        /// A marker file next to the XML records that it has been done.
+        /// </summary>
+        public void LoadDefaultAssets(string assetSetsXml)
+        {
+            if (String.IsNullOrEmpty(assetSetsXml) || !File.Exists(assetSetsXml))
+            {
+                m_log.InfoFormat("[ASSETS]: No default asset set at '{0}'; not loading default assets", assetSetsXml);
+                return;
+            }
+
+            string marker = assetSetsXml + ".loaded";
+            if (File.Exists(marker))
+            {
+                m_log.Info("[ASSETS]: Default assets already loaded (marker file present)");
+                return;
+            }
+
+            m_log.Info("[ASSETS]: Storing the default asset set");
+
+            int failed = 0;
+            new OpenSim.Framework.AssetLoader.Filesystem.AssetLoaderFileSystem().ForEachDefaultXmlAsset(assetSetsXml, delegate(AssetBase asset)
+            {
+                try
+                {
+                    Store(asset);
+                }
+                catch (Exception e)
+                {
+                    failed++;
+                    m_log.WarnFormat("[ASSETS]: Could not store default asset {0} '{1}': {2}", asset.FullID, asset.Name, e.Message);
+                }
+            });
+
+            if (failed > 0)
+            {
+                m_log.WarnFormat("[ASSETS]: {0} default assets could not be stored; they will be retried at the next start", failed);
+                return;
+            }
+
+            try
+            {
+                File.CreateText(marker).Close();
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[ASSETS]: Unable to create '" + marker + "' to mark default assets as loaded", e);
+            }
+        }
+
+        private AssetBase Fetch(UUID assetID)
+        {
+            Interlocked.Increment(ref m_reads);
+
+            if (assetID == UUID.Zero)
+            {
+                Interlocked.Increment(ref m_readsNotFound);
+                return null;
+            }
+
+            ulong startTime = Util.GetLongTickCount();
+
+            // Chattel calls the handler before returning, on this thread.
+            StratusAsset found = null;
+            m_reader.GetAssetAsync(assetID.Guid, delegate(StratusAsset asset) { found = asset; });
+
+            OpenSim.Framework.Statistics.StatsManager.SimExtraStats?.AddAssetRequestTime((long)(Util.GetLongTickCount() - startTime));
+
+            if (found == null)
+            {
+                Interlocked.Increment(ref m_readsNotFound);
+                return null;
+            }
+
+            return ToAssetBase(found);
+        }
+
+        private void Store(AssetBase asset)
+        {
+            Interlocked.Increment(ref m_writes);
+
+            ulong startTime = Util.GetLongTickCount();
+
+            try
+            {
+                m_writer.PutAssetSync(ToStratusAsset(asset));
+            }
+            catch (AssetExistsException)
+            {
+                Interlocked.Increment(ref m_writesAlreadyPresent);
+            }
+            catch (AggregateException e)
+            {
+                bool alreadyPresent = true;
+                foreach (Exception inner in e.Flatten().InnerExceptions)
+                {
+                    if (!(inner is AssetExistsException))
+                        alreadyPresent = false;
+                }
+
+                if (!alreadyPresent)
+                    throw new AssetServerException("Could not store asset " + asset.FullID + ": " + e.Flatten().InnerExceptions[0].Message, e);
+
+                Interlocked.Increment(ref m_writesAlreadyPresent);
+            }
+            finally
+            {
+                OpenSim.Framework.Statistics.StatsManager.SimExtraStats?.AddAssetWriteTime((long)(Util.GetLongTickCount() - startTime));
+            }
+        }
+
+        /// <summary>
+        /// Object assets hold whole builds, and scripts and notecards hold their source. A viewer
+        /// asking for one directly over the network does not get it; they are only handed out
+        /// through the inventory paths that check permissions.
+        /// </summary>
+        private static bool IsAssetRetrievalAllowed(AssetBase asset, AssetRequestInfo requestInfo)
+        {
+            if (asset == null)
+                return true;
+
+            if (asset.Type == (sbyte)AssetType.Object &&
+                requestInfo.Origin == AssetRequestInfo.RequestOrigin.SRC_NET)
+            {
+                m_log.WarnFormat("Not allowing access to OBJECT asset {0} from SRC_NET", requestInfo.AssetId);
+                return false;
+            }
+
+            if ((asset.Type == (sbyte)AssetType.LSLText || asset.Type == (sbyte)AssetType.Notecard) &&
+                requestInfo.Origin == AssetRequestInfo.RequestOrigin.SRC_NET &&
+                (requestInfo.NetSource != AssetRequestInfo.NetSourceType.LLTST_SIM_INV_ITEM &&
+                requestInfo.NetSource != AssetRequestInfo.NetSourceType.LLTST_SIM_ESTATE))
+            {
+                m_log.WarnFormat("Not allowing access to LSLText or asset {0} from SRC_NET and LLTST_ASSET", requestInfo.AssetId);
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsAssetStorageAllowed(AssetBase asset, AssetRequestInfo requestInfo)
+        {
+            if (asset == null)
+                return false;
+
+            if (asset.Type == (sbyte)AssetType.Object &&
+                requestInfo.Origin == AssetRequestInfo.RequestOrigin.SRC_NET)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static AssetBase ToAssetBase(StratusAsset stored)
+        {
+            AssetBase asset = new AssetBase();
+
+            asset.FullID = new UUID(stored.Id);
+            asset.Name = stored.Name;
+            asset.Description = stored.Description;
+            asset.Type = stored.Type;
+            asset.Local = stored.Local;
+            asset.Temporary = stored.Temporary;
+            asset.Data = stored.Data;
+            asset.Metadata.CreationDate = stored.CreateTime;
+
+            return asset;
+        }
+
+        private static StratusAsset ToStratusAsset(AssetBase asset)
+        {
+            return new StratusAsset
+            {
+                Id = asset.FullID.Guid,
+                Name = asset.Name ?? String.Empty,
+                Description = asset.Description ?? String.Empty,
+                Type = asset.Type,
+                Local = asset.Local,
+                Temporary = asset.Temporary,
+                Data = asset.Data,
+                CreateTime = asset.Metadata.CreationDate,
+            };
+        }
+    }
+}

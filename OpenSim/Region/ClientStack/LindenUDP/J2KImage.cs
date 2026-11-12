@@ -53,7 +53,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public sbyte DiscardLevel;
         public UUID TextureID;
         public IJ2KDecoder J2KDecoder;
-        public IAssetCache AssetService;
+        public AssetStore AssetService;
         public UUID AgentID;
         public J2KLayerInfo[] Layers;
         public volatile bool IsDecoded;

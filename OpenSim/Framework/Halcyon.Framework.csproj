@@ -15,8 +15,8 @@
 
   <ItemGroup>
     <PackageReference Include="C5" />
+    <PackageReference Include="Chattel" />
     <PackageReference Include="CoreJ2K.Skia" />
-    <PackageReference Include="InWorldz.Whip.Client" />
     <PackageReference Include="LibreMetaverse" />
     <PackageReference Include="LibreMetaverse.StructuredData" />
     <PackageReference Include="LibreMetaverse.Types" />

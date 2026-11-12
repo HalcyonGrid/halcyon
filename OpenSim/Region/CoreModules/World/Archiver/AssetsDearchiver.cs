@@ -60,9 +60,9 @@ namespace OpenSim.Region.CoreModules.World.Archiver
         /// <summary>
         /// Cache to which dearchived assets will be added
         /// </summary>
-        protected IAssetCache m_cache;
+        protected AssetStore m_cache;
 
-        public AssetsDearchiver(IAssetCache cache)
+        public AssetsDearchiver(AssetStore cache)
         {
             m_cache = cache;
         }

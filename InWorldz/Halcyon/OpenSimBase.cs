@@ -66,9 +66,6 @@ namespace OpenSim
         // These are the names of the plugin-points extended by this
         // class during system startup.
 
-        private const string PLUGIN_ASSET_CACHE = "/OpenSim/AssetCache";
-        private const string PLUGIN_ASSET_SERVER_CLIENT = "/OpenSim/AssetClient";
-
         protected string proxyUrl;
         protected int proxyOffset = 0;
         
@@ -303,45 +300,14 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// Initializes the asset cache. This supports legacy configuration values
-        /// to ensure consistent operation, but values outside of that namespace
-        /// are handled by the more generic resolution mechanism provided by 
-        /// the ResolveAssetServer virtual method. If extended resolution fails, 
-        /// then the normal default action is taken.
-        /// Creation of the AssetCache is handled by ResolveAssetCache. This
-        /// function accepts a reference to the instantiated AssetServer and
-        /// returns an IAssetCache implementation, if possible. This is a virtual
-        /// method.
+        /// Connects to asset storage and, on first start, stores the default asset set.
         /// </summary>
         protected virtual void InitializeAssetCache()
         {
-            IAssetServer assetServer = null;
-            string mode = m_configSettings.AssetStorage;
-
-            if (String.IsNullOrEmpty(mode))
-            {
-                throw new Exception("No asset server specified");
-            }
-
-            if (!mode.Equals("whip", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new Exception(String.Format("Asset server '{0}' is not supported; the only asset_database is \"whip\"", mode));
-            }
-
-            assetServer = new InWorldz.Whip.Client.AssetClient();
-            assetServer.Initialize(m_configSettings);
-
-            // Initialize the asset cache, passing a reference to the selected
-            // asset server interface.
-            m_assetCache = ResolveAssetCache(assetServer);
-            
-            assetServer.Start();
+            m_assetCache = AssetStore.FromConfig(m_config.Source);
+            m_assetCache.LoadDefaultAssets(m_configSettings.AssetSetsXMLFile);
         }
 
-        protected virtual IAssetCache ResolveAssetCache(IAssetServer assetServer)
-        {
-            return new Framework.Communications.Cache.AssetCache(assetServer);
-        }
 
         public void ProcessLogin(bool LoginEnabled)
         {
@@ -791,8 +757,7 @@ namespace OpenSim
 
             try
             {
-                m_log.Info("[SHUTDOWN]: Disposing asset cache and services");
-                m_assetCache.Dispose();
+                m_log.Info("[SHUTDOWN]: Shutting down services");
             }
             catch (Exception e)
             {

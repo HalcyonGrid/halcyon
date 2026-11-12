@@ -162,7 +162,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             private Scene m_Scene;
             private IHttpServer m_httpServer;
             private string m_regionName;
-            private IAssetCache m_assetCache;
+            private AssetStore m_assetCache;
             private InventoryFolderImpl m_libraryFolder = null;
             private IInventoryProviderSelector m_inventoryProviderSelector;
             private ICheckedInventoryStorage m_checkedStorageProvider;
@@ -1368,7 +1368,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     if ((notecardItem != null) && (notecardItem.Owner == m_agentID))
                     {
                         // Lookup up the notecard asset
-                        IAssetCache assetCache = m_Scene.CommsManager.AssetCache;
+                        AssetStore assetCache = m_Scene.CommsManager.AssetCache;
                         AssetBase asset = assetCache.GetAsset(notecardItem.AssetID, AssetRequestInfo.InternalRequest());
 
                         if (asset != null)

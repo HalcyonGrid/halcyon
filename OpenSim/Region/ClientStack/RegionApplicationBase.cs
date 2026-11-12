@@ -74,9 +74,9 @@ namespace OpenSim.Region.ClientStack
         }
         protected SceneManager m_sceneManager = new SceneManager();
 
-        protected IAssetCache m_assetCache;
+        protected AssetStore m_assetCache;
 
-        public IAssetCache AssetCache
+        public AssetStore AssetCache
         {
             get { return m_assetCache; }
             set { m_assetCache = value; }

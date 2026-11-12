@@ -52,7 +52,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         private bool m_shuttingdown;
         private AssetBase m_missingImage = null;
         private LLClientView m_client; //Client we're assigned to
-        private IAssetCache m_assetCache; //Asset Cache
+        private AssetStore m_assetCache; //Asset Cache
         private IJ2KDecoder m_j2kDecodeModule; //Our J2K module
         private C5.IntervalHeap<J2KImage> m_priorityQueue = new C5.IntervalHeap<J2KImage>(10, new J2KImageComparer());
         private object m_syncRoot = new object();
@@ -60,7 +60,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public LLClientView Client { get { return m_client; } }
         public AssetBase MissingImage { get { return m_missingImage; } }
 
-        public LLImageManager(LLClientView client, IAssetCache pAssetCache, 
+        public LLImageManager(LLClientView client, AssetStore pAssetCache, 
             IJ2KDecoder pJ2kDecodeModule)
         {
             m_client = client;

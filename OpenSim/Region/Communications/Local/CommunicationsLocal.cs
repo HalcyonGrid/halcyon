@@ -41,7 +41,7 @@ namespace OpenSim.Region.Communications.Local
             ConfigSettings configSettings,                                   
             NetworkServersInfo serversInfo,
             BaseHttpServer httpServer,
-            IAssetCache assetCache,
+            AssetStore assetCache,
             LibraryRootFolder libraryRootFolder) 
             : base(serversInfo, httpServer, assetCache, libraryRootFolder)
         {

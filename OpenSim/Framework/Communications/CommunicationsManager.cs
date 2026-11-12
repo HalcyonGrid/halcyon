@@ -80,11 +80,11 @@ namespace OpenSim.Framework.Communications
         }
         protected IAvatarService m_avatarService;
 
-        public IAssetCache AssetCache
+        public AssetStore AssetCache
         {
             get { return m_assetCache; }
         }
-        protected IAssetCache m_assetCache;
+        protected AssetStore m_assetCache;
 
         public NetworkServersInfo NetworkServersInfo
         {
@@ -121,7 +121,7 @@ namespace OpenSim.Framework.Communications
         /// <param name="serversInfo"></param>
         /// <param name="httpServer"></param>
         /// <param name="assetCache"></param>
-        public CommunicationsManager(NetworkServersInfo serversInfo, IHttpServer httpServer, IAssetCache assetCache,
+        public CommunicationsManager(NetworkServersInfo serversInfo, IHttpServer httpServer, AssetStore assetCache,
                                      LibraryRootFolder libraryRootFolder)
         {
             m_networkServersInfo = serversInfo;

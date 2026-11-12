@@ -52,7 +52,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <summary>
         /// Asset cache used for gathering assets
         /// </summary>
-        protected IAssetCache m_assetCache;
+        protected AssetStore m_assetCache;
         
         /// <summary>
         /// Used as a temporary store of an asset which represents an object.  This can be a null if no appropriate
@@ -68,7 +68,7 @@ namespace OpenSim.Region.Framework.Scenes
         // Needed for decoding Thoosa-serialized scene objects.
         private IInventoryObjectSerializer m_inventorySerializer = null;
 
-        public UuidGatherer(IAssetCache assetCache)
+        public UuidGatherer(AssetStore assetCache)
         {
             m_assetCache = assetCache;
 

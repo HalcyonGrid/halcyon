@@ -70,14 +70,14 @@ namespace OpenSim.Region.Physics.Meshing
         private const string baseDir = null; //"rawFiles";
 #endif
 
-        IAssetCache _assetCache;
+        AssetStore _assetCache;
 
         public ulong TotalProcessedPrims { get; set; }
         public ulong TotalProcessedVerts { get; set; }
 
         public Meshmerizer()
         {
-            _assetCache = ProviderRegistry.Instance.Get<IAssetCache>();
+            _assetCache = ProviderRegistry.Instance.Get<AssetStore>();
         }
 
         /// <summary>

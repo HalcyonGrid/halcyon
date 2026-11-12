@@ -12,6 +12,14 @@
     <PackageVersion Include="CoreJ2K" Version="2.4.1.108" />
   </ItemGroup>
 
+  <ItemGroup Label="Assets">
+    <!--
+      Chattel is published for .NET Framework 4.6.1 only (2018). It and its dependencies load
+      and work on current .NET; NU1701 is suppressed in Directory.Build.props for that reason.
+    -->
+    <PackageVersion Include="Chattel" Version="2.1.1.104" />
+  </ItemGroup>
+
   <ItemGroup Label="Imaging">
     <!-- SkiaSharp is held at the version CoreJ2K.Skia is built against. -->
     <PackageVersion Include="CoreJ2K.Skia" Version="2.4.1.108" />
@@ -37,10 +45,6 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
   </ItemGroup>
 
-  <ItemGroup Label="Scheduled for removal">
-    <!-- Direct WHIP access; replaced by Chattel. -->
-    <PackageVersion Include="InWorldz.Whip.Client" Version="1.1.0.6" />
-  </ItemGroup>
 
   <ItemGroup Label="Testing">
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.1" />

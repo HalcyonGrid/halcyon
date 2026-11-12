@@ -71,13 +71,13 @@ namespace OpenSim.Region.CoreModules.World.Archiver
         /// <value>
         /// Asset cache used to request the assets
         /// </value>
-        protected IAssetCache m_assetCache;
+        protected AssetStore m_assetCache;
 
         protected AssetsArchiver m_assetsArchiver;
 
         protected internal AssetsRequest(
             AssetsArchiver assetsArchiver, ICollection<UUID> uuids, 
-            IAssetCache assetCache, AssetsRequestCallback assetsRequestCallback)
+            AssetStore assetCache, AssetsRequestCallback assetsRequestCallback)
         {
             m_assetsArchiver = assetsArchiver;
             m_uuids = uuids;

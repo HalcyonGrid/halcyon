@@ -54,7 +54,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private Scene m_Scene;
-        private IAssetCache m_AssetCache;
+        private AssetStore m_AssetCache;
 
         private bool m_useAperture;
         private string m_apPort;
@@ -340,7 +340,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 try
                 {
-                    IAssetCache assetCache = m_Scene.CommsManager.AssetCache;
+                    AssetStore assetCache = m_Scene.CommsManager.AssetCache;
                     IJ2KDecoder layerDecoder = m_Scene.RequestModuleInterface<IJ2KDecoder>();
                     String uploaderPath = m_Caps.CapsBase + "/" + UUID.Random();
                     BakedTextureUploader uploader = new BakedTextureUploader(m_Caps, uploaderPath, assetCache, layerDecoder);
@@ -364,10 +364,10 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 private Caps m_Caps;
                 private string m_uploaderPath;
-                private IAssetCache m_assetCache;
+                private AssetStore m_assetCache;
                 private IJ2KDecoder m_layerDecoder;
 
-                public BakedTextureUploader(Caps caps, string path, IAssetCache assetCache, IJ2KDecoder layerDecoder)
+                public BakedTextureUploader(Caps caps, string path, AssetStore assetCache, IJ2KDecoder layerDecoder)
                 {
                     m_uploaderPath = path;
                     m_Caps = caps;
@@ -562,7 +562,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             private Scene m_Scene;
             private UUID m_AgentID;
             private Caps m_Caps;
-            private IAssetCache m_AssetCache;
+            private AssetStore m_AssetCache;
 
             public GetMeshHandler(Scene scene, UUID agentID, Caps caps)
             {
