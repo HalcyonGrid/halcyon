@@ -1,6 +1,6 @@
 # 0016. Configuration moves to TOML, read by a Halcyon-owned layer
 
-- Status: Accepted (design decided and the conversion approach proven by a spike; implementation is brief 07)
+- Status: Accepted, refined by 0017 (points 5 and 7 are amended there; where this record and 0017 differ, 0017 governs). Design decided and the conversion approach proven by a spike; implementation is brief 07
 - Date: 2026-11-12
 
 ## Context
