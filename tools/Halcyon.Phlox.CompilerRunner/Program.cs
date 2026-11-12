@@ -1,129 +1,124 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-
-using Antlr.Runtime;
-using Antlr.Runtime.Tree;
-
-using Halcyon.Phlox.Compiler;
-using Halcyon.Phlox.VM;
-using Halcyon.Phlox.Types;
-using Halcyon.Phlox.Serialization;
+using System;
 using System.IO;
+using Halcyon.Phlox.Glue;
+using Halcyon.Phlox.Serialization;
+using Halcyon.Phlox.Types;
 
 namespace CompilerRunner
 {
-    class Program
+    internal static class Program
     {
-        static void Main(string[] args)
+        private const string Usage =
+            "Usage: CompilerRunner [compile] [<input.lsl>|-] [-o|--output <output.plx>]\n" +
+            "Compile LSL to a serialized Phlox script. Omit input or use - to read stdin.\n" +
+            "Output defaults to the input path with a .plx extension, or script.plx for stdin.\n" +
+            "Options: -h, --help    Show this help.\n" +
+            "Exit codes: 0 success, 1 compilation or I/O failure, 2 invalid arguments.";
+
+        private static int Main(string[] args)
         {
-            ICharStream input = null;
-
-            if (args.Length > 0)
+            if (Array.Exists(args, arg => arg == "--help" || arg == "-h"))
             {
-                if (args[0] == "bytecompiler")
+                Console.Out.WriteLine(Usage);
+                return 0;
+            }
+
+            string inputPath = null;
+            string outputPath = null;
+            int firstArgument = args.Length > 0 && args[0] == "compile" ? 1 : 0;
+            for (int i = firstArgument; i < args.Length; i++)
+            {
+                string arg = args[i];
+                if (arg == "--output" || arg == "-o")
                 {
-                    input = new ANTLRInputStream(Console.OpenStandardInput());
-                    ByteCompilerFrontend fe = new ByteCompilerFrontend();
-                    fe.Listener = new DefaultLSLListener();
-                    fe.Compile(input);
-
-                    CompiledScript script = fe.Result;
-                    if (script != null)
+                    if (outputPath != null || ++i == args.Length || args[i].Length == 0 || args[i].StartsWith("-", StringComparison.Ordinal))
                     {
-                        System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
-                        watch.Start();
-                        Interpreter i = new Interpreter(script, null);
-                        i.TraceDestination = Console.Out;
-                        while (i.ScriptState.RunState == RuntimeState.Status.Running)
-                        {
-                            i.Tick();
-                        }
-
-                        watch.Stop();
-                        System.Console.WriteLine(watch.ElapsedMilliseconds/1000.0);
+                        return InvalidArguments("Specify exactly one output path after --output.");
                     }
+                    outputPath = args[i];
+                }
+                else if ((arg.StartsWith("-", StringComparison.Ordinal) && arg != "-") || inputPath != null || arg.Length == 0)
+                {
+                    return InvalidArguments("Unexpected argument: " + arg);
                 }
                 else
                 {
-                    foreach (string arg in args)
-                    {
-                        Console.WriteLine("Compiling: " + arg);
-
-                        input = new ANTLRFileStream(arg);
-                        CompilerFrontend fe = new CompilerFrontend();
-                        fe.TraceDestination = Console.Out;
-                        fe.Compile(input);
-                    }
+                    inputPath = arg;
                 }
             }
-            else
+
+            try
             {
-                ILSLListener listener = new DefaultLSLListener();
-                LSLListenerTraceRedirectorMono redirector = new LSLListenerTraceRedirectorMono(listener);
-
-                input = new ANTLRInputStream(Console.OpenStandardInput());
-                CompilerFrontend fe = new CompilerFrontend();
-                fe.TraceDestination = redirector;
-                fe.Listener = listener;
-
-                Console.WriteLine("** compilation output **");
-                string byteCode = fe.Compile(input);
-
-                
-                if (! listener.HasErrors() && byteCode != null)
+                bool useStdin = inputPath == null || inputPath == "-";
+                outputPath = Path.GetFullPath(outputPath ?? (useStdin ? "script.plx" : Path.ChangeExtension(inputPath, ".plx")));
+                if (!useStdin && String.Equals(Path.GetFullPath(inputPath), outputPath,
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 {
-                    input = new ANTLRStringStream(byteCode);
-                    ByteCompilerFrontend bfe = new ByteCompilerFrontend();
-                    bfe.TraceDestination = redirector;
-                    bfe.Listener = listener;
-                    bfe.Compile(input);
-
-                    CompiledScript script = bfe.Result;
-                    Console.WriteLine("** usage info **");
-                    if (script != null) Console.WriteLine("Base memory: {0} bytes", script.CalcBaseMemorySize());
-                    //SaveScript(script);
-
-                    /*
-                    if (script != null)
-                    {
-                        System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
-                        watch.Start();
-                        Interpreter i = new Interpreter(script, null);
-                        i.TraceDestination = Console.Out;
-                        while (i.ScriptState.RunState == RuntimeState.Status.Running)
-                        {
-                            i.Tick();
-                        }
-
-                        watch.Stop();
-                        System.Console.WriteLine("Execution: {0} seconds", watch.ElapsedMilliseconds / 1000.0);
-                        System.Console.WriteLine("Free Memory: {0} bytes", i.ScriptState.MemInfo.MemoryFree);
-                    }
-                     * */
+                    return InvalidArguments("Input and output paths must differ.");
                 }
 
-                
+                string source = useStdin ? Console.In.ReadToEnd() : File.ReadAllText(inputPath);
+                var listener = new ConsoleListener();
+                var compiler = new CompilerFrontend(listener);
+                var script = compiler.Compile(source);
+                if (script == null || listener.HasErrors())
+                {
+                    Console.Error.WriteLine("Compilation failed.");
+                    return 1;
+                }
+
+                WriteScript(outputPath, SerializedScript.FromCompiledScript(script));
+                Console.Out.WriteLine("Compiled " + (useStdin ? "stdin" : inputPath) + " -> " + outputPath);
+                return 0;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
+                exception is ArgumentException || exception is NotSupportedException)
+            {
+                Console.Error.WriteLine("error: " + exception.Message);
+                return 1;
             }
         }
 
-        private static void SaveScript(CompiledScript script)
+        private static int InvalidArguments(string message)
         {
-            SerializedScript serScript = SerializedScript.FromCompiledScript(script);
+            Console.Error.WriteLine("error: " + message);
+            Console.Error.WriteLine(Usage);
+            return 2;
+        }
 
-            using (var file = File.Create("script.plx"))
+        private static void WriteScript(string outputPath, SerializedScript script)
+        {
+            // Serialize beside the destination so failed writes leave an existing script intact.
+            string temporaryPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                ProtoBuf.Serializer.Serialize(file, serScript);
+                using (var stream = File.Create(temporaryPath))
+                {
+                    ProtoBuf.Serializer.Serialize(stream, script);
+                }
+                File.Move(temporaryPath, outputPath, true);
             }
-
-            using (var file = File.OpenRead("script.plx"))
+            finally
             {
-                SerializedScript readscript = ProtoBuf.Serializer.Deserialize<SerializedScript>(file);
-                CompiledScript compiled = readscript.ToCompiledScript();
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
             }
+        }
 
-            
+        private sealed class ConsoleListener : ILSLListener
+        {
+            private bool hasErrors;
+
+            public void Info(string message) => Console.Error.WriteLine("info: " + message);
+            public void Error(string message)
+            {
+                hasErrors = true;
+                Console.Error.WriteLine("error: " + message);
+            }
+            public bool HasErrors() => hasErrors;
+            public void CompilationFinished() { }
         }
     }
 }

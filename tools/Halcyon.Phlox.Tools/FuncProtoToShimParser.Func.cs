@@ -15,7 +15,7 @@ namespace Halcyon.Phlox.Tools
         private string type;
         private string id;
 
-        private C5.HashSet<string> _functionNames = new C5.HashSet<string>();
+        private HashSet<string> _functionNames = new HashSet<string>();
 
         private List<string> parmNames = new List<string>();
         private List<string> parmTypes = new List<string>();

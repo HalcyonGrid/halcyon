@@ -51,7 +51,7 @@ namespace Halcyon.Phlox.VM
         /// <summary>
         /// A queue of events waiting to be processed
         /// </summary>
-        public C5.LinkedList<PostedEvent> EventQueue;
+        public LinkedList<PostedEvent> EventQueue;
 
         /// <summary>
         /// The runtime state of a script
@@ -263,7 +263,7 @@ namespace Halcyon.Phlox.VM
 
             Operands = new Stack<object>(64);
             Calls = new Stack<StackFrame>(64);
-            EventQueue = new C5.LinkedList<PostedEvent>();
+            EventQueue = new LinkedList<PostedEvent>();
             ActiveListens = new Dictionary<int, ActiveListen>();
             MiscAttributes = new Dictionary<int, object[]>();
             LocalDisable = LocalDisableFlag.None;
@@ -336,12 +336,12 @@ namespace Halcyon.Phlox.VM
         {
             if (EventQueue.Count < MAX_EVENT_QUEUE_SIZE || AllowOverflow(postedEvent))
             {
-                EventQueue.Enqueue(postedEvent);
+                EventQueue.AddLast(postedEvent);
             }
         }
 
-        private static readonly C5.HashSet<Types.SupportedEventList.Events> OVERFLOWABLE_EVENTS = 
-            new C5.HashSet<Types.SupportedEventList.Events>
+        private static readonly HashSet<Types.SupportedEventList.Events> OVERFLOWABLE_EVENTS =
+            new HashSet<Types.SupportedEventList.Events>
             {
                 Types.SupportedEventList.Events.ON_REZ,
                 Types.SupportedEventList.Events.STATE_ENTRY,
@@ -426,16 +426,16 @@ namespace Halcyon.Phlox.VM
         /// </summary>
         public void RemovePendingTimerEvent()
         {
-            PostedEvent foundEvt;
-
-            if (EventQueue.Find(
-                delegate (PostedEvent evt) {
-                    if (evt.EventType == Types.SupportedEventList.Events.TIMER) return true;
-                    return false;
-                },
-                out foundEvt))
+            LinkedListNode<PostedEvent> node = EventQueue.First;
+            while (node != null)
             {
-                EventQueue.Remove(foundEvt);
+                if (node.Value.EventType == Types.SupportedEventList.Events.TIMER)
+                {
+                    EventQueue.Remove(node);
+                    return;
+                }
+
+                node = node.Next;
             }
         }
     }

@@ -13,8 +13,6 @@ options {
 	    this.symtab = symtab;
 	}
     
-	//protected override void Topdown() { topdown(); }
-	protected override void Bottomup() { bottomup(); }
 }
 
 @namespace { Halcyon.Phlox.Compiler } 

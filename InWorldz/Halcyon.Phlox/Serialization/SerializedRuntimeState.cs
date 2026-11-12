@@ -174,12 +174,12 @@ namespace Halcyon.Phlox.Serialization
 
             state.MemInfo = this.MemInfo;
 
-            state.EventQueue = new C5.LinkedList<VM.PostedEvent>();
+            state.EventQueue = new LinkedList<VM.PostedEvent>();
             if (this.EventQueue != null)
             {
                 foreach (SerializedPostedEvent evt in this.EventQueue)
                 {
-                    state.EventQueue.Add(evt.ToPostedEvent());
+                    state.EventQueue.AddLast(evt.ToPostedEvent());
                 }
             }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -66,6 +66,6 @@ namespace Halcyon.Phlox.Types
         /// <summary>
         /// Called after an avatar has completed crossing with a group
         /// </summary>
-        void OnGroupCrossedAvatarReady(OpenMetaverse.UUID avatarId);
+        void OnGroupCrossedAvatarReady(LibreMetaverse.UUID avatarId);
     }
 }

@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
 using Halcyon.Phlox.Types;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace Halcyon.Phlox.VM
 {

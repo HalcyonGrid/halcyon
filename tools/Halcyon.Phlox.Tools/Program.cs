@@ -29,7 +29,7 @@ namespace Halcyon.Phlox.Tools
 
         private static void ShimGen(string protoFile, string shimTemplate)
         {
-            ANTLRFileStream input = new ANTLRFileStream(protoFile);
+            ANTLRStringStream input = new ANTLRStringStream(System.IO.File.ReadAllText(protoFile));
 
             FuncProtoToShimLexer lex = new FuncProtoToShimLexer(input);
             CommonTokenStream tokens = new CommonTokenStream(lex);
@@ -42,7 +42,7 @@ namespace Halcyon.Phlox.Tools
 
         private static void DefGen(string protoFile, string shimTemplate)
         {
-            ANTLRFileStream input = new ANTLRFileStream(protoFile);
+            ANTLRStringStream input = new ANTLRStringStream(System.IO.File.ReadAllText(protoFile));
 
             FuncProtoToShimLexer lex = new FuncProtoToShimLexer(input);
             CommonTokenStream tokens = new CommonTokenStream(lex);
@@ -55,7 +55,7 @@ namespace Halcyon.Phlox.Tools
 
         private static void ApiGen(string protoFile, string shimTemplate)
         {
-            ANTLRFileStream input = new ANTLRFileStream(protoFile);
+            ANTLRStringStream input = new ANTLRStringStream(System.IO.File.ReadAllText(protoFile));
 
             FuncProtoToShimLexer lex = new FuncProtoToShimLexer(input);
             CommonTokenStream tokens = new CommonTokenStream(lex);

@@ -28,7 +28,7 @@ options {
 
 	private string FormatFloat(string floatLiteral)
 	{
-		return float.Parse(floatLiteral).ToString("0.0##############");
+		return float.Parse(floatLiteral, System.Globalization.CultureInfo.InvariantCulture).ToString("0.0##############", System.Globalization.CultureInfo.InvariantCulture);
 	}
 	
 	private StringTemplate DoPromotion(LSLAst expr, StringTemplate st)

@@ -1,5 +1,5 @@
-﻿using System.Collections.Generic;
-using OpenMetaverse;
+using System.Collections.Generic;
+using LibreMetaverse;
 
 namespace Halcyon.Phlox.Types
 {

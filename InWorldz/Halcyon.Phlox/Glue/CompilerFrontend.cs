@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -57,16 +57,21 @@ namespace Halcyon.Phlox.Glue
             }
         }
 
+        /// <summary>Creates a compiler using the bytecode templates embedded in this assembly.</summary>
+        public CompilerFrontend(ILSLListener listener) : this(listener, null)
+        {
+        }
+
         public CompilerFrontend(ILSLListener listener, string templatePath)
         {
-            _listener = listener;
+            _listener = listener ?? throw new ArgumentNullException(nameof(listener));
             _traceRedirect = new LSLListenerTraceRedirector(listener);
             _templatePath = templatePath;
         }
 
         public CompilerFrontend(ILSLListener listener, string templatePath, bool byteCodeDebugging)
         {
-            _listener = listener;
+            _listener = listener ?? throw new ArgumentNullException(nameof(listener));
             _traceRedirect = new LSLListenerTraceRedirector(listener);
             _templatePath = templatePath;
             _byteCodeDebugging = byteCodeDebugging;
@@ -77,8 +82,18 @@ namespace Halcyon.Phlox.Glue
             return this.Compile(new ANTLRStringStream(input));
         }
 
+        private TextReader OpenTemplates()
+        {
+            if (_templatePath != null)
+                return new StreamReader(Path.Combine(_templatePath, "ByteCode.stg"));
+
+            return new StreamReader(typeof(CompilerFrontend).Assembly.GetManifestResourceStream(
+                "Halcyon.Phlox.ByteCode.stg") ?? throw new InvalidOperationException("Embedded bytecode templates are missing."));
+        }
+
         public VM.CompiledScript Compile(ICharStream input)
         {
+            _byteCode = null;
             try
             {
                 LSLTreeAdaptor lslAdaptor = new LSLTreeAdaptor();
@@ -93,9 +108,9 @@ namespace Halcyon.Phlox.Glue
                 p.TreeAdaptor = lslAdaptor;
                 p.TraceDestination = _traceRedirect;
                 lex.TraceDestination = _traceRedirect;
-                LSLParser.prog_return r = p.prog();
+                var r = p.prog();
 
-                if (p.NumberOfSyntaxErrors > 0)
+                if (lex.NumberOfSyntaxErrors > 0 || p.NumberOfSyntaxErrors > 0)
                 {
                     _listener.Error(Convert.ToString(p.NumberOfSyntaxErrors) + " syntax error(s)");
                     return null;
@@ -140,7 +155,7 @@ namespace Halcyon.Phlox.Glue
 
 
                 StringTemplateGroup templates;
-                using (TextReader fr = new StreamReader(Path.Combine(_templatePath, "ByteCode.stg")))
+                using (TextReader fr = OpenTemplates())
                 {
                     templates = new StringTemplateGroup(fr);
                     fr.Close();
@@ -187,7 +202,7 @@ namespace Halcyon.Phlox.Glue
                 g.TemplateGroup = templates;
                 g.TraceDestination = _traceRedirect;
 
-                Gen.script_return ret = g.script();
+                var ret = g.script();
 
                 if (_listener.HasErrors() || g.NumberOfSyntaxErrors > 0)
                 {
@@ -221,7 +236,7 @@ namespace Halcyon.Phlox.Glue
                 {
                     ap.program();
 
-                    if (_listener.HasErrors() || p.NumberOfSyntaxErrors > 0)
+                    if (_listener.HasErrors() || alex.NumberOfSyntaxErrors > 0 || ap.NumberOfSyntaxErrors > 0)
                     {
                         _listener.Error(Convert.ToString(ap.NumberOfSyntaxErrors) + " bytecode generation error(s)");
                         return null;

@@ -13,7 +13,7 @@ using Halcyon.Phlox.Types;
 using Halcyon.Phlox.Serialization;
 using Halcyon.Phlox.Util;
 
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace CompilerTests.StateTests
 {
@@ -66,8 +66,8 @@ namespace CompilerTests.StateTests
             state.Calls.Push(state.TopFrame);
 
             state.MemInfo = new MemoryInfo { MemoryUsed = 1000 };
-            state.EventQueue = new C5.LinkedList<PostedEvent>();
-            state.EventQueue.Push(new PostedEvent
+            state.EventQueue = new LinkedList<PostedEvent>();
+            state.EventQueue.AddLast(new PostedEvent
             {
                 Args = new object[] { 4 },
                 DetectVars = new DetectVariables[1] { 
@@ -108,8 +108,8 @@ namespace CompilerTests.StateTests
 
             Assert.AreEqual(state.MemInfo.MemoryUsed, deserRunState.MemInfo.MemoryUsed);
 
-            PostedEvent origEvent = state.EventQueue.Pop();
-            PostedEvent deserEvent = deserRunState.EventQueue.Pop();
+            PostedEvent origEvent = DequeueEvent(state.EventQueue);
+            PostedEvent deserEvent = DequeueEvent(deserRunState.EventQueue);
 
             Assert.AreEqual(origEvent.Args, deserEvent.Args);
             Assert.AreEqual(origEvent.EventType, deserEvent.EventType);
@@ -133,6 +133,69 @@ namespace CompilerTests.StateTests
             Assert.AreEqual(origTopFrame.FunctionInfo.NumberOfLocals, deserFrame.FunctionInfo.NumberOfLocals);
 
             Assert.AreEqual(state.ActiveListens.ToArray(), deserRunState.ActiveListens.ToArray());
+        }
+
+        [Test]
+        public void EventQueuePreservesFifoAndTimerReschedulingCoalescesPendingTimer()
+        {
+            RuntimeState state = new RuntimeState(0);
+            PostedEvent first = NewEvent(SupportedEventList.Events.ATTACH, 1);
+            PostedEvent oldTimer = NewEvent(SupportedEventList.Events.TIMER, 2);
+            PostedEvent last = NewEvent(SupportedEventList.Events.CHANGED, 3);
+
+            state.QueueEvent(first);
+            state.QueueEvent(oldTimer);
+            state.QueueEvent(last);
+            Assert.That(state.IsEventQueued(SupportedEventList.Events.TIMER), Is.True);
+
+            state.RemovePendingTimerEvent();
+            state.QueueEvent(NewEvent(SupportedEventList.Events.TIMER, 4));
+
+            Assert.That(state.EventQueue.Count, Is.EqualTo(3));
+            Assert.That(DequeueEvent(state.EventQueue), Is.SameAs(first));
+            Assert.That(DequeueEvent(state.EventQueue), Is.SameAs(last));
+            Assert.That(DequeueEvent(state.EventQueue).Args[0], Is.EqualTo(4));
+            Assert.That(state.IsEventQueued(SupportedEventList.Events.TIMER), Is.False);
+        }
+
+        [Test]
+        public void EventQueueEnforcesLimitButAllowsOverflowEvents()
+        {
+            RuntimeState state = new RuntimeState(0);
+            for (int i = 0; i < RuntimeState.MAX_EVENT_QUEUE_SIZE; i++)
+            {
+                state.QueueEvent(NewEvent(SupportedEventList.Events.ATTACH, i));
+            }
+
+            PostedEvent rejected = NewEvent(SupportedEventList.Events.CHANGED, 100);
+            state.QueueEvent(rejected);
+            Assert.That(state.EventQueue.Count, Is.EqualTo(RuntimeState.MAX_EVENT_QUEUE_SIZE));
+            Assert.That(state.IsEventQueued(SupportedEventList.Events.CHANGED), Is.False);
+
+            PostedEvent overflow = NewEvent(SupportedEventList.Events.TIMER, 101);
+            state.QueueEvent(overflow);
+            Assert.That(state.EventQueue.Count, Is.EqualTo(RuntimeState.MAX_EVENT_QUEUE_SIZE + 1));
+            Assert.That(state.EventQueue.Last.Value, Is.SameAs(overflow));
+        }
+
+        [Test]
+        public void LongTickCountIsMonotonicAcrossCalls()
+        {
+            ulong first = Clock.GetLongTickCount();
+            ulong second = Clock.GetLongTickCount();
+
+            Assert.That(second, Is.GreaterThanOrEqualTo(first));
+        }
+
+        private static PostedEvent NewEvent(SupportedEventList.Events eventType, int argument)
+        {
+            return new PostedEvent
+            {
+                Args = new object[] { argument },
+                DetectVars = new DetectVariables[0],
+                EventType = eventType,
+                TransitionToState = -1
+            };
         }
 
         private void CompareDetectVariables(DetectVariables[] detectVariables1, DetectVariables[] detectVariables2)
@@ -184,8 +247,8 @@ namespace CompilerTests.StateTests
             state.TopFrame = state.Calls.Peek();
 
             state.MemInfo = new MemoryInfo { MemoryUsed = 1000 };
-            state.EventQueue = new C5.LinkedList<PostedEvent>();
-            state.EventQueue.Push(new PostedEvent { Args = new object[] {4}, DetectVars = new DetectVariables[0], 
+            state.EventQueue = new LinkedList<PostedEvent>();
+            state.EventQueue.AddLast(new PostedEvent { Args = new object[] {4}, DetectVars = new DetectVariables[0],
                 EventType = SupportedEventList.Events.ATTACH, TransitionToState = -1 });
 
             state.RunState = RuntimeState.Status.Running;
@@ -226,8 +289,8 @@ namespace CompilerTests.StateTests
 
             Assert.AreEqual(state.MemInfo.MemoryUsed, deserRunState.MemInfo.MemoryUsed);
 
-            PostedEvent origEvent = state.EventQueue.Pop();
-            PostedEvent deserEvent = deserRunState.EventQueue.Pop();
+            PostedEvent origEvent = DequeueEvent(state.EventQueue);
+            PostedEvent deserEvent = DequeueEvent(deserRunState.EventQueue);
 
             Assert.AreEqual(origEvent.Args, deserEvent.Args);
             Assert.AreEqual(origEvent.EventType, deserEvent.EventType);
@@ -325,8 +388,8 @@ namespace CompilerTests.StateTests
             state.MiscAttributes[(int)RuntimeState.MiscAttr.Control] =  new object[] { 500, 1, 0 };
 
             state.MemInfo = new MemoryInfo { MemoryUsed = 1000 };
-            state.EventQueue = new C5.LinkedList<PostedEvent>();
-            state.EventQueue.Push(new PostedEvent
+            state.EventQueue = new LinkedList<PostedEvent>();
+            state.EventQueue.AddLast(new PostedEvent
             {
                 Args = new object[] { 4 },
                 DetectVars = new DetectVariables[0],
@@ -388,6 +451,13 @@ namespace CompilerTests.StateTests
 
         }
 
+        private static PostedEvent DequeueEvent(LinkedList<PostedEvent> events)
+        {
+            PostedEvent first = events.First.Value;
+            events.RemoveFirst();
+            return first;
+        }
+
         private static void TestNextFrame(RuntimeState state, RuntimeState deserRunState, out StackFrame origTopFrame, out StackFrame deserFrame)
         {
             origTopFrame = state.Calls.Pop();
@@ -404,8 +474,8 @@ namespace CompilerTests.StateTests
 
             if (state.EventQueue.Count > 0)
             {
-                PostedEvent origEvent = state.EventQueue.Pop();
-                PostedEvent deserEvent = deserRunState.EventQueue.Pop();
+                PostedEvent origEvent = DequeueEvent(state.EventQueue);
+                PostedEvent deserEvent = DequeueEvent(deserRunState.EventQueue);
 
                 Assert.AreEqual(origEvent.Args, deserEvent.Args);
                 Assert.AreEqual(origEvent.EventType, deserEvent.EventType);

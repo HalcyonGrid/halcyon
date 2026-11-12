@@ -20,8 +20,6 @@ options {
 		currentScope = symtab.Globals;
 	}
 	
-	protected override void Topdown() { topdown(); }
-	protected override void Bottomup() { bottomup(); }
 }
 
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,7 +8,7 @@ using Halcyon.Phlox.VM;
 using Halcyon.Phlox.Util;
 
 using Antlr.Runtime;
-using OpenMetaverse;
+using LibreMetaverse;
 
 namespace Halcyon.Phlox.ByteCompiler
 {

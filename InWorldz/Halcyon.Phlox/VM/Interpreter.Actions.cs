@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using OpenMetaverse;
+using LibreMetaverse;
 using Halcyon.Phlox.Types;
 using System.Text.RegularExpressions;
 using System.Globalization;
@@ -1574,7 +1574,7 @@ namespace Halcyon.Phlox.VM
             Quaternion rhs = (Quaternion)_state.Operands.Pop();
             Vector3 lhs = (Vector3)_state.Operands.Pop();
 
-            rhs.W = -rhs.W;
+            rhs = new Quaternion(rhs.X, rhs.Y, rhs.Z, -rhs.W);
 
             SafeOperandsPush(_VrMul(lhs, rhs));
         }
