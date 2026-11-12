@@ -1,6 +1,6 @@
 # 0017. A compatibility contract with the operator tooling around Halcyon
 
-- Status: Accepted (contract defined; contract tests and the compatibility guide are handoff brief 09)
+- Status: Superseded by 0018 (the findings stand as evidence; the "contract" is now a set of canary tests, and breaking changes are allowed)
 - Date: 2026-11-12
 - Refines: 0016 (points 5 and 7), and constrains the replacement of `hc-database` and `aperture`
 

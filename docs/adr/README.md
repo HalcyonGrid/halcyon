@@ -32,7 +32,8 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
 | 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) | Accepted, refined by 0017 | 2026-11-12 |
-| 0017 | [A compatibility contract with the operator tooling around Halcyon](0017-downstream-compatibility-contract.md) | Accepted | 2026-11-12 |
+| 0017 | [A compatibility contract with the operator tooling around Halcyon](0017-downstream-compatibility-contract.md) | Superseded by 0018 | 2026-11-12 |
+| 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) | Accepted | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -72,3 +73,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0029 | physics/0002 | [Jolt Physics replaces PhysX](../physics/adr/0002-jolt-physics-replaces-physx.md) |
 | 0030 | 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) |
 | 0031 | 0017 | [A compatibility contract with the operator tooling around Halcyon](0017-downstream-compatibility-contract.md) |
+| 0032 | 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) |
