@@ -174,7 +174,7 @@ namespace OpenSim.Data.SimpleDB
 
                 foreach (KeyValuePair<string, object> parm in parms)
                 {
-                    cmd.Parameters.AddWithValue(parm.Key, parm.Value);
+                    cmd.Parameters.AddValue(parm.Key, parm.Value);
                 }
 
                 return this.ExecuteReaderRetryable(cmd);
@@ -207,7 +207,7 @@ namespace OpenSim.Data.SimpleDB
 
                 foreach (KeyValuePair<string, object> parm in parms)
                 {
-                    cmd.Parameters.AddWithValue(parm.Key, parm.Value);
+                    cmd.Parameters.AddValue(parm.Key, parm.Value);
                 }
 
                 this.ExecuteNonQueryRetryable(cmd);

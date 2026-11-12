@@ -153,20 +153,12 @@ namespace OpenSim.Framework
         /// </value>
         public static UUID BLANK_TEXTURE_UUID = new UUID("5748decc-f629-461c-9a36-a35a221fe21f");
 
-        [DllImport("kernel32.dll")]
-        static extern UInt64 GetTickCount64();
-
+        /// <summary>
+        /// Milliseconds since the system started, as a 64-bit count that does not wrap.
+        /// </summary>
         public static UInt64 GetLongTickCount()
         {
-            if (IsWindows)
-            {
-                return GetTickCount64();
-            }
-            else
-            {
-                // TODO: Fill in implementation for linux/cross platform GetTickCount64 implementation
-                return (UInt64)Environment.TickCount;
-            }
+            return (UInt64)Environment.TickCount64;
         }
 
 

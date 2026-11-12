@@ -288,7 +288,7 @@ namespace OpenSim.Data.MySQL
             cmd.CommandText = sql;
             foreach (KeyValuePair<string, string> param in parameters)
             {
-                cmd.Parameters.AddWithValue(param.Key, param.Value);
+                cmd.Parameters.AddValue(param.Key, param.Value);
             }
             cmd.ExecuteNonQuery();
         }
@@ -307,7 +307,7 @@ namespace OpenSim.Data.MySQL
                     new MySqlCommand(
                         "SELECT TABLE_NAME, TABLE_COMMENT FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=?dbname",
                         dbcon);
-                tablesCmd.Parameters.AddWithValue("?dbname", dbcon.Database);
+                tablesCmd.Parameters.AddValue("?dbname", dbcon.Database);
 
                 using (MySqlDataReader tables = tablesCmd.ExecuteReader())
                 {
@@ -350,7 +350,7 @@ namespace OpenSim.Data.MySQL
                 dbcommand.CommandText = sql;
                 foreach (KeyValuePair<string, object> param in parameters)
                 {
-                    dbcommand.Parameters.AddWithValue(param.Key, param.Value);
+                    dbcommand.Parameters.AddValue(param.Key, param.Value);
                 }
 
                 return (IDbCommand)dbcommand;

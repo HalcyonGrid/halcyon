@@ -313,187 +313,187 @@ namespace OpenSim.Data.MySQL
             string numString = Convert.ToString(number);
 
             PrimitiveBaseShape s = prim.Shape;
-            cmd.Parameters.AddWithValue("UUID" + numString, prim.UUID.ToString());
+            cmd.Parameters.AddValue("UUID" + numString, prim.UUID.ToString());
             // shape is an enum
-            cmd.Parameters.AddWithValue("Shape" + numString, 0);
+            cmd.Parameters.AddValue("Shape" + numString, 0);
             // vectors
-            cmd.Parameters.AddWithValue("ScaleX" + numString, (double)FixFloat(s.Scale.X));
-            cmd.Parameters.AddWithValue("ScaleY" + numString, (double)FixFloat(s.Scale.Y));
-            cmd.Parameters.AddWithValue("ScaleZ" + numString, (double)FixFloat(s.Scale.Z));
+            cmd.Parameters.AddValue("ScaleX" + numString, (double)FixFloat(s.Scale.X));
+            cmd.Parameters.AddValue("ScaleY" + numString, (double)FixFloat(s.Scale.Y));
+            cmd.Parameters.AddValue("ScaleZ" + numString, (double)FixFloat(s.Scale.Z));
             // paths
-            cmd.Parameters.AddWithValue("PCode" + numString, s.PCode);
-            cmd.Parameters.AddWithValue("PathBegin" + numString, s.PathBegin);
-            cmd.Parameters.AddWithValue("PathEnd" + numString, s.PathEnd);
-            cmd.Parameters.AddWithValue("PathScaleX" + numString, s.PathScaleX);
-            cmd.Parameters.AddWithValue("PathScaleY" + numString, s.PathScaleY);
-            cmd.Parameters.AddWithValue("PathShearX" + numString, s.PathShearX);
-            cmd.Parameters.AddWithValue("PathShearY" + numString, s.PathShearY);
-            cmd.Parameters.AddWithValue("PathSkew" + numString, s.PathSkew);
-            cmd.Parameters.AddWithValue("PathCurve" + numString, s.PathCurve);
-            cmd.Parameters.AddWithValue("PathRadiusOffset" + numString, s.PathRadiusOffset);
-            cmd.Parameters.AddWithValue("PathRevolutions" + numString, s.PathRevolutions);
-            cmd.Parameters.AddWithValue("PathTaperX" + numString, s.PathTaperX);
-            cmd.Parameters.AddWithValue("PathTaperY" + numString, s.PathTaperY);
-            cmd.Parameters.AddWithValue("PathTwist" + numString, s.PathTwist);
-            cmd.Parameters.AddWithValue("PathTwistBegin" + numString, s.PathTwistBegin);
+            cmd.Parameters.AddValue("PCode" + numString, s.PCode);
+            cmd.Parameters.AddValue("PathBegin" + numString, s.PathBegin);
+            cmd.Parameters.AddValue("PathEnd" + numString, s.PathEnd);
+            cmd.Parameters.AddValue("PathScaleX" + numString, s.PathScaleX);
+            cmd.Parameters.AddValue("PathScaleY" + numString, s.PathScaleY);
+            cmd.Parameters.AddValue("PathShearX" + numString, s.PathShearX);
+            cmd.Parameters.AddValue("PathShearY" + numString, s.PathShearY);
+            cmd.Parameters.AddValue("PathSkew" + numString, s.PathSkew);
+            cmd.Parameters.AddValue("PathCurve" + numString, s.PathCurve);
+            cmd.Parameters.AddValue("PathRadiusOffset" + numString, s.PathRadiusOffset);
+            cmd.Parameters.AddValue("PathRevolutions" + numString, s.PathRevolutions);
+            cmd.Parameters.AddValue("PathTaperX" + numString, s.PathTaperX);
+            cmd.Parameters.AddValue("PathTaperY" + numString, s.PathTaperY);
+            cmd.Parameters.AddValue("PathTwist" + numString, s.PathTwist);
+            cmd.Parameters.AddValue("PathTwistBegin" + numString, s.PathTwistBegin);
             // profile
-            cmd.Parameters.AddWithValue("ProfileBegin" + numString, s.ProfileBegin);
-            cmd.Parameters.AddWithValue("ProfileEnd" + numString, s.ProfileEnd);
-            cmd.Parameters.AddWithValue("ProfileCurve" + numString, s.ProfileCurve);
-            cmd.Parameters.AddWithValue("ProfileHollow" + numString, s.ProfileHollow);
-            cmd.Parameters.AddWithValue("Texture" + numString, s.TextureEntryBytes);
-            cmd.Parameters.AddWithValue("ExtraParams" + numString, s.ExtraParams);
-            cmd.Parameters.AddWithValue("Media" + numString, s.Media == null ? null : s.Media.ToXml());
-            cmd.Parameters.AddWithValue("Materials" + numString, s.RenderMaterials == null ? null : s.RenderMaterials.ToBytes());
-            cmd.Parameters.AddWithValue("State" + numString, s.State);
-            cmd.Parameters.AddWithValue("PhysicsData" + numString, prim.SerializedPhysicsData);
-            cmd.Parameters.AddWithValue("PreferredPhysicsShape" + numString, s.PreferredPhysicsShape);
-            cmd.Parameters.AddWithValue("VertexCount" + numString, s.VertexCount);
-            cmd.Parameters.AddWithValue("HighLODBytes" + numString, s.HighLODBytes);
-            cmd.Parameters.AddWithValue("MidLODBytes" + numString, s.MidLODBytes);
-            cmd.Parameters.AddWithValue("LowLODBytes" + numString, s.LowLODBytes);
-            cmd.Parameters.AddWithValue("LowestLODBytes" + numString, s.LowestLODBytes);
+            cmd.Parameters.AddValue("ProfileBegin" + numString, s.ProfileBegin);
+            cmd.Parameters.AddValue("ProfileEnd" + numString, s.ProfileEnd);
+            cmd.Parameters.AddValue("ProfileCurve" + numString, s.ProfileCurve);
+            cmd.Parameters.AddValue("ProfileHollow" + numString, s.ProfileHollow);
+            cmd.Parameters.AddValue("Texture" + numString, s.TextureEntryBytes);
+            cmd.Parameters.AddValue("ExtraParams" + numString, s.ExtraParams);
+            cmd.Parameters.AddValue("Media" + numString, s.Media == null ? null : s.Media.ToXml());
+            cmd.Parameters.AddValue("Materials" + numString, s.RenderMaterials == null ? null : s.RenderMaterials.ToBytes());
+            cmd.Parameters.AddValue("State" + numString, s.State);
+            cmd.Parameters.AddValue("PhysicsData" + numString, prim.SerializedPhysicsData);
+            cmd.Parameters.AddValue("PreferredPhysicsShape" + numString, s.PreferredPhysicsShape);
+            cmd.Parameters.AddValue("VertexCount" + numString, s.VertexCount);
+            cmd.Parameters.AddValue("HighLODBytes" + numString, s.HighLODBytes);
+            cmd.Parameters.AddValue("MidLODBytes" + numString, s.MidLODBytes);
+            cmd.Parameters.AddValue("LowLODBytes" + numString, s.LowLODBytes);
+            cmd.Parameters.AddValue("LowestLODBytes" + numString, s.LowestLODBytes);
         }
 
         private void FillPrimCommandNumbered(MySqlCommand cmd, SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID, int number)
         {
             string numString = Convert.ToString(number);
 
-            cmd.Parameters.AddWithValue("UUID" + numString, prim.UUID.ToString());
-            cmd.Parameters.AddWithValue("RegionUUID" + numString, regionUUID.ToString());
-            cmd.Parameters.AddWithValue("CreationDate" + numString, prim.CreationDate);
-            cmd.Parameters.AddWithValue("Name" + numString, prim.Name);
-            cmd.Parameters.AddWithValue("SceneGroupID" + numString, sceneGroupID.ToString());
+            cmd.Parameters.AddValue("UUID" + numString, prim.UUID.ToString());
+            cmd.Parameters.AddValue("RegionUUID" + numString, regionUUID.ToString());
+            cmd.Parameters.AddValue("CreationDate" + numString, prim.CreationDate);
+            cmd.Parameters.AddValue("Name" + numString, prim.Name);
+            cmd.Parameters.AddValue("SceneGroupID" + numString, sceneGroupID.ToString());
             // the UUID of the root part for this SceneObjectGroup
             // various text fields
-            cmd.Parameters.AddWithValue("Text" + numString, prim.Text);
-            cmd.Parameters.AddWithValue("ColorR" + numString, prim.TextColor.R);
-            cmd.Parameters.AddWithValue("ColorG" + numString, prim.TextColor.G);
-            cmd.Parameters.AddWithValue("ColorB" + numString, prim.TextColor.B);
-            cmd.Parameters.AddWithValue("ColorA" + numString, prim.TextColor.A);
-            cmd.Parameters.AddWithValue("Description" + numString, prim.Description);
-            cmd.Parameters.AddWithValue("SitName" + numString, prim.SitName);
-            cmd.Parameters.AddWithValue("TouchName" + numString, prim.TouchName);
+            cmd.Parameters.AddValue("Text" + numString, prim.Text);
+            cmd.Parameters.AddValue("ColorR" + numString, prim.TextColor.R);
+            cmd.Parameters.AddValue("ColorG" + numString, prim.TextColor.G);
+            cmd.Parameters.AddValue("ColorB" + numString, prim.TextColor.B);
+            cmd.Parameters.AddValue("ColorA" + numString, prim.TextColor.A);
+            cmd.Parameters.AddValue("Description" + numString, prim.Description);
+            cmd.Parameters.AddValue("SitName" + numString, prim.SitName);
+            cmd.Parameters.AddValue("TouchName" + numString, prim.TouchName);
             // permissions
-            cmd.Parameters.AddWithValue("ObjectFlags" + numString, prim.ObjectFlags);
-            cmd.Parameters.AddWithValue("CreatorID" + numString, prim.CreatorID.ToString());
-            cmd.Parameters.AddWithValue("OwnerID" + numString, prim.OwnerID.ToString());
-            cmd.Parameters.AddWithValue("GroupID" + numString, prim.GroupID.ToString());
-            cmd.Parameters.AddWithValue("LastOwnerID" + numString, prim.LastOwnerID.ToString());
-            cmd.Parameters.AddWithValue("OwnerMask" + numString, prim.OwnerMask);
-            cmd.Parameters.AddWithValue("NextOwnerMask" + numString, prim.NextOwnerMask);
-            cmd.Parameters.AddWithValue("GroupMask" + numString, prim.GroupMask);
-            cmd.Parameters.AddWithValue("EveryoneMask" + numString, prim.EveryoneMask);
-            cmd.Parameters.AddWithValue("BaseMask" + numString, prim.BaseMask);
+            cmd.Parameters.AddValue("ObjectFlags" + numString, prim.ObjectFlags);
+            cmd.Parameters.AddValue("CreatorID" + numString, prim.CreatorID.ToString());
+            cmd.Parameters.AddValue("OwnerID" + numString, prim.OwnerID.ToString());
+            cmd.Parameters.AddValue("GroupID" + numString, prim.GroupID.ToString());
+            cmd.Parameters.AddValue("LastOwnerID" + numString, prim.LastOwnerID.ToString());
+            cmd.Parameters.AddValue("OwnerMask" + numString, prim.OwnerMask);
+            cmd.Parameters.AddValue("NextOwnerMask" + numString, prim.NextOwnerMask);
+            cmd.Parameters.AddValue("GroupMask" + numString, prim.GroupMask);
+            cmd.Parameters.AddValue("EveryoneMask" + numString, prim.EveryoneMask);
+            cmd.Parameters.AddValue("BaseMask" + numString, prim.BaseMask);
             // vectors
-            cmd.Parameters.AddWithValue("PositionX" + numString, (double)FixFloat(prim.OffsetPosition.X));
-            cmd.Parameters.AddWithValue("PositionY" + numString, (double)FixFloat(prim.OffsetPosition.Y));
-            cmd.Parameters.AddWithValue("PositionZ" + numString, (double)FixFloat(prim.OffsetPosition.Z));
-            cmd.Parameters.AddWithValue("GroupPositionX" + numString, (double)FixFloat(prim.GroupPosition.X));
-            cmd.Parameters.AddWithValue("GroupPositionY" + numString, (double)FixFloat(prim.GroupPosition.Y));
-            cmd.Parameters.AddWithValue("GroupPositionZ" + numString, (double)FixFloat(prim.GroupPosition.Z));
-            cmd.Parameters.AddWithValue("VelocityX" + numString, (double)FixFloat(prim.SerializedVelocity.X));
-            cmd.Parameters.AddWithValue("VelocityY" + numString, (double)FixFloat(prim.SerializedVelocity.Y));
-            cmd.Parameters.AddWithValue("VelocityZ" + numString, (double)FixFloat(prim.SerializedVelocity.Z));
-            cmd.Parameters.AddWithValue("AngularVelocityX" + numString, (double)FixFloat(prim.PhysicalAngularVelocity.X));
-            cmd.Parameters.AddWithValue("AngularVelocityY" + numString, (double)FixFloat(prim.PhysicalAngularVelocity.Y));
-            cmd.Parameters.AddWithValue("AngularVelocityZ" + numString, (double)FixFloat(prim.PhysicalAngularVelocity.Z));
-            cmd.Parameters.AddWithValue("AccelerationX" + numString, (double)FixFloat(prim.Acceleration.X));
-            cmd.Parameters.AddWithValue("AccelerationY" + numString, (double)FixFloat(prim.Acceleration.Y));
-            cmd.Parameters.AddWithValue("AccelerationZ" + numString, (double)FixFloat(prim.Acceleration.Z));
+            cmd.Parameters.AddValue("PositionX" + numString, (double)FixFloat(prim.OffsetPosition.X));
+            cmd.Parameters.AddValue("PositionY" + numString, (double)FixFloat(prim.OffsetPosition.Y));
+            cmd.Parameters.AddValue("PositionZ" + numString, (double)FixFloat(prim.OffsetPosition.Z));
+            cmd.Parameters.AddValue("GroupPositionX" + numString, (double)FixFloat(prim.GroupPosition.X));
+            cmd.Parameters.AddValue("GroupPositionY" + numString, (double)FixFloat(prim.GroupPosition.Y));
+            cmd.Parameters.AddValue("GroupPositionZ" + numString, (double)FixFloat(prim.GroupPosition.Z));
+            cmd.Parameters.AddValue("VelocityX" + numString, (double)FixFloat(prim.SerializedVelocity.X));
+            cmd.Parameters.AddValue("VelocityY" + numString, (double)FixFloat(prim.SerializedVelocity.Y));
+            cmd.Parameters.AddValue("VelocityZ" + numString, (double)FixFloat(prim.SerializedVelocity.Z));
+            cmd.Parameters.AddValue("AngularVelocityX" + numString, (double)FixFloat(prim.PhysicalAngularVelocity.X));
+            cmd.Parameters.AddValue("AngularVelocityY" + numString, (double)FixFloat(prim.PhysicalAngularVelocity.Y));
+            cmd.Parameters.AddValue("AngularVelocityZ" + numString, (double)FixFloat(prim.PhysicalAngularVelocity.Z));
+            cmd.Parameters.AddValue("AccelerationX" + numString, (double)FixFloat(prim.Acceleration.X));
+            cmd.Parameters.AddValue("AccelerationY" + numString, (double)FixFloat(prim.Acceleration.Y));
+            cmd.Parameters.AddValue("AccelerationZ" + numString, (double)FixFloat(prim.Acceleration.Z));
             // quaternions
-            cmd.Parameters.AddWithValue("RotationX" + numString, (double)FixFloat(prim.RotationOffset.X));
-            cmd.Parameters.AddWithValue("RotationY" + numString, (double)FixFloat(prim.RotationOffset.Y));
-            cmd.Parameters.AddWithValue("RotationZ" + numString, (double)FixFloat(prim.RotationOffset.Z));
-            cmd.Parameters.AddWithValue("RotationW" + numString, (double)FixFloat(prim.RotationOffset.W));
+            cmd.Parameters.AddValue("RotationX" + numString, (double)FixFloat(prim.RotationOffset.X));
+            cmd.Parameters.AddValue("RotationY" + numString, (double)FixFloat(prim.RotationOffset.Y));
+            cmd.Parameters.AddValue("RotationZ" + numString, (double)FixFloat(prim.RotationOffset.Z));
+            cmd.Parameters.AddValue("RotationW" + numString, (double)FixFloat(prim.RotationOffset.W));
 
             // Sit target
             SitTargetInfo sitInfo = prim.ParentGroup.SitTargetForPart(prim.UUID);
             Vector3 sitTargetPos = sitInfo.Offset;
-            cmd.Parameters.AddWithValue("SitTargetOffsetX" + numString, (double)FixFloat(sitTargetPos.X));
-            cmd.Parameters.AddWithValue("SitTargetOffsetY" + numString, (double)FixFloat(sitTargetPos.Y));
-            cmd.Parameters.AddWithValue("SitTargetOffsetZ" + numString, (double)FixFloat(sitTargetPos.Z));
+            cmd.Parameters.AddValue("SitTargetOffsetX" + numString, (double)FixFloat(sitTargetPos.X));
+            cmd.Parameters.AddValue("SitTargetOffsetY" + numString, (double)FixFloat(sitTargetPos.Y));
+            cmd.Parameters.AddValue("SitTargetOffsetZ" + numString, (double)FixFloat(sitTargetPos.Z));
 
             Quaternion sitTargetOrient = sitInfo.Rotation;
-            cmd.Parameters.AddWithValue("SitTargetOrientW" + numString, (double)FixFloat(sitTargetOrient.W));
-            cmd.Parameters.AddWithValue("SitTargetOrientX" + numString, (double)FixFloat(sitTargetOrient.X));
-            cmd.Parameters.AddWithValue("SitTargetOrientY" + numString, (double)FixFloat(sitTargetOrient.Y));
-            cmd.Parameters.AddWithValue("SitTargetOrientZ" + numString, (double)FixFloat(sitTargetOrient.Z));
+            cmd.Parameters.AddValue("SitTargetOrientW" + numString, (double)FixFloat(sitTargetOrient.W));
+            cmd.Parameters.AddValue("SitTargetOrientX" + numString, (double)FixFloat(sitTargetOrient.X));
+            cmd.Parameters.AddValue("SitTargetOrientY" + numString, (double)FixFloat(sitTargetOrient.Y));
+            cmd.Parameters.AddValue("SitTargetOrientZ" + numString, (double)FixFloat(sitTargetOrient.Z));
 
-            cmd.Parameters.AddWithValue("PayPrice" + numString, prim.PayPrice[0]);
-            cmd.Parameters.AddWithValue("PayButton1" + numString, prim.PayPrice[1]);
-            cmd.Parameters.AddWithValue("PayButton2" + numString, prim.PayPrice[2]);
-            cmd.Parameters.AddWithValue("PayButton3" + numString, prim.PayPrice[3]);
-            cmd.Parameters.AddWithValue("PayButton4" + numString, prim.PayPrice[4]);
+            cmd.Parameters.AddValue("PayPrice" + numString, prim.PayPrice[0]);
+            cmd.Parameters.AddValue("PayButton1" + numString, prim.PayPrice[1]);
+            cmd.Parameters.AddValue("PayButton2" + numString, prim.PayPrice[2]);
+            cmd.Parameters.AddValue("PayButton3" + numString, prim.PayPrice[3]);
+            cmd.Parameters.AddValue("PayButton4" + numString, prim.PayPrice[4]);
 
             if ((prim.SoundOptions & (byte)SoundFlags.Loop) == (byte)SoundFlags.Loop)
             {
-                cmd.Parameters.AddWithValue("LoopedSound" + numString, prim.Sound.ToString());
-                cmd.Parameters.AddWithValue("LoopedSoundGain" + numString, prim.SoundGain);
+                cmd.Parameters.AddValue("LoopedSound" + numString, prim.Sound.ToString());
+                cmd.Parameters.AddValue("LoopedSoundGain" + numString, prim.SoundGain);
             }
             else
             {
-                cmd.Parameters.AddWithValue("LoopedSound" + numString, UUID.Zero);
-                cmd.Parameters.AddWithValue("LoopedSoundGain" + numString, 0.0f);
+                cmd.Parameters.AddValue("LoopedSound" + numString, UUID.Zero);
+                cmd.Parameters.AddValue("LoopedSoundGain" + numString, 0.0f);
             }
 
-            cmd.Parameters.AddWithValue("TextureAnimation" + numString, prim.TextureAnimation);
-            cmd.Parameters.AddWithValue("ParticleSystem" + numString, prim.ParticleSystem);
+            cmd.Parameters.AddValue("TextureAnimation" + numString, prim.TextureAnimation);
+            cmd.Parameters.AddValue("ParticleSystem" + numString, prim.ParticleSystem);
 
-            cmd.Parameters.AddWithValue("OmegaX" + numString, (double)FixFloat(prim.AngularVelocity.X));
-            cmd.Parameters.AddWithValue("OmegaY" + numString, (double)FixFloat(prim.AngularVelocity.Y));
-            cmd.Parameters.AddWithValue("OmegaZ" + numString, (double)FixFloat(prim.AngularVelocity.Z));
+            cmd.Parameters.AddValue("OmegaX" + numString, (double)FixFloat(prim.AngularVelocity.X));
+            cmd.Parameters.AddValue("OmegaY" + numString, (double)FixFloat(prim.AngularVelocity.Y));
+            cmd.Parameters.AddValue("OmegaZ" + numString, (double)FixFloat(prim.AngularVelocity.Z));
 
-            cmd.Parameters.AddWithValue("CameraEyeOffsetX" + numString, (double)FixFloat(prim.GetCameraEyeOffset().X));
-            cmd.Parameters.AddWithValue("CameraEyeOffsetY" + numString, (double)FixFloat(prim.GetCameraEyeOffset().Y));
-            cmd.Parameters.AddWithValue("CameraEyeOffsetZ" + numString, (double)FixFloat(prim.GetCameraEyeOffset().Z));
+            cmd.Parameters.AddValue("CameraEyeOffsetX" + numString, (double)FixFloat(prim.GetCameraEyeOffset().X));
+            cmd.Parameters.AddValue("CameraEyeOffsetY" + numString, (double)FixFloat(prim.GetCameraEyeOffset().Y));
+            cmd.Parameters.AddValue("CameraEyeOffsetZ" + numString, (double)FixFloat(prim.GetCameraEyeOffset().Z));
 
-            cmd.Parameters.AddWithValue("CameraAtOffsetX" + numString, (double)FixFloat(prim.GetCameraAtOffset().X));
-            cmd.Parameters.AddWithValue("CameraAtOffsetY" + numString, (double)FixFloat(prim.GetCameraAtOffset().Y));
-            cmd.Parameters.AddWithValue("CameraAtOffsetZ" + numString, (double)FixFloat(prim.GetCameraAtOffset().Z));
+            cmd.Parameters.AddValue("CameraAtOffsetX" + numString, (double)FixFloat(prim.GetCameraAtOffset().X));
+            cmd.Parameters.AddValue("CameraAtOffsetY" + numString, (double)FixFloat(prim.GetCameraAtOffset().Y));
+            cmd.Parameters.AddValue("CameraAtOffsetZ" + numString, (double)FixFloat(prim.GetCameraAtOffset().Z));
 
             if (prim.GetForceMouselook())
-                cmd.Parameters.AddWithValue("ForceMouselook" + numString, 1);
+                cmd.Parameters.AddValue("ForceMouselook" + numString, 1);
             else
-                cmd.Parameters.AddWithValue("ForceMouselook" + numString, 0);
+                cmd.Parameters.AddValue("ForceMouselook" + numString, 0);
 
-            cmd.Parameters.AddWithValue("ScriptAccessPin" + numString, prim.ScriptAccessPin);
+            cmd.Parameters.AddValue("ScriptAccessPin" + numString, prim.ScriptAccessPin);
 
             if (prim.AllowedDrop)
-                cmd.Parameters.AddWithValue("AllowedDrop" + numString, 1);
+                cmd.Parameters.AddValue("AllowedDrop" + numString, 1);
             else
-                cmd.Parameters.AddWithValue("AllowedDrop" + numString, 0);
+                cmd.Parameters.AddValue("AllowedDrop" + numString, 0);
 
             if (prim.DIE_AT_EDGE)
-                cmd.Parameters.AddWithValue("DieAtEdge" + numString, 1);
+                cmd.Parameters.AddValue("DieAtEdge" + numString, 1);
             else
-                cmd.Parameters.AddWithValue("DieAtEdge" + numString, 0);
+                cmd.Parameters.AddValue("DieAtEdge" + numString, 0);
 
-            cmd.Parameters.AddWithValue("SalePrice" + numString, prim.SalePrice);
-            cmd.Parameters.AddWithValue("SaleType" + numString, Convert.ToInt16(prim.ObjectSaleType));
+            cmd.Parameters.AddValue("SalePrice" + numString, prim.SalePrice);
+            cmd.Parameters.AddValue("SaleType" + numString, Convert.ToInt16(prim.ObjectSaleType));
 
             byte clickAction = prim.ClickAction;
-            cmd.Parameters.AddWithValue("ClickAction" + numString, clickAction);
+            cmd.Parameters.AddValue("ClickAction" + numString, clickAction);
 
-            cmd.Parameters.AddWithValue("Material" + numString, prim.Material);
+            cmd.Parameters.AddValue("Material" + numString, prim.Material);
 
-            cmd.Parameters.AddWithValue("CollisionSound" + numString, prim.CollisionSound.ToString());
-            cmd.Parameters.AddWithValue("CollisionSoundVolume" + numString, prim.CollisionSoundVolume);
-            cmd.Parameters.AddWithValue("LinkNumber" + numString, prim.LinkNum);
+            cmd.Parameters.AddValue("CollisionSound" + numString, prim.CollisionSound.ToString());
+            cmd.Parameters.AddValue("CollisionSoundVolume" + numString, prim.CollisionSoundVolume);
+            cmd.Parameters.AddValue("LinkNumber" + numString, prim.LinkNum);
 
             byte passTouches = prim.PassTouches ? (byte)1 : (byte)0;
-            cmd.Parameters.AddWithValue("PassTouches" + numString, passTouches);
+            cmd.Parameters.AddValue("PassTouches" + numString, passTouches);
 
-            cmd.Parameters.AddWithValue("ServerWeight" + numString, prim.ServerWeight);
-            cmd.Parameters.AddWithValue("StreamingCost" + numString, prim.StreamingCost);
+            cmd.Parameters.AddValue("ServerWeight" + numString, prim.ServerWeight);
+            cmd.Parameters.AddValue("StreamingCost" + numString, prim.StreamingCost);
 
             ISerializationEngine engine;
             ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine);
-            cmd.Parameters.AddWithValue("KeyframeAnimation" + numString, 
+            cmd.Parameters.AddValue("KeyframeAnimation" + numString, 
                 engine.MiscObjectSerializer.SerializeKeyframeAnimationToBytes(prim.KeyframeAnimation));
 
             // Server-use flags (per-prim persistence storage). Currently just enabled TRUE/FALSE for sit target.
-            cmd.Parameters.AddWithValue("ServerFlags" + numString, prim.ServerFlags);
+            cmd.Parameters.AddValue("ServerFlags" + numString, prim.ServerFlags);
         }
 
         private StringBuilder GenerateShapeValuesBlock(int number)
@@ -590,7 +590,7 @@ namespace OpenSim.Data.MySQL
                     {
                         cmd.CommandText = "select UUID from prims where " +
                                 "SceneGroupID= ?UUID";
-                        cmd.Parameters.AddWithValue("UUID", obj.ToString());
+                        cmd.Parameters.AddValue("UUID", obj.ToString());
 
                         IDataReader reader = ExecuteReader(cmd);
                         try
@@ -723,7 +723,7 @@ namespace OpenSim.Data.MySQL
 
                         for (int i = 0; i < uuids.Count; i++)
                         {
-                            cmd.Parameters.AddWithValue("UUID" + i, uuids[i].ToString());
+                            cmd.Parameters.AddValue("UUID" + i, uuids[i].ToString());
                         }
 
                         ExecuteNonQuery(cmd);
@@ -761,7 +761,7 @@ namespace OpenSim.Data.MySQL
 
                         for (int i = 0; i < uuids.Count; i++)
                         {
-                            cmd.Parameters.AddWithValue("PrimID" + i, uuids[i].ToString());
+                            cmd.Parameters.AddValue("PrimID" + i, uuids[i].ToString());
                         }
 
                         ExecuteNonQuery(cmd);
@@ -846,7 +846,7 @@ namespace OpenSim.Data.MySQL
                                         "where RegionUUID = ?RegionUUID " +
                                         "LIMIT " + Convert.ToString(i) + ", 500";
 
-                                cmd.Parameters.AddWithValue("RegionUUID", regionUUID.ToString());
+                                cmd.Parameters.AddValue("RegionUUID", regionUUID.ToString());
 
                                 using (IDataReader reader = ExecuteReader(cmd))
                                 {
@@ -971,7 +971,7 @@ namespace OpenSim.Data.MySQL
                                                     "AND prims.RegionUUID = ?RegionID " +
                                                     "LIMIT " + Convert.ToString(i) + ", 100";
 
-                            cmd.Parameters.AddWithValue("RegionID", regionUUID.ToString());
+                            cmd.Parameters.AddValue("RegionID", regionUUID.ToString());
 
                             using (IDataReader reader = ExecuteReader(cmd))
                             {
@@ -1011,7 +1011,7 @@ namespace OpenSim.Data.MySQL
                     using (MySqlCommand cmd = conn.CreateCommand())
                     {
                         cmd.CommandText = "select * from primitems where PrimID = ?PrimID";
-                        cmd.Parameters.AddWithValue("PrimID", prim.UUID.ToString());
+                        cmd.Parameters.AddValue("PrimID", prim.UUID.ToString());
 
                         IDataReader reader = ExecuteReader(cmd);
                         try
@@ -1045,7 +1045,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "delete from terrain where RegionUUID = ?RegionUUID";
-                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
+                    cmd.Parameters.AddValue("RegionUUID", regionID.ToString());
 
                     ExecuteNonQuery(cmd);
                 }
@@ -1054,9 +1054,9 @@ namespace OpenSim.Data.MySQL
                 {
                     cmd.CommandText = "insert into terrain (RegionUUID, Revision, Heightfield) values (?RegionUUID, " +
                             "?Revision, ?Heightfield)";
-                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
-                    cmd.Parameters.AddWithValue("Revision", revision);
-                    cmd.Parameters.AddWithValue("Heightfield", SerializeTerrain(ter));
+                    cmd.Parameters.AddValue("RegionUUID", regionID.ToString());
+                    cmd.Parameters.AddValue("Revision", revision);
+                    cmd.Parameters.AddValue("Heightfield", SerializeTerrain(ter));
 
                     ExecuteNonQuery(cmd);
                 }
@@ -1075,7 +1075,7 @@ namespace OpenSim.Data.MySQL
                     cmd.CommandText = "select RegionUUID, Revision, Heightfield " +
                             "from terrain where RegionUUID = ?RegionUUID " +
                             "order by Revision desc limit 1";
-                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
+                    cmd.Parameters.AddValue("RegionUUID", regionID.ToString());
 
                     using (IDataReader reader = ExecuteReader(cmd))
                     {
@@ -1118,7 +1118,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "delete from land where UUID = ?UUID";
-                    cmd.Parameters.AddWithValue("UUID", globalID.ToString());
+                    cmd.Parameters.AddValue("UUID", globalID.ToString());
                     ExecuteNonQuery(cmd);
                 }
             }
@@ -1187,7 +1187,7 @@ namespace OpenSim.Data.MySQL
                     string sql = "SELECT regionUUID,llsd_text FROM regionenvironment where regionUUID = ?regionUUID";
 
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("regionUUID", regionUUID.ToString());
+                    cmd.Parameters.AddValue("regionUUID", regionUUID.ToString());
 
                     using (IDataReader reader = ExecuteReader(cmd))
                     {
@@ -1219,8 +1219,8 @@ namespace OpenSim.Data.MySQL
                                     "ON DUPLICATE KEY UPDATE llsd_text=?llsd_text";
 
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("regionUUID", regionID.ToString());
-                    cmd.Parameters.AddWithValue("llsd_text", llsd_text);
+                    cmd.Parameters.AddValue("regionUUID", regionID.ToString());
+                    cmd.Parameters.AddValue("llsd_text", llsd_text);
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -1235,7 +1235,7 @@ namespace OpenSim.Data.MySQL
                     string sql = "DELETE FROM regionenvironment WHERE regionUUID = ?regionUUID";
 
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("regionUUID", regionID.ToString());
+                    cmd.Parameters.AddValue("regionUUID", regionID.ToString());
 
                     ExecuteNonQuery(cmd);
                 }
@@ -1386,7 +1386,7 @@ namespace OpenSim.Data.MySQL
                     string sql = "SELECT * FROM regionenvironment where regionUUID = ?regionUUID";
 
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("regionUUID", regionUUID.ToString());
+                    cmd.Parameters.AddValue("regionUUID", regionUUID.ToString());
 
                     newEnv.OnSave += StoreRegionEnvironmentData;
 
@@ -1426,7 +1426,7 @@ namespace OpenSim.Data.MySQL
             }
             varlist += name;
             values += "?" + name;
-            cmd.Parameters.AddWithValue("region_id", value);
+            cmd.Parameters.AddValue("region_id", value);
         }
 
         public void StoreRegionEnvironmentData(RegionEnvironmentData env)
@@ -1438,7 +1438,7 @@ namespace OpenSim.Data.MySQL
                     string sql = "SELECT COUNT (regionUUID) FROM regionenvironment WHERE regionUUID = ?regionUUID";
 
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("regionUUID", env.regionID.ToString());
+                    cmd.Parameters.AddValue("regionUUID", env.regionID.ToString());
                     using (IDataReader reader = ExecuteReader(cmd))
                     {
                         bool exists = false;
@@ -1569,7 +1569,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "select * from regionsettings where regionUUID = ?RegionUUID";
-                    cmd.Parameters.AddWithValue("regionUUID", regionUUID);
+                    cmd.Parameters.AddValue("regionUUID", regionUUID);
 
                     using (IDataReader reader = ExecuteReader(cmd))
                     {
@@ -1651,7 +1651,7 @@ namespace OpenSim.Data.MySQL
                 {
                     cmd.CommandText = "select * from land where RegionUUID = ?RegionUUID";
 
-                    cmd.Parameters.AddWithValue("RegionUUID", regionUUID.ToString());
+                    cmd.Parameters.AddValue("RegionUUID", regionUUID.ToString());
 
                     using (IDataReader reader = ExecuteReader(cmd))
                     {
@@ -1676,7 +1676,7 @@ namespace OpenSim.Data.MySQL
                         cmd.CommandText = "select * from landaccesslist " +
                                 "where LandUUID = ?LandUUID";
 
-                        cmd.Parameters.AddWithValue("LandUUID", land.GlobalID.ToString());
+                        cmd.Parameters.AddValue("LandUUID", land.GlobalID.ToString());
 
                         using (IDataReader reader = ExecuteReader(cmd))
                         {
@@ -2102,27 +2102,27 @@ namespace OpenSim.Data.MySQL
         /// <param name="taskItem"></param>
         private static void FillItemCommand(MySqlCommand cmd, TaskInventoryItem taskItem)
         {
-            cmd.Parameters.AddWithValue("itemID", taskItem.ItemID);
-            cmd.Parameters.AddWithValue("primID", taskItem.ParentPartID);
-            cmd.Parameters.AddWithValue("assetID", taskItem.AssetID);
-            cmd.Parameters.AddWithValue("parentFolderID", taskItem.ParentID);
+            cmd.Parameters.AddValue("itemID", taskItem.ItemID);
+            cmd.Parameters.AddValue("primID", taskItem.ParentPartID);
+            cmd.Parameters.AddValue("assetID", taskItem.AssetID);
+            cmd.Parameters.AddValue("parentFolderID", taskItem.ParentID);
 
-            cmd.Parameters.AddWithValue("invType", taskItem.InvType);
-            cmd.Parameters.AddWithValue("assetType", taskItem.Type);
+            cmd.Parameters.AddValue("invType", taskItem.InvType);
+            cmd.Parameters.AddValue("assetType", taskItem.Type);
 
-            cmd.Parameters.AddWithValue("name", taskItem.Name);
-            cmd.Parameters.AddWithValue("description", taskItem.Description);
-            cmd.Parameters.AddWithValue("creationDate", taskItem.CreationDate);
-            cmd.Parameters.AddWithValue("creatorID", taskItem.CreatorID);
-            cmd.Parameters.AddWithValue("ownerID", taskItem.OwnerID);
-            cmd.Parameters.AddWithValue("lastOwnerID", taskItem.LastOwnerID);
-            cmd.Parameters.AddWithValue("groupID", taskItem.GroupID);
-            cmd.Parameters.AddWithValue("nextPermissions", taskItem.NextPermissions);
-            cmd.Parameters.AddWithValue("currentPermissions", taskItem.CurrentPermissions);
-            cmd.Parameters.AddWithValue("basePermissions", taskItem.BasePermissions);
-            cmd.Parameters.AddWithValue("everyonePermissions", taskItem.EveryonePermissions);
-            cmd.Parameters.AddWithValue("groupPermissions", taskItem.GroupPermissions);
-            cmd.Parameters.AddWithValue("flags", taskItem.Flags);
+            cmd.Parameters.AddValue("name", taskItem.Name);
+            cmd.Parameters.AddValue("description", taskItem.Description);
+            cmd.Parameters.AddValue("creationDate", taskItem.CreationDate);
+            cmd.Parameters.AddValue("creatorID", taskItem.CreatorID);
+            cmd.Parameters.AddValue("ownerID", taskItem.OwnerID);
+            cmd.Parameters.AddValue("lastOwnerID", taskItem.LastOwnerID);
+            cmd.Parameters.AddValue("groupID", taskItem.GroupID);
+            cmd.Parameters.AddValue("nextPermissions", taskItem.NextPermissions);
+            cmd.Parameters.AddValue("currentPermissions", taskItem.CurrentPermissions);
+            cmd.Parameters.AddValue("basePermissions", taskItem.BasePermissions);
+            cmd.Parameters.AddValue("everyonePermissions", taskItem.EveryonePermissions);
+            cmd.Parameters.AddValue("groupPermissions", taskItem.GroupPermissions);
+            cmd.Parameters.AddValue("flags", taskItem.Flags);
 
             int debitOwner = 0;
             if ((taskItem.PermsMask & PERMISSION_DEBIT) != 0)
@@ -2130,7 +2130,7 @@ namespace OpenSim.Data.MySQL
                 debitOwner = 1;
             }
 
-            cmd.Parameters.AddWithValue("canDebitOwner", debitOwner);
+            cmd.Parameters.AddValue("canDebitOwner", debitOwner);
         }
 
         /// <summary>
@@ -2138,44 +2138,44 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         private static void FillRegionSettingsCommand(MySqlCommand cmd, RegionSettings settings)
         {
-            cmd.Parameters.AddWithValue("RegionUUID", settings.RegionUUID.ToString());
-            cmd.Parameters.AddWithValue("BlockTerraform", settings.BlockTerraform);
-            cmd.Parameters.AddWithValue("BlockFly", settings.BlockFly);
-            cmd.Parameters.AddWithValue("AllowDamage", settings.AllowDamage);
-            cmd.Parameters.AddWithValue("RestrictPushing", settings.RestrictPushing);
-            cmd.Parameters.AddWithValue("AllowLandResell", settings.AllowLandResell);
-            cmd.Parameters.AddWithValue("AllowLandJoinDivide", settings.AllowLandJoinDivide);
-            cmd.Parameters.AddWithValue("BlockShowInSearch", settings.BlockShowInSearch);
-            cmd.Parameters.AddWithValue("AgentLimit", settings.AgentLimit);
-            cmd.Parameters.AddWithValue("ObjectBonus", settings.ObjectBonus);
-            cmd.Parameters.AddWithValue("Maturity", settings.Maturity);
-            cmd.Parameters.AddWithValue("DisableScripts", settings.DisableScripts);
-            cmd.Parameters.AddWithValue("DisableCollisions", settings.DisableCollisions);
-            cmd.Parameters.AddWithValue("DisablePhysics", settings.DisablePhysics);
-            cmd.Parameters.AddWithValue("TerrainTexture1", settings.TerrainTexture1.ToString());
-            cmd.Parameters.AddWithValue("TerrainTexture2", settings.TerrainTexture2.ToString());
-            cmd.Parameters.AddWithValue("TerrainTexture3", settings.TerrainTexture3.ToString());
-            cmd.Parameters.AddWithValue("TerrainTexture4", settings.TerrainTexture4.ToString());
-            cmd.Parameters.AddWithValue("Elevation1NW", settings.Elevation1NW);
-            cmd.Parameters.AddWithValue("Elevation2NW", settings.Elevation2NW);
-            cmd.Parameters.AddWithValue("Elevation1NE", settings.Elevation1NE);
-            cmd.Parameters.AddWithValue("Elevation2NE", settings.Elevation2NE);
-            cmd.Parameters.AddWithValue("Elevation1SE", settings.Elevation1SE);
-            cmd.Parameters.AddWithValue("Elevation2SE", settings.Elevation2SE);
-            cmd.Parameters.AddWithValue("Elevation1SW", settings.Elevation1SW);
-            cmd.Parameters.AddWithValue("Elevation2SW", settings.Elevation2SW);
-            cmd.Parameters.AddWithValue("WaterHeight", settings.WaterHeight);
-            cmd.Parameters.AddWithValue("TerrainRaiseLimit", settings.TerrainRaiseLimit);
-            cmd.Parameters.AddWithValue("TerrainLowerLimit", settings.TerrainLowerLimit);
-            cmd.Parameters.AddWithValue("UseEstateSun", settings.UseEstateSun);
-            cmd.Parameters.AddWithValue("Sandbox", settings.Sandbox);
-            cmd.Parameters.AddWithValue("SunVectorX", settings.SunVector.X);
-            cmd.Parameters.AddWithValue("SunVectorY", settings.SunVector.Y);
-            cmd.Parameters.AddWithValue("SunVectorZ", settings.SunVector.Z);
-            cmd.Parameters.AddWithValue("FixedSun", settings.FixedSun);
-            cmd.Parameters.AddWithValue("SunPosition", settings.SunPosition);
-            cmd.Parameters.AddWithValue("Covenant", settings.Covenant.ToString());
-            cmd.Parameters.AddWithValue("CovenantTimeStamp", settings.CovenantLastUpdated.ToString());
+            cmd.Parameters.AddValue("RegionUUID", settings.RegionUUID.ToString());
+            cmd.Parameters.AddValue("BlockTerraform", settings.BlockTerraform);
+            cmd.Parameters.AddValue("BlockFly", settings.BlockFly);
+            cmd.Parameters.AddValue("AllowDamage", settings.AllowDamage);
+            cmd.Parameters.AddValue("RestrictPushing", settings.RestrictPushing);
+            cmd.Parameters.AddValue("AllowLandResell", settings.AllowLandResell);
+            cmd.Parameters.AddValue("AllowLandJoinDivide", settings.AllowLandJoinDivide);
+            cmd.Parameters.AddValue("BlockShowInSearch", settings.BlockShowInSearch);
+            cmd.Parameters.AddValue("AgentLimit", settings.AgentLimit);
+            cmd.Parameters.AddValue("ObjectBonus", settings.ObjectBonus);
+            cmd.Parameters.AddValue("Maturity", settings.Maturity);
+            cmd.Parameters.AddValue("DisableScripts", settings.DisableScripts);
+            cmd.Parameters.AddValue("DisableCollisions", settings.DisableCollisions);
+            cmd.Parameters.AddValue("DisablePhysics", settings.DisablePhysics);
+            cmd.Parameters.AddValue("TerrainTexture1", settings.TerrainTexture1.ToString());
+            cmd.Parameters.AddValue("TerrainTexture2", settings.TerrainTexture2.ToString());
+            cmd.Parameters.AddValue("TerrainTexture3", settings.TerrainTexture3.ToString());
+            cmd.Parameters.AddValue("TerrainTexture4", settings.TerrainTexture4.ToString());
+            cmd.Parameters.AddValue("Elevation1NW", settings.Elevation1NW);
+            cmd.Parameters.AddValue("Elevation2NW", settings.Elevation2NW);
+            cmd.Parameters.AddValue("Elevation1NE", settings.Elevation1NE);
+            cmd.Parameters.AddValue("Elevation2NE", settings.Elevation2NE);
+            cmd.Parameters.AddValue("Elevation1SE", settings.Elevation1SE);
+            cmd.Parameters.AddValue("Elevation2SE", settings.Elevation2SE);
+            cmd.Parameters.AddValue("Elevation1SW", settings.Elevation1SW);
+            cmd.Parameters.AddValue("Elevation2SW", settings.Elevation2SW);
+            cmd.Parameters.AddValue("WaterHeight", settings.WaterHeight);
+            cmd.Parameters.AddValue("TerrainRaiseLimit", settings.TerrainRaiseLimit);
+            cmd.Parameters.AddValue("TerrainLowerLimit", settings.TerrainLowerLimit);
+            cmd.Parameters.AddValue("UseEstateSun", settings.UseEstateSun);
+            cmd.Parameters.AddValue("Sandbox", settings.Sandbox);
+            cmd.Parameters.AddValue("SunVectorX", settings.SunVector.X);
+            cmd.Parameters.AddValue("SunVectorY", settings.SunVector.Y);
+            cmd.Parameters.AddValue("SunVectorZ", settings.SunVector.Z);
+            cmd.Parameters.AddValue("FixedSun", settings.FixedSun);
+            cmd.Parameters.AddValue("SunPosition", settings.SunPosition);
+            cmd.Parameters.AddValue("Covenant", settings.Covenant.ToString());
+            cmd.Parameters.AddValue("CovenantTimeStamp", settings.CovenantLastUpdated.ToString());
         }
 
         /// <summary>
@@ -2186,43 +2186,43 @@ namespace OpenSim.Data.MySQL
         /// <param name="regionUUID"></param>
         private static void FillLandCommand(MySqlCommand cmd, LandData land, UUID regionUUID)
         {
-            cmd.Parameters.AddWithValue("UUID", land.GlobalID.ToString());
-            cmd.Parameters.AddWithValue("RegionUUID", regionUUID.ToString());
-            cmd.Parameters.AddWithValue("LocalLandID", land.LocalID);
+            cmd.Parameters.AddValue("UUID", land.GlobalID.ToString());
+            cmd.Parameters.AddValue("RegionUUID", regionUUID.ToString());
+            cmd.Parameters.AddValue("LocalLandID", land.LocalID);
 
             // Bitmap is a byte[512]
-            cmd.Parameters.AddWithValue("Bitmap", land.Bitmap);
+            cmd.Parameters.AddValue("Bitmap", land.Bitmap);
 
-            cmd.Parameters.AddWithValue("Name", land.Name);
-            cmd.Parameters.AddWithValue("Description", land.Description);
-            cmd.Parameters.AddWithValue("OwnerUUID", land.OwnerID.ToString());
-            cmd.Parameters.AddWithValue("IsGroupOwned", land.IsGroupOwned);
-            cmd.Parameters.AddWithValue("Area", land.Area);
-            cmd.Parameters.AddWithValue("AuctionID", land.AuctionID); //Unemplemented
-            cmd.Parameters.AddWithValue("Category", land.Category); //Enum libsecondlife.Parcel.ParcelCategory
-            cmd.Parameters.AddWithValue("ClaimDate", land.ClaimDate);
-            cmd.Parameters.AddWithValue("ClaimPrice", land.ClaimPrice);
-            cmd.Parameters.AddWithValue("GroupUUID", land.GroupID.ToString());
-            cmd.Parameters.AddWithValue("SalePrice", land.SalePrice);
-            cmd.Parameters.AddWithValue("LandStatus", land.Status); //Enum. libsecondlife.Parcel.ParcelStatus
-            cmd.Parameters.AddWithValue("LandFlags", land.Flags);
-            cmd.Parameters.AddWithValue("LandingType", land.LandingType);
-            cmd.Parameters.AddWithValue("MediaAutoScale", land.MediaAutoScale);
-            cmd.Parameters.AddWithValue("MediaTextureUUID", land.MediaID.ToString());
-            cmd.Parameters.AddWithValue("MediaURL", land.MediaURL);
-            cmd.Parameters.AddWithValue("MusicURL", land.MusicURL);
-            cmd.Parameters.AddWithValue("PassHours", land.PassHours);
-            cmd.Parameters.AddWithValue("PassPrice", land.PassPrice);
-            cmd.Parameters.AddWithValue("SnapshotUUID", land.SnapshotID.ToString());
-            cmd.Parameters.AddWithValue("UserLocationX", land.UserLocation.X);
-            cmd.Parameters.AddWithValue("UserLocationY", land.UserLocation.Y);
-            cmd.Parameters.AddWithValue("UserLocationZ", land.UserLocation.Z);
-            cmd.Parameters.AddWithValue("UserLookAtX", land.UserLookAt.X);
-            cmd.Parameters.AddWithValue("UserLookAtY", land.UserLookAt.Y);
-            cmd.Parameters.AddWithValue("UserLookAtZ", land.UserLookAt.Z);
-            cmd.Parameters.AddWithValue("AuthBuyerID", land.AuthBuyerID);
-            cmd.Parameters.AddWithValue("OtherCleanTime", land.OtherCleanTime);
-            cmd.Parameters.AddWithValue("Dwell", land.Dwell);
+            cmd.Parameters.AddValue("Name", land.Name);
+            cmd.Parameters.AddValue("Description", land.Description);
+            cmd.Parameters.AddValue("OwnerUUID", land.OwnerID.ToString());
+            cmd.Parameters.AddValue("IsGroupOwned", land.IsGroupOwned);
+            cmd.Parameters.AddValue("Area", land.Area);
+            cmd.Parameters.AddValue("AuctionID", land.AuctionID); //Unemplemented
+            cmd.Parameters.AddValue("Category", land.Category); //Enum libsecondlife.Parcel.ParcelCategory
+            cmd.Parameters.AddValue("ClaimDate", land.ClaimDate);
+            cmd.Parameters.AddValue("ClaimPrice", land.ClaimPrice);
+            cmd.Parameters.AddValue("GroupUUID", land.GroupID.ToString());
+            cmd.Parameters.AddValue("SalePrice", land.SalePrice);
+            cmd.Parameters.AddValue("LandStatus", land.Status); //Enum. libsecondlife.Parcel.ParcelStatus
+            cmd.Parameters.AddValue("LandFlags", land.Flags);
+            cmd.Parameters.AddValue("LandingType", land.LandingType);
+            cmd.Parameters.AddValue("MediaAutoScale", land.MediaAutoScale);
+            cmd.Parameters.AddValue("MediaTextureUUID", land.MediaID.ToString());
+            cmd.Parameters.AddValue("MediaURL", land.MediaURL);
+            cmd.Parameters.AddValue("MusicURL", land.MusicURL);
+            cmd.Parameters.AddValue("PassHours", land.PassHours);
+            cmd.Parameters.AddValue("PassPrice", land.PassPrice);
+            cmd.Parameters.AddValue("SnapshotUUID", land.SnapshotID.ToString());
+            cmd.Parameters.AddValue("UserLocationX", land.UserLocation.X);
+            cmd.Parameters.AddValue("UserLocationY", land.UserLocation.Y);
+            cmd.Parameters.AddValue("UserLocationZ", land.UserLocation.Z);
+            cmd.Parameters.AddValue("UserLookAtX", land.UserLookAt.X);
+            cmd.Parameters.AddValue("UserLookAtY", land.UserLookAt.Y);
+            cmd.Parameters.AddValue("UserLookAtZ", land.UserLookAt.Z);
+            cmd.Parameters.AddValue("AuthBuyerID", land.AuthBuyerID);
+            cmd.Parameters.AddValue("OtherCleanTime", land.OtherCleanTime);
+            cmd.Parameters.AddValue("Dwell", land.Dwell);
         }
 
         /// <summary>
@@ -2233,9 +2233,9 @@ namespace OpenSim.Data.MySQL
         /// <param name="parcelID"></param>
         private static void FillLandAccessCommand(MySqlCommand cmd, ParcelAccessEntry entry, UUID parcelID)
         {
-            cmd.Parameters.AddWithValue("LandUUID", parcelID.ToString());
-            cmd.Parameters.AddWithValue("AccessUUID", entry.AgentID.ToString());
-            cmd.Parameters.AddWithValue("Flags", entry.Flags);
+            cmd.Parameters.AddValue("LandUUID", parcelID.ToString());
+            cmd.Parameters.AddValue("AccessUUID", entry.AgentID.ToString());
+            cmd.Parameters.AddValue("Flags", entry.Flags);
         }
 
         /// <summary>
@@ -2310,39 +2310,39 @@ namespace OpenSim.Data.MySQL
         private void FillShapeCommand(MySqlCommand cmd, SceneObjectPart prim)
         {
             PrimitiveBaseShape s = prim.Shape;
-            cmd.Parameters.AddWithValue("UUID", prim.UUID.ToString());
+            cmd.Parameters.AddValue("UUID", prim.UUID.ToString());
             // shape is an enum
-            cmd.Parameters.AddWithValue("Shape", 0);
+            cmd.Parameters.AddValue("Shape", 0);
             // vectors
-            cmd.Parameters.AddWithValue("ScaleX", (double)FixFloat(s.Scale.X));
-            cmd.Parameters.AddWithValue("ScaleY", (double)FixFloat(s.Scale.Y));
-            cmd.Parameters.AddWithValue("ScaleZ", (double)FixFloat(s.Scale.Z));
+            cmd.Parameters.AddValue("ScaleX", (double)FixFloat(s.Scale.X));
+            cmd.Parameters.AddValue("ScaleY", (double)FixFloat(s.Scale.Y));
+            cmd.Parameters.AddValue("ScaleZ", (double)FixFloat(s.Scale.Z));
             // paths
-            cmd.Parameters.AddWithValue("PCode", s.PCode);
-            cmd.Parameters.AddWithValue("PathBegin", s.PathBegin);
-            cmd.Parameters.AddWithValue("PathEnd", s.PathEnd);
-            cmd.Parameters.AddWithValue("PathScaleX", s.PathScaleX);
-            cmd.Parameters.AddWithValue("PathScaleY", s.PathScaleY);
-            cmd.Parameters.AddWithValue("PathShearX", s.PathShearX);
-            cmd.Parameters.AddWithValue("PathShearY", s.PathShearY);
-            cmd.Parameters.AddWithValue("PathSkew", s.PathSkew);
-            cmd.Parameters.AddWithValue("PathCurve", s.PathCurve);
-            cmd.Parameters.AddWithValue("PathRadiusOffset", s.PathRadiusOffset);
-            cmd.Parameters.AddWithValue("PathRevolutions", s.PathRevolutions);
-            cmd.Parameters.AddWithValue("PathTaperX", s.PathTaperX);
-            cmd.Parameters.AddWithValue("PathTaperY", s.PathTaperY);
-            cmd.Parameters.AddWithValue("PathTwist", s.PathTwist);
-            cmd.Parameters.AddWithValue("PathTwistBegin", s.PathTwistBegin);
+            cmd.Parameters.AddValue("PCode", s.PCode);
+            cmd.Parameters.AddValue("PathBegin", s.PathBegin);
+            cmd.Parameters.AddValue("PathEnd", s.PathEnd);
+            cmd.Parameters.AddValue("PathScaleX", s.PathScaleX);
+            cmd.Parameters.AddValue("PathScaleY", s.PathScaleY);
+            cmd.Parameters.AddValue("PathShearX", s.PathShearX);
+            cmd.Parameters.AddValue("PathShearY", s.PathShearY);
+            cmd.Parameters.AddValue("PathSkew", s.PathSkew);
+            cmd.Parameters.AddValue("PathCurve", s.PathCurve);
+            cmd.Parameters.AddValue("PathRadiusOffset", s.PathRadiusOffset);
+            cmd.Parameters.AddValue("PathRevolutions", s.PathRevolutions);
+            cmd.Parameters.AddValue("PathTaperX", s.PathTaperX);
+            cmd.Parameters.AddValue("PathTaperY", s.PathTaperY);
+            cmd.Parameters.AddValue("PathTwist", s.PathTwist);
+            cmd.Parameters.AddValue("PathTwistBegin", s.PathTwistBegin);
             // profile
-            cmd.Parameters.AddWithValue("ProfileBegin", s.ProfileBegin);
-            cmd.Parameters.AddWithValue("ProfileEnd", s.ProfileEnd);
-            cmd.Parameters.AddWithValue("ProfileCurve", s.ProfileCurve);
-            cmd.Parameters.AddWithValue("ProfileHollow", s.ProfileHollow);
-            cmd.Parameters.AddWithValue("Texture", s.TextureEntryBytes);
-            cmd.Parameters.AddWithValue("ExtraParams", s.ExtraParams);
-            cmd.Parameters.AddWithValue("Media", s.Media == null ? null : s.Media.ToXml());
-            cmd.Parameters.AddWithValue("Materials", s.RenderMaterials == null ? null : s.RenderMaterials.ToBytes());
-            cmd.Parameters.AddWithValue("State", s.State);
+            cmd.Parameters.AddValue("ProfileBegin", s.ProfileBegin);
+            cmd.Parameters.AddValue("ProfileEnd", s.ProfileEnd);
+            cmd.Parameters.AddValue("ProfileCurve", s.ProfileCurve);
+            cmd.Parameters.AddValue("ProfileHollow", s.ProfileHollow);
+            cmd.Parameters.AddValue("Texture", s.TextureEntryBytes);
+            cmd.Parameters.AddValue("ExtraParams", s.ExtraParams);
+            cmd.Parameters.AddValue("Media", s.Media == null ? null : s.Media.ToXml());
+            cmd.Parameters.AddValue("Materials", s.RenderMaterials == null ? null : s.RenderMaterials.ToBytes());
+            cmd.Parameters.AddValue("State", s.State);
         }
 
         private string GenerateInList(IEnumerable<UUID> ids)
@@ -2416,27 +2416,27 @@ namespace OpenSim.Data.MySQL
         {
             string numString = Convert.ToString(number);
 
-            cmd.Parameters.AddWithValue("itemID" + numString, taskItem.ItemID);
-            cmd.Parameters.AddWithValue("primID" + numString, taskItem.ParentPartID);
-            cmd.Parameters.AddWithValue("assetID" + numString, taskItem.AssetID);
-            cmd.Parameters.AddWithValue("parentFolderID" + numString, taskItem.ParentID);
+            cmd.Parameters.AddValue("itemID" + numString, taskItem.ItemID);
+            cmd.Parameters.AddValue("primID" + numString, taskItem.ParentPartID);
+            cmd.Parameters.AddValue("assetID" + numString, taskItem.AssetID);
+            cmd.Parameters.AddValue("parentFolderID" + numString, taskItem.ParentID);
 
-            cmd.Parameters.AddWithValue("invType" + numString, taskItem.InvType);
-            cmd.Parameters.AddWithValue("assetType" + numString, taskItem.Type);
+            cmd.Parameters.AddValue("invType" + numString, taskItem.InvType);
+            cmd.Parameters.AddValue("assetType" + numString, taskItem.Type);
 
-            cmd.Parameters.AddWithValue("name" + numString, taskItem.Name);
-            cmd.Parameters.AddWithValue("description" + numString, taskItem.Description);
-            cmd.Parameters.AddWithValue("creationDate" + numString, taskItem.CreationDate);
-            cmd.Parameters.AddWithValue("creatorID" + numString, taskItem.CreatorID);
-            cmd.Parameters.AddWithValue("ownerID" + numString, taskItem.OwnerID);
-            cmd.Parameters.AddWithValue("lastOwnerID" + numString, taskItem.LastOwnerID);
-            cmd.Parameters.AddWithValue("groupID" + numString, taskItem.GroupID);
-            cmd.Parameters.AddWithValue("nextPermissions" + numString, taskItem.NextPermissions);
-            cmd.Parameters.AddWithValue("currentPermissions" + numString, taskItem.CurrentPermissions);
-            cmd.Parameters.AddWithValue("basePermissions" + numString, taskItem.BasePermissions);
-            cmd.Parameters.AddWithValue("everyonePermissions" + numString, taskItem.EveryonePermissions);
-            cmd.Parameters.AddWithValue("groupPermissions" + numString, taskItem.GroupPermissions);
-            cmd.Parameters.AddWithValue("flags" + numString, taskItem.Flags);
+            cmd.Parameters.AddValue("name" + numString, taskItem.Name);
+            cmd.Parameters.AddValue("description" + numString, taskItem.Description);
+            cmd.Parameters.AddValue("creationDate" + numString, taskItem.CreationDate);
+            cmd.Parameters.AddValue("creatorID" + numString, taskItem.CreatorID);
+            cmd.Parameters.AddValue("ownerID" + numString, taskItem.OwnerID);
+            cmd.Parameters.AddValue("lastOwnerID" + numString, taskItem.LastOwnerID);
+            cmd.Parameters.AddValue("groupID" + numString, taskItem.GroupID);
+            cmd.Parameters.AddValue("nextPermissions" + numString, taskItem.NextPermissions);
+            cmd.Parameters.AddValue("currentPermissions" + numString, taskItem.CurrentPermissions);
+            cmd.Parameters.AddValue("basePermissions" + numString, taskItem.BasePermissions);
+            cmd.Parameters.AddValue("everyonePermissions" + numString, taskItem.EveryonePermissions);
+            cmd.Parameters.AddValue("groupPermissions" + numString, taskItem.GroupPermissions);
+            cmd.Parameters.AddValue("flags" + numString, taskItem.Flags);
 
             int debitOwner = 0;
             if ((taskItem.PermsMask & PERMISSION_DEBIT) != 0)
@@ -2444,7 +2444,7 @@ namespace OpenSim.Data.MySQL
                 debitOwner = 1;
             }
 
-            cmd.Parameters.AddWithValue("canDebitOwner" + numString, debitOwner);
+            cmd.Parameters.AddValue("canDebitOwner" + numString, debitOwner);
         }
 
         public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> items,

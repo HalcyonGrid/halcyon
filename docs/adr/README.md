@@ -30,6 +30,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted | 2026-11-11 |
 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Accepted | 2026-11-11 |
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
+| 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -65,3 +66,4 @@ Earlier notes, briefs and commit messages may use the numbers these records were
 | 0025 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) |
 | 0026 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) |
 | 0027 | assets/0002 | [Assets go through Chattel; the simulator caches no assets](../assets/adr/0002-assets-through-chattel-no-simulator-cache.md) |
+| 0028 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) |

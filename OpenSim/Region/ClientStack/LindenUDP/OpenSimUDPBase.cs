@@ -127,16 +127,21 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                     SocketType.Dgram,
                     ProtocolType.Udp);
 
-                try
+                // Windows reports an ICMP "port unreachable" from a departed client as a
+                // connection reset on the next receive, which would break the receive loop.
+                // SIO_UDP_CONNRESET turns that off. Other platforms neither do that nor
+                // have the control code.
+                if (OperatingSystem.IsWindows())
                 {
-                    // This udp socket flag is not supported under mono, 
-                    // so we'll catch the exception and continue
-                    m_udpSocket.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
-                    m_log.Debug("[UDPBASE]: SIO_UDP_CONNRESET flag set");
-                }
-                catch (SocketException)
-                {
-                    m_log.Debug("[UDPBASE]: SIO_UDP_CONNRESET flag not supported on this platform, ignoring");
+                    try
+                    {
+                        m_udpSocket.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
+                        m_log.Debug("[UDPBASE]: SIO_UDP_CONNRESET flag set");
+                    }
+                    catch (SocketException)
+                    {
+                        m_log.Debug("[UDPBASE]: SIO_UDP_CONNRESET flag could not be set, ignoring");
+                    }
                 }
 
                 if (recvBufferSize != 0)

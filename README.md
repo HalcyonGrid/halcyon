@@ -18,8 +18,8 @@ about what it is before depending on it.
 | Area | State |
 | --- | --- |
 | Build | .NET 11, SDK-style projects, eight assemblies. `mise run build` is clean on Linux. |
-| Unit tests | 64 pass on Linux. |
-| Simulator start-up | Starts on Linux, loads configuration, wires storage and modules, and reaches the asset server connection. Not yet run against a database and asset server, and not yet tested with a viewer. |
+| Tests | 78 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
+| Simulator | Starts standalone on Linux against MySQL, with assets on local disk and basic physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
 | Grid servers | Compile. Not yet started on .NET 11. |
 | Physics | **Basic physics only.** The PhysX engine is written against a Windows-only wrapper and is not built; the port to a cross-platform binding is planned. |
 | Windows | Not built or tested on this branch yet. |
@@ -41,14 +41,22 @@ mise run test
 
 ### Running a simulator
 
-A simulator needs a MySQL database with the Halcyon schema
-(`bin/halcyon-core-base.sql`, `bin/halcyon-rdb-base.sql`) and a
-[WHIP](https://github.com/HalcyonGrid/whip-server) asset server.
+A simulator needs MySQL with the Halcyon schema: `bin/halcyon-core-base.sql`
+in a core database and `bin/halcyon-rdb-base.sql` in a region database. Assets
+come from a [WHIP](https://github.com/HalcyonGrid/whip-server) server, or, for
+development, from local disk (leave `asset_server_url` unset and set
+`[Assets] LocalStoragePath`).
+
+`tests/Halcyon.IntegrationTests/SimulatorBootTests.cs` builds a complete
+working directory from the sample configuration and is the most reliable
+description of a minimal setup.
 
 1. Create a working directory and copy `bin/Halcyon.sample.ini` into it as
    `Halcyon.ini`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
-2. Edit the connection strings (`core_connection_string`,
-   `rdb_connection_template`) and `asset_server_url`.
+2. Edit the connection strings (`storage_connection_string` for the region
+   database; `estate_connection_string`, `core_connection_string` and
+   `user_source` for the core database), set `physics = basicphysics`, and
+   configure assets.
 3. Put a region definition in `Regions/` (see `share/RegionLoading`).
 4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
 

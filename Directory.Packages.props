@@ -18,6 +18,8 @@
       and work on current .NET; NU1701 is suppressed in Directory.Build.props for that reason.
     -->
     <PackageVersion Include="Chattel" Version="2.1.1.104" />
+    <!-- Chattel asks for Newtonsoft.Json 9.0.1, which has a known vulnerability. Pinned up. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
   <ItemGroup Label="Imaging">
@@ -51,6 +53,7 @@
     <PackageVersion Include="NUnit" Version="5.0.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
     <PackageVersion Include="CompareNETObjects" Version="4.84.0" />
+    <PackageVersion Include="Testcontainers.MySql" Version="4.16.0" />
   </ItemGroup>
 
 </Project>

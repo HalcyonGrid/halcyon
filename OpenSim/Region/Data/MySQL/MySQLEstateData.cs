@@ -92,7 +92,7 @@ namespace OpenSim.Data.MySQL
                 {
 
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("?EstateID", estateID.ToString());
+                    cmd.Parameters.AddValue("?EstateID", estateID.ToString());
 
                     IDataReader r = cmd.ExecuteReader();
 
@@ -167,13 +167,13 @@ namespace OpenSim.Data.MySQL
                         if (m_FieldMap[name].GetValue(es) is bool)
                         {
                             if ((bool)m_FieldMap[name].GetValue(es))
-                                cmd.Parameters.AddWithValue("?" + name, "1");
+                                cmd.Parameters.AddValue("?" + name, "1");
                             else
-                                cmd.Parameters.AddWithValue("?" + name, "0");
+                                cmd.Parameters.AddValue("?" + name, "0");
                         }
                         else
                         {
-                            cmd.Parameters.AddWithValue("?" + name, m_FieldMap[name].GetValue(es).ToString());
+                            cmd.Parameters.AddValue("?" + name, m_FieldMap[name].GetValue(es).ToString());
                         }
                     }
                     cmd.ExecuteNonQuery();
@@ -193,8 +193,8 @@ namespace OpenSim.Data.MySQL
                         es.ParentEstateID = es.EstateID;
                         cmd.CommandText = "UPDATE estate_settings SET ParentEstateID=?ParentEstateID WHERE EstateID=?EstateID";
                         cmd.Parameters.Clear();
-                        cmd.Parameters.AddWithValue("ParentEstateID", es.ParentEstateID.ToString());
-                        cmd.Parameters.AddWithValue("EstateID", es.EstateID.ToString());
+                        cmd.Parameters.AddValue("ParentEstateID", es.ParentEstateID.ToString());
+                        cmd.Parameters.AddValue("EstateID", es.EstateID.ToString());
                         cmd.ExecuteNonQuery();
                     }
 
@@ -220,7 +220,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+                    cmd.Parameters.AddValue("?RegionID", regionID.ToString());
 
                     IDataReader r = cmd.ExecuteReader();
                     if (r.Read())
@@ -244,8 +244,8 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "insert into estate_map values (?RegionID, ?EstateID)";
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
-                    cmd.Parameters.AddWithValue("?EstateID", estateID.ToString());
+                    cmd.Parameters.AddValue("?RegionID", regionID.ToString());
+                    cmd.Parameters.AddValue("?EstateID", estateID.ToString());
 
                     // This will throw on dupe key
                     try
@@ -359,13 +359,13 @@ namespace OpenSim.Data.MySQL
                         if (m_FieldMap[name].GetValue(es) is bool)
                         {
                             if ((bool)m_FieldMap[name].GetValue(es))
-                                cmd.Parameters.AddWithValue("?" + name, "1");
+                                cmd.Parameters.AddValue("?" + name, "1");
                             else
-                                cmd.Parameters.AddWithValue("?" + name, "0");
+                                cmd.Parameters.AddValue("?" + name, "0");
                         }
                         else
                         {
-                            cmd.Parameters.AddWithValue("?" + name, m_FieldMap[name].GetValue(es).ToString());
+                            cmd.Parameters.AddValue("?" + name, m_FieldMap[name].GetValue(es).ToString());
                         }
                     }
 
@@ -396,7 +396,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "select bannedUUID from estateban where EstateID = ?EstateID";
-                    cmd.Parameters.AddWithValue("?EstateID", es.EstateID);
+                    cmd.Parameters.AddValue("?EstateID", es.EstateID);
 
                     IDataReader r = cmd.ExecuteReader();
 
@@ -426,7 +426,7 @@ namespace OpenSim.Data.MySQL
                     using (MySqlTransaction transaction = conn.BeginTransaction())
                     {
                         cmd.CommandText = "delete from estateban where EstateID = ?EstateID";
-                        cmd.Parameters.AddWithValue("?EstateID", es.EstateID.ToString());
+                        cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
 
                         cmd.ExecuteNonQuery();
 
@@ -436,8 +436,8 @@ namespace OpenSim.Data.MySQL
 
                         foreach (EstateBan b in es.EstateBans)
                         {
-                            cmd.Parameters.AddWithValue("?EstateID", es.EstateID.ToString());
-                            cmd.Parameters.AddWithValue("?bannedUUID", b.BannedUserID.ToString());
+                            cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
+                            cmd.Parameters.AddValue("?bannedUUID", b.BannedUserID.ToString());
 
                             cmd.ExecuteNonQuery();
                             cmd.Parameters.Clear();
@@ -458,7 +458,7 @@ namespace OpenSim.Data.MySQL
                     using (MySqlTransaction transaction = conn.BeginTransaction())
                     {
                         cmd.CommandText = "delete from " + table + " where EstateID = ?EstateID";
-                        cmd.Parameters.AddWithValue("?EstateID", EstateID.ToString());
+                        cmd.Parameters.AddValue("?EstateID", EstateID.ToString());
 
                         cmd.ExecuteNonQuery();
 
@@ -468,8 +468,8 @@ namespace OpenSim.Data.MySQL
 
                         foreach (UUID uuid in data)
                         {
-                            cmd.Parameters.AddWithValue("?EstateID", EstateID.ToString());
-                            cmd.Parameters.AddWithValue("?uuid", uuid.ToString());
+                            cmd.Parameters.AddValue("?EstateID", EstateID.ToString());
+                            cmd.Parameters.AddValue("?uuid", uuid.ToString());
 
                             cmd.ExecuteNonQuery();
                             cmd.Parameters.Clear();
@@ -490,7 +490,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "select uuid from " + table + " where EstateID = ?EstateID";
-                    cmd.Parameters.AddWithValue("?EstateID", EstateID);
+                    cmd.Parameters.AddValue("?EstateID", EstateID);
 
                     IDataReader r = cmd.ExecuteReader();
 
@@ -517,7 +517,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "select RegionID from estate_map where EstateID = ?EstateID";
-                    cmd.Parameters.AddWithValue("?EstateID", estateID);
+                    cmd.Parameters.AddValue("?EstateID", estateID);
 
                     IDataReader r = cmd.ExecuteReader();
 
@@ -554,12 +554,12 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("?RegionID", telehub.RegionID.ToString());
-                    cmd.Parameters.AddWithValue("?TelehubLoc", telehub.TelehubLoc.ToString());
-                    cmd.Parameters.AddWithValue("?TelehubRot", telehub.TelehubRot.ToString());
-                    cmd.Parameters.AddWithValue("?ObjectUUID", telehub.ObjectUUID.ToString());
-                    cmd.Parameters.AddWithValue("?Spawns", telehub.BuildFromList(telehub.SpawnPos));
-                    cmd.Parameters.AddWithValue("?Name", telehub.Name);
+                    cmd.Parameters.AddValue("?RegionID", telehub.RegionID.ToString());
+                    cmd.Parameters.AddValue("?TelehubLoc", telehub.TelehubLoc.ToString());
+                    cmd.Parameters.AddValue("?TelehubRot", telehub.TelehubRot.ToString());
+                    cmd.Parameters.AddValue("?ObjectUUID", telehub.ObjectUUID.ToString());
+                    cmd.Parameters.AddValue("?Spawns", telehub.BuildFromList(telehub.SpawnPos));
+                    cmd.Parameters.AddValue("?Name", telehub.Name);
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -579,7 +579,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+                    cmd.Parameters.AddValue("?RegionID", regionID.ToString());
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -599,7 +599,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+                    cmd.Parameters.AddValue("?RegionID", regionID.ToString());
                     using (IDataReader r = cmd.ExecuteReader())
                     {
                         if (r.Read())

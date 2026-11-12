@@ -305,6 +305,10 @@ namespace OpenSim
         protected virtual void InitializeAssetCache()
         {
             m_assetCache = AssetStore.FromConfig(m_config.Source);
+
+            // The mesher is created deep inside physics set-up with no way to be handed the
+            // store, and looks it up here instead.
+            ProviderRegistry.Instance.RegisterInterface<AssetStore>(m_assetCache);
             m_assetCache.LoadDefaultAssets(m_configSettings.AssetSetsXMLFile);
         }
 

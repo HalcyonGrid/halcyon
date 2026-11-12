@@ -11,20 +11,12 @@ namespace InWorldz.Phlox.Util
 
         public static bool IsWindows = System.Environment.OSVersion.Platform == System.PlatformID.Win32NT;
 
-        [DllImport("kernel32.dll")]
-        static extern UInt64 GetTickCount64();
-
+        /// <summary>
+        /// Milliseconds since the system started, as a 64-bit count that does not wrap.
+        /// </summary>
         public static UInt64 GetLongTickCount()
         {
-            if (IsWindows)
-            {
-                return GetTickCount64();
-            }
-            else
-            {
-                // TODO: Fill in implementation for linux/cross platform GetTickCount64 implementation
-                return (UInt64)Environment.TickCount;
-            }
+            return (UInt64)Environment.TickCount64;
         }
 
         public static DateTime TickCountToDateTime(UInt64 tickCount, UInt64 currentTickCount)
