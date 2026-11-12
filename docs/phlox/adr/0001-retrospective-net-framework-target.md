@@ -1,6 +1,6 @@
 # 0001. Retrospective: target .NET Framework 4.7.1
 
-- Status: Superseded by [ADR 0004](0004-target-modern-dotnet.md)
+- Status: Superseded by [ADR phlox/0004](0004-target-modern-dotnet.md)
 - Decision period: 2018
 - Record type: Retrospective; original rationale was not recorded
 

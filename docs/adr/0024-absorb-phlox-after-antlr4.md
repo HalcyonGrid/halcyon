@@ -1,8 +1,8 @@
 # 0024. Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly
 
-- Status: Accepted; point 2 (timing) superseded by 0025, which imports Phlox now
+- Status: Implemented (merge commit ea950531); point 2 (timing) superseded by 0025, which imports Phlox now
 - Date: 2026-11-12
-- Will supersede: 0013, when the import lands
+- Supersedes: 0013
 
 ## Context
 

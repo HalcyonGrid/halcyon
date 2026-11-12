@@ -1,6 +1,6 @@
 # 0025. Import Phlox now, unfinished modernization included; port it to ANTLR 4 here
 
-- Status: Accepted (decided; implementation is handoff briefs 21 and 22)
+- Status: Implemented for the import and the two defect fixes (merge commit ea950531; handoff brief 21). The ANTLR 4 port is handoff brief 22.
 - Date: 2026-11-12
 - Supersedes: 0024 point 2 (the timing). 0024's other points stand: Phlox moves into this repository with its history, and stays its own assembly.
 

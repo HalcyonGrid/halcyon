@@ -28,7 +28,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0010 | [Dependencies come from NuGet, versions pinned centrally](0010-dependencies-from-nuget.md) | Accepted | 2026-11-10 |
 | 0011 | [Stay on LibreMetaverse 3 and adapt to its immutable structs](0011-libremetaverse-3-immutable-structs.md) | Accepted | 2026-11-11 |
 | 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted | 2026-11-11 |
-| 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Accepted | 2026-11-11 |
+| 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Superseded by 0025 | 2026-11-11 |
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
 | 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) | Accepted, refined by 0017 | 2026-11-12 |
@@ -39,8 +39,8 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) | Accepted | 2026-11-12 |
 | 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) | Accepted | 2026-11-12 |
 | 0023 | [Halcyon will build its own WebRTC voice, but not in this release](0023-own-webrtc-voice-later.md) | Accepted | 2026-11-12 |
-| 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) | Accepted, point 2 superseded by 0025 | 2026-11-12 |
-| 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Accepted | 2026-11-12 |
+| 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) | Implemented; point 2 superseded by 0025 | 2026-11-12 |
+| 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Implemented (import); port in progress | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -48,6 +48,7 @@ Records from 0008 onward document the 2026 modernization.
 
 | Series | Covers | Records |
 | --- | --- | --- |
+| [phlox](../phlox/adr/README.md) | The LSL compiler and virtual machine (`InWorldz/Halcyon.Phlox`), imported with its own records. | 7 |
 | [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 2 |
 | [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
 | [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement). | 1 |
