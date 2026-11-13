@@ -27,27 +27,30 @@
 
 using System;
 using NUnit.Framework;
+using InWorldz.Testing;
+using LibreMetaverse;
+using OpenSim.Region.CoreModules.World.Terrain;
 using OpenSim.Region.CoreModules.World.Terrain.PaintBrushes;
 using OpenSim.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.Tests
+namespace OpenSim.Region.FrameworkTests.CoreModules
 {
     [TestFixture]
     public class TerrainTest
     {
+        // Radius (in metres) the old brush used for strength 2; 124 is inside it, 123 outside.
+        private const float BrushSize = 4.5f;
+
         [Test]
         public void BrushTest()
         {
-            bool[,] allowMask = new bool[256, 256];
+            // The old brush API took a mask; it now asks the scene's permissions. Allow x < 128 only.
+            Scene scene = SceneHelper.CreateScene(9000, 1000, 1000);
+            try
+            {
+            scene.Permissions.OnTerraformLand += (user, pos, requestFromScene) => pos.X < 128;
             int x;
             int y;
-            for (x=0; x<128; x++)
-            {
-                for (y=0; y<256; y++)
-                {
-                    allowMask[x,y] = true;
-                }
-            }
 
             //
             // Test RaiseSphere
@@ -55,7 +58,7 @@ namespace OpenSim.Region.CoreModules.World.Terrain.Tests
             TerrainChannel map = new TerrainChannel(256, 256);
             ITerrainPaintableEffect effect = new RaiseSphere();
 
-            effect.PaintEffect(map, allowMask, 128.0, 128.0, -1.0, 2, 0.1);
+            effect.PaintEffect(map, UUID.Zero, 128f, 128f, -1f, 2f, 0.1f, BrushSize, scene);
             Assert.That(map[127, 128] > 0.0, "Raise brush should raising value at this point (127,128).");
             Assert.That(map[124, 128] > 0.0, "Raise brush should raising value at this point (124,128).");
             Assert.That(map[123, 128] == 0.0, "Raise brush should not change value at this point (123,128).");
@@ -75,13 +78,18 @@ namespace OpenSim.Region.CoreModules.World.Terrain.Tests
             }
             effect = new LowerSphere();
 
-            effect.PaintEffect(map, allowMask, 128.0, 128.0, -1.0, 2, 6.0);
+            effect.PaintEffect(map, UUID.Zero, 128f, 128f, -1f, 2f, 6f, BrushSize, scene);
             Assert.That(map[127, 128] >= 0.0, "Lower should not lowering value below 0.0 at this point (127,128).");
             Assert.That(map[127, 128] == 0.0, "Lower brush should lowering value to 0.0 at this point (127,128).");
             Assert.That(map[124, 128] < 1.0, "Lower brush should lowering value at this point (124,128).");
             Assert.That(map[123, 128] == 1.0, "Lower brush should not change value at this point (123,128).");
             Assert.That(map[128, 128] == 1.0, "Lower brush should not change value at this point (128,128).");
             Assert.That(map[0, 128] == 1.0, "Lower brush should not change value at this point (0,128).");
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(scene);
+            }
         }
 
         [Test]
@@ -103,7 +111,7 @@ namespace OpenSim.Region.CoreModules.World.Terrain.Tests
             Assert.That(doublesExport[0, 0] == Math.PI, "Export to double[,] array not working correctly.");
 
             x[0, 0] = 1.0;
-            float[] floatsExport = x.GetFloatsSerialised();
+            float[] floatsExport = x.GetFloatsSerialized();
             Assert.That(floatsExport[0] == 1.0f, "Export to float[] not working correctly.");
 
             x[0, 0] = 1.0;
