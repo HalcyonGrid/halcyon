@@ -71,12 +71,15 @@ see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `OpenSim/Framework/` | Halcyon.Framework: shared by the simulator and grid servers |
 | `OpenSim/Region/` | Halcyon.Region: the scene, region modules, client stack, persistence |
 | `InWorldz/InWorldz.Phlox.Engine/` | Halcyon.Scripting: the LSL API and script engine host |
+| `InWorldz/Chattel/`, `InWorldz/Chattel-AssetTools/` | Chattel, the asset library the simulator reads and writes assets through, imported with its history and still published to NuGet (see its [README](InWorldz/Chattel/README.md)) |
+| `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
 | `InWorldz/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](InWorldz/Halcyon.Phlox/README.md)) |
 | `tools/` | Phlox's command-line compiler and function-table generator |
 | `InWorldz/Halcyon/` | The simulator executable |
 | `OpenSim/Grid/` | The User, Grid and Messaging servers |
 | `bin/` | Run-time data: sample configuration, default assets, library inventory |
 | `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
+| `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `doc/` | Older notes: JWT setup, remote admin API specs, bot script examples |
 
@@ -88,4 +91,6 @@ Contributors and coding agents should read [AGENTS.md](AGENTS.md).
 - Wiki (configuration and installation; parts describe the pre-.NET 11 build):
   <https://github.com/HalcyonGrid/halcyon/wiki>
 - Licence: BSD 3-Clause, see [LICENSE](LICENSE). Phlox is
-  Apache-2.0, see `InWorldz/Halcyon.Phlox/LICENSE`.
+  Apache-2.0, see `InWorldz/Halcyon.Phlox/LICENSE`; Chattel is MIT, see
+  `InWorldz/Chattel/LICENSE`; the WHIP client is Apache-2.0, see
+  `InWorldz/Halcyon.Whip.Client/LICENSE`.

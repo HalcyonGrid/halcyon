@@ -1,4 +1,6 @@
-# Architecture decision records
+# WHIP client: architecture decision records
+
+The WHIP .NET client (`InWorldz/Halcyon.Whip.Client`), imported into Halcyon with its history and these records (ADR 0026). Decisions that bind Halcyon as a whole are in the root series, [docs/adr](../../adr/README.md). Numbers are local to this series; cite a record from anywhere else as `ADR whip-client/NNNN`. Paths in the records' evidence (`Source/whip-dotnet-client/...`) are the paths before the move.
 
 These records distinguish historical implementation evidence from decisions made
 now. Historical dates are bounded by Git imports when the original decision is

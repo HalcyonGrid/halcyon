@@ -1,73 +1,77 @@
-# Releasing Chattel
+# Releasing Chattel and the WHIP client
 
-3.0.0 is proposed. Before release, finish the separate WHIP client modernization
-and replace the temporary .NET Framework-only InWorldz.Whip.Client 1.1.0.6 package.
-The live-server test is an interoperability check, not evidence that this dependency
-is maintained. Review all 3.0 breaking changes in CHANGELOG.md and ADRs 0008–0010.
+Chattel (with Chattel-AssetTools) and Halcyon.Whip.Client are published to NuGet from the
+Halcyon repository (ADR 0026), each by its own tag. **Publish the WHIP client first**:
+Chattel 3 depends on Halcyon.Whip.Client 2.
 
-## Account setup (owner)
+| Package | Project | Version (VersionPrefix) | Tag |
+| --- | --- | --- | --- |
+| Halcyon.Whip.Client | `InWorldz/Halcyon.Whip.Client` | 2.0.0 | `whip-client/v2.0.0` |
+| Chattel, Chattel-AssetTools | `InWorldz/Chattel`, `InWorldz/Chattel-AssetTools` | 3.0.0 | `chattel/v3.0.0` |
 
-The tag workflow runs only in kf6kjg/chattel and uses the GitHub environment `nuget`.
-Create that environment, limit deployment tags as appropriate, and configure:
+Review the 3.0 breaking changes in `InWorldz/Chattel/CHANGELOG.md` and ADRs chattel/0008
+to chattel/0011 before the first release. Halcyon.Whip.Client 2.0.0 is the 2018 rename of
+InWorldz.Whip.Client (ADR whip-client/0007); consumers of 1.1.0.6 change their `using`
+lines from `InWorldz.Whip.Client` to `Halcyon.Whip.Client`.
+
+## Account setup (owner, once)
+
+The workflow `.github/workflows/packages.yaml` runs only in `HalcyonGrid/halcyon` and uses
+the GitHub environment `nuget`. Create that environment, limit it to the two tag patterns,
+and configure:
 
 - Secret `NUGET_USER`: the NuGet profile name, not an email address.
-- A NuGet trusted-publishing policy: owner `kf6kjg`, repository `chattel`, workflow
-  file `cd.yaml` (file name only), environment `nuget`, scoped to `Chattel` and
-  `Chattel-AssetTools` owned by the publishing account.
-- If this account cannot use OIDC, set repository variable `NUGET_AUTH_MODE` to
-  `api-key` and environment secret `NUGET_API_KEY` to a scoped publish credential.
-  Otherwise leave the variable unset; NuGet/login exchanges the GitHub OIDC token.
+- A NuGet trusted-publishing policy: owner `HalcyonGrid`, repository `halcyon`, workflow
+  file `packages.yaml` (file name only), environment `nuget`, for the packages
+  `Halcyon.Whip.Client`, `Chattel` and `Chattel-AssetTools`.
+- If the account cannot use OIDC, set the repository variable `NUGET_AUTH_MODE` to
+  `api-key` and the environment secret `NUGET_API_KEY` to a scoped publish key.
 
 See Microsoft's [trusted publishing setup](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing).
-These settings have not been created or tested by this phase. No workflow has
-been dispatched and no package has been published.
+None of this has been created or tested yet; no package has been published.
 
 ## Validate and publish (owner)
 
-Review and commit the entire migration on its topic branch before tagging. Existing
-phase changes were already uncommitted when delivery work began. Do not tag that
-working tree: SourceLink and the release must refer to committed source.
+From a clean, committed checkout of the branch to release:
 
 ```sh
 mise install
 mise run build:release
 mise run test
 mise run test:integration
-mise run format
 mise run pack
-mise exec -- dotnet run --project samples/QuickStart
+mise exec -- dotnet run --project samples/Chattel.QuickStart
 ```
 
-Check `artifacts/packages` contains Chattel and Chattel-AssetTools nupkg/snupkg
-pairs, each version 3.0.0, with net10.0 and net11.0 assets. Confirm the independent
-review and remaining client work are complete. Then the owner runs:
+`artifacts/packages` should hold a `.nupkg` and `.snupkg` for each of the three packages,
+each with net10.0 and net11.0 assemblies and the README. Then, for each package in order:
 
 ```sh
-git tag -a v3.0.0 -m 'Chattel 3.0.0'
-git push origin HEAD
-git push origin v3.0.0
+git tag -a whip-client/v2.0.0 -m 'Halcyon.Whip.Client 2.0.0'
+git push HalcyonGrid HEAD whip-client/v2.0.0
+# after it is on nuget.org:
+git tag -a chattel/v3.0.0 -m 'Chattel 3.0.0'
+git push HalcyonGrid chattel/v3.0.0
 ```
 
-The tag workflow packs with the tag version, uploads workflow artifacts and attaches
-them to a draft GitHub release, then publishes to NuGet. Dotnet nuget push uploads
-the adjacent snupkg automatically. Inspect the draft release and NuGet results;
-publish the GitHub release when satisfied. A retry uses --skip-duplicate. Existing
-NuGet versions are immutable; changing source requires a new version.
+The workflow checks that the tag's version equals the project's `VersionPrefix`, builds,
+runs the unit and integration tests, packs, attaches the packages to a draft GitHub
+release, and pushes them (with symbols) to NuGet. Inspect the draft release and the NuGet
+pages, then publish the release. NuGet versions are immutable; a fix needs a new version
+(change `VersionPrefix` in the project file, then tag it).
 
-For manual publication instead of the workflow, pack the committed release and run
-with a scoped key in the environment (do not run both paths concurrently):
+For a manual release instead of the workflow, with a scoped key in the environment:
 
 ```sh
-mise exec -- dotnet pack Chattel.slnx -c Release -p:Version=3.0.0 --output artifacts/packages
-mise exec -- dotnet nuget push 'artifacts/packages/*.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+mise run pack
+mise exec -- dotnet nuget push 'artifacts/packages/Halcyon.Whip.Client.2.0.0.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+mise exec -- dotnet nuget push 'artifacts/packages/Chattel*.3.0.0.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 ```
 
-## Halcyon consumer migration
+## Halcyon itself
 
-After publication, update Halcyon's Directory.Packages.props to Chattel 3.0.0.
-Remove AssetServerCF configuration; use WHIP or local storage. Await the new
-reader/writer task overloads in AssetStore, account for null reads and cancellation
-of waits without rollback, and retain the writer/backend until accepted work ends.
-Change ToImage<T>() calls to ToImage() and dispose SKBitmap results. Remove legacy
-compatibility suppressions once the replacement client graph permits it. Stored
-asset and write-cache formats require no migration. This phase does not edit Halcyon.
+Halcyon builds Chattel and the WHIP client from source through project references, so it
+does not wait for a release. `OpenSim/Framework/AssetStore.cs` already runs on Chattel 3
+through its callback API; moving it to the task API (`GetAssetAsync` returning a task,
+`PutAssetAsync`) is a separate change (handoff brief 06's report lists what to handle:
+null reads, cancellation without rollback, disposing `SKBitmap`).

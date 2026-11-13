@@ -1,4 +1,6 @@
-# Architecture decision records
+# Chattel: architecture decision records
+
+The Chattel asset library (`InWorldz/Chattel`, `InWorldz/Chattel-AssetTools`), imported into Halcyon with its history and these records (ADR 0026). Decisions that bind Halcyon as a whole are in the root series, [docs/adr](../../adr/README.md). Numbers are local to this series; cite a record from anywhere else as `ADR chattel/NNNN`. Paths in the records' evidence (`Source/Chattel/...`) are the paths before the move.
 
 These records describe significant decisions evidenced by the repository history. ADR 0000 establishes the convention; the remaining records were backfilled from history through `40a9c99`. Historical dates refer to the relevant commits, not the date of writing. Evidence is linked by commit ID or repository path so the reasoning can be checked with Git. The list is selective, not an assertion that every past decision is known.
 

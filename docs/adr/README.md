@@ -41,6 +41,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0023 | [Halcyon will build its own WebRTC voice, but not in this release](0023-own-webrtc-voice-later.md) | Accepted | 2026-11-12 |
 | 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) | Implemented; point 2 superseded by 0025 | 2026-11-12 |
 | 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Implemented | 2026-11-12 |
+| 0026 | [Chattel and the WHIP client move into this repository; they stay published packages](0026-chattel-and-whip-client-move-here.md) | Implemented | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -51,6 +52,8 @@ Records from 0008 onward document the 2026 modernization.
 | [phlox](../phlox/adr/README.md) | The LSL compiler and virtual machine (`InWorldz/Halcyon.Phlox`), imported with its own records. | 7 |
 | [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 2 |
 | [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
+| [chattel](../chattel/adr/README.md) | The Chattel asset library (`InWorldz/Chattel`, `InWorldz/Chattel-AssetTools`), imported with its own records. | 12 |
+| [whip-client](../whip-client/adr/README.md) | The WHIP .NET client (`InWorldz/Halcyon.Whip.Client`), imported with its own records. | 8 |
 | [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement). | 1 |
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
 

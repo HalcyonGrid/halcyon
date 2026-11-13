@@ -23,7 +23,7 @@ the local tree and write-cache formats remain compatible with legacy assets.
 Applications supply configuration and choose logging through LibLog.
 
 Run the following local-storage example with
-`mise exec -- dotnet run --project samples/QuickStart`. Its source is compiled
+`mise exec -- dotnet run --project samples/Chattel.QuickStart` (from the Halcyon repository root). Its source is compiled
 as part of the solution:
 
 ```csharp
@@ -69,30 +69,24 @@ not abort outstanding transport requests. A missing read returns null. Cancellat
 caller's wait; it does not roll back an accepted write. Keep the writer, backend
 and asset alive and stable until the accepted operation finishes.
 
-Build and validate on Linux:
+Chattel is developed inside the Halcyon repository (ADR 0026), next to the WHIP client
+it uses (`InWorldz/Halcyon.Whip.Client`) and Halcyon, its main consumer. Build and test
+from the repository root:
 
 ```sh
 mise install
-mise run restore
-mise run build:release
+mise run build
 mise run test
 mise run test:integration
-mise run format
 mise run pack
+mise exec -- dotnet run --project samples/Chattel.QuickStart
 ```
 
 Unit tests need no external services. Integration tests use isolated temporary
 directories and Testcontainers to build and start the real C++ WHIP server from
 pinned upstream source. Docker with Linux containers and internet access are
 required; the first build can take several minutes. A server build or startup
-failure fails the suite. No grid credentials or sibling checkout is required.
-Packages and symbols go to `artifacts/packages`. The formatting check covers
-`tests/` and `samples/`; legacy `Source/` normalization is deferred to preserve
-BOMs and line endings. See [ADR 0010](docs/adr/0010-integration-and-delivery.md).
+failure fails the suite. Packages and symbols go to `artifacts/packages`.
 
-[CI](.github/workflows/ci.yaml) builds, tests, checks formatting and packs on every
-push and PR. [Delivery](.github/workflows/cd.yaml) validates version tags, repeats
-those checks, packs the tag version, attaches packages to a draft GitHub release,
-and publishes packages and symbols to NuGet. It is restricted to `kf6kjg/chattel`.
-See [the release runbook](docs/releasing.md) for account setup, remaining release
-blockers and commands the owner runs. Architecture records are in [docs/adr](docs/adr/README.md).
+Releases are published from the Halcyon repository by a tag (`chattel/v3.0.0`); see
+`docs/chattel/releasing.md` there. Architecture records are in `docs/chattel/adr`.

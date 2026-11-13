@@ -25,6 +25,8 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon.Region | `OpenSim/Region/` | A region: scene graph, region modules, viewer client stack, region persistence, physics abstraction, meshing |
 | Halcyon.Scripting | `InWorldz/InWorldz.Phlox.Engine/` | Hosts the Phlox VM in a region; implements the LSL API |
 | Halcyon.Phlox | `InWorldz/Halcyon.Phlox/` | The LSL compiler and VM, imported with its history from the Phlox repository (ADR 0024, 0025). Depends on nothing in Halcyon. Read its [AGENTS.md](InWorldz/Halcyon.Phlox/AGENTS.md) before touching it; its generated parser comes from `grammar/Lsl.g4` via `mise run phlox:grammar` |
+| Chattel, Chattel-AssetTools | `InWorldz/Chattel/`, `InWorldz/Chattel-AssetTools/` | Asset storage and upstream pipeline (local disk, WHIP), and image decoding. Imported with its history (ADR 0026); a separate NuGet package with its own version and licence (MIT). Read its [AGENTS.md](InWorldz/Chattel/AGENTS.md) before touching it. Tests in `tests/ChattelTests/`, `tests/Chattel-AssetToolsTests/`, `tests/Chattel.IntegrationTests/` |
+| Halcyon.Whip.Client | `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses. Imported with its history (ADR 0026); a separate NuGet package (Apache-2.0). `mise run pack` packs it with Chattel |
 | Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine. The only project that references JoltPhysicsSharp |
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |

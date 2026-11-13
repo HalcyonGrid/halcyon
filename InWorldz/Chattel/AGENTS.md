@@ -1,40 +1,41 @@
 # Working in Chattel
 
-Read README.md for usage and docs/adr for architecture decisions. Use mise; there
-is no system .NET requirement. SDK and package versions are pinned in mise.toml,
-global.json and Directory.Packages.props. Outputs belong under artifacts/.
+Chattel lives in the Halcyon repository (ADR 0026). Read the root `AGENTS.md` first;
+this file adds what is particular to Chattel. Usage is in this directory's `README.md`,
+decisions in `docs/chattel/adr` (cited as `ADR chattel/NNNN`), and release steps in
+`docs/chattel/releasing.md`.
+
+Use the repository's mise tasks from the repository root:
 
 ```sh
-mise install
-mise run build:release
-mise run test
-mise run test:integration   # Docker, network and Linux containers required
-mise run format
-mise run pack
+mise run build
+mise run test               # includes ChattelTests and Chattel-AssetToolsTests
+mise run test:integration   # includes tests/Chattel.IntegrationTests (Docker; builds a WHIP server)
+mise run pack               # Chattel, Chattel-AssetTools and Halcyon.Whip.Client
 ```
 
-Source/Chattel is the storage and upstream pipeline; Source/Chattel-AssetTools
-provides image decoding. tests/Chattel.IntegrationTests owns real disk and WHIP
-integration. samples/QuickStart is the compiled README example.
+Layout: `InWorldz/Chattel` is the storage and upstream pipeline,
+`InWorldz/Chattel-AssetTools` image decoding, `InWorldz/Halcyon.Whip.Client` the WHIP
+client Chattel uses. Tests are `tests/ChattelTests`, `tests/Chattel-AssetToolsTests` and
+`tests/Chattel.IntegrationTests` (real disk and a real WHIP server).
+`samples/Chattel.QuickStart` is the compiled README example; `tools/Chattel.SpeedTests`
+is a benchmark.
 
-Stored protobuf bytes, local paths, write-cache records and WHIP framing are
-contracts. Preserve the frozen fixtures; add a migration ADR for any deliberate
-format change. Test cancellation, shared operations and recovery when changing
-reader/writer behavior. Cancellation of an accepted write only cancels waiting.
-The callback wrapper completes before returning, including joining reads; this
-deliberate Chattel 3 timing change is recorded in ADR 0011 after consumer review.
+Halcyon (`OpenSim/Framework/AssetStore.cs`) is Chattel's consumer in this repository and
+uses project references. A change to Chattel's API changes Halcyon in the same commit.
+
+Stored protobuf bytes, local paths, write-cache records and WHIP framing are contracts.
+Preserve the frozen fixtures; add a migration record (`docs/chattel/adr`) for any
+deliberate format change. Test cancellation, shared operations and recovery when changing
+reader or writer behaviour. Cancelling an accepted write only cancels the wait. The
+callback wrapper completes before returning, including joining reads (ADR chattel/0011).
 Dispose returned SKBitmap instances.
 
-Use central package versions and maintained dependencies. The legacy WHIP client
-still produces NU1701 and requires its separate modernization before release.
-The integration Dockerfile contains test-only compatibility adaptations; it is
-not a production server image. Do not edit sibling repositories as a side effect.
+Chattel and the WHIP client are separate NuGet packages with their own versions
+(`VersionPrefix` in each project file) and licences (Chattel MIT, the WHIP client
+Apache-2.0). They must not depend on Halcyon.
 
-Preserve existing BOMs and mixed line endings. Formatting checks cover tests/
-and samples/; a bulk normalization of Source/ requires its own change and
-.gitattributes first (ADR 0010). New code uses four spaces and LF.
-
-Work on a topic branch. Preserve the existing pre-modernization stash. The
-current migration spans pre-existing uncommitted edits: do not commit those on
-behalf of another phase. Build and tests must pass before a commit. Do not push,
-tag, publish, or run delivery workflows unless the owner requests it.
+Formatting: Chattel's source is indented with tabs, kept by the `.editorconfig` in each
+Chattel project directory; the integration tests and the sample use four spaces. Preserve
+existing BOMs and mixed line endings; a bulk normalization needs its own change
+(ADR chattel/0010). Do not push, tag or publish unless the owner asks.
