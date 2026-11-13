@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 
 using NUnit.Framework;
-using Antlr.Runtime;
 
 namespace CompilerTests.CompilerUnitTests
 {
@@ -22,7 +21,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -41,7 +40,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -56,7 +55,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("Undefined label"));
         }
@@ -76,7 +75,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("Undefined label"));
         }
@@ -101,7 +100,7 @@ namespace CompilerTests.CompilerUnitTests
                         default { touch_start(integer num) {} }
                         ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
     }

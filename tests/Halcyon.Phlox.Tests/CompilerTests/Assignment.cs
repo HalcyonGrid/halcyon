@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 
 using NUnit.Framework;
-using Antlr.Runtime;
 
 namespace CompilerTests.CompilerUnitTests
 {
@@ -34,7 +33,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
 ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -53,7 +52,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("not a valid operation between integer and vector"));
         }
@@ -75,7 +74,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("not a valid operation between rotation and vector"));
         }
@@ -94,7 +93,7 @@ namespace CompilerTests.CompilerUnitTests
                     default {}
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("not a valid operation between vector and integer"));
         }
@@ -112,7 +111,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("can not be used before it is defined"));
         }
@@ -130,7 +129,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Halcyon.Phlox.Glue.CompilerFrontend fe = Compiler.Compile(new ANTLRStringStream(test));
+            Halcyon.Phlox.Glue.CompilerFrontend fe = Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
             Assert.IsTrue(fe.GeneratedByteCode.Contains("store 0"));
             Assert.IsTrue(fe.GeneratedByteCode.Contains("store 1"));
@@ -149,7 +148,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Halcyon.Phlox.Glue.CompilerFrontend fe = Compiler.Compile(new ANTLRStringStream(test));
+            Halcyon.Phlox.Glue.CompilerFrontend fe = Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
             Console.WriteLine(fe.GeneratedByteCode);
             Assert.IsTrue(fe.GeneratedByteCode.Contains("load 0"));
@@ -171,7 +170,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -187,7 +186,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
 ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
     }

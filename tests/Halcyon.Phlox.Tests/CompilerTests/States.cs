@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 
 using NUnit.Framework;
-using Antlr.Runtime;
 
 namespace CompilerTests.CompilerUnitTests
 {
@@ -22,7 +21,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -39,7 +38,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 1);
             Assert.IsTrue(Listener.MessagesContain("Symbol 'touch_start()' already defined"));
         }
@@ -54,7 +53,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 1);
             Assert.IsTrue(Listener.MessagesContain("Incorrect parameters"));
         }
@@ -70,7 +69,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 1);
             Assert.IsTrue(Listener.MessagesContain("Undefined state"));
         }
@@ -90,7 +89,7 @@ namespace CompilerTests.CompilerUnitTests
                             }
                         }";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 1);
             Assert.IsTrue(Listener.MessagesContain("Default state must be defined first."));
         }

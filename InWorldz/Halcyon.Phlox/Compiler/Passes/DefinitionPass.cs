@@ -29,17 +29,17 @@ namespace Halcyon.Phlox.Compiler.Passes
         {
             switch (t.Type)
             {
-                case LSLParser.FUNC_BLOCK:
+                case LslTokens.FUNC_BLOCK:
                     _currentScope = new LocalScope(_currentScope);
                     break;
 
-                case LSLParser.METHOD_DEF:
+                case LslTokens.METHOD_DEF:
                 {
                     // ^(METHOD_DEF type? ID .*)
                     LSLAst first = t.Child(0);
                     ISymbolType type = null;
                     LSLAst id = first;
-                    if (first.Type == LSLParser.TYPE)
+                    if (first.Type == LslTokens.TYPE)
                     {
                         type = ResolveType(first);
                         id = t.Child(1);
@@ -55,15 +55,15 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.ID:
+                case LslTokens.ID:
                     // atoms: identifiers in expressions, assignments and calls get the current scope
-                    if (t.HasAncestor(LSLParser.EXPR) || t.HasAncestor(LSLParser.ASSIGN_EQ) || t.HasAncestor(LSLParser.METHOD_CALL))
+                    if (t.HasAncestor(LslTokens.EXPR) || t.HasAncestor(LslTokens.ASSIGN_EQ) || t.HasAncestor(LslTokens.METHOD_CALL))
                     {
                         t.scope = _currentScope;
                     }
                     break;
 
-                case LSLParser.VAR_DECL:
+                case LslTokens.VAR_DECL:
                 {
                     // ^(VAR_DECL type ID .*): global, parameter or local
                     LSLAst id = t.Child(1);
@@ -74,7 +74,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.PARAM_DECL:
+                case LslTokens.PARAM_DECL:
                 {
                     // ^(PARAM_DECL type ID)
                     LSLAst id = t.Child(1);
@@ -85,7 +85,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.EVENT_DEF:
+                case LslTokens.EVENT_DEF:
                 {
                     LSLAst id = t.Child(0);
                     EventSymbol evtSym = new EventSymbol(id.Text, _currentScope);
@@ -98,7 +98,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.STATE_DEF:
+                case LslTokens.STATE_DEF:
                 {
                     LSLAst ident = t.Child(0);
                     StateSymbol stateSym = new StateSymbol(ident.Text, _currentScope);
@@ -109,7 +109,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.RETURN_STMT:
+                case LslTokens.RETURN_STMT:
                     if (_currentMethod != null)
                     {
                         t.symbol = _currentMethod;
@@ -120,7 +120,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     }
                     break;
 
-                case LSLParser.LABEL:
+                case LslTokens.LABEL:
                 {
                     LSLAst id = t.Child(0);
                     LabelSymbol label = new LabelSymbol(id.Text, _currentLabel++);
@@ -130,7 +130,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.JUMP_STMT:
+                case LslTokens.JUMP_STMT:
                     t.scope = _currentScope;
                     break;
             }
@@ -140,13 +140,13 @@ namespace Halcyon.Phlox.Compiler.Passes
         {
             switch (t.Type)
             {
-                case LSLParser.METHOD_DEF:
-                case LSLParser.STATE_DEF:
-                case LSLParser.FUNC_BLOCK:
+                case LslTokens.METHOD_DEF:
+                case LslTokens.STATE_DEF:
+                case LslTokens.FUNC_BLOCK:
                     _currentScope = _currentScope.EnclosingScope;
                     break;
 
-                case LSLParser.EVENT_DEF:
+                case LslTokens.EVENT_DEF:
                     _symtab.CheckEvt(_currentScope, t.Child(0));
                     _currentScope = _currentScope.EnclosingScope;
                     break;

@@ -5,8 +5,6 @@ using System.Text;
 
 using Halcyon.Phlox.Compiler;
 using Halcyon.Phlox.Types;
-using Antlr.Runtime;
-using Antlr.Runtime.Tree;
 using Halcyon.Phlox.Compiler.BranchAnalyze;
 
 namespace CompilerTests
@@ -43,7 +41,7 @@ namespace CompilerTests
             }
         }
 
-        public Halcyon.Phlox.Glue.CompilerFrontend Compile(ICharStream input)
+        public Halcyon.Phlox.Glue.CompilerFrontend Compile(string input)
         {
             Halcyon.Phlox.Glue.CompilerFrontend frontEnd = new Halcyon.Phlox.Glue.CompilerFrontend(_listener, true);
             frontEnd.OutputASTGraph = true;

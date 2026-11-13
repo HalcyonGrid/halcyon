@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Diagnostics;
-using Antlr.Runtime;
 
 using Halcyon.Phlox.Types;
 
@@ -167,7 +166,7 @@ namespace Halcyon.Phlox.Compiler
 
         private SupportedEventList _supportedEvents = new SupportedEventList();
 
-        private ITokenStream _tokens;
+        private LslTokenStream _tokens;
 
 
         public IEnumerable<StateSymbol> States
@@ -190,7 +189,7 @@ namespace Halcyon.Phlox.Compiler
         }
 
             
-        public SymbolTable(ITokenStream tokens, IEnumerable<FunctionSig> sysCalls, 
+        public SymbolTable(LslTokenStream tokens, IEnumerable<FunctionSig> sysCalls, 
             IEnumerable<ConstantSymbol> constants)
         {
             _tokens = tokens;
@@ -280,7 +279,7 @@ namespace Halcyon.Phlox.Compiler
                 else sym = globalSymbol;
             }
             //also if this symbol is local, it can not be defined in the root of the expression from which it is being used
-            else if (IsChildNodeOf((LSLAst)sym.Def.GetAncestor(LSLParser.VAR_DECL), node))
+            else if (IsChildNodeOf((LSLAst)sym.Def.GetAncestor(LslTokens.VAR_DECL), node))
             {
                 //the symbol we found is a parent of the declaration and is therefore not valid for use
                 //check parent scopes for a valid symbol
@@ -309,7 +308,7 @@ namespace Halcyon.Phlox.Compiler
                 return false;
             }
 
-            foreach (Antlr.Runtime.Tree.ITree childNode in sym.Children)
+            foreach (LSLAst childNode in sym.Children)
             {
                 if (childNode == node)
                 {
@@ -683,7 +682,7 @@ namespace Halcyon.Phlox.Compiler
         {
             //the lhs must be an ID and it must be of vector type or rotation type
             //and it must be the letters x, y, z, or s for rotation
-            if (id.Type != LSLParser.ID)
+            if (id.Type != LslTokens.ID)
             {
                 _listener.Error(
                     "line " + id.Token.Line + ":" + id.Token.CharPositionInLine +
@@ -968,19 +967,19 @@ namespace Halcyon.Phlox.Compiler
         public bool IsAssignable(LSLAst lhs)
         {
             //lhs will either be an id direct or an EXPR with an ID child
-            if (lhs.Type == LSLParser.ID)
+            if (lhs.Type == LslTokens.ID)
             {
                 return true;
             }
 
-            if (lhs.Type == LSLParser.EXPR &&
+            if (lhs.Type == LslTokens.EXPR &&
                 lhs.ChildCount == 1 &&
-                lhs.Children[0].Type == LSLParser.ID)
+                lhs.Children[0].Type == LslTokens.ID)
             {
                 return true;
             }
 
-            if (lhs.Type == LSLParser.SUBSCRIPT)
+            if (lhs.Type == LslTokens.SUBSCRIPT)
             {
                 return true;
             }
@@ -1024,7 +1023,7 @@ namespace Halcyon.Phlox.Compiler
             ISymbolType symType = opTable[lhs.evalType.TypeIndex, rhs.evalType.TypeIndex];
             if (symType == VOID)
             {
-                if (lhs.Type == LSLParser.EXPR)
+                if (lhs.Type == LslTokens.EXPR)
                 {
                     lhs = (LSLAst)lhs.Children[0];
                 }
@@ -1107,7 +1106,7 @@ namespace Halcyon.Phlox.Compiler
         }
 
         /// <summary>A token of the script by its index.</summary>
-        public Antlr.Runtime.IToken TokenAt(int index)
+        public LslToken TokenAt(int index)
         {
             return _tokens.Get(index);
         }

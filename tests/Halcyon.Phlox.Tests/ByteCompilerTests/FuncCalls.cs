@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 
 using NUnit.Framework;
-using Antlr.Runtime;
 using Halcyon.Phlox.VM;
 
 namespace CompilerTests.ByteCompilerTests
@@ -30,7 +29,7 @@ namespace CompilerTests.ByteCompilerTests
                             ret
                             ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             CompiledScript script = Compiler.Result;
             Assert.IsNotNull(script);
 
@@ -76,7 +75,7 @@ namespace CompilerTests.ByteCompilerTests
                             ret
                             ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             CompiledScript script = Compiler.Result;
             Assert.IsNotNull(script);
 

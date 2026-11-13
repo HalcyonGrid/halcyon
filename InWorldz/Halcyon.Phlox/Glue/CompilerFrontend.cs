@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 
 using Halcyon.Phlox.Types;
-using Antlr.Runtime;
-using Antlr.Runtime.Tree;
 using Halcyon.Phlox.Compiler;
 using Halcyon.Phlox.ByteCompiler;
 using System.IO;
@@ -67,21 +65,16 @@ namespace Halcyon.Phlox.Glue
             _byteCodeDebugging = byteCodeDebugging;
         }
 
-        public VM.CompiledScript Compile(string input)
-        {
-            return this.Compile(new ANTLRStringStream(input));
-        }
 
         /// <summary>
-        /// Lexes and parses with the ANTLR 4 grammar (grammar/Lsl.g4) and returns the AST LSL.g
-        /// used to build, which the ANTLR 3 tree passes below walk (brief 22: they are next).
-        /// LSL.g stays only as the token vocabulary those passes are generated against.
+        /// Lexes and parses with the ANTLR 4 grammar (grammar/Lsl.g4) and builds the AST the
+        /// semantic passes read, or reports the syntax errors and returns null.
         /// </summary>
-        private CommonTree ParseWithAntlr4(ICharStream input, LSLTreeAdaptor lslAdaptor, out ITokenStream tokenStream)
+        private LSLAst Parse(string input, out LslTokenStream tokenStream)
         {
             tokenStream = null;
             var errors = new Compiler.Parsing.SyntaxErrorReporter(_traceRedirect);
-            var lexer = new Compiler.Parsing.LslLexer(new Antlr4.Runtime.AntlrInputStream(input.Substring(0, input.Count)));
+            var lexer = new Compiler.Parsing.LslLexer(new Antlr4.Runtime.AntlrInputStream(input));
             lexer.RemoveErrorListeners();
             lexer.Errors = errors;
             var tokens = new Antlr4.Runtime.CommonTokenStream(lexer);
@@ -97,24 +90,21 @@ namespace Halcyon.Phlox.Glue
             }
 
             tokens.Fill();
-            var builder = new Compiler.Parsing.LslAstBuilder(lslAdaptor, tokens.GetTokens());
+            var builder = new Compiler.Parsing.LslAstBuilder(tokens.GetTokens());
             tokenStream = builder.TokenStream;
             return builder.Prog(tree);
         }
 
-        public VM.CompiledScript Compile(ICharStream input)
+        public VM.CompiledScript Compile(string input)
         {
             _byteCode = null;
             try
             {
-                LSLTreeAdaptor lslAdaptor = new LSLTreeAdaptor();
-
-
                 //
                 // Initial parse and AST creation
                 //
-                ITokenStream tokens;
-                CommonTree t = ParseWithAntlr4(input, lslAdaptor, out tokens);
+                LslTokenStream tokens;
+                LSLAst t = Parse(input, out tokens);
                 if (t == null)
                 {
                     return null;
@@ -124,13 +114,10 @@ namespace Halcyon.Phlox.Glue
                 //
                 // Definitions
                 //
-                CommonTreeNodeStream nodes = new CommonTreeNodeStream(lslAdaptor, t);
-                nodes.TokenStream = tokens;
-
                 SymbolTable symtab = new SymbolTable(tokens, Defaults.SystemMethods.Values, DefaultConstants.Constants.Values);
                 symtab.StatusListener = _listener;
 
-                new Compiler.Passes.DefinitionPass(symtab).Run((LSLAst)t);
+                new Compiler.Passes.DefinitionPass(symtab).Run(t);
 
                 if (_listener.HasErrors())
                 {
@@ -141,7 +128,7 @@ namespace Halcyon.Phlox.Glue
                 //
                 // Type and more semantic checks
                 //
-                new Compiler.Passes.TypePass(symtab).Run((LSLAst)t);
+                new Compiler.Passes.TypePass(symtab).Run(t);
 
                 if (_listener.HasErrors())
                 {
@@ -151,16 +138,11 @@ namespace Halcyon.Phlox.Glue
 
                 if (_outputAstGraph)
                 {
-                    DotTreeGenerator dotgen = new DotTreeGenerator();
-                    string dot = dotgen.ToDot(t);
-
-                    TextWriter tw = new StreamWriter("ast.txt");
-                    tw.WriteLine(dot);
-                    tw.Close();
+                    File.WriteAllText("ast.txt", AstGraph.ToDot(t) + Environment.NewLine);
                 }
 
                 var analyze = new Compiler.Passes.ControlPathPass();
-                analyze.Run((LSLAst)t);
+                analyze.Run(t);
 
                 foreach (Compiler.BranchAnalyze.FunctionBranch b in analyze.FunctionBranches.Where(pred => pred.Type != null))
                 {
@@ -184,7 +166,7 @@ namespace Halcyon.Phlox.Glue
                 // Bytecode generation
                 //
                 var emitter = new Compiler.Passes.AssemblyEmitter(symtab, _traceRedirect);
-                string assembly = emitter.Script((LSLAst)t);
+                string assembly = emitter.Script(t);
 
                 if (_listener.HasErrors() || emitter.ErrorCount > 0)
                 {
@@ -224,10 +206,6 @@ namespace Halcyon.Phlox.Glue
             catch (TooManyErrorsException e)
             {
                 _listener.Error(String.Format("Too many errors {0}", e.InnerException.Message));
-            }
-            catch (RecognitionException e)
-            {
-                _listener.Error("line: " + e.Line.ToString() + ":" + e.CharPositionInLine.ToString() + " " + e.Message);
             }
             catch (Exception e)
             {

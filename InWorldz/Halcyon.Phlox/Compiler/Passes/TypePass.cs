@@ -27,7 +27,7 @@ namespace Halcyon.Phlox.Compiler.Passes
         private static readonly int Equal = Literal("'=='"), NotEqual = Literal("'!='");
         private static readonly HashSet<int> AssignOps = new HashSet<int>
         {
-            LSLParser.ASSIGN_EQ, Literal("'+='"), Literal("'-='"), Literal("'*='"), Literal("'/='"),
+            LslTokens.ASSIGN_EQ, Literal("'+='"), Literal("'-='"), Literal("'*='"), Literal("'/='"),
             Literal("'%='"), Literal("'<<='"), Literal("'>>='"),
         };
 
@@ -37,7 +37,7 @@ namespace Halcyon.Phlox.Compiler.Passes
 
         private static int Literal(string name)
         {
-            int type = Array.IndexOf(LSLParser.tokenNames, name);
+            int type = Array.IndexOf(LslTokens.Names, name);
             if (type < 0) throw new InvalidOperationException("No token " + name + " in LSL.g");
             return type;
         }
@@ -69,15 +69,15 @@ namespace Halcyon.Phlox.Compiler.Passes
             {
                 switch (t.Type)
                 {
-                    case LSLParser.EXPR:
+                    case LslTokens.EXPR:
                         ExprRoot(t);
                         break;
 
-                    case LSLParser.VAR_DECL:
+                    case LslTokens.VAR_DECL:
                     {
                         // ^(VAR_DECL . ID (init=.)?)
                         if (t.ChildCount < 2 || t.ChildCount > 3) Fail();
-                        LSLAst id = Expect(t.Child(1), LSLParser.ID);
+                        LSLAst id = Expect(t.Child(1), LslTokens.ID);
                         LSLAst init = t.ChildCount == 3 ? t.Child(2) : null;
                         if (init != null && init.evalType != null)
                         {
@@ -86,7 +86,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                         break;
                     }
 
-                    case LSLParser.RETURN_STMT:
+                    case LslTokens.RETURN_STMT:
                     {
                         // ^(RETURN_STMT expr?)
                         if (t.ChildCount > 1) Fail();
@@ -100,15 +100,15 @@ namespace Halcyon.Phlox.Compiler.Passes
                         break;
                     }
 
-                    case LSLParser.STATE_CHG:
+                    case LslTokens.STATE_CHG:
                         // ^(STATE_CHG ID?)
                         if (t.ChildCount > 1) Fail();
-                        _symtab.CheckStateChange(t, t.ChildCount == 1 ? Expect(t.Child(0), LSLParser.ID) : null);
+                        _symtab.CheckStateChange(t, t.ChildCount == 1 ? Expect(t.Child(0), LslTokens.ID) : null);
                         break;
 
-                    case LSLParser.JUMP_STMT:
+                    case LslTokens.JUMP_STMT:
                         Children(t, 1);
-                        _symtab.CheckJump(t, Expect(t.Child(0), LSLParser.ID));
+                        _symtab.CheckJump(t, Expect(t.Child(0), LslTokens.ID));
                         break;
 
                     default:
@@ -117,8 +117,8 @@ namespace Halcyon.Phlox.Compiler.Passes
                             // Types.g chose by the first child: an EXPR (rootAssign) or a SUBSCRIPT
                             // (rootSubAssign); either applies only to a statement, not inside an EXPR.
                             LSLAst first = t.Child(0);
-                            if (first.Type == LSLParser.EXPR) RootAssign(t);
-                            else if (first.Type == LSLParser.SUBSCRIPT) RootSubAssign(t);
+                            if (first.Type == LslTokens.EXPR) RootAssign(t);
+                            else if (first.Type == LslTokens.SUBSCRIPT) RootSubAssign(t);
                         }
                         // IF/WHILE/DO/FOR (logicalStmts) have no checks left; anything else matches nothing.
                         break;
@@ -132,11 +132,11 @@ namespace Halcyon.Phlox.Compiler.Passes
         /// <summary>{!t.HasAncestor(EXPR)}? ^(assignOp lhs=exprRoot rhs=exprRoot)</summary>
         private void RootAssign(LSLAst t)
         {
-            if (t.HasAncestor(LSLParser.EXPR)) Fail();
+            if (t.HasAncestor(LslTokens.EXPR)) Fail();
             Children(t, 2);
             LSLAst lhs = t.Child(0);
             ExprRoot(lhs);
-            LSLAst rhs = Expect(t.Child(1), LSLParser.EXPR);
+            LSLAst rhs = Expect(t.Child(1), LslTokens.EXPR);
             ExprRoot(rhs);
             t.evalType = _symtab.Assign(t.Token.Text, lhs, rhs);
         }
@@ -144,10 +144,10 @@ namespace Halcyon.Phlox.Compiler.Passes
         /// <summary>{!t.HasAncestor(EXPR)}? ^(assignOp ^(lhs=SUBSCRIPT .*) rhs=exprRoot)</summary>
         private void RootSubAssign(LSLAst t)
         {
-            if (t.HasAncestor(LSLParser.EXPR)) Fail();
+            if (t.HasAncestor(LslTokens.EXPR)) Fail();
             Children(t, 2);
             LSLAst lhs = t.Child(0);
-            LSLAst rhs = Expect(t.Child(1), LSLParser.EXPR);
+            LSLAst rhs = Expect(t.Child(1), LslTokens.EXPR);
             ExprRoot(rhs);
             lhs.evalType = SymbolTable.FLOAT;
             t.evalType = _symtab.Assign(t.Token.Text, lhs, rhs);
@@ -156,7 +156,7 @@ namespace Halcyon.Phlox.Compiler.Passes
         /// <summary>^(EXPR expr)</summary>
         private void ExprRoot(LSLAst t)
         {
-            Expect(t, LSLParser.EXPR);
+            Expect(t, LslTokens.EXPR);
             Children(t, 1);
             t.evalType = Expr(t.Child(0));
         }
@@ -167,15 +167,15 @@ namespace Halcyon.Phlox.Compiler.Passes
             ISymbolType type = null;
             int tt = t.Type;
 
-            if (tt == LSLParser.INTEGER_LITERAL)
+            if (tt == LslTokens.INTEGER_LITERAL)
             {
                 type = SymbolTable.INT;
             }
-            else if (tt == LSLParser.FLOAT_LITERAL)
+            else if (tt == LslTokens.FLOAT_LITERAL)
             {
                 type = SymbolTable.FLOAT;
             }
-            else if (tt == LSLParser.VECTOR_LITERAL)
+            else if (tt == LslTokens.VECTOR_LITERAL)
             {
                 Children(t, 3);
                 Expr(t.Child(0));
@@ -184,7 +184,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                 _symtab.CheckVectorLiteral(t.Child(0), t.Child(1), t.Child(2));
                 type = SymbolTable.VECTOR;
             }
-            else if (tt == LSLParser.ROTATION_LITERAL)
+            else if (tt == LslTokens.ROTATION_LITERAL)
             {
                 Children(t, 4);
                 Expr(t.Child(0));
@@ -194,19 +194,19 @@ namespace Halcyon.Phlox.Compiler.Passes
                 _symtab.CheckRotationLiteral(t.Child(0), t.Child(1), t.Child(2), t.Child(3));
                 type = SymbolTable.ROTATION;
             }
-            else if (tt == LSLParser.LIST_LITERAL)
+            else if (tt == LslTokens.LIST_LITERAL)
             {
                 // ^(LIST_LITERAL ^(ELIST expr*))
                 Children(t, 1);
-                List<LSLAst> args = ExpressionList(Expect(t.Child(0), LSLParser.ELIST));
+                List<LSLAst> args = ExpressionList(Expect(t.Child(0), LslTokens.ELIST));
                 type = _symtab.CheckListLiteral(t, args);
                 t.evalType = type;
             }
-            else if (tt == LSLParser.STRING_LITERAL)
+            else if (tt == LslTokens.STRING_LITERAL)
             {
                 type = SymbolTable.STRING;
             }
-            else if (tt == LSLParser.ID)
+            else if (tt == LslTokens.ID)
             {
                 VariableSymbol s = (VariableSymbol)_symtab.EnsureResolve(t, t.scope, t.Text);
                 if (s != null)
@@ -215,11 +215,11 @@ namespace Halcyon.Phlox.Compiler.Passes
                     type = s.Type;
                 }
             }
-            else if (tt == LSLParser.TYPE_CAST)
+            else if (tt == LslTokens.TYPE_CAST)
             {
                 // ^(TYPE_CAST TYPE expr)
                 Children(t, 2);
-                LSLAst typeNode = Expect(t.Child(0), LSLParser.TYPE);
+                LSLAst typeNode = Expect(t.Child(0), LslTokens.TYPE);
                 Expr(t.Child(1));
                 type = _symtab.TypeCast(t.Child(1), typeNode);
                 t.evalType = type;
@@ -231,11 +231,11 @@ namespace Halcyon.Phlox.Compiler.Passes
                 LSLAst rhs = t.Child(1);
                 Expr(lhs);
                 Expr(rhs);
-                if (tt == Plus || tt == LSLParser.MINUS || tt == Times || tt == Divide || tt == Modulo || tt == ShiftLeft || tt == ShiftRight)
+                if (tt == Plus || tt == LslTokens.MINUS || tt == Times || tt == Divide || tt == Modulo || tt == ShiftLeft || tt == ShiftRight)
                     type = _symtab.Bop(t, lhs, rhs);
                 else if (tt == And || tt == Or)
                     type = _symtab.LogBop(lhs, rhs);
-                else if (tt == LSLParser.LT || tt == LSLParser.GT || tt == LessOrEqual || tt == GreaterOrEqual)
+                else if (tt == LslTokens.LT || tt == LslTokens.GT || tt == LessOrEqual || tt == GreaterOrEqual)
                     type = _symtab.RelOp(lhs, rhs);
                 else if (tt == BitOr || tt == BitAnd || tt == BitXor)
                     type = _symtab.BitOp(lhs, rhs);
@@ -245,12 +245,12 @@ namespace Halcyon.Phlox.Compiler.Passes
                     type = _symtab.Assign(t.Token.Text, lhs, rhs);
                 t.evalType = type;
             }
-            else if (tt == LSLParser.METHOD_CALL)
+            else if (tt == LslTokens.METHOD_CALL)
             {
                 // ^(METHOD_CALL ID ^(ELIST expr*))
                 Children(t, 2);
                 LSLAst callee = t.Child(0);
-                if (callee.Type != LSLParser.ID)
+                if (callee.Type != LslTokens.ID)
                 {
                     // The grammar lets any primary be called ("x"(1), llGetTime()(1)). Types.g
                     // matched nothing and Gen.g failed with tree-parser noise; say what is wrong
@@ -260,13 +260,13 @@ namespace Halcyon.Phlox.Compiler.Passes
                     // token before this call's '('.
                     int start = FirstToken(callee).Token.TokenIndex;
                     if (callee.TokenStartIndex >= 0 && callee.TokenStartIndex < start) start = callee.TokenStartIndex;
-                    Antlr.Runtime.IToken at = _symtab.TokenAt(start);
+                    LslToken at = _symtab.TokenAt(start);
                     _symtab.StatusListener.Error("line " + at.Line + ":" + at.CharPositionInLine +
                         " Only a function can be called, not " + _symtab.TextOf(start, t.Token.TokenIndex - 1).Trim());
                     Fail();
                 }
                 LSLAst id = callee;
-                List<LSLAst> args = ExpressionList(Expect(t.Child(1), LSLParser.ELIST));
+                List<LSLAst> args = ExpressionList(Expect(t.Child(1), LslTokens.ELIST));
                 type = _symtab.MethodCall(id, args);
                 t.evalType = type;
             }
@@ -277,26 +277,26 @@ namespace Halcyon.Phlox.Compiler.Passes
                 Expr(a);
                 switch (tt)
                 {
-                    case LSLParser.UNARY_MINUS: type = _symtab.Uminus(a); break;
-                    case LSLParser.UNARY_BOOL_NOT: type = _symtab.UBoolNot(a); break;
-                    case LSLParser.PRE_INCREMENT: type = _symtab.PreInc(a); break;
-                    case LSLParser.PRE_DECREMENT: type = _symtab.PreDec(a); break;
-                    case LSLParser.UNARY_BIT_NOT: type = _symtab.UBitNot(a); break;
-                    case LSLParser.POST_INCREMENT: type = _symtab.PostInc(a); break;
+                    case LslTokens.UNARY_MINUS: type = _symtab.Uminus(a); break;
+                    case LslTokens.UNARY_BOOL_NOT: type = _symtab.UBoolNot(a); break;
+                    case LslTokens.PRE_INCREMENT: type = _symtab.PreInc(a); break;
+                    case LslTokens.PRE_DECREMENT: type = _symtab.PreDec(a); break;
+                    case LslTokens.UNARY_BIT_NOT: type = _symtab.UBitNot(a); break;
+                    case LslTokens.POST_INCREMENT: type = _symtab.PostInc(a); break;
                     default: type = _symtab.PostDec(a); break;
                 }
                 t.evalType = type;
             }
-            else if (tt == LSLParser.SUBSCRIPT)
+            else if (tt == LslTokens.SUBSCRIPT)
             {
                 // ^(SUBSCRIPT id=expr subs=ID)
                 Children(t, 2);
                 LSLAst variable = t.Child(0);
                 Expr(variable);
-                type = _symtab.SubScript(variable, Expect(t.Child(1), LSLParser.ID));
+                type = _symtab.SubScript(variable, Expect(t.Child(1), LslTokens.ID));
                 t.evalType = type;
             }
-            else if (tt == LSLParser.EXPR)
+            else if (tt == LslTokens.EXPR)
             {
                 // ^(EXPR e=expr): a parenthesised expression
                 Children(t, 1);
@@ -340,15 +340,15 @@ namespace Halcyon.Phlox.Compiler.Passes
         }
 
         private static bool IsBinary(int type) =>
-            type == Plus || type == LSLParser.MINUS || type == Times || type == Divide || type == Modulo ||
+            type == Plus || type == LslTokens.MINUS || type == Times || type == Divide || type == Modulo ||
             type == ShiftLeft || type == ShiftRight || type == And || type == Or ||
-            type == LSLParser.LT || type == LSLParser.GT || type == LessOrEqual || type == GreaterOrEqual ||
+            type == LslTokens.LT || type == LslTokens.GT || type == LessOrEqual || type == GreaterOrEqual ||
             type == BitOr || type == BitAnd || type == BitXor || type == Equal || type == NotEqual ||
             AssignOps.Contains(type);
 
         private static bool IsUnary(int type) =>
-            type == LSLParser.UNARY_MINUS || type == LSLParser.UNARY_BOOL_NOT || type == LSLParser.PRE_INCREMENT ||
-            type == LSLParser.PRE_DECREMENT || type == LSLParser.UNARY_BIT_NOT || type == LSLParser.POST_INCREMENT ||
-            type == LSLParser.POST_DECREMENT;
+            type == LslTokens.UNARY_MINUS || type == LslTokens.UNARY_BOOL_NOT || type == LslTokens.PRE_INCREMENT ||
+            type == LslTokens.PRE_DECREMENT || type == LslTokens.UNARY_BIT_NOT || type == LslTokens.POST_INCREMENT ||
+            type == LslTokens.POST_DECREMENT;
     }
 }

@@ -22,16 +22,16 @@ namespace Halcyon.Phlox.Compiler.Passes
         {
             switch (t.Type)
             {
-                case LSLParser.METHOD_DEF:
+                case LslTokens.METHOD_DEF:
                 {
                     // ^(METHOD_DEF TYPE? ID .*)
                     LSLAst first = t.Child(0);
-                    bool typed = first.Type == LSLParser.TYPE;
+                    bool typed = first.Type == LslTokens.TYPE;
                     _currentBranch = new FunctionBranch(typed ? t.Child(1) : first, typed ? first.Text : null);
                     break;
                 }
 
-                case LSLParser.IF_STMT:
+                case LslTokens.IF_STMT:
                     if (_currentBranch != null)
                     {
                         IfElseStatement ifelse = new IfElseStatement(_currentBranch);
@@ -40,7 +40,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     }
                     break;
 
-                case LSLParser.ELSE_PART:
+                case LslTokens.ELSE_PART:
                     // ^(ELSE_PART .): only an else part that has its statement
                     if (t.ChildCount == 1 && _currentBranch != null)
                     {
@@ -48,16 +48,16 @@ namespace Halcyon.Phlox.Compiler.Passes
                     }
                     break;
 
-                case LSLParser.RETURN_STMT:
+                case LslTokens.RETURN_STMT:
                     if (_currentBranch != null)
                     {
                         _currentBranch.SetNextStatement(new ReturnStatement(_currentBranch));
                     }
                     break;
 
-                case LSLParser.WHILE_STMT:
-                case LSLParser.FOR_STMT:
-                case LSLParser.DO_WHILE_STMT:
+                case LslTokens.WHILE_STMT:
+                case LslTokens.FOR_STMT:
+                case LslTokens.DO_WHILE_STMT:
                     if (_currentBranch != null)
                     {
                         LoopStatement loop = new LoopStatement(_currentBranch);
@@ -66,7 +66,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     }
                     break;
 
-                case LSLParser.LABEL:
+                case LslTokens.LABEL:
                     if (_currentBranch != null)
                     {
                         _currentBranch.SetNextStatement(new Label(_currentBranch));
@@ -79,21 +79,21 @@ namespace Halcyon.Phlox.Compiler.Passes
         {
             switch (t.Type)
             {
-                case LSLParser.METHOD_DEF:
+                case LslTokens.METHOD_DEF:
                     FunctionBranches.Add((FunctionBranch)_currentBranch);
                     _currentBranch = null;
                     break;
 
-                case LSLParser.IF_STMT:
+                case LslTokens.IF_STMT:
                     if (_currentBranch != null)
                     {
                         _currentBranch = _currentBranch.ParentBranch.ParentBranch;
                     }
                     break;
 
-                case LSLParser.WHILE_STMT:
-                case LSLParser.FOR_STMT:
-                case LSLParser.DO_WHILE_STMT:
+                case LslTokens.WHILE_STMT:
+                case LslTokens.FOR_STMT:
+                case LslTokens.DO_WHILE_STMT:
                     if (_currentBranch != null)
                     {
                         _currentBranch = _currentBranch.ParentBranch;

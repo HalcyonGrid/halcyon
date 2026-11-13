@@ -7,8 +7,6 @@ using Halcyon.Phlox.ByteCompiler;
 using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
 
-using Antlr.Runtime;
-using Antlr.Runtime.Tree;
 
 namespace CompilerTests
 {
@@ -52,13 +50,13 @@ namespace CompilerTests
             }
         }
 
-        public void Compile(ICharStream input)
+        public void Compile(string input)
         {
             try
             {
                 BytecodeGenerator gen = new BytecodeGenerator(Defaults.SystemMethods.Values);
                 Assembler assembler = new Assembler(gen, _traceDestination ?? Console.Out);
-                assembler.Assemble(input.Substring(0, input.Count));
+                assembler.Assemble(input);
 
                 if (assembler.SyntaxErrors > 0 && _listener != null)
                 {

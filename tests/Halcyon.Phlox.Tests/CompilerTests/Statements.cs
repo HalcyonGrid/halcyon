@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 
 using NUnit.Framework;
-using Antlr.Runtime;
 
 namespace CompilerTests.CompilerUnitTests
 {
@@ -22,7 +21,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -38,7 +37,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 
@@ -56,7 +55,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount == 0);
         }
 

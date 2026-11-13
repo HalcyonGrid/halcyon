@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 
 using NUnit.Framework;
-using Antlr.Runtime;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 using Halcyon.Phlox.VM;

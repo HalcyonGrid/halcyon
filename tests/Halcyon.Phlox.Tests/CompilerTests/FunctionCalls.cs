@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using Antlr.Runtime;
 using NUnit.Framework;
 
 namespace CompilerTests.CompilerUnitTests
@@ -28,7 +27,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
                     ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.AreEqual(0, Listener.ErrorCount, Listener.ErrorMessages());
         }
 
@@ -44,7 +43,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
 ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("Function f() takes 2"));
         }
@@ -61,7 +60,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
 ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("expected integer got string"));
         }
@@ -79,7 +78,7 @@ namespace CompilerTests.CompilerUnitTests
                     default { state_entry() {} }
 ";
 
-            Compiler.Compile(new ANTLRStringStream(test));
+            Compiler.Compile(test);
             Assert.IsTrue(Listener.ErrorCount > 0);
             Assert.IsTrue(Listener.MessagesContain("have incompatible types"));
         }

@@ -99,7 +99,7 @@ namespace Halcyon.Phlox.Compiler.Passes
 
         private static int Literal(string name)
         {
-            int type = Array.IndexOf(LSLParser.tokenNames, name);
+            int type = Array.IndexOf(LslTokens.Names, name);
             if (type < 0) throw new InvalidOperationException("No token " + name + " in LSL.g");
             return type;
         }
@@ -124,9 +124,9 @@ namespace Halcyon.Phlox.Compiler.Passes
                 LSLAst child = root.Child(i);
                 switch (child.Type)
                 {
-                    case LSLParser.VAR_DECL: GlobalInit(child, globals); break;
-                    case LSLParser.METHOD_DEF: Function(child, functions); break;
-                    case LSLParser.STATE_DEF: State(child, states); break;
+                    case LslTokens.VAR_DECL: GlobalInit(child, globals); break;
+                    case LslTokens.METHOD_DEF: Function(child, functions); break;
+                    case LslTokens.STATE_DEF: State(child, states); break;
                 }
             }
 
@@ -163,7 +163,7 @@ namespace Halcyon.Phlox.Compiler.Passes
 
         private void Function(LSLAst t, List<string> output)
         {
-            MethodSymbol ms = (MethodSymbol)t.Child(t.Child(0).Type == LSLParser.TYPE ? 1 : 0).symbol;
+            MethodSymbol ms = (MethodSymbol)t.Child(t.Child(0).Type == LslTokens.TYPE ? 1 : 0).symbol;
             List<string> content = BlockContent(t.Child(t.ChildCount - 1));
             output.Add(".def " + ms.RawName + ": args=" + I(ms.Members.Count) + ", locals=" + I(ms.CurrentVariableIndex - ms.Members.Count));
             output.AddRange(content);
@@ -202,10 +202,10 @@ namespace Halcyon.Phlox.Compiler.Passes
             var c = new List<string>();
             switch (t.Type)
             {
-                case LSLParser.SEMI:
+                case LslTokens.SEMI:
                     break;
 
-                case LSLParser.VAR_DECL:
+                case LslTokens.VAR_DECL:
                 {
                     LSLAst id = t.Child(1);
                     if (t.ChildCount == 3)
@@ -220,24 +220,24 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.RETURN_STMT:
+                case LslTokens.RETURN_STMT:
                     if (t.ChildCount == 1) c.AddRange(Expression(t.Child(0)));
                     c.Add("ret");
                     break;
 
-                case LSLParser.LABEL:
+                case LslTokens.LABEL:
                     c.Add(((LabelSymbol)t.Child(0).symbol).DecoratedName + ":");
                     break;
 
-                case LSLParser.JUMP_STMT:
+                case LslTokens.JUMP_STMT:
                     c.Add("jmp " + ((LabelSymbol)t.Child(0).symbol).DecoratedName);
                     break;
 
-                case LSLParser.FUNC_BLOCK:
+                case LslTokens.FUNC_BLOCK:
                     c.AddRange(BlockContent(t));
                     break;
 
-                case LSLParser.IF_STMT:
+                case LslTokens.IF_STMT:
                 {
                     LSLAst condition = t.Child(0);
                     List<string> evalexpr = Expression(condition);
@@ -259,7 +259,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.WHILE_STMT:
+                case LslTokens.WHILE_STMT:
                 {
                     LSLAst condition = t.Child(0);
                     List<string> evalexpr = Expression(condition);
@@ -276,7 +276,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.DO_WHILE_STMT:
+                case LslTokens.DO_WHILE_STMT:
                 {
                     LSLAst condition = t.Child(0);
                     List<string> evalexpr = Expression(condition);
@@ -293,14 +293,14 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.FOR_STMT:
+                case LslTokens.FOR_STMT:
                 {
                     // ^(FOR_STMT body (SEMI | init) (SEMI | cond) loop?): the body comes first in the tree
                     List<string> body = Body(t.Child(0), t);
                     LSLAst initNode = t.Child(1);
                     LSLAst condNode = t.Child(2);
-                    List<string> init = initNode.Type == LSLParser.SEMI ? null : Expression(initNode);
-                    List<string> cond = condNode.Type == LSLParser.SEMI ? null : Expression(condNode);
+                    List<string> init = initNode.Type == LslTokens.SEMI ? null : Expression(initNode);
+                    List<string> cond = condNode.Type == LslTokens.SEMI ? null : Expression(condNode);
                     List<string> loop = t.ChildCount == 4 ? Expression(t.Child(3)) : null;
                     string start = "forloop_start_" + I(_labelId++);
                     string end = "forloop_out_" + I(_labelId++);
@@ -327,25 +327,25 @@ namespace Halcyon.Phlox.Compiler.Passes
                     break;
                 }
 
-                case LSLParser.STATE_CHG:
+                case LslTokens.STATE_CHG:
                     c.Add(t.ChildCount == 1 ? "statechg @" + t.Child(0).Text : "statechg @default");
                     break;
 
-                case LSLParser.EXPR:
+                case LslTokens.EXPR:
                 {
                     LSLAst e = t.Child(0);
                     switch (e.Type)
                     {
-                        case LSLParser.METHOD_CALL:
+                        case LslTokens.METHOD_CALL:
                             c.AddRange(MethodCall(e, true, true));
                             break;
-                        case LSLParser.PRE_INCREMENT:
-                        case LSLParser.PRE_DECREMENT:
+                        case LslTokens.PRE_INCREMENT:
+                        case LslTokens.PRE_DECREMENT:
                             c.AddRange(PreIncDec(e));
                             c.Add("pop");
                             break;
-                        case LSLParser.POST_INCREMENT:
-                        case LSLParser.POST_DECREMENT:
+                        case LslTokens.POST_INCREMENT:
+                        case LslTokens.POST_DECREMENT:
                             c.AddRange(PostIncDec(e));
                             c.Add("pop");
                             break;
@@ -366,7 +366,7 @@ namespace Halcyon.Phlox.Compiler.Passes
         /// <summary>The body of an if, else or loop (Gen.g's statement rule).</summary>
         private List<string> Body(LSLAst t, LSLAst positionBefore)
         {
-            if (t.Type != LSLParser.FUNC_BLOCK) return Statement(t);
+            if (t.Type != LslTokens.FUNC_BLOCK) return Statement(t);
 
             LSLAst saved = _stalePosition;
             _stalePosition = positionBefore;
@@ -415,14 +415,14 @@ namespace Halcyon.Phlox.Compiler.Passes
             else if (tt == BitXor) c = Binary(t, "ibxor");
             else if (tt == Equal) c = Mapped(t, TemplateMapping.Equality);
             else if (tt == NotEqual) c = Mapped(t, TemplateMapping.Inequality);
-            else if (tt == LSLParser.LT) c = Mapped(t, TemplateMapping.LTCompare);
-            else if (tt == LSLParser.GT) c = Mapped(t, TemplateMapping.GTCompare);
+            else if (tt == LslTokens.LT) c = Mapped(t, TemplateMapping.LTCompare);
+            else if (tt == LslTokens.GT) c = Mapped(t, TemplateMapping.GTCompare);
             else if (tt == LessOrEqual) c = Mapped(t, TemplateMapping.LTECompare);
             else if (tt == GreaterOrEqual) c = Mapped(t, TemplateMapping.GTECompare);
             else if (tt == ShiftLeft) c = Binary(t, "ilsh");
             else if (tt == ShiftRight) c = Binary(t, "irsh");
             else if (tt == Plus) c = Mapped(t, TemplateMapping.Addition);
-            else if (tt == LSLParser.MINUS) c = Mapped(t, TemplateMapping.Subtraction);
+            else if (tt == LslTokens.MINUS) c = Mapped(t, TemplateMapping.Subtraction);
             else if (tt == Times) c = Mapped(t, TemplateMapping.Multiplication);
             else if (tt == Divide) c = Mapped(t, TemplateMapping.Division);
             else if (tt == Modulo) c = Mapped(t, TemplateMapping.Mod);
@@ -430,16 +430,16 @@ namespace Halcyon.Phlox.Compiler.Passes
             {
                 switch (tt)
                 {
-                    case LSLParser.UNARY_MINUS: c = UnaryMinus(t); break;
-                    case LSLParser.UNARY_BOOL_NOT: c = Unary(t, "ilnot"); break;
-                    case LSLParser.UNARY_BIT_NOT: c = Unary(t, "ibunot"); break;
-                    case LSLParser.TYPE_CAST: c = TypeCast(t); break;
-                    case LSLParser.PRE_INCREMENT:
-                    case LSLParser.PRE_DECREMENT: c = PreIncDec(t); break;
-                    case LSLParser.POST_INCREMENT:
-                    case LSLParser.POST_DECREMENT: c = PostIncDec(t); break;
-                    case LSLParser.SUBSCRIPT: c = LoadSubscript(t); break;
-                    case LSLParser.METHOD_CALL: c = MethodCall(t, false, false); break;
+                    case LslTokens.UNARY_MINUS: c = UnaryMinus(t); break;
+                    case LslTokens.UNARY_BOOL_NOT: c = Unary(t, "ilnot"); break;
+                    case LslTokens.UNARY_BIT_NOT: c = Unary(t, "ibunot"); break;
+                    case LslTokens.TYPE_CAST: c = TypeCast(t); break;
+                    case LslTokens.PRE_INCREMENT:
+                    case LslTokens.PRE_DECREMENT: c = PreIncDec(t); break;
+                    case LslTokens.POST_INCREMENT:
+                    case LslTokens.POST_DECREMENT: c = PostIncDec(t); break;
+                    case LslTokens.SUBSCRIPT: c = LoadSubscript(t); break;
+                    case LslTokens.METHOD_CALL: c = MethodCall(t, false, false); break;
                     default: c = Primary(t); break;
                 }
             }
@@ -447,7 +447,7 @@ namespace Halcyon.Phlox.Compiler.Passes
         }
 
         private bool IsAssignment(int type) =>
-            type == LSLParser.ASSIGN_EQ || type == AddAssign || type == SubAssign || type == MulAssign ||
+            type == LslTokens.ASSIGN_EQ || type == AddAssign || type == SubAssign || type == MulAssign ||
             type == DivAssign || type == ModAssign || type == ShlAssign || type == ShrAssign;
 
         private List<string> Binary(LSLAst t, string instruction)
@@ -490,8 +490,8 @@ namespace Halcyon.Phlox.Compiler.Passes
         private List<string> UnaryMinus(LSLAst t)
         {
             LSLAst operand = t.Child(0);
-            if (operand.Type == LSLParser.INTEGER_LITERAL) return new List<string> { "iconst -" + operand.Text };
-            if (operand.Type == LSLParser.FLOAT_LITERAL) return new List<string> { "fconst -" + FormatFloat(operand.Text) };
+            if (operand.Type == LslTokens.INTEGER_LITERAL) return new List<string> { "iconst -" + operand.Text };
+            if (operand.Type == LslTokens.FLOAT_LITERAL) return new List<string> { "fconst -" + FormatFloat(operand.Text) };
 
             var c = Value(operand);
             if (operand.evalType == SymbolTable.INT) c.Add("ineg");
@@ -535,9 +535,9 @@ namespace Halcyon.Phlox.Compiler.Passes
         /// <summary>++ and -- before a variable or a vector/rotation component.</summary>
         private List<string> PreIncDec(LSLAst t)
         {
-            string op = t.Type == LSLParser.PRE_INCREMENT ? "preinc" : "predec";
+            string op = t.Type == LslTokens.PRE_INCREMENT ? "preinc" : "predec";
             LSLAst target = t.Child(0);
-            if (target.Type == LSLParser.SUBSCRIPT)
+            if (target.Type == LslTokens.SUBSCRIPT)
             {
                 VariableSymbol v = Variable(target.Child(0));
                 return new List<string> { "f" + op + "." + Scope(v) + ".sub " + I(v.ScopeIndex) + "," + Sub(target.Child(1)) };
@@ -551,9 +551,9 @@ namespace Halcyon.Phlox.Compiler.Passes
         /// <summary>++ and -- after a variable or a vector/rotation component.</summary>
         private List<string> PostIncDec(LSLAst t)
         {
-            string op = t.Type == LSLParser.POST_INCREMENT ? "postinc" : "postdec";
+            string op = t.Type == LslTokens.POST_INCREMENT ? "postinc" : "postdec";
             LSLAst target = t.Child(0);
-            if (target.Type == LSLParser.SUBSCRIPT)
+            if (target.Type == LslTokens.SUBSCRIPT)
             {
                 VariableSymbol v = Variable(target.Child(0));
                 return new List<string> { "f" + op + "." + Scope(v) + ".sub " + I(v.ScopeIndex) + "," + Sub(target.Child(1)) };
@@ -617,23 +617,23 @@ namespace Halcyon.Phlox.Compiler.Passes
         {
             switch (t.Type)
             {
-                case LSLParser.STRING_LITERAL:
+                case LslTokens.STRING_LITERAL:
                     return new List<string> { "sconst " + t.Text };
-                case LSLParser.INTEGER_LITERAL:
+                case LslTokens.INTEGER_LITERAL:
                     return new List<string> { "iconst " + t.Text };
-                case LSLParser.FLOAT_LITERAL:
+                case LslTokens.FLOAT_LITERAL:
                     return new List<string> { "fconst " + FormatFloat(t.Text) };
-                case LSLParser.ID:
+                case LslTokens.ID:
                     if (t.symbol is ConstantSymbol constant)
                     {
                         return new List<string> { SystemConstant(constant) };
                     }
                     return new List<string> { (Variable(t).IsGlobal ? "gload " : "load ") + I(Variable(t).ScopeIndex) };
-                case LSLParser.VECTOR_LITERAL:
+                case LslTokens.VECTOR_LITERAL:
                     return Composite(t, "vconst", "buildvec");
-                case LSLParser.ROTATION_LITERAL:
+                case LslTokens.ROTATION_LITERAL:
                     return Composite(t, "rconst", "buildrot");
-                case LSLParser.LIST_LITERAL:
+                case LslTokens.LIST_LITERAL:
                 {
                     LSLAst elist = t.Child(0);
                     var c = new List<string>();
@@ -644,7 +644,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     c.Add("buildlist " + I(elist.ChildCount));
                     return c;
                 }
-                case LSLParser.EXPR:
+                case LslTokens.EXPR:
                     return Expression(t);
                 default:
                     throw new GenerationException("Unexpected expression " + t.Text);
@@ -671,7 +671,7 @@ namespace Halcyon.Phlox.Compiler.Passes
             bool allFloats = true;
             for (int i = 0; i < t.ChildCount; i++)
             {
-                if (t.Child(i).Type != LSLParser.FLOAT_LITERAL) allFloats = false;
+                if (t.Child(i).Type != LslTokens.FLOAT_LITERAL) allFloats = false;
             }
 
             if (allFloats)
@@ -702,13 +702,13 @@ namespace Halcyon.Phlox.Compiler.Passes
             LSLAst value = t.Child(1);
             List<string> expr = Value(value);
 
-            if (target.Type == LSLParser.SUBSCRIPT)
+            if (target.Type == LslTokens.SUBSCRIPT)
             {
                 // ^(op ^(SUBSCRIPT (var | ^(EXPR var)) sub) value)
-                LSLAst varNode = target.Child(0).Type == LSLParser.EXPR ? target.Child(0).Child(0) : target.Child(0);
+                LSLAst varNode = target.Child(0).Type == LslTokens.EXPR ? target.Child(0).Child(0) : target.Child(0);
                 VariableSymbol v = Variable(varNode);
                 string sub = Sub(target.Child(1));
-                if (t.Type == LSLParser.ASSIGN_EQ)
+                if (t.Type == LslTokens.ASSIGN_EQ)
                 {
                     var c = new List<string>(expr);
                     c.Add((v.IsGlobal ? "gstore.sub " : "store.sub ") + I(v.ScopeIndex) + "," + sub);
@@ -719,9 +719,9 @@ namespace Halcyon.Phlox.Compiler.Passes
             }
 
             // ^(op (ID | ^(EXPR ID)) value)
-            LSLAst id = target.Type == LSLParser.EXPR ? target.Child(0) : target;
+            LSLAst id = target.Type == LslTokens.EXPR ? target.Child(0) : target;
             VariableSymbol s = Variable(id);
-            if (t.Type == LSLParser.ASSIGN_EQ)
+            if (t.Type == LslTokens.ASSIGN_EQ)
             {
                 var c = new List<string>(expr);
                 c.Add((s.IsGlobal ? "gstore " : "store ") + I(s.ScopeIndex));

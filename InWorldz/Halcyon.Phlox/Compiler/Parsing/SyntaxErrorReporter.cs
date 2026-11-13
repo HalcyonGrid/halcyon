@@ -40,7 +40,7 @@ namespace Halcyon.Phlox.Compiler.Parsing
         public static string Name(int type)
         {
             if (type == TokenConstants.EOF) return "EndOfFile";
-            return LSLParser.tokenNames[LslAstBuilder.ToAntlr3Type(type)];
+            return LslTokens.Names[LslAstBuilder.ToLslType(type)];
         }
     }
 
