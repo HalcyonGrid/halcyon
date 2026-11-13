@@ -32,26 +32,42 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     /// <summary>
-    /// Removes an object from our scene and the scene managed by the physx runtime
+    /// Adds a force to an object
     /// </summary>
-    internal struct RemoveObjectCmd : ICommand
+    internal struct AddForceCmd : ICommand
     {
-        public readonly PhysxPrim Object;
+        public PhysicsActor Actor;
+        public LibreMetaverse.Vector3 Force;
+        public LibreMetaverse.Vector3 ForceOffset;
+        //public bool PushForce;
+        public ForceType Type;
 
-        public RemoveObjectCmd(PhysxPrim prim)
+        public AddForceCmd(PhysicsActor actor, LibreMetaverse.Vector3 force, ForceType type)
         {
-            Object = prim;
+            Actor = actor;
+            Force = force;
+            Type = type;
+            ForceOffset = LibreMetaverse.Vector3.Zero;
         }
 
-        #region ICommand Members
-
-        public void Execute(PhysxScene scene)
+        public AddForceCmd(PhysicsActor actor, LibreMetaverse.Vector3 force, LibreMetaverse.Vector3 forceOffset, ForceType type)
         {
-            scene.RemovePrim(Object);
+            Actor = actor;
+            Force = force;
+            Type = type;
+            ForceOffset = forceOffset;
+        }
+
+        public void Execute(JoltScene scene)
+        {
+            if (Actor.Disposed) return;
+
+            Actor.AddForceSync(Force, ForceOffset, Type);
         }
 
         public bool AffectsMultiplePrims()
@@ -59,9 +75,16 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            return Object;
+            if (Actor is JoltPrim)
+            {
+                return (JoltPrim)Actor;
+            }
+            else
+            {
+                return null;
+            }
         }
 
         public bool RemoveWaitAndCheckReady()
@@ -69,7 +92,6 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        #endregion
 
         public bool IsCullable
         {

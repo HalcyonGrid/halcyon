@@ -33,26 +33,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    struct SetPositionCmd : ICommand
+    struct EnableCollisionEventsCmd : ICommand
     {
-        private PhysxPrim _prim;
-        private LibreMetaverse.Vector3 _newPosition;
+        public JoltPrim _prim;
+        bool _enable;
 
-        public SetPositionCmd(PhysxPrim prim, LibreMetaverse.Vector3 newPos)
+        public EnableCollisionEventsCmd(JoltPrim prim, bool enable)
         {
             _prim = prim;
-            _newPosition = newPos;
-        }
-
-        #region ICommand Members
-
-        public void Execute(PhysxScene scene)
-        {
-            if (_prim.Disposed) return;
-
-            _prim.SyncSetPos(_newPosition);
+            _enable = enable;
         }
 
         public bool AffectsMultiplePrims()
@@ -60,7 +51,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             return _prim;
         }
@@ -70,12 +61,24 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        #endregion
+        public void Execute(JoltScene scene)
+        {
+            if (_prim.Disposed) return;
+
+            if (_enable)
+            {
+                _prim.EnableCollisionEventsSync();
+            }
+            else
+            {
+                _prim.DisableCollisionEventsSync();
+            }
+        }
 
 
         public bool IsCullable
         {
-            get { return true; }
+            get { return false; }
         }
     }
 }

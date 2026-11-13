@@ -32,70 +32,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics
 {
-    /// <summary>
-    /// Adds a force to an object
-    /// </summary>
-    internal struct AddForceCmd : ICommand
+    internal class RelatedShapes
     {
-        public PhysicsActor Actor;
-        public LibreMetaverse.Vector3 Force;
-        public LibreMetaverse.Vector3 ForceOffset;
-        //public bool PushForce;
-        public ForceType Type;
+        public PhysicsShape ChildShape;
 
-        public AddForceCmd(PhysicsActor actor, LibreMetaverse.Vector3 force, ForceType type)
-        {
-            Actor = actor;
-            Force = force;
-            Type = type;
-            ForceOffset = LibreMetaverse.Vector3.Zero;
-        }
-
-        public AddForceCmd(PhysicsActor actor, LibreMetaverse.Vector3 force, LibreMetaverse.Vector3 forceOffset, ForceType type)
-        {
-            Actor = actor;
-            Force = force;
-            Type = type;
-            ForceOffset = forceOffset;
-        }
-
-        public void Execute(PhysxScene scene)
-        {
-            if (Actor.Disposed) return;
-
-            Actor.AddForceSync(Force, ForceOffset, Type);
-        }
-
-        public bool AffectsMultiplePrims()
-        {
-            return false;
-        }
-
-        public PhysxPrim GetTargetPrim()
-        {
-            if (Actor is PhysxPrim)
-            {
-                return (PhysxPrim)Actor;
-            }
-            else
-            {
-                return null;
-            }
-        }
-
-        public bool RemoveWaitAndCheckReady()
-        {
-            return true;
-        }
-
-
-        public bool IsCullable
-        {
-            get { return false; }
-        }
+        /// <summary>
+        /// Whether the child's shape is in its root's compound. PhysX kept the list of the
+        /// actor's shapes made from it, empty when it was left out (too complex, or no shape).
+        /// </summary>
+        public bool Attached;
     }
 }

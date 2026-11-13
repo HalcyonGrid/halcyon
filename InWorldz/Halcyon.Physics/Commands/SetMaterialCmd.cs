@@ -35,16 +35,16 @@ using System.Text;
 using OpenSim.Region.Physics.Manager;
 using LibreMetaverse;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     internal struct SetMaterialCmd : ICommand
     {
-        private PhysxPrim _target;
+        private JoltPrim _target;
         private IMaterial _material;
         private bool _applyToObject;
         private MaterialChanges _changes;
 
-        public SetMaterialCmd(PhysxPrim target, IMaterial material, bool applyToObject, MaterialChanges changes)
+        public SetMaterialCmd(JoltPrim target, IMaterial material, bool applyToObject, MaterialChanges changes)
         {
             _target = target;
             _material = material;
@@ -57,7 +57,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             return _target;
         }
@@ -67,7 +67,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
             if (_target.Disposed) return;
 
@@ -91,7 +91,7 @@ namespace InWorldz.PhysxPhysics.Commands
                     MaterialPreset = _material.MaterialPreset
                 };
 
-                _target.SetMaterialSync(material.ToLocalMaterial(scene.SceneImpl.Physics), _applyToObject);
+                _target.SetMaterialSync(material.ToLocalMaterial(), _applyToObject);
             }
         }
 

@@ -33,17 +33,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     /// <summary>
     /// Remeshes an actor and all of its child prims
     /// </summary>
     internal class RemeshActorWorker
     {
-        public delegate void CompletedCallback(PhysicsShape rootShape, Dictionary<PhysxPrim, RelatedShapes> childShapes);
+        public delegate void CompletedCallback(PhysicsShape rootShape, Dictionary<JoltPrim, RelatedShapes> childShapes);
 
-        private PhysxScene _scene;
-        private PhysxPrim _actor;
+        private JoltScene _scene;
+        private JoltPrim _actor;
         private bool _isPhysical;
         private CompletedCallback _callBack;
         
@@ -51,9 +51,9 @@ namespace InWorldz.PhysxPhysics.Meshing
         private int _currentNumShapesMeshed;
 
         public PhysicsShape RootShape { get; set; }
-        public Dictionary<PhysxPrim, RelatedShapes> ChildShapes { get; set; }
+        public Dictionary<JoltPrim, RelatedShapes> ChildShapes { get; set; }
 
-        public RemeshActorWorker(PhysxScene scene, PhysxPrim actor, bool isPhysical, CompletedCallback callBack)
+        public RemeshActorWorker(JoltScene scene, JoltPrim actor, bool isPhysical, CompletedCallback callBack)
         {
             _scene = scene;
             _actor = actor;
@@ -78,12 +78,12 @@ namespace InWorldz.PhysxPhysics.Meshing
                     }
                 );
 
-            if (_actor.ChildShapes.Count > 0) ChildShapes = new Dictionary<PhysxPrim, RelatedShapes>();
+            if (_actor.ChildShapes.Count > 0) ChildShapes = new Dictionary<JoltPrim, RelatedShapes>();
 
             //remesh each child shape to match the parent status
-            foreach (KeyValuePair<PhysxPrim, RelatedShapes> kvp in _actor.ChildShapes)
+            foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _actor.ChildShapes)
             {
-                PhysxPrim thisChild = kvp.Key;
+                JoltPrim thisChild = kvp.Key;
 
                 _scene.MeshingStageImpl.QueueForMeshing(thisChild.SOPName, kvp.Key.Shape,
                     thisChild.Size, Meshing.MeshingStage.SCULPT_MESH_LOD, _isPhysical, null, false,

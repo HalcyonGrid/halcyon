@@ -41,8 +41,6 @@ namespace Halcyon.Physics.Commands
     interface IMultiPrimCommand : ICommand
     {
         void AddDelay();
-#if PORT_PENDING_PRIMS
         IEnumerable<JoltPrim> GetTargetPrims();
-#endif
     }
 }

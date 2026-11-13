@@ -33,17 +33,24 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal struct SetBuoyancyCmd : ICommand
+    struct WakeUpCmd : ICommand
     {
-        private PhysxPrim _target;
-        float _buoyancy;
+        private JoltPrim _prim;
 
-        public SetBuoyancyCmd(PhysxPrim target, float buoyancy)
+        public WakeUpCmd(JoltPrim prim)
         {
-            _target = target;
-            _buoyancy = buoyancy;
+            _prim = prim;
+        }
+
+        #region ICommand Members
+
+        public void Execute(JoltScene scene)
+        {
+            if (_prim.Disposed) return;
+
+            _prim.WakeUp();
         }
 
         public bool AffectsMultiplePrims()
@@ -51,9 +58,9 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            return _target;
+            return _prim;
         }
 
         public bool RemoveWaitAndCheckReady()
@@ -61,12 +68,8 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public void Execute(PhysxScene scene)
-        {
-            if (_target.Disposed) return;
+        #endregion
 
-            _target.SetBuoyancy(_buoyancy);
-        }
 
         public bool IsCullable
         {

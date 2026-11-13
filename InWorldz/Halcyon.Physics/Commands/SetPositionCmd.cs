@@ -32,75 +32,50 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal class UnlinkFromParentCmd : IMultiPrimCommand
+    struct SetPositionCmd : ICommand
     {
-        private PhysxPrim _child;
-        private PhysxPrim _parent;
-        private LibreMetaverse.Vector3 _newWorldPosition;
-        private LibreMetaverse.Quaternion _newWorldRotation;
-        private PhysxPrim[] _targetPrims;
+        private JoltPrim _prim;
+        private LibreMetaverse.Vector3 _newPosition;
 
-        private int _delayCount = 0;
-
-        public UnlinkFromParentCmd(PhysxPrim child, PhysxPrim parent, LibreMetaverse.Vector3 newWorldPosition, 
-            LibreMetaverse.Quaternion newWorldRotation)
+        public SetPositionCmd(JoltPrim prim, LibreMetaverse.Vector3 newPos)
         {
-            Util.ThrowIfNull(parent, "parent");
-            Util.ThrowIfNull(child, "child");
+            _prim = prim;
+            _newPosition = newPos;
+        }
 
-            _child = child;
-            _parent = parent;
-            _newWorldPosition = newWorldPosition;
-            _newWorldRotation = newWorldRotation;
+        #region ICommand Members
 
-            _targetPrims = new PhysxPrim[] { child, parent };
+        public void Execute(JoltScene scene)
+        {
+            if (_prim.Disposed) return;
+
+            _prim.SyncSetPos(_newPosition);
         }
 
         public bool AffectsMultiplePrims()
         {
-            return true;
+            return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            return null;
+            return _prim;
         }
 
         public bool RemoveWaitAndCheckReady()
         {
-            if (--_delayCount <= 0) return true;
-            return false;
+            return true;
         }
 
-        public void Execute(PhysxScene scene)
-        {
-            if (_child.Disposed || _parent == null || _parent.Disposed || _child.Parent != _parent) return;
-
-            _child.UnlinkFromParent(_newWorldPosition, _newWorldRotation);
-        }
+        #endregion
 
 
         public bool IsCullable
         {
-            get { return false; }
+            get { return true; }
         }
-
-        #region IMultiPrimCommand Members
-
-        public void AddDelay()
-        {
-            _delayCount++;
-        }
-
-        public IEnumerable<PhysxPrim> GetTargetPrims()
-        {
-            return _targetPrims;
-        }
-
-        #endregion
     }
 }

@@ -33,33 +33,54 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal class SetPhysicalityCmd : IMultiPrimCommand
+    class ChangeVolumeDetectCmd : IMultiPrimCommand
     {
-        private bool _isPhysical;
-        private PhysxPrim _actor;
+        private JoltPrim _actor;
+        private bool _vdActive;
+        private int _delayCount;
+
         private PhysicsShape _newPrimaryShape;
-        private Dictionary<PhysxPrim, RelatedShapes> _newChildShapes = null;
+        private Dictionary<JoltPrim, RelatedShapes> _newChildShapes = null;
 
-        private int _delayCount = 0;
-
-
-        public SetPhysicalityCmd(PhysxPrim actor, bool isPhysical)
+        public ChangeVolumeDetectCmd(JoltPrim actor, bool vdActive)
         {
-            _isPhysical = isPhysical;
             _actor = actor;
-            _newPrimaryShape = null;
+            _vdActive = vdActive;
         }
 
-        #region ICommand Members
-
-        public PhysxPrim GetTargetPrim()
+        public void AddDelay()
         {
-            return _actor;
+            _delayCount++;
         }
 
-        public void Execute(PhysxScene scene)
+        public IEnumerable<JoltPrim> GetTargetPrims()
+        {
+            return _actor.GetComposingPrims();
+        }
+
+        public bool AffectsMultiplePrims()
+        {
+            return true;
+        }
+
+        public JoltPrim GetTargetPrim()
+        {
+            return null;
+        }
+
+        public bool RemoveWaitAndCheckReady()
+        {
+            if (--_delayCount == 0)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        public void Execute(JoltScene scene)
         {
             if (_newPrimaryShape == null)
             {
@@ -67,11 +88,12 @@ namespace InWorldz.PhysxPhysics.Commands
 
                 _actor.BeginDelayCommands(this);
 
-                Meshing.RemeshActorWorker worker = new Meshing.RemeshActorWorker(scene, _actor, _isPhysical,
-                    (PhysicsShape rootShape, Dictionary<PhysxPrim, RelatedShapes> childShapes) => 
+                Meshing.RemeshActorWorker worker = new Meshing.RemeshActorWorker(scene, _actor, _vdActive || _actor.IsPhysical,
+                    (PhysicsShape rootShape, Dictionary<JoltPrim, RelatedShapes> childShapes) =>
                     {
                         _newPrimaryShape = rootShape;
                         _newChildShapes = childShapes;
+
                         scene.QueueCommand(this);
                     });
 
@@ -81,7 +103,7 @@ namespace InWorldz.PhysxPhysics.Commands
             {
                 try
                 {
-                    if (_isPhysical)
+                    if (_actor.IsPhysical)
                     {
                         if (!_actor.DynamicsPrecheck(_newPrimaryShape, _newChildShapes))
                         {
@@ -89,7 +111,8 @@ namespace InWorldz.PhysxPhysics.Commands
                         }
                     }
 
-                    _actor.RebuildPhysxActorWithNewShape(_newPrimaryShape, _newChildShapes, _isPhysical, false);
+                    _actor.RebuildActorWithNewShape(_newPrimaryShape, _newChildShapes, _vdActive ? false : _actor.IsPhysical, false);
+                    _actor.SetVolumeDetectSync(_vdActive);
                 }
                 finally
                 {
@@ -97,34 +120,6 @@ namespace InWorldz.PhysxPhysics.Commands
                 }
             }
         }
-
-        #endregion
-
-        public bool AffectsMultiplePrims()
-        {
-            return true;
-        }
-
-        public bool RemoveWaitAndCheckReady()
-        {
-            if (--_delayCount <= 0)
-            {
-                return true;
-            }
-
-            return false;
-        }
-
-        public void AddDelay()
-        {
-            _delayCount++;
-        }
-
-        public IEnumerable<PhysxPrim> GetTargetPrims()
-        {
-            return _actor.GetComposingPrims();
-        }
-
 
         public bool IsCullable
         {

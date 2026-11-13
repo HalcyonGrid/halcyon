@@ -43,10 +43,11 @@ using OpenSim.Framework;
 using System.Threading;
 using log4net;
 using System.Reflection;
+using JoltPhysicsSharp;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    internal partial class PhysxPrim : PhysicsActor, IDisposable
+    internal partial class JoltPrim : PhysicsActor, IDisposable
     {
         private static readonly ILog m_log
             = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -86,9 +87,11 @@ namespace InWorldz.PhysxPhysics
 
         private const ulong MIN_KINEMATIC_UPDATE_FREQ = 1 * 60 * 1000;
 
+#if PORT_PENDING_CONTACTS
         private const uint TOUCH_NOTIFICATION_FLAGS = (uint)(PhysX.PairFlag.NotifyTouchFound | PhysX.PairFlag.NotifyTouchLost);
 
         private const uint CONTACT_NOTIFICATION_FLAGS = (uint)(PhysX.PairFlag.NotifyTouchFound | PhysX.PairFlag.NotifyTouchLost | PhysX.PairFlag.NotifyTouchPersists | PhysX.PairFlag.NotifyContactPoints);
+#endif
 
         /// <summary>
         /// The maximum size of any dimension of an object before the object can not be made physical
@@ -127,18 +130,42 @@ namespace InWorldz.PhysxPhysics
             DestroyAll = DestroyPrimaryMaterial | UnrefChildShapes | DestroyChildMaterials
         }
 
-        private enum ShapeCommand
-        {
-            KillNonGroundContacts = 1,
-            DisableCCD = 2
-        }
-
-        private PhysxScene _scene;
+        private JoltScene _scene;
         private PrimitiveBaseShape _pbs;
         private PhysicsShape _myShape;
 
-        private PhysX.RigidActor _actor;
-        private PhysX.RigidDynamic _dynActor;
+        /// <summary>
+        /// The Jolt body of this prim's object. Only a root prim has one (<see cref="HasActor"/>);
+        /// a child prim is a part of its root's body. Plays the part of the PhysX actor.
+        /// </summary>
+        private BodyID _body;
+        private bool _hasBody;
+
+        /// <summary>
+        /// Static, kinematic or dynamic. PhysX's RigidDynamic was a kinematic or dynamic body,
+        /// its RigidStatic a static one.
+        /// </summary>
+        private MotionType _motionType;
+
+        /// <summary>
+        /// The shape holding every part of the object: this prim's shape and one sub-shape per
+        /// child, each with its prim's <see cref="PartId"/> as user data.
+        /// </summary>
+        private MutableCompoundShape _compound;
+
+        /// <summary>
+        /// What the body holds: <see cref="_compound"/> with its centre of mass moved to the
+        /// density-weighted one (<see cref="UpdateMassAndInertia"/>).
+        /// </summary>
+        private Shape _bodyShape;
+
+        private static int s_nextPartId;
+
+        /// <summary>
+        /// Identifies this prim's sub-shape in its object's compound shape, and its object's body
+        /// (the body's user data is its root prim's id).
+        /// </summary>
+        internal readonly uint PartId = (uint)Interlocked.Increment(ref s_nextPartId);
 
         private uint _localId;
         private LibreMetaverse.UUID _uuid;
@@ -166,22 +193,27 @@ namespace InWorldz.PhysxPhysics
         /// <summary>
         /// The root prim that we're linked to, or null if it is ourselves
         /// </summary>
-        private PhysxPrim _parentPrim = null;
-
-        /// <summary>
-        /// The physics shapes that are part of our "prim"
-        /// </summary>
-        private List<PhysX.Shape> _primaryShapes = new List<PhysX.Shape>();
+        private JoltPrim _parentPrim = null;
 
         /// <summary>
         /// Shapes that we've absorbed from our children
         /// </summary>
-        private Dictionary<PhysxPrim, RelatedShapes> _childShapes = new Dictionary<PhysxPrim, RelatedShapes>();
+        private Dictionary<JoltPrim, RelatedShapes> _childShapes = new Dictionary<JoltPrim, RelatedShapes>();
 
         /// <summary>
-        /// An index of all PhysX shapes and the parent prim they belong to
+        /// The prims whose shapes are in our compound, by <see cref="PartId"/>, ourselves included
         /// </summary>
-        private Dictionary<PhysX.Shape, PhysxPrim> _shapeToPrimIndex = new Dictionary<PhysX.Shape, PhysxPrim>();
+        private Dictionary<uint, JoltPrim> _shapeToPrimIndex = new Dictionary<uint, JoltPrim>();
+
+        /// <summary>
+        /// The number of convex hulls in our compound (PhysX counted a shape per hull)
+        /// </summary>
+        private int _totalComplexity;
+
+        /// <summary>
+        /// Whether the body is a sensor (volume detect); PhysX's trigger shape flag
+        /// </summary>
+        private bool _isSensor;
 
         /// <summary>
         /// Cached pose for the center of mass 
@@ -197,7 +229,7 @@ namespace InWorldz.PhysxPhysics
         /// <summary>
         /// Keeps tract of the number of touch points for this prim to other prims
         /// </summary>
-        private Lazy<Dictionary<PhysxPrim, int>> _touchCounts = new Lazy<Dictionary<PhysxPrim, int>>();
+        private Lazy<Dictionary<JoltPrim, int>> _touchCounts = new Lazy<Dictionary<JoltPrim, int>>();
 
         /// <summary>
         /// Keeps tract of the number of touch points for this prim to the ground
@@ -207,7 +239,9 @@ namespace InWorldz.PhysxPhysics
         /// <summary>
         /// Keeps tract of the number of touch points for this prim to characters
         /// </summary>
-        private Lazy<Dictionary<PhysxCharacter, HashSet<PhysX.Shape>>> _avatarTouchCounts = new Lazy<Dictionary<PhysxCharacter, HashSet<PhysX.Shape>>>();
+#if PORT_PENDING_CHARACTERS
+        private Lazy<Dictionary<JoltCharacter, HashSet<PhysX.Shape>>> _avatarTouchCounts = new Lazy<Dictionary<JoltCharacter, HashSet<PhysX.Shape>>>();
+#endif
 
         /// <summary>
         /// Keeps tract of the number of child prims that want collision notifications
@@ -254,25 +288,46 @@ namespace InWorldz.PhysxPhysics
         /// <summary>
         /// Prims we're watching for deletions. Tracked because we need to unbind from their handlers if we're deleted
         /// </summary>
-        private Lazy<List<PhysxPrim>> _primsBeingWatchedForDeletes = new Lazy<List<PhysxPrim>>();
+        private Lazy<List<JoltPrim>> _primsBeingWatchedForDeletes = new Lazy<List<JoltPrim>>();
 
+#if PORT_PENDING_VEHICLES
         /// <summary>
         /// Vehicle simulation entrypoint
         /// </summary>
         private Vehicle.VehicleDynamics _vehicleDynamics;
+#endif
 
 
-        internal Dictionary<PhysxPrim, RelatedShapes> ChildShapes
+        internal Dictionary<JoltPrim, RelatedShapes> ChildShapes
         {
             get { return _childShapes; }
         }
 
         /// <summary>
-        /// Returns the PhysX dynamic actor for this prim
+        /// The body of this prim's object, valid when <see cref="HasActor"/>
         /// </summary>
-        internal PhysX.RigidDynamic DynActorImpl
+        internal BodyID Body
         {
-            get { return _dynActor; }
+            get { return _body; }
+        }
+
+        /// <summary>
+        /// Whether we have a body that is kinematic or dynamic: what PhysX called a dynamic
+        /// actor, whether or not its kinematic flag was set
+        /// </summary>
+        internal bool HasDynActor
+        {
+            get { return _hasBody && _motionType != MotionType.Static; }
+        }
+
+        internal bool IsKinematic
+        {
+            get { return _hasBody && _motionType == MotionType.Kinematic; }
+        }
+
+        private BodyInterface Bodies
+        {
+            get { return _scene.World.Bodies; }
         }
 
         /// <summary>
@@ -290,7 +345,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         internal bool HasActor
         {
-            get { return _actor != null; }
+            get { return _hasBody; }
         }
 
         /// <summary>
@@ -299,14 +354,14 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         internal bool IsChild
         {
-            get { return _actor == null; }
+            get { return !_hasBody; }
         }
 
         /// <summary>
         /// Returns the parent of this prim if it is set. This is set when a prim
         /// has been linked to a parent 
         /// </summary>
-        internal PhysxPrim Parent
+        internal JoltPrim Parent
         {
             get { return _parentPrim; }
             set { _parentPrim = value; }
@@ -321,7 +376,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        internal PhysicsProperties PhysxProperties
+        internal PhysicsProperties JoltProperties
         {
             get
             {
@@ -374,7 +429,7 @@ namespace InWorldz.PhysxPhysics
         {
             get
             {
-                return _shapeToPrimIndex.Count;
+                return _totalComplexity;
             }
         }
 
@@ -382,14 +437,7 @@ namespace InWorldz.PhysxPhysics
         {
             get
             {
-                if (_shapeToPrimIndex.Count == 0)
-                {
-                    return false;
-                }
-                else
-                {
-                    return (_shapeToPrimIndex.First().Key.Flags & PhysX.ShapeFlag.TriggerShape) != 0;
-                }
+                return _hasBody && _isSensor;
             }
         }
 
@@ -404,37 +452,78 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        internal PhysX.Math.Vector3 PhysxExtents
+        /// <summary>
+        /// Half the size of the world-space bounding box of this prim's object
+        /// </summary>
+        internal LibreMetaverse.Vector3 WorldExtents
         {
             get
             {
                 if (HasActor)
                 {
-                    return _actor.WorldBounds.Extents;
+                    return GetWorldBounds().Extents;
                 }
                 else
                 {
-                    return _parentPrim._actor.WorldBounds.Extents;
+                    return _parentPrim.GetWorldBounds().Extents;
                 }
             }
         }
 
         /// <summary>
+        /// The world-space bounding box of our body, as PhysX's WorldBounds
+        /// </summary>
+        internal WorldBounds GetWorldBounds()
+        {
+            BoundingBox bounds = default(BoundingBox);
+
+            BodyLockInterface locks = _scene.World.System.BodyLockInterface;
+            BodyLockRead bodyLock;
+            locks.LockRead(_body, out bodyLock);
+            try
+            {
+                if (bodyLock.Succeeded)
+                    bounds = bodyLock.Body.WorldSpaceBounds;
+            }
+            finally
+            {
+                locks.UnlockRead(bodyLock);
+            }
+
+            return new WorldBounds
+            {
+                Center = PhysUtil.JoltVectorToOmv((bounds.Min + bounds.Max) * 0.5f),
+                Extents = PhysUtil.JoltVectorToOmv((bounds.Max - bounds.Min) * 0.5f),
+            };
+        }
+
+        /// <summary>
+        /// An axis-aligned box in the world: PhysX's Bounds3
+        /// </summary>
+        internal struct WorldBounds
+        {
+            public LibreMetaverse.Vector3 Center;
+
+            /// <summary>Half the size on each axis</summary>
+            public LibreMetaverse.Vector3 Extents;
+        }
+
+        /// <summary>
         /// Called when this prim is deleted
         /// </summary>
-        public event Action<PhysxPrim> OnDeleted;
+        public event Action<JoltPrim> OnDeleted;
 
 
-        public PhysxPrim(PhysxScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
-            LibreMetaverse.Quaternion rotation, PhysicsShape myShape, PhysX.RigidActor myActor,
+        public JoltPrim(JoltScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rotation, PhysicsShape myShape, JoltActor myActor,
             bool isPhysical, IPhysicsProperties properties, CollisionGroupFlag collisionGroup)
             : this(null, scene, baseShape, pos, rotation, myShape, myActor, isPhysical, properties, collisionGroup)
         {
             
         }
 
-        public PhysxPrim(PhysxPrim parent, PhysxScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
-            LibreMetaverse.Quaternion rotation, PhysicsShape myShape, PhysX.RigidActor myActor,
+        public JoltPrim(JoltPrim parent, JoltScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+            LibreMetaverse.Quaternion rotation, PhysicsShape myShape, JoltActor myActor,
             bool isPhysical, IPhysicsProperties properties, CollisionGroupFlag collisionGroup)
         {
             _parentPrim = parent;
@@ -448,16 +537,21 @@ namespace InWorldz.PhysxPhysics
 
             this.AssignActor(myActor, myShape, _isPhysical, DeleteActorFlags.None);
 
+#if PORT_PENDING_VEHICLES
             if (_properties.VehicleProps != null && _properties.VehicleProps.Type != VehicleType.None)
             {
                 //init dynamics
                 CheckCreateVehicleDynamics();
             }
+#endif
         }
 
-        private void AssignActor(PhysX.RigidActor myActor, PhysicsShape newShape, bool isPhysical, DeleteActorFlags flags)
+        private void AssignActor(JoltActor myActor, PhysicsShape newShape, bool isPhysical, DeleteActorFlags flags)
         {
-            PhysX.RigidActor oldActor = _actor;
+            bool hadBody = _hasBody;
+            BodyID oldBody = _body;
+            MutableCompoundShape oldCompound = _compound;
+            Shape oldBodyShape = _bodyShape;
             PhysicsShape oldShape = null;
             
             if (newShape != null)
@@ -466,32 +560,78 @@ namespace InWorldz.PhysxPhysics
                 _myShape = newShape;
             }
 
-            _actor = myActor;
-            
-            if (_actor != null && _actor is PhysX.RigidDynamic)
-            {
-                _dynActor = (PhysX.RigidDynamic)_actor;
-                CacheMassData();
-            }
-            else
-            {
-                _dynActor = null;
-            }
-
             bool wasPhysical = _isPhysical;
             _isPhysical = isPhysical;
 
-            if (HasActor) _scene.SceneImpl.AddActor(_actor);       //add to physx scene
-            this.DeleteActor(oldActor, oldShape, wasPhysical, flags);
-
-            if (_actor != null)
+            if (myActor != null)
             {
-                _actor.UserData = this;
+                //our own shape goes into a new compound; children are combined into it afterwards
+                _compound = CreateCompound();
+                AddPartShape(_compound, this, _myShape, LibreMetaverse.Vector3.Zero, LibreMetaverse.Quaternion.Identity);
+
+                _bodyShape = new OffsetCenterOfMassShape(System.Numerics.Vector3.Zero, _compound);
+                _motionType = myActor.MotionType;
+                _body = JoltActorFactory.CreateBody(_scene, myActor, _bodyShape, PartId);   //add to jolt world
+                _hasBody = true;
+                _isSensor = false;
+                _scene.RegisterBody(this);
+            }
+            else
+            {
+                _hasBody = false;
+                _compound = null;
+                _bodyShape = null;
+            }
+
+            this.DeleteActor(hadBody, oldBody, oldCompound, oldBodyShape, oldShape, wasPhysical, flags);
+
+            if (_hasBody)
+            {
                 this.IndexAndConfigurePrimaryShapes();
+
+                if (HasDynActor) UpdateMassAndInertia();
             }
 
             ClearForcesAndSendUpdate();
             ChangeGravityIfNeeded();
+        }
+
+        private static MutableCompoundShape CreateCompound()
+        {
+            using (MutableCompoundShapeSettings settings = new MutableCompoundShapeSettings())
+            {
+                return new MutableCompoundShape(settings);
+            }
+        }
+
+        /// <summary>
+        /// Adds a prim's shape to a compound at the prim's pose relative to the root, tagged with
+        /// the prim's part id. A null shape adds nothing, as PhysX attached no shapes for it.
+        /// </summary>
+        /// <returns>Whether a sub-shape was added</returns>
+        private static bool AddPartShape(MutableCompoundShape compound, JoltPrim prim, PhysicsShape shape,
+            LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
+        {
+            if (shape == null || shape.JoltShape == null) return false;
+
+            compound.AddShape(PhysUtil.OmvVectorToJolt(localPos), PhysUtil.OmvRotationToJolt(localRot), shape.JoltShape, prim.PartId);
+            return true;
+        }
+
+        /// <summary>
+        /// The index of a part's sub-shape in our compound, or -1. Indexes shift when a sub-shape
+        /// is removed, so they are looked up, never kept.
+        /// </summary>
+        private int FindPartIndex(JoltPrim prim)
+        {
+            uint count = JoltWorld.GetCompoundSubShapeCount(_compound);
+            for (uint i = 0; i < count; i++)
+            {
+                if (JoltWorld.GetCompoundSubShapeUserData(_compound, i) == prim.PartId)
+                    return (int)i;
+            }
+
+            return -1;
         }
 
         private void ClearForces()
@@ -509,16 +649,14 @@ namespace InWorldz.PhysxPhysics
 
         private void IndexAndConfigurePrimaryShapes()
         {
-            foreach (PhysX.Shape shape in _actor.Shapes)
-            {
-                _shapeToPrimIndex.Add(shape, this);
-                _primaryShapes.Add(shape);
-            }
+            _shapeToPrimIndex.Add(PartId, this);
+            _totalComplexity = _myShape == null ? 0 : _myShape.Complexity;
 
-            CollisionGroup.SetCollisionGroup(_collisionGroup, _primaryShapes);
+            // The collision group is applied by the contact callback from the parts' groups
+            // (phase 5); PhysX wrote it into each shape's filter data here.
         }
 
-        private void ReassignActors(PhysicsShape shape, PhysX.RigidActor actor, Dictionary<PhysxPrim, RelatedShapes> newChildShapes, bool isPhysical)
+        private void ReassignActors(PhysicsShape shape, JoltActor actor, Dictionary<JoltPrim, RelatedShapes> newChildShapes, bool isPhysical)
         {
             OBBobject = null;
 
@@ -537,14 +675,14 @@ namespace InWorldz.PhysxPhysics
             else
             {
                 newChildShapes = _childShapes;
-                _childShapes = new Dictionary<PhysxPrim, RelatedShapes>();
+                _childShapes = new Dictionary<JoltPrim, RelatedShapes>();
             }
 
             this.AssignActor(actor, shape, isPhysical, flags);     //reassign member vars and remove old actor if exists
             
             if (newChildShapes != null)
             {
-                foreach (KeyValuePair<PhysxPrim, RelatedShapes> kvp in newChildShapes)
+                foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in newChildShapes)
                 {
                     this.CombineChildShape(kvp.Value.ChildShape, kvp.Key, kvp.Key.Position, kvp.Key.Rotation, true);
                 }
@@ -565,9 +703,10 @@ namespace InWorldz.PhysxPhysics
 
         private void ClearTrackedTouches()
         {
+#if PORT_PENDING_CONTACTS
             if (_touchCounts.IsValueCreated)
             {
-                List<KeyValuePair<PhysxPrim, int>> touches = new List<KeyValuePair<PhysxPrim, int>>(_touchCounts.Value.Count);
+                List<KeyValuePair<JoltPrim, int>> touches = new List<KeyValuePair<JoltPrim, int>>(_touchCounts.Value.Count);
                 
                 //we need to make a copy because ProcessContactChange will modify the touchCounts collection
                 //which would break iteration
@@ -586,7 +725,7 @@ namespace InWorldz.PhysxPhysics
 
             if (_avatarTouchCounts.IsValueCreated)
             {
-                List<KeyValuePair<PhysxCharacter, HashSet<PhysX.Shape>>> touches = new List<KeyValuePair<PhysxCharacter, HashSet<PhysX.Shape>>>(_avatarTouchCounts.Value.Count);
+                List<KeyValuePair<JoltCharacter, HashSet<PhysX.Shape>>> touches = new List<KeyValuePair<JoltCharacter, HashSet<PhysX.Shape>>>(_avatarTouchCounts.Value.Count);
                 
                 //we need to make a copy because ProcessContactChange will modify the touchCounts collection
                 //which would break iteration
@@ -602,6 +741,7 @@ namespace InWorldz.PhysxPhysics
 
                 _avatarTouchCounts.Value.Clear();
             }
+#endif
 
             foreach (var childPrim in _childShapes.Keys)
             {
@@ -609,38 +749,37 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void DeleteActor(PhysX.RigidActor oldActor, PhysicsShape oldShape, bool wasPhysical, DeleteActorFlags flags)
+        private void DeleteActor(bool hadBody, BodyID oldBody, MutableCompoundShape oldCompound, Shape oldBodyShape,
+            PhysicsShape oldShape, bool wasPhysical, DeleteActorFlags flags)
         {
-            if (oldActor != null)
+            if (hadBody)
             {
+#if PORT_PENDING_CONTACTS
                 if (_touchCounts.IsValueCreated)
                 {
                     SendCollisionEndToContactedObjects();
                     _touchCounts.Value.Clear();
                 }
+#endif
 
-                _scene.ForEachCharacter((PhysxCharacter character) =>
+#if PORT_PENDING_CHARACTERS
+                _scene.ForEachCharacter((JoltCharacter character) =>
                 {
                     character.InvalidateControllerCacheIfContacting(this);
                 }
                 );
+#endif
 
-                _scene.SceneImpl.RemoveActor(oldActor);
-                oldActor.Dispose();
+                //a replacement body has already been registered under our id
+                if (!_hasBody) _scene.UnregisterBody(this);
+                Bodies.RemoveAndDestroyBody(oldBody);
 
-                if ((flags & DeleteActorFlags.DestroyPrimaryMaterial) != 0)
-                {
-                    _properties.PhysxMaterial.CheckedDispose();
-                }
+                // The body held its own references to these.
+                oldBodyShape.Dispose();
+                oldCompound.Dispose();
 
-                if ((flags & DeleteActorFlags.DestroyChildMaterials) != 0)
-                {
-                    //also dispose child prim materials
-                    foreach (PhysxPrim prim in _childShapes.Keys)
-                    {
-                        prim._properties.PhysxMaterial.CheckedDispose();
-                    }
-                }
+                // DestroyPrimaryMaterial and DestroyChildMaterials freed PhysX materials; a
+                // Material is plain data now.
 
                 //unref our old shape
                 if (oldShape != null)
@@ -658,46 +797,49 @@ namespace InWorldz.PhysxPhysics
                 }
 
                 //everyone watching us for delete should be informed
-                Action<PhysxPrim> onDel = this.OnDeleted;
+                Action<JoltPrim> onDel = this.OnDeleted;
                 if (onDel != null)
                 {
                     onDel(this);
-                    foreach (Action<PhysxPrim> act in onDel.GetInvocationList())
+                    foreach (Action<JoltPrim> act in onDel.GetInvocationList())
                     {
                         onDel -= act;
                     }
                 }
 
+#if PORT_PENDING_CONTACTS
                 if (_primsBeingWatchedForDeletes.IsValueCreated)
                 {
                     foreach (var prim in _primsBeingWatchedForDeletes.Value)
                     {
-                        prim.OnDeleted -= new Action<PhysxPrim>(other_OnDeleted);
+                        prim.OnDeleted -= new Action<JoltPrim>(other_OnDeleted);
                     }
 
-                    _primsBeingWatchedForDeletes = new Lazy<List<PhysxPrim>>();
+                    _primsBeingWatchedForDeletes = new Lazy<List<JoltPrim>>();
                 }
+#endif
 
                 //no matter if we're unreffing or not, the actual child shape list is now invalid becase
-                //these shapes were part of our old physx actor
+                //these shapes were part of our old actor
                 _childShapes.Clear();
                 _shapeToPrimIndex.Clear();
-                _primaryShapes.Clear();
+                _totalComplexity = 0;
             }
         }
 
+#if PORT_PENDING_CONTACTS
         private void SendCollisionEndToContactedObjects()
         {
             if (_touchCounts.IsValueCreated)
             {
-                foreach (PhysxPrim prim in _touchCounts.Value.Keys)
+                foreach (JoltPrim prim in _touchCounts.Value.Keys)
                 {
                     prim.ContactedActorDeleted(this);
                 }
             }
         }
 
-        private void ContactedActorDeleted(PhysxPrim deletedActor)
+        private void ContactedActorDeleted(JoltPrim deletedActor)
         {
             if (_disposed) return;
 
@@ -711,7 +853,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ContactedActorDeleted(PhysxPrim deletedActor, PhysxPrim ourActor)
+        private void ContactedActorDeleted(JoltPrim deletedActor, JoltPrim ourActor)
         {
             if (!_touchCounts.IsValueCreated) return;
 
@@ -721,6 +863,8 @@ namespace InWorldz.PhysxPhysics
                 ProcessContactChange(-touchCount, ourActor, deletedActor);
             }
         }
+
+#endif
 
         public override bool Stopped
         {
@@ -807,48 +951,50 @@ namespace InWorldz.PhysxPhysics
         {
            _scene.QueueCommand(
                new Commands.GenericSyncCmd(this,
-                   (PhysxScene scene) => 
+                   (JoltScene scene) => 
                        {
+                           if (!HasActor) return;
+
                            LibreMetaverse.Vector3 newPos = _position;
+                           LibreMetaverse.Vector3 extents = GetWorldBounds().Extents;
                            //place this object back into the region
                            if (_position.X > Constants.RegionSize - 1)
                            {
-                               newPos.X = Constants.RegionSize - 1 - _actor.WorldBounds.Extents.X;
+                               newPos = newPos.WithX(Constants.RegionSize - 1 - extents.X);
                            }
                            else if (_position.X <= 0f)
                            {
-                               newPos.X = _actor.WorldBounds.Extents.X;
+                               newPos = newPos.WithX(extents.X);
                            }
 
                            if (_position.Y > Constants.RegionSize - 1)
                            {
-                               newPos.Y = Constants.RegionSize - 1 - _actor.WorldBounds.Extents.Y;
+                               newPos = newPos.WithY(Constants.RegionSize - 1 - extents.Y);
                            }
                            else if (_position.Y <= 0f)
                            {
-                               newPos.Y = _actor.WorldBounds.Extents.Y;
+                               newPos = newPos.WithY(extents.Y);
                            }
 
                            //also make sure Z is above ground
                            float groundHeight = _scene.TerrainChannel.CalculateHeightAt(newPos.X, newPos.Y);
-                           if (newPos.Z - _actor.WorldBounds.Extents.Z < groundHeight)
+                           if (newPos.Z - extents.Z < groundHeight)
                            {
-                               newPos.Z = groundHeight + _actor.WorldBounds.Extents.Z + 0.1f;
+                               newPos = newPos.WithZ(groundHeight + extents.Z + 0.1f);
                            }
 
-                           if (_dynActor != null)
+                           if (HasDynActor)
                            {
-                               bool wasKinematic = (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) != 0;
+                               bool wasKinematic = IsKinematic;
 
-                               _dynActor.GlobalPose = PhysUtil.PositionToMatrix(newPos, _rotation);
+                               Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(newPos), PhysUtil.OmvRotationToJolt(_rotation), Activation.DontActivate);
                                _velocity = LibreMetaverse.Vector3.Zero;
                                _angularVelocity = LibreMetaverse.Vector3.Zero;
 
                                if (!wasKinematic)
                                {
-                                   _dynActor.AngularVelocity = PhysX.Math.Vector3.Zero;
-                                   _dynActor.LinearVelocity = PhysX.Math.Vector3.Zero;
-                                   _dynActor.PutToSleep();
+                                   Bodies.SetLinearAndAngularVelocity(_body, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
+                                   Bodies.DeactivateBody(_body);
                                }
                            }
                        }
@@ -859,15 +1005,15 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                    (PhysxScene scene) =>
+                    (JoltScene scene) =>
                     {
                         LibreMetaverse.Vector3 newPos = _position;
                         //place this object back above the parcel
-                        newPos.Z = height;
+                        newPos = newPos.WithZ(height);
 
-                        if (_dynActor != null)
+                        if (HasDynActor)
                         {
-                            _dynActor.GlobalPose = PhysUtil.PositionToMatrix(newPos, _rotation);
+                            Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(newPos), PhysUtil.OmvRotationToJolt(_rotation), Activation.Activate);
                         }
                     }
              ));
@@ -901,7 +1047,7 @@ namespace InWorldz.PhysxPhysics
                 _rotation = localRot;
             }
 
-            _scene.QueueCommand(new Commands.PrepChildPrimAndLinkCmd((PhysxPrim)obj, this, localPos, localRot));
+            _scene.QueueCommand(new Commands.PrepChildPrimAndLinkCmd((JoltPrim)obj, this, localPos, localRot));
         }
 
         public override void DelinkFromParent(LibreMetaverse.Vector3 newWorldPosition, LibreMetaverse.Quaternion newWorldRotation)
@@ -962,8 +1108,7 @@ namespace InWorldz.PhysxPhysics
         {
             get 
             { 
-                PhysX.RigidDynamic dynActor;
-                if ((dynActor = _dynActor) != null)
+                if (HasDynActor)
                 {
                     return _mass;
                 }
@@ -1325,7 +1470,7 @@ namespace InWorldz.PhysxPhysics
         {
             get
             {
-                return _dynActor != null && (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) == 0;
+                return _hasBody && _motionType == MotionType.Dynamic;
             }
         }
 
@@ -1368,12 +1513,12 @@ namespace InWorldz.PhysxPhysics
         {
             _hasSimulated = true;
 
-            if (_dynActor != null && _parentPrim == null)
+            if (HasDynActor && _parentPrim == null)
             {
                 
                 if (frameNum != 0)
                 {
-                    if (_contactsKilledFor != 0 && _dynActor != null && (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) == 0)
+                    if (_contactsKilledFor != 0 && IsFreeDynamic)
                     {
                         if (_contactsKilledFor == CONTACTS_STAY_DEAD_FRAMES)
                         {
@@ -1388,7 +1533,7 @@ namespace InWorldz.PhysxPhysics
                         }
                     }
 
-                    if (_ccdSuspendedFor != 0 && _dynActor != null && (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) == 0)
+                    if (_ccdSuspendedFor != 0 && IsFreeDynamic)
                     {
                         if (--_ccdSuspendedFor == 1)
                         {
@@ -1399,7 +1544,7 @@ namespace InWorldz.PhysxPhysics
                     }
                 }
 
-                bool isSleeping = _dynActor.IsSleeping;
+                bool isSleeping = !Bodies.IsActive(_body);
                 if ((isSleeping && _wasSleeping) || _suspended)
                 {
                     //actor is still asleep, ignore
@@ -1435,7 +1580,7 @@ namespace InWorldz.PhysxPhysics
                 if (timeStep > 0.0f)
                 {
                     UpdateDynamicForVelocityTargets(timeStep);
-                    UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside PhysxPrim.pid.cs
+                    UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside JoltPrim.pid.cs
                     UpdateDynamicForVehicleDynamics(timeStep, frameNum);
                 }
 
@@ -1453,8 +1598,10 @@ namespace InWorldz.PhysxPhysics
 
         private void UpdateDynamicForVehicleDynamics(float timeStep, uint frameNum)
         {
+#if PORT_PENDING_VEHICLES
             if (_vehicleDynamics != null && IsFreeDynamic)
                 _vehicleDynamics.Simulate(timeStep, frameNum);
+#endif
         }
 
         private static Random _PrimRand = new Random();
@@ -1466,15 +1613,15 @@ namespace InWorldz.PhysxPhysics
 
             if (IsFreeDynamic)
             {
-                PhysX.Math.Vector3 bb = _dynActor.WorldBounds.Extents * 2.0f;
+                LibreMetaverse.Vector3 bb = GetWorldBounds().Extents * 2.0f;
 
                 float fx = (float)_PrimRand.NextDouble() * (bb.X * MAX_DEPEN_MULTIPLIER - bb.X * MIN_DEPEN_MULTIPLIER) + bb.X * MIN_DEPEN_MULTIPLIER;
                 float fy = (float)_PrimRand.NextDouble() * (bb.Y * MAX_DEPEN_MULTIPLIER - bb.Y * MIN_DEPEN_MULTIPLIER) + bb.Y * MIN_DEPEN_MULTIPLIER;
                 float fz = (float)_PrimRand.NextDouble() * (bb.Z * MAX_DEPEN_MULTIPLIER - bb.Z) + bb.Z;
 
-                PhysX.Math.Vector3 f2 = new PhysX.Math.Vector3(fx,fy,fz);
+                System.Numerics.Vector3 f2 = new System.Numerics.Vector3(fx,fy,fz);
 
-                _dynActor.AddForce(f2, PhysX.ForceMode.VelocityChange, true);
+                Bodies.AddLinearVelocity(_body, f2);    //PhysX ForceMode.VelocityChange
             }
         }
 
@@ -1505,7 +1652,7 @@ namespace InWorldz.PhysxPhysics
             if (_touchCounts.IsValueCreated && _touchCounts.Value.Count > 0)
             {
                 List<uint> continuingList = new List<uint>(_touchCounts.Value.Count);
-                foreach (PhysxPrim prim in _touchCounts.Value.Keys)
+                foreach (JoltPrim prim in _touchCounts.Value.Keys)
                 {
                     if (this.GroupVelocity != LibreMetaverse.Vector3.Zero || prim._velocity != LibreMetaverse.Vector3.Zero)
                     {
@@ -1528,10 +1675,11 @@ namespace InWorldz.PhysxPhysics
                     CollisionLocation = currentLoc});
             }
 
+#if PORT_PENDING_CHARACTERS
             if (_avatarTouchCounts.IsValueCreated && _avatarTouchCounts.Value.Count > 0)
             {
                 List<uint> continuingList = new List<uint>(_avatarTouchCounts.Value.Count);
-                foreach (PhysxCharacter avatar in _avatarTouchCounts.Value.Keys)
+                foreach (JoltCharacter avatar in _avatarTouchCounts.Value.Keys)
                 {
                     continuingList.Add(avatar.LocalID);
                 }
@@ -1542,17 +1690,18 @@ namespace InWorldz.PhysxPhysics
                     SendCollisionUpdate(upd);
                 }
             }
+#endif
         }
 
         private LibreMetaverse.Vector3 DecomposeGroupPosition()
         {
             if (HasActor)
             {
-                return PhysUtil.DecomposeToPosition(_actor.GlobalPose);
+                return PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_body));
             }
             else
             {
-                return PhysUtil.DecomposeToPosition(_parentPrim._actor.GlobalPose);
+                return PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_parentPrim._body));
             }
         }
 
@@ -1575,9 +1724,9 @@ namespace InWorldz.PhysxPhysics
                     if (_centerOfMassLocalPose == Pose.Identity)
                     {
                         //subtract the target velocity from our current to get the difference that needs to be applied
-                        LibreMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                        LibreMetaverse.Vector3 currAngVel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
 
-                        _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(angularVelocityTarget - currAngVel), PhysX.ForceMode.VelocityChange, true);
+                        AddAngularVelocityChange(angularVelocityTarget - currAngVel);
                     }
                     else
                     {
@@ -1588,9 +1737,9 @@ namespace InWorldz.PhysxPhysics
                         LibreMetaverse.Vector3 t = (tensor * (angularVelocityTarget * LibreMetaverse.Quaternion.Inverse(q))) * q;
 
                         //subtract the target velocity from our current to get the difference that needs to be applied
-                        LibreMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                        LibreMetaverse.Vector3 currAngVel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
 
-                        _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(t - currAngVel), PhysX.ForceMode.VelocityChange, true);
+                        AddAngularVelocityChange(t - currAngVel);
                     }
                 }
 
@@ -1598,12 +1747,12 @@ namespace InWorldz.PhysxPhysics
                 {
                     if (_properties.ForceIsLocal)
                     {
-                        _dynActor.AddLocalForceAtLocalPosition(PhysUtil.OmvVectorToPhysx(_properties.Force * timeStep),
-                            PhysUtil.OmvVectorToPhysx(_centerOfMassLocalPose.Position), PhysX.ForceMode.Impulse, true);
+                        //a local impulse at the centre of mass
+                        Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt((_properties.Force * timeStep) * _rotation));
                     }
                     else
                     {
-                        _dynActor.AddForce(PhysUtil.OmvVectorToPhysx(_properties.Force * timeStep), PhysX.ForceMode.Impulse, true);
+                        Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Force * timeStep));
                     }
                 }
 
@@ -1625,7 +1774,7 @@ namespace InWorldz.PhysxPhysics
                         _positiondeltaz = _positiondeltaz * 0.8f + (_position.Z - _lastposition.Z) * 0.2f;
 
                         // A higher velocity may be indicative of PhysX jitter.
-                        if (Math.Abs(_dynActor.LinearVelocity.Z) > THRESHOLD_JITTER_DETECT)
+                        if (Math.Abs(Bodies.GetLinearVelocity(_body).Z) > THRESHOLD_JITTER_DETECT)
                         {
                             // If the positional jitter induced by PhysX is below a threshold, then the
                             // object is beig stopped by stationary object or terrain. Lower the force
@@ -1636,7 +1785,7 @@ namespace InWorldz.PhysxPhysics
                         }
 
                         // m_log.DebugFormat("[Buoyancy] f={0} zvel={1} dp={2} at {3} b={4} gm={5}", force, _dynActor.LinearVelocity.Z, _positiondeltaz, _position, _properties.Buoyancy, _properties.Material.GravityMultiplier);
-                        _dynActor.AddForce(new PhysX.Math.Vector3(0.0f, 0.0f, force * timeStep), PhysX.ForceMode.Impulse, true);
+                        Bodies.AddImpulse(_body, new System.Numerics.Vector3(0.0f, 0.0f, force * timeStep));
                         _lastposition = _position;
                     }
                 }
@@ -1650,7 +1799,7 @@ namespace InWorldz.PhysxPhysics
             VelocityStatus status = VelocityStatus.NoChange;
 
             //check my angular and linear velocity
-            LibreMetaverse.Vector3 newVel = PhysUtil.PhysxVectorToOmv(_dynActor.LinearVelocity);
+            LibreMetaverse.Vector3 newVel = PhysUtil.JoltVectorToOmv(Bodies.GetLinearVelocity(_body));
 
             if (newVel != _velocity)
             {
@@ -1709,11 +1858,11 @@ namespace InWorldz.PhysxPhysics
 
             if (status != VelocityStatus.NoChange)
             {
-                _angularVelocity = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                _angularVelocity = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
             }
             else
             {
-                LibreMetaverse.Vector3 newAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+                LibreMetaverse.Vector3 newAngVel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
                 //m_log.DebugFormat("AngVel: {0}, NewAngVel: {1}", _angularVelocity, newAngVel);
 
                 if (newAngVel == LibreMetaverse.Vector3.Zero)
@@ -1763,14 +1912,14 @@ namespace InWorldz.PhysxPhysics
 
         private LibreMetaverse.Quaternion GetRotationFromActor()
         {
-            return PhysUtil.DecomposeToRotation(_actor.GlobalPose);
+            return PhysUtil.JoltRotationToOmv(Bodies.GetRotation(_body));
         }
 
         private LibreMetaverse.Vector3 CheckSyncPosition()
         {
             //check my position
             LibreMetaverse.Vector3 oldPos = _position;
-            _position = PhysUtil.DecomposeToPosition(_actor.GlobalPose);
+            _position = PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_body));
 
             return oldPos - _position;
         }
@@ -1790,23 +1939,23 @@ namespace InWorldz.PhysxPhysics
 
         private void SyncSetPositionAndRotation()
         {
-            if (_dynActor == null)
+            if (!HasDynActor)
             {
                 //We have no dynamic actor.. we have to delete this actor and re-add it to move it,
-                //using physx 3.2 we can set it kinematic and perform all susequent moves on that actor
-                PhysX.RigidDynamic kinematic = PhysxActorFactory.CreateRigidDynamic(_scene, _myShape, _position, _rotation, _isPhysical, true, _properties.PhysxMaterial);
+                //as a kinematic, and perform all susequent moves on that actor
+                JoltActor kinematic = JoltActorFactory.CreateRigidDynamic(_scene, _myShape, _position, _rotation, _isPhysical, true, _properties.MaterialImpl);
 
                 this.ReassignActors(null, kinematic, null, _isPhysical);
                 _scene.PrimMadeStaticKinematic(this);
             }
             else
             {
-                bool isKinematic = (_dynActor.Flags & PhysX.RigidDynamicFlags.Kinematic) != 0;
+                bool isKinematic = IsKinematic;
 
                 if (isKinematic)
                 {
                     //it is only safe to move a dynamic if it is kinematic. This should be set by selection
-                    _dynActor.SetKinematicTarget(PhysUtil.PositionToMatrix(_position, _rotation));
+                    _scene.SetKinematicTarget(this, _position, _rotation);
 
                     //prevent spamming of kinematic updates
                     InformSceneOfKinematicUpdate();
@@ -1835,7 +1984,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         internal void MakeStatic()
         {
-            PhysX.RigidStatic staticActor = PhysxActorFactory.CreateRigidStatic(_scene, _myShape, _position, _rotation, _properties.PhysxMaterial);
+            JoltActor staticActor = JoltActorFactory.CreateRigidStatic(_scene, _myShape, _position, _rotation, _properties.MaterialImpl);
 
             this.ReassignActors(null, staticActor, null, _isPhysical);
         }
@@ -1850,8 +1999,8 @@ namespace InWorldz.PhysxPhysics
 
         public override void AddForceSync(LibreMetaverse.Vector3 force, LibreMetaverse.Vector3 forceOffset, ForceType type)
         {
-            PhysX.Math.Vector3 pforce  = PhysUtil.OmvVectorToPhysx(force);
-            PhysX.Math.Vector3 poffset = PhysUtil.OmvVectorToPhysx(forceOffset);
+            System.Numerics.Vector3 pforce  = PhysUtil.OmvVectorToJolt(force);
+            System.Numerics.Vector3 poffset = PhysUtil.OmvVectorToJolt(forceOffset);
 
             //these property setter force types need to be set and assigned regardless
             //of if the object is currently a free dynamic
@@ -1889,22 +2038,24 @@ namespace InWorldz.PhysxPhysics
                 switch (type)
                 {
                     case ForceType.LocalAngularImpulse:
-                        _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(force * _rotation), PhysX.ForceMode.Impulse, true);
+                        Bodies.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(force * _rotation));
                         break;
 
                     case ForceType.GlobalAngularImpulse:  // this really means GlobalAngularImpulse
-                        _dynActor.AddTorque(pforce, PhysX.ForceMode.Impulse, true);
+                        Bodies.AddAngularImpulse(_body, pforce);
                         break;
 
                     case ForceType.LocalLinearImpulse:
-                        _dynActor.AddLocalForceAtLocalPosition(PhysUtil.OmvVectorToPhysx(force), PhysUtil.OmvVectorToPhysx(_centerOfMassLocalPose.Position), PhysX.ForceMode.Impulse, true);
+                        //a local impulse at the centre of mass
+                        Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(force * _rotation));
                         break;
 
                     case ForceType.GlobalLinearImpulse:
-                        if (poffset == PhysX.Math.Vector3.Zero)
-                            _dynActor.AddForce(pforce, PhysX.ForceMode.Impulse, true);
+                        if (poffset == System.Numerics.Vector3.Zero)
+                            Bodies.AddImpulse(_body, pforce);
                         else
-                            _dynActor.AddForceAtLocalPosition(pforce, poffset, PhysX.ForceMode.Impulse, true);
+                            //the offset is in the body's frame, from its origin (the root prim)
+                            Bodies.AddImpulse(_body, pforce, PhysUtil.OmvVectorToJolt(_position + forceOffset * _rotation));
                         break;
 
                     case ForceType.ReplaceGlobalAngularVelocity:
@@ -1931,37 +2082,50 @@ namespace InWorldz.PhysxPhysics
 
         private void ReplaceLinearVelocity(LibreMetaverse.Vector3 force, bool local)
         {
-            LibreMetaverse.Vector3 currLinearVel = PhysUtil.PhysxVectorToOmv(_dynActor.LinearVelocity);
+            LibreMetaverse.Vector3 currLinearVel = PhysUtil.JoltVectorToOmv(Bodies.GetLinearVelocity(_body));
 
             if (local)
             {
                 force = force * _rotation;
+            }
 
-                _dynActor.AddForce(-_dynActor.LinearVelocity, PhysX.ForceMode.VelocityChange, true);
-                _dynActor.AddForce(PhysUtil.OmvVectorToPhysx(force), PhysX.ForceMode.VelocityChange, true);
-            }
-            else
-            {
-                _dynActor.AddForce(PhysUtil.OmvVectorToPhysx(force - currLinearVel), PhysX.ForceMode.VelocityChange, true);
-            }
+            //PhysX applied two velocity changes for the local case, -current then +force: the same
+            Bodies.AddLinearVelocity(_body, PhysUtil.OmvVectorToJolt(force - currLinearVel));
         }
 
         private void ReplaceAngularVelocity(LibreMetaverse.Vector3 force, bool local)
         {
-            LibreMetaverse.Vector3 currentAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+            LibreMetaverse.Vector3 currentAngVel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
 
             if (local)
             {
                 force = force * _rotation;
-                _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(force - currentAngVel), PhysX.ForceMode.VelocityChange, true);
+                AddAngularVelocityChange(force - currentAngVel);
             }
             else
             {
-                _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(force - currentAngVel), PhysX.ForceMode.VelocityChange, true);
+                AddAngularVelocityChange(force - currentAngVel);
             }
         }
 
-        private void ChangeToChild(PhysxPrim parent, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
+        /// <summary>
+        /// PhysX's AddTorque in ForceMode.VelocityChange: changes the angular velocity by the
+        /// given amount, whatever the inertia
+        /// </summary>
+        private void AddAngularVelocityChange(LibreMetaverse.Vector3 change)
+        {
+            Bodies.AddLinearAndAngularVelocity(_body, System.Numerics.Vector3.Zero, PhysUtil.OmvVectorToJolt(change));
+        }
+
+        /// <summary>
+        /// PhysX's AddForce in ForceMode.VelocityChange
+        /// </summary>
+        private void AddLinearVelocityChange(LibreMetaverse.Vector3 change)
+        {
+            Bodies.AddLinearVelocity(_body, PhysUtil.OmvVectorToJolt(change));
+        }
+
+        private void ChangeToChild(JoltPrim parent, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
         {
             _parentPrim = parent;
 
@@ -1970,17 +2134,19 @@ namespace InWorldz.PhysxPhysics
 
             //if we have children, we need to unref their shapes here, as our new parent (ours and our children)
             //may require different shape types and will be rebuilt
-            this.DeleteActor(_actor, _myShape, _isPhysical, DeleteActorFlags.UnrefChildShapes);
+            bool hadBody = _hasBody;
+            _hasBody = false;
+            this.DeleteActor(hadBody, _body, _compound, _bodyShape, _myShape, _isPhysical, DeleteActorFlags.UnrefChildShapes);
 
-            _actor = null;
-            _dynActor = null;
+            _compound = null;
+            _bodyShape = null;
             _myShape = null;
 
             _position = localPos;
             _rotation = localRot;
         }
 
-        internal void LinkPrimAsChildSync(PhysicsShape childShape, PhysxPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
+        internal void LinkPrimAsChildSync(PhysicsShape childShape, JoltPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
             newChild.ChangeToChild(this, localPos, localRot);
@@ -1988,46 +2154,33 @@ namespace InWorldz.PhysxPhysics
             this.CombineChildShape(childShape, newChild, localPos, localRot, delayInertiaRecalc);
         }
 
-        private void CombineChildShape(PhysicsShape childShape, PhysxPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
+        private void CombineChildShape(PhysicsShape childShape, JoltPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
-            //calculate the local rotation for the new shape we'll add to replace the combined child
-            PhysX.Math.Matrix localPose = PhysUtil.PositionToMatrix(localPos, localRot);
-
             if (!_isPhysical || this.CheckComplexityLimitsWithNewChild(childShape))
             {
-                try
+                bool attached = AddPartShape(_compound, newChild, childShape, localPos, localRot);
+
+                _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, Attached = attached });
+                if (attached)
                 {
-                    List<PhysX.Shape> actorShapes = childShape.AssignToActor(_actor, newChild.PhysxProperties.PhysxMaterial.PhyMaterial, localPose, _isPhysical);
-
-                    _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, PhyShapes = actorShapes });
-                    foreach (PhysX.Shape shape in actorShapes)
-                    {
-                        _shapeToPrimIndex.Add(shape, newChild);
-                    }
-
-                    CollisionGroup.SetCollisionGroup(_collisionGroup, actorShapes);
-
-                    if (!delayInertiaRecalc) UpdateMassAndInertia();
-
-                    if (newChild.Properties.WantsCollisionNotification)
-                    {
-                        this.EnableChildCollisionEventsSync(newChild, true);
-                    }
-
-                    newChild._isPhysical = _isPhysical;
+                    _shapeToPrimIndex.Add(newChild.PartId, newChild);
+                    _totalComplexity += childShape.Complexity;
                 }
-                catch (NullReferenceException e) //this catch is in place to try and find an obscure bug where a cast inside the C++/CLI side of the physx sdk throws
+
+                if (!delayInertiaRecalc) UpdateMassAndInertia();
+
+                if (newChild.Properties.WantsCollisionNotification)
                 {
-                    m_log.ErrorFormat("[InWorldz.PhysX] Unable to assign child shapes to a physactor: {0}, Material: {1}, Pose: {2}", e, newChild.PhysxProperties.PhysxMaterial.PhyMaterial, localPose);
-                    _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, PhyShapes = new List<PhysX.Shape>(0) });
-                    childShape.DecRef();
+                    this.EnableChildCollisionEventsSync(newChild, true);
                 }
+
+                newChild._isPhysical = _isPhysical;
             }
             else
             {
                 //too complex, free the child shape and issue a warning to the owner
-                _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, PhyShapes = new List<PhysX.Shape>(0) });
+                _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, Attached = false });
 
                 childShape.DecRef();
             }
@@ -2043,62 +2196,225 @@ namespace InWorldz.PhysxPhysics
             int newComplexity = childShape.Complexity + this.TotalComplexity;
             if (newComplexity > MAX_DYNAMIC_COMPLEXITY)
             {
-                TriggerComplexityError(String.Format("Object was too complex to be made physical: ({0} of {1} convex hulls)", newComplexity, PhysxPrim.MAX_DYNAMIC_COMPLEXITY));
+                TriggerComplexityError(String.Format("Object was too complex to be made physical: ({0} of {1} convex hulls)", newComplexity, JoltPrim.MAX_DYNAMIC_COMPLEXITY));
                 return false;
             }
 
             return true;
         }
 
+        /// <summary>
+        /// Gives the body our compound as it now is, and, for a physical object, the mass,
+        /// centre of mass and inertia of its parts at their own densities. Called after every
+        /// change to the compound, as PhysX needed UpdateMassAndInertia after one.
+        /// </summary>
         internal void UpdateMassAndInertia()
         {
-            if (_dynActor != null && IsPhysical)
-            {
-                if (_childShapes.Count == 0)
-                {
-                    _dynActor.UpdateMassAndInertia(_properties.Material.Density);
-                }
-                else
-                {
-                    UpdateMassAndInertiaWithChildShapeDensities();
-                }
+            if (!_hasBody) return;
 
-                CacheMassData();
+            bool physical = HasDynActor && IsPhysical;
+
+            MassProperties massProperties = default(MassProperties);
+            System.Numerics.Vector3 centerOfMass = System.Numerics.Vector3.Zero;
+            bool haveMass = physical && ComputeMassProperties(out massProperties, out centerOfMass);
+
+            // Jolt puts a compound's centre of mass where uniform density would; the offset moves
+            // it to the density-weighted one. The compound's own centre is never adjusted, so the
+            // body keeps its origin (the root prim) through every SetShape.
+            System.Numerics.Vector3 offset = haveMass ? centerOfMass - _compound.CenterOfMass : System.Numerics.Vector3.Zero;
+
+            Shape newBodyShape = new OffsetCenterOfMassShape(offset, _compound);
+            Bodies.SetShape(_body, newBodyShape, false, IsFreeDynamic ? Activation.Activate : Activation.DontActivate);
+            _bodyShape.Dispose();
+            _bodyShape = newBodyShape;
+
+            if (haveMass)
+            {
+                BodyLockInterface locks = _scene.World.System.BodyLockInterface;
+                BodyLockWrite bodyLock;
+                locks.LockWrite(_body, out bodyLock);
+                try
+                {
+                    if (bodyLock.Succeeded)
+                        bodyLock.Body.MotionProperties.SetMassProperties(AllowedDOFs.All, massProperties);
+                }
+                finally
+                {
+                    locks.UnlockWrite(bodyLock);
+                }
             }
+
+            if (HasDynActor) CacheMassData();
         }
 
         /// <summary>
-        /// Runs through all of our shapes and updates the mass/interia information from
-        /// our primary shape and its materials as well as child shapes and materials
+        /// The mass properties of our parts, each at its prim's density, about their common
+        /// centre of mass; what PhysX's UpdateMassAndInertia(densities) computed.
         /// </summary>
-        private void UpdateMassAndInertiaWithChildShapeDensities()
+        /// <param name="centerOfMass">The centre of mass in the body's frame (the root prim's)</param>
+        /// <returns>False if no part has a volume (no shape, or only meshes)</returns>
+        private bool ComputeMassProperties(out MassProperties result, out System.Numerics.Vector3 centerOfMass)
         {
-            List<float> densities = new List<float>();
-            //iterate our shapes in order and retrieve the density information for each shape
-            foreach (PhysX.Shape shape in _actor.Shapes)
+            List<MassPart> parts = new List<MassPart>(_childShapes.Count + 1);
+
+            AddMassPart(parts, _myShape, LibreMetaverse.Vector3.Zero, LibreMetaverse.Quaternion.Identity, _properties.Material.Density);
+            foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _childShapes)
             {
-                PhysxPrim prim;
-                if (_shapeToPrimIndex.TryGetValue(shape, out prim))
+                if (kvp.Value.Attached)
                 {
-                    densities.Add(prim.Properties.Material.Density);
-                }
-                else
-                {
-                    m_log.ErrorFormat("[InWorldz.PhysxPhysics] Unable to find child or primary prim relating to shape, setting density to default");
-                    densities.Add(Material.WOOD.Density);
+                    AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density);
                 }
             }
 
-            _dynActor.UpdateMassAndInertia(densities.ToArray(), null);
+            return CombineMassParts(parts, out result, out centerOfMass);
+        }
+
+        internal struct MassPart
+        {
+            public float Mass;
+
+            /// <summary>Centre of mass in the body's frame</summary>
+            public System.Numerics.Vector3 Center;
+
+            /// <summary>Inertia about the part's own centre of mass, in the body's frame (3x3)</summary>
+            public double[,] Inertia;
+        }
+
+        private static void AddMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos,
+            LibreMetaverse.Quaternion localRot, float density)
+        {
+            if (shape == null || shape.JoltShape == null || shape.Type == OpenSim.Region.Physics.Manager.ShapeType.TriMesh) return;
+
+            Shape joltShape = shape.JoltShape;
+            MassProperties mp = joltShape.MassProperties;
+            if (mp.Mass <= 0.0f) return;
+
+            // Jolt computes convex shapes at its default density; scale to the prim's.
+            float scale = density / PhysicsShape.JOLT_DEFAULT_DENSITY;
+
+            System.Numerics.Quaternion rot = PhysUtil.OmvRotationToJolt(localRot);
+            double[,] r = RotationMatrix(rot);
+            double[,] local = new double[3, 3]
+            {
+                { mp.Inertia.M11, mp.Inertia.M12, mp.Inertia.M13 },
+                { mp.Inertia.M21, mp.Inertia.M22, mp.Inertia.M23 },
+                { mp.Inertia.M31, mp.Inertia.M32, mp.Inertia.M33 },
+            };
+
+            // R I R^T, scaled to the density
+            double[,] inertia = new double[3, 3];
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < 3; k++)
+                        for (int l = 0; l < 3; l++)
+                            sum += r[i, k] * local[k, l] * r[j, l];
+                    inertia[i, j] = sum * scale;
+                }
+
+            parts.Add(new MassPart
+            {
+                Mass = mp.Mass * scale,
+                Center = PhysUtil.OmvVectorToJolt(localPos) + System.Numerics.Vector3.Transform(joltShape.CenterOfMass, rot),
+                Inertia = inertia,
+            });
+        }
+
+        /// <summary>
+        /// Sums parts into one body's mass properties with the parallel axis theorem.
+        /// </summary>
+        internal static bool CombineMassParts(List<MassPart> parts, out MassProperties result, out System.Numerics.Vector3 centerOfMass)
+        {
+            result = default(MassProperties);
+            centerOfMass = System.Numerics.Vector3.Zero;
+
+            double mass = 0;
+            System.Numerics.Vector3 weighted = System.Numerics.Vector3.Zero;
+            foreach (MassPart part in parts)
+            {
+                mass += part.Mass;
+                weighted += part.Center * part.Mass;
+            }
+
+            if (mass <= 0) return false;
+
+            centerOfMass = weighted / (float)mass;
+
+            double[,] total = new double[3, 3];
+            foreach (MassPart part in parts)
+            {
+                System.Numerics.Vector3 d = part.Center - centerOfMass;
+                double[] dv = { d.X, d.Y, d.Z };
+                double dd = d.LengthSquared();
+
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                        total[i, j] += part.Inertia[i, j] + part.Mass * ((i == j ? dd : 0.0) - dv[i] * dv[j]);
+            }
+
+            result.Mass = (float)mass;
+
+            // Symmetric, so row- and column-major layouts agree.
+            result.Inertia = new System.Numerics.Matrix4x4(
+                (float)total[0, 0], (float)total[0, 1], (float)total[0, 2], 0f,
+                (float)total[1, 0], (float)total[1, 1], (float)total[1, 2], 0f,
+                (float)total[2, 0], (float)total[2, 1], (float)total[2, 2], 0f,
+                0f, 0f, 0f, 1f);
+            return true;
+        }
+
+        /// <summary>
+        /// The rotation matrix of a unit quaternion, acting on column vectors
+        /// </summary>
+        private static double[,] RotationMatrix(System.Numerics.Quaternion q)
+        {
+            double x = q.X, y = q.Y, z = q.Z, w = q.W;
+            return new double[3, 3]
+            {
+                { 1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w) },
+                { 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w) },
+                { 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y) },
+            };
         }
 
         private void CacheMassData()
         {
-            _mass = _dynActor.Mass;
-            _centerOfMassLocalPose = PhysUtil.MatrixToPose(_dynActor.CenterOfMassLocalPose);
-            _massSpaceInertiaTensor = PhysUtil.PhysxVectorToOmv(_dynActor.MassSpaceInertiaTensor);
+            float inverseMass = 0.0f;
+            System.Numerics.Vector3 inverseInertia = System.Numerics.Vector3.Zero;
+            System.Numerics.Quaternion inertiaRotation = System.Numerics.Quaternion.Identity;
 
-            PhysX.Math.Vector3 bbExtents = _dynActor.WorldBounds.Extents;
+            BodyLockInterface locks = _scene.World.System.BodyLockInterface;
+            BodyLockRead bodyLock;
+            locks.LockRead(_body, out bodyLock);
+            try
+            {
+                if (bodyLock.Succeeded)
+                {
+                    MotionProperties motion = bodyLock.Body.MotionProperties;
+                    inverseMass = motion.InverseMassUnchecked;
+                    inverseInertia = motion.InverseInertiaDiagonal;
+                    inertiaRotation = motion.InertiaRotation;
+                }
+            }
+            finally
+            {
+                locks.UnlockRead(bodyLock);
+            }
+
+            _mass = inverseMass > 0.0f ? 1.0f / inverseMass : 0.0f;
+
+            // PhysX's centre of mass pose: the centre in the actor's frame, rotated to the
+            // principal axes of inertia; Jolt keeps the same two things.
+            LibreMetaverse.Quaternion comRotation = PhysUtil.JoltRotationToOmv(inertiaRotation);
+            if (comRotation.ApproxEquals(LibreMetaverse.Quaternion.Identity, 1e-6f)) comRotation = LibreMetaverse.Quaternion.Identity;
+            _centerOfMassLocalPose = new Pose { Position = PhysUtil.JoltVectorToOmv(_bodyShape.CenterOfMass), Rotation = comRotation };
+            _massSpaceInertiaTensor = new LibreMetaverse.Vector3(
+                inverseInertia.X > 0.0f ? 1.0f / inverseInertia.X : 0.0f,
+                inverseInertia.Y > 0.0f ? 1.0f / inverseInertia.Y : 0.0f,
+                inverseInertia.Z > 0.0f ? 1.0f / inverseInertia.Z : 0.0f);
+
+            LibreMetaverse.Vector3 bbExtents = GetWorldBounds().Extents;
 
             float bbLen = bbExtents.Length() * 2;
             if (_centerOfMassLocalPose.Position.Length() / bbLen > CENTER_OF_MASS_POS_TOLERANCE)    //check if the center of mass is too far off in general
@@ -2138,27 +2454,27 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ChildPrimOffsetChanged(PhysxPrim child, LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
+        private void ChildPrimOffsetChanged(JoltPrim child, LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             _scene.QueueCommand(new Commands.ChangeChildPrimOffsetCmd(this, child, newOffset, rotOffset));
         }
 
-        internal void ChildPrimOffsetChangedSync(PhysxPrim child, LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
+        internal void ChildPrimOffsetChangedSync(JoltPrim child, LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             RelatedShapes childShapes;
             if (_childShapes.TryGetValue(child, out childShapes))
             {
-                PhysX.Math.Matrix pose = PhysUtil.PositionToMatrix(newOffset, rotOffset);
-                foreach (PhysX.Shape shape in childShapes.PhyShapes)
-                {
-                    shape.LocalPose = pose;
-                }
+                int index = childShapes.Attached ? FindPartIndex(child) : -1;
 
-                UpdateMassAndInertia();
-
-                //reset to match the physical representation
+                //reset to match the physical representation (before the mass is computed from it)
                 child._position = newOffset;
                 child._rotation = rotOffset;
+
+                if (index >= 0)
+                {
+                    _compound.ModifyShape((uint)index, PhysUtil.OmvVectorToJolt(newOffset), PhysUtil.OmvRotationToJolt(rotOffset));
+                    UpdateMassAndInertia();
+                }
             }
         }
 
@@ -2168,21 +2484,21 @@ namespace InWorldz.PhysxPhysics
         /// <param name="newShape"></param>
         /// <param name="childShapes"></param>
         /// <param name="physical"></param>
-        internal void RebuildPhysxActorWithNewShape(PhysicsShape newShape, Dictionary<PhysxPrim, RelatedShapes> newChildShapes, bool physical,
+        internal void RebuildActorWithNewShape(PhysicsShape newShape, Dictionary<JoltPrim, RelatedShapes> newChildShapes, bool physical,
             bool isChildUnlink)
         {
             if (HasActor || isChildUnlink)
             {
-                PhysX.RigidDynamic physActor;
+                JoltActor physActor;
                 if (physical)
                 {
-                    physActor = PhysxActorFactory.CreateRigidDynamic(_scene, newShape, _position, _rotation, physical, this.Selected, _properties.PhysxMaterial);
+                    physActor = JoltActorFactory.CreateRigidDynamic(_scene, newShape, _position, _rotation, physical, this.Selected, _properties.MaterialImpl);
                     if (isChildUnlink) _scene.AddPrimSync(this, physical, false);
                     _scene.PrimMadeDynamic(this);
                 }
                 else
                 {
-                    physActor = PhysxActorFactory.CreateRigidDynamic(_scene, newShape, _position, _rotation, physical, true, _properties.PhysxMaterial);
+                    physActor = JoltActorFactory.CreateRigidDynamic(_scene, newShape, _position, _rotation, physical, true, _properties.MaterialImpl);
                     if (isChildUnlink) _scene.AddPrimSync(this, physical, true);
                     _scene.PrimMadeStaticKinematic(this);
                 }
@@ -2206,7 +2522,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="physxPrim"></param>
         /// <param name="newShape"></param>
-        private void ChildShapeChanged(PhysxPrim physxPrim, PhysicsShape newShape)
+        private void ChildShapeChanged(JoltPrim physxPrim, PhysicsShape newShape)
         {
             PhysicsShape oldShape = this.RemoveChildShape(physxPrim);
 
@@ -2224,8 +2540,10 @@ namespace InWorldz.PhysxPhysics
         {
             if (!_disposed)
             {
-                List<PhysxPrim> childPrims = new List<PhysxPrim>(_childShapes.Keys);
-                this.DeleteActor(_actor, _myShape, _isPhysical, DeleteActorFlags.DestroyAll);
+                List<JoltPrim> childPrims = new List<JoltPrim>(_childShapes.Keys);
+                bool hadBody = _hasBody;
+                _hasBody = false;
+                this.DeleteActor(hadBody, _body, _compound, _bodyShape, _myShape, _isPhysical, DeleteActorFlags.DestroyAll);
 
                 _disposed = true;
 
@@ -2241,7 +2559,7 @@ namespace InWorldz.PhysxPhysics
 
         #endregion
 
-        private List<PhysxPrim> _childPrimsDelayedByMe = new List<PhysxPrim>();
+        private List<JoltPrim> _childPrimsDelayedByMe = new List<JoltPrim>();
         private bool _contactDebug;
 
         /// <summary>
@@ -2253,7 +2571,7 @@ namespace InWorldz.PhysxPhysics
         internal void BeginDelayCommands(Commands.ICommand initiator)
         {
             _scene.BeginDelayCommands(this, initiator);
-            foreach (PhysxPrim prim in _childShapes.Keys)
+            foreach (JoltPrim prim in _childShapes.Keys)
             {
                 _childPrimsDelayedByMe.Add(prim);
                 _scene.BeginDelayCommands(prim, initiator);
@@ -2266,7 +2584,7 @@ namespace InWorldz.PhysxPhysics
         internal void EndDelayCommands()
         {
             _scene.EndDelayCommands(this);
-            foreach (PhysxPrim prim in _childPrimsDelayedByMe)
+            foreach (JoltPrim prim in _childPrimsDelayedByMe)
             {
                 _scene.EndDelayCommands(prim);
             }
@@ -2294,7 +2612,7 @@ namespace InWorldz.PhysxPhysics
 
             if (childShape != null)
             {
-                this.RebuildPhysxActorWithNewShape(childShape, null, physical, true);
+                this.RebuildActorWithNewShape(childShape, null, physical, true);
             }
         }
 
@@ -2305,7 +2623,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="physxPrim"></param>
         /// <returns></returns>
-        private PhysicsShape UnlinkChild(PhysxPrim physxPrim)
+        private PhysicsShape UnlinkChild(JoltPrim physxPrim)
         {
             PhysicsShape retShape = RemoveChildShape(physxPrim);
             
@@ -2318,7 +2636,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="physxPrim">The child prim</param>
         /// <returns>The old shape</returns>
-        private PhysicsShape RemoveChildShape(PhysxPrim physxPrim)
+        private PhysicsShape RemoveChildShape(JoltPrim physxPrim)
         {
             PhysicsShape retShape = null;
             RelatedShapes childShapes;
@@ -2326,18 +2644,23 @@ namespace InWorldz.PhysxPhysics
             {
                 physxPrim.ClearTrackedTouches();
 
-                _scene.ForEachCharacter((PhysxCharacter character) =>
+#if PORT_PENDING_CHARACTERS
+                _scene.ForEachCharacter((JoltCharacter character) =>
                 {
                     character.InvalidateControllerCacheIfContacting(this);
                 }
                 );
+#endif
 
                 retShape = childShapes.ChildShape;
 
-                foreach (PhysX.Shape shape in childShapes.PhyShapes)
+                if (childShapes.Attached)
                 {
-                    shape.Dispose();
-                    _shapeToPrimIndex.Remove(shape);
+                    int index = FindPartIndex(physxPrim);
+                    if (index >= 0) _compound.RemoveShape((uint)index);
+
+                    _shapeToPrimIndex.Remove(physxPrim.PartId);
+                    _totalComplexity -= childShapes.ChildShape.Complexity;
                 }
 
                 _childShapes.Remove(physxPrim);
@@ -2355,6 +2678,11 @@ namespace InWorldz.PhysxPhysics
             return retShape;
         }
 
+        // PhysX delivered contact notifications only for shapes whose filter data asked for them,
+        // so the methods below rewrote the flags on every shape. Jolt's contact callback asks the
+        // prims instead (WantsCollisionNotification, ChildrenWantCollisionNotification and
+        // ContactDebug), so they keep only the bookkeeping.
+
         /// <summary>
         /// Begins a debug of dynamic objects when the physics frame time has gone too high.
         /// All collisions are redirected to the debug manager and it is then up to the debug manager to resolve the situation
@@ -2363,53 +2691,36 @@ namespace InWorldz.PhysxPhysics
         {
             if (HasActor)   //We only want to do this directly if we're a parent
             {
-                this.SetTouchNotificationOnGivenShapes(CONTACT_NOTIFICATION_FLAGS, _actor.Shapes);
                 _contactDebug = true;
             }
         }
 
         /// <summary>
-        /// Begins a debug of dynamic objects when the physics frame time has gone too high.
-        /// All collisions are redirected to the debug manager and it is then up to the debug manager to resolve the situation
+        /// Ends a debug of dynamic objects started by <see cref="DebugCollisionContactsSync"/>
         /// </summary>
         internal void StopDebuggingCollisionContactsSync()
         {
             if (HasActor)   //We only want to do this directly if we're a parent
             {
-                if (_properties.WantsCollisionNotification)
-                {
-                    this.SetTouchNotificationOnGivenShapes(TOUCH_NOTIFICATION_FLAGS, _actor.Shapes);
-                }
-                else
-                {
-                    this.SetTouchNotificationOnGivenShapes(0, _actor.Shapes);
-                }
-
-                //If we still have children that want notification, re-enable the shapes
-                if (_numChildPrimsWantingCollisionNotification > 0)
-                {
-                    foreach (KeyValuePair<PhysxPrim, RelatedShapes> childShapes in _childShapes)
-                    {
-                        if (childShapes.Key.PhysxProperties.WantsCollisionNotification)
-                        {
-                            SetTouchNotificationOnGivenShapes(TOUCH_NOTIFICATION_FLAGS, childShapes.Value.PhyShapes);
-                        }
-                    }
-                }
-
                 _contactDebug = false;
             }
         }
 
         /// <summary>
-        /// Sets the appropriate flags to enable the physx engine to begin passing 
-        /// collision notifications to this object
+        /// Whether contacts of this object are being collected by the contact debugger
+        /// </summary>
+        internal bool ContactDebugActive
+        {
+            get { return _contactDebug; }
+        }
+
+        /// <summary>
+        /// Begins passing collision notifications to this object
         /// </summary>
         internal void EnableCollisionEventsSync()
         {
             if (HasActor)   //We only want to do this directly if we're a parent
             {
-                this.SetTouchNotificationOnGivenShapes(TOUCH_NOTIFICATION_FLAGS, _actor.Shapes);
                 _properties.WantsCollisionNotification = true;
                 _scene.PrimWantsCollisionRepeat(this);
                 RequestPhysicsNeedsPersistence();
@@ -2423,73 +2734,28 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ResetFilteringOnAllShapes()
-        {
-            foreach (PhysX.Shape shape in _actor.Shapes)
-            {
-                shape.ResetFiltering();
-            }
-        }
-
-        private void SetTouchNotificationOnGivenShapes(uint flags, IEnumerable<PhysX.Shape> shapes)
-        {
-            try
-            {
-                foreach (PhysX.Shape shape in shapes)
-                {
-                    shape.SimulationFilterData = new PhysX.FilterData(flags, shape.SimulationFilterData.Word1,
-                        shape.SimulationFilterData.Word2, shape.SimulationFilterData.Word3);
-
-                    if (_hasSimulated)
-                        shape.ResetFiltering();
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[PhysxPrim]: SetTouchNotificationOnGivenShapes exception:\n   {0}", e);
-            }
-        }
-
         /// <summary>
-        /// Enables collision notification for all shapes belonging to the given child
+        /// Accounts for a child prim that wants collision notification
         /// </summary>
         /// <param name="physxPrim">The child prim</param>
-        private void EnableChildCollisionEventsSync(PhysxPrim physxPrim, bool enable)
+        private void EnableChildCollisionEventsSync(JoltPrim physxPrim, bool enable)
         {
-            RelatedShapes shapes;
-            if (_childShapes.TryGetValue(physxPrim, out shapes))
-            {
-                this.SetTouchNotificationOnGivenShapes(enable ? TOUCH_NOTIFICATION_FLAGS : 0, shapes.PhyShapes);
-            }
-
+            // As the PhysX engine had it, disabling also counts up, so the root keeps asking for
+            // its children's contacts until the child is unlinked.
             _numChildPrimsWantingCollisionNotification++;
             _properties.ChildrenWantCollisionNotification = true;
             RequestPhysicsNeedsPersistence();
         }
 
         /// <summary>
-        /// Unsets the flags used to enable the physx engine to begin passing 
-        /// collision notifications to this object
+        /// Stops passing collision notifications to this object
         /// </summary>
         internal void DisableCollisionEventsSync()
         {
             if (HasActor)   
             {
-                this.SetTouchNotificationOnGivenShapes(0, _actor.Shapes);
                 _properties.WantsCollisionNotification = false;
                 _scene.PrimDisabledCollisionRepeat(this);
-
-                //If we still have children that want notification, re-enable the shapes
-                if (_numChildPrimsWantingCollisionNotification > 0)
-                {
-                    foreach (KeyValuePair<PhysxPrim, RelatedShapes> childShapes in _childShapes)
-                    {
-                        if (childShapes.Key.PhysxProperties.WantsCollisionNotification)
-                        {
-                            SetTouchNotificationOnGivenShapes(TOUCH_NOTIFICATION_FLAGS, childShapes.Value.PhyShapes);
-                        }
-                    }
-                }
             }
             else    //We need to tell our parent that we no longer need notification
             {
@@ -2501,6 +2767,7 @@ namespace InWorldz.PhysxPhysics
             RequestPhysicsNeedsPersistence();
         }
 
+#if PORT_PENDING_CONTACTS
         /// <summary>
         /// Called by the physx scene when a new contact has been made on a prim requesting notification
         /// </summary>
@@ -2522,7 +2789,7 @@ namespace InWorldz.PhysxPhysics
             {
                 object[] userData = new object[] { contactPairHeader.Actors[0].UserData, contactPairHeader.Actors[1].UserData };
 
-                if (Util.AllAre<object, PhysxPrim>(userData))
+                if (Util.AllAre<object, JoltPrim>(userData))
                 {
                     HandleContactChangeWithOtherPrim(contactPairHeader, pairs);     //Dealing with contact between this prim and another prim
                 }
@@ -2530,7 +2797,7 @@ namespace InWorldz.PhysxPhysics
                 {
                     HandleContactChangeWithGround(contactPairHeader, pairs);        //Dealing with contact between this prim and the ground
                 }
-                else if (Util.AnyAre<object, PhysxCharacter>(userData))
+                else if (Util.AnyAre<object, JoltCharacter>(userData))
                 {
                     HandleContactChangeWithCharacter(contactPairHeader, pairs, actorIndex);     //Dealing with contact between this prim and a character
                 }
@@ -2541,7 +2808,7 @@ namespace InWorldz.PhysxPhysics
         {
             foreach (PhysX.ContactPair pair in pairs)
             {
-                PhysxPrim prim = null;
+                JoltPrim prim = null;
                 PhysX.Shape ourShape = null;
 
                 if (TryFindOurShape(pair, ref prim, ref ourShape))
@@ -2602,18 +2869,18 @@ namespace InWorldz.PhysxPhysics
                 return;
             }
 
-            PhysxCharacter other;
-            other = contactPairHeader.Actors[ourActorIndex == 0 ? 1 : 0].UserData as PhysxCharacter;
+            JoltCharacter other;
+            other = contactPairHeader.Actors[ourActorIndex == 0 ? 1 : 0].UserData as JoltCharacter;
 
             if (other == null)
             {
-                m_log.ErrorFormat("[InWorldz.Physx] {0} Contact change with PhysxCharacter, but instance is null", this.SOPName);
+                m_log.ErrorFormat("[InWorldz.Physx] {0} Contact change with JoltCharacter, but instance is null", this.SOPName);
                 return;
             }
 
             foreach (PhysX.ContactPair pair in pairs)
             {
-                PhysxPrim prim = null;
+                JoltPrim prim = null;
                 PhysX.Shape ourShape = null;
 
                 TryFindOurShape(pair, ref prim, ref ourShape);
@@ -2625,7 +2892,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private bool TryFindOurShape(PhysX.ContactPair pair, ref PhysxPrim prim, ref PhysX.Shape ourShape)
+        private bool TryFindOurShape(PhysX.ContactPair pair, ref JoltPrim prim, ref PhysX.Shape ourShape)
         {
             if (pair.Shapes[0] != null && _shapeToPrimIndex.TryGetValue(pair.Shapes[0], out prim))
             {
@@ -2647,7 +2914,7 @@ namespace InWorldz.PhysxPhysics
         /// <param name="shape"></param>
         /// <param name="character"></param>
         /// <param name="collisionEventUpdateType"></param>
-        internal void OnCharacterContactChangeSync(PhysX.Shape shape, PhysxCharacter character, CollisionEventUpdateType collisionEventUpdateType)
+        internal void OnCharacterContactChangeSync(PhysX.Shape shape, JoltCharacter character, CollisionEventUpdateType collisionEventUpdateType)
         {
             if (_collisionGroup == CollisionGroupFlag.PhysicalPhantom)
             {
@@ -2655,7 +2922,7 @@ namespace InWorldz.PhysxPhysics
                 return;
             }
 
-            PhysxPrim myPrim;
+            JoltPrim myPrim;
             if (_shapeToPrimIndex.TryGetValue(shape, out myPrim))
             {
                 myPrim.ProcessCharacterContactChange(collisionEventUpdateType == CollisionEventUpdateType.CollisionBegan ? 1 : -1, myPrim, shape, character);
@@ -2691,7 +2958,7 @@ namespace InWorldz.PhysxPhysics
             }
 
             //tracks the contact changes per-prim since we're getting them per-shape
-            Dictionary<Tuple<PhysxPrim, PhysxPrim>, int> contactChanges = new Dictionary<Tuple<PhysxPrim, PhysxPrim>, int>();
+            Dictionary<Tuple<JoltPrim, JoltPrim>, int> contactChanges = new Dictionary<Tuple<JoltPrim, JoltPrim>, int>();
 
             //track the pairs that have changed and collect the changes
             foreach (PhysX.ContactPair pair in pairs)
@@ -2703,15 +2970,15 @@ namespace InWorldz.PhysxPhysics
                     continue;
                 }
 
-                PhysxPrim prim = null;
-                PhysxPrim other = null;
+                JoltPrim prim = null;
+                JoltPrim other = null;
                 if (_shapeToPrimIndex.TryGetValue(pair.Shapes[0], out prim))
                 {
-                    other = pair.Shapes[1].Actor.UserData as PhysxPrim;
+                    other = pair.Shapes[1].Actor.UserData as JoltPrim;
                 }
                 else if (_shapeToPrimIndex.TryGetValue(pair.Shapes[1], out prim))
                 {
-                    other = pair.Shapes[0].Actor.UserData as PhysxPrim;
+                    other = pair.Shapes[0].Actor.UserData as JoltPrim;
                 }
 
                 if (other != null && other.CollisionGrp == CollisionGroupFlag.PhysicalPhantom)
@@ -2735,7 +3002,7 @@ namespace InWorldz.PhysxPhysics
 
                     if (change != 0)
                     {
-                        Tuple<PhysxPrim, PhysxPrim> key = new Tuple<PhysxPrim, PhysxPrim>(prim, other);
+                        Tuple<JoltPrim, JoltPrim> key = new Tuple<JoltPrim, JoltPrim>(prim, other);
 
                         if (contactChanges.ContainsKey(key))
                         {
@@ -2760,7 +3027,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="change"></param>
         /// <param name="other"></param>
-        private void ProcessContactChange(int change, PhysxPrim ourPrim, PhysxPrim other)
+        private void ProcessContactChange(int change, JoltPrim ourPrim, JoltPrim other)
         {
             //track this collision here if we're interested in getting notifications
             if (_properties.WantsCollisionNotification)
@@ -2769,13 +3036,13 @@ namespace InWorldz.PhysxPhysics
             }
 
             //tell the parent about the collision if it wants to know
-            if (IsChild && _parentPrim.PhysxProperties.WantsCollisionNotification)
+            if (IsChild && _parentPrim.JoltProperties.WantsCollisionNotification)
             {
                 _parentPrim.ProcessContactChange(change, ourPrim, other);
             }
         }
 
-        private void ProcessContactChangeLocally(int change, PhysxPrim ourPrim, PhysxPrim other)
+        private void ProcessContactChangeLocally(int change, JoltPrim ourPrim, JoltPrim other)
         {
             int current;
             if (!_touchCounts.Value.TryGetValue(other, out current))
@@ -2799,7 +3066,7 @@ namespace InWorldz.PhysxPhysics
                 //NOTE: We supply the other collider's UUID here just in case the prim has been deleted
                 ourPrim.SendCollisionUpdate(new CollisionEventUpdate { OtherColliderLocalId = other._localId, OtherColliderUUID = other._uuid, Type = CollisionEventUpdateType.CollisionEnded });
                 _touchCounts.Value.Remove(other);
-                other.OnDeleted -= new Action<PhysxPrim>(other_OnDeleted);
+                other.OnDeleted -= new Action<JoltPrim>(other_OnDeleted);
                 _primsBeingWatchedForDeletes.Value.Remove(other);
 
                 return;
@@ -2809,7 +3076,7 @@ namespace InWorldz.PhysxPhysics
             {
                 //we have begun colliding with a new object
                 ourPrim.SendCollisionUpdate(new CollisionEventUpdate { OtherColliderLocalId = other._localId, Type = CollisionEventUpdateType.CollisionBegan });
-                other.OnDeleted += new Action<PhysxPrim>(other_OnDeleted);
+                other.OnDeleted += new Action<JoltPrim>(other_OnDeleted);
                 _primsBeingWatchedForDeletes.Value.Add(other);
             }
 
@@ -2822,7 +3089,7 @@ namespace InWorldz.PhysxPhysics
         /// Called by a prim when it has been deleted so that we can clean up our internal state
         /// </summary>
         /// <param name="obj"></param>
-        void other_OnDeleted(PhysxPrim other)
+        void other_OnDeleted(JoltPrim other)
         {
             int count;
             if (_touchCounts.Value.TryGetValue(other, out count))
@@ -2838,7 +3105,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="change"></param>
         /// <param name="other"></param>
-        private void ProcessCharacterContactChange(int change, PhysxPrim ourPrim, PhysX.Shape primShape, PhysxCharacter other)
+        private void ProcessCharacterContactChange(int change, JoltPrim ourPrim, PhysX.Shape primShape, JoltCharacter other)
         {
             if (IsChild && _properties.WantsCollisionNotification)
             {
@@ -2854,7 +3121,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void HandleTrackedCharacterContactChange(int change, PhysxPrim ourPrim, PhysX.Shape primShape, PhysxCharacter other)
+        private void HandleTrackedCharacterContactChange(int change, JoltPrim ourPrim, PhysX.Shape primShape, JoltCharacter other)
         {
             HashSet<PhysX.Shape> collidingShapes;
             if (!_avatarTouchCounts.Value.TryGetValue(other, out collidingShapes))
@@ -2903,12 +3170,12 @@ namespace InWorldz.PhysxPhysics
             return;
         }
 
-        internal void ContactedCharacterDeleted(PhysxCharacter physxCharacter)
+        internal void ContactedCharacterDeleted(JoltCharacter physxCharacter)
         {
             TerminateAvatarContacts(physxCharacter);
         }
 
-        private void TerminateAvatarContacts(PhysxCharacter physxCharacter)
+        private void TerminateAvatarContacts(JoltCharacter physxCharacter)
         {
             if (_avatarTouchCounts.IsValueCreated)
             {
@@ -2921,7 +3188,7 @@ namespace InWorldz.PhysxPhysics
 
                     foreach (var shape in contactedShapes)
                     {
-                        PhysxPrim myPrim;
+                        JoltPrim myPrim;
                         if (_shapeToPrimIndex.TryGetValue(shape, out myPrim))
                         {
                             myPrim.ProcessCharacterContactChange(-1, myPrim, shape, physxCharacter);
@@ -2931,11 +3198,13 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
+#endif
+
         internal void WakeUp()
         {
             if (IsFreeDynamic)
             {
-                _dynActor.WakeUp();
+                Bodies.ActivateBody(_body);
             }
         }
 
@@ -2952,7 +3221,8 @@ namespace InWorldz.PhysxPhysics
                 _touchCounts.Value.Clear();
             }*/
 
-            this.ResetFilteringOnAllShapes();
+            //PhysX's ResetFiltering: forget the cached contacts so they are found again
+            if (HasActor) Bodies.InvalidateContactCache(_body);
         }
 
         internal void SetBuoyancy(float buoyancy)
@@ -2976,19 +3246,11 @@ namespace InWorldz.PhysxPhysics
 
         private void ChangeGravityIfNeeded()
         {
-            if (_dynActor != null)
+            if (HasDynActor)
             {
-                PhysX.Actor actor = (PhysX.Actor)_dynActor;
-                if (this.WantsGravity && (actor.Flags & PhysX.ActorFlag.DisableGravity) != 0)
-                {
-                    //make sure gravity is in effect
-                    ((PhysX.Actor)_dynActor).Flags &= ~PhysX.ActorFlag.DisableGravity;
-                }
-                else if (!this.WantsGravity && (actor.Flags & PhysX.ActorFlag.DisableGravity) == 0)
-                {
-                    //simply cancel gravity
-                    ((PhysX.Actor)_dynActor).Flags |= PhysX.ActorFlag.DisableGravity;
-                }
+                //PhysX's DisableGravity flag; buoyancy and the gravity multiplier are forces
+                //applied in UpdateDynamicForVelocityTargets, as before
+                Bodies.SetGravityFactor(_body, this.WantsGravity ? 1.0f : 0.0f);
             }
         }
 
@@ -3014,10 +3276,8 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         /// <param name="material"></param>
         /// <param name="affectedPrim"></param>
-        private void SetMaterialSync(Material material, PhysxPrim affectedPrim, bool applyToObject)
+        private void SetMaterialSync(Material material, JoltPrim affectedPrim, bool applyToObject)
         {
-            IEnumerable<PhysX.Shape> shapes;
-
             if (applyToObject)
             {
                 ReplaceMaterialOnAllShapes(material);
@@ -3025,64 +3285,52 @@ namespace InWorldz.PhysxPhysics
             }
 
             
-            if (affectedPrim == this)
+            if (affectedPrim != this && !_childShapes.ContainsKey(affectedPrim))
             {
-                shapes = _actor.Shapes;
-            }
-            else
-            {
-                RelatedShapes childShapes;
-                if (_childShapes.TryGetValue(affectedPrim, out childShapes))
-                {
-                    shapes = childShapes.PhyShapes;
-                }
-                else
-                {
-                    m_log.ErrorFormat("[InWorldz.PhysxPhysics] Asked to set material for unknown child shape");
-                    return;
-                }
+                m_log.ErrorFormat("[Halcyon.Physics] Asked to set material for unknown child shape");
+                return;
             }
 
-            ReplaceMaterialOnShapes(material, affectedPrim, shapes);
+            ReplaceMaterialOnShapes(material, affectedPrim);
         }
 
         private void ReplaceMaterialOnAllShapes(Material material)
         {
             //place the primary copy of this material on the root prim
-            ReplaceMaterialOnShapes(material, this, _primaryShapes);
+            ReplaceMaterialOnShapes(material, this);
 
             //duplicate the material for each child prim shape
             foreach (var childShape in _childShapes)
             {
-                ReplaceMaterialOnShapes(material.Duplicate(_scene.SceneImpl.Physics), childShape.Key, childShape.Value.PhyShapes);
+                ReplaceMaterialOnShapes(material.Duplicate(), childShape.Key);
             }    
         }
 
-        private void ReplaceMaterialOnShapes(Material material, PhysxPrim affectedPrim, IEnumerable<PhysX.Shape> shapes)
+        private void ReplaceMaterialOnShapes(Material material, JoltPrim affectedPrim)
         {
-            Material oldMaterial = affectedPrim.PhysxProperties.PhysxMaterial;
-            affectedPrim.PhysxProperties.PhysxMaterial = material;
+            Material oldMaterial = affectedPrim.JoltProperties.MaterialImpl;
+            affectedPrim.JoltProperties.MaterialImpl = material;
 
-            PhysX.Material[] materialArr = new PhysX.Material[] { material.PhyMaterial };
-            foreach (PhysX.Shape shape in shapes)
+            // Parts' materials are combined per contact by the contact callback (phase 5); the
+            // body's own values are the root's until then.
+            if (affectedPrim == this)
             {
-                shape.SetMaterials(materialArr);
+                Bodies.SetFriction(_body, material.DynamicFriction);
+                Bodies.SetRestitution(_body, material.Restitution);
             }
 
             if (oldMaterial.Density != material.Density) UpdateMassAndInertia();
-
-            oldMaterial.CheckedDispose();
         }
 
         /// <summary>
         /// Returns a list of the root and child prims that make up this object
         /// </summary>
         /// <returns></returns>
-        internal IEnumerable<PhysxPrim> GetComposingPrims()
+        internal IEnumerable<JoltPrim> GetComposingPrims()
         {
             yield return this;
 
-            foreach (PhysxPrim child in _childShapes.Keys)
+            foreach (JoltPrim child in _childShapes.Keys)
             {
                 yield return child;
             }
@@ -3119,8 +3367,7 @@ namespace InWorldz.PhysxPhysics
 
                 if (IsFreeDynamic)
                 {
-                    _dynActor.LinearVelocity = PhysUtil.OmvVectorToPhysx(rootVelocity);
-                    _dynActor.AngularVelocity = PhysUtil.OmvVectorToPhysx(rootAngularVelocity);
+                    Bodies.SetLinearAndAngularVelocity(_body, PhysUtil.OmvVectorToJolt(rootVelocity), PhysUtil.OmvVectorToJolt(rootAngularVelocity));
                 }
             }
         }
@@ -3141,11 +3388,13 @@ namespace InWorldz.PhysxPhysics
 
                 if (_isPhysical)
                 {
-                    _dynActor.Flags = _dynActor.Flags | PhysX.RigidDynamicFlags.Kinematic;
+                    SetKinematicFlag(true);
+#if PORT_PENDING_VEHICLES
                     if (_vehicleDynamics != null)
                     {
                         _vehicleDynamics.OnPhysicsSuspended();
                     }
+#endif
                 }
 
                 lock (_properties)
@@ -3153,32 +3402,45 @@ namespace InWorldz.PhysxPhysics
                     // Adjust the move target if it is set.
                     if (_properties.MoveTargetTau != 0.0)
                     {
-                        LibreMetaverse.Vector3 target = _properties.MoveTarget;
-                        if (target.X >= Constants.RegionSize) target.X -= Constants.RegionSize;
-                        else if (target.X < 0) target.X += Constants.RegionSize;
-
-                        if (target.Y >= Constants.RegionSize) target.Y -= Constants.RegionSize;
-                        else if (target.Y < 0) target.Y += Constants.RegionSize;
-
-                        _properties.MoveTarget = target;
+                        _properties.MoveTarget = WrapIntoRegion(_properties.MoveTarget);
                     }
 
                     // Adjust the grab target if it is set.
                     if (_properties.GrabTargetTau != 0.0)
                     {
-                        LibreMetaverse.Vector3 target = _properties.GrabTarget;
-                        if (target.X >= Constants.RegionSize) target.X -= Constants.RegionSize;
-                        else if (target.X < 0) target.X += Constants.RegionSize;
-
-                        if (target.Y >= Constants.RegionSize) target.Y -= Constants.RegionSize;
-                        else if (target.Y < 0) target.Y += Constants.RegionSize;
-
-                        _properties.GrabTarget = target;
+                        _properties.GrabTarget = WrapIntoRegion(_properties.GrabTarget);
                     }
                 }
 
                 _suspendedOn = suspendTime;
             }
+        }
+
+        private static LibreMetaverse.Vector3 WrapIntoRegion(LibreMetaverse.Vector3 target)
+        {
+            if (target.X >= Constants.RegionSize) target = target.WithX(target.X - Constants.RegionSize);
+            else if (target.X < 0) target = target.WithX(target.X + Constants.RegionSize);
+
+            if (target.Y >= Constants.RegionSize) target = target.WithY(target.Y - Constants.RegionSize);
+            else if (target.Y < 0) target = target.WithY(target.Y + Constants.RegionSize);
+
+            return target;
+        }
+
+        /// <summary>
+        /// PhysX's kinematic flag on a dynamic actor: a body made kinematic stops simulating and
+        /// can be moved; made dynamic again it carries on from where it is
+        /// </summary>
+        internal void SetKinematicFlag(bool kinematic)
+        {
+            if (!HasDynActor) return;
+
+            MotionType wanted = kinematic ? MotionType.Kinematic : MotionType.Dynamic;
+            if (_motionType == wanted) return;
+
+            _motionType = wanted;
+            Bodies.SetMotionType(_body, wanted, kinematic ? Activation.DontActivate : Activation.Activate);
+            if (kinematic) Bodies.SetLinearAndAngularVelocity(_body, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
         }
 
         /// <summary>
@@ -3197,16 +3459,17 @@ namespace InWorldz.PhysxPhysics
                         DoResumeInterpolation();
                     }
 
-                    _dynActor.Flags = _dynActor.Flags & ~PhysX.RigidDynamicFlags.Kinematic;
+                    SetKinematicFlag(false);
 
                     //kick the prim to resume its velocity
-                    _dynActor.AngularVelocity = PhysUtil.OmvVectorToPhysx(_angularVelocity);
-                    _dynActor.LinearVelocity = PhysUtil.OmvVectorToPhysx(_velocity);
+                    Bodies.SetLinearAndAngularVelocity(_body, PhysUtil.OmvVectorToJolt(_velocity), PhysUtil.OmvVectorToJolt(_angularVelocity));
 
+#if PORT_PENDING_VEHICLES
                     if (_vehicleDynamics != null)
                     {
                         _vehicleDynamics.OnPhysicsResumed();
                     }
+#endif
 
                     RequestPhysicsTerseUpdate();
                 }
@@ -3232,15 +3495,24 @@ namespace InWorldz.PhysxPhysics
             //interpolate
             LibreMetaverse.Vector3 oldPos = _position;
             _position = _position + (_velocity * (elapsed / 1000.0f));
-            _dynActor.GlobalPose = PhysUtil.PositionToMatrix(_position, _rotation);
+            SetBodyPose();
 
             EnsureObjectAboveGround();
             if (TryRezDepenetrate() != PenetrationStatus.Ok)
             {
                 //back out we're slammed into something
                 _position = oldPos;
-                _dynActor.GlobalPose = PhysUtil.PositionToMatrix(_position, _rotation);
+                SetBodyPose();
             }
+        }
+
+        /// <summary>
+        /// Teleports the body to _position and _rotation: PhysX's GlobalPose setter
+        /// </summary>
+        private void SetBodyPose()
+        {
+            Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(_position), PhysUtil.OmvRotationToJolt(_rotation),
+                IsFreeDynamic ? Activation.Activate : Activation.DontActivate);
         }
 
         public override void Suspend()
@@ -3255,7 +3527,10 @@ namespace InWorldz.PhysxPhysics
 
         public void SetCollisionGroup(CollisionGroupFlag group)
         {
-            CollisionGroup.SetCollisionGroup(group, _shapeToPrimIndex.Keys);
+            // PhysX wrote the group into every shape's filter data; the contact callback reads
+            // _collisionGroup (phase 5). Contacts already found keep their old answer until
+            // they are looked for again.
+            if (HasActor) Bodies.InvalidateContactCache(_body);
         }
 
         public void UpdateCollisionGroup(CollisionGroupFlag group)
@@ -3268,7 +3543,7 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this, 
-                    (PhysxScene scene) => 
+                    (JoltScene scene) => 
                     {
                         if (phantom)
                         {
@@ -3288,35 +3563,31 @@ namespace InWorldz.PhysxPhysics
             {
                 if (IsPhysical)
                 {
-                    m_log.ErrorFormat("[InWorldz.PhysX] Can not enable volumedetect while an object is still dynamic");
-                    throw new PhysxSdkException("Can not enable volumedetect while an object is still dynamic");
+                    m_log.ErrorFormat("[Halcyon.Physics] Can not enable volumedetect while an object is still dynamic");
+                    throw new JoltSdkException("Can not enable volumedetect while an object is still dynamic");
                 }
 
-                foreach (var shape in _shapeToPrimIndex.Keys)
-                {
-                    shape.Flags &= ~PhysX.ShapeFlag.SimulationShape;
-                    shape.Flags |= PhysX.ShapeFlag.TriggerShape;
-                }
+                //PhysX's trigger shapes: report overlaps, do not collide
+                _isSensor = true;
+                Bodies.SetIsSensor(_body, true);
 
                 SetCollisionGroup(CollisionGroupFlag.Trigger);
             }
             else
             {
-                foreach (var shape in _shapeToPrimIndex.Keys)
-                {
-                    shape.Flags &= ~PhysX.ShapeFlag.TriggerShape;
-                    shape.Flags |= PhysX.ShapeFlag.SimulationShape;
-                }
+                _isSensor = false;
+                Bodies.SetIsSensor(_body, false);
 
                 SetCollisionGroup(CollisionGroupFlag.Normal);
             }
         }
 
+#if PORT_PENDING_CONTACTS
         internal void OnTrigger(PhysX.TriggerPair pair)
         {
             if (pair.OtherShape == null) return;
 
-            PhysxPrim otherPrim = pair.OtherShape.Actor.UserData as PhysxPrim;
+            JoltPrim otherPrim = pair.OtherShape.Actor.UserData as JoltPrim;
 
             if (otherPrim != null)
             {
@@ -3326,11 +3597,11 @@ namespace InWorldz.PhysxPhysics
             {
                 if (pair.OtherShape.Actor == null || pair.OtherShape.Actor.UserData == null)
                 {
-                    m_log.Error("[InWorldz.PhysxPhysics] OnTrigger(): Could not resolve pair.OtherActor");
+                    m_log.Error("[Halcyon.Physics] OnTrigger(): Could not resolve pair.OtherActor");
                     return;
                 }
 
-                PhysxCharacter character = pair.OtherShape.Actor.UserData as PhysxCharacter;
+                JoltCharacter character = pair.OtherShape.Actor.UserData as JoltCharacter;
 
                 if (character != null)
                 {
@@ -3339,11 +3610,14 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
+#endif
+
+#if PORT_PENDING_VEHICLES
         public override void SetVehicleType(VehicleType type)
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                       (PhysxScene scene) =>
+                       (JoltScene scene) =>
                        {
                            CheckCreateVehicleProperties();
                            _properties.VehicleProps.Type = type;
@@ -3360,7 +3634,7 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                       (PhysxScene scene) =>
+                       (JoltScene scene) =>
                        {
                            CheckCreateVehicleProperties();
                            _properties.VehicleProps.Flags = _properties.VehicleProps.Flags | flags;
@@ -3375,7 +3649,7 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                       (PhysxScene scene) =>
+                       (JoltScene scene) =>
                        {
                            CheckCreateVehicleProperties();
                            _properties.VehicleProps.Flags = _properties.VehicleProps.Flags & ~flags;
@@ -3391,7 +3665,7 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                       (PhysxScene scene) =>
+                       (JoltScene scene) =>
                        {
                            value = Vehicle.VehicleDynamics.ClampFloatParam(param, value);
                            CheckCreateVehicleProperties();
@@ -3408,7 +3682,7 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                       (PhysxScene scene) =>
+                       (JoltScene scene) =>
                        {
                            value = Vehicle.VehicleDynamics.ClampRotationParam(param, value);
                            CheckCreateVehicleProperties();
@@ -3425,7 +3699,7 @@ namespace InWorldz.PhysxPhysics
         {
             _scene.QueueCommand(
                 new Commands.GenericSyncCmd(this,
-                       (PhysxScene scene) =>
+                       (JoltScene scene) =>
                        {
                            value = Vehicle.VehicleDynamics.ClampVectorParam(param, value);
                            CheckCreateVehicleProperties();
@@ -3470,6 +3744,8 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
+#endif
+
         public override byte[] GetSerializedPhysicsShapes()
         {
             const int SHAPE_WAIT_TIMEOUT = 5000;
@@ -3479,39 +3755,27 @@ namespace InWorldz.PhysxPhysics
 
             _scene.QueueCommand(new Commands.GenericSyncCmd(this, (scene) =>
             {
-                IEnumerable<PhysX.Shape> shapes = null;
+                PhysicsShape shape = null;
 
                 if (HasActor)
                 {
-                    shapes = _primaryShapes;
+                    shape = _myShape;
                 }
                 else
                 {
                     RelatedShapes childShapes;
-                    if (_parentPrim._childShapes.TryGetValue(this, out childShapes))
+                    if (_parentPrim._childShapes.TryGetValue(this, out childShapes) && childShapes.Attached)
                     {
-                        shapes = childShapes.PhyShapes;
+                        shape = childShapes.ChildShape;
                     }
                 }
 
-                if (shapes == null)
+                // PhysX serialized its cooked convex and triangle meshes; Jolt-era shapes are
+                // their hull points or triangles (PhysicsShape.Serialize), null for boxes and
+                // spheres, as PhysX's collection was empty for them.
+                if (shape != null)
                 {
-                    signalEvent.Set();
-                    return;
-                }
-
-                using (PhysX.Collection coll = _scene.SceneImpl.Physics.CreateCollection())
-                {
-                    CollectShapesForSerialization(shapes, coll);
-
-                    if (coll.GetNumberOfObjects() > 0)
-                    {
-                        using (System.IO.MemoryStream memStream = new System.IO.MemoryStream())
-                        {
-                            coll.Serialize(memStream);
-                            outShapes = memStream.ToArray();
-                        }
-                    }
+                    outShapes = shape.Serialize();
                 }
 
                 signalEvent.Set();
@@ -3526,23 +3790,6 @@ namespace InWorldz.PhysxPhysics
             }
 
             return outShapes;
-        }
-
-        private static void CollectShapesForSerialization(IEnumerable<PhysX.Shape> shapes, PhysX.Collection coll)
-        {
-            foreach (PhysX.Shape shape in shapes)
-            {
-                switch (shape.GeometryType)
-                {
-                    case PhysX.GeometryType.ConvexMesh:
-                        ((PhysX.ConvexMeshGeometry)shape.Geom).ConvexMesh.AsSerializable().CollectForExport(coll);
-                        break;
-
-                    case PhysX.GeometryType.TriangleMesh:
-                        ((PhysX.TriangleMeshGeometry)shape.Geom).TriangleMesh.AsSerializable().CollectForExport(coll);
-                        break;
-                }
-            }
         }
     }
 }

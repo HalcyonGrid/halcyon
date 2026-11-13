@@ -33,11 +33,47 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics.Commands
 {
-    internal class RelatedShapes
+    /// <summary>
+    /// Removes an object from our scene and the scene managed by the physx runtime
+    /// </summary>
+    internal struct RemoveObjectCmd : ICommand
     {
-        public PhysicsShape ChildShape;
-        public List<PhysX.Shape> PhyShapes;
+        public readonly JoltPrim Object;
+
+        public RemoveObjectCmd(JoltPrim prim)
+        {
+            Object = prim;
+        }
+
+        #region ICommand Members
+
+        public void Execute(JoltScene scene)
+        {
+            scene.RemovePrim(Object);
+        }
+
+        public bool AffectsMultiplePrims()
+        {
+            return false;
+        }
+
+        public JoltPrim GetTargetPrim()
+        {
+            return Object;
+        }
+
+        public bool RemoveWaitAndCheckReady()
+        {
+            return true;
+        }
+
+        #endregion
+
+        public bool IsCullable
+        {
+            get { return false; }
+        }
     }
 }

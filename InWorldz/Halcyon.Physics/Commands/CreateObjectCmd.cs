@@ -35,14 +35,14 @@ using System.Text;
 using System.Threading;
 using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     /// <summary>
     /// Command to add new physics objects
     /// </summary>
     internal class CreateObjectCmd : ICommand, IDisposable
     {
-        private PhysxPrim _parent;
+        private JoltPrim _parent;
         private string _primName;
         private OpenSim.Framework.PrimitiveBaseShape _pbs;
         private LibreMetaverse.Vector3 _position;
@@ -60,16 +60,16 @@ namespace InWorldz.PhysxPhysics.Commands
         private bool _hasVdSet;
 
         public PhysicsShape Shape;
-        public PhysX.RigidActor Actor;
+        public JoltActor Actor;
         public readonly ManualResetEventSlim FinshedEvent = new ManualResetEventSlim(false);
 
 
 
-        public PhysxPrim FinalPrim;
+        public JoltPrim FinalPrim;
 
         #region ICommand Members
 
-        public CreateObjectCmd(PhysxPrim parent, string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 position,
+        public CreateObjectCmd(JoltPrim parent, string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 position,
             LibreMetaverse.Vector3 size, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 angularVelocity,
             float lod, PhysicsScene.AddPrimShapeFlags flags, Material material, byte[] serializedPhysicsProperties, byte[] serializedPhysicsShapes,
             ulong interpolateTime)
@@ -90,17 +90,17 @@ namespace InWorldz.PhysxPhysics.Commands
             _interpolateTime = interpolateTime;
         }
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
             if (Shape == null)
             {
-                PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(scene, _material, _serializedPhysicsProperties);
+                PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(_material, _serializedPhysicsProperties);
                 _hasVdSet = properties.VolumeDetectActive;
 
                 scene.MeshingStageImpl.QueueForMeshing(_primName, _pbs, _size, _lod, 
                     (_flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0 || _hasVdSet, 
                     _serializedPhysicsShapes,
-                    (_flags & PhysxScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
+                    (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
                         delegate(PhysicsShape meshedShape)
                         {
                             Shape = meshedShape;
@@ -121,18 +121,18 @@ namespace InWorldz.PhysxPhysics.Commands
                 {
                     bool kinematicStatic;
 
-                    PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(scene, _material, _serializedPhysicsProperties);
+                    PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(_material, _serializedPhysicsProperties);
 
-                    Actor = PhysxActorFactory.CreateProperInitialActor(Shape, scene, _position, _rotation, _flags, out kinematicStatic, properties.PhysxMaterial);
+                    Actor = JoltActorFactory.CreateProperInitialActor(Shape, scene, _position, _rotation, _flags, out kinematicStatic, properties.MaterialImpl);
 
-                    FinalPrim = new PhysxPrim(scene, _pbs, _position, _rotation, Shape, Actor, isPhysical, properties, collisionGroup);
+                    FinalPrim = new JoltPrim(scene, _pbs, _position, _rotation, Shape, Actor, isPhysical, properties, collisionGroup);
                     scene.AddPrimSync(FinalPrim, isPhysical, kinematicStatic);
                 }
                 else
                 {
-                    PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(scene, _material, _serializedPhysicsProperties);
+                    PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(_material, _serializedPhysicsProperties);
 
-                    FinalPrim = new PhysxPrim(_parent, scene, _pbs, _position, _rotation, Shape, null, isPhysical, properties, collisionGroup);
+                    FinalPrim = new JoltPrim(_parent, scene, _pbs, _position, _rotation, Shape, null, isPhysical, properties, collisionGroup);
                     _parent.LinkPrimAsChildSync(Shape, FinalPrim, _position, _rotation, false);
                 }
 
@@ -167,7 +167,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             return null;
         }

@@ -33,41 +33,81 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    struct WakeUpCmd : ICommand
+    struct SetKinematicCmd : ICommand
     {
-        private PhysxPrim _prim;
+        private JoltPrim _actor;
+        private bool _kinematic;
 
-        public WakeUpCmd(PhysxPrim prim)
+        public SetKinematicCmd(JoltPrim actor, bool kinematic)
         {
-            _prim = prim;
+            _actor = actor;
+            _kinematic = kinematic;
         }
 
         #region ICommand Members
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
-            if (_prim.Disposed) return;
+            if (_actor.Disposed) return;
 
-            _prim.WakeUp();
+            DoKinematic(scene);
         }
+
+        private void DoKinematic(JoltScene scene)
+        {
+            /**
+             * Reference Mantis #0001860
+             * 
+             * The bug was that SetKinematic(false) was coming in after the object 
+             * was made non-physical by a call to SetStatus(PHYSICS, FALSE). That would 
+             * then try to set the kinematic to a dynamic with a trimesh shape. 
+             * 
+             * This necessitates the below check for _actor.IsPhysical == true
+             */
+            if (_actor.HasDynActor && _actor.IsPhysical)
+            {
+                bool wasKinematic = _actor.IsKinematic;
+
+                if (wasKinematic != _kinematic)
+                {
+                    //SetKinematicFlag stops the body when it becomes kinematic, as this
+                    //command cleared the force and velocities
+                    _actor.SetKinematicFlag(_kinematic);
+                    _actor.SyncWithPhysics(0.0f, 0, 0);
+
+                    if (_kinematic)
+                    {
+                        _actor.InvalidateCollisionData();
+                        scene.PrimMadeStaticKinematic(_actor);
+                    }
+                    else
+                    {
+                        _actor.InvalidateCollisionData();
+                        scene.PrimMadeDynamic(_actor);
+                        //also wake the actor up
+                        _actor.WakeUp();
+                    }
+                }
+            }
+        }
+
 
         public bool AffectsMultiplePrims()
         {
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            return _prim;
+            return _actor;
         }
 
         public bool RemoveWaitAndCheckReady()
         {
             return true;
         }
-
         #endregion
 
 

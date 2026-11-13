@@ -45,9 +45,9 @@ namespace Halcyon.Physics
     /// </summary>
     /// <remarks>
     /// Ported from the PhysX engine's PhysxScene with the threads, timing and command queue
-    /// unchanged. Code under <c>#if PORT_PENDING_PRIMS</c> or <c>PORT_PENDING_CHARACTERS</c>
-    /// is the PhysX engine's, kept in place untranslated until the prims (brief 01, phase 4)
-    /// and avatars (phase 6) are ported; until then those parts of the scene API refuse.
+    /// unchanged. Code under <c>#if PORT_PENDING_CHARACTERS</c> or <c>PORT_PENDING_CONTACTS</c>
+    /// is the PhysX engine's, kept in place untranslated until avatars (brief 01, phase 6) and
+    /// contacts (phase 5) are ported; until then avatars are refused and no collision is reported.
     /// </remarks>
     internal class JoltScene : PhysicsScene
     {
@@ -80,7 +80,6 @@ namespace Halcyon.Physics
         private OpenSim.Framework.LocklessQueue<Commands.ICommand> _currentCommandQueue = new OpenSim.Framework.LocklessQueue<Commands.ICommand>();
         private OpenSim.Framework.LocklessQueue<Commands.ICommand> _waitingCommandQueue = new OpenSim.Framework.LocklessQueue<Commands.ICommand>();
 
-#if PORT_PENDING_PRIMS
         private HashSet<JoltPrim> _allPrims = new HashSet<JoltPrim>();
         private HashSet<JoltPrim> _dynPrims = new HashSet<JoltPrim>();
         private HashSet<JoltPrim> _collisionRepeatPrims = new HashSet<JoltPrim>();
@@ -102,7 +101,6 @@ namespace Halcyon.Physics
         /// This ensures a proper order of execution for physics commands
         /// </summary>
         private Dictionary<JoltPrim, DelayedCommandInfo> _delayedCommands = new Dictionary<JoltPrim, DelayedCommandInfo>();
-#endif
 
 #if PORT_PENDING_CHARACTERS
         /// <summary>
@@ -136,6 +134,13 @@ namespace Halcyon.Physics
         }
 
         private Queue<Commands.ICommand> _freedCommands = new Queue<Commands.ICommand>();
+
+        /// <summary>The prim (or, later, avatar) of each body, by the body's user data</summary>
+        private Dictionary<ulong, PhysicsActor> _bodyOwners = new Dictionary<ulong, PhysicsActor>();
+
+        private Dictionary<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>> _kinematicTargets =
+            new Dictionary<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>>();
+        private List<JoltPrim> _movedKinematics = new List<JoltPrim>();
 
         public override float SimulationFPS
         {
@@ -196,8 +201,9 @@ namespace Halcyon.Physics
 
         public override RegionSettings RegionSettings { get; set; }
 
-#if PORT_PENDING_PRIMS
+#if PORT_PENDING_CONTACTS
         public Debugging.ContactDebugManager ContactDebug { get; set; }
+#endif
 
         public IEnumerable<JoltPrim> DynamicPrims
         {
@@ -206,7 +212,6 @@ namespace Halcyon.Physics
                 return _dynPrims;
             }
         }
-#endif
 
         IMesher _mesher;
         public override IMesher Mesher 
@@ -225,7 +230,6 @@ namespace Halcyon.Physics
 
         public JoltScene()
         {
-#if PORT_PENDING_PRIMS
             _taintHandlers = new Dictionary<TaintType, TaintHandler>()
             {
                 {TaintType.MadeDynamic, HandlePrimMadeDynamic},
@@ -234,6 +238,7 @@ namespace Halcyon.Physics
                 {TaintType.ChangedShape, HandlePrimChangedShape}
             };
 
+#if PORT_PENDING_CONTACTS
             ContactDebug = new Debugging.ContactDebugManager(this);
 #endif
         }
@@ -298,9 +303,7 @@ namespace Halcyon.Physics
             _meshingStage = new Meshing.MeshingStage(meshmerizer);
             _meshingStage.OnShapeNeedsFreeing += new Meshing.MeshingStage.ShapeNeedsFreeingDelegate(_meshingStage_OnShapeNeedsFreeing);
 
-#if PORT_PENDING_PRIMS
             _kinematicManager = new KinematicManager();
-#endif
 
             //fire up our work loop
             HeartbeatThread = Watchdog.StartThread(new ThreadStart(Heartbeat), "Physics Heartbeat",
@@ -379,7 +382,7 @@ namespace Halcyon.Physics
                 }
 
                 _frameTimeAvg.AddValue((uint)Environment.TickCount - startingFrame);
-#if PORT_PENDING_PRIMS
+#if PORT_PENDING_CONTACTS
                 ContactDebug.OnFramePassed();
 #endif
 
@@ -394,12 +397,12 @@ namespace Halcyon.Physics
 
         public override float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
+            ApplyKinematicTargets(timeStep);
             StepWorld(timeStep);
+            StopMovedKinematics();
 
-#if PORT_PENDING_PRIMS
             ProcessDynamicPrimChanges(timeStep, ticksSinceLastSimulate, frameNum);
             ProcessCollisionRepeats(timeStep, ticksSinceLastSimulate, frameNum);
-#endif
 
 #if PORT_PENDING_CHARACTERS
             //run avatar dynamics at 1/2 simulation speed (30fps nominal)
@@ -467,12 +470,10 @@ namespace Halcyon.Physics
 
         private void CheckForExpiredKinematics()
         {
-#if PORT_PENDING_PRIMS
             _kinematicManager.CheckForExipiredKinematics();
-#endif
         }
 
-#if PORT_PENDING_PRIMS || PORT_PENDING_CHARACTERS
+#if PORT_PENDING_CHARACTERS
         public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
@@ -488,6 +489,19 @@ namespace Halcyon.Physics
         {
             this.QueueCommand(new Commands.RemoveCharacterCmd((JoltCharacter)actor));
         }
+
+#else
+        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
+        {
+            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
+        }
+
+        public override void RemoveAvatar(PhysicsActor actor)
+        {
+            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
+        }
+
+#endif
 
         public override void RemovePrim(PhysicsActor prim)
         {
@@ -557,40 +571,6 @@ namespace Halcyon.Physics
             this.QueueCommand(new Commands.ChangedShapeCmd(prim));
         }
 
-#else
-        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
-        {
-            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
-        }
-
-        public override void RemoveAvatar(PhysicsActor actor)
-        {
-            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
-        }
-
-        public override void RemovePrim(PhysicsActor prim)
-        {
-            throw new NotSupportedException("Prims are not yet ported to Jolt (brief 01, phase 4)");
-        }
-
-        public override PhysicsActor AddPrimShape(string primName, AddPrimShapeFlags flags, BulkShapeData shapeData)
-        {
-            throw new NotSupportedException("Prims are not yet ported to Jolt (brief 01, phase 4)");
-        }
-
-        public override void BulkAddPrimShapes(ICollection<BulkShapeData> shapeData, AddPrimShapeFlags flags)
-        {
-            throw new NotSupportedException("Prims are not yet ported to Jolt (brief 01, phase 4)");
-        }
-
-        public override void AddPhysicsActorTaint(PhysicsActor prim)
-        {
-        }
-
-        public override void AddPhysicsActorTaint(PhysicsActor prim, TaintType taint)
-        {
-        }
-#endif
 
 #if PORT_PENDING_CHARACTERS
         private void ProcessAvatarDynamics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
@@ -605,7 +585,6 @@ namespace Halcyon.Physics
 
 #endif
 
-#if PORT_PENDING_PRIMS
         private void ProcessDynamicPrimChanges(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
             foreach (PhysicsActor actor in _dynPrims)
@@ -626,7 +605,6 @@ namespace Halcyon.Physics
             }
         }
 
-#endif
 
         private bool ProcessQueueCommands()
         {
@@ -666,7 +644,6 @@ namespace Halcyon.Physics
             return true;
         }
 
-#if PORT_PENDING_PRIMS
         private void ExecuteFreedCommands()
         {
             while (_freedCommands.Count > 0)
@@ -795,21 +772,6 @@ namespace Halcyon.Physics
             }
         }
 
-#else
-        private void ExecuteFreedCommands()
-        {
-            while (_freedCommands.Count > 0)
-            {
-                DelayOrExecuteCommand(_freedCommands.Dequeue());
-            }
-        }
-
-        // Until prims are ported no command has a target to wait on, so nothing is delayed.
-        private void DelayOrExecuteCommand(Commands.ICommand cmd)
-        {
-            cmd.Execute(this);
-        }
-#endif
 
         public override void GetResults()
         {
@@ -845,12 +807,10 @@ namespace Halcyon.Physics
             int size = (int)Math.Round(Math.Sqrt(heightMap.Length));
             _world.SetTerrain(heightMap, size);
 
-#if PORT_PENDING_PRIMS
             // PhysX woke the actors touching a removed actor (the old ground); Jolt does not
             // wake bodies resting on a body that is removed, so prims on the old terrain would
             // sleep in mid-air.
             this.WakeAllDynamics();
-#endif
         }
 
         public override void SetWaterLevel(float baseheight)
@@ -868,12 +828,10 @@ namespace Halcyon.Physics
 
             _meshingStage.InformCachesToPerformDirectDeletes();
 
-#if PORT_PENDING_PRIMS
             foreach (JoltPrim actor in _allPrims)
             {
                 actor.Dispose();
             }
-#endif
 
             _meshingStage.Stop();
 
@@ -897,7 +855,6 @@ namespace Halcyon.Physics
             _timingSignal.Set();
         }
 
-#if PORT_PENDING_PRIMS
         internal void AddPrimSync(JoltPrim prim, bool physical, bool kinematicStatic)
         {
             _allPrims.Add(prim);
@@ -975,7 +932,6 @@ namespace Halcyon.Physics
             _freedCommands.Enqueue(cmd);
         }
 
-#endif
 
 #if PORT_PENDING_CHARACTERS
         internal void AddCharacterSync(JoltCharacter newChar)
@@ -1057,7 +1013,6 @@ namespace Halcyon.Physics
 
 #endif
 
-#if PORT_PENDING_PRIMS
         internal void WakeAllDynamics()
         {
             foreach (JoltPrim prim in _dynPrims)
@@ -1066,14 +1021,12 @@ namespace Halcyon.Physics
             }
         }
 
-#endif
 
         public override IMaterial FindMaterialImpl(LibreMetaverse.Material materialEnum)
         {
             return Material.FindImpl(materialEnum);
         }
 
-#if PORT_PENDING_PRIMS
         public void PrimWantsCollisionRepeat(JoltPrim prim)
         {
             _collisionRepeatPrims.Add(prim);
@@ -1084,6 +1037,7 @@ namespace Halcyon.Physics
             _collisionRepeatPrims.Remove(prim);
         }
 
+#if PORT_PENDING_CHARACTERS
         public void ForEachCharacter(Action<JoltCharacter> eachCallback)
         {
             foreach (JoltCharacter character in _charActors)
@@ -1091,8 +1045,81 @@ namespace Halcyon.Physics
                 eachCallback(character);
             }
         }
-
 #endif
+
+        internal void DisableKinematicTransitionTracking(JoltPrim physxPrim)
+        {
+            _kinematicManager.KinematicRemoved(physxPrim);
+        }
+
+        internal void ChildPrimDeleted(JoltPrim childPrim)
+        {
+            _collisionRepeatPrims.Remove(childPrim);
+        }
+
+        /// <summary>
+        /// Records that a root prim's body is in the world, so that a body (from a ray hit or a
+        /// contact) can be traced to its prim. The body's user data is the prim's part id.
+        /// </summary>
+        internal void RegisterBody(JoltPrim prim)
+        {
+            _bodyOwners[prim.PartId] = prim;
+        }
+
+        /// <summary>
+        /// Forgets a prim that no longer has a body of its own.
+        /// </summary>
+        internal void UnregisterBody(JoltPrim prim)
+        {
+            PhysicsActor owner;
+            if (_bodyOwners.TryGetValue(prim.PartId, out owner) && owner == prim)
+            {
+                _bodyOwners.Remove(prim.PartId);
+            }
+        }
+
+        /// <summary>
+        /// PhysX's SetKinematicTarget: moves a kinematic body to a pose during the next step,
+        /// pushing what is in its way, rather than teleporting it. Simulation thread only.
+        /// </summary>
+        internal void SetKinematicTarget(JoltPrim prim, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation)
+        {
+            _kinematicTargets[prim] = new KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>(position, rotation);
+        }
+
+        private void ApplyKinematicTargets(float timeStep)
+        {
+            if (_kinematicTargets.Count == 0) return;
+
+            foreach (KeyValuePair<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>> target in _kinematicTargets)
+            {
+                JoltPrim prim = target.Key;
+                if (prim.Disposed || !prim.IsKinematic) continue;
+
+                _world.Bodies.MoveKinematic(prim.Body, PhysUtil.OmvVectorToJolt(target.Value.Key), PhysUtil.OmvRotationToJolt(target.Value.Value), timeStep);
+                _movedKinematics.Add(prim);
+            }
+
+            _kinematicTargets.Clear();
+        }
+
+        /// <summary>
+        /// PhysX's kinematic targets lasted one step. A Jolt kinematic body keeps the velocity
+        /// MoveKinematic gave it, so it is stopped once it has arrived.
+        /// </summary>
+        private void StopMovedKinematics()
+        {
+            if (_movedKinematics.Count == 0) return;
+
+            foreach (JoltPrim prim in _movedKinematics)
+            {
+                if (prim.Disposed || !prim.IsKinematic) continue;
+
+                _world.Bodies.SetLinearAndAngularVelocity(prim.Body, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
+            }
+
+            _movedKinematics.Clear();
+        }
 
 #if PORT_PENDING_CONTACTS
         public override void DumpCollisionInfo()
@@ -1123,16 +1150,6 @@ namespace Halcyon.Physics
             }
 
             ContactDebug.OnDataReady -= new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
-        }
-
-        internal void DisableKinematicTransitionTracking(JoltPrim physxPrim)
-        {
-            _kinematicManager.KinematicRemoved(physxPrim);
-        }
-
-        internal void ChildPrimDeleted(JoltPrim childPrim)
-        {
-            _collisionRepeatPrims.Remove(childPrim);
         }
 
 #else
@@ -1220,12 +1237,14 @@ namespace Halcyon.Physics
         /// <summary>
         /// The prim or avatar a body belongs to, or null for the terrain.
         /// </summary>
-        private PhysicsActor ActorForBody(JoltPhysicsSharp.BodyID body)
+        internal PhysicsActor ActorForBody(JoltPhysicsSharp.BodyID body)
         {
-#if PORT_PENDING_PRIMS || PORT_PENDING_CHARACTERS
-            // Phase 4 and 6: look up the actor from the body's user data.
-#endif
-            return null;
+            if (_world.IsTerrain(body)) return null;
+
+            // PhysX reported the actor's user data: the root prim of a linkset.
+            PhysicsActor owner;
+            _bodyOwners.TryGetValue(_world.Bodies.GetUserData(body), out owner);
+            return owner;
         }
     }
 }

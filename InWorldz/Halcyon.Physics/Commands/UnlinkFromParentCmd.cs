@@ -34,69 +34,30 @@ using System.Linq;
 using System.Text;
 using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal class PrepChildPrimAndLinkCmd : IMultiPrimCommand
+    internal class UnlinkFromParentCmd : IMultiPrimCommand
     {
-        private PhysxPrim _parent;
-        private PhysxPrim _child;
-        private LibreMetaverse.Vector3 _localPos;
-        private LibreMetaverse.Quaternion _localRot;
+        private JoltPrim _child;
+        private JoltPrim _parent;
+        private LibreMetaverse.Vector3 _newWorldPosition;
+        private LibreMetaverse.Quaternion _newWorldRotation;
+        private JoltPrim[] _targetPrims;
 
-        private PhysicsShape _newShape;
-
-        private List<PhysxPrim> _affectedPrims;
         private int _delayCount = 0;
 
-        public PrepChildPrimAndLinkCmd(PhysxPrim parent, PhysxPrim child, LibreMetaverse.Vector3 localPos,
-            LibreMetaverse.Quaternion localRot)
+        public UnlinkFromParentCmd(JoltPrim child, JoltPrim parent, LibreMetaverse.Vector3 newWorldPosition, 
+            LibreMetaverse.Quaternion newWorldRotation)
         {
             Util.ThrowIfNull(parent, "parent");
             Util.ThrowIfNull(child, "child");
 
-            _parent = parent;
             _child = child;
-            _localPos = localPos;
-            _localRot = localRot;
-            _newShape = null;
-            _affectedPrims = new List<PhysxPrim> { parent, child };
-            _affectedPrims.AddRange(child.ChildShapes.Keys);
-        }
+            _parent = parent;
+            _newWorldPosition = newWorldPosition;
+            _newWorldRotation = newWorldRotation;
 
-        public void Execute(PhysxScene scene)
-        {
-            if (_newShape == null)
-            {
-                if (_parent.Disposed || _child.Disposed) return;
-
-                _child.Parent = _parent;
-
-                //we need to remesh the prim and then free the old shapes
-                _child.BeginDelayCommands(this);
-                scene.MeshingStageImpl.QueueForMeshing(_child.SOPName, _child.Shape, _child.Size, 
-                    Meshing.MeshingStage.SCULPT_MESH_LOD, _parent.IsPhysical, null, false,
-                        delegate(PhysicsShape meshedShape)
-                        {
-                            _newShape = meshedShape;
-                            scene.QueueCommand(this);
-                        }
-                    );
-            }
-            else
-            {
-                _parent.LinkPrimAsChildSync(_newShape, _child, _localPos, _localRot, false);
-                _child.EndDelayCommands();
-            }
-        }
-
-        public void AddDelay()
-        {
-            _delayCount++;
-        }
-
-        public IEnumerable<PhysxPrim> GetTargetPrims()
-        {
-            return _affectedPrims;
+            _targetPrims = new JoltPrim[] { child, parent };
         }
 
         public bool AffectsMultiplePrims()
@@ -104,16 +65,22 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            throw new NotImplementedException();
+            return null;
         }
 
         public bool RemoveWaitAndCheckReady()
         {
             if (--_delayCount <= 0) return true;
-
             return false;
+        }
+
+        public void Execute(JoltScene scene)
+        {
+            if (_child.Disposed || _parent == null || _parent.Disposed || _child.Parent != _parent) return;
+
+            _child.UnlinkFromParent(_newWorldPosition, _newWorldRotation);
         }
 
 
@@ -121,5 +88,19 @@ namespace InWorldz.PhysxPhysics.Commands
         {
             get { return false; }
         }
+
+        #region IMultiPrimCommand Members
+
+        public void AddDelay()
+        {
+            _delayCount++;
+        }
+
+        public IEnumerable<JoltPrim> GetTargetPrims()
+        {
+            return _targetPrims;
+        }
+
+        #endregion
     }
 }

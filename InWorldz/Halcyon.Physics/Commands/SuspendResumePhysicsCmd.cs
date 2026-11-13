@@ -32,28 +32,35 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    struct EnableCollisionEventsCmd : ICommand
+    struct SuspendResumePhysicsCmd : ICommand
     {
-        public PhysxPrim _prim;
-        bool _enable;
-
-        public EnableCollisionEventsCmd(PhysxPrim prim, bool enable)
+        public enum SRType
         {
-            _prim = prim;
-            _enable = enable;
+            Suspend,
+            Resume
         }
+
+        public JoltPrim Target;
+        public SRType Type;
+
+        public bool Interpolate;
+
+        public PhysicsActor.AfterResumeCallback Callback;
+
+        #region ICommand Members
 
         public bool AffectsMultiplePrims()
         {
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            return _prim;
+            return Target;
         }
 
         public bool RemoveWaitAndCheckReady()
@@ -61,24 +68,29 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
-            if (_prim.Disposed) return;
+            if (Target.Disposed) return;
 
-            if (_enable)
+            if (Type == SRType.Suspend)
             {
-                _prim.EnableCollisionEventsSync();
+                Target.SuspendPhysicsSync();
             }
             else
             {
-                _prim.DisableCollisionEventsSync();
+                Target.ResumePhysicsSync(Interpolate);
+                if (Callback != null)
+                {
+                    Callback();
+                }
             }
         }
-
 
         public bool IsCullable
         {
             get { return false; }
         }
+
+        #endregion
     }
 }

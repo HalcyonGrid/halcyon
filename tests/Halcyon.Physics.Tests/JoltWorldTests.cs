@@ -331,5 +331,45 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(m_world.Bodies.GetUserData(body), Is.EqualTo((ulong)0xC0FFEE));
         }
+
+        [Test]
+        public void CompoundShapeQueriesMatchTheCompound()
+        {
+            // Guards the P/Invokes in JoltWorld that the binding lacks: sub-shape count, user
+            // data, and which sub-shape a ray hit's sub-shape id is in.
+            MutableCompoundShape compound;
+            using (MutableCompoundShapeSettings settings = new MutableCompoundShapeSettings())
+            {
+                compound = new MutableCompoundShape(settings);
+            }
+
+            compound.AddShape(new Vector3(-2f, 0f, 0f), Quaternion.Identity, new BoxShape(new Vector3(0.5f)), 111u);
+            compound.AddShape(new Vector3(2f, 0f, 0f), Quaternion.Identity, new SphereShape(0.5f), 222u);
+            compound.AddShape(new Vector3(0f, 0f, 2f), Quaternion.Identity, new BoxShape(new Vector3(0.25f)), 333u);
+
+            Assert.That(JoltWorld.GetCompoundSubShapeCount(compound), Is.EqualTo(3u));
+            Assert.That(JoltWorld.GetCompoundSubShapeUserData(compound, 0), Is.EqualTo(111u));
+            Assert.That(JoltWorld.GetCompoundSubShapeUserData(compound, 1), Is.EqualTo(222u));
+            Assert.That(JoltWorld.GetCompoundSubShapeUserData(compound, 2), Is.EqualTo(333u));
+
+            compound.RemoveShape(0);
+            Assert.That(JoltWorld.GetCompoundSubShapeCount(compound), Is.EqualTo(2u));
+            Assert.That(JoltWorld.GetCompoundSubShapeUserData(compound, 0), Is.EqualTo(222u), "indexes shift down after a removal");
+
+            Vector3 origin = new Vector3(60f, 60f, Height(60f, 60f) + 40f);
+            BodyID body = m_world.Bodies.CreateAndAddBody(
+                new BodyCreationSettings(compound, origin, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer), Activation.DontActivate);
+
+            // Down onto the sphere (now index 0), then onto the small box (index 1).
+            List<RayHit> hits = new List<RayHit>();
+            m_world.RayCastAll(origin + new Vector3(2f, 0f, 10f), new Vector3(0f, 0f, -20f), hits);
+            Assert.That(hits[0].Body, Is.EqualTo(body));
+            Assert.That(JoltWorld.GetCompoundSubShapeIndex(compound, hits[0].SubShape.Value), Is.EqualTo(0u));
+
+            hits.Clear();
+            m_world.RayCastAll(origin + new Vector3(0f, 0f, 10f), new Vector3(0f, 0f, -20f), hits);
+            Assert.That(hits[0].Body, Is.EqualTo(body));
+            Assert.That(JoltWorld.GetCompoundSubShapeIndex(compound, hits[0].SubShape.Value), Is.EqualTo(1u));
+        }
     }
 }

@@ -34,36 +34,69 @@ using System.Linq;
 using System.Text;
 using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal class ChangeChildPrimOffsetCmd : IMultiPrimCommand
+    internal class PrepChildPrimAndLinkCmd : IMultiPrimCommand
     {
-        private PhysxPrim _parent;
-        private PhysxPrim _child;
-        private LibreMetaverse.Vector3 _newOffset;
-        private LibreMetaverse.Quaternion _rotOffset;
+        private JoltPrim _parent;
+        private JoltPrim _child;
+        private LibreMetaverse.Vector3 _localPos;
+        private LibreMetaverse.Quaternion _localRot;
 
-        private List<PhysxPrim> _affectedPrims;
+        private PhysicsShape _newShape;
+
+        private List<JoltPrim> _affectedPrims;
         private int _delayCount = 0;
 
-        public ChangeChildPrimOffsetCmd(PhysxPrim parent, PhysxPrim child, LibreMetaverse.Vector3 newOffset,
-            LibreMetaverse.Quaternion rotOffset)
+        public PrepChildPrimAndLinkCmd(JoltPrim parent, JoltPrim child, LibreMetaverse.Vector3 localPos,
+            LibreMetaverse.Quaternion localRot)
         {
             Util.ThrowIfNull(parent, "parent");
             Util.ThrowIfNull(child, "child");
 
             _parent = parent;
             _child = child;
-            _newOffset = newOffset;
-            _rotOffset = rotOffset;
-            _affectedPrims = new List<PhysxPrim> { parent, child };
+            _localPos = localPos;
+            _localRot = localRot;
+            _newShape = null;
+            _affectedPrims = new List<JoltPrim> { parent, child };
+            _affectedPrims.AddRange(child.ChildShapes.Keys);
         }
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
-            if (_child.Disposed || _parent.Disposed) return;
+            if (_newShape == null)
+            {
+                if (_parent.Disposed || _child.Disposed) return;
 
-            _parent.ChildPrimOffsetChangedSync(_child, _newOffset, _rotOffset);
+                _child.Parent = _parent;
+
+                //we need to remesh the prim and then free the old shapes
+                _child.BeginDelayCommands(this);
+                scene.MeshingStageImpl.QueueForMeshing(_child.SOPName, _child.Shape, _child.Size, 
+                    Meshing.MeshingStage.SCULPT_MESH_LOD, _parent.IsPhysical, null, false,
+                        delegate(PhysicsShape meshedShape)
+                        {
+                            _newShape = meshedShape;
+                            scene.QueueCommand(this);
+                        }
+                    );
+            }
+            else
+            {
+                _parent.LinkPrimAsChildSync(_newShape, _child, _localPos, _localRot, false);
+                _child.EndDelayCommands();
+            }
+        }
+
+        public void AddDelay()
+        {
+            _delayCount++;
+        }
+
+        public IEnumerable<JoltPrim> GetTargetPrims()
+        {
+            return _affectedPrims;
         }
 
         public bool AffectsMultiplePrims()
@@ -71,14 +104,9 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             throw new NotImplementedException();
-        }
-
-        public IEnumerable<PhysxPrim> GetTargetPrims()
-        {
-            return _affectedPrims;
         }
 
         public bool RemoveWaitAndCheckReady()
@@ -86,11 +114,6 @@ namespace InWorldz.PhysxPhysics.Commands
             if (--_delayCount <= 0) return true;
 
             return false;
-        }
-
-        public void AddDelay()
-        {
-            _delayCount++;
         }
 
 

@@ -36,14 +36,14 @@ using OpenSim.Region.Physics.Manager;
 using OpenSim.Region.Framework.Scenes;
 using System.Threading;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     /// <summary>
     /// Creates a parent and all child shapes from the given data
     /// </summary>
     internal class BulkCreateObjectCmd : ICommand, IDisposable
     {
-        private PhysxScene.AddPrimShapeFlags _flags;
+        private JoltScene.AddPrimShapeFlags _flags;
         private ICollection<BulkShapeData> _shapes;
         private PhysicsShape _newPrimaryShape;
         private BulkShapeData _primaryShapeData;
@@ -58,7 +58,7 @@ namespace InWorldz.PhysxPhysics.Commands
         public readonly ManualResetEventSlim FinishedEvent = new ManualResetEventSlim(false);
 
 
-        public BulkCreateObjectCmd(PhysxScene.AddPrimShapeFlags flags, ICollection<BulkShapeData> shapes)
+        public BulkCreateObjectCmd(JoltScene.AddPrimShapeFlags flags, ICollection<BulkShapeData> shapes)
         {
             _flags = flags;
             _shapes = shapes;
@@ -71,7 +71,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             return null;
         }
@@ -81,7 +81,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
             bool isPhysical = (_flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0;
 
@@ -103,7 +103,7 @@ namespace InWorldz.PhysxPhysics.Commands
                     if (first)
                     {
                         _primaryShapeData = thisShape;
-                        PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(scene, shape.Material, shape.PhysicsProperties);
+                        PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(shape.Material, shape.PhysicsProperties);
                         _rootHasVdSet = properties.VolumeDetectActive;
 
                         if (_rootHasVdSet)
@@ -113,7 +113,7 @@ namespace InWorldz.PhysxPhysics.Commands
 
                         scene.MeshingStageImpl.QueueForMeshing(primName, shape.Pbs, shape.Size, Meshing.MeshingStage.SCULPT_MESH_LOD, 
                             isPhysical || _rootHasVdSet, shape.SerializedShapes, 
-                            (_flags & PhysxScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
+                            (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
                                 delegate(PhysicsShape meshedShape)
                                 {
                                     _newPrimaryShape = meshedShape;
@@ -131,7 +131,7 @@ namespace InWorldz.PhysxPhysics.Commands
                     {
                         scene.MeshingStageImpl.QueueForMeshing(primName, shape.Pbs, shape.Size, Meshing.MeshingStage.SCULPT_MESH_LOD, 
                             isPhysical || _rootHasVdSet, shape.SerializedShapes,
-                            (_flags & PhysxScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
+                            (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
                                 delegate(PhysicsShape meshedShape)
                                 {
                                     _meshedShapes.Add(thisShape, meshedShape);
@@ -151,7 +151,7 @@ namespace InWorldz.PhysxPhysics.Commands
 
                 //we have all the shapes for the parent and all children, time to construct the group
                 bool first = true;
-                PhysxPrim rootPrim = null;
+                JoltPrim rootPrim = null;
 
                 CollisionGroupFlag collisionGroup = (_flags & PhysicsScene.AddPrimShapeFlags.Phantom) == 0 ? CollisionGroupFlag.Normal : CollisionGroupFlag.PhysicalPhantom;
                 foreach (BulkShapeData shape in _shapes)
@@ -160,12 +160,12 @@ namespace InWorldz.PhysxPhysics.Commands
                     {
                         bool kinematicStatic;
 
-                        PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(scene, shape.Material, shape.PhysicsProperties);
+                        PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(shape.Material, shape.PhysicsProperties);
 
-                        PhysX.RigidActor actor = PhysxActorFactory.CreateProperInitialActor(_newPrimaryShape, scene, shape.Position, shape.Rotation, _flags, out kinematicStatic,
-                            properties.PhysxMaterial);
+                        JoltActor actor = JoltActorFactory.CreateProperInitialActor(_newPrimaryShape, scene, shape.Position, shape.Rotation, _flags, out kinematicStatic,
+                            properties.MaterialImpl);
 
-                        rootPrim = new PhysxPrim(scene, shape.Pbs, shape.Position, shape.Rotation, _newPrimaryShape, actor, 
+                        rootPrim = new JoltPrim(scene, shape.Pbs, shape.Position, shape.Rotation, _newPrimaryShape, actor, 
                             isPhysical, properties, collisionGroup);
 
                         scene.AddPrimSync(rootPrim, isPhysical, kinematicStatic);
@@ -181,9 +181,9 @@ namespace InWorldz.PhysxPhysics.Commands
                     {
                         PhysicsShape phyShape = _meshedShapes[shape];
 
-                        PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(scene, shape.Material, shape.PhysicsProperties);
+                        PhysicsProperties properties = PhysicsProperties.DeserializeOrCreateNew(shape.Material, shape.PhysicsProperties);
 
-                        PhysxPrim childPrim = new PhysxPrim(rootPrim, scene, shape.Pbs, shape.Position, shape.Rotation, phyShape, 
+                        JoltPrim childPrim = new JoltPrim(rootPrim, scene, shape.Pbs, shape.Position, shape.Rotation, phyShape, 
                             null, isPhysical, properties, collisionGroup);
                         rootPrim.LinkPrimAsChildSync(phyShape, childPrim, shape.Position, shape.Rotation, true);
 

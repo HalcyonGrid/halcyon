@@ -47,13 +47,11 @@ namespace Halcyon.Physics.Commands
         /// <returns></returns>
         bool AffectsMultiplePrims();
 
-#if PORT_PENDING_PRIMS
         /// <summary>
         /// Returns the prim that is the target of this command
         /// </summary>
         /// <returns></returns>
         JoltPrim GetTargetPrim();
-#endif
 
         /// <summary>
         /// Called when one of the prims this command was waiting on is now ready for more

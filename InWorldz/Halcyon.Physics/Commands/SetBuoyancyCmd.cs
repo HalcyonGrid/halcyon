@@ -33,27 +33,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal struct SetRotationCmd : ICommand
+    internal struct SetBuoyancyCmd : ICommand
     {
-        private PhysxPrim _prim;
-        private LibreMetaverse.Quaternion _newRotation;
+        private JoltPrim _target;
+        float _buoyancy;
 
-
-        public SetRotationCmd(PhysxPrim prim, LibreMetaverse.Quaternion newRot)
+        public SetBuoyancyCmd(JoltPrim target, float buoyancy)
         {
-            _prim = prim;
-            _newRotation = newRot;
-        }
-
-        #region ICommand Members
-
-        public void Execute(PhysxScene scene)
-        {
-            if (_prim.Disposed) return;
-
-            _prim.SyncSetRotation(_newRotation);
+            _target = target;
+            _buoyancy = buoyancy;
         }
 
         public bool AffectsMultiplePrims()
@@ -61,9 +51,9 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
-            return _prim;
+            return _target;
         }
 
         public bool RemoveWaitAndCheckReady()
@@ -71,8 +61,12 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        #endregion
+        public void Execute(JoltScene scene)
+        {
+            if (_target.Disposed) return;
 
+            _target.SetBuoyancy(_buoyancy);
+        }
 
         public bool IsCullable
         {

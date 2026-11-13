@@ -35,26 +35,26 @@ using System.Text;
 using log4net;
 using System.Reflection;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     internal class ChangedShapeCmd : IMultiPrimCommand
     {
         private static readonly ILog m_log
             = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private PhysxPrim _actor;
+        private JoltPrim _actor;
         private PhysicsShape _newShape;
 
         private int _delayCount;
 
-        public ChangedShapeCmd(PhysxPrim actor)
+        public ChangedShapeCmd(JoltPrim actor)
         {
             _actor = actor;
         }
 
         #region ICommand Members
 
-        public void Execute(PhysxScene scene)
+        public void Execute(JoltScene scene)
         {
             if (_newShape == null)
             {
@@ -86,14 +86,14 @@ namespace InWorldz.PhysxPhysics.Commands
                 else
                 {
                     //child should remove its shape from the parent
-                    _actor.RebuildPhysxActorWithNewShape(PhysicsShape.Null, null, _actor.IsPhysical, false);
+                    _actor.RebuildActorWithNewShape(PhysicsShape.Null, null, _actor.IsPhysical, false);
                 }
             }
             else
             {
                 try
                 {
-                    _actor.RebuildPhysxActorWithNewShape(_newShape, null, _actor.IsPhysical, false);
+                    _actor.RebuildActorWithNewShape(_newShape, null, _actor.IsPhysical, false);
                 }
                 catch (Exception e)
                 {
@@ -102,7 +102,7 @@ namespace InWorldz.PhysxPhysics.Commands
                     //null streams on shape creation. Pending finding a real reson for these
                     //issues, we simply report the exception and drop the rebuild in these cases
                     //rather than taking down the region.
-                    m_log.ErrorFormat("[InWorldz.PhysX] (ChangedShapeCmd) Rebuilding physx actor failed: {0}", e);
+                    m_log.ErrorFormat("[Halcyon.Physics] (ChangedShapeCmd) Rebuilding physx actor failed: {0}", e);
 
                     //recover by removing this shape and actor
                     try
@@ -111,7 +111,7 @@ namespace InWorldz.PhysxPhysics.Commands
                     }
                     catch (Exception e2)
                     {
-                        m_log.ErrorFormat("[InWorldz.PhysX] (ChangedShapeCmd) Further exception during rebuild recovery: {0}", e2);
+                        m_log.ErrorFormat("[Halcyon.Physics] (ChangedShapeCmd) Further exception during rebuild recovery: {0}", e2);
                     }
                 }
 
@@ -126,7 +126,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return true;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             return null;
         }
@@ -151,7 +151,7 @@ namespace InWorldz.PhysxPhysics.Commands
             _delayCount++;
         }
 
-        public IEnumerable<PhysxPrim> GetTargetPrims()
+        public IEnumerable<JoltPrim> GetTargetPrims()
         {
             return _actor.GetComposingPrims();
         }

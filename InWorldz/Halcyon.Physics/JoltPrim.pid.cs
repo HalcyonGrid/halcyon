@@ -38,13 +38,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using JoltPhysicsSharp;
+using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    internal partial class PhysxPrim
+    internal partial class JoltPrim
     {
-        private const float MIN_TAU = PhysxScene.TIMESTEP_IN_SECONDS * 2.0f;
+        private const float MIN_TAU = JoltScene.TIMESTEP_IN_SECONDS * 2.0f;
 
         private const float MIN_ROTLOOK_DAMPING = 0.01f;
         private const float MIN_ROTLOOK_STRENGTH = 0.01f;
@@ -137,7 +139,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (!_properties.BlockGrab)
                 {
-                    _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(target), PhysX.ForceMode.VelocityChange, true);
+                    AddAngularVelocityChange(target);
                 }
             }
         }
@@ -280,16 +282,16 @@ namespace InWorldz.PhysxPhysics
         {
             if (_velocity.Z != 0)
             {
-                PhysX.Math.Vector3 velWithZOnly = new PhysX.Math.Vector3(0f, 0f, _velocity.Z);
+                LibreMetaverse.Vector3 velWithZOnly = new LibreMetaverse.Vector3(0f, 0f, _velocity.Z);
 
                 if (Math.Abs(velWithZOnly.Z) <= (MIN_HOVER_DAMPING_VEL_BEFORE_ZEROING * hoverDamping))
                 {
                     //_dynActor.LinearVelocity = new PhysX.Math.Vector3(_dynActor.LinearVelocity.X, _dynActor.LinearVelocity.Y, 0.0f) * hoverDamping;
-                    _dynActor.AddForce(-velWithZOnly * hoverDamping, PhysX.ForceMode.VelocityChange, true);
+                    AddLinearVelocityChange(-velWithZOnly * hoverDamping);
                 }
                 else
                 {
-                    _dynActor.AddForce(-velWithZOnly * _mass * timeStep * HOVER_DAMPING_MULTIPLIER * hoverDamping, PhysX.ForceMode.Impulse, true);
+                    Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(-velWithZOnly * _mass * timeStep * HOVER_DAMPING_MULTIPLIER * hoverDamping));
                 }
             }
         }
@@ -311,13 +313,13 @@ namespace InWorldz.PhysxPhysics
             if (Math.Abs(zforce) < MIN_PHYSX_FORCE) zforce = Math.Sign(zforce) * MIN_PHYSX_FORCE;
 
             // Apply strong correction if the movement is departing from the target.
-            PhysX.Math.Vector3 velWithZOnly = new PhysX.Math.Vector3(0f, 0f, zforce);
+            LibreMetaverse.Vector3 velWithZOnly = new LibreMetaverse.Vector3(0f, 0f, zforce);
             if (Math.Sign(_velocity.Z) != Math.Sign(diff))
             {
                 if (damping > 0.75f)
-                    _dynActor.AddForce(-velWithZOnly, PhysX.ForceMode.VelocityChange, true);
+                    AddLinearVelocityChange(-velWithZOnly);
                 else
-                    _dynActor.AddForce(-velWithZOnly * _mass * timeStep, PhysX.ForceMode.Impulse, true);
+                    Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(-velWithZOnly * _mass * timeStep));
             }
 
             // Note: the buoyancy check is here to be bug for bug compatible with standard vehicles;
@@ -330,7 +332,7 @@ namespace InWorldz.PhysxPhysics
                 // Stay above PhysX NOP limits.
                 if (Math.Abs(zforce) < MIN_PHYSX_FORCE) zforce = Math.Sign(zforce) * MIN_PHYSX_FORCE;
 
-                _dynActor.AddForce(new PhysX.Math.Vector3(0f, 0f, zforce), PhysX.ForceMode.Impulse, true);
+                Bodies.AddImpulse(_body, new System.Numerics.Vector3(0f, 0f, zforce));
                 DoHoverDamping(damping, timeStep);
             }
         }
@@ -351,11 +353,11 @@ namespace InWorldz.PhysxPhysics
             // Stay above PhysX NOP limits.
             if (Math.Abs(zforce) < MIN_PHYSX_FORCE) zforce = Math.Sign(zforce) * MIN_PHYSX_FORCE;
 
-            PhysX.Math.Vector3 velWithZOnly = new PhysX.Math.Vector3(0f, 0f, zforce);
+            LibreMetaverse.Vector3 velWithZOnly = new LibreMetaverse.Vector3(0f, 0f, zforce);
             if (velWithZOnly.Z < 0.0f)
             {
                 //cancel -Z velocity
-                _dynActor.AddForce(-velWithZOnly, PhysX.ForceMode.VelocityChange, true);
+                AddLinearVelocityChange(-velWithZOnly);
             }
 
             //apply enough force to get to the target in TAU, as well as applying damping
@@ -365,7 +367,7 @@ namespace InWorldz.PhysxPhysics
             if (Math.Abs(zforce) < MIN_PHYSX_FORCE) zforce = Math.Sign(zforce) * MIN_PHYSX_FORCE;
 
             //apply enough force to get to the target in TAU, as well as applying damping
-            _dynActor.AddForce(new PhysX.Math.Vector3(0f, 0f, zforce), PhysX.ForceMode.Impulse, true);
+            Bodies.AddImpulse(_body, new System.Numerics.Vector3(0f, 0f, zforce));
             DoHoverDamping(1.0f, timeStep);
         }
 
@@ -429,9 +431,9 @@ namespace InWorldz.PhysxPhysics
             if (normRot.ApproxEquals(target, AT_ROT_TOLERANCE))
             {
                 //nothing to do
-                if (_dynActor.AngularVelocity != PhysX.Math.Vector3.Zero)
+                if (Bodies.GetAngularVelocity(_body) != System.Numerics.Vector3.Zero)
                 {
-                    _dynActor.AngularVelocity = PhysX.Math.Vector3.Zero;
+                    Bodies.SetAngularVelocity(_body, System.Numerics.Vector3.Zero);
                 }
                 return;
             }
@@ -464,9 +466,7 @@ namespace InWorldz.PhysxPhysics
             LibreMetaverse.Vector3 axis;
             if (len > 0)
             {
-                axis.X = (float)(q.X / len);
-                axis.Y = (float)(q.Y / len);
-                axis.Z = (float)(q.Z / len);
+                axis = new LibreMetaverse.Vector3((float)(q.X / len), (float)(q.Y / len), (float)(q.Z / len));
             }
             else
             {
@@ -483,11 +483,11 @@ namespace InWorldz.PhysxPhysics
 
             LibreMetaverse.Vector3 t = (tensor * (targetAngVel * LibreMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
 
-            LibreMetaverse.Vector3 currAngVel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity);
+            LibreMetaverse.Vector3 currAngVel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
             LibreMetaverse.Vector3 velDamping = (tensor * (-currAngVel * strength * ROT_LOOKAT_SCALING_CONSTANT * LibreMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
 
-            _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(t * timeStep), PhysX.ForceMode.Impulse, true);
-            _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(velDamping * timeStep), PhysX.ForceMode.Impulse, true);
+            Bodies.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(t * timeStep));
+            Bodies.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(velDamping * timeStep));
 
             //m_log.DebugFormat("New Ang Vel: {0}", targetAngVel);
             
@@ -541,7 +541,7 @@ namespace InWorldz.PhysxPhysics
                 }
 
                 ChangeGravityIfNeeded();
-                _dynActor.AddForce(PhysUtil.OmvVectorToPhysx((distance * (1.0f / tau)) - _velocity), PhysX.ForceMode.VelocityChange, true);
+                AddLinearVelocityChange((distance * (1.0f / tau)) - _velocity);
             }
             else // Check for stop move to target - need to turn gravity back on if buoyancy isn't enabled
             if ((target == LibreMetaverse.Vector3.Zero) && (tau == 0.0f))
@@ -560,7 +560,7 @@ namespace InWorldz.PhysxPhysics
 
             if (tau > MIN_TAU)
             {
-                _dynActor.AddTorque(PhysUtil.OmvVectorToPhysx(-_angularVelocity * 0.9f), PhysX.ForceMode.VelocityChange, false);
+                AddAngularVelocityChange(-_angularVelocity * 0.9f);
                 LibreMetaverse.Vector3 distance = target - _position;
 
                 if (distance.LengthSquared() <= AT_TARGET_TOLERANCE_SQUARED)
@@ -574,7 +574,7 @@ namespace InWorldz.PhysxPhysics
 
                 _grabDisableGravity = true;
                 ChangeGravityIfNeeded();
-                _dynActor.AddForce(PhysUtil.OmvVectorToPhysx((distance * (1.0f / tau)) - _velocity), PhysX.ForceMode.VelocityChange, true);
+                AddLinearVelocityChange((distance * (1.0f / tau)) - _velocity);
             }
             else
             {
@@ -609,31 +609,32 @@ namespace InWorldz.PhysxPhysics
                 return;
             
             // Convert angular velocity to local.
-            LibreMetaverse.Vector3 localangvel = PhysUtil.PhysxVectorToOmv(_dynActor.AngularVelocity) * LibreMetaverse.Quaternion.Inverse(_rotation);
+            LibreMetaverse.Vector3 localangvel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body)) * LibreMetaverse.Quaternion.Inverse(_rotation);
             
             // Stop angular velocity on locked local axes (rotaxis.N == 0 means axis is locked)
             if (lockedaxis.X != 0)
-                localangvel.X = 0;
+                localangvel = localangvel.WithX(0);
             if (lockedaxis.Y != 0)
-                localangvel.Y = 0;
+                localangvel = localangvel.WithY(0);
             if (lockedaxis.Z != 0)
-                localangvel.Z = 0;
+                localangvel = localangvel.WithZ(0);
 
             // Convert to global angular velocity.
-            PhysX.Math.Vector3 angvel = PhysUtil.OmvVectorToPhysx(localangvel * _rotation);
+            System.Numerics.Vector3 angvel = PhysUtil.OmvVectorToJolt(localangvel * _rotation);
             
             // This is a harsh way to do this, but a locked axis must have no angular velocity whatsoever.
-            if (angvel != _dynActor.AngularVelocity)
+            // (PhysX also cleared the torque it had accumulated; Jolt applies impulses at once and
+            // this engine adds no torques, so there is none to clear.)
+            if (angvel != Bodies.GetAngularVelocity(_body))
             {
-                _dynActor.ClearTorque();
-                _dynActor.AngularVelocity = angvel;
+                Bodies.SetAngularVelocity(_body, angvel);
             }
         }
 
         private void StopLinearMovement()
         {
-            _dynActor.ClearForce();
-            _dynActor.AddForce(PhysUtil.OmvVectorToPhysx(-_velocity), PhysX.ForceMode.VelocityChange, false);
+            // PhysX cleared its accumulated force first; there is none here (see DoAxisLock).
+            AddLinearVelocityChange(-_velocity);
         }
     }
 }

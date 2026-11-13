@@ -53,12 +53,10 @@ namespace Halcyon.Physics.Commands
             return false;
         }
 
-#if PORT_PENDING_PRIMS
         public JoltPrim GetTargetPrim()
         {
             return null;
         }
-#endif
 
         public void Execute(JoltScene scene)
         {

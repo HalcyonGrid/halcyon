@@ -38,14 +38,11 @@ namespace Halcyon.Physics.Commands
 {
     internal class GenericSyncCmd : ICommand
     {
-#if PORT_PENDING_PRIMS
         private JoltPrim _target;
-#endif
         public delegate void CommandDelegate(JoltScene scene);
 
         private CommandDelegate _delegate;
 
-#if PORT_PENDING_PRIMS
         public GenericSyncCmd(CommandDelegate cmd) : this(null, cmd)
         {
         }
@@ -55,24 +52,16 @@ namespace Halcyon.Physics.Commands
             _target = target;
             _delegate = cmd;
         }
-#else
-        public GenericSyncCmd(CommandDelegate cmd)
-        {
-            _delegate = cmd;
-        }
-#endif
 
         public bool AffectsMultiplePrims()
         {
             return false;
         }
 
-#if PORT_PENDING_PRIMS
         public JoltPrim GetTargetPrim()
         {
             return _target;
         }
-#endif
 
         public bool RemoveWaitAndCheckReady()
         {
@@ -81,13 +70,11 @@ namespace Halcyon.Physics.Commands
 
         public void Execute(JoltScene scene)
         {
-#if PORT_PENDING_PRIMS
             if (_target != null && _target.Disposed)
             {
                 //the target no longer exists
                 return;
             }
-#endif
 
             _delegate(scene);
         }

@@ -36,10 +36,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using JoltPhysicsSharp;
+using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    internal partial class PhysxPrim
+    internal partial class JoltPrim
     {
         private const uint CONTACTS_STAY_DEAD_FRAMES = 320; //5 seconds
         private const uint CCD_STAY_DEAD_FRAMES = 320; //5 seconds
@@ -50,7 +52,7 @@ namespace InWorldz.PhysxPhysics
         /// <param name="newPrimaryShape"></param>
         /// <param name="newChildShapes"></param>
         /// <returns></returns>
-        internal bool DynamicsPrecheck(PhysicsShape newPrimaryShape, Dictionary<PhysxPrim, RelatedShapes> newChildShapes)
+        internal bool DynamicsPrecheck(PhysicsShape newPrimaryShape, Dictionary<JoltPrim, RelatedShapes> newChildShapes)
         {
             int totalComplexity = newPrimaryShape.Complexity;
 
@@ -63,7 +65,7 @@ namespace InWorldz.PhysxPhysics
             }
 
             //check to make sure it is ok to make this physical
-            if (totalComplexity > PhysxPrim.MAX_DYNAMIC_COMPLEXITY)
+            if (totalComplexity > JoltPrim.MAX_DYNAMIC_COMPLEXITY)
             {
                 //too complex, back out
                 newPrimaryShape.DecRef();
@@ -76,7 +78,7 @@ namespace InWorldz.PhysxPhysics
                     }
                 }
 
-                this.TriggerComplexityError(String.Format("({0} of {1} convex hulls)", totalComplexity, PhysxPrim.MAX_DYNAMIC_COMPLEXITY));
+                this.TriggerComplexityError(String.Format("({0} of {1} convex hulls)", totalComplexity, JoltPrim.MAX_DYNAMIC_COMPLEXITY));
                 return false;
             }
 
@@ -88,7 +90,7 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         internal void DynamicsPostcheck()
         {
-            if (_dynActor != null && _isPhysical)
+            if (HasDynActor && _isPhysical)
             {
                 EnforceMinimumDynamicDimensions();  //this can turn off the physical flag
                 EnforceMaximumDynamicDimensions();  //this can turn off the physical flag
@@ -129,10 +131,11 @@ namespace InWorldz.PhysxPhysics
             //the height of ALL the terrain below our bounding box must be checked
             //to find the highest peak. quantize to the nearest meter since we don't
             //actually need to have the slope calculations performed
-            int yCoordMin = (int)Math.Floor(_actor.WorldBounds.Center.Y - _actor.WorldBounds.Extents.Y);
-            int yCoordMax = (int)Math.Ceiling(_actor.WorldBounds.Center.Y + _actor.WorldBounds.Extents.Y);
-            int xCoordMin = (int)Math.Floor(_actor.WorldBounds.Center.X - _actor.WorldBounds.Extents.X);
-            int xCoordMax = (int)Math.Ceiling(_actor.WorldBounds.Center.X + _actor.WorldBounds.Extents.X);
+            WorldBounds bounds = GetWorldBounds();
+            int yCoordMin = (int)Math.Floor(bounds.Center.Y - bounds.Extents.Y);
+            int yCoordMax = (int)Math.Ceiling(bounds.Center.Y + bounds.Extents.Y);
+            int xCoordMin = (int)Math.Floor(bounds.Center.X - bounds.Extents.X);
+            int xCoordMax = (int)Math.Ceiling(bounds.Center.X + bounds.Extents.X);
             float maxHeightFound = -100.0f;
 
             for (int x = xCoordMin; x <= xCoordMax; x++)
@@ -143,10 +146,10 @@ namespace InWorldz.PhysxPhysics
                 }
             }
 
-            if (_position.Z - _actor.WorldBounds.Extents.Z <= maxHeightFound)
+            if (_position.Z - bounds.Extents.Z <= maxHeightFound)
             {
-                _position.Z = maxHeightFound + _actor.WorldBounds.Extents.Z + 0.1f;
-                _dynActor.GlobalPose = PhysUtil.PositionToMatrix(_position, _rotation);
+                _position = _position.WithZ(maxHeightFound + bounds.Extents.Z + 0.1f);
+                SetBodyPose();
             }
         }
 
@@ -156,12 +159,8 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private void TempDisableCCD()
         {
-            foreach (var shape in _shapeToPrimIndex.Keys)
-            {
-                shape.SimulationFilterData = new PhysX.FilterData(shape.SimulationFilterData.Word0,
-                    (uint)ShapeCommand.DisableCCD, shape.SimulationFilterData.Word2,
-                    shape.SimulationFilterData.Word3);
-            }
+            //PhysX's filter word1 = DisableCCD
+            Bodies.SetMotionQuality(_body, MotionQuality.Discrete);
 
             _ccdSuspendedFor = CCD_STAY_DEAD_FRAMES;
         }
@@ -171,11 +170,9 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private void EnableCCD()
         {
-            foreach (var shape in _shapeToPrimIndex.Keys)
+            if (HasDynActor)
             {
-                shape.SimulationFilterData = new PhysX.FilterData(shape.SimulationFilterData.Word0,
-                    0, shape.SimulationFilterData.Word2,
-                    shape.SimulationFilterData.Word3);
+                Bodies.SetMotionQuality(_body, Settings.Instance.UseCCD ? MotionQuality.LinearCast : MotionQuality.Discrete);
             }
 
             _ccdSuspendedFor = 0;
@@ -186,12 +183,9 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private void KillCurrentContacts()
         {
-            foreach (var shape in _shapeToPrimIndex.Keys)
-            {
-                shape.SimulationFilterData = new PhysX.FilterData(shape.SimulationFilterData.Word0,
-                    (uint)ShapeCommand.KillNonGroundContacts, shape.SimulationFilterData.Word2,
-                    shape.SimulationFilterData.Word3);
-            }
+            //PhysX's filter word1 = KillNonGroundContacts; the contact callback rejects them
+            //while KillingNonGroundContacts is set (phase 5)
+            if (HasActor) Bodies.InvalidateContactCache(_body);
 
             _contactsKilledFor = CONTACTS_STAY_DEAD_FRAMES;
         }
@@ -201,14 +195,18 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private void RestoreContactProcessing()
         {
-            foreach (var shape in _shapeToPrimIndex.Keys)
-            {
-                shape.SimulationFilterData = new PhysX.FilterData(shape.SimulationFilterData.Word0,
-                    0, shape.SimulationFilterData.Word2,
-                    shape.SimulationFilterData.Word3);
-            }
+            if (HasActor) Bodies.InvalidateContactCache(_body);
 
             _contactsKilledFor = 0;
+        }
+
+        /// <summary>
+        /// Whether contacts of this object with anything but the ground are being rejected,
+        /// for a few frames after it was made physical inside something
+        /// </summary>
+        internal bool KillingNonGroundContacts
+        {
+            get { return _contactsKilledFor != 0; }
         }
 
         enum PenetrationStatus
@@ -259,36 +257,29 @@ namespace InWorldz.PhysxPhysics
                 iterOverlaps = 0;
                 foundOverlap = false;
                 foundCriticalOverlap = false;
-                foreach (var shape in _shapeToPrimIndex.Keys)
+                // PhysX tested each shape of the object in turn; Jolt tests the compound, and
+                // reports a hit per pair of overlapping sub-shapes, which counts the same way.
+                // PHYSX DIFFERENCE: PhysX gave up (a critical penetration) when an overlap was
+                // too deep for it to compute; Jolt always computes one, so that case is gone and
+                // a deeply buried object is pushed up like any other.
+                System.Numerics.Quaternion rotation = PhysUtil.OmvRotationToJolt(_rotation);
+                System.Numerics.Vector3 centerOfMass = PhysUtil.OmvVectorToJolt(_position + offset)
+                    + System.Numerics.Vector3.Transform(_compound.CenterOfMass, rotation);
+
+                List<CollideShapeResult> overlapping = new List<CollideShapeResult>();
+                _scene.World.Overlap(_compound, centerOfMass, rotation, overlapping);
+
+                foreach (var oshape in overlapping)
                 {
-                    LibreMetaverse.Vector3 translatedPose = PhysUtil.DecomposeToPosition(shape.GlobalPose) + offset;
-                    PhysX.Shape[] overlapping = _scene.SceneImpl.OverlapMultiple(shape.Geom, PhysUtil.PositionToMatrix(translatedPose, _rotation));
-
-                    if (overlapping == null)
+                    if (oshape.BodyID2 != _body)
                     {
-                        //the overlap is too deep, instant fail
+                        iterOverlaps++;
                         foundOverlap = true;
-                        foundCriticalOverlap = true;
-                        return;
-                    }
-
-                    foreach (var oshape in overlapping)
-                    {
-                        if (oshape != null && oshape.Actor.UserData != this)
+                        if (iterOverlaps > MAX_OVERLAPS)
                         {
-                            iterOverlaps++;
-                            foundOverlap = true;
-                            if (iterOverlaps > MAX_OVERLAPS)
-                            {
-                                foundCriticalOverlap = true;
-                                break;
-                            }
+                            foundCriticalOverlap = true;
+                            break;
                         }
-                    }
-
-                    if (iterOverlaps > MAX_OVERLAPS)
-                    {
-                        break;
                     }
                 }
 
@@ -305,8 +296,8 @@ namespace InWorldz.PhysxPhysics
 
             if (iterOverlaps == 0 && offset != LibreMetaverse.Vector3.Zero)
             {
-                _dynActor.GlobalPose = PhysUtil.PositionToMatrix(_position + offset, _rotation);
                 _position = _position + offset;
+                SetBodyPose();
                 foundOverlap = false;
             }
             else if (iterOverlaps == 0 && offset == LibreMetaverse.Vector3.Zero)
@@ -328,7 +319,7 @@ namespace InWorldz.PhysxPhysics
 
         private void EnforceMinimumDynamicDimensions()
         {
-            PhysX.Bounds3 bounds = _actor.WorldBounds;
+            WorldBounds bounds = GetWorldBounds();
 
             float xsz = bounds.Extents.X * 2.0f;
             float ysz = bounds.Extents.Y * 2.0f;
@@ -355,13 +346,13 @@ namespace InWorldz.PhysxPhysics
             {
                 //object is too small to be dynamic. set kinematic
                 _isPhysical = false;
-                _dynActor.Flags = _dynActor.Flags | PhysX.RigidDynamicFlags.Kinematic;
+                SetKinematicFlag(true);
             }
         }
 
         private void EnforceMaximumDynamicDimensions()
         {
-            PhysX.Bounds3 bounds = _actor.WorldBounds;
+            WorldBounds bounds = GetWorldBounds();
 
             float xsz = bounds.Extents.X * 2.0f;
             float ysz = bounds.Extents.Y * 2.0f;
@@ -374,7 +365,7 @@ namespace InWorldz.PhysxPhysics
             {
                 //object is too large to be dynamic. set kinematic
                 _isPhysical = false;
-                _dynActor.Flags = _dynActor.Flags | PhysX.RigidDynamicFlags.Kinematic;
+                SetKinematicFlag(true);
                 return;
             }
 
@@ -398,7 +389,7 @@ namespace InWorldz.PhysxPhysics
             {
                 //object is too large to be dynamic. set kinematic
                 _isPhysical = false;
-                _dynActor.Flags = _dynActor.Flags | PhysX.RigidDynamicFlags.Kinematic;
+                SetKinematicFlag(true);
                 return;
             }
         }

@@ -355,6 +355,43 @@ namespace Halcyon.Physics
             System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, Matrix4x4.Transpose(transform), settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
         }
 
+        // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.
+        // CompoundShapeQueriesMatchTheCompound in the tests guards the signatures.
+
+        [System.Runtime.InteropServices.DllImport("joltc", ExactSpelling = true)]
+        private static extern uint JPH_CompoundShape_GetNumSubShapes(IntPtr shape);
+
+        [System.Runtime.InteropServices.DllImport("joltc", ExactSpelling = true)]
+        private static extern unsafe void JPH_CompoundShape_GetSubShape(IntPtr shape, uint index, IntPtr* subShape, Vector3* positionCOM, Quaternion* rotation, uint* userData);
+
+        [System.Runtime.InteropServices.DllImport("joltc", ExactSpelling = true)]
+        private static extern unsafe uint JPH_CompoundShape_GetSubShapeIndexFromID(IntPtr shape, uint subShapeID, uint* remainder);
+
+        public static uint GetCompoundSubShapeCount(CompoundShape compound)
+        {
+            return JPH_CompoundShape_GetNumSubShapes(compound.Handle);
+        }
+
+        /// <summary>The user data a sub-shape was added with.</summary>
+        public static unsafe uint GetCompoundSubShapeUserData(CompoundShape compound, uint index)
+        {
+            IntPtr subShape;
+            Vector3 position;
+            Quaternion rotation;
+            uint userData;
+            JPH_CompoundShape_GetSubShape(compound.Handle, index, &subShape, &position, &rotation, &userData);
+            return userData;
+        }
+
+        /// <summary>
+        /// Which sub-shape of a compound a sub-shape id (from a contact or a ray hit) is in.
+        /// </summary>
+        public static unsafe uint GetCompoundSubShapeIndex(CompoundShape compound, uint subShapeID)
+        {
+            uint remainder;
+            return JPH_CompoundShape_GetSubShapeIndexFromID(compound.Handle, subShapeID, &remainder);
+        }
+
         public void Dispose()
         {
             if (m_disposed)

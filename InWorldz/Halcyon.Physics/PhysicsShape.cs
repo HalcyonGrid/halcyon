@@ -63,6 +63,9 @@ namespace Halcyon.Physics
         /// </summary>
         public const float MAX_CONVEX_RADIUS = 0.05f;
 
+        /// <summary>The density Jolt gives a convex shape unless told otherwise (kg/m^3)</summary>
+        public const float JOLT_DEFAULT_DENSITY = 1000.0f;
+
         private static readonly byte[] SERIALIZATION_MAGIC = { (byte)'J', (byte)'L', (byte)'S', (byte)'1' };
 
         private Shape _joltShape;

@@ -32,65 +32,71 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Physics.Manager;
+using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    struct SuspendResumePhysicsCmd : ICommand
+    internal class ChangeChildPrimOffsetCmd : IMultiPrimCommand
     {
-        public enum SRType
+        private JoltPrim _parent;
+        private JoltPrim _child;
+        private LibreMetaverse.Vector3 _newOffset;
+        private LibreMetaverse.Quaternion _rotOffset;
+
+        private List<JoltPrim> _affectedPrims;
+        private int _delayCount = 0;
+
+        public ChangeChildPrimOffsetCmd(JoltPrim parent, JoltPrim child, LibreMetaverse.Vector3 newOffset,
+            LibreMetaverse.Quaternion rotOffset)
         {
-            Suspend,
-            Resume
+            Util.ThrowIfNull(parent, "parent");
+            Util.ThrowIfNull(child, "child");
+
+            _parent = parent;
+            _child = child;
+            _newOffset = newOffset;
+            _rotOffset = rotOffset;
+            _affectedPrims = new List<JoltPrim> { parent, child };
         }
 
-        public PhysxPrim Target;
-        public SRType Type;
+        public void Execute(JoltScene scene)
+        {
+            if (_child.Disposed || _parent.Disposed) return;
 
-        public bool Interpolate;
-
-        public PhysicsActor.AfterResumeCallback Callback;
-
-        #region ICommand Members
+            _parent.ChildPrimOffsetChangedSync(_child, _newOffset, _rotOffset);
+        }
 
         public bool AffectsMultiplePrims()
-        {
-            return false;
-        }
-
-        public PhysxPrim GetTargetPrim()
-        {
-            return Target;
-        }
-
-        public bool RemoveWaitAndCheckReady()
         {
             return true;
         }
 
-        public void Execute(PhysxScene scene)
+        public JoltPrim GetTargetPrim()
         {
-            if (Target.Disposed) return;
-
-            if (Type == SRType.Suspend)
-            {
-                Target.SuspendPhysicsSync();
-            }
-            else
-            {
-                Target.ResumePhysicsSync(Interpolate);
-                if (Callback != null)
-                {
-                    Callback();
-                }
-            }
+            throw new NotImplementedException();
         }
+
+        public IEnumerable<JoltPrim> GetTargetPrims()
+        {
+            return _affectedPrims;
+        }
+
+        public bool RemoveWaitAndCheckReady()
+        {
+            if (--_delayCount <= 0) return true;
+
+            return false;
+        }
+
+        public void AddDelay()
+        {
+            _delayCount++;
+        }
+
 
         public bool IsCullable
         {
             get { return false; }
         }
-
-        #endregion
     }
 }

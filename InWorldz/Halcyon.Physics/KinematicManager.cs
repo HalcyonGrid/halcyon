@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
     /// <summary>
     /// Manages transitions of physactors from kinematic to static after a period of rest
@@ -62,7 +62,7 @@ namespace InWorldz.PhysxPhysics
         /// <summary>
         /// Storage for the objects
         /// </summary>
-        private IndexedPriorityQueue<PhysxPrim, ulong> _trackedObjects = new IndexedPriorityQueue<PhysxPrim, ulong>();
+        private IndexedPriorityQueue<JoltPrim, ulong> _trackedObjects = new IndexedPriorityQueue<JoltPrim, ulong>();
 
         public KinematicManager()
         {
@@ -74,7 +74,7 @@ namespace InWorldz.PhysxPhysics
         /// of objects to be made static
         /// </summary>
         /// <param name="obj"></param>
-        public void KinematicChanged(PhysxPrim obj)
+        public void KinematicChanged(JoltPrim obj)
         {
             _trackedObjects[obj] = Util.GetLongTickCount();
         }
@@ -83,7 +83,7 @@ namespace InWorldz.PhysxPhysics
         /// Should be called when a kinematic is removed or changed to a static or dynamic
         /// </summary>
         /// <param name="obj"></param>
-        public void KinematicRemoved(PhysxPrim obj)
+        public void KinematicRemoved(JoltPrim obj)
         {
             _trackedObjects.Remove(obj);
         }
@@ -111,7 +111,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void TransitionKinematic(PhysxPrim physxPrim)
+        private void TransitionKinematic(JoltPrim physxPrim)
         {
             //if the prim is selected, we want to leave it as a kinematic for a bit longer
             if (physxPrim.Selected)
