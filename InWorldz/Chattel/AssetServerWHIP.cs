@@ -102,6 +102,12 @@ namespace Chattel {
 			try {
 				_provider.PutAsset(StratusAsset.ToWHIPAsset(asset));
 			}
+			catch (AssetServerError e) when (IsAlreadyExists(e)) {
+				// The server has no status for "duplicate"; it answers with an error whose text says so
+				// (whip-server VFSBackend.cpp, VFSDatabase.cpp). Assets are immutable, so the stored
+				// copy is the same data (ADR assets/0002).
+				throw new AssetExistsException(asset.Id, e);
+			}
 			catch (AssetServerError e) {
 				LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Error sending asset to server.", e);
 				throw new AssetWriteException(asset.Id, e);
@@ -111,6 +117,10 @@ namespace Chattel {
 				throw new AssetWriteException(asset.Id, e);
 			}
 		}
+
+		// whip-server: "Unable to store asset <uuid>, asset already exists".
+		private static bool IsAlreadyExists(AssetServerError error) =>
+			error.Message.EndsWith("asset already exists", StringComparison.Ordinal);
 
 		/// <summary>Reads via the WHIP callback; waiting for the reply does not occupy a worker thread.</summary>
 		/// <remarks>The legacy client's socket send is synchronous and cannot be interrupted.</remarks>
