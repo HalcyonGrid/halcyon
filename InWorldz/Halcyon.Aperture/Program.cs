@@ -24,14 +24,12 @@
 // THE SOFTWARE.
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
-using Chattel;
 using log4net;
 using log4net.Config;
 using Nini.Config;
@@ -43,8 +41,6 @@ namespace Halcyon.Aperture {
 		private static readonly string EXECUTABLE_DIRECTORY = AppContext.BaseDirectory;
 
 		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "aperture.ini");
-
-		private const string DEFAULT_DB_FOLDER_PATH = "localStorage";
 
 		public static int Main(string[] args) {
 			// First line, hook the appdomain to the crash reporter
@@ -102,29 +98,23 @@ namespace Halcyon.Aperture {
 			// Read in the ini file
 			ReadConfigurationFromINI(configSource);
 
-			var configRead = configSource.Configs["AssetsRead"];
+			var settings = ApertureSettings.FromIni(configSource);
 
-			var serversRead = GetServers(configSource, configRead);
+			var problems = settings.Problems().ToList();
+			if (problems.Count > 0) {
+				foreach (var problem in problems) {
+					LOG.Fatal(problem);
+				}
 
-			var chattelConfigRead = GetConfig(configRead, serversRead);
+				return 1;
+			}
 
-			var chattelReader = new ChattelReader(chattelConfigRead);
+			var address = settings.Address;
+			var port = settings.Port;
 
-			var serverConfig = configSource.Configs["Server"];
+			var chattelReader = settings.CreateReader();
 
-			var address = serverConfig?.GetString("Address", ApertureOptions.DEFAULT_ADDRESS) ?? ApertureOptions.DEFAULT_ADDRESS;
-			var port = (uint?)serverConfig?.GetInt("Port", (int)ApertureOptions.DEFAULT_PORT) ?? ApertureOptions.DEFAULT_PORT;
-			var validAssetTypes = serverConfig?.GetString("AllowedAssetTypes", ApertureOptions.DEFAULT_VALID_ASSET_TYPES) ?? ApertureOptions.DEFAULT_VALID_ASSET_TYPES;
-
-			var cacheConfig = configSource.Configs["Cache"];
-
-			var options = new ApertureOptions {
-				AdminToken = serverConfig?.GetString("AdminToken", ApertureOptions.DEFAULT_ADMIN_TOKEN) ?? ApertureOptions.DEFAULT_ADMIN_TOKEN,
-				NegativeCacheItemLifetime = TimeSpan.FromSeconds((uint?)cacheConfig?.GetInt("NegativeCacheItemLifetimeSeconds", (int)ApertureOptions.DEFAULT_NC_LIFETIME_SECONDS) ?? ApertureOptions.DEFAULT_NC_LIFETIME_SECONDS),
-				ValidTypes = new System.Collections.Concurrent.ConcurrentBag<sbyte>(validAssetTypes.Split(',').Select(type => sbyte.Parse(type.Trim()))),
-			};
-
-			using var server = new ApertureServer(options, chattelReader, address, port);
+			using var server = new ApertureServer(settings.Options, chattelReader, address, port);
 
 			try {
 				server.Start();
@@ -189,93 +179,6 @@ namespace Halcyon.Aperture {
 					LOG.Fatal($"Failure reading configuration file at {Path.GetFullPath(iniFileName)}");
 				}
 			}
-		}
-
-		/// <summary>Reads the WHIP servers named in [AssetsRead] Servers: groups separated by commas are tried in order, servers in a group joined by &amp; are asked at once.</summary>
-		private static IEnumerable<IEnumerable<IAssetServer>> GetServers(IConfigSource configSource, IConfig assetConfig) {
-			var serialParallelServerSources = assetConfig?
-				.GetString("Servers", string.Empty)
-				.Split(',')
-				.Where(parallelSources => !string.IsNullOrWhiteSpace(parallelSources))
-				.Select(parallelSources => parallelSources
-					.Split('&')
-					.Where(source => !string.IsNullOrWhiteSpace(source))
-					.Select(source => source.Trim())
-				)
-				.Where(parallelSources => parallelSources.Any())
-			;
-
-			var serialParallelAssetServers = new List<List<IAssetServer>>();
-			var serverList = new Dictionary<string, IAssetServer>();
-
-			if (serialParallelServerSources != null && serialParallelServerSources.Any()) {
-				foreach (var parallelSources in serialParallelServerSources) {
-					var parallelServerConnectors = new List<IAssetServer>();
-					foreach (var sourceName in parallelSources) {
-						var sourceConfig = configSource.Configs[sourceName];
-						var type = sourceConfig?.GetString("Type", string.Empty)?.ToLower(System.Globalization.CultureInfo.InvariantCulture);
-
-						if (!serverList.TryGetValue(sourceName, out var serverConnector)) {
-							try {
-								switch (type) {
-									case "whip":
-										serverConnector = new AssetServerWHIP(
-											sourceName,
-											sourceConfig.GetString("Host", string.Empty),
-											sourceConfig.GetInt("Port", 32700),
-											sourceConfig.GetString("Password", "changeme") // Yes, that's the default password for WHIP.
-										);
-										break;
-									case "cf":
-										LOG.Warn($"Section [{sourceName}] is a Cloud Files server, which is no longer supported (move the assets to WHIP). Skipping server.");
-										break;
-									default:
-										LOG.Warn($"Unknown asset server type in section [{sourceName}].");
-										break;
-								}
-
-								if (serverConnector != null) {
-									serverList.Add(sourceName, serverConnector);
-								}
-							}
-							catch (SocketException e) {
-								LOG.Error($"Asset server of type '{type}' defined in section [{sourceName}] failed setup. Skipping server.", e);
-							}
-						}
-
-						if (serverConnector != null) {
-							parallelServerConnectors.Add(serverConnector);
-						}
-					}
-
-					if (parallelServerConnectors.Any()) {
-						serialParallelAssetServers.Add(parallelServerConnectors);
-					}
-				}
-			}
-			else {
-				LOG.Warn("Servers empty or not specified. No asset server sections configured.");
-			}
-
-			return serialParallelAssetServers;
-		}
-
-		private static ChattelConfiguration GetConfig(IConfig assetConfig, IEnumerable<IEnumerable<IAssetServer>> serialParallelAssetServers) {
-			// Set up local storage
-			var localStoragePathRead = assetConfig?.GetString("DatabaseFolderPath", DEFAULT_DB_FOLDER_PATH) ?? DEFAULT_DB_FOLDER_PATH;
-
-			if (string.IsNullOrWhiteSpace(localStoragePathRead)) {
-				LOG.Info($"DatabaseFolderPath is empty, local storage of assets disabled.");
-			}
-			else if (!Directory.Exists(localStoragePathRead)) {
-				LOG.Info($"DatabaseFolderPath folder does not exist, local storage of assets disabled.");
-			}
-			else {
-				LOG.Info($"Local storage of assets enabled at {new DirectoryInfo(localStoragePathRead).FullName}");
-			}
-
-			// Aperture only reads assets, so there is no write cache.
-			return new ChattelConfiguration(localStoragePathRead, serialParallelAssetServers);
 		}
 
 		#endregion

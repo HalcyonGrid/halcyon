@@ -53,9 +53,11 @@ namespace Halcyon.Aperture {
 		/// <param name="port">The port to listen on; 0 picks a free one (see <see cref="Addresses"/>).</param>
 		public ApertureServer(ApertureOptions options, ChattelReader chattelReader, string address, uint port) {
 			options = options ?? throw new ArgumentNullException(nameof(options));
-			options.AdminToken = options.AdminToken ?? throw new ArgumentNullException(nameof(options.AdminToken));
-			if (options.NegativeCacheItemLifetime.Ticks <= 0) {
-				throw new ArgumentOutOfRangeException(nameof(options), "NegativeCacheItemLifetime cannot be 0 or negative.");
+						if (options.NegativeCacheItemLifetime < TimeSpan.Zero) {
+				throw new ArgumentOutOfRangeException(nameof(options), "NegativeCacheItemLifetime cannot be negative.");
+			}
+			if (string.IsNullOrEmpty(options.AdminToken)) {
+				throw new ArgumentException("AdminToken must be set: anyone who knows it can change what Aperture serves.", nameof(options));
 			}
 
 			var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions {
