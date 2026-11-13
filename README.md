@@ -88,7 +88,7 @@ see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
 | `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
-| `docs/compatibility.md` | What the website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
+| `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
 | `doc/` | Older notes: JWT setup, remote admin API specs, bot script examples |
 
 Contributors and coding agents should read [AGENTS.md](AGENTS.md).

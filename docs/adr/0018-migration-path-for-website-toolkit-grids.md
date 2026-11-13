@@ -6,15 +6,15 @@
 
 ## Context
 
-ADR 0017 recorded what the website toolkit and the operator scripts around it depend on, and framed it as a contract: each item stable, changes needing an ADR and a compatibility path. The owner has since clarified two things. First, this release is a deliberate breaking change, and grids having to change things on upgrade is acceptable. Second, the point of looking at the website toolkit was not to freeze Halcyon around it but that **the website toolkit is how most Halcyon grids are set up today**, so the way an existing the website toolkit grid moves to the new release, and what Halcyon can supply directly instead of leaving to the toolkit, matters more than any single compatibility promise.
+ADR 0017 recorded what the website toolkit and the operator scripts around it depend on, and framed it as a contract: each item stable, changes needing an ADR and a compatibility path. The owner has since clarified two things. First, this release is a deliberate breaking change, and grids having to change things on upgrade is acceptable. Second, the point of looking at the toolkit was not to freeze Halcyon around it but that **it is how most Halcyon grids are set up today**, so the way an existing grid managed by it moves to the new release, and what Halcyon can supply directly instead of leaving to the toolkit, matters more than any single compatibility promise.
 
 The project's own policy already fits this: `Grid-support.md` in the wiki says unavoidable breakage is noted in the release notes and is a reason to bump a major version, and that backward compatibility is mitigated where cheap.
 
-Facts found while reading the website toolkit (see 0017 for the detail): it reads and writes the grid database directly, registers accounts by inserting `users` rows with `md5(md5(password):salt)`, serves region XML over HTTP to each region (`region_info_source = "webserver"`), launches regions with `--inimaster=… --inifile=Region.ini`, runs the XML-configured grid servers, and sets databases up with `hc-database`, whose **source** turns out to be in the owner's `halcyon-setuptools` repository (`HalcyonSetuptools/hc-database`, three C# files on .NET Framework with MySql.Data and NDesk.Options). Its setup also asks the operator to find and replace about a dozen `%Tag%` placeholders by hand across several config files.
+Facts found while reading the toolkit (see 0017 for the detail and its corrections): it reads and writes the grid database directly, registers accounts by inserting `users` rows with `md5(md5(password):salt)`, serves region XML over HTTP to each region (`region_info_source = "webserver"`), launches regions with `--inimaster=… --inifile=Region.ini`, runs the XML-configured grid servers, and sets databases up with `hc-database`, whose **source** turns out to be in the owner's `halcyon-setuptools` repository (`HalcyonSetuptools/hc-database`, three C# files on .NET Framework with MySql.Data and NDesk.Options). Its setup also asks the operator to find and replace about a dozen `%Tag%` placeholders by hand across several config files.
 
 ## Decision
 
-1. **The contract is demoted to canaries.** Nothing is promised forever. The tests described in brief 09 stay, but their purpose changes: they fail loudly when something toolkit-visible changes, so that the change is made on purpose, with an ADR line, a release note and an update to the upgrade guide, instead of by accident. A deliberate break updates the test in the same commit. Brief 09 is adjusted to say this.
+1. **The contract is demoted to canaries.** Nothing is promised forever. The tests described in brief 09 stay, but their purpose changes: they fail loudly when something the toolkit can see changes, so that the change is made on purpose, with an ADR line, a release note and an update to the upgrade guide, instead of by accident. A deliberate break updates the test in the same commit. Brief 09 is adjusted to say this.
 2. **Cheap compatibility is kept by default, not by promise.** The database schema stays as it is (changing it breaks every grid website for no gain this release; changes are additive unless an ADR says otherwise). The region XML reader and the `--inimaster`/`--inifile` switches stay because keeping them costs almost nothing. The legacy `.ini` reader goes after one release, as ADR 0016 says. The grid servers' XML files are untouched this release. Any of these may change in a later major version.
 3. **The upgrade of a toolkit-managed grid is a deliverable.** `docs/upgrading.md` is written for an operator of such a grid, step by step: back up, update the Halcyon binaries per region server, convert `Halcyon.ini` and each `Region.ini` with the converter (or keep the old files for the transition release), replace `hc-database.exe` with the new tool, check aperture and WHIP, what to change in the toolkit's own setup scripts and templates. It also lists, separately, **changes the toolkit itself should make**, written so they can be sent to its author.
 4. **Halcyon supplies directly what the toolkit would otherwise have to.** Ready-made templates are included in the repository (`docs/website-toolkit/`): `Halcyon.toml` and `Region.toml` using the same `%Tag%` placeholders the toolkit's find-and-replace step already uses, and the equivalent using environment variables, which removes most of that find-and-replace. Beyond templates, which further grid-setup features Halcyon should own (account registration and password reset through a supported API instead of direct inserts, region provisioning without a website, a single command that creates the database and the configuration) is an open question for the owner and is not decided here.
@@ -22,15 +22,15 @@ Facts found while reading the website toolkit (see 0017 for the detail): it read
 
 ## Consequences
 
-- Grids that run the website toolkit unmodified will, on upgrade, need to run the converter and swap one tool. That is stated, with exact commands, before the release.
-- Because compatibility is kept where it is free, the likely the website toolkit alterations are small: the setup guide's `hc-database` line and the `Region.ini` templates.
+- Grids that run the toolkit unmodified will, on upgrade, need to run the converter and swap one tool. That is stated, with exact commands, before the release.
+- Because compatibility is kept where it is free, the likely alterations to the toolkit are small: the setup guide's `hc-database` line and the `Region.ini` templates.
 - The first-party-features question is what could change the shape of Halcyon's setup story most; it should be settled before the release is announced.
 - The test suite carries canaries instead of guards, which is cheaper to maintain.
 
 ## Evidence
 
-- Owner's statements, 2026-11-12: breaking changes are acceptable, supplying things directly is acceptable, and the website toolkit is how most grids are set up today.
+- Owner's statements, 2026-11-12: breaking changes are acceptable, supplying things directly is acceptable, and the toolkit is how most grids are set up today.
 - `Grid-support.md` in `../halcyon.wiki` (Backwards compatibility).
 - `halcyon-setuptools/HalcyonSetuptools/hc-database/{Program,DatabaseOperation,SqlFileRunner}.cs` (360 lines in all) and its `res/halcyon-core-base.sql`.
-- the toolkit's `HalcyonGridSetup.txt` (the replacement-tag table, the `hc-database` command, the launch line) and `RegXML.aspx.vb`, read 2026-11-12.
+- The toolkit's `HalcyonGridSetup.txt` (the replacement-tag table, the `hc-database` command, the launch line) and `RegXML.aspx.vb`, read 2026-11-12.
 - Related: 0016, 0017, handoff briefs 05, 07, 09.

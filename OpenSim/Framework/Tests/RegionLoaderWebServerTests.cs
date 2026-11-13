@@ -39,9 +39,9 @@ using OpenSim.Framework.RegionLoader.Web;
 namespace OpenSim.Framework.Tests
 {
     /// <summary>
-    /// The web region loader against a local HTTP server. the toolkit's website serves each region its
+    /// The web region loader against a local HTTP server. The website toolkit serves each region its
     /// definition this way (RegXML.aspx), so this is a canary for ADR 0018: a change that stops this
-    /// document loading is a toolkit-visible change.
+    /// document loading is a change the toolkit can see.
     /// </summary>
     [TestFixture]
     public class RegionLoaderWebServerTests

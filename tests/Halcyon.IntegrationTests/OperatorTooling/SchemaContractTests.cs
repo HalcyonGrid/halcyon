@@ -35,7 +35,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.OperatorTooling
 {
     /// <summary>
-    /// Canary for the database tables and columns that website-toolkit website tooling reads and
+    /// Canary for the database tables and columns that website-toolkit tooling reads and
     /// writes directly (ADR 0017 for the evidence, ADR 0018 for the stance). Not a guard: a
     /// deliberate change edits SchemaContract.tsv, docs/upgrading.md and the release notes in the
     /// same commit. Additive changes (new columns, new tables) pass.
@@ -50,7 +50,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
 
         private static List<Column> LoadContract()
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "the website toolkit", "SchemaContract.tsv");
+            string path = Path.Combine(AppContext.BaseDirectory, "OperatorTooling", "SchemaContract.tsv");
             if (!File.Exists(path))
                 path = Path.Combine(AppContext.BaseDirectory, "SchemaContract.tsv");
 
@@ -106,7 +106,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             }
 
             Assert.That(problems, Is.Empty,
-                "A toolkit-visible column changed. If that is deliberate, update SchemaContract.tsv, docs/upgrading.md and the release notes in the same commit.");
+                "A column the toolkit uses changed. If that is deliberate, update SchemaContract.tsv, docs/upgrading.md and the release notes in the same commit.");
         }
     }
 }

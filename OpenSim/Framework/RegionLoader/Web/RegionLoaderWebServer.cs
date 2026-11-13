@@ -38,7 +38,7 @@ namespace OpenSim.Framework.RegionLoader.Web
     /// <summary>
     /// Loads region definitions from a web server (region_info_source = "webserver",
     /// regionload_webserver_url). The server answers with
-    /// &lt;Regions&gt;&lt;Root&gt;&lt;Config sim_UUID="..." .../&gt;&lt;/Root&gt;&lt;/Regions&gt;, as the website toolkit's
+    /// &lt;Regions&gt;&lt;Root&gt;&lt;Config sim_UUID="..." .../&gt;&lt;/Root&gt;&lt;/Regions&gt;, as the common website toolkit's
     /// RegXML page does. Attributes this code does not know are ignored.
     /// </summary>
     public class RegionLoaderWebServer : IRegionLoader

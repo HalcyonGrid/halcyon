@@ -34,7 +34,7 @@
 
   <!-- What website-toolkit tooling depends on (see docs/compatibility.md). -->
   <ItemGroup>
-    <None Include="the website toolkit/SchemaContract.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="OperatorTooling/SchemaContract.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

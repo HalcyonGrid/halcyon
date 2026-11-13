@@ -74,7 +74,7 @@ library inventory), not build output.
 
 ## Canaries for operator tooling
 
-the website toolkit, the website toolkit most grids use, reads and writes the database, serves region
+The website toolkit most grids use reads and writes the database, serves region
 XML and launches regions with `--inimaster`/`--inifile`. Canary tests pin each of those
 (`tests/Halcyon.IntegrationTests/OperatorTooling/`, `OpenSim/Framework/Tests/RegionLoaderWebServerTests.cs`,
 `tests/Halcyon.Simulator.Tests/`); [docs/compatibility.md](docs/compatibility.md) lists them. When

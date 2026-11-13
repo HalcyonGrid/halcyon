@@ -1,13 +1,13 @@
 # Compatibility with operator tooling
 
 For contributors. Halcyon grids are run with tooling this project does not own; the one the owner
-asked to support first is the **the website toolkit** website toolkit (the toolkit's site), which is how
+asked to support first is a community **website toolkit** (public domain, written in VB.NET), which is how
 most grids are set up today. It uses no Halcyon library: it reads and writes the grid database, serves region
 definitions over HTTP, and launches regions from a batch file. Those are the de facto public interface.
 The evidence is ADR 0017 (superseded, but its findings stand); the stance is ADR 0018.
 
 Breaking changes are allowed in this release. They must be **on purpose, announced and documented**.
-So the tests below are canaries, not guards: each fails loudly when something toolkit-visible changes.
+So the tests below are canaries, not guards: each fails loudly when something the toolkit can see changes.
 
 ## The rule
 
@@ -56,7 +56,7 @@ Reading the toolkit's source to build them showed the following; none of it is a
   `land.LandFlags` is `int unsigned` here and `int` there; `offlines.binaryBucket` is `varchar(45)`
   here and `varchar(80)` there; `prims.PassTouches` is `tinyint(1) NOT NULL DEFAULT 0` here and
   `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this repository's types.
-- **the website toolkit keeps everything in one database (`mydata`); Halcyon's base schemas split it.** `land`,
+- **The toolkit keeps everything in one database (`mydata`); Halcyon's base schemas split it.** `land`,
   `prims`, `primitems` and `regionsettings` are in the region database (`halcyon-rdb-base.sql`), the
   rest in the core database. The website joins `regions` to `land` in a single query, so a grid that
   runs it needs both schemas in the one database.

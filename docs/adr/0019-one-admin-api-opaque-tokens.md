@@ -31,7 +31,7 @@ The owner dislikes JWTs, for the reasons that matter in practice here: a JWT can
 
 - Grid deployments gain one small service to run (Valkey or Garnet). Standalone and development need nothing.
 - Revocation is immediate and global; permissions are re-read from the database whenever they could have changed. The cost is a forced re-login after a permission change, which is acceptable for administrators.
-- Every grid manager built against the XML-RPC interface, the toolkit's included, must be changed. The documentation and the CLI make that a small edit.
+- Every grid manager built against the XML-RPC interface, that toolkit's included, must be changed. The documentation and the CLI make that a small edit.
 - The simulator gains a second HTTP stack (Kestrel) beside the old `BaseHttpServer` that serves viewers. It carries only this API; the old server stays for viewers.
 - Security properties to test: expired, revoked, not-valid-before and wrong-scope tokens are refused; tokens never appear in logs; stored keys are hashes; login attempts are throttled; TLS is available.
 
@@ -39,5 +39,5 @@ The owner dislikes JWTs, for the reasons that matter in practice here: a JWT can
 
 - Spike, 2026-11-12 (throwaway console program, StackExchange.Redis against Valkey 7.2 and Garnet 2.2.11 in containers): setting a JSON document with a TTL, sliding refresh keeping it alive past its first TTL, expiry after idle, and deletion all worked on both. Lua scripting, which an earlier draft used for revoke-all, **is disabled in Garnet's default configuration**, which is why revocation uses the not-valid-before marker instead. Valkey: 0.12 ms per sequential read, about 327,000 pipelined reads per second on the development machine.
 - Package and project checks on 2026-11-12: Garnet (microsoft/garnet, MIT, pushed 2026-11-12, NuGet 0.5.3 for the embedded server); Valkey (valkey-io/valkey, BSD-3-Clause, pushed 2026-11-12); StackExchange.Redis 3.4.35; Testcontainers.Redis 4.16.0 (used with the Valkey image).
-- The files named in the Context; the website toolkit `Administration/GridManager.aspx.vb` (read 2026-11-12) for the XML-RPC use.
+- The files named in the Context; the toolkit's `Administration/GridManager.aspx.vb` (read 2026-11-12) for the XML-RPC use.
 - Related: 0006 (superseded), 0012, 0015 (Testcontainers), 0016, 0018, 0020, briefs 10 and 11.

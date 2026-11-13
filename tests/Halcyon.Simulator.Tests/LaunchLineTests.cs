@@ -35,7 +35,7 @@ using OpenSim.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// The launch line the toolkit's setup guide gives every region is
+    /// The launch line the website toolkit's setup guide gives every region is
     ///     Halcyon.bat --inimaster=..\Halcyon.ini --inifile=Region.ini
     /// started in the region's own folder (C:\Grid\9500): a shared master file, then a per-region file
     /// that overrides it. These tests pin that: every spelling of the two switches, master read first,
@@ -211,7 +211,7 @@ namespace Halcyon.Simulator.Tests
         public void TheSwitchesAreStillRegisteredByTheApplication()
         {
             // Load() above registers the switches itself, because Application.Main cannot be called from a
-            // test. This guards the real registration: removing or renaming one is a toolkit-visible change.
+            // test. This guards the real registration: removing or renaming one is a change the toolkit can see.
             string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "InWorldz", "Halcyon", "Application.cs"));
 
             Assert.That(source, Does.Contain("AddSwitch(\"Startup\", \"inifile\")"));
