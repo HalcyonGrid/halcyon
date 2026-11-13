@@ -32,6 +32,11 @@
     <None Include="../Chattel.IntegrationTests/Whip/**" Link="whip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- What website-toolkit tooling depends on (see docs/compatibility.md). -->
+  <ItemGroup>
+    <None Include="the website toolkit/SchemaContract.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
