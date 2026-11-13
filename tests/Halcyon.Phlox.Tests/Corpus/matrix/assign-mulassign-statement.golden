@@ -2,170 +2,119 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=2
 iconst 3
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 imul
 store 0
-
 ret
 .def f1: args=0, locals=2
 iconst 3
 store 0
-
 fconst 2.5
 store 1
-
-
 ret
 .def f2: args=0, locals=2
 iconst 3
 store 0
-
 vconst <1.0,2.0,3.0>
 store 1
-
-
 ret
 .def f3: args=0, locals=2
 fconst 2.5
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 fcast
 fmul
 store 0
-
 ret
 .def f4: args=0, locals=2
 fconst 2.5
 store 0
-
 fconst 2.5
 store 1
-
 load 0
 load 1
 fmul
 store 0
-
 ret
 .def f5: args=0, locals=2
 fconst 2.5
 store 0
-
 vconst <1.0,2.0,3.0>
 store 1
-
-
 ret
 .def f6: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 vimul
 store 0
-
 ret
 .def f7: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 fconst 2.5
 store 1
-
 load 0
 load 1
 vfmul
 store 0
-
 ret
 .def f8: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 vconst <1.0,2.0,3.0>
 store 1
-
 load 0
 load 1
 vmul
 store 0
-
 ret
 .def f9: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 rconst <0.0,0.0,0.0,1.0>
 store 1
-
 load 0
 load 1
 vrmul
 store 0
-
 ret
 .def f10: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 rconst <0.0,0.0,0.0,1.0>
 store 1
-
 load 0
 load 1
 rmul
 store 0
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 ret
-
 == script
 version 1
 globals 0

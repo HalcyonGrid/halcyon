@@ -2,18 +2,11 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "http://www.archive.org/download/Torley_Wong_-_The_Final_Selection/Torley_Wong-Lovers__Dance.mp3"
 syscall llSetParcelMusicURL()
-
 ret
-
 == script
 version 1
 globals 0

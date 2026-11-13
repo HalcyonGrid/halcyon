@@ -2,16 +2,11 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def pad: args=3, locals=0
 while_start_0:
 load 0
 syscall llStringLength()
-
 load 1
 ilt
 brf while_out_1
@@ -19,13 +14,10 @@ load 2
 load 0
 sconcat
 store 0
-
 jmp while_start_0
 while_out_1:
-
 load 0
 ret
-
 ret
 .def replaceAll: args=3, locals=2
 load 1
@@ -34,20 +26,15 @@ seq
 brf if_else_3
 load 0
 ret
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 load 0
 load 1
 syscall llSubStringIndex()
-
 store 3
-
 sconst ""
 store 4
-
 while_start_4:
 load 3
 iconst -1
@@ -60,39 +47,30 @@ load 3
 iconst 1
 isub
 syscall llGetSubString()
-
 load 2
 sconcat
 sconcat
 store 4
-
 load 0
 iconst 0
 load 3
 load 1
 syscall llStringLength()
-
 iadd
 iconst 1
 isub
 syscall llDeleteSubString()
-
 store 0
-
 load 0
 load 1
 syscall llSubStringIndex()
-
 store 3
-
 jmp while_start_4
 while_out_5:
-
 load 4
 load 0
 sconcat
 ret
-
 ret
 .def formatFloat: args=2, locals=6
 load 0
@@ -100,28 +78,22 @@ iconst 0
 fcast
 flt
 store 2
-
 load 2
 brf if_else_7
 load 0
 fneg
 store 0
-
 jmp if_end_6
 if_else_7:
 if_end_6:
-
 iconst 1
 store 3
-
 iinit.l 4
-
 iconst 0
 store 4
 load 4
 pop
 forloop_start_8:
-
 load 4
 load 1
 ilt
@@ -130,7 +102,6 @@ load 3
 iconst 10
 imul
 store 3
-
 ipostinc.l 4
 pop
 jmp forloop_start_8
@@ -138,7 +109,6 @@ forloop_out_9:
 load 0
 icast
 store 5
-
 load 0
 load 5
 fcast
@@ -147,9 +117,7 @@ load 3
 fcast
 fmul
 syscall llRound()
-
 store 6
-
 load 6
 load 3
 igte
@@ -158,20 +126,16 @@ load 5
 iconst 1
 iadd
 store 5
-
 load 6
 load 3
 isub
 store 6
-
 jmp if_end_10
 if_else_11:
 if_end_10:
-
 load 5
 scast
 store 7
-
 load 1
 iconst 0
 igt
@@ -183,53 +147,41 @@ scast
 load 1
 sconst "0"
 call pad()
-
 sconcat
 sconcat
 store 7
-
 jmp if_end_12
 if_else_13:
 if_end_12:
-
 load 2
 brf if_else_15
 sconst "-"
 load 7
 sconcat
 store 7
-
 jmp if_end_14
 if_else_15:
 if_end_14:
-
 load 7
 ret
-
 ret
 .def bubbleSort: args=1, locals=3
 load 0
 syscall llGetListLength()
-
 store 1
-
 iconst 1
 store 2
-
 while_start_20:
 load 2
 brf while_out_21
 iconst 0
 store 2
-
 iinit.l 3
-
 iconst 1
 store 3
 load 3
 pop
 forloop_start_18:
-
 load 3
 load 1
 ilt
@@ -239,69 +191,54 @@ load 3
 iconst 1
 isub
 syscall llList2Integer()
-
 load 0
 load 3
 syscall llList2Integer()
-
 igt
 brf if_else_17
 load 0
 load 0
 load 3
 syscall llList2Integer()
-
 load 0
 load 3
 iconst 1
 isub
 syscall llList2Integer()
-
 buildlist 2
 load 3
 iconst 1
 isub
 load 3
 syscall llListReplaceList()
-
 store 0
-
 iconst 1
 store 2
-
 jmp if_end_16
 if_else_17:
 if_end_16:
-
 ipreinc.l 3
 pop
 jmp forloop_start_18
 forloop_out_19:
 ipredec.l 1
 pop
-
 jmp while_start_20
 while_out_21:
-
 load 0
 ret
-
 ret
 .def hex: args=1, locals=3
 sconst "0123456789abcdef"
 store 1
-
 sconst ""
 store 2
-
 iinit.l 3
-
 iconst 0
 store 3
 load 3
 pop
 forloop_start_22:
-
 load 3
 iconst 8
 ilt
@@ -314,16 +251,13 @@ load 0
 iconst 0xF
 iband
 syscall llGetSubString()
-
 load 2
 sconcat
 store 2
-
 load 0
 iconst 4
 irsh
 store 0
-
 ipreinc.l 3
 pop
 jmp forloop_start_22
@@ -332,12 +266,10 @@ sconst "0x"
 load 2
 sconcat
 ret
-
 ret
 .def bitCount: args=1, locals=1
 iconst 0
 store 1
-
 while_start_24:
 load 0
 brf while_out_25
@@ -347,51 +279,38 @@ iconst 1
 iband
 iadd
 store 1
-
 load 0
 iconst 1
 irsh
 iconst 0x7FFFFFFF
 iband
 store 0
-
 jmp while_start_24
 while_out_25:
-
 load 1
 ret
-
 ret
-
-
 .evt default/state_entry: args=0, locals=1
 sconst "7"
 iconst 3
 sconst "0"
 call pad()
-
 syscall llOwnerSay()
-
 sconst "a-b-c"
 sconst "-"
 sconst "+"
 call replaceAll()
-
 syscall llOwnerSay()
-
 fconst -3.14159
 iconst 2
 call formatFloat()
-
 sconst " "
 sconcat
 fconst 2.999
 iconst 2
 call formatFloat()
-
 sconcat
 syscall llOwnerSay()
-
 iconst 5
 iconst 3
 iconst 9
@@ -400,65 +319,49 @@ iconst 7
 iconst 2
 buildlist 6
 call bubbleSort()
-
 syscall llList2CSV()
-
 syscall llOwnerSay()
-
 iconst -1
 call hex()
-
 sconst " "
 sconcat
 iconst 255
 call hex()
-
 sconcat
 sconst " "
 sconcat
 iconst 0xF0F0
 call bitCount()
-
 scast
 sconcat
 syscall llOwnerSay()
-
 sconst "a,,b;c"
 sconst ","
 sconst ";"
 buildlist 2
 buildlist 0
 syscall llParseStringKeepNulls()
-
 store 0
-
 load 0
 sconst "|"
 syscall llDumpList2String()
-
 sconst " "
 sconcat
 load 0
 syscall llGetListLength()
-
 scast
 sconcat
 syscall llOwnerSay()
-
 sconst "MiXeD"
 syscall llToLower()
-
 sconst "case"
 syscall llToUpper()
-
 sconcat
 sconst "  x  "
 iconst 3
 syscall llStringTrim()
-
 sconcat
 syscall llOwnerSay()
-
 iconst 3
 iconst 1
 iconst 2
@@ -466,12 +369,9 @@ iconst 3
 iconst 4
 buildlist 4
 syscall llListStatistics()
-
 scast
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 0

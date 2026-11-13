@@ -2,11 +2,7 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=0, locals=7
 iconst 1
 fcast
@@ -16,14 +12,12 @@ iconst 3
 fcast
 buildvec
 syscall llVecMag()
-
 iconst 0
 fcast
 iconst 0
 fcast
 buildvec
 store 0
-
 iconst 0
 fcast
 iconst 0
@@ -36,10 +30,8 @@ iconst 3
 fcast
 buildvec
 syscall llVecMag()
-
 buildvec
 store 1
-
 iconst 1
 fcast
 iconst 2
@@ -52,7 +44,6 @@ iconst 1
 igt
 buildlist 2
 store 2
-
 iconst 1
 fcast
 iconst 2
@@ -67,15 +58,12 @@ iconst 3
 fcast
 buildvec
 syscall llVecMag()
-
 buildrot
 store 3
-
 iconst 3
 iconst 2
 igte
 store 4
-
 iconst 1
 fcast
 iconst 2
@@ -92,7 +80,6 @@ fcast
 buildvec
 veq
 store 4
-
 iconst 1
 fcast
 iconst 2
@@ -101,7 +88,6 @@ iconst -3
 fcast
 buildvec
 store 5
-
 iconst 1
 iconst 2
 ilt
@@ -114,7 +100,6 @@ iconst -1
 fcast
 buildvec
 store 6
-
 iconst 1
 iconst 2
 ilt
@@ -123,7 +108,6 @@ iconst 2
 igt
 ieq
 store 4
-
 load 0
 scast
 load 1
@@ -145,15 +129,10 @@ load 6
 scast
 sconcat
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f()
-
 ret
-
 == script
 version 1
 globals 0

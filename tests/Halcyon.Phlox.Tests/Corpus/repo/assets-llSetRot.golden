@@ -2,18 +2,11 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Touch me"
 syscall llOwnerSay()
-
 ret
-
 .evt default/touch_start: args=1, locals=2
 iconst 0
 fcast
@@ -25,20 +18,14 @@ fconst 0.01745329238
 fmul
 buildvec
 syscall llEuler2Rot()
-
 store 1
-
 syscall llGetRot()
-
 load 1
 rmul
 store 2
-
 load 2
 syscall llSetRot()
-
 ret
-
 == script
 version 1
 globals 0

@@ -2,18 +2,11 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 iconst 1
 store 0
-
 ret
-
 == script
 version 1
 globals 0

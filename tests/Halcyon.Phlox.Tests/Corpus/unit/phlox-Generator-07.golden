@@ -2,54 +2,40 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def strfunc: args=0, locals=0
 sconst ""
 ret
-
 ret
 .def f: args=0, locals=1
 call strfunc()
-
 booleval
 brf if_else_1
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 while_start_2:
 fconst 0.0
 booleval
 brf while_out_3
 jmp while_start_2
 while_out_3:
-
 forloop_start_4:
-
 sconst ""
 booleval
 brf forloop_out_5
 jmp forloop_start_4
 forloop_out_5:
 kinit.l 0
-
 do_while_start_6:
 load 0
 booleval
 brf do_while_out_7
 jmp do_while_start_6
 do_while_out_7:
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

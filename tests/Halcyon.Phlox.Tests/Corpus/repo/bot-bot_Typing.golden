@@ -2,41 +2,29 @@
 == assembly
 .globals 2
 .statedef default
-
-
 iconst 0
 gstore 0
 kinit.g 1
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 1
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 ilnot
 brf if_else_3
 gload 1
 syscall botStartTyping()
-
 gload 1
 iconst 0
 sconst "I'm starting to type"
 syscall botSay()
-
 jmp if_end_2
 if_else_3:
 gload 0
@@ -45,22 +33,16 @@ gload 1
 iconst 0
 sconst "I'm finished typing"
 syscall botSay()
-
 gload 1
 syscall botStopTyping()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 if_end_2:
-
 gload 0
 ilnot
 gstore 0
-
 ret
-
 == script
 version 1
 globals 2

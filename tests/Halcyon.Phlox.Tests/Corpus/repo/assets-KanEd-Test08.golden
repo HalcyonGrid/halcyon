@@ -2,49 +2,34 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "Hello, Avatar! Touch to launch me straight up."
 syscall llSay()
-
 iconst 1
 iconst 1
 syscall llSetStatus()
-
 ret
-
 .evt default/touch_start: args=1, locals=3
 iconst -1
 syscall llGetColor()
-
 store 1
-
 vconst <1.0,0.0,0.0>
 iconst -1
 syscall llSetColor()
-
 syscall llGetMass()
-
 store 2
-
 fconst 20.0
 load 2
 fmul
 store 3
-
 fconst 0.0
 fconst 0.0
 load 3
 buildvec
 iconst 0
 syscall llApplyImpulse()
-
 iconst 0
 sconst "Impulse of "
 load 3
@@ -53,13 +38,10 @@ sconcat
 sconst " applied."
 sconcat
 syscall llSay()
-
 load 1
 iconst -1
 syscall llSetColor()
-
 ret
-
 == script
 version 1
 globals 0

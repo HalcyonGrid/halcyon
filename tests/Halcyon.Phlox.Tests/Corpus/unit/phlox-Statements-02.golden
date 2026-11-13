@@ -2,32 +2,22 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=0, locals=1
 iinit.l 0
-
 do_while_start_2:
 while_start_0:
 iconst 1
 brf while_out_1
 jmp while_start_0
 while_out_1:
-
 iconst 1
 brf do_while_out_3
 jmp do_while_start_2
 do_while_out_3:
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

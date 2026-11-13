@@ -2,13 +2,10 @@
 == assembly
 .globals 3
 .statedef default
-
-
 iconst 0
 gstore 0
 kinit.g 1
 syscall llGetPos()
-
 iconst 5
 fcast
 iconst 0
@@ -18,7 +15,6 @@ fcast
 buildvec
 vadd
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 5
@@ -28,7 +24,6 @@ fcast
 buildvec
 vadd
 syscall llGetPos()
-
 iconst -5
 fcast
 iconst 0
@@ -38,7 +33,6 @@ fcast
 buildvec
 vadd
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst -5
@@ -49,52 +43,37 @@ buildvec
 vadd
 buildlist 4
 gstore 2
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 1
-
 iconst 5
 fcast
 syscall llSetTimerEvent()
-
 ret
-
 .evt default/timer: args=0, locals=1
 gload 2
 ipostinc.g 0
 syscall llList2Vector()
-
 store 0
-
 gload 1
 load 0
 syscall botTeleportTo()
-
 gload 0
 iconst 4
 ieq
 brf if_else_1
 iconst 0
 gstore 0
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ret
-
 == script
 version 1
 globals 3

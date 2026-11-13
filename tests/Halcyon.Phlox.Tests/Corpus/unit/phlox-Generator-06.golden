@@ -2,30 +2,22 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def intfunc: args=0, locals=0
 iconst 0
 ret
-
 ret
 .def f: args=0, locals=0
 call intfunc()
-
 brf if_else_1
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 iconst 1
 brf if_else_3
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 iconst 1
 iconst 2
 iland
@@ -35,13 +27,9 @@ brf if_else_5
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

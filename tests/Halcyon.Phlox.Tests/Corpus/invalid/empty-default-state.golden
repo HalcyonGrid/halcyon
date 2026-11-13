@@ -3,11 +3,6 @@ error "State default must contain at least 1 event"
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 == script
 none

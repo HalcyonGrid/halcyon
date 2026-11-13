@@ -2,30 +2,22 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def g: args=1, locals=0
 ret
 .def f: args=0, locals=3
 iinit.l 0
-
 vinit.l 1
-
 iconst 2
 store 0
 load 0
 iconst 1
 iadd
 store 0
-
 fconst 1.0
 store.sub 1,1
 load.sub 1,1
 store.sub 1,0
-
 load 0
 iconst 1
 iadd
@@ -38,7 +30,6 @@ store 0
 load 0
 imul
 store 2
-
 load.sub 1, 2
 load.sub 1, 0
 iconst 2
@@ -55,7 +46,6 @@ fcast
 fmul
 fadd
 store.sub 1, 2
-
 load 0
 scast
 load 1
@@ -65,15 +55,10 @@ load 2
 scast
 sconcat
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f()
-
 ret
-
 == script
 version 1
 globals 0

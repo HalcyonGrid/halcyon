@@ -2,8 +2,6 @@
 == assembly
 .globals 6
 .statedef default
-
-
 iconst 9
 gstore 0
 iinit.g 1
@@ -12,31 +10,23 @@ iinit.g 3
 sconst "00000000-0000-0000-0000-000000000000"
 gstore 4
 linit.g 5
-
-
 halt
-
 .def buttons: args=1, locals=4
 buildlist 0
 store 1
-
 load 0
 gload 0
 imul
 store 2
-
 load 2
 gload 0
 iadd
 iconst 1
 isub
 store 3
-
 gload 5
 syscall llGetListLength()
-
 store 4
-
 load 3
 load 4
 igte
@@ -45,11 +35,9 @@ load 4
 iconst 1
 isub
 store 3
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 load 2
 iconst 0
 igt
@@ -59,20 +47,16 @@ sconst "<< Prev"
 buildlist 1
 list.append
 store 1
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 load 1
 gload 5
 load 2
 load 3
 syscall llList2List()
-
 list.append
 store 1
-
 load 3
 load 4
 iconst 1
@@ -84,57 +68,43 @@ sconst "Next >>"
 buildlist 1
 list.append
 store 1
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 load 1
 ret
-
 ret
 .def closeMenu: args=0, locals=0
 gload 2
 brf if_else_7
 gload 2
 syscall llListenRemove()
-
 jmp if_end_6
 if_else_7:
 if_end_6:
-
 iconst 0
 gstore 2
-
 sconst "00000000-0000-0000-0000-000000000000"
 gstore 4
-
 fconst 0.0
 syscall llSetTimerEvent()
-
 ret
 .def openMenu: args=1, locals=0
 call closeMenu()
-
 load 0
 gstore 4
-
 iconst -1
 fconst 1000000.0
 syscall llFrand()
-
 icast
 isub
 gstore 1
-
 gload 1
 sconst ""
 load 0
 sconst ""
 syscall llListen()
-
 gstore 2
-
 load 0
 sconst "Page "
 gload 3
@@ -146,31 +116,23 @@ sconst ": choose an item"
 sconcat
 gload 3
 call buttons()
-
 gload 1
 syscall llDialog()
-
 fconst 60.0
 syscall llSetTimerEvent()
-
 ret
 .def refresh: args=0, locals=3
 buildlist 0
 gstore 5
-
 iconst -1
 syscall llGetInventoryNumber()
-
 store 0
-
 iinit.l 1
-
 iconst 0
 store 1
 load 1
 pop
 forloop_start_10:
-
 load 1
 load 0
 ilt
@@ -178,12 +140,9 @@ brf forloop_out_11
 iconst -1
 load 1
 syscall llGetInventoryName()
-
 store 2
-
 load 2
 syscall llGetScriptName()
-
 sneq
 brf if_else_9
 gload 5
@@ -191,38 +150,29 @@ load 2
 iconst 0
 iconst 23
 syscall llGetSubString()
-
 buildlist 1
 list.append
 gstore 5
-
 jmp if_end_8
 if_else_9:
 if_end_8:
-
 ipreinc.l 1
 pop
 jmp forloop_start_10
 forloop_out_11:
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call refresh()
-
 ret
-
 .evt default/changed: args=1, locals=0
 load 0
 iconst 1
 iband
 brf if_else_13
 call refresh()
-
 jmp if_end_12
 if_else_13:
 if_end_12:
-
 load 0
 iconst 128
 iconst 1024
@@ -230,24 +180,17 @@ ibor
 iband
 brf if_else_15
 syscall llResetScript()
-
 jmp if_end_14
 if_else_15:
 if_end_14:
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 iconst 0
 gstore 3
-
 iconst 0
 syscall llDetectedKey()
-
 call openMenu()
-
 ret
-
 .evt default/listen: args=4, locals=1
 load 3
 sconst "Next >>"
@@ -255,39 +198,29 @@ seq
 brf if_else_17
 ipreinc.g 3
 pop
-
 load 2
 call openMenu()
-
 ret
-
 jmp if_end_16
 if_else_17:
 if_end_16:
-
 load 3
 sconst "<< Prev"
 seq
 brf if_else_19
 ipredec.g 3
 pop
-
 load 2
 call openMenu()
-
 ret
-
 jmp if_end_18
 if_else_19:
 if_end_18:
-
 gload 5
 load 3
 buildlist 1
 syscall llListFindList()
-
 store 4
-
 load 4
 iconst -1
 ineq
@@ -296,24 +229,18 @@ load 2
 gload 5
 load 4
 syscall llList2String()
-
 syscall llGiveInventory()
-
 load 2
 iconst 0
 sconst "Here is "
 load 3
 sconcat
 syscall llRegionSayTo()
-
 jmp if_end_20
 if_else_21:
 if_end_20:
-
 call closeMenu()
-
 ret
-
 .evt default/timer: args=0, locals=0
 gload 4
 sconst "00000000-0000-0000-0000-000000000000"
@@ -323,15 +250,11 @@ gload 4
 iconst 0
 sconst "Menu timed out."
 syscall llRegionSayTo()
-
 jmp if_end_22
 if_else_23:
 if_end_22:
-
 call closeMenu()
-
 ret
-
 == script
 version 1
 globals 6

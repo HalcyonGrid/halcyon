@@ -2,59 +2,41 @@
 == assembly
 .globals 1
 .statedef default
-
-
 kinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=4
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 0
-
 syscall llGetPos()
-
 store 0
-
 iconst 10
 fcast
 store 1
-
 iconst 10
 fcast
 store 2
-
 iconst 1
 iconst 1
 iconst 2
 iconst 1
 buildlist 4
 store 3
-
 gload 0
 load 0
 load 1
 load 2
 load 3
 syscall botWanderWithin()
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 syscall botStopMovement()
-
 ret
-
 .evt default/bot_update: args=3, locals=10
 load 1
 iconst 1
@@ -63,16 +45,13 @@ brf if_else_9
 load 2
 iconst 0
 syscall llList2Vector()
-
 store 3
-
 iconst 0
 sconst "Move completed - Bot position: "
 load 3
 scast
 sconcat
 syscall llSay()
-
 jmp if_end_8
 if_else_9:
 load 1
@@ -82,15 +61,11 @@ brf if_else_7
 load 2
 iconst 0
 syscall llList2Integer()
-
 store 4
-
 load 2
 iconst 1
 syscall llList2Vector()
-
 store 5
-
 iconst 0
 sconst "Move to next node "
 load 4
@@ -102,7 +77,6 @@ load 5
 scast
 sconcat
 syscall llSay()
-
 jmp if_end_6
 if_else_7:
 load 1
@@ -112,15 +86,11 @@ brf if_else_5
 load 2
 iconst 0
 syscall llList2Integer()
-
 store 6
-
 load 2
 iconst 1
 syscall llList2Vector()
-
 store 7
-
 iconst 0
 sconst "Move to next node "
 load 6
@@ -132,7 +102,6 @@ load 7
 scast
 sconcat
 syscall llSay()
-
 jmp if_end_4
 if_else_5:
 load 1
@@ -142,15 +111,11 @@ brf if_else_3
 load 2
 iconst 0
 syscall llList2Integer()
-
 store 8
-
 load 2
 iconst 1
 syscall llList2Vector()
-
 store 9
-
 iconst 0
 sconst "Move to next node "
 load 8
@@ -162,7 +127,6 @@ load 9
 scast
 sconcat
 syscall llSay()
-
 jmp if_end_2
 if_else_3:
 load 1
@@ -172,21 +136,15 @@ brf if_else_1
 load 2
 iconst 0
 syscall llList2Vector()
-
 store 10
-
 load 2
 iconst 1
 syscall llList2Float()
-
 store 11
-
 load 2
 iconst 2
 syscall llList2Vector()
-
 store 12
-
 iconst 0
 sconst "Lost avatar at "
 load 10
@@ -203,21 +161,14 @@ load 12
 scast
 sconcat
 syscall llSay()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 if_end_2:
-
 if_end_4:
-
 if_end_6:
-
 if_end_8:
-
 ret
-
 == script
 version 1
 globals 1

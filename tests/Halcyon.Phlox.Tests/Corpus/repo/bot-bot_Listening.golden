@@ -2,47 +2,30 @@
 == assembly
 .globals 1
 .statedef default
-
-
 iinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 store 0
-
 load 0
 iconst 0x00000000
 sconst ""
 syscall llGetOwner()
-
 sconst ""
 syscall botListen()
-
 gstore 0
-
 ret
-
 .evt default/listen: args=4, locals=2
 syscall iwDetectedBot()
-
 store 4
-
 load 4
 syscall botGetName()
-
 store 5
-
 load 5
 sconst " heard "
 sconcat
@@ -53,15 +36,11 @@ sconcat
 load 3
 sconcat
 syscall llOwnerSay()
-
 gload 0
 syscall llListenRemove()
-
 load 4
 syscall botRemoveBot()
-
 ret
-
 == script
 version 1
 globals 1

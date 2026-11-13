@@ -2,8 +2,6 @@
 == assembly
 .globals 16
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -42,17 +40,13 @@ fconst 2.0
 sconst "x"
 buildlist 3
 gstore 15
-
-
 halt
-
 .def f0: args=0, locals=0
 gload 0
 gload 1
 ilte
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=0
 gload 2
@@ -61,7 +55,6 @@ gload 3
 flte
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=0
 gload 4
@@ -70,7 +63,6 @@ fcast
 flte
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=0
 gload 6
@@ -78,49 +70,33 @@ gload 7
 flte
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=0
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=0
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=0
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=0
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 ret
-
 == script
 version 1
 globals 16

@@ -2,46 +2,32 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=2
 fconst 100.0
 syscall llFrand()
-
 store 0
-
 fconst 100.0
 syscall llFrand()
-
 store 1
-
 sconst "y = "
 load 0
 scast
 sconcat
 syscall llOwnerSay()
-
 sconst "x = "
 load 1
 scast
 sconcat
 syscall llOwnerSay()
-
 sconst "The tangent of y divided by x is "
 load 0
 load 1
 syscall llAtan2()
-
 scast
 sconcat
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 0

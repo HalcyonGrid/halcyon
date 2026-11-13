@@ -2,8 +2,6 @@
 == assembly
 .globals 14
 .statedef default
-
-
 iconst 0
 iconst 1
 iconst 42
@@ -91,36 +89,24 @@ iconst -1
 fcast
 buildrot
 gstore 13
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=2
 iconst -1
 store 0
-
 iconst -0
 store 0
-
 iconst 0xabcdef
 store 0
-
 fconst -1.0
 store 1
-
 fconst -0.0
 store 1
-
 fconst 10000000000.0
 store 1
-
 gload 0
 syscall llList2CSV()
-
 gload 1
 syscall llList2CSV()
-
 sconcat
 gload 2
 sconcat
@@ -157,9 +143,7 @@ load 1
 scast
 sconcat
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 14

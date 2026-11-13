@@ -2,26 +2,18 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/touch_start: args=1, locals=2
 sconst "1"
 icast
 ilnot
 store 1
-
 iconst 1
 ibunot
 icast
 ilnot
 store 2
-
 ret
-
 == script
 version 1
 globals 0

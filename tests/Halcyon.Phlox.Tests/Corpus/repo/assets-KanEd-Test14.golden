@@ -2,41 +2,28 @@
 == assembly
 .globals 2
 .statedef default
-
-
 iinit.g 0
 iinit.g 1
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "Hello, Avatar!"
 syscall llSay()
-
 iconst 0
 gstore 1
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 iconst 0
 ilte
 brf if_else_1
 syscall llGetOwner()
-
 iconst 128
 syscall llRequestPermissions()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ret
-
 .evt default/run_time_permissions: args=1, locals=0
 load 0
 iconst 128
@@ -44,7 +31,6 @@ ieq
 brf if_else_3
 sconst "Object1"
 syscall llGetPos()
-
 iconst 1
 fcast
 iconst 0
@@ -57,15 +43,12 @@ vconst <0.0,0.0,0.0>
 rconst <0.0,0.0,0.0,1.0>
 iconst 42
 syscall llRezObject()
-
 gload 0
 iconst 1
 iadd
 gstore 0
-
 sconst "Object1"
 syscall llGetPos()
-
 iconst -1
 fcast
 iconst 0
@@ -78,37 +61,28 @@ vconst <0.0,0.0,0.0>
 rconst <0.0,0.0,0.0,1.0>
 iconst 42
 syscall llRezObject()
-
 gload 0
 iconst 1
 iadd
 gstore 0
-
 jmp if_end_2
 if_else_3:
 sconst "Didn't get permission to change links."
 syscall llOwnerSay()
-
 ret
-
 if_end_2:
-
 ret
-
 .evt default/object_rez: args=1, locals=0
 sconst "rez happened and produced object with key "
 load 0
 scast
 sconcat
 syscall llOwnerSay()
-
 load 0
 iconst 1
 syscall llCreateLink()
-
 ipostinc.g 1
 pop
-
 gload 1
 iconst 2
 igte
@@ -123,18 +97,14 @@ fcast
 buildvec
 iconst -1
 syscall llSetLinkColor()
-
 iconst 2
 fconst 0.5
 iconst -1
 syscall llSetLinkAlpha()
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 ret
-
 == script
 version 1
 globals 2

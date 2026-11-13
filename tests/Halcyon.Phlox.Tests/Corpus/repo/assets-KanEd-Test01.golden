@@ -2,26 +2,17 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "Hello, Avatar!"
 syscall llSay()
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 iconst 0
 sconst "Touched."
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 0

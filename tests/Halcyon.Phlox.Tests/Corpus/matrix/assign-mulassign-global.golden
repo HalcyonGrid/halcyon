@@ -2,8 +2,6 @@
 == assembly
 .globals 11
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -26,19 +24,14 @@ vconst <1.0,2.0,3.0>
 gstore 9
 rconst <0.0,0.0,0.0,1.0>
 gstore 10
-
-
 halt
-
 .def f0: args=0, locals=1
 iconst 3
 store 0
-
 gload 0
 load 0
 imul
 gstore 0
-
 gload 0
 load 0
 imul
@@ -46,36 +39,27 @@ gstore 0
 gload 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=1
 fconst 2.5
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=1
 iconst 3
 store 0
-
 gload 3
 load 0
 fcast
 fmul
 gstore 3
-
 gload 3
 load 0
 fcast
@@ -84,17 +68,14 @@ gstore 3
 gload 3
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=1
 fconst 2.5
 store 0
-
 gload 4
 load 0
 fmul
 gstore 4
-
 gload 4
 load 0
 fmul
@@ -102,26 +83,20 @@ gstore 4
 gload 4
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=1
 iconst 3
 store 0
-
 gload 6
 load 0
 vimul
 gstore 6
-
 gload 6
 load 0
 vimul
@@ -129,17 +104,14 @@ gstore 6
 gload 6
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=1
 fconst 2.5
 store 0
-
 gload 7
 load 0
 vfmul
 gstore 7
-
 gload 7
 load 0
 vfmul
@@ -147,17 +119,14 @@ gstore 7
 gload 7
 scast
 syscall llOwnerSay()
-
 ret
 .def f8: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 gload 8
 load 0
 vmul
 gstore 8
-
 gload 8
 load 0
 vmul
@@ -165,17 +134,14 @@ gstore 8
 gload 8
 scast
 syscall llOwnerSay()
-
 ret
 .def f9: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 gload 9
 load 0
 vrmul
 gstore 9
-
 gload 9
 load 0
 vrmul
@@ -183,17 +149,14 @@ gstore 9
 gload 9
 scast
 syscall llOwnerSay()
-
 ret
 .def f10: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 gload 10
 load 0
 rmul
 gstore 10
-
 gload 10
 load 0
 rmul
@@ -201,35 +164,20 @@ gstore 10
 gload 10
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 ret
-
 == script
 version 1
 globals 11

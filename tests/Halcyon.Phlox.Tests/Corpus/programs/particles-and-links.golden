@@ -2,26 +2,18 @@
 == assembly
 .globals 1
 .statedef default
-
-
 iinit.g 0
-
-
 halt
-
 .def particles: args=1, locals=0
 load 0
 ilnot
 brf if_else_1
 buildlist 0
 syscall llParticleSystem()
-
 ret
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 iconst 0
 iconst 256
 iconst 1
@@ -63,7 +55,6 @@ iconst 21
 vconst <0.0,0.0,0.0>
 buildlist 30
 syscall llParticleSystem()
-
 ret
 .def setColor: args=3, locals=0
 load 0
@@ -83,28 +74,20 @@ fconst 0.5
 fgt
 buildlist 10
 syscall llSetLinkPrimitiveParamsFast()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=1
 iconst 0
 gstore 0
-
 gload 0
 call particles()
-
 iinit.l 0
-
 iconst 2
 store 0
 load 0
 pop
 forloop_start_2:
-
 load 0
 syscall llGetNumberOfPrims()
-
 ilte
 brf forloop_out_3
 load 0
@@ -124,31 +107,24 @@ fsub
 buildvec
 fconst 1.0
 call setColor()
-
 ipreinc.l 0
 pop
 jmp forloop_start_2
 forloop_out_3:
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 ilnot
 gstore 0
-
 gload 0
 call particles()
-
 iconst -1
 gload 0
 sconst "toggle"
 iconst 0
 syscall llDetectedKey()
-
 syscall llMessageLinked()
-
 ret
-
 .evt default/link_message: args=4, locals=1
 load 2
 sconst "color"
@@ -157,22 +133,17 @@ brf if_else_7
 load 3
 scast
 syscall llCSV2List()
-
 store 4
-
 load 0
 load 4
 iconst 0
 syscall llList2Float()
-
 load 4
 iconst 1
 syscall llList2Float()
-
 load 4
 iconst 2
 syscall llList2Float()
-
 buildvec
 load 1
 fcast
@@ -180,7 +151,6 @@ iconst 100
 fcast
 fdiv
 call setColor()
-
 jmp if_end_6
 if_else_7:
 load 2
@@ -188,28 +158,21 @@ sconst "reset"
 seq
 brf if_else_5
 syscall llResetScript()
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 if_end_6:
-
 ret
-
 .evt default/changed: args=1, locals=0
 load 0
 iconst 32
 iband
 brf if_else_9
 syscall llResetScript()
-
 jmp if_end_8
 if_else_9:
 if_end_8:
-
 ret
-
 == script
 version 1
 globals 1

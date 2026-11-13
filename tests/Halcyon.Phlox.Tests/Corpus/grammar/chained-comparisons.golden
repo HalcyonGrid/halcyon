@@ -2,8 +2,6 @@
 == assembly
 .globals 2
 .statedef default
-
-
 iconst 1
 iconst 2
 ieq
@@ -12,10 +10,7 @@ ineq
 gstore 0
 fconst 1.5
 gstore 1
-
-
 halt
-
 .def f: args=2, locals=1
 load 0
 iconst 1
@@ -29,11 +24,9 @@ ilt
 iconst 3
 ilt
 ret
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 while_start_2:
 load 0
 iconst 1
@@ -43,12 +36,9 @@ igt
 brf while_out_3
 ipostdec.l 0
 pop
-
 jmp while_start_2
 while_out_3:
-
 forloop_start_4:
-
 load 0
 iconst 2
 ilte
@@ -64,7 +54,6 @@ forloop_out_5:
 do_while_start_6:
 ipostinc.l 0
 pop
-
 load 1
 fconst 2.5
 flt
@@ -75,21 +64,18 @@ ineq
 brf do_while_out_7
 jmp do_while_start_6
 do_while_out_7:
-
 vconst <1.0,2.0,3.0>
 vconst <1.0,2.0,3.0>
 veq
 iconst 0
 ineq
 store 2
-
 sconst "a"
 sconst "b"
 seq
 iconst 0
 ieq
 store 2
-
 load 0
 fcast
 load 1
@@ -102,7 +88,6 @@ flte
 load 0
 igte
 store 2
-
 load 0
 iconst 1
 ieq
@@ -113,7 +98,6 @@ ineq
 load 2
 ieq
 store 2
-
 load 0
 iconst 1
 ineq
@@ -121,7 +105,6 @@ iconst 0
 ieq
 scast
 syscall llOwnerSay()
-
 load 0
 iconst 1
 ieq
@@ -143,20 +126,14 @@ iconst 1
 ineq
 ilor
 ret
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 gload 0
 gload 1
 call f()
-
 scast
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 2

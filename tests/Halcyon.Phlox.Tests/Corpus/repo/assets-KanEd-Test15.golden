@@ -2,21 +2,14 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 16
 iconst 1
 syscall llSetStatus()
-
 sconst "lit_texture"
 iconst -1
 syscall llSetTexture()
-
 iconst 1
 iconst 2
 ibor
@@ -29,9 +22,7 @@ iconst 0
 fcast
 fconst 15.0
 syscall llSetTextureAnim()
-
 ret
-
 == script
 version 1
 globals 0

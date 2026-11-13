@@ -2,22 +2,14 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/listen: args=4, locals=0
 iconst 0
 sconst "Script Running"
 syscall llSay()
-
 ret
-
 .evt default/timer: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

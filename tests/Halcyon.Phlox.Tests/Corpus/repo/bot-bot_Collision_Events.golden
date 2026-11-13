@@ -2,86 +2,61 @@
 == assembly
 .globals 2
 .statedef default
-
-
 kinit.g 0
 iconst 0
 gstore 1
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 16
 iconst 1
 syscall llSetStatus()
-
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 0
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 1
 ilnot
 brf if_else_1
 gload 0
 syscall botRegisterForCollisionEvents()
-
 jmp if_end_0
 if_else_1:
 gload 0
 syscall botDeregisterFromCollisionEvents()
-
 if_end_0:
-
 gload 1
 ilnot
 gstore 1
-
 ret
-
 .evt default/collision_start: args=1, locals=0
 iconst 0
 iconst 0
 syscall llDetectedName()
-
 sconst " started pushing me."
 sconcat
 syscall llSay()
-
 ret
-
 .evt default/collision: args=1, locals=0
 iconst 0
 iconst 0
 syscall llDetectedName()
-
 sconst " is pushing me."
 sconcat
 syscall llSay()
-
 ret
-
 .evt default/collision_end: args=1, locals=0
 iconst 0
 iconst 0
 syscall llDetectedName()
-
 sconst " pushed me."
 sconcat
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 2

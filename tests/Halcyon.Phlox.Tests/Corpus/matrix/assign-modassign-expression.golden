@@ -2,18 +2,12 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=2
 iconst 3
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 imod
@@ -21,15 +15,12 @@ store 0
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 vconst <1.0,2.0,3.0>
 store 1
-
 load 0
 load 1
 vcross
@@ -37,17 +28,11 @@ store 0
 load 0
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 ret
-
 == script
 version 1
 globals 0

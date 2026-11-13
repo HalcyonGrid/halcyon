@@ -2,32 +2,19 @@
 == assembly
 .globals 2
 .statedef default
-
-
 vinit.g 0
 finit.g 1
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 syscall llGetOwner()
-
 iconst 4
 syscall llRequestPermissions()
-
 syscall llGetPos()
-
 gstore 0
-
 gload 0
 syscall llGround()
-
 gstore 1
-
 ret
-
 .evt default/run_time_permissions: args=1, locals=0
 load 0
 iconst 4
@@ -39,18 +26,13 @@ ibor
 iconst 1
 iconst 0
 syscall llTakeControls()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ret
-
 .evt default/control: args=3, locals=1
 syscall llGetPos()
-
 store 3
-
 load 2
 load 1
 iband
@@ -64,7 +46,6 @@ fadd
 flt
 brf if_else_3
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 0
@@ -73,11 +54,9 @@ fconst 1.0
 buildvec
 vadd
 syscall llSetPos()
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 jmp if_end_8
 if_else_9:
 load 2
@@ -93,7 +72,6 @@ fadd
 fgt
 brf if_else_5
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 0
@@ -102,19 +80,14 @@ fconst -1.0
 buildvec
 vadd
 syscall llSetPos()
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 jmp if_end_6
 if_else_7:
 if_end_6:
-
 if_end_8:
-
 ret
-
 == script
 version 1
 globals 2

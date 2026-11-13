@@ -2,36 +2,27 @@
 == assembly
 .globals 3
 .statedef default
-
-
 iconst 4
 gstore 0
 finit.g 1
 iconst 4
 scast
 gstore 2
-
-
 halt
-
 .def func: args=0, locals=2
 gload 1
 fconst 0.3
 fadd
 gstore 1
-
 gload 0
 iconst 4
 imul
 gstore 0
-
 gload 2
 sconst "\nd"
 sconcat
 gstore 2
-
 vinit.l 0
-
 load 0
 iconst 1
 fcast
@@ -44,19 +35,13 @@ fcast
 buildrot
 vrmul
 store 0
-
 iconst -1
 store 1
-
 iconst -2
 store 1
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 3

@@ -2,21 +2,13 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=2
 fconst 1.25
 store 0
-
 vconst <0.5,1.5,2.5>
 store 1
-
 ret
-
 == script
 version 1
 globals 0

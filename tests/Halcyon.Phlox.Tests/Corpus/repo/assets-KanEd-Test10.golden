@@ -2,71 +2,48 @@
 == assembly
 .globals 2
 .statedef default
-
-
 vinit.g 0
 finit.g 1
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst ""
 syscall llGetOwner()
-
 sconst ""
 syscall llListen()
 pop
 syscall llGetPos()
-
 gstore 0
-
 gload 0
 syscall llGround()
-
 gstore 1
-
 iconst 0
 sconst "Control this object with chat commands like:"
 syscall llSay()
-
 iconst 0
 sconst "'up' or 'down' followed by a distance."
 syscall llSay()
-
 ret
-
 .evt default/listen: args=4, locals=5
 load 3
 sconst " "
 buildlist 1
 buildlist 0
 syscall llParseString2List()
-
 store 4
-
 load 4
 iconst 0
 syscall llList2String()
-
 store 5
-
 load 4
 iconst 1
 syscall llList2String()
-
 store 6
-
 load 6
 fcast
 store 7
-
 syscall llGetPos()
-
 store 8
-
 load 5
 sconst "up"
 seq
@@ -80,7 +57,6 @@ fadd
 flt
 brf if_else_1
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 0
@@ -89,7 +65,6 @@ load 7
 buildvec
 vadd
 syscall llSetPos()
-
 sconst "Went up "
 load 7
 scast
@@ -104,7 +79,6 @@ buildvec
 iconst 1
 fcast
 syscall llSetText()
-
 jmp if_end_0
 if_else_1:
 sconst "Can't go so high."
@@ -118,9 +92,7 @@ buildvec
 iconst 1
 fcast
 syscall llSetText()
-
 if_end_0:
-
 jmp if_end_6
 if_else_7:
 load 5
@@ -134,7 +106,6 @@ gload 1
 fgt
 brf if_else_3
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 0
@@ -144,7 +115,6 @@ fneg
 buildvec
 vadd
 syscall llSetPos()
-
 sconst "Went down "
 load 7
 scast
@@ -159,7 +129,6 @@ buildvec
 iconst 1
 fcast
 syscall llSetText()
-
 jmp if_end_2
 if_else_3:
 sconst "Can't go so low."
@@ -173,17 +142,12 @@ buildvec
 iconst 1
 fcast
 syscall llSetText()
-
 if_end_2:
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 if_end_6:
-
 ret
-
 == script
 version 1
 globals 2

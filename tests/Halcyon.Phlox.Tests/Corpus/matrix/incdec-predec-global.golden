@@ -2,43 +2,29 @@
 == assembly
 .globals 2
 .statedef default
-
-
 iconst 3
 gstore 0
 fconst 2.5
 gstore 1
-
-
 halt
-
 .def f0: args=0, locals=0
 ipredec.g 0
 pop
-
 ipredec.g 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=0
 fpredec.g 1
 pop
-
 fpredec.g 1
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 ret
-
 == script
 version 1
 globals 2

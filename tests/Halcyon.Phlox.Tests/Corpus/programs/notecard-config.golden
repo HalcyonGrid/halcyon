@@ -3,34 +3,25 @@
 .globals 5
 .statedef default
 .statedef running
-
-
 sconst "config"
 gstore 0
 iinit.g 1
 kinit.g 2
 linit.g 3
 linit.g 4
-
-
 halt
-
 .def trim: args=1, locals=0
 load 0
 iconst 3
 syscall llStringTrim()
-
 ret
-
 ret
 .def setting: args=2, locals=1
 gload 3
 load 0
 buildlist 1
 syscall llListFindList()
-
 store 2
-
 load 2
 iconst -1
 ieq
@@ -39,12 +30,10 @@ gload 3
 load 0
 list.append
 gstore 3
-
 gload 4
 load 1
 list.append
 gstore 4
-
 jmp if_end_0
 if_else_1:
 gload 4
@@ -53,44 +42,32 @@ buildlist 1
 load 2
 load 2
 syscall llListReplaceList()
-
 gstore 4
-
 if_end_0:
-
 ret
 .def get: args=2, locals=1
 gload 3
 load 0
 buildlist 1
 syscall llListFindList()
-
 store 2
-
 load 2
 iconst -1
 ieq
 brf if_else_3
 load 1
 ret
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 gload 4
 load 2
 syscall llList2String()
-
 ret
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 gload 0
 syscall llGetInventoryType()
-
 iconst 7
 ineq
 brf if_else_5
@@ -100,50 +77,37 @@ sconcat
 sconst "'"
 sconcat
 syscall llOwnerSay()
-
 ret
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 iconst 0
 gstore 1
-
 gload 0
 gload 1
 syscall llGetNotecardLine()
-
 gstore 2
-
 ret
-
 .evt default/dataserver: args=2, locals=1
 load 0
 gload 2
 sneq
 brf if_else_7
 ret
-
 jmp if_end_6
 if_else_7:
 if_end_6:
-
 load 1
 sconst "\n\n\n"
 seq
 brf if_else_9
 statechg @running
-
 jmp if_end_8
 if_else_9:
 if_end_8:
-
 load 1
 call trim()
-
 store 1
-
 load 1
 sconst ""
 sneq
@@ -151,7 +115,6 @@ load 1
 iconst 0
 iconst 0
 syscall llGetSubString()
-
 sconst "#"
 sneq
 iland
@@ -159,9 +122,7 @@ brf if_else_13
 load 1
 sconst "="
 syscall llSubStringIndex()
-
 store 2
-
 load 2
 iconst 0
 igt
@@ -172,103 +133,76 @@ load 2
 iconst 1
 isub
 syscall llGetSubString()
-
 call trim()
-
 syscall llToLower()
-
 load 1
 load 2
 iconst 1
 iadd
 iconst -1
 syscall llGetSubString()
-
 call trim()
-
 call setting()
-
 jmp if_end_10
 if_else_11:
 if_end_10:
-
 jmp if_end_12
 if_else_13:
 if_end_12:
-
 gload 0
 ipreinc.g 1
 syscall llGetNotecardLine()
-
 gstore 2
-
 ret
-
 .evt default/changed: args=1, locals=0
 load 0
 iconst 1
 iband
 brf if_else_15
 syscall llResetScript()
-
 jmp if_end_14
 if_else_15:
 if_end_14:
-
 ret
 .evt running/state_entry: args=0, locals=0
 sconst "title"
 sconst "Untitled"
 call get()
-
 sconst "color"
 sconst "<1,1,1>"
 call get()
-
 vcast
 sconst "alpha"
 sconst "1.0"
 call get()
-
 fcast
 syscall llSetText()
-
 sconst "interval"
 sconst "30"
 call get()
-
 fcast
 syscall llSetTimerEvent()
-
 ret
-
 .evt running/timer: args=0, locals=0
 sconst "channel"
 sconst "-42"
 call get()
-
 icast
 sconst "message"
 sconst "ping"
 call get()
-
 syscall llRegionSay()
-
 ret
-
 .evt running/changed: args=1, locals=0
 load 0
 iconst 1
 iband
 brf if_else_17
 syscall llResetScript()
-
 jmp if_end_16
 if_else_17:
 if_end_16:
-
 ret
-
 == script
 version 1
 globals 5

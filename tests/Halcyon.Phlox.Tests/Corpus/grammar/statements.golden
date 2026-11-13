@@ -4,8 +4,6 @@
 .statedef default
 .statedef other
 .statedef empty_events
-
-
 iinit.g 0
 iconst 7
 gstore 1
@@ -30,20 +28,13 @@ kinit.g 10
 vinit.g 11
 rinit.g 12
 linit.g 13
-
-
 halt
-
 .def noReturn: args=0, locals=2
 iconst 1
 store 0
-
 load 0
 store 1
-
-
 ret
-
 ret
 .def withReturn: args=3, locals=0
 load 0
@@ -52,7 +43,6 @@ igt
 brf if_else_3
 load 0
 ret
-
 jmp if_end_2
 if_else_3:
 load 0
@@ -62,7 +52,6 @@ brf if_else_1
 load 0
 ineg
 ret
-
 jmp if_end_0
 if_else_1:
 load 1
@@ -71,15 +60,11 @@ load 2
 icast
 iadd
 ret
-
 if_end_0:
-
 if_end_2:
-
 ret
 .def loops: args=1, locals=7
 iinit.l 1
-
 while_start_4:
 load 1
 load 0
@@ -87,10 +72,8 @@ ilt
 brf while_out_5
 ipostinc.l 1
 pop
-
 jmp while_start_4
 while_out_5:
-
 while_start_6:
 load 1
 iconst 0
@@ -98,51 +81,42 @@ igt
 brf while_out_7
 ipredec.l 1
 pop
-
 jmp while_start_6
 while_out_7:
-
 while_start_8:
 iconst 0
 brf while_out_9
 jmp while_start_8
 while_out_9:
-
 do_while_start_10:
 ipostinc.l 1
 pop
-
 load 1
 load 0
 ilt
 brf do_while_out_11
 jmp do_while_start_10
 do_while_out_11:
-
 do_while_start_12:
 ipostdec.l 1
 pop
-
 load 1
 iconst 0
 igt
 brf do_while_out_13
 jmp do_while_start_12
 do_while_out_13:
-
 iconst 0
 store 1
 load 1
 pop
 forloop_start_14:
-
 load 1
 load 0
 ilt
 brf forloop_out_15
 ipostinc.g 0
 pop
-
 ipostinc.l 1
 pop
 jmp forloop_start_14
@@ -152,7 +126,6 @@ store 1
 load 1
 pop
 forloop_start_16:
-
 load 1
 load 0
 ilt
@@ -161,7 +134,6 @@ gload 0
 load 1
 iadd
 gstore 0
-
 load 1
 iconst 2
 iadd
@@ -171,14 +143,12 @@ pop
 jmp forloop_start_16
 forloop_out_17:
 forloop_start_18:
-
 load 1
 load 0
 ilt
 brf forloop_out_19
 ipostinc.l 1
 pop
-
 jmp forloop_start_18
 forloop_out_19:
 iconst 0
@@ -187,136 +157,103 @@ load 1
 pop
 forloop_start_20:
 jmp done_usrlbl__0
-
 ipostinc.l 1
 pop
 jmp forloop_start_20
 forloop_out_21:
 forloop_start_22:
 jmp done_usrlbl__0
-
 jmp forloop_start_22
 forloop_out_23:
 done_usrlbl__0:
-
 fconst 1.0
 store 2
-
 while_start_24:
 load 2
 booleval
 brf while_out_25
 fconst 0.0
 store 2
-
 jmp while_start_24
 while_out_25:
-
 sconst "x"
 store 3
-
 load 3
 booleval
 brf if_else_27
 sconst ""
 store 3
-
 jmp if_end_26
 if_else_27:
 if_end_26:
-
 sconst "00000000-0000-0000-0000-000000000000"
 store 4
-
 load 4
 booleval
 brf if_else_29
 sconst ""
 store 4
-
 jmp if_end_28
 if_else_29:
 if_end_28:
-
 vconst <0.0,0.0,0.0>
 store 5
-
 load 5
 booleval
 brf if_else_31
 vconst <0.0,0.0,0.0>
 store 5
-
 jmp if_end_30
 if_else_31:
 if_end_30:
-
 rconst <0.0,0.0,0.0,1.0>
 store 6
-
 while_start_32:
 load 6
 booleval
 brf while_out_33
 rconst <0.0,0.0,0.0,1.0>
 store 6
-
 jmp while_start_32
 while_out_33:
-
 buildlist 0
 store 7
-
 do_while_start_34:
 buildlist 0
 store 7
-
 load 7
 booleval
 brf do_while_out_35
 jmp do_while_start_34
 do_while_out_35:
-
 forloop_start_36:
-
 load 2
 booleval
 brf forloop_out_37
 fconst 0.0
 store 2
-
 jmp forloop_start_36
 forloop_out_37:
 ret
 .def jumps: args=1, locals=0
 jmp forward_usrlbl__1
-
 iconst 1
 store 0
-
 forward_usrlbl__1:
-
 back_usrlbl__2:
-
 ipostinc.l 0
 pop
-
 load 0
 iconst 10
 ilt
 brf if_else_39
 jmp back_usrlbl__2
-
 jmp if_end_38
 if_else_39:
 if_end_38:
-
 first_usrlbl__3:
-
 second_usrlbl__4:
-
 jmp first_usrlbl__3
-
 ret
 .def ifs: args=1, locals=0
 load 0
@@ -324,19 +261,16 @@ brf if_else_41
 jmp if_end_40
 if_else_41:
 if_end_40:
-
 load 0
 brf if_else_43
 jmp if_end_42
 if_else_43:
 if_end_42:
-
 load 0
 brf if_else_45
 jmp if_end_44
 if_else_45:
 if_end_44:
-
 load 0
 brf if_else_49
 load 0
@@ -345,25 +279,20 @@ igt
 brf if_else_47
 iconst 2
 store 0
-
 jmp if_end_46
 if_else_47:
 iconst 3
 store 0
-
 if_end_46:
-
 jmp if_end_48
 if_else_49:
 if_end_48:
-
 load 0
 iconst 1
 ieq
 brf if_else_55
 iconst 1
 store 0
-
 jmp if_end_54
 if_else_55:
 load 0
@@ -372,7 +301,6 @@ ieq
 brf if_else_53
 iconst 2
 store 0
-
 jmp if_end_52
 if_else_53:
 load 0
@@ -381,78 +309,55 @@ ieq
 brf if_else_51
 iconst 3
 store 0
-
 jmp if_end_50
 if_else_51:
 iconst 4
 store 0
-
 if_end_50:
-
 if_end_52:
-
 if_end_54:
-
 load 0
 ilnot
 brf if_else_57
 iconst 5
 store 0
-
 jmp if_end_56
 if_else_57:
 if_end_56:
-
 ret
-
-
 .evt default/state_entry: args=0, locals=1
 call noReturn()
-
 iconst 1
 fconst 2.0
 sconst "3"
 call withReturn()
-
 store 0
-
 load 0
 call loops()
-
 load 0
 call jumps()
-
 load 0
 call ifs()
-
 statechg @other
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 load 0
 iconst 1
 igt
 brf if_else_59
 statechg @default
-
 jmp if_end_58
 if_else_59:
 if_end_58:
-
 ret
-
 ret
 .evt other/state_entry: args=0, locals=0
 statechg @default
-
 ret
 .evt empty_events/timer: args=0, locals=0
 ret
-
 .evt empty_events/touch_end: args=1, locals=0
 ret
-
 == script
 version 1
 globals 14

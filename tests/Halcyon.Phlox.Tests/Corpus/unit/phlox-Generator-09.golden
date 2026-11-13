@@ -2,28 +2,17 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=0, locals=0
 a_usrlbl__0:
-
 jmp a_usrlbl__0
-
 ret
 .def g: args=0, locals=0
 a_usrlbl__1:
-
 jmp a_usrlbl__1
-
 ret
-
-
 .evt default/touch_start: args=1, locals=0
 ret
-
 == script
 version 1
 globals 0

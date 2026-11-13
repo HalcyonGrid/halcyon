@@ -2,20 +2,13 @@
 == assembly
 .globals 1
 .statedef default
-
-
 iconst 1
 iconst 2
 iadd
 gstore 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 1

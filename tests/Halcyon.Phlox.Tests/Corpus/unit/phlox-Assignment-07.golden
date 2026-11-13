@@ -3,27 +3,17 @@ info  "line 4:31 Symbol 'v' shadows parameter of the same name"
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def func: args=1, locals=1
 vconst <1.0,1.0,1.0>
 store 0
-
 load 0
 store 1
-
 vconst <1.0,1.0,1.0>
 store 1
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

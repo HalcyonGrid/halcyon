@@ -2,26 +2,18 @@
 == assembly
 .globals 4
 .statedef default
-
-
 vinit.g 0
 vinit.g 1
 vinit.g 2
 iinit.g 3
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "Hello, Avatar! Touch to launch me straight up."
 syscall llSay()
-
 iconst 1
 iconst 1
 syscall llSetStatus()
-
 iconst 0
 fcast
 iconst 0
@@ -30,17 +22,12 @@ iconst 0
 fcast
 buildvec
 gstore 0
-
 ret
-
 .evt default/touch_start: args=1, locals=2
 syscall llGetPos()
-
 gstore 0
-
 gload 0
 gstore 1
-
 iconst 0
 fcast
 iconst 0
@@ -49,30 +36,23 @@ iconst 0
 fcast
 buildvec
 gstore 2
-
 iconst 0
 gstore 3
-
 vconst <1.0,0.0,0.0>
 iconst -1
 syscall llSetColor()
-
 syscall llGetMass()
-
 store 1
-
 fconst 10.2
 load 1
 fmul
 store 2
-
 fconst 0.0
 fconst 0.0
 load 2
 buildvec
 iconst 0
 syscall llSetForce()
-
 iconst 0
 sconst "Force of "
 load 2
@@ -81,33 +61,24 @@ sconcat
 sconst " being applied."
 sconcat
 syscall llSay()
-
 iconst 1
 fcast
 syscall llSetTimerEvent()
-
 ret
-
 .evt default/timer: args=0, locals=2
 ipostinc.g 3
 pop
-
 syscall llGetPos()
-
 gstore 1
-
 gload 1
 gload 0
 vsub
 syscall llVecMag()
-
 store 0
-
 load 0
 fconst 30.0
 fgt
 syscall llGetForce()
-
 vconst <0.0,0.0,0.0>
 vneq
 iland
@@ -115,7 +86,6 @@ brf if_else_1
 vconst <0.0,0.0,0.0>
 iconst 0
 syscall llSetForce()
-
 iconst 0
 fcast
 fconst 1.0
@@ -124,15 +94,12 @@ fcast
 buildvec
 iconst -1
 syscall llSetColor()
-
 iconst 0
 sconst "Force removed; object in free flight."
 syscall llSay()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 gload 3
 iconst 19
 igt
@@ -145,7 +112,6 @@ fconst 1.0
 buildvec
 iconst -1
 syscall llSetColor()
-
 iconst 0
 fcast
 iconst 0
@@ -155,35 +121,26 @@ fcast
 buildvec
 iconst 0
 syscall llSetForce()
-
 iconst 1
 syscall llGetStatus()
-
 store 1
-
 iconst 1
 iconst 0
 syscall llSetStatus()
-
 while_start_2:
 syscall llGetPos()
-
 gload 0
 syscall llVecDist()
-
 fconst 0.001
 fgt
 brf while_out_3
 gload 0
 syscall llSetPos()
-
 jmp while_start_2
 while_out_3:
-
 iconst 1
 load 1
 syscall llSetStatus()
-
 iconst 1
 fcast
 iconst 1
@@ -193,23 +150,17 @@ fcast
 buildvec
 iconst -1
 syscall llSetColor()
-
 iconst 0
 fcast
 syscall llSetTimerEvent()
-
 iconst 0
 sconst "Done and resetting script."
 syscall llSay()
-
 syscall llResetScript()
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 ret
-
 == script
 version 1
 globals 4

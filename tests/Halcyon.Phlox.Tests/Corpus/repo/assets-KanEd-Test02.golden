@@ -2,77 +2,54 @@
 == assembly
 .globals 1
 .statedef default
-
-
 iinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "Hello, Avatar! Touch to change color and size."
 syscall llSay()
-
 iconst 0
 gstore 0
-
 ret
-
 .evt default/touch_start: args=1, locals=5
 gload 0
 iconst 1
 iadd
 gstore 0
-
 fconst 1.0
 syscall llFrand()
-
 store 1
-
 fconst 1.0
 syscall llFrand()
-
 store 2
-
 fconst 1.0
 syscall llFrand()
-
 store 3
-
 load 1
 load 2
 load 3
 buildvec
 store 4
-
 load 4
 iconst -1
 syscall llSetColor()
-
 fconst 10.0
 syscall llFrand()
-
 fconst 1.0
 fadd
 store 5
-
 load 5
 load 5
 load 5
 buildvec
 syscall llSetScale()
-
 iconst 0
 sconst "Touched by angel number "
 gload 0
 scast
 sconcat
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 1

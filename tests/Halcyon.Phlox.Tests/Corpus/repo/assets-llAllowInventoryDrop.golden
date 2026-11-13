@@ -2,33 +2,23 @@
 == assembly
 .globals 1
 .statedef default
-
-
 iinit.g 0
-
-
 halt
-
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 ilnot
 gstore 0
 gload 0
 syscall llAllowInventoryDrop()
-
 sconst "llAllowInventoryDrop == "
 sconst "FALSE"
 sconst "TRUE"
 buildlist 2
 gload 0
 syscall llList2String()
-
 sconcat
 syscall llOwnerSay()
-
 ret
-
 .evt default/changed: args=1, locals=0
 load 0
 iconst 64
@@ -36,13 +26,10 @@ iband
 brf if_else_1
 sconst "The inventory has changed as a result of a user without mod permissions dropping an item on the prim and it being allowed by the script."
 syscall llOwnerSay()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ret
-
 == script
 version 1
 globals 1

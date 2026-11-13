@@ -2,31 +2,21 @@
 == assembly
 .globals 2
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
 gstore 1
-
-
 halt
-
 .def f0: args=0, locals=0
 gload 0
 gload 1
 ilsh
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 ret
-
 == script
 version 1
 globals 2

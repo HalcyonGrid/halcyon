@@ -2,12 +2,7 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 fcast
@@ -21,9 +16,7 @@ fconst 3.14159274
 fmul
 fconst 1.0
 syscall llTargetOmega()
-
 ret
-
 == script
 version 1
 globals 0

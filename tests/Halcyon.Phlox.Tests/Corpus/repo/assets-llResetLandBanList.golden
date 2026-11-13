@@ -2,29 +2,19 @@
 == assembly
 .globals 1
 .statedef default
-
-
 sinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 5
 sconst ""
 syscall llGetOwner()
-
 sconst ""
 syscall llListen()
 pop
 ret
-
 .evt default/on_rez: args=1, locals=0
 syscall llResetScript()
-
 ret
-
 .evt default/listen: args=4, locals=1
 gload 0
 sconst ""
@@ -32,75 +22,57 @@ sneq
 brf if_else_1
 sconst "Sorry, still processing last command, try again in a second."
 syscall llOwnerSay()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 load 3
 sconst ":"
 buildlist 1
 buildlist 0
 syscall llParseString2List()
-
 store 4
-
 load 4
 iconst 0
 syscall llList2String()
-
 syscall llToLower()
-
 gstore 0
-
 gload 0
 sconst "clearbans"
 seq
 brf if_else_3
 syscall llResetLandBanList()
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 gload 0
 sconst "clearpass"
 seq
 brf if_else_5
 syscall llResetLandPassList()
-
 jmp if_end_4
 if_else_5:
 load 4
 iconst 1
 syscall llList2String()
-
 sconst "00000000-0000-0000-0000-000000000000"
 iconst 1
 iconst 96
 fcast
 fconst 3.14159274
 syscall llSensor()
-
 if_end_4:
-
 ret
-
 .evt default/no_sensor: args=0, locals=0
 sconst ""
 gstore 0
-
 ret
-
 .evt default/sensor: args=1, locals=1
 iinit.l 1
-
 iconst 0
 store 1
 load 1
 pop
 forloop_start_16:
-
 load 1
 load 0
 ilt
@@ -111,77 +83,60 @@ seq
 brf if_else_7
 load 1
 syscall llDetectedKey()
-
 fconst 0.0
 syscall llAddToLandBanList()
-
 jmp if_end_6
 if_else_7:
 if_end_6:
-
 gload 0
 sconst "tempban"
 seq
 brf if_else_9
 load 1
 syscall llDetectedKey()
-
 fconst 1.0
 syscall llAddToLandBanList()
-
 jmp if_end_8
 if_else_9:
 if_end_8:
-
 gload 0
 sconst "unban"
 seq
 brf if_else_11
 load 1
 syscall llDetectedKey()
-
 syscall llRemoveFromLandBanList()
-
 jmp if_end_10
 if_else_11:
 if_end_10:
-
 gload 0
 sconst "pass"
 seq
 brf if_else_13
 load 1
 syscall llDetectedKey()
-
 fconst 1.0
 syscall llAddToLandPassList()
-
 jmp if_end_12
 if_else_13:
 if_end_12:
-
 gload 0
 sconst "unpass"
 seq
 brf if_else_15
 load 1
 syscall llDetectedKey()
-
 syscall llRemoveFromLandPassList()
-
 jmp if_end_14
 if_else_15:
 if_end_14:
-
 ipreinc.l 1
 pop
 jmp forloop_start_16
 forloop_out_17:
 sconst ""
 gstore 0
-
 ret
-
 == script
 version 1
 globals 1

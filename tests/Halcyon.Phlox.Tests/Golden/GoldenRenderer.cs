@@ -71,9 +71,13 @@ namespace PhloxGolden
 
             if (assembly != null)
             {
+                // Every line the assembler reads. Empty lines are left out: the assembler skips
+                // them, and where they fell was an artefact of StringTemplate's newline rules.
                 output.Append("== assembly\n");
-                output.Append(assembly.Replace("\r\n", "\n"));
-                if (!assembly.EndsWith("\n", StringComparison.Ordinal)) output.Append('\n');
+                foreach (string line in assembly.Replace("\r\n", "\n").Split('\n'))
+                {
+                    if (line.Length > 0) output.Append(line).Append('\n');
+                }
             }
 
             output.Append("== script\n");

@@ -2,18 +2,11 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "tabs"
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 0

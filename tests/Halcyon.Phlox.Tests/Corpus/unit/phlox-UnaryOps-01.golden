@@ -2,8 +2,6 @@
 == assembly
 .globals 6
 .statedef default
-
-
 iinit.g 0
 gload 0
 ilnot
@@ -15,40 +13,28 @@ ibunot
 gstore 3
 iconst 1
 call f()
-
 ilnot
 gstore 4
 ipreinc.g 2
 gstore 5
-
-
 halt
-
 .def f: args=1, locals=0
 ipostinc.l 0
 pop
-
 load 0
 ret
-
 ret
 .def g: args=0, locals=1
 gload 1
 ilnot
 gstore 2
-
 ipostinc.g 2
 store 0
-
 ipostinc.g 0
 pop
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 6

@@ -2,8 +2,6 @@
 == assembly
 .globals 20
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -65,19 +63,14 @@ fconst 2.0
 sconst "x"
 buildlist 3
 gstore 19
-
-
 halt
-
 .def f0: args=0, locals=1
 iconst 3
 store 0
-
 gload 0
 load 0
 iadd
 gstore 0
-
 gload 0
 load 0
 iadd
@@ -85,16 +78,12 @@ gstore 0
 gload 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=1
 fconst 2.5
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=1
 iconst 1
@@ -102,22 +91,17 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=1
 iconst 3
 store 0
-
 gload 3
 load 0
 fcast
 fadd
 gstore 3
-
 gload 3
 load 0
 fcast
@@ -126,17 +110,14 @@ gstore 3
 gload 3
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=1
 fconst 2.5
 store 0
-
 gload 4
 load 0
 fadd
 gstore 4
-
 gload 4
 load 0
 fadd
@@ -144,7 +125,6 @@ gstore 4
 gload 4
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=1
 iconst 1
@@ -152,21 +132,16 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=1
 sconst "s"
 store 0
-
 gload 6
 load 0
 sconcat
 gstore 6
-
 gload 6
 load 0
 sconcat
@@ -174,7 +149,6 @@ gstore 6
 gload 6
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=1
 iconst 1
@@ -182,11 +156,8 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f8: args=0, locals=1
 iconst 1
@@ -194,21 +165,16 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f9: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 gload 9
 load 0
 vadd
 gstore 9
-
 gload 9
 load 0
 vadd
@@ -216,7 +182,6 @@ gstore 9
 gload 9
 scast
 syscall llOwnerSay()
-
 ret
 .def f10: args=0, locals=1
 iconst 1
@@ -224,21 +189,16 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f11: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 gload 11
 load 0
 radd
 gstore 11
-
 gload 11
 load 0
 radd
@@ -246,7 +206,6 @@ gstore 11
 gload 11
 scast
 syscall llOwnerSay()
-
 ret
 .def f12: args=0, locals=1
 iconst 1
@@ -254,21 +213,16 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f13: args=0, locals=1
 iconst 3
 store 0
-
 gload 13
 load 0
 list.append
 gstore 13
-
 gload 13
 load 0
 list.append
@@ -276,17 +230,14 @@ gstore 13
 gload 13
 scast
 syscall llOwnerSay()
-
 ret
 .def f14: args=0, locals=1
 fconst 2.5
 store 0
-
 gload 14
 load 0
 list.append
 gstore 14
-
 gload 14
 load 0
 list.append
@@ -294,17 +245,14 @@ gstore 14
 gload 14
 scast
 syscall llOwnerSay()
-
 ret
 .def f15: args=0, locals=1
 sconst "s"
 store 0
-
 gload 15
 load 0
 list.append
 gstore 15
-
 gload 15
 load 0
 list.append
@@ -312,17 +260,14 @@ gstore 15
 gload 15
 scast
 syscall llOwnerSay()
-
 ret
 .def f16: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 store 0
-
 gload 16
 load 0
 list.append
 gstore 16
-
 gload 16
 load 0
 list.append
@@ -330,17 +275,14 @@ gstore 16
 gload 16
 scast
 syscall llOwnerSay()
-
 ret
 .def f17: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 gload 17
 load 0
 list.append
 gstore 17
-
 gload 17
 load 0
 list.append
@@ -348,17 +290,14 @@ gstore 17
 gload 17
 scast
 syscall llOwnerSay()
-
 ret
 .def f18: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 gload 18
 load 0
 list.append
 gstore 18
-
 gload 18
 load 0
 list.append
@@ -366,7 +305,6 @@ gstore 18
 gload 18
 scast
 syscall llOwnerSay()
-
 ret
 .def f19: args=0, locals=1
 iconst 1
@@ -374,12 +312,10 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 gload 19
 load 0
 list.append
 gstore 19
-
 gload 19
 load 0
 list.append
@@ -387,53 +323,29 @@ gstore 19
 gload 19
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 call f11()
-
 call f12()
-
 call f13()
-
 call f14()
-
 call f15()
-
 call f16()
-
 call f17()
-
 call f18()
-
 call f19()
-
 ret
-
 == script
 version 1
 globals 20

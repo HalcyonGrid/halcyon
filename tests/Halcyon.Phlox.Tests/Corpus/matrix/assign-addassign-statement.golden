@@ -2,170 +2,127 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=2
 iconst 3
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 iadd
 store 0
-
 ret
 .def f1: args=0, locals=2
 iconst 3
 store 0
-
 fconst 2.5
 store 1
-
-
 ret
 .def f2: args=0, locals=2
 iconst 3
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
-
 ret
 .def f3: args=0, locals=2
 fconst 2.5
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 fcast
 fadd
 store 0
-
 ret
 .def f4: args=0, locals=2
 fconst 2.5
 store 0
-
 fconst 2.5
 store 1
-
 load 0
 load 1
 fadd
 store 0
-
 ret
 .def f5: args=0, locals=2
 fconst 2.5
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
-
 ret
 .def f6: args=0, locals=2
 sconst "s"
 store 0
-
 sconst "s"
 store 1
-
 load 0
 load 1
 sconcat
 store 0
-
 ret
 .def f7: args=0, locals=2
 sconst "s"
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
-
 ret
 .def f8: args=0, locals=2
 sconst "00000000-0000-0000-0000-000000000001"
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
-
 ret
 .def f9: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 vconst <1.0,2.0,3.0>
 store 1
-
 load 0
 load 1
 vadd
 store 0
-
 ret
 .def f10: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
-
 ret
 .def f11: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 rconst <0.0,0.0,0.0,1.0>
 store 1
-
 load 0
 load 1
 radd
 store 0
-
 ret
 .def f12: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
-
 ret
 .def f13: args=0, locals=2
 iconst 1
@@ -173,15 +130,12 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 iconst 3
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
 .def f14: args=0, locals=2
 iconst 1
@@ -189,15 +143,12 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 fconst 2.5
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
 .def f15: args=0, locals=2
 iconst 1
@@ -205,15 +156,12 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 sconst "s"
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
 .def f16: args=0, locals=2
 iconst 1
@@ -221,15 +169,12 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 sconst "00000000-0000-0000-0000-000000000001"
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
 .def f17: args=0, locals=2
 iconst 1
@@ -237,15 +182,12 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 vconst <1.0,2.0,3.0>
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
 .def f18: args=0, locals=2
 iconst 1
@@ -253,15 +195,12 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 rconst <0.0,0.0,0.0,1.0>
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
 .def f19: args=0, locals=2
 iconst 1
@@ -269,64 +208,38 @@ fconst 2.0
 sconst "x"
 buildlist 3
 store 0
-
 iconst 1
 fconst 2.0
 sconst "x"
 buildlist 3
 store 1
-
 load 0
 load 1
 list.append
 store 0
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 call f11()
-
 call f12()
-
 call f13()
-
 call f14()
-
 call f15()
-
 call f16()
-
 call f17()
-
 call f18()
-
 call f19()
-
 ret
-
 == script
 version 1
 globals 0

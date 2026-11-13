@@ -2,8 +2,6 @@
 == assembly
 .globals 22
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -48,17 +46,13 @@ rconst <0.0,0.0,0.0,1.0>
 gstore 20
 rconst <0.0,0.0,0.0,1.0>
 gstore 21
-
-
 halt
-
 .def f0: args=0, locals=0
 gload 0
 gload 1
 imul
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=0
 gload 2
@@ -67,7 +61,6 @@ gload 3
 fmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=0
 gload 5
@@ -75,7 +68,6 @@ gload 4
 vimul
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=0
 gload 6
@@ -84,7 +76,6 @@ fcast
 fmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=0
 gload 8
@@ -92,7 +83,6 @@ gload 9
 fmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=0
 gload 11
@@ -100,7 +90,6 @@ gload 10
 vfmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=0
 gload 12
@@ -108,7 +97,6 @@ gload 13
 vimul
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=0
 gload 14
@@ -116,7 +104,6 @@ gload 15
 vfmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f8: args=0, locals=0
 gload 16
@@ -124,7 +111,6 @@ gload 17
 vmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f9: args=0, locals=0
 gload 18
@@ -132,7 +118,6 @@ gload 19
 vrmul
 scast
 syscall llOwnerSay()
-
 ret
 .def f10: args=0, locals=0
 gload 20
@@ -140,35 +125,20 @@ gload 21
 rmul
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 ret
-
 == script
 version 1
 globals 22

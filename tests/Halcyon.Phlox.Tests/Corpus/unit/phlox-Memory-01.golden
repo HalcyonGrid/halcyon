@@ -2,8 +2,6 @@
 == assembly
 .globals 7
 .statedef default
-
-
 iinit.g 0
 finit.g 1
 vinit.g 2
@@ -11,32 +9,24 @@ sinit.g 3
 linit.g 4
 rinit.g 5
 call h()
-
 gstore 6
-
-
 halt
-
 .def f: args=0, locals=1
 iinit.l 0
-
 ret
 .def g: args=0, locals=1
 iconst 0
 store 0
-
 iconst 0
 store 0
 load 0
 pop
 forloop_start_0:
-
 load 0
 iconst 999
 ilt
 brf forloop_out_1
 call f()
-
 ipostinc.l 0
 pop
 jmp forloop_start_0
@@ -44,16 +34,11 @@ forloop_out_1:
 ret
 .def h: args=0, locals=0
 call g()
-
 iconst 1
 ret
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 7

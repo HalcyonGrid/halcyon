@@ -2,28 +2,18 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 iconst 0
 sconst "Hello, Avatar!"
 syscall llSay()
-
 syscall llGetPos()
-
 store 0
-
 ret
-
 .evt default/touch_start: args=1, locals=3
 iconst 0
 sconst "Touched."
 syscall llSay()
-
 iconst 0
 fcast
 iconst 10
@@ -34,30 +24,23 @@ iconst 0
 fcast
 buildvec
 syscall llEuler2Rot()
-
 store 1
-
 iinit.l 2
-
 iconst 1
 store 2
 load 2
 pop
 forloop_start_0:
-
 load 2
 iconst 100
 ilt
 brf forloop_out_1
 syscall llGetRot()
-
 load 1
 rmul
 store 3
-
 load 3
 syscall llSetRot()
-
 ipostinc.l 2
 pop
 jmp forloop_start_0
@@ -65,9 +48,7 @@ forloop_out_1:
 iconst 0
 sconst "Rotation stopped"
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 0

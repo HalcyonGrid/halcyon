@@ -2,79 +2,57 @@
 == assembly
 .globals 1
 .statedef default
-
-
 sconst "Bot Test Tag"
 gstore 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 store 0
-
 load 0
 gload 0
 syscall botAddTag()
-
 ret
-
 .evt default/touch_start: args=1, locals=3
 gload 0
 syscall botGetBotsWithTag()
-
 store 1
-
 iconst 0
 store 2
-
 iconst 0
 sconst "Bots with the tag "
 gload 0
 sconcat
 syscall llSay()
-
 iconst 0
 store 2
 load 2
 pop
 forloop_start_0:
-
 load 2
 load 1
 syscall llGetListLength()
-
 ilt
 brf forloop_out_1
 load 1
 load 2
 syscall llList2Key()
-
 store 3
-
 iconst 0
 sconst "    "
 load 3
 syscall botGetName()
-
 sconcat
 syscall llSay()
-
 ipostinc.l 2
 pop
 jmp forloop_start_0
 forloop_out_1:
 ret
-
 == script
 version 1
 globals 1

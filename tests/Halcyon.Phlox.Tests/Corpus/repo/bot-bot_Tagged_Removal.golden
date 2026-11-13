@@ -2,38 +2,25 @@
 == assembly
 .globals 1
 .statedef default
-
-
 sconst "Bot Test Tag"
 gstore 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 store 0
-
 load 0
 gload 0
 syscall botAddTag()
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 syscall botRemoveBotsWithTag()
-
 ret
-
 == script
 version 1
 globals 1

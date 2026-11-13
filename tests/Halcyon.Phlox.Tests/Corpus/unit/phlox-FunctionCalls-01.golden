@@ -2,20 +2,14 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=3, locals=0
 iconst 1
 ret
-
 ret
 .def g: args=1, locals=0
 iconst 1
 ret
-
 ret
 .def h: args=1, locals=0
 ret
@@ -25,22 +19,16 @@ sconst "d"
 iconst 1
 fcast
 call f()
-
 store 0
-
 sconst "1.1"
 fcast
 call g()
 pop
 load 0
 call h()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

@@ -2,39 +2,28 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=0, locals=0
 iconst 0
 ret
-
 ret
-
-
 .evt default/touch_start: args=1, locals=2
 load 0
 brf if_else_1
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 while_start_2:
 load 0
 brf while_out_3
 jmp while_start_2
 while_out_3:
-
 iinit.l 1
-
 iconst 0
 store 1
 load 1
 pop
 forloop_start_4:
-
 load 1
 iconst 4
 ilt
@@ -48,16 +37,13 @@ iconst 1
 brf do_while_out_7
 jmp do_while_start_6
 do_while_out_7:
-
 call f()
-
 iconst -1
 ieq
 brf if_else_9
 jmp if_end_8
 if_else_9:
 if_end_8:
-
 iconst 1
 iconst 2
 ilt
@@ -68,9 +54,7 @@ iconst 4
 fcast
 buildvec
 store 2
-
 ret
-
 == script
 version 1
 globals 0

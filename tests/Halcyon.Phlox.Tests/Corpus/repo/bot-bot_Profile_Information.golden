@@ -2,8 +2,6 @@
 == assembly
 .globals 5
 .statedef default
-
-
 sconst "About this bot!"
 gstore 0
 sconst "bot@example.com"
@@ -13,22 +11,15 @@ gstore 2
 sconst "http://google.com"
 gstore 3
 kinit.g 4
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 4
-
 iconst 1
 gload 0
 iconst 2
@@ -39,13 +30,10 @@ iconst 4
 gload 3
 buildlist 8
 store 0
-
 gload 4
 load 0
 syscall botSetProfileParams()
-
 ret
-
 .evt default/touch_start: args=1, locals=1
 gload 4
 iconst 1
@@ -54,52 +42,40 @@ iconst 3
 iconst 4
 buildlist 4
 syscall botGetProfileParams()
-
 store 1
-
 iconst 0
 sconst "Bot profile information"
 syscall llSay()
-
 iconst 0
 sconst "About Text: "
 load 1
 iconst 0
 syscall llList2String()
-
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "Email: "
 load 1
 iconst 1
 syscall llList2String()
-
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "Image UUID: "
 load 1
 iconst 2
 syscall llList2Key()
-
 scast
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "Profile URL: "
 load 1
 iconst 3
 syscall llList2String()
-
 sconcat
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 5

@@ -2,24 +2,17 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 0
 load 1
 fcast
 fdiv
 store.sub 0, 0
-
 load.sub 0, 0
 load 1
 fcast
@@ -28,20 +21,16 @@ store.sub 0, 0
 load.sub 0, 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 0
 load 1
 fdiv
 store.sub 0, 0
-
 load.sub 0, 0
 load 1
 fdiv
@@ -49,21 +38,17 @@ store.sub 0, 0
 load.sub 0, 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 0
 load 1
 fcast
 fdiv
 store.sub 0, 0
-
 load.sub 0, 0
 load 1
 fcast
@@ -72,20 +57,16 @@ store.sub 0, 0
 load.sub 0, 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 0
 load 1
 fdiv
 store.sub 0, 0
-
 load.sub 0, 0
 load 1
 fdiv
@@ -93,21 +74,17 @@ store.sub 0, 0
 load.sub 0, 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 1
 load 1
 fcast
 fdiv
 store.sub 0, 1
-
 load.sub 0, 1
 load 1
 fcast
@@ -116,20 +93,16 @@ store.sub 0, 1
 load.sub 0, 1
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 1
 load 1
 fdiv
 store.sub 0, 1
-
 load.sub 0, 1
 load 1
 fdiv
@@ -137,21 +110,17 @@ store.sub 0, 1
 load.sub 0, 1
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 1
 load 1
 fcast
 fdiv
 store.sub 0, 1
-
 load.sub 0, 1
 load 1
 fcast
@@ -160,20 +129,16 @@ store.sub 0, 1
 load.sub 0, 1
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 1
 load 1
 fdiv
 store.sub 0, 1
-
 load.sub 0, 1
 load 1
 fdiv
@@ -181,21 +146,17 @@ store.sub 0, 1
 load.sub 0, 1
 scast
 syscall llOwnerSay()
-
 ret
 .def f8: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 2
 load 1
 fcast
 fdiv
 store.sub 0, 2
-
 load.sub 0, 2
 load 1
 fcast
@@ -204,20 +165,16 @@ store.sub 0, 2
 load.sub 0, 2
 scast
 syscall llOwnerSay()
-
 ret
 .def f9: args=0, locals=2
 vconst <1.0,2.0,3.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 2
 load 1
 fdiv
 store.sub 0, 2
-
 load.sub 0, 2
 load 1
 fdiv
@@ -225,21 +182,17 @@ store.sub 0, 2
 load.sub 0, 2
 scast
 syscall llOwnerSay()
-
 ret
 .def f10: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 2
 load 1
 fcast
 fdiv
 store.sub 0, 2
-
 load.sub 0, 2
 load 1
 fcast
@@ -248,20 +201,16 @@ store.sub 0, 2
 load.sub 0, 2
 scast
 syscall llOwnerSay()
-
 ret
 .def f11: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 2
 load 1
 fdiv
 store.sub 0, 2
-
 load.sub 0, 2
 load 1
 fdiv
@@ -269,21 +218,17 @@ store.sub 0, 2
 load.sub 0, 2
 scast
 syscall llOwnerSay()
-
 ret
 .def f12: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 iconst 3
 store 1
-
 load.sub 0, 3
 load 1
 fcast
 fdiv
 store.sub 0, 3
-
 load.sub 0, 3
 load 1
 fcast
@@ -292,20 +237,16 @@ store.sub 0, 3
 load.sub 0, 3
 scast
 syscall llOwnerSay()
-
 ret
 .def f13: args=0, locals=2
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fconst 2.5
 store 1
-
 load.sub 0, 3
 load 1
 fdiv
 store.sub 0, 3
-
 load.sub 0, 3
 load 1
 fdiv
@@ -313,41 +254,23 @@ store.sub 0, 3
 load.sub 0, 3
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 call f11()
-
 call f12()
-
 call f13()
-
 ret
-
 == script
 version 1
 globals 0

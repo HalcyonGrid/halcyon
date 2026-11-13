@@ -2,13 +2,10 @@
 == assembly
 .globals 5
 .statedef default
-
-
 iconst 1
 gstore 0
 kinit.g 1
 syscall llGetPos()
-
 iconst 5
 fcast
 iconst 0
@@ -18,7 +15,6 @@ fcast
 buildvec
 vadd
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 5
@@ -28,7 +24,6 @@ fcast
 buildvec
 vadd
 syscall llGetPos()
-
 iconst -5
 fcast
 iconst 0
@@ -38,7 +33,6 @@ fcast
 buildvec
 vadd
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst -5
@@ -61,30 +55,21 @@ iconst 1
 iconst 5
 buildlist 4
 gstore 4
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 1
-
 gload 1
 gload 2
 gload 3
 gload 4
 syscall botSetNavigationPoints()
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 brf if_else_1
@@ -92,22 +77,17 @@ gload 1
 iconst 2
 fcast
 syscall botSetMovementSpeed()
-
 jmp if_end_0
 if_else_1:
 gload 1
 iconst 1
 fcast
 syscall botSetMovementSpeed()
-
 if_end_0:
-
 gload 0
 ilnot
 gstore 0
-
 ret
-
 == script
 version 1
 globals 5

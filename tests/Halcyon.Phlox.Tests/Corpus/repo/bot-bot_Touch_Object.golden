@@ -2,49 +2,32 @@
 == assembly
 .globals 1
 .statedef default
-
-
 kinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 0
-
 ret
-
 .evt default/touch_start: args=1, locals=1
 iconst 0
 syscall llDetectedName()
-
 store 1
-
 iconst 0
 sconst "Touched by "
 load 1
 sconcat
 syscall llSay()
-
 ret
-
 .evt default/collision_start: args=1, locals=0
 gload 0
 syscall llGetKey()
-
 syscall botTouchObject()
-
 ret
-
 == script
 version 1
 globals 1

@@ -2,11 +2,7 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=0, locals=1
 iconst 1
 iconst 2
@@ -14,21 +10,18 @@ iconst 3
 ibor
 iland
 store 0
-
 iconst 1
 iconst 2
 ibor
 iconst 3
 ilor
 store 0
-
 iconst 1
 iconst 2
 ilsh
 iconst 3
 ilsh
 store 0
-
 iconst 1
 iconst 2
 isub
@@ -37,7 +30,6 @@ isub
 iconst 4
 iadd
 store 0
-
 iconst 8
 iconst 2
 idiv
@@ -48,7 +40,6 @@ imul
 iconst 5
 imod
 store 0
-
 iconst 1
 iconst 2
 iband
@@ -63,7 +54,6 @@ ibor
 iconst 7
 ibor
 store 0
-
 iconst 1
 iconst 2
 iland
@@ -74,15 +64,10 @@ ilor
 iconst 5
 ilor
 store 0
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f()
-
 ret
-
 == script
 version 1
 globals 0

@@ -2,28 +2,18 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=1
 iconst 3
 store 0
-
 load 0
 ibunot
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 ret
-
 == script
 version 1
 globals 0

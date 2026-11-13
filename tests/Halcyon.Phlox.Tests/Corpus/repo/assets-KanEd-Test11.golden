@@ -2,8 +2,6 @@
 == assembly
 .globals 4
 .statedef default
-
-
 iconst 427
 gstore 0
 sconst "Go up"
@@ -12,11 +10,7 @@ buildlist 2
 gstore 1
 vinit.g 2
 finit.g 3
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 gload 0
 sconst ""
@@ -25,37 +19,26 @@ sconst ""
 syscall llListen()
 pop
 syscall llGetPos()
-
 gstore 2
-
 gload 2
 syscall llGround()
-
 gstore 3
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 iconst 0
 syscall llDetectedKey()
-
 sconst "What do you want to do?"
 gload 1
 gload 0
 syscall llDialog()
-
 ret
-
 .evt default/listen: args=4, locals=1
 syscall llGetPos()
-
 store 4
-
 gload 1
 load 3
 buildlist 1
 syscall llListFindList()
-
 iconst -1
 ineq
 brf if_else_9
@@ -70,7 +53,6 @@ fadd
 flt
 brf if_else_1
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 0
@@ -79,11 +61,9 @@ fconst 1.0
 buildvec
 vadd
 syscall llSetPos()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 jmp if_end_6
 if_else_7:
 load 3
@@ -97,7 +77,6 @@ fadd
 fgt
 brf if_else_3
 syscall llGetPos()
-
 iconst 0
 fcast
 iconst 0
@@ -106,17 +85,13 @@ fconst -1.0
 buildvec
 vadd
 syscall llSetPos()
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 if_end_6:
-
 jmp if_end_8
 if_else_9:
 iconst 0
@@ -124,11 +99,8 @@ sconst "Invalid choice: "
 load 3
 sconcat
 syscall llSay()
-
 if_end_8:
-
 ret
-
 == script
 version 1
 globals 4

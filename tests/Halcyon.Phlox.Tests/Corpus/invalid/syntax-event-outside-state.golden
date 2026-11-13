@@ -2,13 +2,8 @@
 error "Script must contain a default state"
 == assembly
 .globals 0
-
-
 halt
-
 .def state_entry: args=0, locals=0
 ret
-
-
 == script
 none

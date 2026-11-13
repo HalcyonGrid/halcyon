@@ -2,113 +2,80 @@
 == assembly
 .globals 3
 .statedef default
-
-
 iinit.g 0
 iinit.g 1
 vinit.g 2
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "Hello, Avatar! Touch to change position."
 syscall llSay()
-
 iconst 0
 gstore 0
-
 syscall llGetPos()
-
 gstore 2
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 iconst 1
 iadd
 gstore 0
-
 iconst 0
 sconst "Touched by angel number "
 gload 0
 scast
 sconcat
 syscall llSay()
-
 iconst 1
 fcast
 syscall llSetTimerEvent()
-
 ret
-
 .evt default/timer: args=0, locals=5
 ipostinc.g 1
 pop
-
 fconst 10.0
 syscall llFrand()
-
 store 0
-
 fconst 10.0
 syscall llFrand()
-
 store 1
-
 fconst 10.0
 syscall llFrand()
-
 store 2
-
 load 0
 load 1
 load 2
 buildvec
 store 3
-
 gload 2
 load 3
 vadd
 store 4
-
 load 4
 syscall llSetPos()
-
 gload 1
 iconst 19
 igt
 brf if_else_3
 while_start_0:
 syscall llGetPos()
-
 gload 2
 syscall llVecDist()
-
 fconst 0.001
 fgt
 brf while_out_1
 gload 2
 syscall llSetPos()
-
 jmp while_start_0
 while_out_1:
-
 iconst 0
 sconst "Object now resting and resetting script."
 syscall llSay()
-
 syscall llResetScript()
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 ret
-
 == script
 version 1
 globals 3

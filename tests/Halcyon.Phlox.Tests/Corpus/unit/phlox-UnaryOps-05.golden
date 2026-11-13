@@ -2,46 +2,29 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=0, locals=4
 vinit.l 0
-
 rinit.l 1
-
 fpostinc.l.sub 0,0
 store 2
-
 load.sub 0,1
 store 2
-
 fpostinc.l.sub 0,2
 store 2
-
 load.sub 1,3
 store 3
-
 fpostinc.l 3
 pop
-
 fpostinc.l.sub 1,0
 store 3
-
 fpostinc.l.sub 1,1
 pop
-
 fpostinc.l.sub 1,2
 pop
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

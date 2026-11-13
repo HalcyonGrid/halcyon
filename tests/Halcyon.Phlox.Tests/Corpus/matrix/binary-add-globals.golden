@@ -2,8 +2,6 @@
 == assembly
 .globals 40
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -126,17 +124,13 @@ fconst 2.0
 sconst "x"
 buildlist 3
 gstore 39
-
-
 halt
-
 .def f0: args=0, locals=0
 gload 0
 gload 1
 iadd
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=0
 gload 2
@@ -145,7 +139,6 @@ gload 3
 fadd
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=0
 gload 4
@@ -153,7 +146,6 @@ gload 5
 list.prepend
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=0
 gload 6
@@ -162,7 +154,6 @@ fcast
 fadd
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=0
 gload 8
@@ -170,7 +161,6 @@ gload 9
 fadd
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=0
 gload 10
@@ -178,7 +168,6 @@ gload 11
 list.prepend
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=0
 gload 12
@@ -186,7 +175,6 @@ gload 13
 sconcat
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=0
 gload 14
@@ -194,7 +182,6 @@ gload 15
 list.prepend
 scast
 syscall llOwnerSay()
-
 ret
 .def f8: args=0, locals=0
 gload 16
@@ -202,7 +189,6 @@ gload 17
 list.prepend
 scast
 syscall llOwnerSay()
-
 ret
 .def f9: args=0, locals=0
 gload 18
@@ -210,7 +196,6 @@ gload 19
 vadd
 scast
 syscall llOwnerSay()
-
 ret
 .def f10: args=0, locals=0
 gload 20
@@ -218,7 +203,6 @@ gload 21
 list.prepend
 scast
 syscall llOwnerSay()
-
 ret
 .def f11: args=0, locals=0
 gload 22
@@ -226,7 +210,6 @@ gload 23
 radd
 scast
 syscall llOwnerSay()
-
 ret
 .def f12: args=0, locals=0
 gload 24
@@ -234,7 +217,6 @@ gload 25
 list.prepend
 scast
 syscall llOwnerSay()
-
 ret
 .def f13: args=0, locals=0
 gload 26
@@ -242,7 +224,6 @@ gload 27
 list.append
 scast
 syscall llOwnerSay()
-
 ret
 .def f14: args=0, locals=0
 gload 28
@@ -250,7 +231,6 @@ gload 29
 list.append
 scast
 syscall llOwnerSay()
-
 ret
 .def f15: args=0, locals=0
 gload 30
@@ -258,7 +238,6 @@ gload 31
 list.append
 scast
 syscall llOwnerSay()
-
 ret
 .def f16: args=0, locals=0
 gload 32
@@ -266,7 +245,6 @@ gload 33
 list.append
 scast
 syscall llOwnerSay()
-
 ret
 .def f17: args=0, locals=0
 gload 34
@@ -274,7 +252,6 @@ gload 35
 list.append
 scast
 syscall llOwnerSay()
-
 ret
 .def f18: args=0, locals=0
 gload 36
@@ -282,7 +259,6 @@ gload 37
 list.append
 scast
 syscall llOwnerSay()
-
 ret
 .def f19: args=0, locals=0
 gload 38
@@ -290,53 +266,29 @@ gload 39
 list.append
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 call f11()
-
 call f12()
-
 call f13()
-
 call f14()
-
 call f15()
-
 call f16()
-
 call f17()
-
 call f18()
-
 call f19()
-
 ret
-
 == script
 version 1
 globals 40

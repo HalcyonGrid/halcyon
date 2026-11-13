@@ -2,58 +2,36 @@
 == assembly
 .globals 1
 .statedef default
-
-
 kinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 0
-
 ret
-
 .evt default/touch_start: args=1, locals=6
 iconst 0
 syscall llDetectedKey()
-
 store 1
-
 load 1
 syscall botGetOwner()
-
 store 2
-
 load 1
 syscall botIsBot()
-
 store 3
-
 load 1
 syscall botGetPos()
-
 store 4
-
 load 1
 syscall botGetName()
-
 store 5
-
 load 1
 syscall llKey2Name()
-
 store 6
-
 iconst 0
 sconst "Information about "
 load 6
@@ -66,36 +44,30 @@ sconcat
 sconst ")"
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "    Is a bot: "
 load 3
 scast
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "    Owner: "
 load 2
 scast
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "    Position: "
 load 4
 scast
 sconcat
 syscall llSay()
-
 iconst 0
 sconst "    Bot name: "
 load 5
 sconcat
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 1

@@ -2,30 +2,21 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 42
 sconst ""
 syscall llGetOwner()
-
 sconst ""
 syscall llListen()
 pop
 ret
-
 .evt default/listen: args=4, locals=1
 load 3
 fcast
 store 4
-
 load 4
 syscall llAdjustSoundVolume()
-
 sconst "Volume set to: "
 load 4
 scast
@@ -33,9 +24,7 @@ sconcat
 sconst " of 1.0"
 sconcat
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 0

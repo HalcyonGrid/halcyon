@@ -2,8 +2,6 @@
 == assembly
 .globals 8
 .statedef default
-
-
 iconst 1
 gstore 0
 vconst <1.0,2.0,3.0>
@@ -27,16 +25,12 @@ iconst -5
 gstore 6
 fconst -2.5
 gstore 7
-
-
 halt
-
 .def twice: args=1, locals=0
 load 0
 iconst 2
 imul
 ret
-
 ret
 .def half: args=1, locals=0
 load 0
@@ -44,7 +38,6 @@ iconst 2
 fcast
 fdiv
 ret
-
 ret
 .def vec: args=0, locals=0
 iconst 1
@@ -55,12 +48,10 @@ iconst 3
 fcast
 buildvec
 ret
-
 ret
 .def nothing: args=0, locals=0
 buildlist 0
 ret
-
 ret
 .def precedence: args=0, locals=2
 iconst 1
@@ -75,7 +66,6 @@ iconst 3
 imod
 isub
 store 0
-
 iconst 1
 iconst 2
 iadd
@@ -84,7 +74,6 @@ iconst 4
 isub
 imul
 store 0
-
 iconst 1
 iconst 2
 iconst 3
@@ -93,7 +82,6 @@ ilsh
 iconst 1
 irsh
 store 0
-
 iconst 1
 iconst 2
 ibor
@@ -102,21 +90,18 @@ iband
 iconst 4
 ibxor
 store 0
-
 iconst 1
 iconst 0
 ilor
 iconst 1
 iland
 store 0
-
 iconst 1
 iconst 2
 ieq
 iconst 3
 ineq
 store 0
-
 iconst 1
 iconst 2
 ilt
@@ -125,7 +110,6 @@ iconst 1
 igt
 ieq
 store 0
-
 iconst 1
 iconst 2
 ilte
@@ -134,123 +118,96 @@ iconst 4
 igte
 ineq
 store 0
-
 load 0
 ineg
 load 0
 ineg
 imul
 store 0
-
 load 0
 ilnot
 load 0
 ibunot
 iadd
 store 0
-
 load 0
 ilnot
 ilnot
 store 0
-
 load 0
 ibunot
 ibunot
 store 0
-
 load 0
 ineg
 ineg
 store 0
-
 load 0
 ineg
 ineg
 store 0
-
 sconst "5"
 icast
 fconst 2.5
 icast
 iadd
 store 0
-
 fconst -2.5
 icast
 store 0
-
 fconst 2.5
 icast
 ineg
 store 0
-
 load 0
 store 0
-
 load 0
 call twice()
-
 call twice()
-
 iconst 1
 call twice()
-
 iconst 2
 call twice()
-
 imul
 iadd
 store 0
-
 iconst 1
 fcast
 fconst 2.0
 fadd
 store 1
-
 fconst 2.0
 iconst 3
 fcast
 fmul
 store 1
-
 load 1
 fneg
 store 1
-
 load 1
 call half()
-
 iconst 1
 fcast
 call half()
-
 fadd
 store 1
-
 load 0
 fcast
 iconst 3
 fcast
 fdiv
 store 1
-
 ret
 .def chained: args=0, locals=6
 iinit.l 0
-
 iinit.l 1
-
 iinit.l 2
-
 iconst 3
 store 2
 load 2
 store 1
 load 1
 store 0
-
 load 0
 load 1
 load 2
@@ -263,10 +220,8 @@ store 1
 load 1
 iadd
 store 0
-
 iconst 5
 store 0
-
 load 1
 store 0
 load 0
@@ -275,11 +230,9 @@ ieq
 brf if_else_1
 iconst 0
 store 0
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 while_start_2:
 load 1
 iconst 1
@@ -291,28 +244,22 @@ igt
 brf while_out_3
 ipostinc.l 2
 pop
-
 jmp while_start_2
 while_out_3:
-
 vinit.l 3
-
 load.sub 3, 1
 fconst 2.0
 store.sub 3,2
 load.sub 3,2
 fadd
 store.sub 3, 1
-
 load.sub 3,0
 load.sub 3,1
 load.sub 3,2
 fmul
 fadd
 store 4
-
 rinit.l 5
-
 fconst 0.5
 store.sub 5,2
 load.sub 5,2
@@ -321,19 +268,16 @@ load.sub 5,1
 store.sub 5,0
 load.sub 5,0
 store.sub 5,3
-
 gload.sub 1,0
 gload.sub 2,3
 fadd
 load.sub 3,2
 fsub
 store 4
-
 ret
 .def vectors: args=0, locals=13
 vconst <1.0,2.0,3.0>
 store 0
-
 iconst 1
 fcast
 iconst 2
@@ -342,7 +286,6 @@ iconst 3
 fcast
 buildvec
 store 1
-
 load.sub 0,0
 load.sub 0,1
 iconst 1
@@ -352,22 +295,18 @@ load.sub 0,2
 fneg
 buildvec
 store 2
-
 vconst <1.0,2.0,3.0>
 vconst <4.0,5.0,6.0>
 vadd
 store 3
-
 vconst <1.0,2.0,3.0>
 vneg
 store 4
-
 fconst -1.0
 fconst -2.0
 fconst -3.0
 buildvec
 store 5
-
 fconst 1.5
 iconst 2
 fcast
@@ -382,10 +321,8 @@ isub
 fcast
 buildvec
 store 6
-
 rconst <0.0,0.0,0.0,1.0>
 store 7
-
 iconst 1
 fcast
 iconst 2
@@ -396,28 +333,23 @@ iconst 4
 fcast
 buildrot
 store 8
-
 load.sub 0,0
 load.sub 0,1
 load.sub 0,2
 fconst 1.0
 buildrot
 store 9
-
 rconst <0.0,0.0,0.0,1.0>
 rneg
 store 10
-
 iconst 1
 iconst 2
 ilt
 store 11
-
 iconst 2
 iconst 1
 igt
 store 11
-
 iconst 1
 iconst 2
 igt
@@ -426,69 +358,54 @@ iconst 3
 ilt
 ilor
 store 11
-
 load 0
 vconst <1.0,2.0,3.0>
 veq
 store 11
-
 vconst <1.0,2.0,3.0>
 load 0
 veq
 store 11
-
 load 7
 rconst <0.0,0.0,0.0,1.0>
 rneq
 store 11
-
 load 0
 load 7
 vrmul
 store 0
-
 load 0
 load 7
 vrdiv
 store 0
-
 load 7
 load 8
 rmul
 store 7
-
 call vec()
-
 store 0
-
 load.sub 0,0
 store 12
-
 vconst <1.0,2.0,3.0>
 vconst <4.0,5.0,6.0>
 vmul
 store 12
-
 vconst <1.0,2.0,3.0>
 vconst <4.0,5.0,6.0>
 vcross
 store 0
-
 load 0
 fconst 2.0
 vfmul
 store 0
-
 load 0
 iconst 2
 vimul
 store 0
-
 load 0
 iconst 2
 vidiv
 store 0
-
 ret
 .def constants: args=0, locals=7
 iconst 1
@@ -504,7 +421,6 @@ fconst 1.57079637
 icast
 iadd
 store 0
-
 fconst 3.14159274
 fconst 6.28318548
 fadd
@@ -515,24 +431,19 @@ fadd
 fconst 1.414213538
 fadd
 store 1
-
 sconst "\n\n\n"
 sconst "00000000-0000-0000-0000-000000000000"
 scast
 sconcat
 store 2
-
 sconst "00000000-0000-0000-0000-000000000000"
 store 3
-
 vconst <0.0,0.0,0.0>
 vconst <-1.0,-1.0,0.0>
 vadd
 store 4
-
 rconst <0.0,0.0,0.0,1.0>
 store 5
-
 vconst <0.0,0.0,0.0>
 rconst <0.0,0.0,0.0,1.0>
 sconst "00000000-0000-0000-0000-000000000000"
@@ -541,7 +452,6 @@ fconst 3.14159274
 iconst 1
 buildlist 6
 store 6
-
 load 0
 scast
 load 1
@@ -562,16 +472,13 @@ load 6
 scast
 sconcat
 syscall llOwnerSay()
-
 ret
 .def lists: args=0, locals=6
 buildlist 0
 store 0
-
 iconst 1
 buildlist 1
 store 1
-
 iconst 1
 fconst 2.0
 sconst "3"
@@ -581,13 +488,11 @@ vconst <5.0,5.0,5.0>
 rconst <6.0,6.0,6.0,6.0>
 buildlist 6
 store 2
-
 iconst 1
 iconst 2
 iadd
 iconst 3
 call twice()
-
 gload 4
 buildlist 0
 lneq
@@ -597,7 +502,6 @@ gload 0
 scast
 buildlist 5
 store 3
-
 load 0
 load 1
 list.append
@@ -606,43 +510,35 @@ list.append
 load 3
 list.append
 store 4
-
 load 4
 iconst 7
 list.append
 store 4
-
 load 4
 iconst 8
 buildlist 1
 list.append
 store 4
-
 iconst 9
 load 4
 list.prepend
 store 4
-
 sconst "x"
 load 4
 list.prepend
 store 4
-
 load 4
 vconst <1.0,1.0,1.0>
 list.append
 store 4
-
 load 4
 buildlist 0
 lneq
 store 5
-
 buildlist 0
 buildlist 0
 leq
 store 5
-
 sconst "x"
 lcast
 iconst 1
@@ -652,65 +548,45 @@ fconst 2.0
 lcast
 list.append
 store 4
-
 call nothing()
-
 store 4
-
 load 4
 syscall llList2CSV()
-
 load 5
 scast
 sconcat
 syscall llOwnerSay()
-
 ret
 .def calls: args=0, locals=5
 sconst "hello"
 syscall llOwnerSay()
-
 sconst "text"
 vconst <1.0,1.0,1.0>
 fconst 1.0
 syscall llSetText()
-
 iconst 0
 fcast
 syscall llSetTimerEvent()
-
 syscall llGetTime()
-
 store 0
-
 fconst 10.0
 syscall llFrand()
-
 syscall llRound()
-
 store 1
-
 sconst "abc"
 syscall llToUpper()
-
 iconst 0
 iconst -1
 syscall llGetSubString()
-
 store 2
-
 sconst "a,b"
 sconst ","
 buildlist 1
 buildlist 0
 syscall llParseString2List()
-
 store 3
-
 syscall llGetOwner()
-
 store 4
-
 iconst 0
 load 0
 scast
@@ -722,40 +598,27 @@ sconcat
 load 3
 sconst "|"
 syscall llDumpList2String()
-
 sconcat
 load 4
 scast
 sconcat
 syscall llSay()
-
 call precedence()
-
 call chained()
-
 call vectors()
-
 call constants()
-
 call lists()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call calls()
-
 ret
-
 .evt default/touch_start: args=1, locals=1
 iinit.l 1
-
 iconst 0
 store 1
 load 1
 pop
 forloop_start_4:
-
 load 1
 load 0
 ilt
@@ -763,22 +626,18 @@ brf forloop_out_5
 iconst 0
 load 1
 syscall llDetectedName()
-
 sconst " "
 sconcat
 load 1
 syscall llDetectedKey()
-
 scast
 sconcat
 syscall llSay()
-
 ipreinc.l 1
 pop
 jmp forloop_start_4
 forloop_out_5:
 ret
-
 == script
 version 1
 globals 8

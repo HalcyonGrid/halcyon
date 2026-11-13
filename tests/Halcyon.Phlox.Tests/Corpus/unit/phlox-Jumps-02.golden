@@ -2,25 +2,16 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/touch_start: args=1, locals=0
 aLabel_usrlbl__0:
-
 while_start_0:
 iconst 1
 brf while_out_1
 jmp aLabel_usrlbl__0
-
 jmp while_start_0
 while_out_1:
-
 ret
-
 == script
 version 1
 globals 0

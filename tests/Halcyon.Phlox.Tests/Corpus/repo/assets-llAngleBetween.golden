@@ -2,32 +2,20 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=3
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 syscall llGetRot()
-
 store 1
-
 load 0
 load 1
 syscall llAngleBetween()
-
 store 2
-
 load 2
 scast
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 0

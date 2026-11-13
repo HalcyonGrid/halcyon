@@ -2,62 +2,44 @@
 == assembly
 .globals 2
 .statedef default
-
-
 iconst 0
 gstore 0
 kinit.g 1
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=2
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 1
-
 syscall llGetOwner()
-
 store 0
-
 iconst 2
 iconst 0
 buildlist 2
 store 1
-
 gload 1
 load 0
 load 1
 syscall botFollowAvatar()
 pop
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 brf if_else_1
 gload 1
 syscall botResumeMovement()
-
 jmp if_end_0
 if_else_1:
 gload 1
 syscall botPauseMovement()
-
 if_end_0:
-
 gload 0
 ilnot
 gstore 0
-
 ret
-
 == script
 version 1
 globals 2

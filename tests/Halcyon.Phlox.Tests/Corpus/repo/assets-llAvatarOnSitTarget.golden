@@ -2,28 +2,19 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 vconst <0.0,0.0,0.1>
 rconst <0.0,0.0,0.0,1.0>
 syscall llSitTarget()
-
 ret
-
 .evt default/changed: args=1, locals=1
 load 0
 iconst 32
 iband
 brf if_else_3
 syscall llAvatarOnSitTarget()
-
 store 1
-
 load 1
 booleval
 brf if_else_1
@@ -31,22 +22,17 @@ iconst 0
 sconst "Hello "
 load 1
 syscall llKey2Name()
-
 sconcat
 sconst ", thank you for sitting down"
 sconcat
 syscall llSay()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 ret
-
 == script
 version 1
 globals 0

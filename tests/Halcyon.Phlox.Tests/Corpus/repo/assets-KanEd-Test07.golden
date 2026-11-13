@@ -2,23 +2,14 @@
 == assembly
 .globals 1
 .statedef default
-
-
 vinit.g 0
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 iconst 0
 sconst "Hello, Avatar!"
 syscall llSay()
-
 syscall llGetPos()
-
 store 0
-
 load 0
 iconst 3
 fcast
@@ -29,14 +20,11 @@ fcast
 buildvec
 vadd
 gstore 0
-
 ret
-
 .evt default/touch_start: args=1, locals=6
 iconst 0
 sconst "Touched."
 syscall llSay()
-
 iconst 0
 fcast
 iconst 0
@@ -47,43 +35,33 @@ fconst 0.01745329238
 fmul
 buildvec
 syscall llEuler2Rot()
-
 store 1
-
 iinit.l 2
-
 iconst 1
 store 2
 load 2
 pop
 forloop_start_0:
-
 load 2
 iconst 100
 ilt
 brf forloop_out_1
 syscall llGetPos()
-
 store 3
-
 load 3
 gload 0
 vsub
 store 4
-
 load 4
 load 1
 vrmul
 store 5
-
 gload 0
 load 5
 vadd
 store 6
-
 load 6
 syscall llSetPos()
-
 ipostinc.l 2
 pop
 jmp forloop_start_0
@@ -91,9 +69,7 @@ forloop_out_1:
 iconst 0
 sconst "Orbiting stopped"
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 1

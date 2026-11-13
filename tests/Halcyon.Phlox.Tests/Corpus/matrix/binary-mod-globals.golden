@@ -2,8 +2,6 @@
 == assembly
 .globals 4
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -12,17 +10,13 @@ vconst <1.0,2.0,3.0>
 gstore 2
 vconst <1.0,2.0,3.0>
 gstore 3
-
-
 halt
-
 .def f0: args=0, locals=0
 gload 0
 gload 1
 imod
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=0
 gload 2
@@ -30,17 +24,11 @@ gload 3
 vcross
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 ret
-
 == script
 version 1
 globals 4

@@ -2,33 +2,24 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f: args=1, locals=0
 ipostinc.l 0
 pop
-
 load 0
 ret
-
 ret
 .def g: args=0, locals=0
 iconst 1
 brf if_else_1
 fconst 1.1
 ret
-
 jmp if_end_0
 if_else_1:
 iconst 2
 fcast
 ret
-
 if_end_0:
-
 ret
 .def h: args=0, locals=0
 iconst 0
@@ -36,59 +27,45 @@ brf if_else_3
 iconst 9
 fcast
 ret
-
 jmp if_end_2
 if_else_3:
 if_end_2:
-
 iconst 1
 brf if_else_9
 iconst 1
 call f()
-
 iconst 1
 ieq
 brf if_else_5
 iconst 7
 fcast
 ret
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 iconst 4
 fcast
 ret
-
 jmp if_end_8
 if_else_9:
 iconst 2
 call f()
-
 iconst 5
 ieq
 brf if_else_7
 iconst 8
 fcast
 ret
-
 jmp if_end_6
 if_else_7:
 iconst 9
 fcast
 ret
-
 if_end_6:
-
 if_end_8:
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

@@ -2,19 +2,12 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 iconst 0
 sconst "This is an incredibly useless program."
 syscall llSay()
-
 ret
-
 == script
 version 1
 globals 0

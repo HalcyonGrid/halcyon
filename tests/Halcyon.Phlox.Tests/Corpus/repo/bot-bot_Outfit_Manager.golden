@@ -2,28 +2,18 @@
 == assembly
 .globals 3
 .statedef default
-
-
 iinit.g 0
 iinit.g 1
 kinit.g 2
-
-
 halt
-
-
 .evt default/touch_start: args=1, locals=0
 gload 0
 syscall llListenRemove()
-
 iconst 0
 syscall llDetectedKey()
-
 gstore 2
-
 gload 2
 syscall llGetOwner()
-
 seq
 brf if_else_1
 iconst -99
@@ -31,9 +21,7 @@ sconst ""
 gload 2
 sconst ""
 syscall llListen()
-
 gstore 0
-
 gload 2
 sconst "\nDo you want to add, remove, or list all bot outfits?"
 sconst "Add"
@@ -42,16 +30,12 @@ sconst "List All"
 buildlist 3
 iconst -99
 syscall llDialog()
-
 fconst 60.0
 syscall llSetTimerEvent()
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ret
-
 .evt default/listen: args=4, locals=5
 load 0
 iconst -99
@@ -66,14 +50,11 @@ sconst ""
 gload 2
 sconst ""
 syscall llListen()
-
 gstore 1
-
 gload 2
 sconst "The name of the outfit that will be added."
 iconst -97
 syscall llTextBox()
-
 jmp if_end_8
 if_else_9:
 load 3
@@ -81,26 +62,21 @@ sconst "Remove"
 seq
 brf if_else_7
 syscall botGetBotOutfits()
-
 sconst "Cancel"
 buildlist 1
 list.append
 store 4
-
 iconst -98
 sconst ""
 gload 2
 sconst ""
 syscall llListen()
-
 gstore 1
-
 gload 2
 sconst "\nClick the outfit name to remove."
 load 4
 iconst -98
 syscall llDialog()
-
 jmp if_end_6
 if_else_7:
 load 3
@@ -108,40 +84,31 @@ sconst "List All"
 seq
 brf if_else_5
 syscall botGetBotOutfits()
-
 store 5
-
 iconst 0
 store 6
-
 sconst "List of all bot outfits that you own:\n"
 store 7
-
 iconst 0
 store 6
 load 6
 pop
 forloop_start_2:
-
 load 6
 load 5
 syscall llGetListLength()
-
 ilt
 brf forloop_out_3
 load 5
 load 6
 syscall llList2String()
-
 store 8
-
 load 7
 load 8
 sconst "\n"
 sconcat
 sconcat
 store 7
-
 ipostinc.l 6
 pop
 jmp forloop_start_2
@@ -149,18 +116,13 @@ forloop_out_3:
 gload 2
 load 7
 syscall llInstantMessage()
-
 fconst 0.1
 syscall llSetTimerEvent()
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 if_end_6:
-
 if_end_8:
-
 jmp if_end_16
 if_else_17:
 load 0
@@ -173,14 +135,11 @@ sneq
 brf if_else_11
 load 3
 syscall botRemoveOutfit()
-
 jmp if_end_10
 if_else_11:
 if_end_10:
-
 fconst 0.1
 syscall llSetTimerEvent()
-
 jmp if_end_14
 if_else_15:
 load 0
@@ -189,32 +148,22 @@ ieq
 brf if_else_13
 load 3
 syscall botSetOutfit()
-
 fconst 0.1
 syscall llSetTimerEvent()
-
 jmp if_end_12
 if_else_13:
 if_end_12:
-
 if_end_14:
-
 if_end_16:
-
 ret
-
 .evt default/timer: args=0, locals=0
 gload 0
 syscall llListenRemove()
-
 gload 1
 syscall llListenRemove()
-
 fconst 0.0
 syscall llSetTimerEvent()
-
 ret
-
 == script
 version 1
 globals 3

@@ -2,168 +2,118 @@
 == assembly
 .globals 2
 .statedef default
-
-
 vconst <1.0,2.0,3.0>
 gstore 0
 rconst <0.0,0.0,0.0,1.0>
 gstore 1
-
-
 halt
-
 .def f0: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 fpredec.l.sub 0,0
 pop
-
 fpredec.l.sub 0,0
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 0,0
 pop
-
 fpredec.g.sub 0,0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 fpredec.l.sub 0,1
 pop
-
 fpredec.l.sub 0,1
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 0,1
 pop
-
 fpredec.g.sub 0,1
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 fpredec.l.sub 0,2
 pop
-
 fpredec.l.sub 0,2
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 0,2
 pop
-
 fpredec.g.sub 0,2
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fpredec.l.sub 0,0
 pop
-
 fpredec.l.sub 0,0
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 1,0
 pop
-
 fpredec.g.sub 1,0
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fpredec.l.sub 0,1
 pop
-
 fpredec.l.sub 0,1
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 1,1
 pop
-
 fpredec.g.sub 1,1
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fpredec.l.sub 0,2
 pop
-
 fpredec.l.sub 0,2
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 1,2
 pop
-
 fpredec.g.sub 1,2
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 fpredec.l.sub 0,3
 pop
-
 fpredec.l.sub 0,3
 scast
 syscall llOwnerSay()
-
 fpredec.g.sub 1,3
 pop
-
 fpredec.g.sub 1,3
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 ret
-
 == script
 version 1
 globals 2

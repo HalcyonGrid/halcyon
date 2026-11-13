@@ -3,41 +3,30 @@
 .globals 0
 .statedef default
 .statedef s
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 iconst 1
 store 0
-
 load 0
 iconst 2
 iadd
 store 0
-
 load 0
 iconst -1
 imul
 scast
 syscall llOwnerSay()
-
 load 0
 iconst 1
 igt
 brf if_else_1
 statechg @s
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ret
 .evt s/timer: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

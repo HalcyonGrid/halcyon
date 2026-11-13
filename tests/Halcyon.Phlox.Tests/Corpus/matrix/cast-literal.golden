@@ -2,290 +2,230 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=1
 iconst 3
 icast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=1
 iconst 3
 fcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=1
 iconst 3
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=1
 iconst 3
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=1
 fconst 2.5
 icast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=1
 fconst 2.5
 fcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f6: args=0, locals=1
 fconst 2.5
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f7: args=0, locals=1
 fconst 2.5
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f8: args=0, locals=1
 sconst "s"
 icast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f9: args=0, locals=1
 sconst "s"
 fcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f10: args=0, locals=1
 sconst "s"
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f11: args=0, locals=1
 sconst "s"
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f12: args=0, locals=1
 sconst "s"
 vcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f13: args=0, locals=1
 sconst "s"
 rcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f14: args=0, locals=1
 sconst "s"
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f15: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 icast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f16: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 fcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f17: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f18: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f19: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 vcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f20: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 rcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f21: args=0, locals=1
 sconst "00000000-0000-0000-0000-000000000001"
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f22: args=0, locals=1
 vconst <1.0,2.0,3.0>
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f23: args=0, locals=1
 vconst <1.0,2.0,3.0>
 vcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f24: args=0, locals=1
 vconst <1.0,2.0,3.0>
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f25: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f26: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 rcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f27: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f28: args=0, locals=1
 iconst 1
@@ -294,11 +234,9 @@ sconst "x"
 buildlist 3
 scast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f29: args=0, locals=1
 iconst 1
@@ -307,77 +245,42 @@ sconst "x"
 buildlist 3
 lcast
 store 0
-
 load 0
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 call f6()
-
 call f7()
-
 call f8()
-
 call f9()
-
 call f10()
-
 call f11()
-
 call f12()
-
 call f13()
-
 call f14()
-
 call f15()
-
 call f16()
-
 call f17()
-
 call f18()
-
 call f19()
-
 call f20()
-
 call f21()
-
 call f22()
-
 call f23()
-
 call f24()
-
 call f25()
-
 call f26()
-
 call f27()
-
 call f28()
-
 call f29()
-
 ret
-
 == script
 version 1
 globals 0

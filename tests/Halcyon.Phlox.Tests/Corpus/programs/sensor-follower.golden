@@ -2,18 +2,13 @@
 == assembly
 .globals 4
 .statedef default
-
-
 fconst 20.0
 gstore 0
 fconst 1.5
 gstore 1
 kinit.g 2
 vinit.g 3
-
-
 halt
-
 .def offsetFrom: args=2, locals=0
 load 0
 fconst -1.0
@@ -24,43 +19,31 @@ load 1
 vrmul
 vadd
 ret
-
 ret
 .def faceTowards: args=2, locals=3
 load 1
 load 0
 vsub
 syscall llVecNorm()
-
 store 2
-
 vconst <0.0,0.0,1.0>
 load 2
 vcross
 syscall llVecNorm()
-
 store 3
-
 load 2
 load 3
 vcross
 store 4
-
 load 2
 load 3
 load 4
 syscall llAxes2Rot()
-
 ret
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 syscall llGetPos()
-
 gstore 3
-
 sconst ""
 sconst "00000000-0000-0000-0000-000000000000"
 iconst 1
@@ -68,31 +51,23 @@ gload 0
 fconst 3.14159274
 fconst 1.0
 syscall llSensorRepeat()
-
 ret
-
 .evt default/sensor: args=1, locals=7
 iinit.l 1
-
 gload 0
 iconst 1
 fcast
 fadd
 store 2
-
 iconst -1
 store 3
-
 syscall llGetPos()
-
 store 4
-
 iconst 0
 store 1
 load 1
 pop
 forloop_start_2:
-
 load 1
 load 0
 ilt
@@ -100,25 +75,19 @@ brf forloop_out_3
 load 4
 load 1
 syscall llDetectedPos()
-
 syscall llVecDist()
-
 store 5
-
 load 5
 load 2
 flt
 brf if_else_1
 load 5
 store 2
-
 load 1
 store 3
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 ipostinc.l 1
 pop
 jmp forloop_start_2
@@ -128,26 +97,18 @@ iconst 0
 ilt
 brf if_else_5
 ret
-
 jmp if_end_4
 if_else_5:
 if_end_4:
-
 load 3
 syscall llDetectedKey()
-
 gstore 2
-
 load 3
 syscall llDetectedPos()
-
 load 3
 syscall llDetectedRot()
-
 call offsetFrom()
-
 store 6
-
 load 4
 load 6
 load 4
@@ -160,44 +121,32 @@ pop
 load 4
 load 3
 syscall llDetectedPos()
-
 call faceTowards()
-
 syscall llSetRot()
-
 load 6
 load 4
 vsub
 store 7
-
 iconst 0
 fcast
 store.sub 7,2
-
 load 7
 syscall llVecMag()
-
 fconst 0.1
 flt
 brf if_else_7
 vconst <0.0,0.0,0.0>
 store 7
-
 jmp if_end_6
 if_else_7:
 if_end_6:
-
 ret
-
 .evt default/no_sensor: args=0, locals=0
 sconst "00000000-0000-0000-0000-000000000000"
 gstore 2
-
 syscall llGetPos()
-
 gload 3
 syscall llVecDist()
-
 fconst 0.5
 fgt
 brf if_else_9
@@ -207,14 +156,10 @@ pop
 jmp if_end_8
 if_else_9:
 if_end_8:
-
 ret
-
 .evt default/on_rez: args=1, locals=0
 syscall llResetScript()
-
 ret
-
 == script
 version 1
 globals 4

@@ -2,8 +2,6 @@
 == assembly
 .globals 4
 .statedef default
-
-
 sconst "Test Outfit"
 gstore 0
 sconst "Test Outfit 2"
@@ -11,24 +9,16 @@ gstore 1
 kinit.g 2
 iconst 0
 gstore 3
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 sconst "Test"
 sconst "Bot"
 gload 0
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 2
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 3
 iconst 0
@@ -37,23 +27,17 @@ brf if_else_1
 gload 2
 gload 1
 syscall botChangeOutfit()
-
 iconst 1
 gstore 3
-
 jmp if_end_0
 if_else_1:
 gload 2
 gload 0
 syscall botChangeOutfit()
-
 iconst 0
 gstore 3
-
 if_end_0:
-
 ret
-
 == script
 version 1
 globals 4

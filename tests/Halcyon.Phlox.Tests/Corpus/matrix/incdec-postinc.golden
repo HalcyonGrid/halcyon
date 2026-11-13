@@ -2,44 +2,29 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def f0: args=0, locals=1
 iconst 3
 store 0
-
 ipostinc.l 0
 pop
-
 ipostinc.l 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=1
 fconst 2.5
 store 0
-
 fpostinc.l 0
 pop
-
 fpostinc.l 0
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 ret
-
 == script
 version 1
 globals 0

@@ -2,71 +2,50 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def g: args=0, locals=0
 iconst 0
 ret
-
 ret
 .def f: args=0, locals=6
 iinit.l 0
-
 iconst 1
 fcast
 store 1
-
 call g()
-
 fcast
 store 2
-
 load 0
 fcast
 store 3
-
 ipostinc.l 0
 fcast
 store 4
-
 load 0
 iconst 5
 isub
 fcast
 store 5
-
 iconst 1
 fcast
 store 1
-
 call g()
-
 fcast
 store 2
-
 load 0
 fcast
 store 3
-
 ipostinc.l 0
 fcast
 store 4
-
 load 0
 iconst 5
 isub
 fcast
 store 5
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

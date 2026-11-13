@@ -2,8 +2,6 @@
 == assembly
 .globals 6
 .statedef default
-
-
 sconst "Test"
 gstore 0
 sconst "Bot"
@@ -11,16 +9,11 @@ gstore 1
 sconst ""
 gstore 2
 syscall llGetPos()
-
 gstore 3
 iconst 0
 gstore 4
 kinit.g 5
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=0
 gload 0
 gload 1
@@ -28,11 +21,8 @@ gload 2
 gload 3
 iconst 0
 syscall botCreateBot()
-
 gstore 5
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 4
 iconst 0
@@ -42,7 +32,6 @@ gload 5
 iconst 0
 sconst "I'm whispering"
 syscall botWhisper()
-
 jmp if_end_4
 if_else_5:
 gload 4
@@ -53,7 +42,6 @@ gload 5
 iconst 0
 sconst "I'm talking"
 syscall botSay()
-
 jmp if_end_2
 if_else_3:
 gload 4
@@ -64,23 +52,16 @@ gload 5
 iconst 0
 sconst "I'm shouting"
 syscall botShout()
-
 iconst -1
 gstore 4
-
 jmp if_end_0
 if_else_1:
 if_end_0:
-
 if_end_2:
-
 if_end_4:
-
 ipostinc.g 4
 pop
-
 ret
-
 == script
 version 1
 globals 6

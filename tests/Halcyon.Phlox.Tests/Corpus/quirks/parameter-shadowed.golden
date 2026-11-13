@@ -3,20 +3,12 @@ info  "line 3:12 Symbol 'a' shadows parameter of the same name"
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def g: args=1, locals=1
 iinit.l 1
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0

@@ -2,8 +2,6 @@
 == assembly
 .globals 6
 .statedef default
-
-
 iconst 3
 gstore 0
 iconst 3
@@ -16,19 +14,14 @@ vconst <1.0,2.0,3.0>
 gstore 4
 rconst <0.0,0.0,0.0,1.0>
 gstore 5
-
-
 halt
-
 .def f0: args=0, locals=1
 iconst 3
 store 0
-
 gload 0
 load 0
 isub
 gstore 0
-
 gload 0
 load 0
 isub
@@ -36,27 +29,21 @@ gstore 0
 gload 0
 scast
 syscall llOwnerSay()
-
 ret
 .def f1: args=0, locals=1
 fconst 2.5
 store 0
-
-
 scast
 syscall llOwnerSay()
-
 ret
 .def f2: args=0, locals=1
 iconst 3
 store 0
-
 gload 2
 load 0
 fcast
 fsub
 gstore 2
-
 gload 2
 load 0
 fcast
@@ -65,17 +52,14 @@ gstore 2
 gload 2
 scast
 syscall llOwnerSay()
-
 ret
 .def f3: args=0, locals=1
 fconst 2.5
 store 0
-
 gload 3
 load 0
 fsub
 gstore 3
-
 gload 3
 load 0
 fsub
@@ -83,17 +67,14 @@ gstore 3
 gload 3
 scast
 syscall llOwnerSay()
-
 ret
 .def f4: args=0, locals=1
 vconst <1.0,2.0,3.0>
 store 0
-
 gload 4
 load 0
 vsub
 gstore 4
-
 gload 4
 load 0
 vsub
@@ -101,17 +82,14 @@ gstore 4
 gload 4
 scast
 syscall llOwnerSay()
-
 ret
 .def f5: args=0, locals=1
 rconst <0.0,0.0,0.0,1.0>
 store 0
-
 gload 5
 load 0
 rsub
 gstore 5
-
 gload 5
 load 0
 rsub
@@ -119,25 +97,15 @@ gstore 5
 gload 5
 scast
 syscall llOwnerSay()
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 call f0()
-
 call f1()
-
 call f2()
-
 call f3()
-
 call f4()
-
 call f5()
-
 ret
-
 == script
 version 1
 globals 6

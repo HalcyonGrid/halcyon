@@ -2,16 +2,10 @@
 == assembly
 .globals 3
 .statedef default
-
-
 rinit.g 0
 rinit.g 1
 kinit.g 2
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=2
 iconst 0
 fcast
@@ -20,17 +14,13 @@ fcast
 fconst 30.0
 buildvec
 store 0
-
 load 0
 fconst 0.01745329238
 vfmul
 store 1
-
 load 1
 syscall llEuler2Rot()
-
 gstore 0
-
 iconst 0
 fcast
 iconst 0
@@ -41,31 +31,23 @@ iconst 1
 fcast
 buildrot
 gstore 1
-
 sconst "Test"
 sconst "Bot"
 sconst ""
 syscall llGetPos()
-
 iconst 0
 syscall botCreateBot()
-
 gstore 2
-
 ret
-
 .evt default/touch_start: args=1, locals=0
 gload 1
 gload 0
 rmul
 gstore 1
-
 gload 2
 gload 1
 syscall botSetRotation()
-
 ret
-
 == script
 version 1
 globals 3

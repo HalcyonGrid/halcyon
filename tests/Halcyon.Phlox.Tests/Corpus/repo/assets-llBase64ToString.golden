@@ -2,23 +2,14 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
-
 .evt default/state_entry: args=0, locals=1
 sconst "U2VjcmV0Ok9wZW4="
 syscall llBase64ToString()
-
 store 0
-
 load 0
 syscall llOwnerSay()
-
 ret
-
 == script
 version 1
 globals 0

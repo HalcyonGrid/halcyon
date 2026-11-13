@@ -2,48 +2,32 @@
 == assembly
 .globals 0
 .statedef default
-
-
-
 halt
-
 .def test: args=0, locals=3
 sinit.l 0
-
 load 0
 syscall llCSV2List()
-
 store 1
-
 load 1
 syscall llGetListLength()
-
 store 2
-
 load 1
 sconst "all"
 buildlist 1
 syscall llListFindList()
-
 iconst -1
 ineq
 brf if_else_1
 iconst 1
 ret
-
 jmp if_end_0
 if_else_1:
 iconst 0
 ret
-
 if_end_0:
-
 ret
-
-
 .evt default/state_entry: args=0, locals=0
 ret
-
 == script
 version 1
 globals 0
