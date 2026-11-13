@@ -34,10 +34,10 @@ using System.Linq;
 using System.Text;
 using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     /// <summary>
-    /// Holds PhysX geometries of both current and a limited number of past objects
+    /// Holds engine shapes of both current and a limited number of past objects
     /// so that we don't have to generate new geometries for objects who have the same
     /// shape
     /// </summary>
@@ -46,7 +46,7 @@ namespace InWorldz.PhysxPhysics.Meshing
         public delegate void ShapeNeedsFreeingDelegate(PhysicsShape shape);
 
         /// <summary>
-        /// This event should be hooked to enable the proper freeing of physx geometries in 
+        /// This event should be hooked to enable the proper freeing of engine shapes in 
         /// the simulation thread to prevent threading problems
         /// </summary>
         public event ShapeNeedsFreeingDelegate OnShapeNeedsFreeing;

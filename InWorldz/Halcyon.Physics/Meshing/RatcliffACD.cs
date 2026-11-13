@@ -36,7 +36,7 @@ using OpenSim.Region.Physics.ConvexDecompositionDotNet;
 using log4net;
 using System.Reflection;
 
-namespace InWorldz.PhysxPhysics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     internal class RatcliffACD
     {
@@ -55,7 +55,7 @@ namespace InWorldz.PhysxPhysics.Meshing
             return useCache && vertCount >= MIN_VERTS_FOR_CACHING;
         }
 
-        public HacdConvexHull[] DecomposeToConvexHulls(ulong meshHash, bool useCache, List<float3> convVertices, List<int> convIndices)
+        public ConvexHull[] DecomposeToConvexHulls(ulong meshHash, bool useCache, List<float3> convVertices, List<int> convIndices)
         {
             if (convIndices.Count % 3 != 0)
                 throw new InvalidOperationException("Number of indicies must be divisble by 3");
@@ -65,7 +65,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                 //try cache
                 try
                 {
-                    HacdConvexHull[] cachedHulls;
+                    ConvexHull[] cachedHulls;
                     if (MeshingStage.HullCache.TryGetHulls(meshHash, out cachedHulls))
                     {
                         return cachedHulls;
@@ -73,7 +73,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[InWorldz.PhysX.RatcliffACD] Failure retrieving HACD hulls from cache: {0}: {1}", e, e.Message);
+                    m_log.ErrorFormat("[Halcyon.Physics.RatcliffACD] Failure retrieving hulls from cache: {0}: {1}", e, e.Message);
                 }
             }
 
@@ -86,7 +86,7 @@ namespace InWorldz.PhysxPhysics.Meshing
 
             builder.process(dcomp);
 
-            var retHulls = new HacdConvexHull[m_hulls.Count];
+            var retHulls = new ConvexHull[m_hulls.Count];
 
             for (int i = 0; i < m_hulls.Count; i++)
             {
@@ -98,10 +98,10 @@ namespace InWorldz.PhysxPhysics.Meshing
                     rawVerts = new float[hull.HullVertices.Count * 3];
                 }
 
-                PhysX.Math.Vector3[] hullVerts = new PhysX.Math.Vector3[hull.HullVertices.Count];
+                System.Numerics.Vector3[] hullVerts = new System.Numerics.Vector3[hull.HullVertices.Count];
                 for (int j = 0; j < hull.HullVertices.Count; j++)
                 {
-                    hullVerts[j] = new PhysX.Math.Vector3(hull.HullVertices[j].x, hull.HullVertices[j].y, hull.HullVertices[j].z);
+                    hullVerts[j] = new System.Numerics.Vector3(hull.HullVertices[j].x, hull.HullVertices[j].y, hull.HullVertices[j].z);
 
                     if (rawVerts != null)
                     {
@@ -111,7 +111,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                     }
                 }
 
-                retHulls[i] = new HacdConvexHull { 
+                retHulls[i] = new ConvexHull { 
                     Indicies = hull.HullIndices.ToArray(), 
                     Vertices = hullVerts,
                     _rawVerts = rawVerts,
@@ -127,7 +127,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[InWorldz.PhysX.RatcliffACD] Failure storing HACD results in cache: {0}: {1}", e, e.Message);
+                    m_log.ErrorFormat("[Halcyon.Physics.RatcliffACD] Failure storing hulls in cache: {0}: {1}", e, e.Message);
                 }
             }
 

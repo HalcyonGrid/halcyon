@@ -35,23 +35,14 @@ using System.Text;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     /// <summary>
     /// Makes decisions regarding the proper meshing of shapes as discovered by experimentation
-    /// and PhysX limits and recommendations
+    /// and the limits and recommendations of the engine (PhysX when these were found)
     /// </summary>
     internal class ShapeDeterminer
     {
-        /// <summary>
-        /// The approximate decomposition algorithms we support
-        /// </summary>
-        public enum AcdAlgorithm
-        {
-            HACD,
-            RATCLIFF
-        }
-
         /// <summary>
         /// The smallest scale for a static object to get a complex physics mesh
         /// </summary>
@@ -69,7 +60,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                 return ShapeType.PrimitiveBox;
             }
 
-            if (CanUsePhysXPrimitive(baseShape))
+            if (CanUseEnginePrimitive(baseShape))
             {
                 if (baseShape.ProfileShape == ProfileShape.Square)
                 {
@@ -136,26 +127,12 @@ namespace InWorldz.PhysxPhysics.Meshing
             return false;
         }
 
-        public static AcdAlgorithm FindBestAcdAlgorithm(OpenSim.Framework.PrimitiveBaseShape baseShape)
-        {
-            //spheres and torii use ratcliff
-            if ((baseShape.ProfileShape == ProfileShape.Circle ||
-                baseShape.ProfileShape == ProfileShape.HalfCircle)
-                && baseShape.PathCurve == (byte)Extrusion.Curve1)
-            {
-                return AcdAlgorithm.RATCLIFF;
-            }
-
-
-            return AcdAlgorithm.HACD;
-        }
-
-        private static bool CanUsePhysXPrimitive(OpenSim.Framework.PrimitiveBaseShape pbs)
+        private static bool CanUseEnginePrimitive(OpenSim.Framework.PrimitiveBaseShape pbs)
         {
             //mesh nor sculpts should ever go through here.
             if (pbs.SculptEntry) return false;
 
-            //physx handles sphere and box
+            //the engine handles sphere and box
             if ((pbs.ProfileShape == ProfileShape.Square && pbs.PathCurve == (byte)Extrusion.Straight)
 
                     || (pbs.ProfileShape == ProfileShape.HalfCircle && pbs.PathCurve == (byte)Extrusion.Curve1

@@ -32,13 +32,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using System.IO;
 using OpenSim.Framework;
 
-namespace InWorldz.PhysxPhysics.Meshing
+namespace Halcyon.Physics.Meshing
 {
-    internal class HacdHullCache
+    internal class HullCache
     {
         const string HULL_CACHE_FILENAME = "hacd_hulls.cache.db3";
 
@@ -50,29 +50,36 @@ namespace InWorldz.PhysxPhysics.Meshing
         /// <summary>
         /// The connection to the databases is kept open for the duration of the application
         /// </summary>
-        private SQLiteConnection _connection;
+        private SqliteConnection _connection;
 
         /// <summary>
         /// A small LRU cache just to try and deal with people manipulating sizes of rezzed prims
         /// </summary>
-        private LRUCache<ulong, HacdConvexHull[]> _memCache = new LRUCache<ulong, HacdConvexHull[]>(MEM_CACHE_ITEMS);
+        private LRUCache<ulong, ConvexHull[]> _memCache = new LRUCache<ulong, ConvexHull[]>(MEM_CACHE_ITEMS);
 
 
-        public HacdHullCache()
+        private readonly string _fileName;
+
+        /// <param name="fileName">
+        /// The SQLite file; by default the one the PhysX engine used, in the working directory,
+        /// whose hulls are still valid.
+        /// </param>
+        public HullCache(string fileName = HULL_CACHE_FILENAME)
         {
+            _fileName = fileName;
             this.SetupAndOpenDatabase();
         }
 
         private void SetupAndOpenDatabase()
         {
-            _connection = new SQLiteConnection(String.Format("Data Source={0}", HULL_CACHE_FILENAME));
+            _connection = new SqliteConnection(String.Format("Data Source={0}", _fileName));
             _connection.Open();
 
             const string INITIALIZED_QUERY = "SELECT COUNT(*) AS tbl_count " +
                                                 "FROM sqlite_master " +
                                                 "WHERE type = 'table' AND tbl_name='Hulls';";
 
-            using (SQLiteCommand cmd = new SQLiteCommand(INITIALIZED_QUERY, _connection))
+            using (SqliteCommand cmd = new SqliteCommand(INITIALIZED_QUERY, _connection))
             {
                 long count = (long)cmd.ExecuteScalar();
 
@@ -90,7 +97,7 @@ namespace InWorldz.PhysxPhysics.Meshing
                         
                         "COMMIT;";
 
-                    using (SQLiteCommand createCmd = new SQLiteCommand(SETUP_QUERY, _connection))
+                    using (SqliteCommand createCmd = new SqliteCommand(SETUP_QUERY, _connection))
                     {
                         createCmd.ExecuteNonQuery();
                     }
@@ -98,28 +105,28 @@ namespace InWorldz.PhysxPhysics.Meshing
             }
         }
 
-        public bool TryGetHulls(ulong meshHash, out HacdConvexHull[] cachedHulls)
+        public bool TryGetHulls(ulong meshHash, out ConvexHull[] cachedHulls)
         {
-            HacdConvexHull[] memHulls;
+            ConvexHull[] memHulls;
             if (_memCache.TryGetValue(meshHash, out memHulls))
             {
                 //we must clone here because the hulls will be scaled when they're used which would
                 //change the values in this, inmemory, unscaled array
-                cachedHulls = HacdConvexHull.CloneHullArray(memHulls);
+                cachedHulls = ConvexHull.CloneHullArray(memHulls);
                 return true;
             }
 
             const string FIND_QRY = "SELECT hull_data FROM Hulls WHERE hash = @hhash";
-            using (SQLiteCommand cmd = new SQLiteCommand(FIND_QRY, _connection))
+            using (SqliteCommand cmd = new SqliteCommand(FIND_QRY, _connection))
             {
-                SQLiteParameter hashParam = cmd.CreateParameter();
+                SqliteParameter hashParam = cmd.CreateParameter();
                 hashParam.ParameterName = "@hhash";
                 hashParam.DbType = System.Data.DbType.Int64;
                 hashParam.Value = (Int64)meshHash;
 
                 cmd.Parameters.Add(hashParam);
 
-                using (SQLiteDataReader reader = cmd.ExecuteReader())
+                using (SqliteDataReader reader = cmd.ExecuteReader())
                 {
                     if (!reader.HasRows)
                     {
@@ -127,14 +134,14 @@ namespace InWorldz.PhysxPhysics.Meshing
                         return false;
                     }
 
-                    List<HacdConvexHull> retHulls = new List<HacdConvexHull>();
+                    List<ConvexHull> retHulls = new List<ConvexHull>();
                     while (reader.Read())
                     {
                         byte[] buffer = (byte[])reader[0];
 
                         using (MemoryStream hullStream = new MemoryStream(buffer))
                         {
-                            HacdConvexHull hull = ProtoBuf.Serializer.Deserialize<HacdConvexHull>(hullStream);
+                            ConvexHull hull = ProtoBuf.Serializer.Deserialize<ConvexHull>(hullStream);
                             if (hull == null) throw new Exception("Protobuf deserialization of convex hull failed");
 
                             hull.FillVerticesFromRaw();
@@ -143,30 +150,30 @@ namespace InWorldz.PhysxPhysics.Meshing
                     }
 
                     cachedHulls = retHulls.ToArray();
-                    _memCache.Add(meshHash, HacdConvexHull.CloneHullArray(cachedHulls));
+                    _memCache.Add(meshHash, ConvexHull.CloneHullArray(cachedHulls));
                     return true;
                 }
             }
         }
 
-        internal void CacheHulls(ulong meshHash, HacdConvexHull[] retHulls)
+        internal void CacheHulls(ulong meshHash, ConvexHull[] retHulls)
         {
             //write each state to disk
-            SQLiteTransaction transaction = _connection.BeginTransaction();
+            SqliteTransaction transaction = _connection.BeginTransaction();
 
             try
             {
-                this.ClearExistingHulls(meshHash);
+                this.ClearExistingHulls(meshHash, transaction);
 
-                foreach (HacdConvexHull hull in retHulls)
+                foreach (ConvexHull hull in retHulls)
                 {
-                    this.WriteHullRow(meshHash, hull);
+                    this.WriteHullRow(meshHash, hull, transaction);
                     hull._rawVerts = null;
                 }
 
                 transaction.Commit();
 
-                _memCache.Add(meshHash, HacdConvexHull.CloneHullArray(retHulls));
+                _memCache.Add(meshHash, ConvexHull.CloneHullArray(retHulls));
             }
             catch
             {
@@ -175,13 +182,13 @@ namespace InWorldz.PhysxPhysics.Meshing
             }
         }
 
-        private void ClearExistingHulls(ulong meshHash)
+        private void ClearExistingHulls(ulong meshHash, SqliteTransaction transaction)
         {
             const string CLEAR_CMD = "DELETE FROM Hulls WHERE hash = @hhash;";
 
-            using (SQLiteCommand cmd = new SQLiteCommand(CLEAR_CMD, _connection))
+            using (SqliteCommand cmd = new SqliteCommand(CLEAR_CMD, _connection, transaction))
             {
-                SQLiteParameter hashParam = cmd.CreateParameter();
+                SqliteParameter hashParam = cmd.CreateParameter();
                 hashParam.ParameterName = "@hhash";
                 hashParam.DbType = System.Data.DbType.Int64;
                 hashParam.Value = (Int64)meshHash;
@@ -192,21 +199,21 @@ namespace InWorldz.PhysxPhysics.Meshing
             }
         }
 
-        private void WriteHullRow(ulong meshHash, HacdConvexHull hull)
+        private void WriteHullRow(ulong meshHash, ConvexHull hull, SqliteTransaction transaction)
         {
             using (MemoryStream ms = new MemoryStream())
             {
                 ProtoBuf.Serializer.Serialize(ms, hull);
 
                 const string INSERT_CMD = "INSERT INTO Hulls(hash, hull_data) VALUES(@hhash, @hullData)";
-                using (SQLiteCommand cmd = new SQLiteCommand(INSERT_CMD, _connection))
+                using (SqliteCommand cmd = new SqliteCommand(INSERT_CMD, _connection, transaction))
                 {
-                    SQLiteParameter hashParam = cmd.CreateParameter();
+                    SqliteParameter hashParam = cmd.CreateParameter();
                     hashParam.ParameterName = "@hhash";
                     hashParam.DbType = System.Data.DbType.Int64;
                     hashParam.Value = (Int64)meshHash;
 
-                    SQLiteParameter hullDataParam = cmd.CreateParameter();
+                    SqliteParameter hullDataParam = cmd.CreateParameter();
                     hullDataParam.ParameterName = "@hullData";
                     hullDataParam.Value = ms.ToArray();
 

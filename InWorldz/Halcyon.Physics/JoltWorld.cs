@@ -120,6 +120,10 @@ namespace Halcyon.Physics
 
             System.Gravity = new Vector3(0f, 0f, limits.Gravity);
 
+            PhysicsSettings physicsSettings = System.Settings;
+            physicsSettings.PenetrationSlop = limits.PenetrationSlop;
+            System.Settings = physicsSettings;
+
             m_jobs = new JobSystemThreadPool();
         }
 
@@ -261,5 +265,13 @@ namespace Halcyon.Physics
 
         /// <summary>Acceleration along Z, in m/s^2. Negative is down.</summary>
         public float Gravity = -9.8f;
+
+        /// <summary>
+        /// How far, in metres, resting bodies may sink into each other before the solver pushes
+        /// them apart. Jolt's default is 2 cm, which would bury a 1 cm prim and visibly sink
+        /// everything else; PhysX kept prims 0.5 mm apart (a rest offset). Smaller values cost
+        /// some jitter.
+        /// </summary>
+        public float PenetrationSlop = 0.002f;
     }
 }

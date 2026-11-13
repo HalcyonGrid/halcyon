@@ -33,16 +33,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    public class PhysxSdkException : Exception
+    public class JoltSdkException : Exception
     {
-        public PhysxSdkException(string message)
+        public JoltSdkException(string message)
             : base(message)
         {
         }
 
-        public PhysxSdkException(string message, Exception innerException)
+        public JoltSdkException(string message, Exception innerException)
             : base(message, innerException)
         {
         }
