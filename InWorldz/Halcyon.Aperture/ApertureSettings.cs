@@ -123,6 +123,92 @@ namespace Halcyon.Aperture {
 			);
 		}
 
+		/// <summary>Whether to log at debug level (the C++ server's debug option; aperture.ini sets the level in the log4net configuration).</summary>
+		public bool Debug { get; set; }
+
+		/// <summary>The file the old C++ Aperture was configured by, which is read for one release when there is no aperture.ini.</summary>
+		public const string LEGACY_FILE_NAME = "aperture.cfg";
+
+		/// <summary>The keys of the old aperture.cfg that mean something here.</summary>
+		private static readonly string[] LEGACY_KEYS = { "http_listen_port", "caps_token", "whip_url", "cache_size", "debug", "enable_whip" };
+
+		/// <summary>
+		/// Reads the settings from an old aperture.cfg (Boost program_options format): http_listen_port, caps_token, whip_url
+		/// (a WHIP read source), cache_size and debug. The Cloud Files keys (enable_cloudfiles and cf_*) are ignored, with one warning
+		/// listing those present. Whatever is wrong is passed to <paramref name="warn"/>; what cannot be read is left out, so
+		/// <see cref="Problems"/> says what is missing.
+		/// </summary>
+		public static ApertureSettings FromLegacyCfg(string text, Action<string> warn) {
+			var settings = new ApertureSettings();
+			Dictionary<string, string> values;
+
+			try {
+				values = BoostConfigFile.Parse(text);
+			}
+			catch (FormatException e) {
+				warn($"{LEGACY_FILE_NAME} could not be read: {e.Message}");
+				return settings;
+			}
+
+			if (values.TryGetValue("http_listen_port", out var port)) {
+				if (ushort.TryParse(port, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsedPort)) {
+					settings.Port = parsedPort;
+				}
+				else {
+					warn($"{LEGACY_FILE_NAME}: http_listen_port '{port}' is not a port number; using {settings.Port}.");
+				}
+			}
+
+			if (values.TryGetValue("caps_token", out var token)) {
+				settings.Options.AdminToken = token;
+			}
+
+			var whipEnabled = true;
+			if (values.TryGetValue("enable_whip", out var enableWhip)) {
+				if (!BoostConfigFile.TryParseBool(enableWhip, out whipEnabled)) {
+					warn($"{LEGACY_FILE_NAME}: enable_whip '{enableWhip}' is not true or false; using true.");
+					whipEnabled = true;
+				}
+			}
+
+			if (values.TryGetValue("whip_url", out var whipUrl) && whipEnabled) {
+				if (BoostConfigFile.TryParseWhipUrl(whipUrl, out var host, out var whipPort, out var password)) {
+					settings.WhipServers.Add(new List<WhipSource> {
+						new WhipSource { Name = "whip_url", Host = host, Port = whipPort, Password = password },
+					});
+				}
+				else {
+					warn($"{LEGACY_FILE_NAME}: whip_url is not of the form whip://PASSWORD@HOST:PORT.");
+				}
+			}
+
+			if (values.TryGetValue("debug", out var debug)) {
+				if (BoostConfigFile.TryParseBool(debug, out var debugging)) {
+					settings.Debug = debugging;
+				}
+				else {
+					warn($"{LEGACY_FILE_NAME}: debug '{debug}' is not true or false; using false.");
+				}
+			}
+
+			if (values.TryGetValue("cache_size", out var cacheSize) && cacheSize != "0") {
+				warn($"{LEGACY_FILE_NAME}: cache_size = {cacheSize} was a cache in memory, which this Aperture does not have. " +
+					"Set CachePath in [AssetsRead] of aperture.ini to keep the assets it reads in a folder on disk, which is not limited in size.");
+			}
+
+			var cloudFiles = values.Keys.Where(key => key == "enable_cloudfiles" || key.StartsWith("cf_", StringComparison.Ordinal)).OrderBy(key => key, StringComparer.Ordinal).ToList();
+			if (cloudFiles.Count > 0) {
+				warn($"{LEGACY_FILE_NAME}: Cloud Files is no longer supported (move the assets to WHIP); ignoring {string.Join(", ", cloudFiles)}.");
+			}
+
+			var unknown = values.Keys.Except(LEGACY_KEYS).Except(cloudFiles).OrderBy(key => key, StringComparer.Ordinal).ToList();
+			if (unknown.Count > 0) {
+				warn($"{LEGACY_FILE_NAME}: ignoring the unknown {(unknown.Count == 1 ? "key" : "keys")} {string.Join(", ", unknown)}.");
+			}
+
+			return settings;
+		}
+
 		/// <summary>Anything wrong with the settings that would make Aperture useless or unsafe, one sentence each.</summary>
 		public IEnumerable<string> Problems() {
 			if (string.IsNullOrEmpty(Options.AdminToken)) {

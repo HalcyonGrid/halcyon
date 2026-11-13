@@ -97,10 +97,29 @@ namespace Halcyon.Aperture {
 				shutdown.Set();
 			});
 
-			// Read in the ini file
-			ReadConfigurationFromINI(configSource);
+			// Read in the ini file; or, for one release, the old aperture.cfg of the C++ Aperture if there is no ini file.
+			var iniFound = ReadConfigurationFromINI(configSource);
+			var legacyFile = Path.Combine(EXECUTABLE_DIRECTORY, ApertureSettings.LEGACY_FILE_NAME);
 
-			var settings = ApertureSettings.FromIni(configSource);
+			ApertureSettings settings;
+			if (iniFound) {
+				settings = ApertureSettings.FromIni(configSource);
+			}
+			else if (File.Exists(legacyFile)) {
+				LOG.Warn($"There is no aperture.ini, so the old {legacyFile} is being read instead. This works for one release only: " +
+					"move its settings to aperture.ini (aperture.sample.ini shows how; docs/aperture/README.md has the table).");
+				settings = ApertureSettings.FromLegacyCfg(File.ReadAllText(legacyFile), LOG.Warn);
+			}
+			else {
+				LOG.Fatal($"No configuration found: neither the ini file nor {legacyFile}. Copy aperture.sample.ini to aperture.ini and edit it.");
+				return 1;
+			}
+
+			if (settings.Debug) {
+				var repository = (log4net.Repository.Hierarchy.Hierarchy)LogManager.GetRepository(Assembly.GetEntryAssembly());
+				repository.Root.Level = log4net.Core.Level.Debug;
+				repository.RaiseConfigurationChanged(EventArgs.Empty);
+			}
 
 			var problems = settings.Problems().ToList();
 			if (problems.Count > 0) {
@@ -168,35 +187,25 @@ namespace Halcyon.Aperture {
 			LOG.Info("* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *");
 		}
 
-		private static void ReadConfigurationFromINI(IConfigSource configSource) {
+		/// <returns>True if an ini file was found and read.</returns>
+		private static bool ReadConfigurationFromINI(IConfigSource configSource) {
 			var startupConfig = configSource.Configs["Startup"];
 			var iniFileName = startupConfig.GetString("inifile", DEFAULT_INI_FILE);
 
-			var found_at_given_path = false;
-
-			try {
-				LOG.Info($"Attempting to read configuration file {Path.GetFullPath(iniFileName)}");
-				startupConfig.ConfigSource.Merge(new IniConfigSource(iniFileName));
-				LOG.Info($"Success reading configuration file.");
-				found_at_given_path = true;
-			}
-			catch {
-				LOG.Warn($"Failure reading configuration file at {Path.GetFullPath(iniFileName)}");
-			}
-
-			if (!found_at_given_path) {
-				// Combine with true path to binary and try again.
-				iniFileName = Path.Combine(EXECUTABLE_DIRECTORY, iniFileName);
-
+			// As given (relative to the working directory), then relative to the installation.
+			foreach (var path in new[] { Path.GetFullPath(iniFileName), Path.GetFullPath(Path.Combine(EXECUTABLE_DIRECTORY, iniFileName)) }.Distinct()) {
 				try {
-					LOG.Info($"Attempting to read configuration file from installation path {Path.GetFullPath(iniFileName)}");
-					startupConfig.ConfigSource.Merge(new IniConfigSource(iniFileName));
-					LOG.Info($"Success reading configuration file.");
+					LOG.Info($"Attempting to read configuration file {path}");
+					startupConfig.ConfigSource.Merge(new IniConfigSource(path));
+					LOG.Info("Success reading configuration file.");
+					return true;
 				}
-				catch {
-					LOG.Fatal($"Failure reading configuration file at {Path.GetFullPath(iniFileName)}");
+				catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) {
+					LOG.Warn($"Failure reading configuration file at {path}");
 				}
 			}
+
+			return false;
 		}
 
 		#endregion
