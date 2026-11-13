@@ -78,7 +78,12 @@ namespace Halcyon.Aperture {
 					return Reply.BadRequest();
 				}
 
-				return Control(context, () => caps.LimitCap(adminToken, capId, limit ?? 0));
+				if (limit == null) { // The C++ Aperture answers a LIMIT without a limit with a bad request, not with "unlimited".
+					LOG.Warn($"Invalid limit from {context.Connection.RemoteIpAddress} on cap {capId}: no bandwidth given");
+					return Reply.BadRequest();
+				}
+
+				return Control(context, () => caps.LimitCap(adminToken, capId, limit.Value));
 			});
 
 			group.MapGet("/{capId:guid}", GetAssetAsync);

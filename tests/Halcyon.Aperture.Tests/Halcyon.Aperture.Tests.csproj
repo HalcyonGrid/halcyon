@@ -16,9 +16,4 @@
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>
 
-  <!-- The API tests need the ASP.NET Core host and an HttpClient in place of RestSharp: ported with the tests commit. -->
-  <ItemGroup>
-    <Compile Remove="Api/**" />
-  </ItemGroup>
-
 </Project>
