@@ -27,13 +27,12 @@
 
 using System;
 using NUnit.Framework;
-using NUnit.Framework.SyntaxHelpers;
 using LibreMetaverse;
 using OpenSim.Framework;
-using OpenSim.Tests.Common;
-using OpenSim.Tests.Common.Mock;
+using InWorldz.Testing;
+using OpenSim.Region.CoreModules.Agent.TextureSender;
 
-namespace OpenSim.Region.CoreModules.Agent.TextureSender
+namespace OpenSim.Region.FrameworkTests.CoreModules
 {
     [TestFixture]
     public class UserTextureSenderTests
@@ -43,25 +42,14 @@ namespace OpenSim.Region.CoreModules.Agent.TextureSender
         public UUID uuid3;
         public UUID uuid4;
         public int npackets, testsize;
-        public TestClient client;
+        public MockClientAPI client;
         public TextureSender ts;
         public static Random random = new Random();
 
-        [TestFixtureSetUp]
+        [OneTimeSetUp]
         public void Init()
         {
-            AgentCircuitData agent = new AgentCircuitData();
-            agent.AgentID = UUID.Random();
-            agent.firstname = "testfirstname";
-            agent.lastname = "testlastname";
-            agent.SessionID = UUID.Zero;
-            agent.SecureSessionID = UUID.Zero;
-            agent.circuitcode = 123;
-            agent.BaseFolder = UUID.Zero;
-            agent.InventoryFolder = UUID.Zero;
-            agent.startpos = Vector3.Zero;
-            agent.CapsPath = "http://wibble.com";
-            client = new TestClient(agent, null);
+            client = new MockClientAPI();
             ts = new TextureSender(client, 0, 0);
             testsize = random.Next(5000,15000);
             npackets = CalculateNumPackets(testsize);
@@ -77,7 +65,6 @@ namespace OpenSim.Region.CoreModules.Agent.TextureSender
         [Test]
         public void T010_SendPkg()
         {
-            TestHelper.InMethod();
             // Normal sending
             AssetBase abase = new AssetBase(uuid1, "asset one");
             byte[] abdata = new byte[testsize];
@@ -97,7 +84,6 @@ namespace OpenSim.Region.CoreModules.Agent.TextureSender
         [Test]
         public void T011_UpdateReq()
         {
-            TestHelper.InMethod();
             // Test packet number start
             AssetBase abase = new AssetBase(uuid2, "asset two");
             byte[] abdata = new byte[testsize];
@@ -146,13 +132,12 @@ namespace OpenSim.Region.CoreModules.Agent.TextureSender
         [Test]
         public void T999_FinishStatus()
         {
-            TestHelper.InMethod();
             // Of the 4 assets "sent", only 2 sent the first part.
-            Assert.That(client.sentdatapkt.Count,Is.EqualTo(2));
+            Assert.That(client.ImageFirstPartsSent,Is.EqualTo(2));
 
             // Sum of all packets sent:
             int totalpkts = (npackets) + (npackets - 2) + (npackets - 4);
-            Assert.That(client.sentpktpkt.Count,Is.EqualTo(totalpkts));
+            Assert.That(client.ImageNextPartsSent,Is.EqualTo(totalpkts));
         }
         
         /// <summary>

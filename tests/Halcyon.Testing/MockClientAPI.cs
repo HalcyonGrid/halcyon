@@ -41,6 +41,12 @@ namespace InWorldz.Testing
 {
     public class MockClientAPI : IClientAPI
     {
+        /// <summary>Count of SendImageFirstPart calls.</summary>
+        public int ImageFirstPartsSent { get; private set; }
+
+        /// <summary>Count of SendImageNextPart calls.</summary>
+        public int ImageNextPartsSent { get; private set; }
+
         public LibreMetaverse.Vector3 StartPos
         {
             get
@@ -1032,12 +1038,12 @@ namespace InWorldz.Testing
 
         public void SendImageFirstPart(ushort numParts, LibreMetaverse.UUID ImageUUID, uint ImageSize, byte[] ImageData, byte imageCodec)
         {
-            
+            ImageFirstPartsSent++;
         }
 
         public void SendImageNextPart(ushort partNumber, LibreMetaverse.UUID imageUuid, byte[] imageData)
         {
-            
+            ImageNextPartsSent++;
         }
 
         public void SendImageNotFound(LibreMetaverse.UUID imageid)
