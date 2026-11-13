@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <PackageVersion Include="InWorldz.Whip.Client" Version="1.1.0.6" />
+    <PackageVersion Include="protobuf-net" Version="3.4.40" />
+    <PackageVersion Include="CoreJ2K" Version="2.4.1.108" />
+    <PackageVersion Include="CoreJ2K.Skia" Version="2.4.1.108" />
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+    <PackageVersion Include="Testcontainers" Version="4.16.0" />
+    <PackageVersion Include="NUnit" Version="5.0.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="NSubstitute" Version="6.2.0" />
+    <PackageVersion Include="log4net" Version="3.6.0" />
+  </ItemGroup>
+</Project>

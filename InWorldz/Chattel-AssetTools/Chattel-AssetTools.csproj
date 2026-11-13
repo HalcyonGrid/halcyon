@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <AssemblyName>Chattel-AssetTools</AssemblyName>
+    <RootNamespace>ChattelAssetTools</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>JPEG and JPEG 2000 image decoding for Chattel assets using SkiaSharp.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
+    <PackageReference Include="CoreJ2K.Skia" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Chattel-AssetToolsTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Chattel/Chattel.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <AssemblyName>Chattel</AssemblyName>
+    <RootNamespace>Chattel</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>Read and write Halcyon assets through WHIP and local storage.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
+    <PackageReference Include="InWorldz.Whip.Client" />
+    <PackageReference Include="protobuf-net" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ChattelTests" />
+  </ItemGroup>
+</Project>

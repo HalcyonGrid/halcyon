@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>ChattelTests</AssemblyName>
+    <RootNamespace>ChattelTests</RootNamespace>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="log4net" />
+    <PackageReference Include="InWorldz.Whip.Client" />
+    <PackageReference Include="protobuf-net" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Chattel/Chattel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/LegacyFormats/*.hex" LogicalName="ChattelTests.Fixtures.LegacyFormats.%(Filename)%(Extension)" />
+    <None Update="ChattelTests.config" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="ChattelTests.ini" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

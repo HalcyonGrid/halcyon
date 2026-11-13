@@ -1,0 +1,20 @@
+min_version = "2025.1.0"
+[tools]
+dotnet = "11.0.100"
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+DOTNET_NOLOGO = "1"
+[tasks.restore]
+run = "dotnet restore Chattel.slnx"
+[tasks.build]
+run = "dotnet build Chattel.slnx"
+[tasks."build:release"]
+run = "dotnet build Chattel.slnx -c Release"
+[tasks.test]
+run = ["dotnet test Source/ChattelTests/ChattelTests.csproj --filter 'Category!=Integration'", "dotnet test Source/Chattel-AssetToolsTests/Chattel-AssetToolsTests.csproj --filter 'Category!=Integration'"]
+[tasks."test:integration"]
+run = "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj --filter 'Category=Integration'"
+[tasks.pack]
+run = "dotnet pack Chattel.slnx -c Release --output artifacts/packages"
+[tasks.format]
+run = "dotnet format whitespace Chattel.slnx --include tests samples --verify-no-changes"
