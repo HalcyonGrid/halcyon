@@ -181,6 +181,7 @@ namespace Halcyon.Aperture.Tests.Api {
 		[TestCase("bytes=5-5", 5, 5)]
 		[TestCase("bytes=5-10", 5, 10)]
 		[TestCase("bytes=5-9999", 5, 11)] // Clamped to the size.
+		[TestCase("bytes=5-4294967295", 5, 11)] // An end past int.MaxValue is clamped too, as by the C++ server.
 		[TestCase("bytes=-3", 9, 11)] // The last three bytes (RFC 7233). The C++ server sent the first four.
 		public async Task TestSingleRangeIsPartialContent(string range, int first, int last) {
 			var response = await ApiServer.GetAsset(_capId, _texture.Id, range: range);
@@ -196,6 +197,9 @@ namespace Halcyon.Aperture.Tests.Api {
 		[TestCase("bytes=0-11")]
 		[TestCase("bytes=0-9999")]
 		[TestCase("bytes=-9999")]
+		[TestCase("bytes=0-4294967295")]
+		[TestCase("bytes=0-99999999999999999999")]
+		[TestCase("bytes=-99999999999999999999")]
 		[TestCase("bytes=0-1,1-")] // Coalesces to everything.
 		[TestCase("asdf=0-3")] // RFC 7233: ignore a range unit that is not understood.
 		public async Task TestRangeCoveringEverythingIsOk(string range) {
@@ -211,6 +215,7 @@ namespace Halcyon.Aperture.Tests.Api {
 		[TestCase("bytes=asdf")]
 		[TestCase("bytes=9999-")]
 		[TestCase("bytes=9999-99999")]
+		[TestCase("bytes=4294967295-")]
 		[TestCase("bytes=8-3")]
 		[TestCase("bytes=-3-5")]
 		[TestCase("bytes=0--5")]

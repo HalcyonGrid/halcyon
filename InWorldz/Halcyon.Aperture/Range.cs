@@ -24,6 +24,7 @@
 // THE SOFTWARE.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -130,21 +131,28 @@ namespace Halcyon.Aperture {
 					}
 
 					if (dashPos == 0) { // Starts with a dash.
-						ranges.Add(new Range(null, int.Parse(rangeStr)));
+						ranges.Add(new Range(null, -ParsePosition(rangeStr.Substring(1))));
 						continue;
 					}
 
 					if (dashPos + 1 == rangeStr.Length) { // Ends with a dash
-						ranges.Add(new Range(int.Parse(rangeStr.Substring(0, dashPos)), null));
+						ranges.Add(new Range(ParsePosition(rangeStr.Substring(0, dashPos)), null));
 						continue;
 					}
 
-					ranges.Add(new Range(int.Parse(rangeStr.Substring(0, dashPos)), int.Parse(rangeStr.Substring(dashPos + 1))));
+					ranges.Add(new Range(ParsePosition(rangeStr.Substring(0, dashPos)), ParsePosition(rangeStr.Substring(dashPos + 1))));
 				}
 			}
 
 			return ranges;
 		}
+
+		/// <summary>
+		/// A byte position (the pattern has made sure it is digits alone), saturating at int.MaxValue instead of overflowing: no asset is that
+		/// large, so a bigger end is clamped to the asset's size later and a bigger start cannot be satisfied, as in the C++ server.
+		/// </summary>
+		private static int ParsePosition(string digits) =>
+			long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value <= int.MaxValue ? (int)value : int.MaxValue;
 
 		public static IEnumerable<Range> SortAndCoalesceRanges(IEnumerable<Range> ranges, int targetSize) {
 			ranges = ranges ?? throw new ArgumentNullException(nameof(ranges));
