@@ -91,7 +91,7 @@ everything is a plain `200`.
 
 - One range: `206`, with `Content-Range: bytes a-b/size`, `Content-Length` of the bytes sent, and the asset's `Content-Type`.
 - Several (at most 5), asked for in any order: `206 multipart/byteranges`, the parts in ascending order, each with its own `Content-Type` and `Content-Range`.
-- A range that cannot be satisfied, that is malformed, or that has more than 5 parts: `416`, with `Content-Range: bytes 0-{size-1}/{size}` (the C++ server's answer, not RFC 7233's `bytes */size`). An unknown asset is still `404`: the asset is looked up before the range is judged.
+- A range that cannot be satisfied (it starts past the end, or ends before it starts, `bytes=10-5`), that is malformed, or that has more than 5 parts: `416`, with `Content-Range: bytes 0-{size-1}/{size}` (that header is the C++ server's form, not RFC 7233's `bytes */size`; the C++ server sent `200` for the first two cases, below). An unknown asset is still `404`: the asset is looked up before the range is judged.
 
 ## ViewerAsset
 
@@ -151,6 +151,7 @@ simulator could notice (ADR 0027 point 3). Every difference that remains is here
 | Both `texture_id` and `mesh_id` (or any two asset parameters) in one request | Uses the texture | 400 | f-stop's choice, kept. Viewers never send both. |
 | The `ViewerAsset` parameters (`sound_id`, `animatn_id`, ...) | Not known: 400 | Served (below); never-served types are 404 | ADR 0027 point 8. |
 | Suffix range, `bytes=-N` | The first N+1 bytes | The last N bytes | RFC 7233. The C++ reading is a defect. |
+| A range that starts past the end, or ends before it starts (`bytes=10-5`) | 200, with the whole asset | 416 | RFC 7233. Firestorm takes a 416 to a texture request as "I have all the data" (`indra/newview/lltexturefetch.cpp:1710-1714` at `f0d7598991`), which is what such a request means: it asked for bytes past the ones it holds. |
 | Several ranges, `bytes=0-1,5-8` | 416 | `206 multipart/byteranges`, at most 5 ranges, more is 416 | RFC 7233, kept from f-stop. Viewers send one range. |
 | A mesh asset asked for as `texture_id`, or a texture as `mesh_id` | Served, whichever the parameter | 404 | The parameter names the kind. Keeps the typed `ViewerAsset` parameters of stage 3 honest. |
 | Image types other than 0 (12, 18, 19) | 404 | Served as `image/x-tga` (12, 18) or `image/jpeg` (19) when listed in `AllowedAssetTypes`; not listed by default | f-stop's option, kept off by default. |
