@@ -41,7 +41,20 @@ namespace Halcyon.Aperture {
 
 		public bool IsActive { get; protected set; } = true;
 
-		public uint BandwidthLimit { get; set; } = 0;
+		private uint _bandwidthLimit;
+		private TokenBucket _bucket;
+
+		/// <summary>Bytes per second this capability may send, shared by all its requests; 0 for no limit. Setting it starts a new bucket.</summary>
+		public uint BandwidthLimit {
+			get => _bandwidthLimit;
+			set {
+				_bandwidthLimit = value;
+				System.Threading.Volatile.Write(ref _bucket, value == 0 ? null : new TokenBucket(value, _options.Clock));
+			}
+		}
+
+		/// <summary>The bucket of the current limit, or null if there is none.</summary>
+		public TokenBucket Bucket => System.Threading.Volatile.Read(ref _bucket);
 
 		// Guards IsActive, _killed and _requests. Held only to look at or change them, never while an asset is read or an answer given.
 		private readonly object _gate = new object();

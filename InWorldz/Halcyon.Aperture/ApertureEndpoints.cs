@@ -198,7 +198,7 @@ namespace Halcyon.Aperture {
 			}
 
 			void assetHandler(InWorldz.Data.Assets.Stratus.StratusAsset asset) {
-				completion.TrySetResult(AssetReply.Create(asset, ranges, rangeBad));
+				completion.TrySetResult(AssetReply.Create(capId, asset, ranges, rangeBad));
 			}
 
 			try {

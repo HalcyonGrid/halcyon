@@ -116,9 +116,28 @@ namespace Halcyon.Aperture {
 			return true;
 		}
 
+		/// <summary>The most the viewer's bandwidth slider can ask for (bytes per second).</summary>
+		public const uint VIEWER_BANDWIDTH_MAX = 319000;
+
+		/// <summary>What a request for the slider's maximum is raised to (at least): about 5 Mbit instead of 2.5.</summary>
+		public const uint VIEWER_BANDWIDTH_MAX_REPLACEMENT = 625000;
+
+		/// <summary>The bucket of a capability, or null if it is unknown or has no limit.</summary>
+		public TokenBucket GetBucket(Guid id) {
+			return _caps.TryGetValue(id, out Capability cap) ? cap.Bucket : null;
+		}
+
+		/// <summary>
+		/// Sets the bandwidth limit of a capability, with the C++ server's rule: a viewer asking for the slider's maximum
+		/// (319,000 bytes per second) is given at least 625,000. ADDCAP's limit is not adjusted, as in the C++ server.
+		/// </summary>
 		public bool LimitCap(string adminToken, Guid id, uint bandwidth = 0) {
 			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
+			}
+
+			if (bandwidth >= VIEWER_BANDWIDTH_MAX) {
+				bandwidth = Math.Max(VIEWER_BANDWIDTH_MAX_REPLACEMENT, bandwidth);
 			}
 
 			if (_caps.TryGetValue(id, out Capability cap)) {

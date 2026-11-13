@@ -31,6 +31,7 @@ using System.Text;
 using System.Threading.Tasks;
 using InWorldz.Data.Assets.Stratus;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Halcyon.Aperture {
 	/// <summary>An asset (or ranges of it) going out to a viewer. Content-Length is always set, so the reply is never chunked.</summary>
@@ -39,15 +40,17 @@ namespace Halcyon.Aperture {
 		private readonly string _contentType;
 		private readonly string _contentRange;
 		private readonly IReadOnlyList<ReadOnlyMemory<byte>> _segments;
+		private readonly Guid _capId;
 
-		private AssetReply(int status, string contentType, string contentRange, IReadOnlyList<ReadOnlyMemory<byte>> segments) {
+		private AssetReply(Guid capId, int status, string contentType, string contentRange, IReadOnlyList<ReadOnlyMemory<byte>> segments) {
+			_capId = capId;
 			_status = status;
 			_contentType = contentType;
 			_contentRange = contentRange;
 			_segments = segments;
 		}
 
-		public static IResult Create(StratusAsset asset, IReadOnlyCollection<Range> requestedRanges, bool rangeBad) {
+		public static IResult Create(Guid capId, StratusAsset asset, IReadOnlyCollection<Range> requestedRanges, bool rangeBad) {
 			var size = asset.Data?.Length ?? 0;
 
 			if (rangeBad) {
@@ -80,13 +83,13 @@ namespace Halcyon.Aperture {
 			var data = asset.Data ?? Array.Empty<byte>();
 
 			if (ranges == null) { // Everything was requested, so send it all!
-				return new AssetReply(StatusCodes.Status200OK, contentType, null, new[] { new ReadOnlyMemory<byte>(data) });
+				return new AssetReply(capId, StatusCodes.Status200OK, contentType, null, new[] { new ReadOnlyMemory<byte>(data) });
 			}
 
 			if (ranges.Count() == 1) { // Single part partial response
 				var range = ranges.First();
 
-				return new AssetReply(
+				return new AssetReply(capId, 
 					StatusCodes.Status206PartialContent,
 					contentType,
 					$"bytes {range.Min}-{range.Max}/{size}",
@@ -108,7 +111,7 @@ namespace Halcyon.Aperture {
 
 			segments.Add(Encoding.ASCII.GetBytes($"\r\n--{boundary}-- \r\n"));
 
-			return new AssetReply(StatusCodes.Status206PartialContent, $"multipart/byteranges; boundary={boundary}", null, segments);
+			return new AssetReply(capId, StatusCodes.Status206PartialContent, $"multipart/byteranges; boundary={boundary}", null, segments);
 		}
 
 		/// <summary>The content type the viewer expects for the asset's type, as the C++ Aperture sends them.</summary>
@@ -136,9 +139,10 @@ namespace Halcyon.Aperture {
 				response.Headers.ContentRange = _contentRange;
 			}
 
-			foreach (var segment in _segments) {
-				await response.Body.WriteAsync(segment, httpContext.RequestAborted);
-			}
+			var caps = httpContext.RequestServices.GetRequiredService<CapAdministration>();
+			var options = httpContext.RequestServices.GetRequiredService<ApertureOptions>();
+
+			await ThrottledBody.WriteAsync(response.Body, _segments, () => caps.GetBucket(_capId), options.Clock, httpContext.RequestAborted);
 		}
 	}
 }

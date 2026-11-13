@@ -44,6 +44,9 @@ namespace Halcyon.Aperture {
 		/// <summary>How long an asset that turned out to be of a type that is not served is remembered. Zero disables.</summary>
 		public TimeSpan NegativeCacheItemLifetime { get; set; } = TimeSpan.FromSeconds(DEFAULT_NC_LIFETIME_SECONDS);
 
+		/// <summary>The time source for bandwidth limits. Tests replace it.</summary>
+		public TimeProvider Clock { get; set; } = TimeProvider.System;
+
 		/// <summary>The asset types that may be served at all.</summary>
 		public ConcurrentBag<sbyte> ValidTypes { get; set; } = new ConcurrentBag<sbyte> { 0, 49 };
 	}
