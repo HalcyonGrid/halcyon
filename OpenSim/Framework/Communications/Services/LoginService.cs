@@ -69,6 +69,9 @@ namespace OpenSim.Framework.Communications.Services
         private List<string> _badViewerStrings = new List<string>();
 
         // For new users' first-time logins
+        /// <summary>The passwordHash of an account that cannot log in.</summary>
+        protected const string NO_PASSWORD_MARKER = "NoPass";
+
         private const string DEFAULT_LOGINS_FILE = "defaultlogins.txt";
         private List<string> _DefaultLoginsList = new List<string>();
 
@@ -762,6 +765,12 @@ namespace OpenSim.Framework.Communications.Services
         {
             bool passwordSuccess = false;
             //m_log.InfoFormat("[LOGIN]: Authenticating {0} {1} ({2})", profile.FirstName, profile.SurName, profile.ID);
+
+            // "NoPass" marks an account that cannot log in (the website's reference accounts). The stored
+            // hash is also accepted below when presented as the password, which would let a hand-built
+            // client send "$1$NoPass" and walk in.
+            if (profile.PasswordHash == NO_PASSWORD_MARKER)
+                return false;
 
             // Web Login method seems to also occasionally send the hashed password itself
 

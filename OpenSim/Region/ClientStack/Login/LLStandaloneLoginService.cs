@@ -106,6 +106,10 @@ namespace OpenSim.Client.Linden
                 m_log.Info(
                     "[LOGIN]: Authenticating " + profile.FirstName + " " + profile.SurName);
 
+                // An account marked NoPass cannot log in, not even by presenting the marker as the hash.
+                if (profile.PasswordHash == NO_PASSWORD_MARKER)
+                    return false;
+
                 if (!password.StartsWith("$1$"))
                     password = "$1$" + Util.Md5Hash(password);
 
