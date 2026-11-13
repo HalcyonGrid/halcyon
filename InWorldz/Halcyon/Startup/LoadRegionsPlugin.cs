@@ -96,6 +96,12 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
 
             regionLoader.SetIniConfigSource(m_openSim.ConfigSource.Source);
             RegionInfo[] regionsToLoad = regionLoader.LoadRegions();
+            if (regionsToLoad == null)
+            {
+                // The loader has already said why.
+                m_log.Error("[LOADREGIONS]: Halting startup: no region configuration could be loaded");
+                Environment.Exit(1);
+            }
 
             m_openSim.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());
             m_openSim.ModuleLoader.LoadDefaultSharedModule(new InstantMessageModule());
