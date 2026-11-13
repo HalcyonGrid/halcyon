@@ -79,7 +79,7 @@ version 1
 globals 3
 const 0 string "Test"
 const 1 string "Bot"
-const 2 string "<EOF>"
+const 2 string ""
 event state=0 name=state_entry type=29 args=0 locals=0 address=126
 event state=0 name=timer type=31 args=0 locals=1 address=173
 bytecode 240
@@ -91,4 +91,4 @@ bytecode 240
   010900000005615e0000006b5d05000000021e000000005e000000be03000000
   00050000000101000000005e000001c405000000000900000004396b000000ef
   090000000007000000005b000000ef5d
-protobuf 308 sha256 3af84f44458c4019c4f43b13f1b3d6cecfd7801709ffb26b5d17df192374972a
+protobuf 303 sha256 7203fc8f562f6361415d319ce13e632f5a12a75c9cd633fb1062f9f127e5391d

@@ -213,7 +213,7 @@ const 3 function name=get args=2 locals=1 address=162
 const 4 string "Missing notecard '"
 const 5 string "'"
 const 6 string "\n\n\n"
-const 7 string "<EOF>"
+const 7 string ""
 const 8 string "#"
 const 9 string "="
 const 10 string "title"
@@ -258,4 +258,4 @@ bytecode 721
   0b000000115c00000003615e0000006b5d0b000000120b000000135c00000003
   600b000000140b000000155c000000035e000001485d01000000000900000001
   156b000002d05e000000a35b000002d05d
-protobuf 1077 sha256 bca6d2bb1fd8c51af60ccb9fbeb2390f6d0ab95cfac98934a44a790ac47871d7
+protobuf 1072 sha256 4ae8f3c46b2c7c7e83edab579e4a76a9595b0b0d0b910b2db7b9805f3f415d57

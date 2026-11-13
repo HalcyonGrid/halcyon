@@ -73,7 +73,7 @@ version 1
 globals 1
 const 0 string "Test"
 const 1 string "Bot"
-const 2 string "<EOF>"
+const 2 string ""
 const 3 string "Information about "
 const 4 string " ("
 const 5 string ")"
@@ -93,4 +93,4 @@ bytecode 260
   001709000000000b000000070100000002624c5e0000001709000000000b0000
   00080100000004624c5e0000001709000000000b0000000901000000054c5e00
   0000175d
-protobuf 437 sha256 55be3985b2ec471c4d96c70d801e4018deea0ef030f23282e025f2c68c3fb74d
+protobuf 432 sha256 00bd518865bcf9ee3e48783a3b1806a2b50817b918ce9ed660e4b2728faa8993

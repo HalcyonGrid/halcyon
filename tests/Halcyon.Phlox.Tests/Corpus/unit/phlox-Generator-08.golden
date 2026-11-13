@@ -72,7 +72,7 @@ ret
 version 1
 globals 0
 const 0 function name=strfunc args=0 locals=0 address=1
-const 1 string "<EOF>"
+const 1 string ""
 const 2 function name=f args=0 locals=2 address=8
 event state=0 name=state_entry type=29 args=0 locals=0 address=172
 bytecode 173
@@ -82,4 +82,4 @@ bytecode 173
   6b0000006a5b0000006a0100000000610100000001436b000000805b00000080
   0100000000610100000001426b000000965b0000009601000000000100000000
   356b000000ab5b000000ab5d5d
-protobuf 235 sha256 8c950ebcb7dc8aa6533a3e6b3bc6e2a329f317fc050f039e70d4a6ecda5b6828
+protobuf 230 sha256 d9609df45c4c55f2eefb8f0fa795faf7fd4e293836f47d0b4cb65273aa686b99

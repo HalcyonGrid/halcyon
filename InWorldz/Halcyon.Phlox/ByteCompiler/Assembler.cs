@@ -337,9 +337,7 @@ namespace Halcyon.Phlox.ByteCompiler
             if (s[i] == '"')
             {
                 int end = StringEnd(s, i + 1);
-                // Assembler.g took a string's text from its STR_INTERNALS fragment, and the ANTLR 3
-                // runtime (3.5.1) gives an empty fragment the text "<EOF>": "" became "<EOF>".
-                if (end > 0) Offer(AsmToken.STRING, end + 1, end == i + 1 ? "<EOF>" : s.Substring(i + 1, end - i - 1));
+                if (end > 0) Offer(AsmToken.STRING, end + 1, s.Substring(i + 1, end - i - 1));
             }
 
             int floatEnd = Float(s, i);

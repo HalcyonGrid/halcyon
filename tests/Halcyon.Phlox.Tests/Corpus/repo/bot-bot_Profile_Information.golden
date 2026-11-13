@@ -85,7 +85,7 @@ const 2 string "00000000-0000-2222-3333-100000001041"
 const 3 string "http://google.com"
 const 4 string "Test"
 const 5 string "Bot"
-const 6 string "<EOF>"
+const 6 string ""
 const 7 string "Bot profile information"
 const 8 string "About Text: "
 const 9 string "Email: "
@@ -105,4 +105,4 @@ bytecode 328
   00bc4c5e0000001709000000000b0000000a010000000109000000025e000000
   bd624c5e0000001709000000000b0000000b010000000109000000035e000000
   bc4c5e000000175d
-protobuf 592 sha256 d0ec93b8bfefbd997146e3e3b3c31c5592c644ccd2239bc158247c32b7e9f749
+protobuf 587 sha256 de832c3de4a41c47bf701b83203a64324b0edca102e3dd0c91428fcf68491ab8

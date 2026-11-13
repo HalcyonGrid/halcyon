@@ -34,7 +34,7 @@ ret
 version 1
 globals 2
 const 0 string "Test Outfit"
-const 1 string "<EOF>"
+const 1 string ""
 const 2 string "Test"
 const 3 string "Bot"
 event state=0 name=state_entry type=29 args=0 locals=0 address=16
@@ -44,4 +44,4 @@ bytecode 104
   0b000000014e6b0000004405000000015e000001b10b0000000107000000015b
   000000670b000000020b0000000305000000005e0000003b09000000005e0000
   01ac07000000015d
-protobuf 191 sha256 f4e542f83fbe2a7a31aa6fcced2ace09b02d5c33b63f619af8f2be18357745c3
+protobuf 186 sha256 05b6e609e18adc1d206d00458bd8da054fce7067736b273094bf8c70ef149d0d

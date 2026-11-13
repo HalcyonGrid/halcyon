@@ -67,7 +67,7 @@ version 1
 globals 6
 const 0 string "Test"
 const 1 string "Bot"
-const 2 string "<EOF>"
+const 2 string ""
 const 3 string "I'm whispering"
 const 4 string "I'm talking"
 const 5 string "I'm shouting"
@@ -82,4 +82,4 @@ bytecode 232
   000000045e000001b55b000000e105000000040900000002396b000000e10500
   00000509000000000b000000055e000001b609ffffffff07000000045b000000
   e11e00000004585d
-protobuf 354 sha256 7cbfedd33095a8b67a6135425781766e40607f63ae5f3285febbe4bdc1b401dd
+protobuf 349 sha256 0a84df7af035d8e32701477b35a41d1cf3560e086a988db83b2572f1e7ff0425

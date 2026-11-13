@@ -28,7 +28,7 @@ ret
 == script
 version 1
 globals 0
-const 0 string "<EOF>"
+const 0 string ""
 const 1 string "Volume set to: "
 const 2 string " of 1.0"
 event state=0 name=state_entry type=29 args=0 locals=0 address=1
@@ -37,4 +37,4 @@ bytecode 73
   5f090000002a0b000000005e000000750b000000005e00000019585d01000000
   0361030000000401000000045e000000cf0b000000010100000004624c0b0000
   00024c5e000001215d
-protobuf 155 sha256 c9aa8bb7dbc64c97e07bfcb65202693fe950d932ee9c2d42e2d76f582930f08e
+protobuf 150 sha256 a77916f618dea70ffa5b3fe98f05e3482df90f694ef430313ff9571516829327

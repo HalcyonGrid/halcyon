@@ -149,5 +149,20 @@ namespace CompilerTests.FullTests
             Assert.That(compiled, Is.Null);
             Assert.That(listener.ErrorMessages(), Does.StartWith(message));
         }
+
+        [Test]
+        public void EmptyStringLiteralIsEmpty()
+        {
+            // Defect fixed in brief 22: with the 3.5.1 ANTLR 3 runtime, Assembler.g turned "" into
+            // the string "<EOF>". InWorldz shipped with runtime 3.3.1, under which it was "".
+            TestListener listener = new TestListener();
+            var compiled = new MCompilerFrontend(listener).Compile(@"string a = """"; list b = [""""]; default { state_entry() { } }");
+            Assert.That(compiled, Is.Not.Null);
+            Assert.That(compiled.ConstPool, Does.Not.Contain("<EOF>"));
+
+            var interpreter = CompilerTests.InterpRunner.Run(compiled);
+            Assert.That(interpreter.ScriptState.Globals[0], Is.EqualTo(""));
+            Assert.That(((Halcyon.Phlox.Types.LSLList)interpreter.ScriptState.Globals[1]).Members, Is.EqualTo(new object[] { "" }));
+        }
     }
 }

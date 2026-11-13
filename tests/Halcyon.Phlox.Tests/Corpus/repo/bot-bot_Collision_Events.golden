@@ -62,7 +62,7 @@ version 1
 globals 2
 const 0 string "Test"
 const 1 string "Bot"
-const 2 string "<EOF>"
+const 2 string ""
 const 3 string " started pushing me."
 const 4 string " is pushing me."
 const 5 string " pushed me."
@@ -79,4 +79,4 @@ bytecode 196
   001f0b000000034c5e000000175d090000000009000000005e0000001f0b0000
   00044c5e000000175d090000000009000000005e0000001f0b000000054c5e00
   0000175d
-protobuf 396 sha256 387e1728ea451a65a3b65ccdd0ef1de6f0b6c867580c8e81d9850266518114b2
+protobuf 391 sha256 6654c26c4d7f59a707b55f394b1c4208f32d58bbb9c9c18cd35a3b05b6da2fdd

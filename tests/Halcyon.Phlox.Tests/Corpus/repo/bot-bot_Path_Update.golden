@@ -216,7 +216,7 @@ globals 5
 const 0 float 1(3f800000)
 const 1 string "Test"
 const 2 string "Bot"
-const 3 string "<EOF>"
+const 3 string ""
 const 4 string "Move completed - Bot position: "
 const 5 string "Move to next node "
 const 6 string " completed - Bot position: "
@@ -251,4 +251,4 @@ bytecode 768
   000a010000000209000000015e000000bb030000000b01000000020900000002
   5e000000be030000000c09000000000b00000008010000000a624c0b00000009
   4c010000000b624c0b0000000a4c010000000c624c5e000000175b000002ff5d
-protobuf 1055 sha256 0e0060847f674a98eee24c8cabb33098bc317c6be79b708be0209e6508e1e24c
+protobuf 1050 sha256 4eedf0ce37c07a468ac66e6b0e17a445b91eea6c5bc64468e60da8e7dc31969a

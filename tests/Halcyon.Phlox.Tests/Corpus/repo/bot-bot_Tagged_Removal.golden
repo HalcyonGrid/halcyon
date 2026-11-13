@@ -27,11 +27,11 @@ globals 1
 const 0 string "Bot Test Tag"
 const 1 string "Test"
 const 2 string "Bot"
-const 3 string "<EOF>"
+const 3 string ""
 event state=0 name=state_entry type=29 args=0 locals=1 address=11
 event state=0 name=touch_start type=33 args=1 locals=0 address=62
 bytecode 73
   0b0000000007000000005f0b000000010b000000020b000000035e0000003b09
   000000005e000001ac0300000000010000000005000000005e000001ad5d0500
   0000005e000001b05d
-protobuf 163 sha256 8d2a8e7a834b43d67793b4b0f6d9d6d8c69ce60cb01ba7f16cd77a19efd8bcb4
+protobuf 158 sha256 76953b2aef1ed4d60d973208dcd04786171a21ba72ab8fa5ef6fc41363393889

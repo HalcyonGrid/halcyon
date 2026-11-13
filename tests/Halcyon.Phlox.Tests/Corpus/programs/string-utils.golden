@@ -377,7 +377,7 @@ version 1
 globals 0
 const 0 function name=pad args=3 locals=0 address=1
 const 1 function name=replaceAll args=3 locals=2 address=50
-const 2 string "<EOF>"
+const 2 string ""
 const 3 function name=formatFloat args=2 locals=6 address=246
 const 4 string "."
 const 5 string "0"
@@ -445,4 +445,4 @@ bytecode 1369
   5e000001210b000000165e000000620b000000175e000000614c0b0000001809
   000000035e000001474c5e000001210900000003090000000109000000020900
   000003090000000468000000045e00000138625e000001215d
-protobuf 1656 sha256 79c9d623242ee5d8028b6cc941b8892db3e1a4f2b6848373717ab1d9e32faac7
+protobuf 1651 sha256 a0c69a17fa77dab1bf42b8053558c19c5580aad656b5fcbbd00bccc521935aa0

@@ -55,7 +55,7 @@ const 0 float 30(41f00000)
 const 1 float 0.017453292(3c8efa35)
 const 2 string "Test"
 const 3 string "Bot"
-const 4 string "<EOF>"
+const 4 string ""
 event state=0 name=state_entry type=29 args=0 locals=2 address=16
 event state=0 name=touch_start type=33 args=1 locals=0 address=136
 bytecode 168
@@ -65,4 +65,4 @@ bytecode 168
   000000010b000000020b000000030b000000045e0000003b09000000005e0000
   01ac07000000025d050000000105000000005107000000010500000002050000
   00015e000001cd5d
-protobuf 258 sha256 94bf985bed49e3d91ccb1107073b91d772e3b102539bbd49a8c8cce71a2d1c9b
+protobuf 253 sha256 0f3e0ae1b56b2b264304000617dc4d7497bb3b1b0902327deeac93881414cd36

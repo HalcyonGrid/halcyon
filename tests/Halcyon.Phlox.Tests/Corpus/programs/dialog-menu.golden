@@ -266,7 +266,7 @@ const 4 function name=closeMenu args=0 locals=0 address=269
 const 5 float 0(00000000)
 const 6 function name=openMenu args=1 locals=0 address=325
 const 7 float 1000000(49742400)
-const 8 string "<EOF>"
+const 8 string ""
 const 9 string "Page "
 const 10 string ": choose an item"
 const 11 float 60(42700000)
@@ -308,4 +308,4 @@ bytecode 920
   00000096010000000209000000000b0000000d01000000034c5e000001805b00
   0003635c000000045d05000000040b000000004e6b0000039205000000040900
   0000000b0000000e5e000001805b000003925c000000045d
-protobuf 1248 sha256 292824f0e3b8193fc96d0bccbff7afc5843a50e2d21e1a0a75b4c36512d1fb6e
+protobuf 1243 sha256 ab5653d8959ef3866943ae3711cd6b2904dcdec968f9fcc663fe1018107a8310

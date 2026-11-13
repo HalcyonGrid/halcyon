@@ -33,7 +33,7 @@ version 1
 globals 1
 const 0 string "Test"
 const 1 string "Bot"
-const 2 string "<EOF>"
+const 2 string ""
 const 3 string "Touched by "
 event state=0 name=state_entry type=29 args=0 locals=0 address=6
 event state=0 name=touch_start type=33 args=1 locals=1 address=42
@@ -42,4 +42,4 @@ bytecode 95
   81000000005f0b000000000b000000010b000000025e0000003b09000000005e
   000001ac07000000005d09000000005e0000001f030000000109000000000b00
   00000301000000014c5e000000175d05000000005e000000795e000001be5d
-protobuf 209 sha256 30ca1acc5baf045fa5dc6c4ea525c0f2b13d9a9df36611f25351ff3c953df9b3
+protobuf 204 sha256 9efb1884c879afb360462a62aa697d8fd53b02c835167208cfc7f5d0bc78e644

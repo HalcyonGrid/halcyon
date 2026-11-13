@@ -48,7 +48,7 @@ version 1
 globals 2
 const 0 string "Test"
 const 1 string "Bot"
-const 2 string "<EOF>"
+const 2 string ""
 const 3 string "I'm starting to type"
 const 4 string "I'm finished typing"
 event state=0 name=state_entry type=29 args=0 locals=0 address=16
@@ -59,4 +59,4 @@ bytecode 155
   000000015e000001b7050000000109000000000b000000035e000001b55b0000
   008f05000000006b0000008f050000000109000000000b000000045e000001b5
   05000000015e000001b85b0000008f05000000003207000000005d
-protobuf 275 sha256 e3acd84a4c51ae4be93e5e7f623c91e1b250d069786252620fd87f062d7bd366
+protobuf 270 sha256 2781ca6784cc77a98fe042299039e8e0f22cd5da77f6c45fa2462c0583919faa

@@ -140,7 +140,7 @@ ret
 == script
 version 1
 globals 1
-const 0 string "<EOF>"
+const 0 string ""
 const 1 string "Sorry, still processing last command, try again in a second."
 const 2 string ":"
 const 3 string "clearbans"
@@ -176,4 +176,4 @@ bytecode 484
   5e000000ef5b000001aa05000000000b0000000d4d6b000001ce01000000015e
   000000205e000001345b000001ce1900000001585b000000fb0b000000000700
   0000005d
-protobuf 793 sha256 fb13eb4a0711f56421715b14749031b844b621ce2bbe1e92a0da6eb011be22fb
+protobuf 788 sha256 b8a5bfd201cc9d7a1bfe367ae6ef156ebcf78892c0cdde8fcbcd928b11e6669c
