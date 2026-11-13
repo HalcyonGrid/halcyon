@@ -203,10 +203,8 @@ namespace Halcyon.Aperture {
 				return;
 			}
 
-			if (!_options.ValidTypes.Contains(asset.Type) || AssetKinds.NeverServedTypes.Contains(asset.Type)) {
-				AnswerError(assetId, errHandler, AssetErrorType.AssetTypeWrong, null);
-				return;
-			}
+			// Whether the type is served is judged by the handler (CapAdministration), which also remembers a type that is not in the
+			// negative cache: rejecting it here first left that cache always empty.
 
 			try {
 				handler(asset);
