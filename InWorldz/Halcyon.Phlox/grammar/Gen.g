@@ -449,7 +449,7 @@ equalityExpression
 	;
 
 equals
-	:	^(op='==' l=relationalExpression r=relationalExpression)
+	:	^(op='==' l=equalityExpression r=relationalExpression)
 		-> equals(
 			subtemplate={TemplateMapping.Equality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]},
 			lexpr={$l.st}, rexpr={$r.st}
@@ -457,7 +457,7 @@ equals
 	;
 
 notEquals
-	:	^(op='!=' l=relationalExpression r=relationalExpression)
+	:	^(op='!=' l=equalityExpression r=relationalExpression)
 		-> notequals(
 			subtemplate={TemplateMapping.Inequality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]},
 			lexpr={$l.st}, rexpr={$r.st}
@@ -475,22 +475,22 @@ relationalExpression
 	;
 
 lessOrEquals
-	:	^('<=' l=binaryBitwiseExpression r=binaryBitwiseExpression)
+	:	^('<=' l=relationalExpression r=binaryBitwiseExpression)
 		-> compare(operation={TemplateMapping.LTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]}, lexpr={$l.st}, rexpr={$r.st})
 	;
 
 greaterOrEquals
-	:	^('>=' l=binaryBitwiseExpression r=binaryBitwiseExpression)
+	:	^('>=' l=relationalExpression r=binaryBitwiseExpression)
 		-> compare(operation={TemplateMapping.GTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]}, lexpr={$l.st}, rexpr={$r.st})
 	;
 
 lessThan
-	:	^('<' l=binaryBitwiseExpression r=binaryBitwiseExpression)
+	:	^('<' l=relationalExpression r=binaryBitwiseExpression)
 		-> compare(operation={TemplateMapping.LTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]}, lexpr={$l.st}, rexpr={$r.st})
 	;
 
 greaterThan
-	:	^('>' l=binaryBitwiseExpression r=binaryBitwiseExpression)
+	:	^('>' l=relationalExpression r=binaryBitwiseExpression)
 		-> compare(operation={TemplateMapping.GTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]}, lexpr={$l.st}, rexpr={$r.st})
 	;
 

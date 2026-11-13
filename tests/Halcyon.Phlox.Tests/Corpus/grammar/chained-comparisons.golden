@@ -1,0 +1,185 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+
+
+iconst 1
+iconst 2
+ieq
+iconst 3
+ineq
+gstore 0
+fconst 1.5
+gstore 1
+
+
+halt
+
+.def f: args=2, locals=1
+load 0
+iconst 1
+ieq
+iconst 0
+ineq
+brf if_else_1
+load 0
+iconst 2
+ilt
+iconst 3
+ilt
+ret
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+while_start_2:
+load 0
+iconst 1
+igt
+iconst 0
+igt
+brf while_out_3
+ipostdec.l 0
+pop
+
+jmp while_start_2
+while_out_3:
+
+forloop_start_4:
+
+load 0
+iconst 2
+ilte
+iconst 1
+igte
+iconst 1
+ieq
+brf forloop_out_5
+ipostinc.l 0
+pop
+jmp forloop_start_4
+forloop_out_5:
+do_while_start_6:
+ipostinc.l 0
+pop
+
+load 1
+fconst 2.5
+flt
+iconst 0
+igt
+iconst 1
+ineq
+brf do_while_out_7
+jmp do_while_start_6
+do_while_out_7:
+
+vconst <1.0,2.0,3.0>
+vconst <1.0,2.0,3.0>
+veq
+iconst 0
+ineq
+store 2
+
+sconst "a"
+sconst "b"
+seq
+iconst 0
+ieq
+store 2
+
+load 0
+fcast
+load 1
+flt
+load 0
+igt
+fcast
+load 1
+flte
+load 0
+igte
+store 2
+
+load 0
+iconst 1
+ieq
+load 1
+fconst 2.0
+feq
+ineq
+load 2
+ieq
+store 2
+
+load 0
+iconst 1
+ineq
+iconst 0
+ieq
+scast
+syscall llOwnerSay()
+
+load 0
+iconst 1
+ieq
+iconst 1
+ieq
+iconst 1
+ieq
+load 1
+iconst 1
+fcast
+flt
+iconst 2
+ilt
+iland
+load 2
+iconst 0
+ineq
+iconst 1
+ineq
+ilor
+ret
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+gload 0
+gload 1
+call f()
+
+scast
+syscall llOwnerSay()
+
+ret
+
+== script
+version 1
+globals 2
+const 0 float 1.5(3fc00000)
+const 1 function name=f args=2 locals=1 address=33
+const 2 float 2.5(40200000)
+const 3 vector 1(3f800000) 2(40000000) 3(40400000)
+const 4 string "a"
+const 5 string "b"
+const 6 float 2(40000000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=388
+bytecode 410
+  090000000109000000023909000000033a07000000000a000000000700000001
+  5f010000000009000000013909000000003a6b0000004e010000000009000000
+  02350900000003355d5b0000004e01000000000900000001360900000000366b
+  0000006f1c00000000585b0000004e0100000000090000000237090000000138
+  0900000001396b000000961a00000000585b0000006f1a000000005801000000
+  010a000000024009000000003609000000013a6b000000bd5b000000960c0000
+  00030c000000034a09000000003a03000000020b000000040b000000054d0900
+  0000003903000000020100000000610100000001400100000000366101000000
+  01420100000000380300000002010000000009000000013901000000010a0000
+  0006443a0100000002390300000002010000000009000000013a090000000039
+  625e000001210100000000090000000139090000000139090000000139010000
+  00010900000001614009000000023534010000000209000000003a0900000001
+  3a335d5d050000000005000000015c00000001625e000001215d
+protobuf 502 sha256 9db36a02aca8bda02a8a2a7a6bb637b6ef0630e51f6dd0bb387789ed20b2b285

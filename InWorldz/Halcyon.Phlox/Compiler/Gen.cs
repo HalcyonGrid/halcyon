@@ -6145,7 +6145,7 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 	partial void EnterRule_equals();
 	partial void LeaveRule_equals();
 	// $ANTLR start "equals"
-	// Gen.g:451:1: equals : ^(op= '==' l= relationalExpression r= relationalExpression ) -> equals(subtemplate=TemplateMapping.Equality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
+	// Gen.g:451:1: equals : ^(op= '==' l= equalityExpression r= relationalExpression ) -> equals(subtemplate=TemplateMapping.Equality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
 	[GrammarRule("equals")]
 	private TemplateTreeRuleReturnScope<StringTemplate, LSLAst> equals()
 	{
@@ -6163,9 +6163,9 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		DebugLocation(451, 1);
 		try
 		{
-			// Gen.g:452:2: ( ^(op= '==' l= relationalExpression r= relationalExpression ) -> equals(subtemplate=TemplateMapping.Equality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
+			// Gen.g:452:2: ( ^(op= '==' l= equalityExpression r= relationalExpression ) -> equals(subtemplate=TemplateMapping.Equality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
 			DebugEnterAlt(1);
-			// Gen.g:452:4: ^(op= '==' l= relationalExpression r= relationalExpression )
+			// Gen.g:452:4: ^(op= '==' l= equalityExpression r= relationalExpression )
 			{
 			DebugLocation(452, 4);
 			DebugLocation(452, 8);
@@ -6173,11 +6173,11 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 
 			Match(input, TokenTypes.Down, null); if (state.failed) return retval;
 			DebugLocation(452, 15);
-			PushFollow(Follow._relationalExpression_in_equals2956);
-			l=relationalExpression();
+			PushFollow(Follow._equalityExpression_in_equals2956);
+			l=equalityExpression();
 			PopFollow();
 			if (state.failed) return retval;
-			DebugLocation(452, 38);
+			DebugLocation(452, 36);
 			PushFollow(Follow._relationalExpression_in_equals2960);
 			r=relationalExpression();
 			PopFollow();
@@ -6224,7 +6224,7 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 	partial void EnterRule_notEquals();
 	partial void LeaveRule_notEquals();
 	// $ANTLR start "notEquals"
-	// Gen.g:459:1: notEquals : ^(op= '!=' l= relationalExpression r= relationalExpression ) -> notequals(subtemplate=TemplateMapping.Inequality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
+	// Gen.g:459:1: notEquals : ^(op= '!=' l= equalityExpression r= relationalExpression ) -> notequals(subtemplate=TemplateMapping.Inequality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
 	[GrammarRule("notEquals")]
 	private TemplateTreeRuleReturnScope<StringTemplate, LSLAst> notEquals()
 	{
@@ -6242,9 +6242,9 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		DebugLocation(459, 1);
 		try
 		{
-			// Gen.g:460:2: ( ^(op= '!=' l= relationalExpression r= relationalExpression ) -> notequals(subtemplate=TemplateMapping.Inequality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
+			// Gen.g:460:2: ( ^(op= '!=' l= equalityExpression r= relationalExpression ) -> notequals(subtemplate=TemplateMapping.Inequality[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
 			DebugEnterAlt(1);
-			// Gen.g:460:4: ^(op= '!=' l= relationalExpression r= relationalExpression )
+			// Gen.g:460:4: ^(op= '!=' l= equalityExpression r= relationalExpression )
 			{
 			DebugLocation(460, 4);
 			DebugLocation(460, 8);
@@ -6252,11 +6252,11 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 
 			Match(input, TokenTypes.Down, null); if (state.failed) return retval;
 			DebugLocation(460, 15);
-			PushFollow(Follow._relationalExpression_in_notEquals3010);
-			l=relationalExpression();
+			PushFollow(Follow._equalityExpression_in_notEquals3010);
+			l=equalityExpression();
 			PopFollow();
 			if (state.failed) return retval;
-			DebugLocation(460, 38);
+			DebugLocation(460, 36);
 			PushFollow(Follow._relationalExpression_in_notEquals3014);
 			r=relationalExpression();
 			PopFollow();
@@ -6538,7 +6538,7 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 	partial void EnterRule_lessOrEquals();
 	partial void LeaveRule_lessOrEquals();
 	// $ANTLR start "lessOrEquals"
-	// Gen.g:477:1: lessOrEquals : ^( '<=' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
+	// Gen.g:477:1: lessOrEquals : ^( '<=' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
 	[GrammarRule("lessOrEquals")]
 	private TemplateTreeRuleReturnScope<StringTemplate, LSLAst> lessOrEquals()
 	{
@@ -6555,9 +6555,9 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		DebugLocation(477, 1);
 		try
 		{
-			// Gen.g:478:2: ( ^( '<=' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
+			// Gen.g:478:2: ( ^( '<=' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
 			DebugEnterAlt(1);
-			// Gen.g:478:4: ^( '<=' l= binaryBitwiseExpression r= binaryBitwiseExpression )
+			// Gen.g:478:4: ^( '<=' l= relationalExpression r= binaryBitwiseExpression )
 			{
 			DebugLocation(478, 4);
 			DebugLocation(478, 6);
@@ -6565,11 +6565,11 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 
 			Match(input, TokenTypes.Down, null); if (state.failed) return retval;
 			DebugLocation(478, 12);
-			PushFollow(Follow._binaryBitwiseExpression_in_lessOrEquals3123);
-			l=binaryBitwiseExpression();
+			PushFollow(Follow._relationalExpression_in_lessOrEquals3123);
+			l=relationalExpression();
 			PopFollow();
 			if (state.failed) return retval;
-			DebugLocation(478, 38);
+			DebugLocation(478, 35);
 			PushFollow(Follow._binaryBitwiseExpression_in_lessOrEquals3127);
 			r=binaryBitwiseExpression();
 			PopFollow();
@@ -6616,7 +6616,7 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 	partial void EnterRule_greaterOrEquals();
 	partial void LeaveRule_greaterOrEquals();
 	// $ANTLR start "greaterOrEquals"
-	// Gen.g:482:1: greaterOrEquals : ^( '>=' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
+	// Gen.g:482:1: greaterOrEquals : ^( '>=' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
 	[GrammarRule("greaterOrEquals")]
 	private TemplateTreeRuleReturnScope<StringTemplate, LSLAst> greaterOrEquals()
 	{
@@ -6633,9 +6633,9 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		DebugLocation(482, 1);
 		try
 		{
-			// Gen.g:483:2: ( ^( '>=' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
+			// Gen.g:483:2: ( ^( '>=' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTECompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
 			DebugEnterAlt(1);
-			// Gen.g:483:4: ^( '>=' l= binaryBitwiseExpression r= binaryBitwiseExpression )
+			// Gen.g:483:4: ^( '>=' l= relationalExpression r= binaryBitwiseExpression )
 			{
 			DebugLocation(483, 4);
 			DebugLocation(483, 6);
@@ -6643,11 +6643,11 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 
 			Match(input, TokenTypes.Down, null); if (state.failed) return retval;
 			DebugLocation(483, 12);
-			PushFollow(Follow._binaryBitwiseExpression_in_greaterOrEquals3165);
-			l=binaryBitwiseExpression();
+			PushFollow(Follow._relationalExpression_in_greaterOrEquals3165);
+			l=relationalExpression();
 			PopFollow();
 			if (state.failed) return retval;
-			DebugLocation(483, 38);
+			DebugLocation(483, 35);
 			PushFollow(Follow._binaryBitwiseExpression_in_greaterOrEquals3169);
 			r=binaryBitwiseExpression();
 			PopFollow();
@@ -6694,7 +6694,7 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 	partial void EnterRule_lessThan();
 	partial void LeaveRule_lessThan();
 	// $ANTLR start "lessThan"
-	// Gen.g:487:1: lessThan : ^( '<' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
+	// Gen.g:487:1: lessThan : ^( '<' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
 	[GrammarRule("lessThan")]
 	private TemplateTreeRuleReturnScope<StringTemplate, LSLAst> lessThan()
 	{
@@ -6711,9 +6711,9 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		DebugLocation(487, 1);
 		try
 		{
-			// Gen.g:488:2: ( ^( '<' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
+			// Gen.g:488:2: ( ^( '<' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.LTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
 			DebugEnterAlt(1);
-			// Gen.g:488:4: ^( '<' l= binaryBitwiseExpression r= binaryBitwiseExpression )
+			// Gen.g:488:4: ^( '<' l= relationalExpression r= binaryBitwiseExpression )
 			{
 			DebugLocation(488, 4);
 			DebugLocation(488, 6);
@@ -6721,11 +6721,11 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 
 			Match(input, TokenTypes.Down, null); if (state.failed) return retval;
 			DebugLocation(488, 11);
-			PushFollow(Follow._binaryBitwiseExpression_in_lessThan3207);
-			l=binaryBitwiseExpression();
+			PushFollow(Follow._relationalExpression_in_lessThan3207);
+			l=relationalExpression();
 			PopFollow();
 			if (state.failed) return retval;
-			DebugLocation(488, 37);
+			DebugLocation(488, 34);
 			PushFollow(Follow._binaryBitwiseExpression_in_lessThan3211);
 			r=binaryBitwiseExpression();
 			PopFollow();
@@ -6772,7 +6772,7 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 	partial void EnterRule_greaterThan();
 	partial void LeaveRule_greaterThan();
 	// $ANTLR start "greaterThan"
-	// Gen.g:492:1: greaterThan : ^( '>' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
+	// Gen.g:492:1: greaterThan : ^( '>' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st);
 	[GrammarRule("greaterThan")]
 	private TemplateTreeRuleReturnScope<StringTemplate, LSLAst> greaterThan()
 	{
@@ -6789,9 +6789,9 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		DebugLocation(492, 1);
 		try
 		{
-			// Gen.g:493:2: ( ^( '>' l= binaryBitwiseExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
+			// Gen.g:493:2: ( ^( '>' l= relationalExpression r= binaryBitwiseExpression ) -> compare(operation=TemplateMapping.GTCompare[$l.start.evalType.TypeIndex, $r.start.evalType.TypeIndex]lexpr=$l.strexpr=$r.st))
 			DebugEnterAlt(1);
-			// Gen.g:493:4: ^( '>' l= binaryBitwiseExpression r= binaryBitwiseExpression )
+			// Gen.g:493:4: ^( '>' l= relationalExpression r= binaryBitwiseExpression )
 			{
 			DebugLocation(493, 4);
 			DebugLocation(493, 6);
@@ -6799,11 +6799,11 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 
 			Match(input, TokenTypes.Down, null); if (state.failed) return retval;
 			DebugLocation(493, 11);
-			PushFollow(Follow._binaryBitwiseExpression_in_greaterThan3249);
-			l=binaryBitwiseExpression();
+			PushFollow(Follow._relationalExpression_in_greaterThan3249);
+			l=relationalExpression();
 			PopFollow();
 			if (state.failed) return retval;
-			DebugLocation(493, 37);
+			DebugLocation(493, 34);
 			PushFollow(Follow._binaryBitwiseExpression_in_greaterThan3253);
 			r=binaryBitwiseExpression();
 			PopFollow();
@@ -13645,10 +13645,10 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		public static readonly BitSet _notEquals_in_equalityExpression2925 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _relationalExpression_in_equalityExpression2934 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _74_in_equals2952 = new BitSet(new ulong[]{0x4UL});
-		public static readonly BitSet _relationalExpression_in_equals2956 = new BitSet(new ulong[]{0xA217B05E5A4CC000UL,0x1AA0UL});
+		public static readonly BitSet _equalityExpression_in_equals2956 = new BitSet(new ulong[]{0xA217B05E5A4CC000UL,0x1AA0UL});
 		public static readonly BitSet _relationalExpression_in_equals2960 = new BitSet(new ulong[]{0x8UL});
 		public static readonly BitSet _56_in_notEquals3006 = new BitSet(new ulong[]{0x4UL});
-		public static readonly BitSet _relationalExpression_in_notEquals3010 = new BitSet(new ulong[]{0xA217B05E5A4CC000UL,0x1AA0UL});
+		public static readonly BitSet _equalityExpression_in_notEquals3010 = new BitSet(new ulong[]{0xA217B05E5A4CC000UL,0x1AA0UL});
 		public static readonly BitSet _relationalExpression_in_notEquals3014 = new BitSet(new ulong[]{0x8UL});
 		public static readonly BitSet _lessThan_in_relationalExpression3067 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _greaterThan_in_relationalExpression3076 = new BitSet(new ulong[]{0x2UL});
@@ -13656,16 +13656,16 @@ public partial class Gen : Antlr.Runtime.Tree.TreeParser
 		public static readonly BitSet _greaterOrEquals_in_relationalExpression3094 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _binaryBitwiseExpression_in_relationalExpression3103 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _73_in_lessOrEquals3119 = new BitSet(new ulong[]{0x4UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_lessOrEquals3123 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
+		public static readonly BitSet _relationalExpression_in_lessOrEquals3123 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
 		public static readonly BitSet _binaryBitwiseExpression_in_lessOrEquals3127 = new BitSet(new ulong[]{0x8UL});
 		public static readonly BitSet _75_in_greaterOrEquals3161 = new BitSet(new ulong[]{0x4UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_greaterOrEquals3165 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
+		public static readonly BitSet _relationalExpression_in_greaterOrEquals3165 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
 		public static readonly BitSet _binaryBitwiseExpression_in_greaterOrEquals3169 = new BitSet(new ulong[]{0x8UL});
 		public static readonly BitSet _LT_in_lessThan3203 = new BitSet(new ulong[]{0x4UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_lessThan3207 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
+		public static readonly BitSet _relationalExpression_in_lessThan3207 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
 		public static readonly BitSet _binaryBitwiseExpression_in_lessThan3211 = new BitSet(new ulong[]{0x8UL});
 		public static readonly BitSet _GT_in_greaterThan3245 = new BitSet(new ulong[]{0x4UL});
-		public static readonly BitSet _binaryBitwiseExpression_in_greaterThan3249 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
+		public static readonly BitSet _relationalExpression_in_greaterThan3249 = new BitSet(new ulong[]{0xA217B05E5248C000UL,0x10A0UL});
 		public static readonly BitSet _binaryBitwiseExpression_in_greaterThan3253 = new BitSet(new ulong[]{0x8UL});
 		public static readonly BitSet _leftShift_in_binaryBitwiseExpression3296 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _rightShift_in_binaryBitwiseExpression3305 = new BitSet(new ulong[]{0x2UL});

@@ -117,5 +117,25 @@ namespace CompilerTests.FullTests
                 Assert.That(restored[1].Value, Is.EqualTo(rotation));
             }
         }
+
+        [Test]
+        public void ChainedComparisonsEvaluateLeftToRight()
+        {
+            // Defect fixed in brief 22: Gen.g had no rule for a comparison whose left operand
+            // was another comparison, so these failed to compile with tree-parser noise.
+            const string script = @"integer a = 1 == 2 != 3;
+                integer b = 3 < 2 < 1;
+                integer c = 1 == 1 == 2;
+                integer d = 2 > 1 >= 1;
+                default { state_entry() { } }";
+
+            TestListener listener = new TestListener();
+            var compiled = new MCompilerFrontend(listener).Compile(script);
+            Assert.That(listener.ErrorMessages(), Is.Empty);
+            Assert.That(compiled, Is.Not.Null);
+
+            var interpreter = CompilerTests.InterpRunner.Run(compiled);
+            Assert.That(interpreter.ScriptState.Globals, Is.EqualTo(new object[] { 1, 1, 0, 1 }));
+        }
     }
 }
