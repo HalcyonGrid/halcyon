@@ -94,7 +94,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             return Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
         }
 
-        private static void Execute(string sql, params (string Name, object Value)[] parameters)
+        internal static void Execute(string sql, params (string Name, object Value)[] parameters)
         {
             using (var connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
             {
@@ -109,7 +109,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
         }
 
         /// <summary>Register.aspx.vb: the users insert, then agents, userpreferences and the starting folders.</summary>
-        private static UUID RegisterLikeTheWebsite(string first, string last, string password, string email, int godLevel = 0)
+        internal static UUID RegisterLikeTheWebsite(string first, string last, string password, string email, int godLevel = 0)
         {
             UUID id = UUID.Random();
             const string zero = "00000000-0000-0000-0000-000000000000";
@@ -157,7 +157,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
                     ("@a", owner.ToString()), ("@p", root));
         }
 
-        private static string UniqueSurname()
+        internal static string UniqueSurname()
         {
             return "Web" + Guid.NewGuid().ToString("N").Substring(0, 10);
         }
