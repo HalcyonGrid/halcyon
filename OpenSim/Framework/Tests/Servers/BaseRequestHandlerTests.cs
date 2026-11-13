@@ -32,7 +32,6 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using NUnit.Framework;
-using OpenSim.Tests.Common.Setup;
 
 namespace OpenSim.Framework.Servers.HttpServer.Tests
 {
@@ -46,6 +45,9 @@ namespace OpenSim.Framework.Servers.HttpServer.Tests
             public BaseRequestHandlerImpl(string httpMethod, string path) : base(httpMethod, path)
             {
             }
+
+            public string ParamOf(string path) { return GetParam(path); }
+            public string[] SplitOf(string path) { return SplitParams(path); }
         }
 
         [Test]
@@ -57,17 +59,25 @@ namespace OpenSim.Framework.Servers.HttpServer.Tests
         [Test]
         public void TestGetParams()
         {
-            BaseRequestHandlerImpl handler = new BaseRequestHandlerImpl(null, BASE_PATH);
+            var handler = new BaseRequestHandlerImpl(null, BASE_PATH);
 
-            BaseRequestHandlerTestHelper.BaseTestGetParams(handler, BASE_PATH);
+            Assert.AreEqual(String.Empty, handler.ParamOf(null));
+            Assert.AreEqual(String.Empty, handler.ParamOf(""));
+            Assert.AreEqual(String.Empty, handler.ParamOf("/other/path"));
+            Assert.AreEqual(String.Empty, handler.ParamOf(BASE_PATH));
+            Assert.AreEqual("/more", handler.ParamOf(BASE_PATH + "/more"));
+            Assert.AreEqual("/a/b?c=d", handler.ParamOf(BASE_PATH + "/a/b?c=d"));
         }
 
         [Test]
         public void TestSplitParams()
         {
-            BaseRequestHandlerImpl handler = new BaseRequestHandlerImpl(null, BASE_PATH);
+            var handler = new BaseRequestHandlerImpl(null, BASE_PATH);
 
-            BaseRequestHandlerTestHelper.BaseTestSplitParams(handler, BASE_PATH);
+            Assert.AreEqual(0, handler.SplitOf(BASE_PATH).Length);
+            Assert.AreEqual(0, handler.SplitOf("/other/path").Length);
+            Assert.AreEqual(new[] { "a", "b", "c=d" }, handler.SplitOf(BASE_PATH + "/a/b?c=d"));
+            Assert.AreEqual(new[] { "a", "b", "c" }, handler.SplitOf(BASE_PATH + "//a/b&c/"));
         }
     }
 }
