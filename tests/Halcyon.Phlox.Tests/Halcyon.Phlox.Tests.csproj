@@ -8,7 +8,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" PrivateAssets="all" />
     <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
     <None Update="StateTests/*.plx*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../InWorldz/Halcyon.Phlox/grammar/ByteCode.stg" Link="grammar/ByteCode.stg" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="NUnit.Framework.Legacy.ClassicAssert" Alias="Assert" />
   </ItemGroup>
 </Project>

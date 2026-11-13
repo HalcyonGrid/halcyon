@@ -30,7 +30,7 @@ namespace CompilerTests.FullTests
                     }";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"));
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener);
             CompiledScript script = testFrontend.Compile(test);
 
             Assert.AreEqual(0, listener.ErrorCount);
@@ -60,7 +60,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -92,7 +92,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -124,7 +124,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -153,7 +153,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -186,7 +186,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -222,7 +222,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -256,7 +256,7 @@ namespace CompilerTests.FullTests
                     ";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;
@@ -291,7 +291,7 @@ namespace CompilerTests.FullTests
                         }";
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"), true);
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, true);
             CompiledScript script = testFrontend.Compile(test);
 
             string byteCode = testFrontend.GeneratedByteCode;

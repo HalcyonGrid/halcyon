@@ -27,7 +27,7 @@ namespace CompilerTests.FullTests
                         }
                     }";
 
-            MCompilerFrontend testFrontend = new MCompilerFrontend(new TestListener(), Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"));
+            MCompilerFrontend testFrontend = new MCompilerFrontend(new TestListener());
             CompiledScript script = testFrontend.Compile(test);
 
             Assert.Contains(93, script.ByteCode);
@@ -49,7 +49,7 @@ namespace CompilerTests.FullTests
             }
 
             TestListener listener = new TestListener();
-            MCompilerFrontend testFrontend = new MCompilerFrontend(listener, Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"));
+            MCompilerFrontend testFrontend = new MCompilerFrontend(listener);
             CompiledScript script = testFrontend.Compile(test);
 
             Assert.IsTrue(listener.HasErrors() == false);

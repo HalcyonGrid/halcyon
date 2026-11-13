@@ -14,10 +14,8 @@
   <ItemGroup>
     <PackageReference Include="Antlr3.Runtime" />
     <PackageReference Include="Antlr4.Runtime.Standard" />
-    <PackageReference Include="StringTemplate3" />
     <PackageReference Include="LibreMetaverse.Types" />
     <PackageReference Include="protobuf-net" />
-    <EmbeddedResource Include="grammar/ByteCode.stg" LogicalName="Halcyon.Phlox.ByteCode.stg" />
   </ItemGroup>
 
 </Project>

@@ -13,7 +13,7 @@ bool asm = args.Length > 0 && args[0] == "--asm";
 foreach (var path in args.Where(a => !a.StartsWith("--")))
 {
     var l = new L();
-    var c = new CompilerFrontend(l, null, true);
+    var c = new CompilerFrontend(l, true);
     var s = c.Compile(File.ReadAllText(path));
     Console.WriteLine($"## {path}: {(s == null ? "FAIL" : "OK")}");
     foreach (var m in l.M) Console.WriteLine("   " + m);

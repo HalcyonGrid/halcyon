@@ -27,7 +27,7 @@ namespace PhloxGolden
         public static string CompileScript(string source)
         {
             var listener = new RecordingListener();
-            var compiler = new CompilerFrontend(listener, null, true);
+            var compiler = new CompilerFrontend(listener, true);
             CompiledScript script = compiler.Compile(source);
             return Render(listener, compiler.GeneratedByteCode, script);
         }

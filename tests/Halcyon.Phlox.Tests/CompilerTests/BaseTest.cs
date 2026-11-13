@@ -31,7 +31,7 @@ namespace CompilerTests.CompilerUnitTests
         [SetUp]
         public void Setup()
         {
-            _compiler = new CompilerFrontend(System.IO.Path.Combine(TestContext.CurrentContext.TestDirectory, "grammar"));
+            _compiler = new CompilerFrontend();
             _listener = new TestListener();
             _compiler.Listener = _listener;
             _compiler.TraceDestination = Console.Error;

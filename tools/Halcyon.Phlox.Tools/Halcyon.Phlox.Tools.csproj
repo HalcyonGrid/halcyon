@@ -4,5 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <!-- Shim.stg renders through StringTemplate 3 until brief 22 stage 4 replaces it. -->
+    <PackageReference Include="StringTemplate3" />
   </ItemGroup>
 </Project>

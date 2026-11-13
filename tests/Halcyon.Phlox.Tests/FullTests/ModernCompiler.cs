@@ -85,7 +85,7 @@ namespace CompilerTests.FullTests
         public void FailedCompileClearsBytecodeFromPreviousCompile()
         {
             TestListener listener = new TestListener();
-            MCompilerFrontend compiler = new MCompilerFrontend(listener, null, true);
+            MCompilerFrontend compiler = new MCompilerFrontend(listener, true);
 
             Assert.That(compiler.Compile(FloatScript), Is.Not.Null);
             Assert.That(compiler.GeneratedByteCode, Is.Not.Null.And.Not.Empty);
