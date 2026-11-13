@@ -36,7 +36,10 @@ run = "dotnet test Halcyon.slnx --filter 'Category!=Integration'"
 
 [tasks."test:integration"]
 description = "Run the Testcontainers-backed integration tests (needs Docker)"
-run = "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj"
+run = [
+  "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj",
+  "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj",
+]
 
 [tasks."test:all"]
 description = "Run every test"
@@ -45,6 +48,16 @@ run = "dotnet test Halcyon.slnx"
 [tasks.format]
 description = "Apply the repo's .editorconfig formatting"
 run = "dotnet format Halcyon.slnx"
+
+# The libraries published to NuGet from this repository (ADR 0026): Chattel, Chattel-AssetTools
+# and Halcyon.Whip.Client. Each carries its own version (VersionPrefix in its project file).
+[tasks.pack]
+description = "Pack the NuGet packages (Chattel, Chattel-AssetTools, Halcyon.Whip.Client) into artifacts/packages"
+run = [
+  "dotnet pack InWorldz/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj -c Release --output artifacts/packages",
+  "dotnet pack InWorldz/Chattel/Chattel.csproj -c Release --output artifacts/packages",
+  "dotnet pack InWorldz/Chattel-AssetTools/Chattel-AssetTools.csproj -c Release --output artifacts/packages",
+]
 
 [tasks.clean]
 description = "Remove build output"

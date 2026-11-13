@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Text;
 using Chattel;
 using InWorldz.Data.Assets.Stratus;
-using InWorldz.Whip.Client;
+using Halcyon.Whip.Client;
 using NSubstitute;
 using NUnit.Framework;
 using ProtoBuf;

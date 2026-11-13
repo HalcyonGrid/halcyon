@@ -110,7 +110,7 @@ namespace InWorldz.Data.Assets.Stratus {
 		/// </summary>
 		/// <returns>The equivalent StratusAsset.</returns>
 		/// <param name="whipAsset">WHIP asset.</param>
-		public static StratusAsset FromWHIPAsset(Whip.Client.Asset whipAsset) {
+		public static StratusAsset FromWHIPAsset(Halcyon.Whip.Client.Asset whipAsset) {
 			return new StratusAsset {
 				Id = Guid.Parse(whipAsset.Uuid),
 				Type = (sbyte)whipAsset.Type,
@@ -128,8 +128,8 @@ namespace InWorldz.Data.Assets.Stratus {
 		/// </summary>
 		/// <returns>The equivalent WHIP asset.</returns>
 		/// <param name="asset">StratusAsset to convert from.</param>
-		public static Whip.Client.Asset ToWHIPAsset(StratusAsset asset) {
-			return new Whip.Client.Asset(
+		public static Halcyon.Whip.Client.Asset ToWHIPAsset(StratusAsset asset) {
+			return new Halcyon.Whip.Client.Asset(
 				asset.Id.ToString(),
 				(byte)asset.Type,
 				asset.Local,

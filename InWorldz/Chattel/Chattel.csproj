@@ -1,17 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Imported from kf6kjg/chattel with its history (ADR 0026); its decisions are in docs/chattel/adr. -->
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <AssemblyName>Chattel</AssemblyName>
     <RootNamespace>Chattel</RootNamespace>
-    <IsPackable>true</IsPackable>
+    <PackageId>Chattel</PackageId>
+    <VersionPrefix>3.0.0</VersionPrefix>
+    <Authors>Ricky Curtice</Authors>
+    <Copyright>Copyright 2015-2026 InWorldz Halcyon developers and Ricky Curtice</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Nullable>enable</Nullable>
     <Description>Read and write Halcyon assets through WHIP and local storage.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
-    <PackageReference Include="InWorldz.Whip.Client" />
     <PackageReference Include="protobuf-net" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ChattelTests" />
   </ItemGroup>
+  <Import Project="../../eng/Package.props" />
 </Project>

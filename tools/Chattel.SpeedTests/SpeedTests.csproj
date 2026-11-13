@@ -5,6 +5,7 @@
     <RootNamespace>SpeedTests</RootNamespace>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NSubstitute" />
@@ -12,7 +13,7 @@
     <PackageReference Include="protobuf-net" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../InWorldz/Chattel/Chattel.csproj" />
   </ItemGroup>
   <ItemGroup><None Update="app.config" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

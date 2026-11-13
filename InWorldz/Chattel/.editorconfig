@@ -1,0 +1,4 @@
+# Chattel is indented with tabs; keep `dotnet format` from rewriting it to the
+# repository default (spaces). Imported with the code (ADR 0026).
+[*.cs]
+indent_style = tab

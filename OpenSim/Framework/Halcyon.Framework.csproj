@@ -15,7 +15,6 @@
 
   <ItemGroup>
     <PackageReference Include="C5" />
-    <PackageReference Include="Chattel" />
     <PackageReference Include="CoreJ2K.Skia" />
     <PackageReference Include="LibreMetaverse" />
     <PackageReference Include="LibreMetaverse.StructuredData" />
@@ -29,6 +28,11 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SmartThreadPool.dll" />
     <PackageReference Include="XmlRpcCs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built from this repository (ADR 0026). -->
+    <ProjectReference Include="../../InWorldz/Chattel/Chattel.csproj" />
   </ItemGroup>
 
 </Project>

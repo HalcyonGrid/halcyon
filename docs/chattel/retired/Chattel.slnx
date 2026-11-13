@@ -1,9 +1,0 @@
-<Solution>
-  <Project Path="Source/Chattel/Chattel.csproj" />
-  <Project Path="Source/Chattel-AssetTools/Chattel-AssetTools.csproj" />
-  <Project Path="Source/ChattelTests/ChattelTests.csproj" />
-  <Project Path="Source/Chattel-AssetToolsTests/Chattel-AssetToolsTests.csproj" />
-  <Project Path="Source/SpeedTests/SpeedTests.csproj" />
-  <Project Path="tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj" />
-  <Project Path="samples/QuickStart/QuickStart.csproj" />
-</Solution>

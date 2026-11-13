@@ -3,7 +3,13 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <AssemblyName>Chattel-AssetTools</AssemblyName>
     <RootNamespace>ChattelAssetTools</RootNamespace>
-    <IsPackable>true</IsPackable>
+    <PackageId>Chattel-AssetTools</PackageId>
+    <VersionPrefix>3.0.0</VersionPrefix>
+    <Authors>Ricky Curtice</Authors>
+    <Copyright>Copyright 2015-2026 InWorldz Halcyon developers and Ricky Curtice</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeSource>$(MSBuildProjectDirectory)/../Chattel/README.md</PackageReadmeSource>
+    <Nullable>enable</Nullable>
     <Description>JPEG and JPEG 2000 image decoding for Chattel assets using SkiaSharp.</Description>
   </PropertyGroup>
   <ItemGroup>
@@ -18,4 +24,5 @@
   <ItemGroup>
     <ProjectReference Include="../Chattel/Chattel.csproj" />
   </ItemGroup>
+  <Import Project="../../eng/Package.props" />
 </Project>

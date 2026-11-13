@@ -5,6 +5,7 @@
     <RootNamespace>ChattelTests</RootNamespace>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NUnit" />
@@ -12,11 +13,11 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="log4net" />
-    <PackageReference Include="InWorldz.Whip.Client" />
     <PackageReference Include="protobuf-net" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../InWorldz/Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../InWorldz/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fixtures/LegacyFormats/*.hex" LogicalName="ChattelTests.Fixtures.LegacyFormats.%(Filename)%(Extension)" />

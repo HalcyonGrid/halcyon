@@ -5,6 +5,7 @@
     <RootNamespace>ChattelAssetToolsTests</RootNamespace>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NUnit" />
@@ -15,7 +16,7 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Chattel/Chattel.csproj" />
-    <ProjectReference Include="../Chattel-AssetTools/Chattel-AssetTools.csproj" />
+    <ProjectReference Include="../../InWorldz/Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../InWorldz/Chattel-AssetTools/Chattel-AssetTools.csproj" />
   </ItemGroup>
 </Project>

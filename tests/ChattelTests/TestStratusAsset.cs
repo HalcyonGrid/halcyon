@@ -42,7 +42,7 @@ namespace ChattelTests {
 			Temporary = false,
 			Type = 12,
 		};
-		private static readonly InWorldz.Whip.Client.Asset WHIP_ASSET = new InWorldz.Whip.Client.Asset(
+		private static readonly Halcyon.Whip.Client.Asset WHIP_ASSET = new Halcyon.Whip.Client.Asset(
 			ASSET_ID.ToString("N"),
 			(byte)STRATUS_ASSET.Type,
 			STRATUS_ASSET.Local,
