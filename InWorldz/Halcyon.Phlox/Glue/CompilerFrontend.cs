@@ -160,13 +160,9 @@ namespace Halcyon.Phlox.Glue
                 //
                 // Type and more semantic checks
                 //
-                Compiler.Types types = new Compiler.Types(nodes, symtab);
-                types.TraceDestination = _traceRedirect;
-                types.Downup(t);
+                new Compiler.Passes.TypePass(symtab).Run((LSLAst)t);
 
-                nodes.Reset();
-
-                if (_listener.HasErrors() || types.NumberOfSyntaxErrors > 0)
+                if (_listener.HasErrors())
                 {
                     return null;
                 }
