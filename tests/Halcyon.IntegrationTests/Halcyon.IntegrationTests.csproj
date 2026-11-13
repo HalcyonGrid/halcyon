@@ -17,6 +17,10 @@
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
     <!-- Built first so the boot test can start it; not referenced as code. -->
     <ProjectReference Include="../../InWorldz/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the grid-mode test can start them; not referenced as code. -->
+    <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->
     <ProjectReference Include="../../tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
