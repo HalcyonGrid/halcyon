@@ -21,7 +21,7 @@ OUTPUTS4 = {
     'InWorldz/Halcyon.Phlox/Compiler/Parsing': ['LslLexer', 'LslParser', 'LslVisitor', 'LslBaseVisitor'],
 }
 OUTPUTS = {
-    'InWorldz/Halcyon.Phlox/Compiler': ['LSLLexer', 'LSLParser', 'Def', 'Types', 'Gen', 'Analyze'],
+    'InWorldz/Halcyon.Phlox/Compiler': ['LSLLexer', 'LSLParser', 'Types', 'Gen', 'Analyze'],
     'InWorldz/Halcyon.Phlox/ByteCompiler': ['AssemblerLexer', 'AssemblerParser'],
     'tools/Halcyon.Phlox.Tools': ['FuncProtoToShimLexer', 'FuncProtoToShimParser'],
 }
@@ -87,7 +87,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='phlox-grammar-') as directory:
         subprocess.run(['java', '-jar', str(generator()), '-o', directory,
-                        'LSL.g', 'Def.g', 'Types.g', 'Gen.g', 'Analyze.g',
+                        'LSL.g', 'Types.g', 'Gen.g', 'Analyze.g',
                         'Assembler.g', 'FuncProtoToShim.g'], cwd=GRAMMAR, check=True)
         out4 = Path(directory) / 'antlr4'
         subprocess.run(['java', '-jar', str(download(URL4, SHA256_4, 'antlr4-4.13.1-complete.jar')),

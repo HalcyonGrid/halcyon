@@ -149,13 +149,9 @@ namespace Halcyon.Phlox.Glue
                 SymbolTable symtab = new SymbolTable(tokens, Defaults.SystemMethods.Values, DefaultConstants.Constants.Values);
                 symtab.StatusListener = _listener;
 
-                Def def = new Def(nodes, symtab);
-                def.TraceDestination = _traceRedirect;
-                def.Downup(t);
+                new Compiler.Passes.DefinitionPass(symtab).Run((LSLAst)t);
 
-                nodes.Reset();
-
-                if (_listener.HasErrors() || def.NumberOfSyntaxErrors > 0)
+                if (_listener.HasErrors())
                 {
                     return null;
                 }

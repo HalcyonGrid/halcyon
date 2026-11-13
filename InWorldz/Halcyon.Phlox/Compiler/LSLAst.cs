@@ -22,5 +22,11 @@ namespace Halcyon.Phlox.Compiler
             : base(t)
         {
         }
+
+        /// <summary>The i-th child as an LSLAst.</summary>
+        public LSLAst Child(int i)
+        {
+            return (LSLAst)GetChild(i);
+        }
     }
 }
