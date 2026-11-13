@@ -6,6 +6,8 @@
     consumer in this repository.
   -->
   <PropertyGroup>
+    <!-- Directory.Build.props sets TargetFramework for single-target projects; clear it so both targets build. -->
+    <TargetFramework></TargetFramework>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <AssemblyName>Halcyon.Whip.Client</AssemblyName>
     <RootNamespace>Halcyon.Whip.Client</RootNamespace>

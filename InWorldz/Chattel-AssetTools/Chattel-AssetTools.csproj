@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Directory.Build.props sets TargetFramework for single-target projects; clear it so both targets build. -->
+    <TargetFramework></TargetFramework>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <AssemblyName>Chattel-AssetTools</AssemblyName>
     <RootNamespace>ChattelAssetTools</RootNamespace>
