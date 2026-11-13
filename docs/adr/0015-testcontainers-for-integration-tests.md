@@ -21,8 +21,8 @@ The central test starts the real simulator executable as a child process: standa
 
 - Writing that one test found five defects that the compiler and the unit tests had not: UUID objects passed as query parameters (the old driver stringified them, MySqlConnector refuses), the estate tables living in a different database from the region tables, a service-registry lookup that the deleted asset cache used to satisfy, a Windows-only socket control code, and a tick counter that fell back to a wrapping 32-bit value off Windows.
 - The base schema loads on MySQL 8.4 with `sql_mode` cleared. The dumps predate strict mode; making them strict-clean is separate work.
-- There is no WHIP container yet, so asset access against a real asset server is untested. No public image is known; building one from the whip-server sources, or from WHIP-LRU, is the next fixture to add.
-- Not covered: grid mode with the three grid servers, a viewer logging in, scripts running, physics beyond start-up.
+- Asset access against a real WHIP server is tested: `WhipServer` builds the C++ whip-server from its public repository into a local image (no public image exists), shared with `tests/Chattel.IntegrationTests`, and `WhipAssetTests` and `SimulatorBootTests` use it. `GridModeBootTests` starts the three grid servers and a grid-mode simulator.
+- Not covered: a viewer logging in, scripts running, physics beyond start-up.
 - Integration tests need Docker and take about a minute, most of it the MySQL container starting. CI must run them on a Linux runner.
 
 ## Evidence
