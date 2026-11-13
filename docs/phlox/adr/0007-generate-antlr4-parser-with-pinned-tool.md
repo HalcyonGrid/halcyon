@@ -25,9 +25,9 @@ project is active.
 
 Use option 2. `generate-grammar.py` downloads the ANTLR 4.13.1 tool from Maven Central,
 verifies its SHA-256, and generates `Compiler/Parsing/Lsl{Lexer,Parser,Visitor,BaseVisitor}.cs`
-from `grammar/Lsl.g4`; the same `phlox:grammar` and `phlox:grammar:check` tasks cover both
-ANTLR versions while both exist. The tool version follows the runtime package's version, not
-the newest tool.
+from `grammar/Lsl.g4`, through the `phlox:grammar` and `phlox:grammar:check` tasks (which
+covered ANTLR 3 too until brief 22 removed it). The tool version follows the runtime package's
+version, not the newest tool.
 
 ## Consequences
 

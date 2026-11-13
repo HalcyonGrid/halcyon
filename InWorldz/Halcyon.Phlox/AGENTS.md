@@ -10,12 +10,12 @@ repository and was adapted to this layout.
   (`ByteCompiler/`), runtime (`VM/`), values, listeners, syscall contracts and opcodes
   (`Types/`), script and state serialization (`Serialization/`), and the host-facing
   glue (`Glue/`).
-- `grammar/`: the ANTLR 3 grammar and template sources; see [grammar/AGENTS.md](grammar/AGENTS.md).
+- `grammar/`: the ANTLR 4 grammar `Lsl.g4`; see [grammar/AGENTS.md](grammar/AGENTS.md).
 - `tests/Halcyon.Phlox.Tests/`: compiler, bytecode, VM and serialized-state tests, with
   the state fixtures. `tests/Halcyon.IntegrationTests/Phlox/`: the container test.
-- `tools/Halcyon.Phlox.CompilerRunner/`: command-line compiler. `tools/Halcyon.Phlox.Tools/`:
-  function-prototype and shim generation tooling (its inputs have drifted from the
-  checked-in tables; see `docs/phlox/migration.md`).
+- `tools/Halcyon.Phlox.CompilerRunner/`: command-line compiler. `tools/phlox-corpus/`: the
+  scripts that built and measure the golden corpus.
+- `tests/Halcyon.Phlox.Tests/Corpus/`: the golden corpus (see its README).
 - `docs/phlox/`: architecture, migration status and bytecode notes. Phlox's own decisions are in `docs/phlox/adr/`; decisions that bind all of Halcyon are in `docs/adr/`.
 
 ## Working agreements
@@ -46,7 +46,16 @@ repository and was adapted to this layout.
 - Phlox depends on nothing in Halcyon, and keeps it that way (ADR 0024). If it ever needs
   a Halcyon type, merge the assemblies instead of adding an abstraction.
 - Avoid new runtime dependencies unless required.
-- Do not hand-edit generated lexer or parser code: change the grammar, run
-  `mise run phlox:grammar`, and check with `mise run phlox:grammar:check`.
+- Do not hand-edit generated lexer or parser code (`Compiler/Parsing/Lsl*.cs` except
+  `LslAstBuilder.cs`): change `grammar/Lsl.g4`, run `mise run phlox:grammar`, and check with
+  `mise run phlox:grammar:check`.
+- The golden corpus is the compatibility net: every compiling script must keep byte-identical
+  bytecode, and every diagnostic its text. A change that moves a golden is either a bug or a
+  deliberate decision, made in its own commit with the goldens re-recorded
+  (`PHLOX_GOLDEN_UPDATE=1`) and the reason in the message. Add a corpus script, recorded
+  before the change, for any behaviour you are about to touch that the corpus does not cover.
+- The LSL function tables (`Types/Defaults.cs`, `Glue/SyscallShim.cs`, `Glue/ISystemAPI.cs`)
+  are maintained by hand, in step; `FullTests/FunctionTables.cs` checks they agree. A new
+  function takes the next `TableIndex`; existing ones never change, compiled scripts store them.
 - Keep tests on observable language semantics, bytecode behaviour, runtime state and
   compatibility.

@@ -5,8 +5,8 @@ every script in a Halcyon region. `InWorldz/InWorldz.Phlox.Engine` (project
 `Halcyon.Scripting`) hosts it inside the simulator and supplies the LSL API.
 
 It can also be used on its own: to compile and run LSL, or to build tools on the compiler
-(code completion, refactoring). It depends on Antlr3.Runtime, StringTemplate3,
-LibreMetaverse.Types and protobuf-net, and on nothing in Halcyon (ADR 0024).
+(code completion, refactoring). It depends on Antlr4.Runtime.Standard, LibreMetaverse.Types
+and protobuf-net, and on nothing in Halcyon (ADR 0024).
 
 ## Provenance
 
@@ -25,14 +25,15 @@ Licensed under the Apache License 2.0; see [LICENSE](LICENSE) here and
 
 ## Layout
 
-- `Compiler/` ANTLR 3 generated lexer, parser and tree walkers for LSL, with the symbol
-  table and code generator. The grammars (`*.g`) are in `grammar/`.
-- `ByteCompiler/` assembler from the textual bytecode the compiler emits.
+- `Compiler/` the LSL compiler: `Parsing/` (the ANTLR 4 lexer and parser generated from
+  `grammar/Lsl.g4`, and `LslAstBuilder`, which turns the parse tree into the AST), the AST
+  (`LSLAst`), the symbol table, and `Passes/` (definitions, types and checks, control paths,
+  and `AssemblyEmitter`, which writes the bytecode assembly).
+- `ByteCompiler/` the assembler (`Assembler`, hand-written) and the bytecode generator.
 - `VM/` the interpreter and its runtime state.
 - `Types/`, `Serialization/` LSL value types and script state serialization (protobuf-net).
 - `Glue/` the front end the engine calls (`CompilerFrontend`) and the syscall contracts.
-- `grammar/ByteCode.stg` the StringTemplate group the code generator renders through; it is
-  embedded in the assembly.
+- `grammar/Lsl.g4` the grammar, and the script that regenerates its C#.
 
 ## Build, test, regenerate
 
@@ -40,7 +41,7 @@ Licensed under the Apache License 2.0; see [LICENSE](LICENSE) here and
 mise run build
 mise run test                 # includes tests/Halcyon.Phlox.Tests
 mise run test:integration     # includes the container test of the command-line compiler
-mise run phlox:grammar        # regenerate the parsers from grammar/ (needs Java, fetched by mise)
+mise run phlox:grammar        # regenerate the parser from grammar/Lsl.g4 (needs Java, fetched by mise)
 mise run phlox:grammar:check  # fail if the generated code is stale
 ```
 

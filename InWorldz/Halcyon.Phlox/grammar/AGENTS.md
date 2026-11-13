@@ -1,18 +1,15 @@
 # Grammar guidance
 
-- The `.g` files in this directory are the authoritative ANTLR3 grammar and
-  template sources. Generated C# lexer/parser code currently lives under
-  `InWorldz/Halcyon.Phlox/Compiler` and `InWorldz/Halcyon.Phlox/ByteCompiler` (and the
-  function-prototype parser in `tools/Halcyon.Phlox.Tools`).
-- Make grammar and template edits at the source, then regenerate the matching
-  artifacts with the repository's configured generator before considering
-  the change complete: `mise run phlox:grammar` (it runs `generate-grammar.py` here with the
-  ANTLR 3.5.3 Java tool) and `mise run phlox:grammar:check` to verify. Keep generated
-  outputs in sync with their inputs.
-- Preserve token, AST, bytecode, and error-reporting contracts unless the
-  change deliberately updates their consumers and has regression coverage.
-- Do not claim an ANTLR4 migration unless the grammar, generation pipeline,
-  and generated/runtime dependencies have all been migrated and verified.
-- Keep generator setup reproducible through the pinned toolchain; avoid local
-  executable paths or generated artifacts from a different generator version.
-
+- `Lsl.g4` is the LSL grammar (ANTLR 4). Its generated C# is checked in under
+  `InWorldz/Halcyon.Phlox/Compiler/Parsing/` (`LslLexer`, `LslParser`, `LslVisitor`,
+  `LslBaseVisitor`) and must match it: after editing the grammar run `mise run phlox:grammar`
+  (the pinned ANTLR 4.13.1 tool, checksum-verified; ADR phlox/0007), and
+  `mise run phlox:grammar:check` before committing.
+- The grammar mirrors the former ANTLR 3 `LSL.g` rule for rule, and `LslAstBuilder` builds the
+  AST that grammar's rewrite rules built. Rule names, alternative order and the expression
+  chain are what make the parse, the AST and the token spans (quoted in error messages) come
+  out the same; read the grammar's header before changing any of them.
+- Lexer rules named `ERR_` and the error strategy in `SyntaxErrorReporter.cs` reproduce ANTLR 3's
+  syntax-error messages, which the golden corpus pins.
+- The tool version follows the `Antlr4.Runtime.Standard` package in `Directory.Packages.props`;
+  move both together, in `generate-grammar.py` (URL and SHA-256).

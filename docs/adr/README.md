@@ -40,7 +40,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) | Accepted | 2026-11-12 |
 | 0023 | [Halcyon will build its own WebRTC voice, but not in this release](0023-own-webrtc-voice-later.md) | Accepted | 2026-11-12 |
 | 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) | Implemented; point 2 superseded by 0025 | 2026-11-12 |
-| 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Implemented (import); port in progress | 2026-11-12 |
+| 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Implemented | 2026-11-12 |
 
 Records from 0008 onward document the 2026 modernization.
 

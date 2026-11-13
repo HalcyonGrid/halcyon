@@ -1,7 +1,7 @@
 # 0002. Retrospective: use ANTLR3 grammar sources and generated parsers
 
-- Status: Accepted as historical architecture; parser-generator modernization
-  remains open
+- Status: Superseded by ADR 0025 and ADR phlox/0007 (the compiler moved to ANTLR 4,
+  handoff brief 22, 2026-11-12)
 - Decision period: at least 2018
 - Record type: Retrospective; original rationale was not recorded
 

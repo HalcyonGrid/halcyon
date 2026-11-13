@@ -24,9 +24,9 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon.Framework | `OpenSim/Framework/` | Shared by the simulator and the grid servers: core types, config, console, HTTP/XML-RPC, JWT, grid-level MySQL data access, inventory storage |
 | Halcyon.Region | `OpenSim/Region/` | A region: scene graph, region modules, viewer client stack, region persistence, physics abstraction, meshing |
 | Halcyon.Scripting | `InWorldz/InWorldz.Phlox.Engine/` | Hosts the Phlox VM in a region; implements the LSL API |
-| Halcyon.Phlox | `InWorldz/Halcyon.Phlox/` | The LSL compiler and VM, imported with its history from the Phlox repository (ADR 0024, 0025). Depends on nothing in Halcyon. Read its [AGENTS.md](InWorldz/Halcyon.Phlox/AGENTS.md) before touching it; its generated parsers come from its `grammar/` via `mise run phlox:grammar` |
+| Halcyon.Phlox | `InWorldz/Halcyon.Phlox/` | The LSL compiler and VM, imported with its history from the Phlox repository (ADR 0024, 0025). Depends on nothing in Halcyon. Read its [AGENTS.md](InWorldz/Halcyon.Phlox/AGENTS.md) before touching it; its generated parser comes from `grammar/Lsl.g4` via `mise run phlox:grammar` |
 | Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine. The only project that references JoltPhysicsSharp |
-| Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `Halcyon.Phlox.Tools` (function-table generator; see `docs/phlox/migration.md`) |
+| Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`) | NUnit. `tests/legacy/` is not built: old fixtures awaiting triage |
