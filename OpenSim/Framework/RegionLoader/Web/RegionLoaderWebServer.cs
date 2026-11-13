@@ -26,8 +26,8 @@
  */
 
 using System;
-using System.IO;
-using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Reflection;
 using System.Xml;
 using log4net;
@@ -35,17 +35,32 @@ using Nini.Config;
 
 namespace OpenSim.Framework.RegionLoader.Web
 {
+    /// <summary>
+    /// Loads region definitions from a web server (region_info_source = "webserver",
+    /// regionload_webserver_url). The server answers with
+    /// &lt;Regions&gt;&lt;Root&gt;&lt;Config sim_UUID="..." .../&gt;&lt;/Root&gt;&lt;/Regions&gt;, as the website toolkit's
+    /// RegXML page does. Attributes this code does not know are ignored.
+    /// </summary>
     public class RegionLoaderWebServer : IRegionLoader
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private IConfigSource m_configSource;
 
+        /// <summary>How long to wait for the web server. 45 seconds, as it always was.</summary>
+        public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(45);
+
         public void SetIniConfigSource(IConfigSource configSource)
         {
             m_configSource = configSource;
         }
 
+        /// <summary>
+        /// Downloads and parses the region definitions.
+        /// </summary>
+        /// <returns>The regions, or null (after logging why) when there is no usable answer: no
+        /// configuration, an empty URL, a server that cannot be reached or answers an error, or a
+        /// body that is not a Regions document.</returns>
         public RegionInfo[] LoadRegions()
         {
             if (m_configSource == null)
@@ -53,48 +68,70 @@ namespace OpenSim.Framework.RegionLoader.Web
                 m_log.Error("[WEBLOADER]: Unable to load configuration source!");
                 return null;
             }
-            else
+
+            IConfig startupConfig = (IConfig) m_configSource.Configs["Startup"];
+            string url = startupConfig.GetString("regionload_webserver_url", String.Empty).Trim();
+            if (String.IsNullOrEmpty(url))
             {
-                IConfig startupConfig = (IConfig) m_configSource.Configs["Startup"];
-                string url = startupConfig.GetString("regionload_webserver_url", String.Empty).Trim();
-                if (String.IsNullOrEmpty(url))
+                m_log.Error("[WEBLOADER]: Unable to load webserver URL - URL was empty.");
+                return null;
+            }
+
+            try
+            {
+                string xmlSource = Download(url);
+                m_log.Debug("[WEBLOADER]: Done downloading region information from server. Total Bytes: " +
+                            xmlSource.Length);
+
+                XmlDocument xmlDoc = new XmlDocument();
+                xmlDoc.LoadXml(xmlSource);
+
+                XmlElement regions = xmlDoc.DocumentElement;
+                if (regions == null || regions.Name != "Regions")
                 {
-                    m_log.Error("[WEBLOADER]: Unable to load webserver URL - URL was empty.");
+                    m_log.ErrorFormat("[WEBLOADER]: {0} did not answer with a Regions document.", url);
                     return null;
                 }
-                else
-                {
-                    HttpWebRequest webRequest = (HttpWebRequest) WebRequest.Create(url);
-                    webRequest.Timeout = 45000; //30 Second Timeout
-                    m_log.Debug("[WEBLOADER]: Sending Download Request...");
-                    HttpWebResponse webResponse = (HttpWebResponse) webRequest.GetResponse();
-                    m_log.Debug("[WEBLOADER]: Downloading Region Information From Remote Server...");
-                    StreamReader reader = new StreamReader(webResponse.GetResponseStream());
-                    string xmlSource = String.Empty;
-                    string tempStr = reader.ReadLine();
-                    while (tempStr != null)
-                    {
-                        xmlSource = xmlSource + tempStr;
-                        tempStr = reader.ReadLine();
-                    }
-                    m_log.Debug("[WEBLOADER]: Done downloading region information from server. Total Bytes: " +
-                                xmlSource.Length);
-                    XmlDocument xmlDoc = new XmlDocument();
-                    xmlDoc.LoadXml(xmlSource);
-                    if (xmlDoc.FirstChild.Name == "Regions")
-                    {
-                        RegionInfo[] regionInfos = new RegionInfo[xmlDoc.FirstChild.ChildNodes.Count];
-                        int i;
-                        for (i = 0; i < xmlDoc.FirstChild.ChildNodes.Count; i++)
-                        {
-                            m_log.Debug(xmlDoc.FirstChild.ChildNodes[i].OuterXml);
-                            regionInfos[i] =
-                                new RegionInfo("REGION CONFIG #" + (i + 1), xmlDoc.FirstChild.ChildNodes[i],false,m_configSource);
-                        }
 
-                        return regionInfos;
-                    }
-                    return null;
+                RegionInfo[] regionInfos = new RegionInfo[regions.ChildNodes.Count];
+                for (int i = 0; i < regions.ChildNodes.Count; i++)
+                {
+                    m_log.Debug(regions.ChildNodes[i].OuterXml);
+                    regionInfos[i] = new RegionInfo("REGION CONFIG #" + (i + 1), regions.ChildNodes[i], false, m_configSource);
+                }
+
+                return regionInfos;
+            }
+            catch (TaskCanceledException)
+            {
+                m_log.ErrorFormat("[WEBLOADER]: {0} did not answer within {1} seconds.", url, Timeout.TotalSeconds);
+                return null;
+            }
+            catch (HttpRequestException e)
+            {
+                m_log.ErrorFormat("[WEBLOADER]: Could not get the region information from {0}: {1}", url, e.Message);
+                return null;
+            }
+            catch (XmlException e)
+            {
+                m_log.ErrorFormat("[WEBLOADER]: {0} answered with XML that cannot be read: {1}", url, e.Message);
+                return null;
+            }
+        }
+
+        private string Download(string url)
+        {
+            using (HttpClient client = new HttpClient { Timeout = Timeout })
+            {
+                m_log.Debug("[WEBLOADER]: Sending Download Request...");
+                using (HttpResponseMessage response = client.GetAsync(url).GetAwaiter().GetResult())
+                {
+                    response.EnsureSuccessStatusCode();
+                    m_log.Debug("[WEBLOADER]: Downloading Region Information From Remote Server...");
+                    string text = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+
+                    // Lines were always joined without their breaks.
+                    return String.Concat(text.Split(new[] { '\r', '\n' }, StringSplitOptions.None));
                 }
             }
         }
