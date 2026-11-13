@@ -91,6 +91,54 @@ namespace Halcyon.Phlox.Glue
                 "Halcyon.Phlox.ByteCode.stg") ?? throw new InvalidOperationException("Embedded bytecode templates are missing."));
         }
 
+        // Brief 22 spike: PHLOX_PARSER=antlr4 selects the ANTLR 4 front end (grammar/Lsl.g4).
+        internal static readonly bool UseAntlr4Parser = Environment.GetEnvironmentVariable("PHLOX_PARSER") == "antlr4";
+
+        private CommonTree ParseWithAntlr3(ICharStream input, LSLTreeAdaptor lslAdaptor, out ITokenStream tokenStream)
+        {
+            LSLLexer lex = new LSLLexer(input);
+            CommonTokenStream tokens = new CommonTokenStream(lex);
+            tokenStream = tokens;
+            LSLParser p = new LSLParser(tokens);
+            p.TreeAdaptor = lslAdaptor;
+            p.TraceDestination = _traceRedirect;
+            lex.TraceDestination = _traceRedirect;
+            var r = p.prog();
+
+            if (lex.NumberOfSyntaxErrors > 0 || p.NumberOfSyntaxErrors > 0)
+            {
+                _listener.Error(Convert.ToString(lex.NumberOfSyntaxErrors + p.NumberOfSyntaxErrors, System.Globalization.CultureInfo.InvariantCulture) + " syntax error(s)");
+                return null;
+            }
+
+            return (CommonTree)r.Tree;
+        }
+
+        private CommonTree ParseWithAntlr4(ICharStream input, LSLTreeAdaptor lslAdaptor, out ITokenStream tokenStream)
+        {
+            tokenStream = null;
+            var errors = new Compiler.Parsing.SyntaxErrorReporter(_traceRedirect);
+            var lexer = new Compiler.Parsing.LslLexer(new Antlr4.Runtime.AntlrInputStream(input.Substring(0, input.Count)));
+            lexer.RemoveErrorListeners();
+            lexer.AddErrorListener(errors);
+            var tokens = new Antlr4.Runtime.CommonTokenStream(lexer);
+            var parser = new Compiler.Parsing.LslParser(tokens);
+            parser.RemoveErrorListeners();
+            parser.AddErrorListener(errors);
+            var tree = parser.prog();
+
+            if (errors.Count > 0)
+            {
+                _listener.Error(Convert.ToString(errors.Count, System.Globalization.CultureInfo.InvariantCulture) + " syntax error(s)");
+                return null;
+            }
+
+            tokens.Fill();
+            var builder = new Compiler.Parsing.LslAstBuilder(lslAdaptor, tokens.GetTokens());
+            tokenStream = builder.TokenStream;
+            return builder.Prog(tree);
+        }
+
         public VM.CompiledScript Compile(ICharStream input)
         {
             _byteCode = null;
@@ -102,17 +150,10 @@ namespace Halcyon.Phlox.Glue
                 //
                 // Initial parse and AST creation
                 //
-                LSLLexer lex = new LSLLexer(input);
-                CommonTokenStream tokens = new CommonTokenStream(lex);
-                LSLParser p = new LSLParser(tokens);
-                p.TreeAdaptor = lslAdaptor;
-                p.TraceDestination = _traceRedirect;
-                lex.TraceDestination = _traceRedirect;
-                var r = p.prog();
-
-                if (lex.NumberOfSyntaxErrors > 0 || p.NumberOfSyntaxErrors > 0)
+                ITokenStream tokens;
+                CommonTree t = UseAntlr4Parser ? ParseWithAntlr4(input, lslAdaptor, out tokens) : ParseWithAntlr3(input, lslAdaptor, out tokens);
+                if (t == null)
                 {
-                    _listener.Error(Convert.ToString(lex.NumberOfSyntaxErrors + p.NumberOfSyntaxErrors, System.Globalization.CultureInfo.InvariantCulture) + " syntax error(s)");
                     return null;
                 }
 
@@ -120,7 +161,6 @@ namespace Halcyon.Phlox.Glue
                 //
                 // Definitions
                 //
-                CommonTree t = (CommonTree)r.Tree;
                 CommonTreeNodeStream nodes = new CommonTreeNodeStream(lslAdaptor, t);
                 nodes.TokenStream = tokens;
 

@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="Antlr3.Runtime" />
+    <PackageReference Include="Antlr4.Runtime.Standard" />
     <PackageReference Include="StringTemplate3" />
     <PackageReference Include="LibreMetaverse.Types" />
     <PackageReference Include="protobuf-net" />
