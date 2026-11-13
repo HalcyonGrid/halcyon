@@ -171,7 +171,8 @@ namespace Halcyon.Aperture {
 				}
 			}
 
-			// RunContinuationsAsynchronously: the callbacks below run inside Chattel's read or inside RESUME; the rest of this request must not.
+			// RunContinuationsAsynchronously: the callbacks below run where Chattel's read completes, or inside a control request (a full pause
+			// queue); the rest of this request must not.
 			var completion = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 			using var aborted = context.RequestAborted.Register(() => completion.TrySetCanceled());
 
@@ -196,6 +197,11 @@ namespace Halcyon.Aperture {
 					case AssetErrorType.QueueFilled:
 						LOG.Warn($"Request from {remote} had to be dropped because cap {capId} is paused and filled. {error.Message}");
 						completion.TrySetResult(Reply.ServiceUnavailable());
+					break;
+					case AssetErrorType.ReadFailed:
+						// The asset server could not be read: 500, which viewers retry, as the C++ server answered while WHIP was down.
+						LOG.Error($"Failed to get {named[0]} {assetId} for {remote} on cap {capId}: {error.Message}");
+						completion.TrySetResult(Reply.InternalServerError());
 					break;
 					default:
 						LOG.Warn($"Request from {remote} had unexpected error! {error.Message}");

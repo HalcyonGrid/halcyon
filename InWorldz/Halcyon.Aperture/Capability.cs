@@ -26,9 +26,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using InWorldz.Data.Assets.Stratus;
 
 namespace Halcyon.Aperture {
 	internal class Capability {
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
 		public const uint MAX_QUEUED_REQUESTS = 50;
 
 		private readonly Chattel.ChattelReader _reader;
@@ -155,22 +159,20 @@ namespace Halcyon.Aperture {
 			return queued;
 		}
 
-		/// <summary>Reads the assets for the requests that were held, and answers them. Each is answered once.</summary>
+		/// <summary>
+		/// Starts reading the assets for the requests that were held, in the order they came in; each is answered, once, when its
+		/// read completes. The RESUME or REMCAP that released them does not wait for the reads, as the C++ server did not.
+		/// </summary>
 		private void Fulfill(Queue<AssetRequest> queued) {
 			foreach (var assetRequest in queued) {
-				try {
-					HandleRequest(assetRequest.AssetId, assetRequest.Respond, assetRequest.Respond);
-				}
-				catch (Exception e) when (!(e is AssetAlreadySetException)) {
-					// One failed read must not leave the others held, or fail the RESUME that released them.
-					assetRequest.Respond(new AssetError {
-						Error = AssetErrorType.ReadFailed,
-						Message = e.Message,
-					});
-				}
+				HandleRequest(assetRequest.AssetId, assetRequest.Respond, assetRequest.Respond);
 			}
 		}
 
+		/// <summary>
+		/// Starts the read and returns; the answer goes to <paramref name="handler"/> or <paramref name="errHandler"/> when it is done.
+		/// No thread waits on the asset server meanwhile.
+		/// </summary>
 		private void HandleRequest(Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
 			var reader = _reader;
 			if (reader == null) {
@@ -182,24 +184,53 @@ namespace Halcyon.Aperture {
 				return;
 			}
 
-			reader.GetAssetAsync(assetId, asset => {
-				if (asset == null) {
-					errHandler(new AssetError {
-						Error = AssetErrorType.AssetIdUnknown,
-						Message = $"Could not find any asset with ID {assetId}",
-					});
-					return;
-				}
+			_ = ReadAndAnswerAsync(reader, assetId, handler, errHandler);
+		}
 
-				if (!_options.ValidTypes.Contains(asset.Type) || AssetKinds.NeverServedTypes.Contains(asset.Type)) {
-					errHandler(new AssetError {
-						Error = AssetErrorType.AssetTypeWrong,
-					});
-					return;
-				}
+		private async Task ReadAndAnswerAsync(Chattel.ChattelReader reader, Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
+			StratusAsset asset;
+			try {
+				asset = await reader.GetAssetAsync(assetId).ConfigureAwait(false);
+			}
+			catch (Exception e) {
+				// No asset server could answer: that is not evidence that the asset is missing.
+				AnswerError(assetId, errHandler, AssetErrorType.ReadFailed, e.Message);
+				return;
+			}
 
+			if (asset == null) {
+				AnswerError(assetId, errHandler, AssetErrorType.AssetIdUnknown, $"Could not find any asset with ID {assetId}");
+				return;
+			}
+
+			if (!_options.ValidTypes.Contains(asset.Type) || AssetKinds.NeverServedTypes.Contains(asset.Type)) {
+				AnswerError(assetId, errHandler, AssetErrorType.AssetTypeWrong, null);
+				return;
+			}
+
+			try {
 				handler(asset);
-			});
+			}
+			catch (Exception e) when (!(e is AssetAlreadySetException)) {
+				// Not answered (a held request's handler throws before it counts as answered), so answer it with the failure.
+				AnswerError(assetId, errHandler, AssetErrorType.ReadFailed, e.Message);
+			}
+			catch (Exception e) {
+				LOG.Error($"Answering the request for asset {assetId} failed.", e);
+			}
+		}
+
+		/// <summary>Nobody is left to throw to once a read has completed, so a failure to answer is logged.</summary>
+		private static void AnswerError(Guid assetId, AssetRequest.AssetErrorHandler errHandler, AssetErrorType error, string message) {
+			try {
+				errHandler(new AssetError {
+					Error = error,
+					Message = message,
+				});
+			}
+			catch (Exception e) {
+				LOG.Error($"Answering the request for asset {assetId} with {error} failed.", e);
+			}
 		}
 	}
 }

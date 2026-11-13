@@ -43,9 +43,9 @@ case and all. A wrong token is `400` and changes nothing. A reply that succeeds 
 | Route | What it does | Answers |
 | --- | --- | --- |
 | `ADDCAP` | Registers the capability. With a bandwidth, limits it to that many bytes per second; without, or with 0, it is not limited. | `200`. Registering one that is registered is `200` too, and a bandwidth replaces its limit. `400`: a bandwidth that is not a whole number of 0 or more. |
-| `REMCAP` | Removes the capability. Requests held for it (paused) are answered from the store as it goes. | `200`, also if it is not registered. |
+| `REMCAP` | Removes the capability. Requests held for it (paused) are read and answered from the store as it goes; `REMCAP` answers without waiting for those reads. | `200`, also if it is not registered. |
 | `PAUSE` | Holds every request for the capability from now on, up to 50; the 51st takes the oldest out with `503`. No thread is held: a held request waits on a task. | `200`, also twice, and also if the capability is not registered (nothing is remembered then). |
-| `RESUME` | Answers every held request, in the order they came in, and lets new ones through. | `200`, also if not paused or not registered. |
+| `RESUME` | Lets every held request through, their reads starting in the order they came in, and new ones too. It answers at once, as the C++ server did; each held request is answered when its own read completes. | `200`, also if not paused or not registered. |
 | `LIMIT` | Sets the capability's limit, in bytes per second, replacing the old one; 0 lifts it. A limit of 319,000 or more (the viewer slider's maximum) is raised to at least 625,000, so a viewer asking for the most gets about 5 Mbit. | `200`. `400`: no bandwidth, one that is not a whole number of 0 or more, or a capability that is not registered. |
 
 ### Bandwidth limits
