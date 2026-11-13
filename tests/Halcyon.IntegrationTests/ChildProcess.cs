@@ -56,12 +56,19 @@ namespace Halcyon.IntegrationTests
 
         /// <param name="project">Project (and assembly) name, for example Halcyon.UserServer.</param>
         public ChildProcess(string project, string workingDirectory, params string[] arguments)
+            : this(project, project, workingDirectory, arguments)
         {
-            Name = project;
+        }
+
+        /// <param name="project">Project name, which is its output folder, for example Halcyon.Aperture.</param>
+        /// <param name="assembly">The assembly it builds, when that is not the project's name, for example aperture.</param>
+        public ChildProcess(string project, string assembly, string workingDirectory, string[] arguments)
+        {
+            Name = assembly;
 
             // .../artifacts/bin/Halcyon.IntegrationTests/<configuration>/ -> .../artifacts/bin/<project>/<configuration>/
             DirectoryInfo testOutput = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-            string dll = Path.Combine(testOutput.Parent.Parent.FullName, project, testOutput.Name, project + ".dll");
+            string dll = Path.Combine(testOutput.Parent.Parent.FullName, project, testOutput.Name, assembly + ".dll");
 
             Assert.That(File.Exists(dll), Is.True, "Build output not found at " + dll);
 
