@@ -1106,6 +1106,18 @@ namespace Halcyon.Phlox.Compiler
             return toType;
         }
 
+        /// <summary>A token of the script by its index.</summary>
+        public Antlr.Runtime.IToken TokenAt(int index)
+        {
+            return _tokens.Get(index);
+        }
+
+        /// <summary>The source text of a range of tokens.</summary>
+        public string TextOf(int startToken, int stopToken)
+        {
+            return _tokens.ToString(startToken, stopToken);
+        }
+
         public string text(LSLAst t)
         {
             string ts = "";

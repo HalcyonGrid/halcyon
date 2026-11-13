@@ -10,6 +10,8 @@ namespace Halcyon.Phlox.Compiler.Passes
     /// <item>Each node, on the way up, is tried against one pattern chosen by its type. A
     /// pattern that does not match the node's shape fails silently, and any checks it already
     /// ran stay run (ANTLR 3 returned as soon as a match failed; nothing undid the actions).</item>
+    /// <item>A call on anything but a function name is reported here (it used to fail only in
+    /// the generator).</item>
     /// <item>Patterns re-walk their operands: an EXPR node is typed when it is reached, and
     /// again by an enclosing EXPR, assignment statement or return. A type error inside a
     /// nested expression is therefore reported once per enclosing pattern, as it always was.</item>
@@ -247,7 +249,23 @@ namespace Halcyon.Phlox.Compiler.Passes
             {
                 // ^(METHOD_CALL ID ^(ELIST expr*))
                 Children(t, 2);
-                LSLAst id = Expect(t.Child(0), LSLParser.ID);
+                LSLAst callee = t.Child(0);
+                if (callee.Type != LSLParser.ID)
+                {
+                    // The grammar lets any primary be called ("x"(1), llGetTime()(1)). Types.g
+                    // matched nothing and Gen.g failed with tree-parser noise; say what is wrong
+                    // (a defect fixed in brief 22).
+                    // The callee's source runs from its first token (its span's start when that is
+                    // earlier, as for a parenthesised one; a call inside has no span of its own) to the
+                    // token before this call's '('.
+                    int start = FirstToken(callee).Token.TokenIndex;
+                    if (callee.TokenStartIndex >= 0 && callee.TokenStartIndex < start) start = callee.TokenStartIndex;
+                    Antlr.Runtime.IToken at = _symtab.TokenAt(start);
+                    _symtab.StatusListener.Error("line " + at.Line + ":" + at.CharPositionInLine +
+                        " Only a function can be called, not " + _symtab.TextOf(start, t.Token.TokenIndex - 1).Trim());
+                    Fail();
+                }
+                LSLAst id = callee;
                 List<LSLAst> args = ExpressionList(Expect(t.Child(1), LSLParser.ELIST));
                 type = _symtab.MethodCall(id, args);
                 t.evalType = type;
@@ -291,6 +309,21 @@ namespace Halcyon.Phlox.Compiler.Passes
 
             t.evalType = type;
             return type;
+        }
+
+        /// <summary>The node, in a subtree, whose token comes first in the source.</summary>
+        private static LSLAst FirstToken(LSLAst t)
+        {
+            LSLAst first = t;
+            for (int i = 0; i < t.ChildCount; i++)
+            {
+                LSLAst candidate = FirstToken(t.Child(i));
+                if (candidate.Token.TokenIndex >= 0 && (first.Token.TokenIndex < 0 || candidate.Token.TokenIndex < first.Token.TokenIndex))
+                {
+                    first = candidate;
+                }
+            }
+            return first;
         }
 
         /// <summary>^(ELIST expr*), the expressions' nodes in order.</summary>

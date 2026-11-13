@@ -137,5 +137,17 @@ namespace CompilerTests.FullTests
             var interpreter = CompilerTests.InterpRunner.Run(compiled);
             Assert.That(interpreter.ScriptState.Globals, Is.EqualTo(new object[] { 1, 1, 0, 1 }));
         }
+
+        [TestCase(@"llOwnerSay(""x""(1));", @"line 3:15 Only a function can be called, not ""x""")]
+        [TestCase(@"float f = llGetTime()(1);", "line 3:14 Only a function can be called, not llGetTime()")]
+        public void CallingSomethingOtherThanAFunctionIsATypeError(string statement, string message)
+        {
+            // Defect fixed in brief 22: the type pass skipped these and the generator failed with
+            // ANTLR 3 tree-parser noise.
+            TestListener listener = new TestListener();
+            var compiled = new MCompilerFrontend(listener).Compile("f()\n{\n    " + statement + "\n}\ndefault { state_entry() { } }");
+            Assert.That(compiled, Is.Null);
+            Assert.That(listener.ErrorMessages(), Does.StartWith(message));
+        }
     }
 }

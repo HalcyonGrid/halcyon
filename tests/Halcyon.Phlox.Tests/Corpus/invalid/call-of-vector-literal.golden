@@ -1,13 +1,5 @@
 == diagnostics
-info  "Gen.g: node from line 6:8 mismatched tree node: < expecting ID"
-info  "\n"
-info  "Gen.g: node from line 6:11 rule assignmentExpression failed predicate: {pushfinal}?"
-info  "\n"
-info  "Gen.g: node from line 6:13 rule assignmentExpression failed predicate: {pushfinal}?"
-info  "\n"
-info  "Gen.g: node from after line 6:13 rule assignmentExpression failed predicate: {pushfinal}?"
-info  "\n"
-info  "Gen.g: node from after line 6:13 mismatched tree node: ELIST expecting <UP>"
-info  "\n"
+error "line 6:8 Only a function can be called, not <1,2,3>"
+error "line 6:8 Only a function can be called, not <1,2,3>"
 == script
 none

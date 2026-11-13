@@ -1,7 +1,5 @@
 == diagnostics
-info  "Gen.g: node from line 6:18 mismatched tree node: ( expecting ID"
-info  "\n"
-info  "Gen.g: node from after line 6:9 mismatched tree node: ELIST expecting <UP>"
-info  "\n"
+error "line 6:9 Only a function can be called, not llGetTime()"
+error "line 6:9 Only a function can be called, not llGetTime()"
 == script
 none

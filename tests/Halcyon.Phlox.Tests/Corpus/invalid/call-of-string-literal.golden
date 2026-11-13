@@ -1,7 +1,4 @@
 == diagnostics
-info  "Gen.g: node from line 6:15 mismatched tree node: \"x\" expecting ID"
-info  "\n"
-info  "Gen.g: node from after line 6:15 mismatched tree node: ELIST expecting <UP>"
-info  "\n"
+error "line 6:15 Only a function can be called, not \"x\""
 == script
 none
