@@ -24,11 +24,8 @@
 // THE SOFTWARE.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Halcyon.Aperture {
 	internal class Capability {
@@ -46,88 +43,118 @@ namespace Halcyon.Aperture {
 
 		public uint BandwidthLimit { get; set; } = 0;
 
-		private ConcurrentQueue<AssetRequest> _requests = new ConcurrentQueue<AssetRequest>();
+		// Guards IsActive, _killed and _requests. Held only to look at or change them, never while an asset is read or an answer given.
+		private readonly object _gate = new object();
+
+		private bool _killed;
+
+		private readonly Queue<AssetRequest> _requests = new Queue<AssetRequest>();
 
 		public void RequestAsset(Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
-			if (!IsActive) { // Paused
-				AssetRequest requestToProcess = null;
-				var gotLock = false;
-				try { // Skiplock: Only locking because of possible shutdown action.
-					Monitor.TryEnter(_requests, ref gotLock);
+			AssetRequest dropped = null;
+			var cannotQueue = false;
 
-					if (gotLock) {
-						_requests.Enqueue(new AssetRequest(assetId, handler, errHandler));
+			lock (_gate) {
+				if (IsActive) {
+					// Not paused: fall through to read it, below.
+				}
+				else if (_killed) {
+					cannotQueue = true; // Removed. Nothing will ever resume this.
+				}
+				else {
+					_requests.Enqueue(new AssetRequest(assetId, handler, errHandler));
 
-						if (_requests.Count > MAX_QUEUED_REQUESTS) {
-							_requests.TryDequeue(out requestToProcess);
-						}
+					if (_requests.Count > MAX_QUEUED_REQUESTS) {
+						dropped = _requests.Dequeue(); // The oldest goes, as in the C++ server.
+					}
+
+					if (dropped == null) {
+						return;
 					}
 				}
-				finally {
-					if (gotLock) {
-						Monitor.Exit(_requests);
-					}
-				}
+			}
 
-				var errors = new Queue<Exception>(); // Have to make sure both operations below happen, even if they throw.
+			if (!cannotQueue && dropped == null) {
+				// Not paused, query Chattel.
+				HandleRequest(assetId, handler, errHandler);
+				return;
+			}
 
-				if (!gotLock) {
-					// It seems that this cap cannot queue the request. Probably shutting down. Tell the client no such luck.
-					try {
-						errHandler(new AssetError {
-							Error = AssetErrorType.QueueFilled,
-						});
-					}
-					catch (Exception e) {
-						errors.Enqueue(e);
-					}
-				}
+			var errors = new Queue<Exception>(); // Have to make sure both operations below happen, even if they throw.
 
+			if (cannotQueue) {
 				try {
-					requestToProcess?.Respond(new AssetError {
+					errHandler(new AssetError {
 						Error = AssetErrorType.QueueFilled,
 					});
 				}
 				catch (Exception e) {
 					errors.Enqueue(e);
 				}
-
-				if (errors.Count > 0) {
-					throw new AggregateException(errors);
-				}
-
-				return;
 			}
 
-			// Not paused, query Chattel.
-			HandleRequest(assetId, handler, errHandler);
+			try {
+				dropped?.Respond(new AssetError {
+					Error = AssetErrorType.QueueFilled,
+				});
+			}
+			catch (Exception e) {
+				errors.Enqueue(e);
+			}
+
+			if (errors.Count > 0) {
+				throw new AggregateException(errors);
+			}
 		}
 
 		public void Pause() {
-			IsActive = false;
-		}
-
-		public void PurgeAndKill() {
-			lock (_requests) { // Lock to prevent the addition of more requests to this cap, and to wait on any being added.
+			lock (_gate) {
 				IsActive = false;
-				PurgeQueue();
 			}
 		}
 
-		public void Resume() {
-			PurgeQueue();
-			IsActive = true;
+		public void PurgeAndKill() {
+			Queue<AssetRequest> queued;
+
+			lock (_gate) { // Stops more requests being added to this cap, and waits on any being added.
+				_killed = true;
+				IsActive = false;
+				queued = TakeQueue();
+			}
+
+			Fulfill(queued);
 		}
 
+		public void Resume() {
+			Queue<AssetRequest> queued;
 
-		private void PurgeQueue() {
-			// Fullfil all the queued asset requests
-			var options = new ParallelOptions {
-				MaxDegreeOfParallelism = 1, // Just another hipshot number. May want to be configurable at some point.
-			};
-			//Parallel.ForEach(_requests, options, assetRequest => HandleRequest(assetRequest.AssetId, assetRequest.Respond, assetRequest.Respond));
-			foreach (var assetRequest in _requests) {
-				HandleRequest(assetRequest.AssetId, assetRequest.Respond, assetRequest.Respond);
+			lock (_gate) {
+				IsActive = true;
+				queued = TakeQueue();
+			}
+
+			Fulfill(queued);
+		}
+
+		private Queue<AssetRequest> TakeQueue() {
+			var queued = new Queue<AssetRequest>(_requests);
+			_requests.Clear();
+			return queued;
+		}
+
+		/// <summary>Reads the assets for the requests that were held, and answers them. Each is answered once.</summary>
+		private void Fulfill(Queue<AssetRequest> queued) {
+			foreach (var assetRequest in queued) {
+				try {
+					HandleRequest(assetRequest.AssetId, assetRequest.Respond, assetRequest.Respond);
+				}
+				catch (Exception e) when (!(e is AssetAlreadySetException)) {
+					// One failed read must not leave the others held, or fail the RESUME that released them.
+					assetRequest.Respond(new AssetError {
+						Error = AssetErrorType.ReadFailed,
+						Message = e.Message,
+					});
+				}
 			}
 		}
 

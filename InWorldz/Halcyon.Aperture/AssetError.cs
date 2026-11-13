@@ -45,5 +45,6 @@ namespace Halcyon.Aperture {
 		ConfigIncorrect,
 		CapabilityIdUnknown,
 		AssetTypeWrong,
+		ReadFailed,
 	}
 }
