@@ -120,11 +120,11 @@ namespace Halcyon.Phlox.Glue
             var errors = new Compiler.Parsing.SyntaxErrorReporter(_traceRedirect);
             var lexer = new Compiler.Parsing.LslLexer(new Antlr4.Runtime.AntlrInputStream(input.Substring(0, input.Count)));
             lexer.RemoveErrorListeners();
-            lexer.AddErrorListener(errors);
+            lexer.Errors = errors;
             var tokens = new Antlr4.Runtime.CommonTokenStream(lexer);
             var parser = new Compiler.Parsing.LslParser(tokens);
             parser.RemoveErrorListeners();
-            parser.AddErrorListener(errors);
+            parser.ErrorHandler = new Compiler.Parsing.Antlr3CompatibleErrorStrategy(errors);
             var tree = parser.prog();
 
             if (errors.Count > 0)

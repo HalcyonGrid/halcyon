@@ -44,7 +44,9 @@ public partial class LslParser : Parser {
 		T__31=32, T__32=33, T__33=34, T__34=35, T__35=36, T__36=37, T__37=38, 
 		T__38=39, T__39=40, T__40=41, ASSIGN_EQ=42, COMMA=43, TYPE=44, ID=45, 
 		WS=46, SEMI=47, LT=48, GT=49, MINUS=50, LPAREN=51, RPAREN=52, COMMENT_SINGLE=53, 
-		COMMENT_BLOCK=54, STRING_LITERAL=55, INTEGER_LITERAL=56, FLOAT_LITERAL=57;
+		COMMENT_BLOCK=54, STRING_LITERAL=55, INTEGER_LITERAL=56, FLOAT_LITERAL=57, 
+		ERR_HEX=58, ERR_EXPONENT=59, ERR_ESCAPE=60, ERR_ESCAPE_EOF=61, ERR_STRING=62, 
+		ERR_COMMENT=63, ERR_LINE_COMMENT=64;
 	public const int
 		RULE_prog = 0, RULE_globalStmt = 1, RULE_stateDef = 2, RULE_stateBlock = 3, 
 		RULE_stateBlockContent = 4, RULE_funcDef = 5, RULE_funcBlock = 6, RULE_statement = 7, 
@@ -74,7 +76,8 @@ public partial class LslParser : Parser {
 		"'for'", "'do'", "'++'", "'--'", "'return'", "'jump'", "'||'", "'&&'", 
 		"'|'", "'&'", "'^'", "'!='", "'=='", "'<='", "'>='", "'<<'", "'>>'", "'+'", 
 		"'*'", "'/'", "'%'", "'!'", "'~'", "'['", "']'", "'='", "','", null, null, 
-		null, "';'", "'<'", "'>'", "'-'", "'('", "')'"
+		null, "';'", "'<'", "'>'", "'-'", "'('", "')'", null, null, null, null, 
+		null, "'0x'"
 	};
 	private static readonly string[] _SymbolicNames = {
 		null, null, null, null, null, null, null, null, null, null, null, null, 
@@ -82,7 +85,9 @@ public partial class LslParser : Parser {
 		null, null, null, null, null, null, null, null, null, null, null, null, 
 		null, null, null, null, null, null, "ASSIGN_EQ", "COMMA", "TYPE", "ID", 
 		"WS", "SEMI", "LT", "GT", "MINUS", "LPAREN", "RPAREN", "COMMENT_SINGLE", 
-		"COMMENT_BLOCK", "STRING_LITERAL", "INTEGER_LITERAL", "FLOAT_LITERAL"
+		"COMMENT_BLOCK", "STRING_LITERAL", "INTEGER_LITERAL", "FLOAT_LITERAL", 
+		"ERR_HEX", "ERR_EXPONENT", "ERR_ESCAPE", "ERR_ESCAPE_EOF", "ERR_STRING", 
+		"ERR_COMMENT", "ERR_LINE_COMMENT"
 	};
 	public static readonly IVocabulary DefaultVocabulary = new Vocabulary(_LiteralNames, _SymbolicNames);
 
@@ -114,10 +119,13 @@ public partial class LslParser : Parser {
 		// the rest of the outer one. The same flag, set and cleared at the same points.
 		bool GTDisabled = false;
 
-		private bool IsNotVector()
+		private bool IsNotVector() => IsNotVector(1);
+
+		/// <summary>Whether the operand starting <paramref name="at"/> tokens ahead is not a vector literal or a negated one.</summary>
+		private bool IsNotVector(int at)
 		{
-			IToken tok1 = TokenStream.LT(1);
-			IToken tok2 = TokenStream.LT(2);
+			IToken tok1 = TokenStream.LT(at);
+			IToken tok2 = TokenStream.LT(at + 1);
 
 			//"standard vector" case
 			if (tok1 != null && tok1.Type == LT)
@@ -1840,7 +1848,7 @@ public partial class LslParser : Parser {
 		public IToken s11;
 		public IToken s12;
 		public IToken s13;
-		public IToken _tset620;
+		public IToken _tset627;
 		[System.Diagnostics.DebuggerNonUserCode] public BooleanExpressionContext booleanExpression() {
 			return GetRuleContext<BooleanExpressionContext>(0);
 		}
@@ -1886,16 +1894,16 @@ public partial class LslParser : Parser {
 					{
 					{
 					State = 288;
-					_localctx._tset620 = TokenStream.LT(1);
+					_localctx._tset627 = TokenStream.LT(1);
 					_la = TokenStream.LA(1);
 					if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 4398046527360L) != 0)) ) {
-						_localctx._tset620 = ErrorHandler.RecoverInline(this);
+						_localctx._tset627 = ErrorHandler.RecoverInline(this);
 					}
 					else {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					_localctx._op.Add(_localctx._tset620);
+					_localctx._op.Add(_localctx._tset627);
 					State = 289;
 					assignmentExpression();
 					}
@@ -1922,7 +1930,7 @@ public partial class LslParser : Parser {
 		public IToken s23;
 		public IList<IToken> _op = new List<IToken>();
 		public IToken s24;
-		public IToken _tset667;
+		public IToken _tset674;
 		[System.Diagnostics.DebuggerNonUserCode] public BitwiseExpressionContext[] bitwiseExpression() {
 			return GetRuleContexts<BitwiseExpressionContext>();
 		}
@@ -1959,16 +1967,16 @@ public partial class LslParser : Parser {
 				{
 				{
 				State = 296;
-				_localctx._tset667 = TokenStream.LT(1);
+				_localctx._tset674 = TokenStream.LT(1);
 				_la = TokenStream.LA(1);
 				if ( !(_la==T__22 || _la==T__23) ) {
-					_localctx._tset667 = ErrorHandler.RecoverInline(this);
+					_localctx._tset674 = ErrorHandler.RecoverInline(this);
 				}
 				else {
 					ErrorHandler.ReportMatch(this);
 				    Consume();
 				}
-				_localctx._op.Add(_localctx._tset667);
+				_localctx._op.Add(_localctx._tset674);
 				State = 297;
 				bitwiseExpression();
 				}
@@ -1995,7 +2003,7 @@ public partial class LslParser : Parser {
 		public IList<IToken> _op = new List<IToken>();
 		public IToken s26;
 		public IToken s27;
-		public IToken _tset690;
+		public IToken _tset697;
 		[System.Diagnostics.DebuggerNonUserCode] public EqualityExpressionContext[] equalityExpression() {
 			return GetRuleContexts<EqualityExpressionContext>();
 		}
@@ -2032,16 +2040,16 @@ public partial class LslParser : Parser {
 				{
 				{
 				State = 304;
-				_localctx._tset690 = TokenStream.LT(1);
+				_localctx._tset697 = TokenStream.LT(1);
 				_la = TokenStream.LA(1);
 				if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 234881024L) != 0)) ) {
-					_localctx._tset690 = ErrorHandler.RecoverInline(this);
+					_localctx._tset697 = ErrorHandler.RecoverInline(this);
 				}
 				else {
 					ErrorHandler.ReportMatch(this);
 				    Consume();
 				}
-				_localctx._op.Add(_localctx._tset690);
+				_localctx._op.Add(_localctx._tset697);
 				State = 305;
 				equalityExpression();
 				}
@@ -2067,7 +2075,7 @@ public partial class LslParser : Parser {
 		public IToken s28;
 		public IList<IToken> _op = new List<IToken>();
 		public IToken s29;
-		public IToken _tset717;
+		public IToken _tset724;
 		[System.Diagnostics.DebuggerNonUserCode] public RelationalExpressionContext[] relationalExpression() {
 			return GetRuleContexts<RelationalExpressionContext>();
 		}
@@ -2104,16 +2112,16 @@ public partial class LslParser : Parser {
 				{
 				{
 				State = 312;
-				_localctx._tset717 = TokenStream.LT(1);
+				_localctx._tset724 = TokenStream.LT(1);
 				_la = TokenStream.LA(1);
 				if ( !(_la==T__27 || _la==T__28) ) {
-					_localctx._tset717 = ErrorHandler.RecoverInline(this);
+					_localctx._tset724 = ErrorHandler.RecoverInline(this);
 				}
 				else {
 					ErrorHandler.ReportMatch(this);
 				    Consume();
 				}
-				_localctx._op.Add(_localctx._tset717);
+				_localctx._op.Add(_localctx._tset724);
 				State = 313;
 				relationalExpression();
 				}
@@ -2239,7 +2247,7 @@ public partial class LslParser : Parser {
 				EnterOuterAlt(_localctx, 2);
 				{
 				State = 330;
-				if (!(GTNotDisabled())) throw new FailedPredicateException(this, "GTNotDisabled()");
+				if (!(GTNotDisabled() && IsNotVector(2))) throw new FailedPredicateException(this, "GTNotDisabled() && IsNotVector(2)");
 				State = 331;
 				Match(GT);
 				}
@@ -2255,7 +2263,7 @@ public partial class LslParser : Parser {
 				EnterOuterAlt(_localctx, 4);
 				{
 				State = 333;
-				if (!(GTNotDisabled())) throw new FailedPredicateException(this, "GTNotDisabled()");
+				if (!(GTNotDisabled() && IsNotVector(2))) throw new FailedPredicateException(this, "GTNotDisabled() && IsNotVector(2)");
 				State = 334;
 				Match(T__30);
 				}
@@ -2277,7 +2285,7 @@ public partial class LslParser : Parser {
 		public IToken s32;
 		public IList<IToken> _op = new List<IToken>();
 		public IToken s33;
-		public IToken _tset781;
+		public IToken _tset794;
 		[System.Diagnostics.DebuggerNonUserCode] public AdditiveExpressionContext[] additiveExpression() {
 			return GetRuleContexts<AdditiveExpressionContext>();
 		}
@@ -2316,16 +2324,16 @@ public partial class LslParser : Parser {
 					{
 					{
 					State = 338;
-					_localctx._tset781 = TokenStream.LT(1);
+					_localctx._tset794 = TokenStream.LT(1);
 					_la = TokenStream.LA(1);
 					if ( !(_la==T__31 || _la==T__32) ) {
-						_localctx._tset781 = ErrorHandler.RecoverInline(this);
+						_localctx._tset794 = ErrorHandler.RecoverInline(this);
 					}
 					else {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					_localctx._op.Add(_localctx._tset781);
+					_localctx._op.Add(_localctx._tset794);
 					State = 339;
 					additiveExpression();
 					}
@@ -2352,7 +2360,7 @@ public partial class LslParser : Parser {
 		public IToken s34;
 		public IList<IToken> _op = new List<IToken>();
 		public IToken s50;
-		public IToken _tset804;
+		public IToken _tset817;
 		[System.Diagnostics.DebuggerNonUserCode] public MultiplicativeExpressionContext[] multiplicativeExpression() {
 			return GetRuleContexts<MultiplicativeExpressionContext>();
 		}
@@ -2395,16 +2403,16 @@ public partial class LslParser : Parser {
 					{
 					{
 					State = 346;
-					_localctx._tset804 = TokenStream.LT(1);
+					_localctx._tset817 = TokenStream.LT(1);
 					_la = TokenStream.LA(1);
 					if ( !(_la==T__33 || _la==MINUS) ) {
-						_localctx._tset804 = ErrorHandler.RecoverInline(this);
+						_localctx._tset817 = ErrorHandler.RecoverInline(this);
 					}
 					else {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					_localctx._op.Add(_localctx._tset804);
+					_localctx._op.Add(_localctx._tset817);
 					State = 347;
 					multiplicativeExpression();
 					}
@@ -2432,7 +2440,7 @@ public partial class LslParser : Parser {
 		public IList<IToken> _op = new List<IToken>();
 		public IToken s36;
 		public IToken s37;
-		public IToken _tset827;
+		public IToken _tset840;
 		[System.Diagnostics.DebuggerNonUserCode] public UnaryExpressionContext[] unaryExpression() {
 			return GetRuleContexts<UnaryExpressionContext>();
 		}
@@ -2471,16 +2479,16 @@ public partial class LslParser : Parser {
 					{
 					{
 					State = 354;
-					_localctx._tset827 = TokenStream.LT(1);
+					_localctx._tset840 = TokenStream.LT(1);
 					_la = TokenStream.LA(1);
 					if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 240518168576L) != 0)) ) {
-						_localctx._tset827 = ErrorHandler.RecoverInline(this);
+						_localctx._tset840 = ErrorHandler.RecoverInline(this);
 					}
 					else {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					_localctx._op.Add(_localctx._tset827);
+					_localctx._op.Add(_localctx._tset840);
 					State = 355;
 					unaryExpression();
 					}
@@ -3255,14 +3263,14 @@ public partial class LslParser : Parser {
 	}
 	private bool relationalOp_sempred(RelationalOpContext _localctx, int predIndex) {
 		switch (predIndex) {
-		case 1: return GTNotDisabled();
-		case 2: return GTNotDisabled();
+		case 1: return GTNotDisabled() && IsNotVector(2);
+		case 2: return GTNotDisabled() && IsNotVector(2);
 		}
 		return true;
 	}
 
 	private static int[] _serializedATN = {
-		4,1,57,448,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,6,2,7,
+		4,1,64,448,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,6,2,7,
 		7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,12,7,12,2,13,7,13,2,14,7,14,
 		2,15,7,15,2,16,7,16,2,17,7,17,2,18,7,18,2,19,7,19,2,20,7,20,2,21,7,21,
 		2,22,7,22,2,23,7,23,2,24,7,24,2,25,7,25,2,26,7,26,2,27,7,27,2,28,7,28,

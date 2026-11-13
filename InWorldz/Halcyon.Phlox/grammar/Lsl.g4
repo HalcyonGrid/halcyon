@@ -18,10 +18,13 @@ grammar Lsl;
 	// the rest of the outer one. The same flag, set and cleared at the same points.
 	bool GTDisabled = false;
 
-	private bool IsNotVector()
+	private bool IsNotVector() => IsNotVector(1);
+
+	/// <summary>Whether the operand starting <paramref name="at"/> tokens ahead is not a vector literal or a negated one.</summary>
+	private bool IsNotVector(int at)
 	{
-		IToken tok1 = TokenStream.LT(1);
-		IToken tok2 = TokenStream.LT(2);
+		IToken tok1 = TokenStream.LT(at);
+		IToken tok2 = TokenStream.LT(at + 1);
 
 		//"standard vector" case
 		if (tok1 != null && tok1.Type == LT)
@@ -41,6 +44,103 @@ grammar Lsl;
 	private bool GTNotDisabled()
 	{
 		return !GTDisabled;
+	}
+}
+
+@lexer::members
+{
+	/// <summary>Where lexer errors go; set by the front end.</summary>
+	internal SyntaxErrorReporter Errors;
+
+	// The ERR_ rules match what ANTLR 3's lexer committed to and then failed on, where longest
+	// match would quietly lex something else ("0x;" was an error, not 0 then x). Each is
+	// reported as ANTLR 3 reported it, at the character where it failed, and the lexer goes on
+	// where ANTLR 3's went on: after that character.
+	public override IToken NextToken()
+	{
+		while (true)
+		{
+			IToken token = base.NextToken();
+			switch (token.Type)
+			{
+				case ERR_HEX:
+				case ERR_EXPONENT:
+					// ANTLR 3 consumed the character it failed on as its recovery.
+					Fail(token, End(token), "required (...)+ loop did not match anything at character ");
+					if (InputStream.LA(1) != IntStreamConstants.EOF) Interpreter.Consume((ICharStream)InputStream);
+					continue;
+				case ERR_ESCAPE:
+					Fail(token, BeforeLast(token), "mismatched character ", " expecting set ");
+					continue;
+				case ERR_LINE_COMMENT:
+					Fail(token, BeforeLast(token), "mismatched character ", " expecting '<EOF>'");
+					continue;
+				case ERR_STRING:
+					Fail(token, End(token), "mismatched character ", " expecting '\"'");
+					continue;
+				case ERR_ESCAPE_EOF:
+					Fail(token, End(token), "mismatched character ", " expecting set ");
+					continue;
+				case ERR_COMMENT:
+					Fail(token, End(token), "mismatched character ", token.Text.EndsWith("*") ? " expecting '/'" : " expecting '*'");
+					continue;
+				default:
+					return token;
+			}
+		}
+	}
+
+	/// <summary>A character no token can start with.</summary>
+	public override void NotifyListeners(LexerNoViableAltException e)
+	{
+		Errors.Report(TokenStartLine, TokenStartColumn, "no viable alternative at character " + Display(InputStream.LA(1)));
+	}
+
+	private struct Position
+	{
+		public int Line, Column, Index;
+	}
+
+	private Position End(IToken token)
+	{
+		var p = new Position { Line = token.Line, Column = token.Column, Index = token.StopIndex + 1 };
+		foreach (char c in token.Text)
+		{
+			if (c == '\n') { p.Line++; p.Column = 0; }
+			else p.Column++;
+		}
+		return p;
+	}
+
+	private Position BeforeLast(IToken token)
+	{
+		var p = new Position { Line = token.Line, Column = token.Column, Index = token.StopIndex };
+		for (int i = 0; i < token.Text.Length - 1; i++)
+		{
+			if (token.Text[i] == '\n') { p.Line++; p.Column = 0; }
+			else p.Column++;
+		}
+		return p;
+	}
+
+	/// <summary>At the end of the token, the failing character is the next one in the input; before its last, it is that last one.</summary>
+	private void Fail(IToken token, Position at, string before, string after = "")
+	{
+		int c = at.Index > token.StopIndex ? InputStream.LA(1) : token.Text[token.Text.Length - 1];
+		Errors.Report(at.Line, at.Column, before + Display(c) + after);
+	}
+
+	/// <summary>ANTLR 3's getCharErrorDisplay.</summary>
+	private static string Display(int c)
+	{
+		switch (c)
+		{
+			case IntStreamConstants.EOF: return "'<EOF>'";
+			case '\n': return "'\\n'";
+			case '\t': return "'\\t'";
+			case '\r': return "'\\r'";
+			default: return "'" + char.ConvertFromUtf32(c) + "'";
+		}
 	}
 }
 
@@ -166,11 +266,14 @@ relationalExpression
 	:	binaryBitwiseExpression (relationalOp {IsNotVector()}? binaryBitwiseExpression)*
 	;
 
+// LSL.g decided whether to take '>' or '>=' as an operator by trying to parse the operator and
+// its operand (a syntactic predicate, since '>' can also end a vector), and that trial included
+// IsNotVector; '<' and '<=' it took on sight. Hence IsNotVector(2) here, in the prediction.
 relationalOp
 	:	'<'
-	|	{GTNotDisabled()}? '>'
+	|	{GTNotDisabled() && IsNotVector(2)}? '>'
 	|	'<='
-	|	{GTNotDisabled()}? '>='
+	|	{GTNotDisabled() && IsNotVector(2)}? '>='
 	;
 
 binaryBitwiseExpression
@@ -312,3 +415,16 @@ fragment
 EXPONENT
 	:	[eE] [+-]? [0-9]+
 	;
+
+// What ANTLR 3's lexer started and could not finish; see NextToken. Each only wins the
+// longest match when the real token cannot be completed.
+ERR_HEX : '0x' ;
+ERR_EXPONENT
+	:	[0-9]+ ('.' [0-9]*)? [eE] [+-]?
+	|	'.' [0-9]+ [eE] [+-]?
+	;
+ERR_ESCAPE : '"' ( ESC_SEQ | ~[\\"] )* '\\' ~[tn"\\] ;
+ERR_ESCAPE_EOF : '"' ( ESC_SEQ | ~[\\"] )* '\\' EOF ;
+ERR_STRING : '"' ( ESC_SEQ | ~[\\"] )* EOF ;
+ERR_COMMENT : '/*' ( ~'*' | '*'+ ~[*/] )* '*'* EOF ;
+ERR_LINE_COMMENT : '//' ~[\n\r]* '\r' ~'\n' ;

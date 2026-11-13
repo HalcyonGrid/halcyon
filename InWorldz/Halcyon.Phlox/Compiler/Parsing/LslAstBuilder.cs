@@ -43,6 +43,8 @@ namespace Halcyon.Phlox.Compiler.Parsing
             TokenStream.Fill();
         }
 
+        public static int ToAntlr3Type(int type) => type == TokenConstants.EOF ? A3.CharStreamConstants.EndOfFile : TypeMap[type];
+
         /// <summary>ANTLR 4 token type to the LSL.g token type with the same name or literal.</summary>
         private static int[] BuildTypeMap()
         {
@@ -65,6 +67,10 @@ namespace Halcyon.Phlox.Compiler.Parsing
                 else if (literal != null && names.TryGetValue(literal, out int byLiteral))
                 {
                     map[type] = byLiteral;
+                }
+                else if (symbolic != null && symbolic.StartsWith("ERR_", StringComparison.Ordinal))
+                {
+                    map[type] = A3.TokenTypes.Invalid; // reported and dropped by the lexer, never in the stream
                 }
                 else
                 {
