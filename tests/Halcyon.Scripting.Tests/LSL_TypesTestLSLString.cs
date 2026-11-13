@@ -27,7 +27,6 @@
 
 using System.Collections.Generic;
 using NUnit.Framework;
-using OpenSim.Tests.Common;
 using OpenSim.Region.ScriptEngine.Shared;
 
 namespace OpenSim.Region.ScriptEngine.Shared.Tests
@@ -40,7 +39,7 @@ namespace OpenSim.Region.ScriptEngine.Shared.Tests
         /// <summary>
         /// Sets up dictionaries and arrays used in the tests.
         /// </summary>
-        [TestFixtureSetUp]
+        [OneTimeSetUp]
         public void SetUpDataSets()
         {
             m_doubleStringSet = new Dictionary<double, string>();

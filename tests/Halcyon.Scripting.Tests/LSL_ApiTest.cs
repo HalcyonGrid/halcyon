@@ -25,47 +25,40 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System.Collections.Generic;
-using NUnit.Framework;
-using OpenSim.Tests.Common;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Tests.Common.Setup;
-using OpenSim.Region.Framework.Scenes;
-using Nini.Config;
-using OpenSim.Region.ScriptEngine.Shared.Api;
-using LibreMetaverse;
 using System;
+using InWorldz.Testing;
+using LibreMetaverse;
+using Nini.Config;
+using Nini.Ini;
+using NUnit.Framework;
+using OpenSim.Region.Framework.Scenes;
 
-namespace OpenSim.Region.ScriptEngine.Shared.Tests
+namespace InWorldz.Phlox.Engine.Tests
 {
     /// <summary>
-    /// Tests for LSL_Api
+    /// Tests for the LSL API implementation
     /// </summary>
-    [TestFixture, LongRunning]
+    [TestFixture]
     public class LSL_ApiTest
     {
-
         private const double ANGLE_ACCURACY_IN_RADIANS = 1E-6;
-        private LSL_Api m_lslApi;
+        private LSLSystemAPI m_lslApi;
+        private Scene m_world;
 
         [SetUp]
         public void SetUp()
         {
+            var configSource = new IniConfigSource(new IniDocument());
+            configSource.AddConfig("InWorldz.Phlox");
+            m_world = SceneHelper.CreateScene(9000, 1000, 1000);
+            var engine = new MockScriptEngine(m_world, configSource);
+            m_lslApi = new LSLSystemAPI(engine, null, 0, UUID.Zero);
+        }
 
-            IniConfigSource initConfigSource = new IniConfigSource();
-            IConfig config = initConfigSource.AddConfig("XEngine");
-            config.Set("Enabled", "true");
-
-            Scene scene = SceneSetupHelpers.SetupScene();
-            SceneObjectPart part = SceneSetupHelpers.AddSceneObject(scene);
-
-            XEngine.XEngine engine = new XEngine.XEngine();
-            engine.Initialise(initConfigSource);
-            engine.AddRegion(scene);
-
-            m_lslApi = new LSL_Api();
-            m_lslApi.Initialize(engine, part, part.LocalId, part.UUID);
-
+        [TearDown]
+        public void TearDown()
+        {
+            SceneHelper.TearDownScene(m_world);
         }
 
         [Test]
@@ -93,45 +86,15 @@ namespace OpenSim.Region.ScriptEngine.Shared.Tests
             Quaternion rotation1 = Quaternion.CreateFromAxisAngle(axis, 0);
             Quaternion rotation2 = Quaternion.CreateFromAxisAngle(axis, ToRadians(originalAngle));
 
-            double deducedAngle = FromLslFloat(m_lslApi.llAngleBetween(ToLslQuaternion(rotation2), ToLslQuaternion(rotation1)));
+            double deducedAngle = m_lslApi.llAngleBetween(rotation2, rotation1);
 
             Assert.Greater(deducedAngle, ToRadians(originalAngle) - ANGLE_ACCURACY_IN_RADIANS);
             Assert.Less(deducedAngle, ToRadians(originalAngle) + ANGLE_ACCURACY_IN_RADIANS);
         }
 
-        #region Conversions to and from LSL_Types
-
         private float ToRadians(double degrees)
         {
             return (float)(Math.PI * degrees / 180);
         }
-
-        // private double FromRadians(float radians)
-        // {
-        //     return radians * 180 / Math.PI;
-        // }
-
-        private double FromLslFloat(LSL_Types.LSLFloat lslFloat)
-        {
-            return lslFloat.value;
-        }
-
-        // private LSL_Types.LSLFloat ToLslFloat(double value)
-        // {
-        //     return new LSL_Types.LSLFloat(value);
-        // }
-
-        // private Quaternion FromLslQuaternion(LSL_Types.Quaternion lslQuaternion)
-        // {
-        //     return new Quaternion((float)lslQuaternion.x, (float)lslQuaternion.y, (float)lslQuaternion.z, (float)lslQuaternion.s);
-        // }
-
-        private LSL_Types.Quaternion ToLslQuaternion(Quaternion quaternion)
-        {
-            return new LSL_Types.Quaternion(quaternion.X, quaternion.Y, quaternion.Z, quaternion.W);
-        }
-
-        #endregion
-
     }
 }

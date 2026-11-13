@@ -29,6 +29,7 @@
     <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
     <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
     <Project Path="tests/Halcyon.Physics.Tests/Halcyon.Physics.Tests.csproj" />
+    <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
     <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
   </Folder>
 </Solution>
