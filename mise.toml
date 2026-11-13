@@ -51,11 +51,11 @@ description = "Remove build output"
 run = "dotnet clean Halcyon.slnx && rm -rf artifacts"
 
 # Phlox (the LSL compiler and VM, InWorldz/Halcyon.Phlox). Its unit tests run under `mise run test`.
-# Its ANTLR 3 grammars live in InWorldz/Halcyon.Phlox/grammar; the generated C# is checked in.
-# The generator is the ANTLR 3.5.3 Java tool, downloaded once into artifacts/antlr and verified by
-# checksum. It needs Java and Python 3, which these tasks supply or expect; nothing else uses them.
+# Its grammars live in InWorldz/Halcyon.Phlox/grammar; the generated C# is checked in (ADR phlox/0007).
+# The generators are the ANTLR 3.5.3 and 4.13.1 Java tools, downloaded once into artifacts/antlr and
+# verified by checksum. They need Java and Python 3, which these tasks supply or expect; nothing else uses them.
 [tasks."phlox:grammar"]
-description = "Regenerate Phlox's ANTLR 3 lexers, parsers and tree walkers from the grammar"
+description = "Regenerate Phlox's ANTLR 3 and ANTLR 4 lexers, parsers and tree walkers from the grammar"
 tools = { java = "temurin-17" }
 run = "python3 InWorldz/Halcyon.Phlox/grammar/generate-grammar.py"
 

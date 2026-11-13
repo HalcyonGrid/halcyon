@@ -13,3 +13,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | 0004 | [Target modern .NET](0004-target-modern-dotnet.md) | Accepted | 2026-11-12 |
 | 0005 | [Pin the developer toolchain with mise](0005-pin-developer-toolchain-with-mise.md) | Accepted | 2026-11-12 |
 | 0006 | [Use maintained packages and layered tests](0006-modern-dependencies-and-test-strategy.md) | Accepted | 2026-11-12 |
+| 0007 | [Generate the ANTLR 4 parser with a pinned tool and commit the output](0007-generate-antlr4-parser-with-pinned-tool.md) | Accepted | 2026-11-12 |
