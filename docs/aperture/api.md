@@ -32,7 +32,7 @@ A path split at `/` has, counting the empty piece before the first `/` as piece 
 | `/CAPS/HTT/REMCAP/{token}/{cap}` | The simulator, when they are deregistered (twice: for `GetTexture` and `GetMesh`) |
 | `/CAPS/HTT/PAUSE/{token}/{cap}`, `/CAPS/HTT/RESUME/{token}/{cap}` | The simulator, around a region crossing |
 | `/CAPS/HTT/LIMIT/{token}/{cap}/{bandwidth}` | The simulator, when the viewer's bandwidth slider changes |
-| `/CAPS/HTT/{cap}/?texture_id={uuid}` or `?mesh_id={uuid}` | The viewer |
+| `/CAPS/HTT/{cap}/?texture_id={uuid}`, `?mesh_id={uuid}`, or `?{asset type name}_id={uuid}` (ViewerAsset, below) | The viewer |
 
 ## Control routes
 
@@ -58,22 +58,27 @@ raises 319,000 and more (the simulator sends no limit with `ADDCAP`).
 
 ## Asset route
 
-`GET /CAPS/HTT/{cap}/?texture_id={uuid}` or `?mesh_id={uuid}`. The query names are not case sensitive; the UUID is in either
-form. Exactly one of the two is expected.
+`GET /CAPS/HTT/{cap}/?{parameter}={uuid}`, where the parameter is `texture_id`, `mesh_id`, or one of the ViewerAsset names
+below. The query names are not case sensitive; the UUID is in either form. Exactly one parameter is expected; the slash before
+the `?` is optional (Cool VL Viewer sends none).
 
 | Request | Answer |
 | --- | --- |
-| Neither `texture_id` nor `mesh_id`; both; or one that is not a UUID | `400` |
+| No asset parameter; more than one; one that is not a UUID; or one that Aperture does not know (`mystery_id`) | `400` |
+| A parameter for a type that is never served (`notecard_id`, `script_id`, ...; below), whatever the ID | `404`, the same page as for an unknown asset |
 | A capability that is not registered | `404` |
 | An asset the asset server does not have, including the zero UUID | `404` |
-| An asset of a type that is not served (a script, a notecard; anything not in `AllowedAssetTypes`), or a mesh asked for as a texture or a texture as a mesh | `404` |
+| An asset whose type is not served (a script, a notecard; anything not in `AllowedAssetTypes`), or that is not of the type the parameter names (a mesh asked for as `texture_id`, a sound as `clothing_id`) | `404` |
 | An asset server that cannot be reached | `500` |
 | A capability that is paused | Held until `RESUME`, then answered as below. `503` if the queue of 50 overflows. |
 | Otherwise | `200`, or `206` for a range, below |
 
-Types served by default: `0` (texture, `Content-Type: image/x-j2c`) for `texture_id` and `49` (mesh,
-`application/vnd.ll.mesh`) for `mesh_id`. Others can be listed in `AllowedAssetTypes` for `texture_id`: `12` and `18` (TGA
-images, `image/x-tga`) and `19` (JPEG, `image/jpeg`). The body is the asset's data alone, none of the asset's header.
+Types served by default (`AllowedAssetTypes`): `0` texture (`Content-Type: image/x-j2c`) for `texture_id`; `49` mesh
+(`application/vnd.ll.mesh`) for `mesh_id`; and the ViewerAsset types below (`application/octet-stream`). Others can be listed
+for `texture_id`: `12` and `18` (TGA images, `image/x-tga`) and `19` (JPEG, `image/jpeg`). The body is the asset's data
+alone, none of the asset's header. Every `200` and `206` carries `ETag: "{asset id, 32 digits}"` and
+`Cache-Control: public, max-age=86400` (an asset ID is one set of bytes for ever); a request whose `If-None-Match` has that
+ETag gets `304` with no body.
 
 A type that turns out not to be served is remembered for `NegativeCacheItemLifetimeSeconds` (default 120), so a viewer that
 asks again does not make Aperture read it again.
@@ -88,6 +93,54 @@ everything is a plain `200`.
 - Several (at most 5), asked for in any order: `206 multipart/byteranges`, the parts in ascending order, each with its own `Content-Type` and `Content-Range`.
 - A range that cannot be satisfied, that is malformed, or that has more than 5 parts: `416`, with `Content-Range: bytes 0-{size-1}/{size}` (the C++ server's answer, not RFC 7233's `bytes */size`). An unknown asset is still `404`: the asset is looked up before the range is judged.
 
+## ViewerAsset
+
+`ViewerAsset` is the one capability modern viewers fetch every asset by ID through (ADR 0022, ADR 0027 point 8). Aperture
+serves it on the route above, under the same capability registration, pause queue and bandwidth bucket as `GetTexture` and
+`GetMesh`: the simulator registers the same URL, `http://{host}:{port}/CAPS/HTT/{cap}`, as the viewer's `ViewerAsset`
+capability (brief 14 item 6). Nothing else changes for the simulator.
+
+**What the viewers send.** Read on 2026-11-13 from Firestorm's OpenSim-capable source (`FirestormViewer/phoenix-firestorm`
+`master` at `b1cff0c52b60`), Cool VL Viewer 1.32.5 (source archive `CoolVLViewer-src-132525`), and Linden Lab's viewer
+(`secondlife/viewer` `develop` at `32bb23f34cc4`) as the protocol reference; file names are under `indra/`:
+
+| What | Firestorm | Cool VL Viewer | Linden Lab |
+| --- | --- | --- | --- |
+| Capability name | `newview/llviewerregion.cpp:3617` asks for `ViewerAsset`; `:3696-3709` keeps its URL (`getViewerAssetUrl`) | `newview/llviewerassetstorage.cpp:316-318` uses it for assets other than textures and meshes when the region has `ViewerAsset` (and the setting `UseViewerAssetCap` is on); else UDP. Textures use the `GetTexture` capability (`newview/llviewerregion.cpp:3383`), meshes `GetMesh`/`GetMesh2` | `newview/llviewerregion.cpp:3361` |
+| Any asset by ID | `newview/llviewerassetstorage.cpp:691-696` `getAssetURL`: cap + `"/?"` + `LLAssetType::lookup(type)` + `"_id="` + UUID; requested at `:600` | `newview/llviewerassetstorage.cpp:408-410` builds `"?"` + type name + `"_id=" + UUID`; requested at `:523` as cap + query, **with no `/`** | `newview/llviewerassetstorage.cpp:640-645`, the same as Firestorm |
+| Textures | `newview/lltexturefetch.cpp:1401-1414`: cap + `"/?texture_id="` + UUID, with `Range` requests (`:1676`) and `Accept: image/x-j2c` (`:2748`) | `newview/lltexturefetch.cpp:1102`: cap + `"?texture_id="` | `newview/lltexturefetch.cpp:1283-1290` |
+| Meshes | `newview/llmeshrepository.cpp:1495-1496`: cap + `"/?mesh_id="`, `Accept: application/vnd.ll.mesh` (`:977`) | `newview/llmeshrepository.cpp:1560-1571`: its mesh capability + `"?mesh_id="` + UUID, no `/` | `newview/llmeshrepository.cpp:1443` |
+| Reply | `getRawAndSuspend`: the body as raw bytes; the status decides success; `Content-Type` is not looked at | the same (`HTTP_RESULTS_RAW`) | the same |
+| One capability for every type? | Yes: one URL, the parameter names the type | Not for the common ones: the capability URL differs by name, but nothing in the query depends on which. The simulator registers the one Aperture URL under `GetTexture`, `GetMesh` and `ViewerAsset`, so every viewer reaches the same route | Yes |
+
+The parameter name is the viewer's asset type name (`newview`'s `LLAssetType::lookup`, `llcommon/llassettype.cpp:74-104`, the
+type name column) plus `_id`. The viewers ask for an asset type through `ViewerAsset` only if its "can fetch by ID" flag is set
+there: that is the list Aperture serves.
+
+| Parameter | Asset type | Number | Served |
+| --- | --- | --- | --- |
+| `texture_id` | texture (JPEG 2000) | 0 | yes |
+| `mesh_id` | mesh | 49 | yes |
+| `sound_id` | sound | 1 | yes |
+| `landmark_id` | landmark | 3 | yes |
+| `clothing_id` | clothing | 5 | yes |
+| `bodypart_id` | body part | 13 | yes |
+| `animatn_id` | animation | 20 | yes |
+| `gesture_id` | gesture | 21 | yes |
+| `settings_id` | environment settings | 56 | yes |
+| `material_id` | render material | 57 | yes |
+| `gltf_id`, `glbin_id` | glTF document, glTF binary | 58, 59 | yes (for PBR materials, brief 17; no such asset exists until then) |
+| `callcard_id`, `script_id`, `object_id`, `notecard_id`, `category_id`, `lsltext_id`, `lslbyte_id`, `simstate_id`, `link_id`, `link_f_id`, `widget_id`, `person_id` | calling card, legacy script, object, notecard, folder, LSL source, LSL bytecode, simstate, links, widget, person | 2, 4, 6, 7, 8, 10, 11, 22, 24, 25, 40, 45 | **never**: `404`, the same as an unknown ID |
+
+The never-served list is fixed in the code: listing one of those types in `AllowedAssetTypes` does nothing but log a warning.
+Reading a script or a notecard needs an inventory permission check that Aperture, which only knows asset IDs, cannot make;
+the simulator keeps serving them through its own transfer paths. Textures served as TGA or JPEG (types 12, 18, 19) are not
+asked for through `ViewerAsset` by any viewer and stay off unless listed. `AllowedAssetTypes` narrows the served set: listing only
+`0, 49` gives the old texture-and-mesh Aperture.
+
+Content type: viewers do not look at it for anything but textures and meshes, so every other type is
+`application/octet-stream`.
+
 # Differences from the C++ Aperture
 
 Aperture follows the C++ server (`HalcyonGrid/aperture` at `fa9c7b1`, `request_handler.cpp`) wherever a viewer or the
@@ -95,7 +148,8 @@ simulator could notice (ADR 0027 point 3). Every difference that remains is here
 
 | Difference | C++ Aperture | Here | Reason |
 | --- | --- | --- | --- |
-| Both `texture_id` and `mesh_id` in one request | Uses the texture | 400 | f-stop's choice, kept. Viewers never send both. |
+| Both `texture_id` and `mesh_id` (or any two asset parameters) in one request | Uses the texture | 400 | f-stop's choice, kept. Viewers never send both. |
+| The `ViewerAsset` parameters (`sound_id`, `animatn_id`, ...) | Not known: 400 | Served (below); never-served types are 404 | ADR 0027 point 8. |
 | Suffix range, `bytes=-N` | The first N+1 bytes | The last N bytes | RFC 7233. The C++ reading is a defect. |
 | Several ranges, `bytes=0-1,5-8` | 416 | `206 multipart/byteranges`, at most 5 ranges, more is 416 | RFC 7233, kept from f-stop. Viewers send one range. |
 | A mesh asset asked for as `texture_id`, or a texture as `mesh_id` | Served, whichever the parameter | 404 | The parameter names the kind. Keeps the typed `ViewerAsset` parameters of stage 3 honest. |

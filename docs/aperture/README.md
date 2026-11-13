@@ -49,7 +49,7 @@ Copy `bin/aperture.sample.ini` to `aperture.ini` and edit it. The format is the 
 | `Address` | `*` | The address to listen on: an IP address (IPv4 or IPv6), a host name, or `*` for every address. |
 | `Port` | `8000` | The port. The simulator's `aperture_server_port` must match. |
 | `AdminToken` | none: **required** | The token the simulator sends with every control request. It must be the simulator's `aperture_server_caps_token`. Anyone who knows it can change what Aperture serves. Aperture will not start without one. |
-| `AllowedAssetTypes` | `0, 49` | The asset types Aperture will send: `0` texture, `49` mesh. `12` and `18` (TGA images) and `19` (JPEG images) can be added. Nothing else is ever sent, whatever is listed: scripts and notecards, for example, never are. |
+| `AllowedAssetTypes` | `0, 1, 3, 5, 13, 20, 21, 49, 56, 57, 58, 59` | The asset types Aperture will send: texture, sound, landmark, clothing, body part, animation, gesture, mesh, settings, material and glTF (what viewers fetch through `ViewerAsset`, see [api.md](api.md)). `12` and `18` (TGA images) and `19` (JPEG images) can be added; listing fewer narrows it (`0, 49` is the old texture-and-mesh Aperture). Scripts, notecards and the other types whose access needs an inventory permission check are never sent, whatever is listed. |
 
 ### [Cache]
 
