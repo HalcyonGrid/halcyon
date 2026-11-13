@@ -3,6 +3,8 @@ info  "line 3:5 mismatched input 'else' expecting '}'"
 info  "\n"
 info  "line 3:21 extraneous input '\"x\"' expecting RPAREN"
 info  "\n"
-error "2 syntax error(s)"
+info  "line 3:25 missing '{' at ';'"
+info  "\n"
+error "3 syntax error(s)"
 == script
 none

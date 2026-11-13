@@ -91,29 +91,11 @@ namespace Halcyon.Phlox.Glue
                 "Halcyon.Phlox.ByteCode.stg") ?? throw new InvalidOperationException("Embedded bytecode templates are missing."));
         }
 
-        // Brief 22 spike: PHLOX_PARSER=antlr4 selects the ANTLR 4 front end (grammar/Lsl.g4).
-        internal static readonly bool UseAntlr4Parser = Environment.GetEnvironmentVariable("PHLOX_PARSER") == "antlr4";
-
-        private CommonTree ParseWithAntlr3(ICharStream input, LSLTreeAdaptor lslAdaptor, out ITokenStream tokenStream)
-        {
-            LSLLexer lex = new LSLLexer(input);
-            CommonTokenStream tokens = new CommonTokenStream(lex);
-            tokenStream = tokens;
-            LSLParser p = new LSLParser(tokens);
-            p.TreeAdaptor = lslAdaptor;
-            p.TraceDestination = _traceRedirect;
-            lex.TraceDestination = _traceRedirect;
-            var r = p.prog();
-
-            if (lex.NumberOfSyntaxErrors > 0 || p.NumberOfSyntaxErrors > 0)
-            {
-                _listener.Error(Convert.ToString(lex.NumberOfSyntaxErrors + p.NumberOfSyntaxErrors, System.Globalization.CultureInfo.InvariantCulture) + " syntax error(s)");
-                return null;
-            }
-
-            return (CommonTree)r.Tree;
-        }
-
+        /// <summary>
+        /// Lexes and parses with the ANTLR 4 grammar (grammar/Lsl.g4) and returns the AST LSL.g
+        /// used to build, which the ANTLR 3 tree passes below walk (brief 22: they are next).
+        /// LSL.g stays only as the token vocabulary those passes are generated against.
+        /// </summary>
         private CommonTree ParseWithAntlr4(ICharStream input, LSLTreeAdaptor lslAdaptor, out ITokenStream tokenStream)
         {
             tokenStream = null;
@@ -151,7 +133,7 @@ namespace Halcyon.Phlox.Glue
                 // Initial parse and AST creation
                 //
                 ITokenStream tokens;
-                CommonTree t = UseAntlr4Parser ? ParseWithAntlr4(input, lslAdaptor, out tokens) : ParseWithAntlr3(input, lslAdaptor, out tokens);
+                CommonTree t = ParseWithAntlr4(input, lslAdaptor, out tokens);
                 if (t == null)
                 {
                     return null;

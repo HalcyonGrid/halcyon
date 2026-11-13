@@ -1,5 +1,5 @@
 == diagnostics
-info  "line 4:9 no viable alternative at input ')'"
+info  "line 4:9 extraneous input ')' expecting {'+=', '-=', '*=', '/=', '%=', '<<=', '>>=', ASSIGN_EQ}"
 info  "\n"
 error "1 syntax error(s)"
 == script

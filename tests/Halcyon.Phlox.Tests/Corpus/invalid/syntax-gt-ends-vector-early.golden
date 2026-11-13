@@ -1,6 +1,8 @@
 == diagnostics
+info  "line 3:25 no viable alternative at input '>'"
+info  "\n"
 info  "line 3:27 mismatched input '2' expecting SEMI"
 info  "\n"
-error "1 syntax error(s)"
+error "2 syntax error(s)"
 == script
 none

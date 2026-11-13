@@ -1,8 +1,6 @@
 == diagnostics
-info  "line 3:19 no viable alternative at input '1.0'"
+info  "line 3:37 mismatched input ',' expecting GT"
 info  "\n"
-info  "line 3:22 mismatched input ',' expecting SEMI"
-info  "\n"
-error "2 syntax error(s)"
+error "1 syntax error(s)"
 == script
 none
