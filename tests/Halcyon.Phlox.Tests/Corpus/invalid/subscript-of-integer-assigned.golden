@@ -1,0 +1,6 @@
+== diagnostics
+error "line 6:8 Use of subscript .x requires a vector or rotation variable"
+error "line 6:8 Use of subscript .x requires a vector or rotation variable"
+error "line 6:4 a and a.x have incompatible types in a = a.x;"
+== script
+none

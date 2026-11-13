@@ -1,0 +1,4 @@
+== diagnostics
+error "line 6:17 Undefined symbol 'g'"
+== script
+none
