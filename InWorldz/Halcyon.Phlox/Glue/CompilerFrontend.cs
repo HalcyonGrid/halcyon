@@ -189,11 +189,8 @@ namespace Halcyon.Phlox.Glue
                     tw.Close();
                 }
 
-                Analyze analyze = new Analyze(nodes, symtab);
-                analyze.TraceDestination = _traceRedirect;
-                analyze.Downup(t);
-
-                nodes.Reset();
+                var analyze = new Compiler.Passes.ControlPathPass();
+                analyze.Run((LSLAst)t);
 
                 foreach (Compiler.BranchAnalyze.FunctionBranch b in analyze.FunctionBranches.Where(pred => pred.Type != null))
                 {
@@ -207,7 +204,7 @@ namespace Halcyon.Phlox.Glue
                     }
                 }
 
-                if (_listener.HasErrors() || analyze.NumberOfSyntaxErrors > 0)
+                if (_listener.HasErrors())
                 {
                     return null;
                 }
