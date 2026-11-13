@@ -40,14 +40,21 @@ namespace Halcyon.IntegrationTests
     /// One MySQL server for the whole test run, with the two Halcyon schemas loaded from the
     /// same SQL files an operator would use: the core database (users, inventory, grid) and a
     /// region database (prims, terrain, parcels, estates).
+    ///
+    /// Every run creates its own two databases, named with a random suffix, so a run always starts
+    /// from the empty schema whatever an earlier run left behind and two runs can share a server.
+    /// Setting HALCYON_TEST_REUSE_DB=1 keeps the server running between runs (the databases are
+    /// dropped at the end), which saves the container start-up; `mise run test:integration:stop`
+    /// removes it.
     /// </summary>
     [SetUpFixture]
     public class HalcyonDatabase
     {
-        public const string CoreDatabase = "halcyon_core";
-        public const string RegionDatabase = "halcyon_rdb";
+        public static string CoreDatabase { get; private set; }
+        public static string RegionDatabase { get; private set; }
 
         private static MySqlContainer s_container;
+        private static bool s_reuse;
 
         /// <summary>Connection string without a database, as root.</summary>
         public static string ServerConnectionString { get; private set; }
@@ -69,11 +76,20 @@ namespace Halcyon.IntegrationTests
         {
             RepositoryRoot = FindRepositoryRoot();
 
+            string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
+            CoreDatabase = "halcyon_core_" + suffix;
+            RegionDatabase = "halcyon_rdb_" + suffix;
+
+            string reuse = Environment.GetEnvironmentVariable("HALCYON_TEST_REUSE_DB");
+            s_reuse = reuse == "1" || String.Equals(reuse, "true", StringComparison.OrdinalIgnoreCase);
+
             // The schema dumps predate strict mode (zero dates, implicit defaults).
             s_container = new MySqlBuilder("mysql:8.4")
                 .WithUsername("root")
                 .WithPassword("halcyon-test")
                 .WithCommand("--sql-mode=")
+                .WithLabel("halcyon.integration-tests", "mysql")
+                .WithReuse(s_reuse)
                 .Build();
 
             await s_container.StartAsync();
@@ -91,8 +107,17 @@ namespace Halcyon.IntegrationTests
         {
             MySqlConnection.ClearAllPools();
 
-            if (s_container != null)
-                await s_container.DisposeAsync();
+            if (s_container == null)
+                return;
+
+            if (s_reuse)
+            {
+                // The server stays for the next run; this run's databases do not.
+                await s_container.ExecScriptAsync("DROP DATABASE IF EXISTS `" + CoreDatabase + "`;\nDROP DATABASE IF EXISTS `" + RegionDatabase + "`;");
+                return;
+            }
+
+            await s_container.DisposeAsync();
         }
 
         private static async Task LoadSchema(string database, string sqlFile)

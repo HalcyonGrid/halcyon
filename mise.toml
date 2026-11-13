@@ -35,11 +35,16 @@ description = "Run the fast unit tests (no containers needed)"
 run = "dotnet test Halcyon.slnx --filter 'Category!=Integration'"
 
 [tasks."test:integration"]
-description = "Run the Testcontainers-backed integration tests (needs Docker)"
+description = "Run the Testcontainers-backed integration tests (needs Docker); keeps the MySQL container for the next run"
+env = { HALCYON_TEST_REUSE_DB = "1" }
 run = [
   "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj",
   "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj",
 ]
+
+[tasks."test:integration:stop"]
+description = "Remove the MySQL container that test:integration keeps between runs"
+run = "docker rm -f $(docker ps -aq --filter label=halcyon.integration-tests=mysql)"
 
 [tasks."test:all"]
 description = "Run every test"
