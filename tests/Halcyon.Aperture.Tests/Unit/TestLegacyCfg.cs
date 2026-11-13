@@ -44,6 +44,15 @@ whip_url = whip://s3cret@10.1.2.3:32701
 		}
 
 		[Test]
+		public void TestCommentsStartAnywhereOnALineAsInBoost() {
+			var settings = Read("http_listen_port = 9000 # the old port\ncaps_token = abc # note\nwhip_url = whip://p@h:1#primary\n[section] # comment\n");
+
+			Assert.AreEqual(9000u, settings.Port);
+			Assert.AreEqual("abc", settings.Options.AdminToken);
+			Assert.AreEqual(1, settings.WhipServers[0][0].Port);
+		}
+
+		[Test]
 		public void TestPortDefaultsTo8000() {
 			Assert.AreEqual(8000u, Read("caps_token = x\nwhip_url = whip://p@h:1\n").Port);
 		}

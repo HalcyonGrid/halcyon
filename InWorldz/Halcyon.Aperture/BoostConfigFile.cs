@@ -30,7 +30,7 @@ using System.Globalization;
 namespace Halcyon.Aperture {
 	/// <summary>
 	/// A reader for the file format of the C++ Aperture's aperture.cfg, which was read by Boost program_options:
-	/// "key = value" lines, "#" comment lines and blank lines, and "[section]" headers that prefix the keys under them
+	/// "key = value" lines, "#" comments and blank lines, and "[section]" headers that prefix the keys under them
 	/// ("section.key"). It is not the Nini format of aperture.ini, and it is read only to let an old configuration keep
 	/// working for one release (ADR 0027).
 	/// </summary>
@@ -43,9 +43,12 @@ namespace Halcyon.Aperture {
 
 			foreach (var rawLine in text.Split('\n')) {
 				number++;
-				var line = rawLine.Trim();
 
-				if (line.Length == 0 || line[0] == '#') {
+				// As in Boost, a comment starts at a "#" anywhere on the line, so "caps_token = abc # note" is "abc", and no value can hold a "#".
+				var hash = rawLine.IndexOf('#');
+				var line = (hash < 0 ? rawLine : rawLine.Substring(0, hash)).Trim();
+
+				if (line.Length == 0) {
 					continue;
 				}
 
