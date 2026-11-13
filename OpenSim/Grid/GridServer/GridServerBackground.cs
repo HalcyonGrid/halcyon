@@ -43,7 +43,7 @@ namespace OpenSim.Grid.GridServer
 		{
 		}
 
-		new public void Work()
+		public override void Work()
 		{
 			Terminating.WaitOne();
 			Terminating.Close();

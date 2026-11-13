@@ -60,7 +60,7 @@ namespace OpenSim.Grid.GridServer
 
         protected List<IGridPlugin> m_plugins = new List<IGridPlugin>();
 
-        public void Work()
+        public virtual void Work()
         {
             m_console.Notice("Enter help for a list of commands\n");
 
