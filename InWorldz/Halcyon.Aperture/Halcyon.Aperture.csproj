@@ -33,10 +33,6 @@
     <InternalsVisibleTo Include="Halcyon.Aperture.Tests" />
   </ItemGroup>
 
-  <!-- Until the Nancy router and host are replaced by ASP.NET Core (next commits). -->
-  <ItemGroup>
-    <Compile Remove="F_Stop.cs;F_StopBootstrapper.cs;F_StopRouter.cs;Program.cs" />
-  </ItemGroup>
 
   <!--
     Put aperture next to the simulator's executable, so the files a region server needs are in one

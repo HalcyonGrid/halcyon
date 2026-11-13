@@ -29,44 +29,26 @@ using System.IO;
 using System.Linq;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Chattel;
-using Halcyon.Aperture;
 using log4net;
 using log4net.Config;
 using Nini.Config;
 
 namespace Halcyon.Aperture {
-	class MainClass {
+	internal static class Program {
 		private static readonly ILog LOG = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-		private static readonly bool ON_POSIX_COMPLAINT_OS = Type.GetType("Mono.Runtime") != null; // A potentially invalid assumption: that Mono means running on a POSIX-compliant system.
+		private static readonly string EXECUTABLE_DIRECTORY = AppContext.BaseDirectory;
 
-		private static readonly string EXECUTABLE_DIRECTORY = Path.GetDirectoryName(Assembly.GetEntryAssembly().CodeBase.Replace(ON_POSIX_COMPLAINT_OS ? "file:/" : "file:///", string.Empty));
+		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "aperture.ini");
 
-		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "f_stop.ini");
-
-		private static readonly string COMPILED_BY = "?mono?"; // Replaced during automatic packaging.
-
-		private static readonly string DEFAULT_DB_FOLDER_PATH = "localStorage";
-
-		private static readonly string DEFAULT_WRITECACHE_FILE_PATH = "whiplru.wcache";
-
-		private static readonly uint DEFAULT_WRITECACHE_RECORD_COUNT = 1024U * 1024U * 1024U/*1GB*/ / 17 /*WriteCacheNode.BYTE_SIZE*/;
-
-		private static readonly Dictionary<string, IAssetServer> _assetServersByName = new Dictionary<string, IAssetServer>();
+		private const string DEFAULT_DB_FOLDER_PATH = "localStorage";
 
 		public static int Main(string[] args) {
 			// First line, hook the appdomain to the crash reporter
 			AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
-
-			var createdNew = true;
-			var waitHandle = new EventWaitHandle(false, EventResetMode.AutoReset, "70a9f94f-59e8-4073-93ab-00aaacc26111", out createdNew);
-
-			if (!createdNew) {
-				LOG.Error("Server process already started, please stop that server first.");
-				return 2;
-			}
 
 			// Add the arguments supplied when running the application to the configuration
 			var configSource = new ArgvConfigSource(args);
@@ -83,12 +65,12 @@ namespace Halcyon.Aperture {
 			// Configure Log4Net
 			var logConfigFile = startupConfig.GetString("logconfig", string.Empty);
 			if (string.IsNullOrEmpty(logConfigFile)) {
-				XmlConfigurator.Configure();
+				XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
 				LogBootMessage();
-				LOG.Info("Configured log4net using ./WHIP_LRU.exe.config as the default.");
+				LOG.Info("Configured log4net using the default configuration.");
 			}
 			else {
-				XmlConfigurator.Configure(new FileInfo(logConfigFile));
+				XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()), new FileInfo(logConfigFile));
 				LogBootMessage();
 				LOG.Info($"Configured log4net using \"{logConfigFile}\" as configuration file.");
 			}
@@ -103,64 +85,62 @@ namespace Halcyon.Aperture {
 			configSource.Alias.AddAlias("Yes", true);
 			configSource.Alias.AddAlias("No", false);
 
-			var isRunning = true;
+			// Ctrl-C and SIGTERM (a service manager's stop) end the program.
+			using var shutdown = new ManualResetEventSlim(false);
 
-			F_Stop f_stop = null;
-
-			// Handlers for signals.
 			Console.CancelKeyPress += (sender, cargs) => {
 				LOG.Debug("CTRL-C pressed, terminating.");
-				isRunning = false;
-				f_stop?.Stop();
-
 				cargs.Cancel = true;
-				waitHandle.Set();
+				shutdown.Set();
+			};
+			using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context => {
+				LOG.Debug("SIGTERM received, terminating.");
+				context.Cancel = true;
+				shutdown.Set();
+			});
+
+			// Read in the ini file
+			ReadConfigurationFromINI(configSource);
+
+			var configRead = configSource.Configs["AssetsRead"];
+
+			var serversRead = GetServers(configSource, configRead);
+
+			var chattelConfigRead = GetConfig(configRead, serversRead);
+
+			var chattelReader = new ChattelReader(chattelConfigRead);
+
+			var serverConfig = configSource.Configs["Server"];
+
+			var address = serverConfig?.GetString("Address", ApertureOptions.DEFAULT_ADDRESS) ?? ApertureOptions.DEFAULT_ADDRESS;
+			var port = (uint?)serverConfig?.GetInt("Port", (int)ApertureOptions.DEFAULT_PORT) ?? ApertureOptions.DEFAULT_PORT;
+			var validAssetTypes = serverConfig?.GetString("AllowedAssetTypes", ApertureOptions.DEFAULT_VALID_ASSET_TYPES) ?? ApertureOptions.DEFAULT_VALID_ASSET_TYPES;
+
+			var cacheConfig = configSource.Configs["Cache"];
+
+			var options = new ApertureOptions {
+				AdminToken = serverConfig?.GetString("AdminToken", ApertureOptions.DEFAULT_ADMIN_TOKEN) ?? ApertureOptions.DEFAULT_ADMIN_TOKEN,
+				NegativeCacheItemLifetime = TimeSpan.FromSeconds((uint?)cacheConfig?.GetInt("NegativeCacheItemLifetimeSeconds", (int)ApertureOptions.DEFAULT_NC_LIFETIME_SECONDS) ?? ApertureOptions.DEFAULT_NC_LIFETIME_SECONDS),
+				ValidTypes = new System.Collections.Concurrent.ConcurrentBag<sbyte>(validAssetTypes.Split(',').Select(type => sbyte.Parse(type.Trim()))),
 			};
 
-			// TODO: incorporate UNIX signals for reloading etc, once the crossplatform kinks have been worked out in WHIP-LRU.
+			using var server = new ApertureServer(options, chattelReader, address, port);
 
-			while (isRunning) {
-				// Read in the ini file
-				ReadConfigurationFromINI(configSource);
-
-				var configRead = configSource.Configs["AssetsRead"];
-
-				var serversRead = GetServers(configSource, configRead, _assetServersByName);
-
-				var chattelConfigRead = GetConfig(configRead, serversRead);
-
-				var chattelReader = new ChattelReader(chattelConfigRead);
-
-				var serverConfig = configSource.Configs["Server"];
-
-				var address = serverConfig?.GetString("Address", F_Stop.DEFAULT_ADDRESS) ?? F_Stop.DEFAULT_ADDRESS;
-				if (address == "*") {
-					address = "localhost";
-				}
-				var port = (uint?)serverConfig?.GetInt("Port", (int)F_Stop.DEFAULT_PORT) ?? F_Stop.DEFAULT_PORT;
-				var useSSL = serverConfig?.GetBoolean("UseSSL", F_Stop.DEFAULT_USE_SSL) ?? F_Stop.DEFAULT_USE_SSL;
-				var adminToken = serverConfig?.GetString("AdminToken", F_Stop.DEFAULT_ADMIN_TOKEN) ?? F_Stop.DEFAULT_ADMIN_TOKEN;
-				var validAssetTypes = serverConfig?.GetString("AllowedAssetTypes", F_Stop.DEFAULT_VALID_ASSET_TYPES) ?? F_Stop.DEFAULT_VALID_ASSET_TYPES;
-
-				var cacheConfig = configSource.Configs["Cache"];
-
-				var negativeCacheItemLifetime = TimeSpan.FromSeconds((uint?)cacheConfig?.GetInt("NegativeCacheItemLifetimeSeconds", (int)F_Stop.DEFAULT_NC_LIFETIME_SECONDS) ?? F_Stop.DEFAULT_NC_LIFETIME_SECONDS);
-
-				var protocol = useSSL ? "https" : "http";
-
-				var uri = new Uri($"{protocol}://{address}:{port}");
-				f_stop = new F_Stop(
-					uri,
-					adminToken,
-					negativeCacheItemLifetime,
-					chattelReader,
-					validAssetTypes.Split(',').Select(type => sbyte.Parse(type))
-				);
-
-				f_stop.Start();
-
-				waitHandle.WaitOne();
+			try {
+				server.Start();
 			}
+			catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException) {
+				LOG.Fatal($"Could not listen on {address}:{port}. Is another Aperture (or the old aperture.exe) already running?", e);
+				return 2;
+			}
+
+			LOG.Info($"Listening on {string.Join(", ", server.Addresses)}");
+
+			pidFileManager.SetStatus(PIDFileManager.Status.Running);
+
+			shutdown.Wait();
+
+			server.Stop();
 
 			return 0;
 		}
@@ -169,16 +149,14 @@ namespace Halcyon.Aperture {
 
 		private static void LogBootMessage() {
 			LOG.Info("* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *");
-			LOG.Info($"f_stop v{Assembly.GetExecutingAssembly().GetName().Version.ToString()} {COMPILED_BY}");
-			var bitdepth = Environment.Is64BitOperatingSystem ? "64bit" : "unknown or 32bit";
-			LOG.Info($"OS: {Environment.OSVersion.VersionString} {bitdepth}");
+			LOG.Info($"aperture v{Assembly.GetExecutingAssembly().GetName().Version}");
+			LOG.Info($"OS: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}");
 			LOG.Info($"Commandline: {Environment.CommandLine}");
 			LOG.Info($"CWD: {Environment.CurrentDirectory}");
 			LOG.Info($"Machine: {Environment.MachineName}");
 			LOG.Info($"Processors: {Environment.ProcessorCount}");
 			LOG.Info($"User: {Environment.UserDomainName}/{Environment.UserName}");
-			var isMono = Type.GetType("Mono.Runtime") != null;
-			LOG.Info("Interactive shell: " + (Environment.UserInteractive ? "yes" : isMono ? "indeterminate" : "no"));
+			LOG.Info("Interactive shell: " + (Environment.UserInteractive ? "yes" : "no"));
 			LOG.Info("* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *");
 		}
 
@@ -213,7 +191,8 @@ namespace Halcyon.Aperture {
 			}
 		}
 
-		private static IEnumerable<IEnumerable<IAssetServer>> GetServers(IConfigSource configSource, IConfig assetConfig, Dictionary<string, IAssetServer> serverList) {
+		/// <summary>Reads the WHIP servers named in [AssetsRead] Servers: groups separated by commas are tried in order, servers in a group joined by &amp; are asked at once.</summary>
+		private static IEnumerable<IEnumerable<IAssetServer>> GetServers(IConfigSource configSource, IConfig assetConfig) {
 			var serialParallelServerSources = assetConfig?
 				.GetString("Servers", string.Empty)
 				.Split(',')
@@ -227,6 +206,7 @@ namespace Halcyon.Aperture {
 			;
 
 			var serialParallelAssetServers = new List<List<IAssetServer>>();
+			var serverList = new Dictionary<string, IAssetServer>();
 
 			if (serialParallelServerSources != null && serialParallelServerSources.Any()) {
 				foreach (var parallelSources in serialParallelServerSources) {
@@ -247,21 +227,16 @@ namespace Halcyon.Aperture {
 										);
 										break;
 									case "cf":
-										serverConnector = new AssetServerCF(
-											sourceName,
-											sourceConfig.GetString("Username", string.Empty),
-											sourceConfig.GetString("APIKey", string.Empty),
-											sourceConfig.GetString("DefaultRegion", string.Empty),
-											sourceConfig.GetBoolean("UseInternalURL", true),
-											sourceConfig.GetString("ContainerPrefix", string.Empty)
-										);
+										LOG.Warn($"Section [{sourceName}] is a Cloud Files server, which is no longer supported (move the assets to WHIP). Skipping server.");
 										break;
 									default:
 										LOG.Warn($"Unknown asset server type in section [{sourceName}].");
 										break;
 								}
 
-								serverList.Add(sourceName, serverConnector);
+								if (serverConnector != null) {
+									serverList.Add(sourceName, serverConnector);
+								}
 							}
 							catch (SocketException e) {
 								LOG.Error($"Asset server of type '{type}' defined in section [{sourceName}] failed setup. Skipping server.", e);
@@ -289,8 +264,6 @@ namespace Halcyon.Aperture {
 			// Set up local storage
 			var localStoragePathRead = assetConfig?.GetString("DatabaseFolderPath", DEFAULT_DB_FOLDER_PATH) ?? DEFAULT_DB_FOLDER_PATH;
 
-			DirectoryInfo localStorageFolder = null;
-
 			if (string.IsNullOrWhiteSpace(localStoragePathRead)) {
 				LOG.Info($"DatabaseFolderPath is empty, local storage of assets disabled.");
 			}
@@ -298,23 +271,11 @@ namespace Halcyon.Aperture {
 				LOG.Info($"DatabaseFolderPath folder does not exist, local storage of assets disabled.");
 			}
 			else {
-				localStorageFolder = new DirectoryInfo(localStoragePathRead);
-				LOG.Info($"Local storage of assets enabled at {localStorageFolder.FullName}");
+				LOG.Info($"Local storage of assets enabled at {new DirectoryInfo(localStoragePathRead).FullName}");
 			}
 
-			// Set up write cache
-			var writeCachePath = assetConfig?.GetString("WriteCacheFilePath", DEFAULT_WRITECACHE_FILE_PATH) ?? DEFAULT_WRITECACHE_FILE_PATH;
-			var writeCacheRecordCount = (uint)Math.Max(0, assetConfig?.GetLong("WriteCacheRecordCount", DEFAULT_WRITECACHE_RECORD_COUNT) ?? DEFAULT_WRITECACHE_RECORD_COUNT);
-
-			if (string.IsNullOrWhiteSpace(writeCachePath) || writeCacheRecordCount <= 0 || localStorageFolder == null) {
-				LOG.Warn($"WriteCacheFilePath is empty, WriteCacheRecordCount is zero, or caching is disabled. Crash recovery will be compromised.");
-			}
-			else {
-				var writeCacheFile = new FileInfo(writeCachePath);
-				LOG.Info($"Write cache enabled at {writeCacheFile.FullName} with {writeCacheRecordCount} records.");
-			}
-
-			return new ChattelConfiguration(localStoragePathRead, writeCachePath, writeCacheRecordCount, serialParallelAssetServers);
+			// Aperture only reads assets, so there is no write cache.
+			return new ChattelConfiguration(localStoragePathRead, serialParallelAssetServers);
 		}
 
 		#endregion
@@ -326,8 +287,6 @@ namespace Halcyon.Aperture {
 		/// <summary>
 		/// Global exception handler -- all unhandled exceptions end up here :)
 		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="e"></param>
 		private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e) {
 			if (_isHandlingException) {
 				return;
@@ -350,22 +309,14 @@ namespace Halcyon.Aperture {
 					$"\nApplication is terminating: {e.IsTerminating}\n";
 
 				LOG.Fatal(msg);
-
-				if (e.IsTerminating) {
-					// Since we are crashing, there's no way that log4net.RollbarNET will be able to send the message to Rollbar directly.
-					// So have a separate program go do that work while this one finishes dying.
-
-					// TODO: At some point re-integrate the Rollbar crash reporter.
-				}
 			}
 			catch (Exception ex) {
-				LOG.Error("Exception launching CrashReporter.", ex);
+				LOG.Error("Exception logging the crash.", ex);
 			}
 			finally {
 				_isHandlingException = false;
 
 				if (e.IsTerminating) {
-					// Preempt to not show a pile of puke if console was disabled.
 					Environment.Exit(1);
 				}
 			}

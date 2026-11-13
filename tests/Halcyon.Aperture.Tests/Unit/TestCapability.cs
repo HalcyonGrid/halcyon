@@ -71,15 +71,21 @@ namespace Halcyon.Aperture.Tests.Unit {
 			return path + ".pbasset";
 		}
 
+		public static Chattel.ChattelReader Reader { get; private set; }
+
+		public static ApertureOptions Options { get; private set; }
+
 		public static void SetupCacheAndChattel() {
 			Directory.CreateDirectory(Constants.TEST_CACHE_PATH);
 
-			ConfigSingleton.ChattelReader = new Chattel.ChattelReader(
+			Reader = new Chattel.ChattelReader(
 				new Chattel.ChattelConfiguration(Constants.TEST_CACHE_PATH)
 			);
-			ConfigSingleton.NegativeCacheItemLifetime = Constants.SERVICE_NC_LIFETIME;
-			ConfigSingleton.ValidTypes = new System.Collections.Concurrent.ConcurrentBag<sbyte> {
-				0
+			Options = new ApertureOptions {
+				NegativeCacheItemLifetime = Constants.SERVICE_NC_LIFETIME,
+				ValidTypes = new System.Collections.Concurrent.ConcurrentBag<sbyte> {
+					0
+				},
 			};
 		}
 
@@ -120,14 +126,14 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_Pause_SetsIsActive_False() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.Pause();
 			Assert.False(cap.IsActive);
 		}
 
 		[Test]
 		public void TestCapability_Resume_SetsIsActive_True() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.Pause();
 			cap.Resume();
 			Assert.True(cap.IsActive);
@@ -139,14 +145,14 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_PurgeAndKill_SetsIsActive_False() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.PurgeAndKill();
 			Assert.False(cap.IsActive);
 		}
 
 		[Test]
 		public void TestCapability_PurgeAndKill_FulfilledKnownIdRequest() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			var gotCallback = false;
 			cap.Pause();
 			cap.RequestAsset(_knownTextureAsset.Id, asset => gotCallback = true, error => gotCallback = true);
@@ -158,7 +164,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_PurgeAndKill_FulfilledUnknownIdRequest() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			var gotCallback = false;
 			cap.Pause();
 			cap.RequestAsset(Guid.NewGuid(), asset => gotCallback = true, error => gotCallback = true);
@@ -174,7 +180,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_KnownId_CorrectAsset() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			StratusAsset assetReturned = null;
 			cap.RequestAsset(_knownTextureAsset.Id, asset => assetReturned = asset, error => { });
 
@@ -183,7 +189,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_KnownId_FailureHandlerNotCalled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			var callbackError = new AssetError();
 			cap.RequestAsset(_knownTextureAsset.Id, asset => { }, error => callbackError = error);
 
@@ -192,7 +198,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_KnownId_SuccessHandlerCalled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			var gotCallback = false;
 			cap.RequestAsset(_knownTextureAsset.Id, asset => gotCallback = true, error => {});
 
@@ -201,7 +207,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_RandomId_FailureHandlerCalled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			var gotCallback = false;
 			cap.RequestAsset(Guid.NewGuid(), asset => { }, error => gotCallback = true);
 
@@ -210,7 +216,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_RandomId_SuccessHandlerNotCalled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			var gotCallback = false;
 			cap.RequestAsset(Guid.NewGuid(), asset => gotCallback = true, error => {});
 
@@ -219,7 +225,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_PausedNeverAnswers() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.Pause();
 
 			var gotCallback = false;
@@ -230,7 +236,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_PausedQueueOverload_FailureHandlerCalled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.Pause();
 
 			var gotCallback = false;
@@ -243,7 +249,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_PausedQueueOverload_FailureHandler_QueueFilled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.Pause();
 
 			var errorType = AssetErrorType.AssetIdUnknown;
@@ -256,7 +262,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 		[Test]
 		public void TestCapability_RequestAsset_PausedQueueOverload_SuccessHandlerNotCalled() {
-			var cap = new Capability();
+			var cap = new Capability(Reader, Options);
 			cap.Pause();
 
 			var gotCallback = false;

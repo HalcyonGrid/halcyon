@@ -34,6 +34,14 @@ namespace Halcyon.Aperture {
 	internal class Capability {
 		public const uint MAX_QUEUED_REQUESTS = 50;
 
+		private readonly Chattel.ChattelReader _reader;
+		private readonly ApertureOptions _options;
+
+		public Capability(Chattel.ChattelReader reader, ApertureOptions options) {
+			_reader = reader;
+			_options = options ?? throw new ArgumentNullException(nameof(options));
+		}
+
 		public bool IsActive { get; protected set; } = true;
 
 		public uint BandwidthLimit { get; set; } = 0;
@@ -124,7 +132,7 @@ namespace Halcyon.Aperture {
 		}
 
 		private void HandleRequest(Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
-			var reader = ConfigSingleton.ChattelReader;
+			var reader = _reader;
 			if (reader == null) {
 				// There's no Chattel. Fail.
 				errHandler(new AssetError {
@@ -143,7 +151,7 @@ namespace Halcyon.Aperture {
 					return;
 				}
 
-				if (!ConfigSingleton.ValidTypes.Contains(asset.Type)) {
+				if (!_options.ValidTypes.Contains(asset.Type)) {
 					errHandler(new AssetError {
 						Error = AssetErrorType.AssetTypeWrong,
 					});

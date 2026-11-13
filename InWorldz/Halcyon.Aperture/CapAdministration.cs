@@ -42,71 +42,82 @@ namespace Halcyon.Aperture {
 		private readonly MemoryCacheEntryOptions _negativeCachePolicy;
 		private readonly ReaderWriterLockSlim _negativeCacheLock;
 
-		public CapAdministration() {
-			if (ConfigSingleton.NegativeCacheItemLifetime.TotalSeconds > 0) {
+		private readonly ApertureOptions _options;
+		private readonly Chattel.ChattelReader _reader;
+
+		public CapAdministration(ApertureOptions options, Chattel.ChattelReader reader) {
+			_options = options ?? throw new ArgumentNullException(nameof(options));
+			_reader = reader;
+
+			if (_options.NegativeCacheItemLifetime.TotalSeconds > 0) {
 				_negativeCache = new MemoryCache(new MemoryCacheOptions());
 				_negativeCacheLock = new ReaderWriterLockSlim();
 
 				_negativeCachePolicy = new MemoryCacheEntryOptions {
-					SlidingExpiration = ConfigSingleton.NegativeCacheItemLifetime,
+					SlidingExpiration = _options.NegativeCacheItemLifetime,
 				};
 			}
 		}
 
-		public bool AddCap(string adminToken, Guid id, uint bandwidth = 0) {
-			if (!adminToken.Equals(ConfigSingleton.AdminToken, StringComparison.OrdinalIgnoreCase)) {
+		private bool TokenMatches(string adminToken) {
+			return adminToken != null && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+				System.Text.Encoding.UTF8.GetBytes(adminToken),
+				System.Text.Encoding.UTF8.GetBytes(_options.AdminToken ?? string.Empty)
+			);
+		}
+
+		/// <summary>Registers a capability. Registering one that exists is not an error (as in the C++ server); a bandwidth, if given, replaces its limit.</summary>
+		public bool AddCap(string adminToken, Guid id, uint? bandwidth = null) {
+			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
-			return _caps.TryAdd(id, new Capability {
-				BandwidthLimit = bandwidth,
-			});
+			var cap = _caps.GetOrAdd(id, _ => new Capability(_reader, _options));
+			if (bandwidth != null) {
+				cap.BandwidthLimit = bandwidth.Value;
+			}
+
+			return true;
 		}
 
 		public bool RemoveCap(string adminToken, Guid id) {
-			if (!adminToken.Equals(ConfigSingleton.AdminToken, StringComparison.OrdinalIgnoreCase)) {
+			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
 			if (_caps.TryRemove(id, out Capability cap)) {
 				cap.PurgeAndKill(); // Make sure to purge the cap.
-
-				return true;
 			}
 
-			return false;
+			return true; // Removing a capability that is already gone is fine: the simulator removes the one capability twice.
 		}
 
 		public bool PauseCap(string adminToken, Guid id) {
-			if (!adminToken.Equals(ConfigSingleton.AdminToken, StringComparison.OrdinalIgnoreCase)) {
+			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
 			if (_caps.TryGetValue(id, out Capability cap)) {
 				cap.Pause();
-
-				return true;
 			}
 
-			return false;
+			return true;
 		}
 
 		public bool ResumeCap(string adminToken, Guid id) {
-			if (!adminToken.Equals(ConfigSingleton.AdminToken, StringComparison.OrdinalIgnoreCase)) {
+			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
 			if (_caps.TryGetValue(id, out Capability cap)) {
 				cap.Resume();
-
-				return true;
 			}
 
-			return false;
+			return true;
 		}
 
 		public bool LimitCap(string adminToken, Guid id, uint bandwidth = 0) {
-			if (!adminToken.Equals(ConfigSingleton.AdminToken, StringComparison.OrdinalIgnoreCase)) {
+			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
@@ -145,7 +156,7 @@ namespace Halcyon.Aperture {
 				cap.RequestAsset(
 					assetId,
 					(asset) => {
-						if (!ConfigSingleton.ValidTypes.Any(type => type == asset.Type)) {
+						if (!_options.ValidTypes.Any(type => type == asset.Type)) {
 							if (_negativeCache != null) {
 								_negativeCacheLock.EnterWriteLock();
 								try {
@@ -159,6 +170,7 @@ namespace Halcyon.Aperture {
 							errHandler(new AssetError {
 								Error = AssetErrorType.AssetTypeWrong,
 							});
+							return;
 						}
 
 						switch (asset.Type) {
@@ -212,7 +224,7 @@ namespace Halcyon.Aperture {
 				cap.RequestAsset(
 					assetId,
 					(asset) => {
-						if (!ConfigSingleton.ValidTypes.Any(type => type == asset.Type)) {
+						if (!_options.ValidTypes.Any(type => type == asset.Type)) {
 							if (_negativeCache != null) {
 								_negativeCacheLock.EnterWriteLock();
 								try {
@@ -226,6 +238,7 @@ namespace Halcyon.Aperture {
 							errHandler(new AssetError {
 								Error = AssetErrorType.AssetTypeWrong,
 							});
+							return;
 						}
 
 						if (asset.Type == 49) {

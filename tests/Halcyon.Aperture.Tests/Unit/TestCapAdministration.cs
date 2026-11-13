@@ -42,7 +42,7 @@ namespace Halcyon.Aperture.Tests.Unit {
 			TestCapability.CleanupCache();
 			TestCapability.SetupCacheAndChattel();
 
-			ConfigSingleton.ValidTypes.Add(49);
+			TestCapability.Options.ValidTypes.Add(49);
 
 			// Using hardcoded GUIDs to make debugging easier.
 
@@ -61,8 +61,8 @@ namespace Halcyon.Aperture.Tests.Unit {
 			);
 
 
-			ConfigSingleton.AdminToken = ADMIN_TOKEN;
-			_capAdmin = new CapAdministration();
+			TestCapability.Options.AdminToken = ADMIN_TOKEN;
+			_capAdmin = new CapAdministration(TestCapability.Options, TestCapability.Reader);
 		}
 
 		[OneTimeTearDown]
@@ -83,8 +83,9 @@ namespace Halcyon.Aperture.Tests.Unit {
 		}
 
 		[Test]
-		public void TestCapAdminAddCapLimitedTokenCaseChangeReturnsTrue() {
-			Assert.True(_capAdmin.AddCap(ADMIN_TOKEN.ToUpper(), Guid.NewGuid(), 100000));
+		public void TestCapAdminAddCapLimitedTokenCaseChangeThrowsInvalidAdminTokenException() {
+			// The C++ Aperture compares the token exactly.
+			Assert.Throws<InvalidAdminTokenException>(() => _capAdmin.AddCap(ADMIN_TOKEN.ToUpper(), Guid.NewGuid(), 100000));
 		}
 
 		[Test]
@@ -117,10 +118,11 @@ namespace Halcyon.Aperture.Tests.Unit {
 		}
 
 		[Test]
-		public void TestCapAdminAddCapLimitedDuplicateReturnsFalse() {
+		public void TestCapAdminAddCapLimitedDuplicateReturnsTrue() {
+			// As in the C++ Aperture, registering a capability twice is not an error.
 			var capId = Guid.NewGuid();
 			_capAdmin.AddCap(ADMIN_TOKEN, capId, 100000);
-			Assert.False(_capAdmin.AddCap(ADMIN_TOKEN, capId, 100000));
+			Assert.True(_capAdmin.AddCap(ADMIN_TOKEN, capId, 100000));
 		}
 
 		[Test]
@@ -139,10 +141,31 @@ namespace Halcyon.Aperture.Tests.Unit {
 		}
 
 		[Test]
-		public void TestCapAdminAddCapUnlimitedDuplicateReturnsFalse() {
+		public void TestCapAdminAddCapUnlimitedDuplicateReturnsTrue() {
 			var capId = Guid.NewGuid();
 			_capAdmin.AddCap(ADMIN_TOKEN, capId);
-			Assert.False(_capAdmin.AddCap(ADMIN_TOKEN, capId));
+			Assert.True(_capAdmin.AddCap(ADMIN_TOKEN, capId));
+		}
+
+		[Test]
+		public void TestCapAdminRemoveCapTwiceReturnsTrue() {
+			// The simulator removes the one capability twice (GetTexture and GetMesh share it).
+			var capId = Guid.NewGuid();
+			_capAdmin.AddCap(ADMIN_TOKEN, capId);
+			_capAdmin.RemoveCap(ADMIN_TOKEN, capId);
+			Assert.True(_capAdmin.RemoveCap(ADMIN_TOKEN, capId));
+		}
+
+		[Test]
+		public void TestCapAdminPauseAndResumeUnknownCapReturnTrue() {
+			var capId = Guid.NewGuid();
+			Assert.True(_capAdmin.PauseCap(ADMIN_TOKEN, capId));
+			Assert.True(_capAdmin.ResumeCap(ADMIN_TOKEN, capId));
+		}
+
+		[Test]
+		public void TestCapAdminLimitUnknownCapReturnsFalse() {
+			Assert.False(_capAdmin.LimitCap(ADMIN_TOKEN, Guid.NewGuid(), 1000));
 		}
 
 		[Test]

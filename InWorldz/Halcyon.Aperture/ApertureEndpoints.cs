@@ -1,0 +1,221 @@
+﻿// ApertureEndpoints.cs
+//
+// Author:
+//       Ricky Curtice <ricky@rwcproductions.com>
+//
+// Copyright (c) 2017 Richard Curtice
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Net.Http.Headers;
+
+namespace Halcyon.Aperture {
+	/// <summary>
+	/// The HTTP surface of Aperture: the control routes the simulator calls and the asset route viewers call.
+	/// The paths, status codes and headers are those of f-stop (and, before it, the C++ Aperture); see docs/aperture/api.md.
+	/// </summary>
+	internal static class ApertureEndpoints {
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+		public const string BASE_PATH = "/CAPS/HTT";
+
+		/// <summary>5 is arbitrary. In reality ranges should be few, lots of ranges usually mean an attack.</summary>
+		private const int MAX_RANGES = 5;
+
+		public static void Map(IEndpointRouteBuilder app) {
+			var group = app.MapGroup(BASE_PATH);
+
+			group.MapGet("/TEST", (HttpContext context) => {
+				LOG.Debug($"Test called by {context.Connection.RemoteIpAddress}");
+
+				return Results.Text("OK");
+			});
+
+			group.MapGet("/ADDCAP/{adminToken}/{capId:guid}/{bandwidth?}", (HttpContext context, CapAdministration caps, string adminToken, Guid capId, string bandwidth) => {
+				if (!TryParseBandwidth(context, capId, bandwidth, out var limit)) {
+					return Reply.BadRequest();
+				}
+
+				return Control(context, () => caps.AddCap(adminToken, capId, limit));
+			});
+
+			group.MapGet("/REMCAP/{adminToken}/{capId:guid}", (HttpContext context, CapAdministration caps, string adminToken, Guid capId) =>
+				Control(context, () => caps.RemoveCap(adminToken, capId)));
+
+			group.MapGet("/PAUSE/{adminToken}/{capId:guid}", (HttpContext context, CapAdministration caps, string adminToken, Guid capId) =>
+				Control(context, () => caps.PauseCap(adminToken, capId)));
+
+			group.MapGet("/RESUME/{adminToken}/{capId:guid}", (HttpContext context, CapAdministration caps, string adminToken, Guid capId) =>
+				Control(context, () => caps.ResumeCap(adminToken, capId)));
+
+			group.MapGet("/LIMIT/{adminToken}/{capId:guid}/{bandwidth?}", (HttpContext context, CapAdministration caps, string adminToken, Guid capId, string bandwidth) => {
+				if (!TryParseBandwidth(context, capId, bandwidth, out var limit)) {
+					return Reply.BadRequest();
+				}
+
+				return Control(context, () => caps.LimitCap(adminToken, capId, limit ?? 0));
+			});
+
+			group.MapGet("/{capId:guid}", GetAssetAsync);
+		}
+
+		private static bool TryParseBandwidth(HttpContext context, Guid capId, string bandwidth, out uint? limit) {
+			limit = null;
+
+			if (bandwidth == null) {
+				return true;
+			}
+
+			if (!uint.TryParse(bandwidth, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)) {
+				LOG.Warn($"Invalid bandwidth spec from {context.Connection.RemoteIpAddress} on cap {capId}: bandwidth must be a non-negative whole number ({bandwidth})");
+				return false;
+			}
+
+			limit = parsed;
+			return true;
+		}
+
+		private static IResult Control(HttpContext context, Func<bool> action) {
+			try {
+				return action() ? Reply.Ok() : Reply.BadRequest();
+			}
+			catch (InvalidAdminTokenException) {
+				LOG.Warn($"Invalid admin token from {context.Connection.RemoteIpAddress}");
+			}
+
+			return Reply.BadRequest();
+		}
+
+		private static async Task<IResult> GetAssetAsync(HttpContext context, CapAdministration caps, Guid capId) {
+			var remote = context.Connection.RemoteIpAddress;
+			var query = context.Request.Query;
+
+			var hasTexture = query.ContainsKey("texture_id");
+			var hasMesh = query.ContainsKey("mesh_id");
+
+			if (!hasTexture && !hasMesh) {
+				LOG.Warn($"Bad request for asset from {remote}: mesh_id nor texture_id supplied");
+				return Reply.BadRequest();
+			}
+
+			if (hasTexture && hasMesh) {
+				// Difference from the C++ Aperture, which continues and only uses the texture_id when both are specc'd.
+				LOG.Warn($"Bad request for asset from {remote}: both mesh_id and texture_id supplied");
+				return Reply.BadRequest();
+			}
+
+			var kind = hasTexture ? "texture" : "mesh";
+			if (!Guid.TryParse(query[hasTexture ? "texture_id" : "mesh_id"].ToString(), out var assetId)) {
+				LOG.Warn($"Bad request for asset from {remote}: the {kind} ID is not a UUID.");
+				return Reply.BadRequest();
+			}
+
+			// As per RFC7233: "An origin server MUST ignore a Range header field that contains a range unit it does not understand."
+			var rangeHeader = context.Request.Headers.Range.Count > 0 ? string.Join(",", context.Request.Headers.Range.ToArray()) : null;
+			List<Range> ranges = null;
+			var rangeBad = false;
+
+			if (rangeHeader?.StartsWith("bytes=", StringComparison.Ordinal) ?? false) {
+				try {
+					ranges = Range.ParseRanges(rangeHeader).ToList();
+				}
+				catch (FormatException) {
+					LOG.Warn($"Bad range header for asset from {remote}. Requested header doesn't match RFC7233: {rangeHeader}");
+					rangeBad = true;
+				}
+				catch (ArgumentOutOfRangeException e) {
+					LOG.Warn($"Bad range header for asset from {remote}: {rangeHeader}", e);
+					rangeBad = true;
+				}
+
+				if ((ranges?.Count ?? 0) > MAX_RANGES) {
+					LOG.Warn($"Too many ranges requested from {remote}: {rangeHeader}");
+					rangeBad = true;
+				}
+			}
+
+			// RunContinuationsAsynchronously: the callbacks below run inside Chattel's read or inside RESUME; the rest of this request must not.
+			var completion = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+			using var aborted = context.RequestAborted.Register(() => completion.TrySetCanceled());
+
+			void errorHandler(AssetError error) {
+				switch (error.Error) {
+					case AssetErrorType.CapabilityIdUnknown:
+						LOG.Warn($"Request on nonexistent cap from {remote} {error.Message}");
+						completion.TrySetResult(Reply.NotFound());
+					break;
+					case AssetErrorType.AssetTypeWrong:
+						LOG.Warn($"Request for wrong kind of asset from {remote} {error.Message}");
+						completion.TrySetResult(Reply.NotFound());
+					break;
+					case AssetErrorType.ConfigIncorrect:
+						LOG.Warn($"Configuration incomplete! {error.Message}");
+						completion.TrySetResult(Reply.InternalServerError());
+					break;
+					case AssetErrorType.AssetIdUnknown:
+						LOG.Warn($"Request for unknown asset from {remote} {error.Message}");
+						completion.TrySetResult(Reply.NotFound());
+					break;
+					case AssetErrorType.QueueFilled:
+						LOG.Warn($"Request from {remote} had to be dropped because cap {capId} is paused and filled. {error.Message}");
+						completion.TrySetResult(Reply.ServiceUnavailable());
+					break;
+					default:
+						LOG.Warn($"Request from {remote} had unexpected error! {error.Message}");
+						completion.TrySetResult(Reply.InternalServerError());
+					break;
+				}
+			}
+
+			void assetHandler(InWorldz.Data.Assets.Stratus.StratusAsset asset) {
+				completion.TrySetResult(AssetReply.Create(asset, ranges, rangeBad));
+			}
+
+			try {
+				if (hasTexture) {
+					caps.RequestTextureAssetOnCap(capId, assetId, assetHandler, errorHandler);
+				}
+				else {
+					caps.RequestMeshAssetOnCap(capId, assetId, assetHandler, errorHandler);
+				}
+			}
+			catch (Exception e) {
+				LOG.Error($"Failed to get {kind} {assetId} for {remote} on cap {capId}.", e);
+				completion.TrySetResult(Reply.InternalServerError());
+			}
+
+			try {
+				return await completion.Task;
+			}
+			catch (TaskCanceledException) {
+				// The viewer went away while its request was held (paused) or being read; nobody is left to answer.
+				return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
+			}
+		}
+	}
+}
