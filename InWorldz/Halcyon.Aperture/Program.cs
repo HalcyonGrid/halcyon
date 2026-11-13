@@ -40,6 +40,8 @@ namespace Halcyon.Aperture {
 
 		private static readonly string EXECUTABLE_DIRECTORY = AppContext.BaseDirectory;
 
+		private static readonly TimeSpan ASSET_SERVER_RETRY = TimeSpan.FromSeconds(5);
+
 		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "aperture.ini");
 
 		public static int Main(string[] args) {
@@ -112,7 +114,23 @@ namespace Halcyon.Aperture {
 			var address = settings.Address;
 			var port = settings.Port;
 
-			var chattelReader = settings.CreateReader();
+			// The WHIP client connects when it is created. A WHIP server that is not up yet (a host that is just starting,
+			// a restart) is waited for, as the C++ Aperture's connection retried, rather than ending Aperture.
+			Chattel.ChattelReader chattelReader;
+			while (true) {
+				try {
+					chattelReader = settings.CreateReader();
+					break;
+				}
+				catch (Exception e) when (e is SocketException || e is IOException || e is TimeoutException || e is InvalidOperationException) {
+					LOG.Error($"Could not connect to an asset server: {e.Message.TrimEnd('.')}. Trying again in {ASSET_SERVER_RETRY.TotalSeconds:0} seconds.");
+					LOG.Debug("Asset server connection failure.", e);
+
+					if (shutdown.Wait(ASSET_SERVER_RETRY)) {
+						return 0;
+					}
+				}
+			}
 
 			using var server = new ApertureServer(settings.Options, chattelReader, address, port);
 

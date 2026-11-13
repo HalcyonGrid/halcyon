@@ -134,3 +134,34 @@ path == 0/1/2/3/4/5/6
                 bwLimit = std::max(REPLACEMENT_BW, bwLimit);
             }
 
+
+# Differences from the C++ Aperture
+
+Aperture follows the C++ server (`HalcyonGrid/aperture` at `fa9c7b1`, `request_handler.cpp`) wherever a viewer or the
+simulator could notice (ADR 0027 point 3). Every difference that remains is here, with its reason.
+
+| Difference | C++ Aperture | Here | Reason |
+| --- | --- | --- | --- |
+| Both `texture_id` and `mesh_id` in one request | Uses the texture | 400 | f-stop's choice, kept. Viewers never send both. |
+| Suffix range, `bytes=-N` | The first N+1 bytes | The last N bytes | RFC 7233. The C++ reading is a defect. |
+| Several ranges, `bytes=0-1,5-8` | 416 | `206 multipart/byteranges`, at most 5 ranges, more is 416 | RFC 7233, kept from f-stop. Viewers send one range. |
+| A mesh asset asked for as `texture_id`, or a texture as `mesh_id` | Served, whichever the parameter | 404 | The parameter names the kind. Keeps the typed `ViewerAsset` parameters of stage 3 honest. |
+| Image types other than 0 (12, 18, 19) | 404 | Served as `image/x-tga` (12, 18) or `image/jpeg` (19) when listed in `AllowedAssetTypes`; not listed by default | f-stop's option, kept off by default. |
+| Unknown path, or a method other than GET | 400 for a path, any method served | 404 with no body, and 405 | ASP.NET Core routing. Nothing sends them. |
+| `Accept-Ranges: bytes`, and `/CAPS/HTT/TEST` | Not sent, no such route | Sent on every reply; `TEST` answers `OK` | f-stop's additions, kept. They help operators check a server. |
+| A capability ID that is not a UUID | Accepted as any string | The path does not match: 404 | The simulator always sends a UUID (either form). |
+| `PAUSE` of a capability that is not registered | Remembers the pause, so a later `ADDCAP` of that ID starts paused | 200, and nothing is remembered | A defect nobody can rely on. |
+| `REMCAP` while requests are held for the capability | They are never answered | They are answered from the store as the capability goes | A held connection that never completes is a defect. |
+| `ADDCAP` with a bandwidth that is not a whole number | An uncaught exception for text; a negative number is accepted | 400 | A defect. |
+| Unserved assets and the negative cache | None | An asset of a type that is not served is remembered for `NegativeCacheItemLifetimeSeconds` | f-stop's cache, kept. |
+| `UseSSL` | None | None: Kestrel would need a certificate, and the simulator hands viewers `http://` URLs | |
+| An asset server that is down when Aperture starts | Starts, answers 500 until connected | Waits, retrying every 5 seconds, and logs each failure | Chattel's WHIP client connects when it is created. |
+| Asset cache | An in-memory LRU of `cache_size` bytes | Chattel's disk cache in `CachePath` | Chattel is how Halcyon caches assets (ADR 0026). |
+| Cloud Files | Supported | Not supported | Chattel 3 dropped it; no known grid used it through Aperture. |
+
+What is the same, and tested: the five control routes and the token (`400` for a wrong one, compared exactly), the
+`200` for registering a capability twice and for removing, pausing or resuming one that is not registered, the `400` for
+a `LIMIT` of an unregistered capability or without a limit, `404` for an unknown capability, asset or asset type,
+`503` for the request dropped from a full pause queue of 50, `416` carrying `Content-Range: bytes 0-{size-1}/{size}`
+when a range cannot be satisfied, `Content-Length` always set with no chunking, and the content types `image/x-j2c`
+and `application/vnd.ll.mesh`.
