@@ -32,56 +32,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    internal class GenericSyncCmd : ICommand
+    /// <summary>
+    /// A command that performs operations on multiple prims
+    /// </summary>
+    interface IMultiPrimCommand : ICommand
     {
-        private PhysxPrim _target;
-        public delegate void CommandDelegate(PhysxScene scene);
-
-        private CommandDelegate _delegate;
-
-        public GenericSyncCmd(CommandDelegate cmd) : this(null, cmd)
-        {
-        }
-
-        public GenericSyncCmd(PhysxPrim target, CommandDelegate cmd)
-        {
-            _target = target;
-            _delegate = cmd;
-        }
-
-        public bool AffectsMultiplePrims()
-        {
-            return false;
-        }
-
-        public PhysxPrim GetTargetPrim()
-        {
-            return _target;
-        }
-
-        public bool RemoveWaitAndCheckReady()
-        {
-            return true;
-        }
-
-        public void Execute(PhysxScene scene)
-        {
-            if (_target != null && _target.Disposed)
-            {
-                //the target no longer exists
-                return;
-            }
-
-            _delegate(scene);
-        }
-
-        public bool IsCullable
-        {
-            get { return false;  }
-        }
+        void AddDelay();
+#if PORT_PENDING_PRIMS
+        IEnumerable<JoltPrim> GetTargetPrims();
+#endif
     }
 }

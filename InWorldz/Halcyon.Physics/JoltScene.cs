@@ -30,28 +30,27 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using OpenSim.Region.Physics.Manager;
 using log4net;
 using System.Reflection;
 using System.Threading;
-using System.Diagnostics;
 using OpenSim.Framework;
-using System.Runtime.InteropServices;
-using System.IO;
 using OpenSim.Region.Interfaces;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    internal class PhysxScene : PhysicsScene
+    /// <summary>
+    /// A region's physics: the Jolt world, the threads that drive it, and the command queue
+    /// through which the rest of the simulator changes it.
+    /// </summary>
+    /// <remarks>
+    /// Ported from the PhysX engine's PhysxScene with the threads, timing and command queue
+    /// unchanged. Code under <c>#if PORT_PENDING_PRIMS</c> or <c>PORT_PENDING_CHARACTERS</c>
+    /// is the PhysX engine's, kept in place untranslated until the prims (brief 01, phase 4)
+    /// and avatars (phase 6) are ported; until then those parts of the scene API refuse.
+    /// </remarks>
+    internal class JoltScene : PhysicsScene
     {
-        [DllImport("kernel32.dll")]
-        static extern bool SetThreadPriority(IntPtr hThread, ThreadPriorityLevel nPriority);
-
-        [DllImport("kernel32.dll")]
-        static extern IntPtr GetCurrentThread();
-
         public const int TIMESTEP = 15;
         public const float TIMESTEP_IN_SECONDS = TIMESTEP / 1000.0f;
         public const float DILATED_TIMESTEP_IN_SECONDS = TIMESTEP_IN_SECONDS * 2.0f;
@@ -61,22 +60,15 @@ namespace InWorldz.PhysxPhysics
         private const int CHECK_EXPIRED_KINEMATIC_FRAMES = (int) ((1.0f / TIMESTEP_IN_SECONDS) * 60.0f);
         private const int UPDATE_FPS_FRAMES = 30;
 
+        /// <summary>The configuration section; the PhysX engine's name is still read.</summary>
+        public const string CONFIG_SECTION = "Jolt";
+        public const string OLD_CONFIG_SECTION = "InWorldz.PhysxPhysics";
 
         private static readonly ILog m_log
             = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-
-        private static Debugging.PhysxErrorCallback s_ErrorCallback = new Debugging.PhysxErrorCallback();
-
-        public PhysX.Material DEFAULT_MATERIAL;
-
-        private static PhysX.Foundation _foundation;
-        private static PhysX.Physics _physics;
-        private PhysX.SceneDesc _sceneDesc;
-        private PhysX.Scene _scene;
-
-        private Meshing.TerrainMesher _terrainMesher;
-        private TerrainManager _terrainMgr;
+        private JoltWorld _world;
+        private JoltWorldLimits _limits;
         private Meshing.MeshingStage _meshingStage;
 
         private Thread HeartbeatThread;
@@ -88,23 +80,15 @@ namespace InWorldz.PhysxPhysics
         private OpenSim.Framework.LocklessQueue<Commands.ICommand> _currentCommandQueue = new OpenSim.Framework.LocklessQueue<Commands.ICommand>();
         private OpenSim.Framework.LocklessQueue<Commands.ICommand> _waitingCommandQueue = new OpenSim.Framework.LocklessQueue<Commands.ICommand>();
 
-        private C5.HashSet<PhysxPrim> _allPrims = new C5.HashSet<PhysxPrim>();
-        private C5.HashSet<PhysxPrim> _dynPrims = new C5.HashSet<PhysxPrim>();
-        private C5.HashSet<PhysxPrim> _collisionRepeatPrims = new C5.HashSet<PhysxPrim>();
+#if PORT_PENDING_PRIMS
+        private HashSet<JoltPrim> _allPrims = new HashSet<JoltPrim>();
+        private HashSet<JoltPrim> _dynPrims = new HashSet<JoltPrim>();
+        private HashSet<JoltPrim> _collisionRepeatPrims = new HashSet<JoltPrim>();
 
-        private delegate void TaintHandler(PhysxPrim prim, TaintType taint);
+        private delegate void TaintHandler(JoltPrim prim, TaintType taint);
         private readonly Dictionary<TaintType, TaintHandler> _taintHandlers;
 
-        private volatile bool _stop = false;
-        private bool _simulating = false;
-
         private KinematicManager _kinematicManager = new KinematicManager();
-
-        private uint _lastFpsCalc = (uint)Environment.TickCount;
-        private short _framesSinceLastFpsCalc = 0;
-        private volatile float _currFps = 60.0f;
-
-        private bool _gridmode = true;
 
         private class DelayedCommandInfo
         {
@@ -117,19 +101,27 @@ namespace InWorldz.PhysxPhysics
         /// Stores commands that are being delayed pending execution of an async operation on a prim (such as meshing)
         /// This ensures a proper order of execution for physics commands
         /// </summary>
-        private Dictionary<PhysxPrim, DelayedCommandInfo> _delayedCommands = new Dictionary<PhysxPrim, DelayedCommandInfo>();
+        private Dictionary<JoltPrim, DelayedCommandInfo> _delayedCommands = new Dictionary<JoltPrim, DelayedCommandInfo>();
+#endif
 
-        /// <summary>
-        /// Manages the agent actors in this scene
-        /// </summary>
-        private PhysX.ControllerManager _controllerManager;
-
+#if PORT_PENDING_CHARACTERS
         /// <summary>
         /// Holds the avatar/character actors in the scene
         /// </summary>
-        private C5.HashSet<PhysxCharacter> _charActors = new C5.HashSet<PhysxCharacter>();
+        private HashSet<JoltCharacter> _charActors = new HashSet<JoltCharacter>();
+#endif
 
-        private SimulationEventCallbackDelegator _simEventDelegator;
+        private volatile bool _stop = false;
+        private bool _simulating = false;
+
+        private uint _lastFpsCalc = (uint)Environment.TickCount;
+        private short _framesSinceLastFpsCalc = 0;
+        private volatile float _currFps = 60.0f;
+
+        private bool _gridmode = true;
+
+        private uint _lastStepErrorLog;
+        private int _assertFailuresSeen;
 
         private MovingIntegerAverage _frameTimeAvg = new MovingIntegerAverage(10);
 
@@ -165,11 +157,14 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        internal PhysX.Scene SceneImpl
+        /// <summary>
+        /// The Jolt world. Only the simulation (heartbeat) thread may touch it.
+        /// </summary>
+        internal JoltWorld World
         {
             get
             {
-                return _scene;
+                return _world;
             }
         }
 
@@ -178,14 +173,6 @@ namespace InWorldz.PhysxPhysics
             get
             {
                 return _meshingStage;
-            }
-        }
-
-        internal PhysX.ControllerManager ControllerManager
-        {
-            get
-            {
-                return _controllerManager;
             }
         }
 
@@ -209,15 +196,17 @@ namespace InWorldz.PhysxPhysics
 
         public override RegionSettings RegionSettings { get; set; }
 
+#if PORT_PENDING_PRIMS
         public Debugging.ContactDebugManager ContactDebug { get; set; }
 
-        public IEnumerable<PhysxPrim> DynamicPrims
+        public IEnumerable<JoltPrim> DynamicPrims
         {
             get
             {
                 return _dynPrims;
             }
         }
+#endif
 
         IMesher _mesher;
         public override IMesher Mesher 
@@ -234,8 +223,9 @@ namespace InWorldz.PhysxPhysics
         internal float[]                 RegionTerrainRanges = null;
         internal float[]                 RegionTerrainMaxHeights = null;
 
-        public PhysxScene()
+        public JoltScene()
         {
+#if PORT_PENDING_PRIMS
             _taintHandlers = new Dictionary<TaintType, TaintHandler>()
             {
                 {TaintType.MadeDynamic, HandlePrimMadeDynamic},
@@ -245,101 +235,82 @@ namespace InWorldz.PhysxPhysics
             };
 
             ContactDebug = new Debugging.ContactDebugManager(this);
+#endif
         }
 
-        private void CreateDefaults()
+        /// <summary>
+        /// Reads the engine settings. The section is [Jolt]; the PhysX engine's
+        /// [InWorldz.PhysxPhysics] is read if there is no [Jolt], so existing configuration
+        /// files keep their settings.
+        /// </summary>
+        internal static JoltWorldLimits ReadSettings(Nini.Config.IConfigSource config)
         {
-            DEFAULT_MATERIAL = _physics.CreateMaterial(0.5f, 0.5f, 0.15f);
-        }
-        
-        public override void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
-        {
-            _regionId = regionId;
-            _mesher = meshmerizer;
+            JoltWorldLimits limits = new JoltWorldLimits();
 
-            m_log.Info("[InWorldz.PhysxPhysics] Creating PhysX scene");
+            Nini.Config.IConfig section = config == null ? null : (config.Configs[CONFIG_SECTION] ?? config.Configs[OLD_CONFIG_SECTION]);
 
-            if (config.Configs["InWorldz.PhysxPhysics"] != null)
+            if (section != null)
             {
-                Settings.Instance.UseVisualDebugger = config.Configs["InWorldz.PhysxPhysics"].GetBoolean("use_visual_debugger", false);
-                Settings.Instance.UseCCD = config.Configs["InWorldz.PhysxPhysics"].GetBoolean("use_ccd", true);
-                Settings.Instance.Gravity = config.Configs["InWorldz.PhysxPhysics"].GetFloat("gravity", -9.8f);
-                Settings.Instance.ThrowOnSdkError = config.Configs["InWorldz.PhysxPhysics"].GetBoolean("throw_on_sdk_error", false);
-                Settings.Instance.InstrumentMeshing = config.Configs["InWorldz.PhysxPhysics"].GetBoolean("instrument_meshing", false);
+                Settings.Instance.UseCCD = section.GetBoolean("use_ccd", true);
+                Settings.Instance.Gravity = section.GetFloat("gravity", -9.8f);
+                Settings.Instance.ThrowOnSdkError = section.GetBoolean("throw_on_sdk_error", false);
+                Settings.Instance.InstrumentMeshing = section.GetBoolean("instrument_meshing", false);
+
+                limits.MaxBodies = section.GetInt("max_bodies", limits.MaxBodies);
+                limits.MaxBodyPairs = section.GetInt("max_body_pairs", limits.MaxBodyPairs);
+                limits.MaxContactConstraints = section.GetInt("max_contact_constraints", limits.MaxContactConstraints);
+                limits.PenetrationSlop = section.GetFloat("penetration_slop", limits.PenetrationSlop);
+
+                if (section.GetBoolean("use_visual_debugger", false))
+                {
+                    m_log.Warn("[Halcyon.Physics] use_visual_debugger is set, but the PhysX visual debugger is gone with PhysX; Jolt has no remote debugger. Ignored.");
+                }
             }
             else
             {
-                Settings.Instance.UseVisualDebugger = false;
                 Settings.Instance.UseCCD = true;
                 Settings.Instance.Gravity = -9.8f;
                 Settings.Instance.ThrowOnSdkError = false;
                 Settings.Instance.InstrumentMeshing = false;
             }
 
-            Nini.Config.IConfig startupcfg = config.Configs["Startup"];
+            limits.Gravity = Settings.Instance.Gravity;
+
+            return limits;
+        }
+
+        public override void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
+        {
+            _regionId = regionId;
+            _mesher = meshmerizer;
+
+            m_log.Info("[Halcyon.Physics] Creating Jolt scene");
+
+            _limits = ReadSettings(config);
+
+            Nini.Config.IConfig startupcfg = config == null ? null : config.Configs["Startup"];
             if (startupcfg != null)
                 _gridmode = startupcfg.GetBoolean("gridmode", false);
 
-            if (_foundation == null)
-            {
-                _foundation = new PhysX.Foundation(s_ErrorCallback);
-                _physics = new PhysX.Physics(_foundation);
+            _world = new JoltWorld(_limits);
+            _assertFailuresSeen = JoltWorld.AssertFailures;
 
-                Material.BuiltinMaterialInit(_physics);
-            }
-
-            _sceneDesc = new PhysX.SceneDesc(null, Settings.Instance.UseCCD);
-            _sceneDesc.Gravity = new PhysX.Math.Vector3(0f, 0f, Settings.Instance.Gravity);
-
-
-            _simEventDelegator = new SimulationEventCallbackDelegator();
-            _simEventDelegator.OnContactCallback += this.OnContact;
-            _simEventDelegator.OnTriggerCallback += this.OnTrigger;
-            _sceneDesc.SimulationEventCallback = _simEventDelegator;
-
-            _scene = _physics.CreateScene(_sceneDesc);
-            Preload();
-
-            if (Settings.Instance.UseCCD)
-            {
-                _scene.SetFlag(PhysX.SceneFlag.SweptIntegration, true);
-            }
-
-            if (Settings.Instance.UseVisualDebugger && _physics.RemoteDebugger != null)
-            {
-                _physics.RemoteDebugger.Connect("localhost", null, null, PhysX.VisualDebugger.VisualDebuggerConnectionFlag.Debug, null);
-            }
-
-            _controllerManager = _scene.CreateControllerManager();
-
-            CreateDefaults();
-
-            _terrainMesher = new Meshing.TerrainMesher(_scene);
-            _terrainMgr = new TerrainManager(_scene, _terrainMesher, regionId);
-            _meshingStage = new Meshing.MeshingStage(_scene, meshmerizer, _terrainMesher);
+            _meshingStage = new Meshing.MeshingStage(meshmerizer);
             _meshingStage.OnShapeNeedsFreeing += new Meshing.MeshingStage.ShapeNeedsFreeingDelegate(_meshingStage_OnShapeNeedsFreeing);
 
+#if PORT_PENDING_PRIMS
             _kinematicManager = new KinematicManager();
+#endif
 
             //fire up our work loop
             HeartbeatThread = Watchdog.StartThread(new ThreadStart(Heartbeat), "Physics Heartbeat",
                 ThreadPriority.Normal, false);
 
+            // The PhysX engine raised this thread to TimeCritical through kernel32; the
+            // managed priority is the portable equivalent (on Linux it takes effect only with
+            // the right to raise priorities).
             TimingThread = Watchdog.StartThread(new ThreadStart(DoTiming), string.Format("Physics Timing"),
                 ThreadPriority.Highest, false);
-        }
-
-        private void Preload()
-        {
-            using (PhysX.Collection coll = _scene.Physics.CreateCollection())
-            {
-                using (MemoryStream ms = new MemoryStream())
-                {
-                    coll.Deserialize(ms);
-                }
-            }
-
-            
         }
 
         void _meshingStage_OnShapeNeedsFreeing(PhysicsShape shape)
@@ -349,9 +320,6 @@ namespace InWorldz.PhysxPhysics
 
         void DoTiming()
         {
-            IntPtr thrdHandle = GetCurrentThread();
-            SetThreadPriority(thrdHandle, ThreadPriorityLevel.TimeCritical);
-
             while (!_stop)
             {
                 _timingSignal.Set();
@@ -411,7 +379,9 @@ namespace InWorldz.PhysxPhysics
                 }
 
                 _frameTimeAvg.AddValue((uint)Environment.TickCount - startingFrame);
+#if PORT_PENDING_PRIMS
                 ContactDebug.OnFramePassed();
+#endif
 
                 if (_currentCommandQueue.Count == 0)
                 {
@@ -422,32 +392,60 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void CheckForPhysicsLongFramesAndDebug()
-        {
-             throw new NotImplementedException();
-        }
-
-        //Stopwatch sw = new Stopwatch();
         public override float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
-            //sw.Start();
-            _scene.Simulate(timeStep);
-            _scene.FetchResults(true);
-            //sw.Stop();
+            StepWorld(timeStep);
 
-            //m_log.DebugFormat("Simulate took: {0}", sw.Elapsed);
-            //sw.Reset();
-
+#if PORT_PENDING_PRIMS
             ProcessDynamicPrimChanges(timeStep, ticksSinceLastSimulate, frameNum);
             ProcessCollisionRepeats(timeStep, ticksSinceLastSimulate, frameNum);
+#endif
 
+#if PORT_PENDING_CHARACTERS
             //run avatar dynamics at 1/2 simulation speed (30fps nominal)
             if (frameNum % 2 == 0)
             {
                 ProcessAvatarDynamics(timeStep, ticksSinceLastSimulate, frameNum);
             }
+#endif
 
             return 0.0f;
+        }
+
+        private void StepWorld(float timeStep)
+        {
+            try
+            {
+                _world.Step(timeStep);
+            }
+            catch (InvalidOperationException e)
+            {
+                // A table sized by the limits is full. Jolt has dropped bodies or contacts this
+                // step and carries on; the region keeps running with physics degraded, so say so
+                // loudly, but not sixty times a second.
+                uint now = (uint)Environment.TickCount;
+                if (_lastStepErrorLog == 0 || now - _lastStepErrorLog > 10000)
+                {
+                    _lastStepErrorLog = now == 0 ? 1u : now;
+                    m_log.ErrorFormat(
+                        "[Halcyon.Physics] {0}. Contacts are being lost. Raise max_bodies ({1}), max_body_pairs ({2}) or max_contact_constraints ({3}) in [{4}].",
+                        e.Message, _limits.MaxBodies, _limits.MaxBodyPairs, _limits.MaxContactConstraints, CONFIG_SECTION);
+                }
+            }
+
+            int asserts = JoltWorld.AssertFailures;
+            if (asserts != _assertFailuresSeen)
+            {
+                _assertFailuresSeen = asserts;
+
+                if (Settings.Instance.ThrowOnSdkError)
+                {
+                    // Under PhysX the error callback threw. Jolt's handler runs inside native
+                    // code, where a throw would end the process, so the failure is raised here
+                    // on the simulation thread instead.
+                    throw new JoltSdkException("Jolt reported an assertion failure (see the log) and throw_on_sdk_error is set");
+                }
+            }
         }
 
         private void UpdateFpsCalc()
@@ -463,15 +461,18 @@ namespace InWorldz.PhysxPhysics
             const float LOW_FPS_THRESHOLD = 25.0f;
             if (_currFps < LOW_FPS_THRESHOLD)
             {
-                m_log.WarnFormat("[InWorldz.PhysxPhysics] Low physics FPS {0}", _currFps);
+                m_log.WarnFormat("[Halcyon.Physics] Low physics FPS {0}", _currFps);
             }
         }
 
         private void CheckForExpiredKinematics()
         {
+#if PORT_PENDING_PRIMS
             _kinematicManager.CheckForExipiredKinematics();
+#endif
         }
 
+#if PORT_PENDING_PRIMS || PORT_PENDING_CHARACTERS
         public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
@@ -485,12 +486,12 @@ namespace InWorldz.PhysxPhysics
 
         public override void RemoveAvatar(PhysicsActor actor)
         {
-            this.QueueCommand(new Commands.RemoveCharacterCmd((PhysxCharacter)actor));
+            this.QueueCommand(new Commands.RemoveCharacterCmd((JoltCharacter)actor));
         }
 
         public override void RemovePrim(PhysicsActor prim)
         {
-            this.QueueCommand(new Commands.RemoveObjectCmd((PhysxPrim)prim));
+            this.QueueCommand(new Commands.RemoveObjectCmd((JoltPrim)prim));
         }
 
         /// <summary>
@@ -537,35 +538,74 @@ namespace InWorldz.PhysxPhysics
             TaintHandler handler;
             if (_taintHandlers.TryGetValue(taint, out handler))
             {
-                handler((PhysxPrim)prim, taint);
+                handler((JoltPrim)prim, taint);
             }
         }
 
-        private void HandlePrimMadeStatic(PhysxPrim prim, TaintType taint)
+        private void HandlePrimMadeStatic(JoltPrim prim, TaintType taint)
         {
             this.QueueCommand(new Commands.SetPhysicalityCmd(prim, false));
         }
 
-        private void HandlePrimMadeDynamic(PhysxPrim prim, TaintType taint)
+        private void HandlePrimMadeDynamic(JoltPrim prim, TaintType taint)
         {
             this.QueueCommand(new Commands.SetPhysicalityCmd(prim, true));
         }
 
-        private void HandlePrimChangedShape(PhysxPrim prim, TaintType taint)
+        private void HandlePrimChangedShape(JoltPrim prim, TaintType taint)
         {
             this.QueueCommand(new Commands.ChangedShapeCmd(prim));
         }
 
+#else
+        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
+        {
+            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
+        }
+
+        public override void RemoveAvatar(PhysicsActor actor)
+        {
+            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
+        }
+
+        public override void RemovePrim(PhysicsActor prim)
+        {
+            throw new NotSupportedException("Prims are not yet ported to Jolt (brief 01, phase 4)");
+        }
+
+        public override PhysicsActor AddPrimShape(string primName, AddPrimShapeFlags flags, BulkShapeData shapeData)
+        {
+            throw new NotSupportedException("Prims are not yet ported to Jolt (brief 01, phase 4)");
+        }
+
+        public override void BulkAddPrimShapes(ICollection<BulkShapeData> shapeData, AddPrimShapeFlags flags)
+        {
+            throw new NotSupportedException("Prims are not yet ported to Jolt (brief 01, phase 4)");
+        }
+
+        public override void AddPhysicsActorTaint(PhysicsActor prim)
+        {
+        }
+
+        public override void AddPhysicsActorTaint(PhysicsActor prim, TaintType taint)
+        {
+        }
+#endif
+
+#if PORT_PENDING_CHARACTERS
         private void ProcessAvatarDynamics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
             _controllerManager.ComputeInteractions(TimeSpan.FromMilliseconds(ticksSinceLastSimulate));
 
-            foreach (PhysxCharacter character in _charActors)
+            foreach (JoltCharacter character in _charActors)
             {
                 character.SyncWithPhysics(timeStep, ticksSinceLastSimulate, frameNum);
             }
         }
 
+#endif
+
+#if PORT_PENDING_PRIMS
         private void ProcessDynamicPrimChanges(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
             foreach (PhysicsActor actor in _dynPrims)
@@ -585,6 +625,8 @@ namespace InWorldz.PhysxPhysics
                 }
             }
         }
+
+#endif
 
         private bool ProcessQueueCommands()
         {
@@ -615,7 +657,7 @@ namespace InWorldz.PhysxPhysics
             }
             catch (Exception e)
             {
-                m_log.ErrorFormat("[PhysxScene]: ProcessQueueCommands exception:\n   {0}", e);
+                m_log.ErrorFormat("[JoltScene]: ProcessQueueCommands exception:\n   {0}", e);
             }
 
             _waitingCommandQueue = oldCurrentQueue;
@@ -624,6 +666,7 @@ namespace InWorldz.PhysxPhysics
             return true;
         }
 
+#if PORT_PENDING_PRIMS
         private void ExecuteFreedCommands()
         {
             while (_freedCommands.Count > 0)
@@ -649,8 +692,8 @@ namespace InWorldz.PhysxPhysics
 
                 Commands.IMultiPrimCommand mpCommand = (Commands.IMultiPrimCommand)cmd;
 
-                IEnumerable<PhysxPrim> targets = mpCommand.GetTargetPrims();
-                foreach (PhysxPrim target in targets)
+                IEnumerable<JoltPrim> targets = mpCommand.GetTargetPrims();
+                foreach (JoltPrim target in targets)
                 {
                     delay |= CheckAddDelay(cmd, target);
                 }
@@ -660,7 +703,7 @@ namespace InWorldz.PhysxPhysics
             }
             else
             {
-                PhysxPrim target = cmd.GetTargetPrim();
+                JoltPrim target = cmd.GetTargetPrim();
                 if (target == null)
                 {
                     return false;
@@ -670,7 +713,7 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private bool CheckAddDelay(Commands.ICommand cmd, PhysxPrim target)
+        private bool CheckAddDelay(Commands.ICommand cmd, JoltPrim target)
         {
             DelayedCommandInfo delayInfo;
             if (_delayedCommands.TryGetValue(target, out delayInfo) && delayInfo.Initiator != cmd)
@@ -728,8 +771,8 @@ namespace InWorldz.PhysxPhysics
 
             if (cmd1.AffectsMultiplePrims())
             {
-                IEnumerator<PhysxPrim> cmd1prims = ((Commands.IMultiPrimCommand)cmd1).GetTargetPrims().GetEnumerator();
-                IEnumerator<PhysxPrim> cmd2prims = ((Commands.IMultiPrimCommand)cmd2).GetTargetPrims().GetEnumerator();
+                IEnumerator<JoltPrim> cmd1prims = ((Commands.IMultiPrimCommand)cmd1).GetTargetPrims().GetEnumerator();
+                IEnumerator<JoltPrim> cmd2prims = ((Commands.IMultiPrimCommand)cmd2).GetTargetPrims().GetEnumerator();
 
                 bool cmd1end = false;
                 bool cmd2end = false;
@@ -752,6 +795,22 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
+#else
+        private void ExecuteFreedCommands()
+        {
+            while (_freedCommands.Count > 0)
+            {
+                DelayOrExecuteCommand(_freedCommands.Dequeue());
+            }
+        }
+
+        // Until prims are ported no command has a target to wait on, so nothing is delayed.
+        private void DelayOrExecuteCommand(Commands.ICommand cmd)
+        {
+            cmd.Execute(this);
+        }
+#endif
+
         public override void GetResults()
         {
             
@@ -759,11 +818,9 @@ namespace InWorldz.PhysxPhysics
 
         public override void SetTerrain(float[] heightMap, int revision)
         {
-            this._meshingStage.MeshHeightfield(heightMap, 
-                delegate(Tuple<PhysX.TriangleMesh, MemoryStream> meshedHeightfield)
-                {
-                    this.QueueCommand(new Commands.SetTerrainCmd(meshedHeightfield, revision));
-                });
+            // The PhysX engine meshed the terrain on the meshing thread first. A Jolt height
+            // field is built from the samples directly, quickly enough for the simulation thread.
+            this.QueueCommand(new Commands.SetTerrainCmd(heightMap, revision));
         }
 
         /// <summary>
@@ -772,18 +829,28 @@ namespace InWorldz.PhysxPhysics
         /// <param name="heightMap"></param>
         public override void SetStartupTerrain(float[] heightMap, int revision)
         {
-            m_log.Info("[InWorldz.PhysxPhysics] Setting starup terrain");
-            this.QueueCommand(new Commands.SetTerrainCmd(heightMap, true, revision));
+            m_log.Info("[Halcyon.Physics] Setting startup terrain");
+            this.QueueCommand(new Commands.SetTerrainCmd(heightMap, revision));
         }
 
-        public void SetTerrainSync(float[] heightMap, bool canLoadFromCache, int revision)
+        /// <summary>
+        /// Replaces the terrain. Simulation thread only.
+        /// </summary>
+        /// <remarks>
+        /// The PhysX engine kept cooked terrain meshes on disk by revision to save cooking time
+        /// at start-up (TerrainManager); a height field needs no cooking, so there is no cache.
+        /// </remarks>
+        internal void SetTerrainSync(float[] heightMap, int revision)
         {
-            _terrainMgr.SetTerrainSync(heightMap, canLoadFromCache, revision);
-        }
+            int size = (int)Math.Round(Math.Sqrt(heightMap.Length));
+            _world.SetTerrain(heightMap, size);
 
-        internal void SetPremeshedTerrainSync(Tuple<PhysX.TriangleMesh, MemoryStream> premeshedTerrainData, int revision)
-        {
-            _terrainMgr.SetTerrainPremeshedSync(premeshedTerrainData, revision);
+#if PORT_PENDING_PRIMS
+            // PhysX woke the actors touching a removed actor (the old ground); Jolt does not
+            // wake bodies resting on a body that is removed, so prims on the old terrain would
+            // sleep in mid-air.
+            this.WakeAllDynamics();
+#endif
         }
 
         public override void SetWaterLevel(float baseheight)
@@ -801,15 +868,17 @@ namespace InWorldz.PhysxPhysics
 
             _meshingStage.InformCachesToPerformDirectDeletes();
 
-            foreach (PhysxPrim actor in _allPrims)
+#if PORT_PENDING_PRIMS
+            foreach (JoltPrim actor in _allPrims)
             {
                 actor.Dispose();
             }
+#endif
 
             _meshingStage.Stop();
 
             _meshingStage.Dispose();
-            _terrainMgr.Dispose();
+            _world.Dispose();
         }
 
         public override Dictionary<uint, float> GetTopColliders()
@@ -828,31 +897,32 @@ namespace InWorldz.PhysxPhysics
             _timingSignal.Set();
         }
 
-        internal void AddPrimSync(PhysxPrim prim, bool physical, bool kinematicStatic)
+#if PORT_PENDING_PRIMS
+        internal void AddPrimSync(JoltPrim prim, bool physical, bool kinematicStatic)
         {
             _allPrims.Add(prim);
             if (physical) _dynPrims.Add(prim);
             if (kinematicStatic) _kinematicManager.KinematicChanged(prim);
         }
 
-        internal void PrimMadeDynamic(PhysxPrim prim)
+        internal void PrimMadeDynamic(JoltPrim prim)
         {
             _dynPrims.Add(prim);
             _kinematicManager.KinematicRemoved(prim);
         }
 
-        internal void PrimMadeStaticKinematic(PhysxPrim actor)
+        internal void PrimMadeStaticKinematic(JoltPrim actor)
         {
             _dynPrims.Remove(actor);
             _kinematicManager.KinematicChanged(actor);
         }
 
-        internal void UpdateKinematic(PhysxPrim actor)
+        internal void UpdateKinematic(JoltPrim actor)
         {
             _kinematicManager.KinematicChanged(actor);
         }
 
-        internal void RemovePrim(PhysxPrim prim)
+        internal void RemovePrim(JoltPrim prim)
         {
             _dynPrims.Remove(prim);
             _allPrims.Remove(prim);
@@ -862,7 +932,7 @@ namespace InWorldz.PhysxPhysics
             prim.Dispose();
         }
 
-        internal void PrimBecameChild(PhysxPrim prim)
+        internal void PrimBecameChild(JoltPrim prim)
         {
             _dynPrims.Remove(prim);
             _allPrims.Remove(prim);
@@ -870,13 +940,13 @@ namespace InWorldz.PhysxPhysics
             _delayedCommands.Remove(prim);
         }
 
-        internal void BeginDelayCommands(PhysxPrim prim, Commands.ICommand initiator)
+        internal void BeginDelayCommands(JoltPrim prim, Commands.ICommand initiator)
         {
             DelayedCommandInfo info = new DelayedCommandInfo { Commands = new LinkedList<Commands.ICommand>(), Initiator = initiator };
             _delayedCommands.Add(prim, info);
         }
 
-        internal void EndDelayCommands(PhysxPrim prim)
+        internal void EndDelayCommands(JoltPrim prim)
         {
             DelayedCommandInfo delayedCmds;
             if (_delayedCommands.TryGetValue(prim, out delayedCmds))
@@ -905,16 +975,22 @@ namespace InWorldz.PhysxPhysics
             _freedCommands.Enqueue(cmd);
         }
 
-        internal void AddCharacterSync(PhysxCharacter newChar)
+#endif
+
+#if PORT_PENDING_CHARACTERS
+        internal void AddCharacterSync(JoltCharacter newChar)
         {
             _charActors.Add(newChar);
         }
 
-        internal void RemoveCharacterSync(PhysxCharacter physxCharacter)
+        internal void RemoveCharacterSync(JoltCharacter physxCharacter)
         {
             _charActors.Remove(physxCharacter);
         }
 
+#endif
+
+#if PORT_PENDING_CONTACTS
         private void OnContact(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs)
         {
             if ((contactPairHeader.Flags & PhysX.ContactPairHeaderFlag.DeletedActor0) == 0)
@@ -938,7 +1014,7 @@ namespace InWorldz.PhysxPhysics
 
         private bool TryInformCharacterOfContactChange(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs, int actorIndex)
         {
-            PhysxCharacter character = contactPairHeader.Actors[actorIndex].UserData as PhysxCharacter;
+            JoltCharacter character = contactPairHeader.Actors[actorIndex].UserData as JoltCharacter;
             if (character != null)
             {
                 character.OnContactChangeSync(contactPairHeader, pairs, actorIndex);
@@ -952,7 +1028,7 @@ namespace InWorldz.PhysxPhysics
 
         private bool TryInformPrimOfContactChange(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs, int actorIndex)
         {
-            PhysxPrim prim = contactPairHeader.Actors[actorIndex].UserData as PhysxPrim;
+            JoltPrim prim = contactPairHeader.Actors[actorIndex].UserData as JoltPrim;
             if (prim != null)
             {
                 prim.OnContactChangeSync(contactPairHeader, pairs, actorIndex);
@@ -970,7 +1046,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (pair.TriggerShape != null)
                 {
-                    PhysxPrim triggerPrim = pair.TriggerShape.Actor.UserData as PhysxPrim;
+                    JoltPrim triggerPrim = pair.TriggerShape.Actor.UserData as JoltPrim;
                     if (triggerPrim != null)
                     {
                         triggerPrim.OnTrigger(pair);
@@ -979,37 +1055,46 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
+#endif
+
+#if PORT_PENDING_PRIMS
         internal void WakeAllDynamics()
         {
-            foreach (PhysxPrim prim in _dynPrims)
+            foreach (JoltPrim prim in _dynPrims)
             {
                 prim.WakeUp();
             }
         }
+
+#endif
 
         public override IMaterial FindMaterialImpl(LibreMetaverse.Material materialEnum)
         {
             return Material.FindImpl(materialEnum);
         }
 
-        public void PrimWantsCollisionRepeat(PhysxPrim prim)
+#if PORT_PENDING_PRIMS
+        public void PrimWantsCollisionRepeat(JoltPrim prim)
         {
             _collisionRepeatPrims.Add(prim);
         }
 
-        public void PrimDisabledCollisionRepeat(PhysxPrim prim)
+        public void PrimDisabledCollisionRepeat(JoltPrim prim)
         {
             _collisionRepeatPrims.Remove(prim);
         }
 
-        public void ForEachCharacter(Action<PhysxCharacter> eachCallback)
+        public void ForEachCharacter(Action<JoltCharacter> eachCallback)
         {
-            foreach (PhysxCharacter character in _charActors)
+            foreach (JoltCharacter character in _charActors)
             {
                 eachCallback(character);
             }
         }
 
+#endif
+
+#if PORT_PENDING_CONTACTS
         public override void DumpCollisionInfo()
         {
             ContactDebug.OnDataReady += new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
@@ -1024,7 +1109,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (kvp.Key.UserData == null) continue;
 
-                PhysxPrim prim = kvp.Key.UserData as PhysxPrim;
+                JoltPrim prim = kvp.Key.UserData as JoltPrim;
                 if (prim == null)
                 {
                     m_log.DebugFormat("[InWorldz.PhysX.Debugging]: (object) {0}", kvp.Value);
@@ -1040,22 +1125,28 @@ namespace InWorldz.PhysxPhysics
             ContactDebug.OnDataReady -= new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
         }
 
-        internal void DisableKinematicTransitionTracking(PhysxPrim physxPrim)
+        internal void DisableKinematicTransitionTracking(JoltPrim physxPrim)
         {
             _kinematicManager.KinematicRemoved(physxPrim);
         }
 
-        internal void ChildPrimDeleted(PhysxPrim childPrim)
+        internal void ChildPrimDeleted(JoltPrim childPrim)
         {
             _collisionRepeatPrims.Remove(childPrim);
         }
+
+#else
+        public override void DumpCollisionInfo()
+        {
+        }
+#endif
 
         public override void SendPhysicsWindData(LibreMetaverse.Vector2[] sea, LibreMetaverse.Vector2[] gnd, LibreMetaverse.Vector2[] air,
                                                  float[] ranges, float[] maxheights)
         {
             QueueCommand(
                 new Commands.GenericSyncCmd( 
-                    (PhysxScene scene) => 
+                    (JoltScene scene) => 
                     {
                         scene.RegionWaterCurrents   = sea;
                         scene.RegionWindGround      = gnd;
@@ -1086,7 +1177,7 @@ namespace InWorldz.PhysxPhysics
         {
             QueueCommand(
                 new Commands.GenericSyncCmd(
-                    (PhysxScene scene) =>
+                    (JoltScene scene) =>
                     {
                         GetRayCastResults(start, direction, distance, hitAmounts, result, scene);
                     }
@@ -1094,46 +1185,47 @@ namespace InWorldz.PhysxPhysics
         }
 
         private void GetRayCastResults(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction,
-            float distance, int hitAmounts, Action<List<ContactResult>> result, PhysxScene scene)
+            float distance, int hitAmounts, Action<List<ContactResult>> result, JoltScene scene)
         {
-            int buffercount = 16;
-            int maxbuffercount = 1024;
-            PhysX.RaycastHit[] hits = null;
             direction = LibreMetaverse.Vector3.Normalize(direction);
 
-            //Increase the buffer count if the call indicates overflow. Prevent infinite loops.
-            while (hits == null && buffercount <= maxbuffercount)
-            {
-                hits = SceneImpl.RaycastMultiple(PhysUtil.OmvVectorToPhysx(start),
-                                                        PhysUtil.OmvVectorToPhysx(direction),
-                                                        distance, PhysX.SceneQueryFlags.All,
-                                                        buffercount,
-                                                        null);
-                buffercount *= 2;
-            }
+            // PhysX's RaycastMultiple filled a fixed buffer, doubled up to 1024 hits on
+            // overflow; Jolt's collector grows as needed. Hits come back nearest first.
+            List<RayHit> hits = new List<RayHit>();
+            _world.RayCastAll(PhysUtil.OmvVectorToJolt(start), PhysUtil.OmvVectorToJolt(direction * distance), hits);
 
             List<ContactResult> contactResults = new List<ContactResult>();
-            if (hits != null)
+            int count = 0;
+            foreach (RayHit hit in hits)
             {
-                List<PhysX.RaycastHit> hitsSorted = new List<PhysX.RaycastHit>(hits);
-                hitsSorted.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+                if (count++ >= hitAmounts)
+                    break;
 
-                int count = 0;
-                foreach (PhysX.RaycastHit hit in hitsSorted)
+                contactResults.Add(new ContactResult()
                 {
-                    contactResults.Add(new ContactResult()
-                    {
-                        Distance = hit.Distance,
-                        FaceIndex = hit.FaceIndex,
-                        CollisionActor = hit.Shape.Actor.UserData as PhysicsActor,
-                        Position = PhysUtil.PhysxVectorToOmv(hit.Impact),
-                        Normal = PhysUtil.PhysxVectorToOmv(hit.Normal),
-                    });
-                    if (++count >= hitAmounts)
-                        break;
-                }
+                    Distance = hit.Fraction * distance,
+                    // PHYSX DIFFERENCE: PhysX reported the index of the triangle hit on meshes
+                    // and terrain. Nothing outside the engine reads it; Jolt's sub-shape ids are
+                    // not triangle numbers, so it is -1.
+                    FaceIndex = -1,
+                    CollisionActor = ActorForBody(hit.Body),
+                    Position = PhysUtil.JoltVectorToOmv(hit.Point),
+                    Normal = PhysUtil.JoltVectorToOmv(hit.Normal),
+                });
             }
+
             result(contactResults);
+        }
+
+        /// <summary>
+        /// The prim or avatar a body belongs to, or null for the terrain.
+        /// </summary>
+        private PhysicsActor ActorForBody(JoltPhysicsSharp.BodyID body)
+        {
+#if PORT_PENDING_PRIMS || PORT_PENDING_CHARACTERS
+            // Phase 4 and 6: look up the actor from the body's user data.
+#endif
+            return null;
         }
     }
 }

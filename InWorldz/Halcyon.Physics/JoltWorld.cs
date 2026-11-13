@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading;
 using JoltPhysicsSharp;
 
 namespace Halcyon.Physics
@@ -76,6 +77,47 @@ namespace Halcyon.Physics
         private bool m_hasTerrain;
         private bool m_disposed;
 
+        private static readonly log4net.ILog s_log = log4net.LogManager.GetLogger(typeof(JoltWorld));
+
+        private static int s_assertFailures;
+
+        /// <summary>
+        /// The number of assertion failures Jolt has reported since start-up. Release builds of
+        /// the native library check few assertions, so this is normally zero.
+        /// </summary>
+        public static int AssertFailures
+        {
+            get { return Volatile.Read(ref s_assertFailures); }
+        }
+
+        private static void OnTrace(string message)
+        {
+            // An exception escaping into native code takes the process down.
+            try
+            {
+                s_log.WarnFormat("[Halcyon.Physics] Jolt: {0}", message);
+            }
+            catch
+            {
+            }
+        }
+
+        private static bool OnAssertFailed(string expression, string message, string file, uint line)
+        {
+            Interlocked.Increment(ref s_assertFailures);
+
+            try
+            {
+                s_log.ErrorFormat("[Halcyon.Physics] Jolt assertion failed: {0} {1} ({2}:{3})", expression, message, file, line);
+            }
+            catch
+            {
+            }
+
+            // false: carry on rather than break into a debugger.
+            return false;
+        }
+
         /// <summary>The Jolt system itself, for code inside this project.</summary>
         public PhysicsSystem System { get; }
 
@@ -92,8 +134,16 @@ namespace Halcyon.Physics
         {
             lock (s_foundationLock)
             {
-                if (s_foundationUsers == 0 && !Foundation.Init(false))
-                    throw new InvalidOperationException("Jolt Physics could not be initialised. Is the native library (joltc) present for this platform?");
+                if (s_foundationUsers == 0)
+                {
+                    if (!Foundation.Init(false))
+                        throw new InvalidOperationException("Jolt Physics could not be initialised. Is the native library (joltc) present for this platform?");
+
+                    // What PhysX reported through its error callback. Both run on whichever
+                    // thread hit the problem, possibly a Jolt worker: log, nothing else.
+                    Foundation.SetTraceHandler(OnTrace);
+                    Foundation.SetAssertFailureHandler(OnAssertFailed);
+                }
 
                 s_foundationUsers++;
             }
@@ -140,6 +190,14 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
+        /// How far, in metres, the terrain extends past each edge of the region, repeating the
+        /// edge heights outward. The PhysX engine's terrain mesh did the same (2 m), so that
+        /// objects and avatars at the very edge, where crossings happen, have ground under them.
+        /// Without it a height field of 256 samples ends at 255 m.
+        /// </summary>
+        public const int TerrainApron = 2;
+
+        /// <summary>
         /// Replaces the region's terrain.
         /// </summary>
         /// <param name="heights">
@@ -152,17 +210,33 @@ namespace Halcyon.Physics
             if (heights == null || heights.Length != size * size)
                 throw new ArgumentException("Expected " + (size * size) + " height samples", "heights");
 
+            if (size % 2 != 0)
+                throw new ArgumentException("The terrain must have an even number of samples per side", "size");
+
+            // The field covers -TerrainApron to size - 1 + TerrainApron on both axes, the
+            // apron repeating the nearest edge sample.
+            int padded = size + 2 * TerrainApron;
+
             // A Jolt height field has Y as its height and lies in its local X/Z plane. Rotated so
             // that height is world Z, its local Z runs along world -Y, so rows are written in
-            // reverse and the body is placed at the far edge.
-            float[] samples = new float[size * size];
-            for (int row = 0; row < size; row++)
-                Array.Copy(heights, ((size - 1) - row) * size, samples, row * size, size);
+            // reverse and the body is placed at the far (north) edge.
+            float[] samples = new float[padded * padded];
+            for (int row = 0; row < padded; row++)
+            {
+                int y = Math.Clamp((padded - 1 - row) - TerrainApron, 0, size - 1);
 
-            HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)size);
+                for (int column = 0; column < padded; column++)
+                {
+                    int x = Math.Clamp(column - TerrainApron, 0, size - 1);
+                    samples[row * padded + column] = heights[y * size + x];
+                }
+            }
+
+            HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
             HeightFieldShape shape = new HeightFieldShape(settings);
 
-            BodyCreationSettings body = new BodyCreationSettings(shape, new Vector3(0f, size - 1, 0f), YUpToZUp, MotionType.Static, StaticLayer);
+            Vector3 origin = new Vector3(-TerrainApron, size - 1 + TerrainApron, 0f);
+            BodyCreationSettings body = new BodyCreationSettings(shape, origin, YUpToZUp, MotionType.Static, StaticLayer);
 
             BodyID replacement = Bodies.CreateAndAddBody(body, Activation.DontActivate);
 
@@ -208,6 +282,56 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
+        /// Everything a ray hits, nearest first, with the surface normal at each hit: one hit
+        /// per body, the nearest.
+        /// </summary>
+        /// <remarks>
+        /// Jolt reports a hit per leaf shape, so a ray through a vertex of the terrain or of a
+        /// mesh comes back once for each triangle meeting there. PhysX reported one hit per shape.
+        /// </remarks>
+        /// <param name="direction">Direction and length: the ray ends at origin + direction.</param>
+        public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits)
+        {
+            Ray ray = new Ray(origin, direction);
+            List<RayCastResult> results = new List<RayCastResult>();
+
+            System.NarrowPhaseQuery.CastRay(ray, new RayCastSettings(), CollisionCollectorType.AllHitSorted, results);
+
+            BodyLockInterface locks = System.BodyLockInterface;
+            HashSet<BodyID> seen = new HashSet<BodyID>();
+
+            foreach (RayCastResult result in results)
+            {
+                if (!seen.Add(result.BodyID))
+                    continue;
+
+                Vector3 point = ray.GetPointOnRay(result.Fraction);
+                Vector3 normal = Vector3.Zero;
+
+                BodyLockRead bodyLock;
+                locks.LockRead(result.BodyID, out bodyLock);
+                try
+                {
+                    if (bodyLock.Succeeded)
+                        normal = bodyLock.Body.GetWorldSpaceSurfaceNormal(new SubShapeID(result.subShapeID2), point);
+                }
+                finally
+                {
+                    locks.UnlockRead(bodyLock);
+                }
+
+                hits.Add(new RayHit
+                {
+                    Body = result.BodyID,
+                    SubShape = new SubShapeID(result.subShapeID2),
+                    Fraction = result.Fraction,
+                    Point = point,
+                    Normal = normal,
+                });
+            }
+        }
+
+        /// <summary>
         /// Everything overlapping a shape placed at a position and rotation. A body appears once
         /// per overlapping sub-shape.
         /// </summary>
@@ -247,6 +371,21 @@ namespace Halcyon.Physics
                     Foundation.Shutdown();
             }
         }
+    }
+
+    /// <summary>
+    /// One hit of <see cref="JoltWorld.RayCastAll"/>.
+    /// </summary>
+    public struct RayHit
+    {
+        public BodyID Body;
+        public SubShapeID SubShape;
+
+        /// <summary>How far along the ray, from 0 (its origin) to 1 (its end).</summary>
+        public float Fraction;
+
+        public Vector3 Point;
+        public Vector3 Normal;
     }
 
     /// <summary>

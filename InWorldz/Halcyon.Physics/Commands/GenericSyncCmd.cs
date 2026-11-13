@@ -32,45 +32,69 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
-    /// <summary>
-    /// Queued by the meshing stage when the shape cache has concluded
-    /// that a shape is no longer referenced and no longer recent
-    /// </summary>
-    internal struct DestroyShapeCmd : ICommand
+    internal class GenericSyncCmd : ICommand
     {
-        public PhysicsShape Shape;
+#if PORT_PENDING_PRIMS
+        private JoltPrim _target;
+#endif
+        public delegate void CommandDelegate(JoltScene scene);
 
-        #region ICommand Members
+        private CommandDelegate _delegate;
 
-        public void Execute(PhysxScene scene)
+#if PORT_PENDING_PRIMS
+        public GenericSyncCmd(CommandDelegate cmd) : this(null, cmd)
         {
-            Shape.Dispose();
         }
 
-        #endregion
+        public GenericSyncCmd(JoltPrim target, CommandDelegate cmd)
+        {
+            _target = target;
+            _delegate = cmd;
+        }
+#else
+        public GenericSyncCmd(CommandDelegate cmd)
+        {
+            _delegate = cmd;
+        }
+#endif
 
         public bool AffectsMultiplePrims()
         {
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+#if PORT_PENDING_PRIMS
+        public JoltPrim GetTargetPrim()
         {
-            return null;
+            return _target;
         }
+#endif
 
         public bool RemoveWaitAndCheckReady()
         {
             return true;
         }
 
+        public void Execute(JoltScene scene)
+        {
+#if PORT_PENDING_PRIMS
+            if (_target != null && _target.Disposed)
+            {
+                //the target no longer exists
+                return;
+            }
+#endif
+
+            _delegate(scene);
+        }
 
         public bool IsCullable
         {
-            get { return false; }
+            get { return false;  }
         }
     }
 }

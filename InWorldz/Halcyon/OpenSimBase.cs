@@ -622,6 +622,16 @@ namespace OpenSim
         }
 
         /// <summary>
+        /// Jolt (physics = jolt). Temporary, as is the selector it feeds: once Jolt boots a
+        /// region, basic physics and the selector go and the scene is constructed directly
+        /// (ADR physics/0003).
+        /// </summary>
+        protected override void RegisterPhysicsEngines(PhysicsPluginManager manager)
+        {
+            manager.AddPhysicsPlugin(new Halcyon.Physics.PhysicsPlugin());
+        }
+
+        /// <summary>
         /// Handler to supply the current status of this sim
         /// </summary>
         /// Currently this is always OK if the simulator is still listening for connections on its HTTP service

@@ -32,48 +32,49 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using log4net;
-using System.Reflection;
 
-namespace InWorldz.PhysxPhysics.Debugging
+namespace Halcyon.Physics.Commands
 {
-    internal class PhysxErrorCallback : PhysX.ErrorCallback
+    internal struct SetTerrainCmd : ICommand
     {
-        private static readonly ILog m_log
-            = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+        private float[] _terrain;
+        private int _revision;
 
-        private const int MAX_MESSAGES_BEFORE_NOTIFICATION = 20;
-
-        private string lastMessage;
-        private int lastMessageRepeat;
-
-        public override void ReportError(PhysX.ErrorCode errorCode, string message, string file, int lineNumber)
+        public SetTerrainCmd(float[] terrain, int revision)
         {
-            string errorMessage = String.Format("[InWorldz.PhysxPhysics] PhysX ERROR: Code: {0}  Message: {1} ({2}:{3})",
-                new object[] { errorCode, message, file, lineNumber });
+            _terrain = terrain;
+            _revision = revision;
+        }
 
-            if (errorMessage == lastMessage && lastMessageRepeat < MAX_MESSAGES_BEFORE_NOTIFICATION)
-            {
-                lastMessageRepeat++;
-                return;
-            }
-            else
-            {
-                if (lastMessageRepeat != 0)
-                {
-                    m_log.ErrorFormat("[InWorldz.PhysxPhysics] PhysX ERROR: (Last physics message repeats {0} times)", lastMessageRepeat);
-                    lastMessageRepeat = 0;
-                }
+        #region ICommand Members
 
-                lastMessage = errorMessage;
-            }
+        public bool AffectsMultiplePrims()
+        {
+            return false;
+        }
 
-            m_log.ErrorFormat(errorMessage);
+#if PORT_PENDING_PRIMS
+        public JoltPrim GetTargetPrim()
+        {
+            return null;
+        }
+#endif
 
-            if (Settings.Instance.ThrowOnSdkError)
-            {
-                throw new PhysxSdkException(errorMessage);
-            }
+        public void Execute(JoltScene scene)
+        {
+            scene.SetTerrainSync(_terrain, _revision);
+        }
+
+        public bool RemoveWaitAndCheckReady()
+        {
+            return true;
+        }
+
+        #endregion
+
+        public bool IsCullable
+        {
+            get { return false; }
         }
     }
 }

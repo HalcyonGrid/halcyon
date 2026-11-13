@@ -33,43 +33,46 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     /// <summary>
-    /// A command sent to the physics engine asynchronously to make changes to a 
-    /// physical prim or object property
+    /// Queued by the meshing stage when the shape cache has concluded
+    /// that a shape is no longer referenced and no longer recent
     /// </summary>
-    interface ICommand
+    internal struct DestroyShapeCmd : ICommand
     {
-        /// <summary>
-        /// Does this command affect multiple prims? (IMultiPrimCommand)
-        /// </summary>
-        /// <returns></returns>
-        bool AffectsMultiplePrims();
+        public PhysicsShape Shape;
 
-        /// <summary>
-        /// Returns the prim that is the target of this command
-        /// </summary>
-        /// <returns></returns>
-        PhysxPrim GetTargetPrim();
+        #region ICommand Members
 
-        /// <summary>
-        /// Called when one of the prims this command was waiting on is now ready for more
-        /// commands.
-        /// </summary>
-        /// <returns>True if the command can now execute, false if not</returns>
-        bool RemoveWaitAndCheckReady();
+        public void Execute(JoltScene scene)
+        {
+            Shape.Dispose();
+        }
 
-        /// <summary>
-        /// Called by the physics engine to run this command
-        /// </summary>
-        /// <param name="scene"></param>
-        void Execute(PhysxScene scene);
+        #endregion
 
-        /// <summary>
-        /// If we find a command of this type already delayed behind an operation, determines if we can cull
-        /// the old command and replace it with this one
-        /// </summary>
-        bool IsCullable { get; }
+        public bool AffectsMultiplePrims()
+        {
+            return false;
+        }
+
+#if PORT_PENDING_PRIMS
+        public JoltPrim GetTargetPrim()
+        {
+            return null;
+        }
+#endif
+
+        public bool RemoveWaitAndCheckReady()
+        {
+            return true;
+        }
+
+
+        public bool IsCullable
+        {
+            get { return false; }
+        }
     }
 }

@@ -28,18 +28,24 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Text;
 using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
+    /// <summary>
+    /// Lets the plugin selector (physics = jolt) reach <see cref="JoltScene"/>.
+    /// </summary>
+    /// <remarks>
+    /// Temporary. It exists only until basic physics and the selector are removed (ADR
+    /// physics/0003, brief 01 phase 10), after which the simulator constructs the scene
+    /// directly. Build nothing on it.
+    /// </remarks>
     public class PhysicsPlugin : IPhysicsPlugin
     {
+        public const string NAME = "jolt";
+
         private Dictionary<string, PhysicsScene> _scenes = new Dictionary<string,PhysicsScene>();
 
         #region IPhysicsPlugin Members
@@ -60,14 +66,13 @@ namespace InWorldz.PhysxPhysics
             }
             else
             {
-                scene = new PhysxScene();
+                scene = new JoltScene();
                 _scenes.Add(sceneIdentifier, scene);
-                
                 return scene;
             }
         }
 
-        private static void PreloadMethods(Type type)
+        private static void PreloadMethods(System.Type type)
         {
             foreach (var method in type.GetMethods(BindingFlags.DeclaredOnly |
                                 BindingFlags.NonPublic |
@@ -76,8 +81,10 @@ namespace InWorldz.PhysxPhysics
             {
                 if (method.IsAbstract)
                     continue;
+
                 if (method.ContainsGenericParameters || method.IsGenericMethod || method.IsGenericMethodDefinition)
                     continue;
+
                 if ((method.Attributes & MethodAttributes.PinvokeImpl) > 0)
                     continue;
 
@@ -94,10 +101,10 @@ namespace InWorldz.PhysxPhysics
         private static void Preload()
         {
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Material)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Meshing.HacdConvexHull)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Meshing.ConvexHull)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(PhysicsProperties)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(InWorldz.PhysxPhysics.Vehicle.DynamicsSimulationData)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(InWorldz.PhysxPhysics.Vehicle.VehicleProperties)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Vehicle.DynamicsSimulationData)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Vehicle.VehicleProperties)].CompileInPlace();
 
             foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
             {
@@ -107,15 +114,11 @@ namespace InWorldz.PhysxPhysics
 
         public string GetName()
         {
-            return "InWorldz.PhysxPhysics";
+            return NAME;
         }
 
         public void Dispose()
         {
-            foreach (PhysxScene scene in _scenes.Values)
-            {
-
-            }
         }
 
         #endregion

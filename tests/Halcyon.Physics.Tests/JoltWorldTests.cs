@@ -100,6 +100,61 @@ namespace Halcyon.Physics.Tests
             Assert.That(point.Z, Is.EqualTo(Height(x, y)).Within(0.01f));
         }
 
+        [TestCase(255.5f, 100f, 255f, 100f)]
+        [TestCase(256.9f, 100f, 255f, 100f)]
+        [TestCase(-1.5f, 30f, 0f, 30f)]
+        [TestCase(40f, 256.5f, 40f, 255f)]
+        [TestCase(-1f, -1f, 0f, 0f)]
+        public void TerrainRunsPastTheRegionEdge(float x, float y, float edgeX, float edgeY)
+        {
+            // As the PhysX terrain mesh did, 2 m past each edge at the edge's height, so that
+            // nothing at the border (where crossings happen) falls through. The last sample is
+            // at 255 m; a region is 256 m wide.
+            BodyID body;
+            Vector3 point;
+
+            Assert.That(m_world.RayCast(new Vector3(x, y, 200f), new Vector3(0f, 0f, -400f), out body, out point), Is.True);
+            Assert.That(m_world.IsTerrain(body), Is.True);
+            Assert.That(point.Z, Is.EqualTo(Height(edgeX, edgeY)).Within(0.01f));
+        }
+
+        [Test]
+        public void ARayThroughATerrainVertexHitsItOnce()
+        {
+            List<RayHit> hits = new List<RayHit>();
+            m_world.RayCastAll(new Vector3(128f, 128f, 200f), new Vector3(0f, 0f, -400f), hits);
+
+            Assert.That(hits, Has.Count.EqualTo(1), "Jolt reports each triangle meeting at the vertex; PhysX reported the shape once");
+        }
+
+        [Test]
+        public void TerrainEndsAfterTheApron()
+        {
+            BodyID body;
+            Vector3 point;
+
+            Assert.That(m_world.RayCast(new Vector3(259f, 100f, 200f), new Vector3(0f, 0f, -400f), out body, out point), Is.False);
+            Assert.That(m_world.RayCast(new Vector3(100f, -3f, 200f), new Vector3(0f, 0f, -400f), out body, out point), Is.False);
+        }
+
+        [Test]
+        public void RayCastAllFindsEverythingNearestFirst()
+        {
+            Vector3 top = new Vector3(80f, 80f, Height(80f, 80f) + 10f);
+            BodyID upper = AddBox(top, 0.5f, MotionType.Static);
+            BodyID lower = AddBox(top - new Vector3(0f, 0f, 5f), 0.5f, MotionType.Static);
+
+            List<RayHit> hits = new List<RayHit>();
+            m_world.RayCastAll(top + new Vector3(0f, 0f, 20f), new Vector3(0f, 0f, -100f), hits);
+
+            Assert.That(hits, Has.Count.EqualTo(3));
+            Assert.That(hits[0].Body, Is.EqualTo(upper));
+            Assert.That(hits[1].Body, Is.EqualTo(lower));
+            Assert.That(m_world.IsTerrain(hits[2].Body), Is.True);
+            Assert.That(hits[0].Point.Z, Is.EqualTo(top.Z + 0.5f).Within(0.01f));
+            Assert.That(hits[0].Normal.Z, Is.EqualTo(1f).Within(1e-3f), "the top face of a box faces up");
+        }
+
         [Test]
         public void ReplacingTerrainLeavesOneTerrain()
         {

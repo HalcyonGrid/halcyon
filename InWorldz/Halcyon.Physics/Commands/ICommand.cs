@@ -33,14 +33,45 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     /// <summary>
-    /// A command that performs operations on multiple prims
+    /// A command sent to the physics engine asynchronously to make changes to a 
+    /// physical prim or object property
     /// </summary>
-    interface IMultiPrimCommand : ICommand
+    interface ICommand
     {
-        void AddDelay();
-        IEnumerable<PhysxPrim> GetTargetPrims();
+        /// <summary>
+        /// Does this command affect multiple prims? (IMultiPrimCommand)
+        /// </summary>
+        /// <returns></returns>
+        bool AffectsMultiplePrims();
+
+#if PORT_PENDING_PRIMS
+        /// <summary>
+        /// Returns the prim that is the target of this command
+        /// </summary>
+        /// <returns></returns>
+        JoltPrim GetTargetPrim();
+#endif
+
+        /// <summary>
+        /// Called when one of the prims this command was waiting on is now ready for more
+        /// commands.
+        /// </summary>
+        /// <returns>True if the command can now execute, false if not</returns>
+        bool RemoveWaitAndCheckReady();
+
+        /// <summary>
+        /// Called by the physics engine to run this command
+        /// </summary>
+        /// <param name="scene"></param>
+        void Execute(JoltScene scene);
+
+        /// <summary>
+        /// If we find a command of this type already delayed behind an operation, determines if we can cull
+        /// the old command and replace it with this one
+        /// </summary>
+        bool IsCullable { get; }
     }
 }
