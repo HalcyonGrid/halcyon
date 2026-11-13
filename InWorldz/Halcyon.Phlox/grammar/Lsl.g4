@@ -395,9 +395,12 @@ STRING_LITERAL
 	:	'"' ( ESC_SEQ | ~[\\"] )* '"'
 	;
 
+// LSL has four escapes (\t \n \" \\); for any other character the backslash is dropped,
+// as in Second Life. Phlox also gives \r its C meaning. See ADR phlox/0009 and
+// BytecodeGenerator.UnescapeStringChars, which does the translation.
 fragment
 ESC_SEQ
-	:	'\\' [tn"\\]
+	:	'\\' .
 	;
 
 INTEGER_LITERAL

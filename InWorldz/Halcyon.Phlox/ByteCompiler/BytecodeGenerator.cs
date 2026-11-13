@@ -274,8 +274,8 @@ namespace Halcyon.Phlox.ByteCompiler
                     case 't': retval.Append("    "); break;  // Tab
                     case '"': retval.Append('"'); break; // Double quote
                     case '\\': retval.Append('\\'); break; // Don't escape
-                    default:                                 // Unrecognized, copy as-is
-                        retval.Append('\\').Append(txt[jx + 1]); break;
+                    default:                                 // Unrecognized: drop the backslash, as LSL does (ADR phlox/0009)
+                        retval.Append(txt[jx + 1]); break;
                 }
                 ix = jx + 2;
             }

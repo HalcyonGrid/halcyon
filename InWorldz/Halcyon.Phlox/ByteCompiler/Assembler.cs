@@ -423,7 +423,8 @@ namespace Halcyon.Phlox.ByteCompiler
                 if (c == '"') return j;
                 if (c == '\\')
                 {
-                    if (j + 1 >= s.Length || "tn\"\\".IndexOf(s[j + 1]) < 0) return -1;
+                    // Any escaped character, as the LSL lexer allows; UnescapeStringChars decides its meaning (ADR phlox/0009).
+                    if (j + 1 >= s.Length) return -1;
                     j += 2;
                     continue;
                 }

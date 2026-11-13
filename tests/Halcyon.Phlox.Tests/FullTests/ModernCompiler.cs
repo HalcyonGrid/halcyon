@@ -45,6 +45,27 @@ namespace CompilerTests.FullTests
             }
         }
 
+        // InWorldz/phlox#23: "\r" failed to compile. LSL has four escapes; for any other the
+        // backslash is dropped, as in Second Life. Phlox gives \r its C meaning (ADR phlox/0009).
+        [TestCase(@"Script\rrunning", "Script\rrunning", TestName = "Escape: \\r is a carriage return")]
+        [TestCase(@"Script\nrunning", "Script\nrunning", TestName = "Escape: \\n is a line feed")]
+        [TestCase(@"a\tb", "a    b", TestName = "Escape: \\t is four spaces, as in LSL")]
+        [TestCase(@"say \""hi\""", "say \"hi\"", TestName = "Escape: \\\" is a quote")]
+        [TestCase(@"back\\slash", "back\\slash", TestName = "Escape: \\\\ is a backslash")]
+        [TestCase(@"bad \q escape", "bad q escape", TestName = "Escape: unknown escapes drop the backslash")]
+        [TestCase(@"\u0041\x41", "u0041x41", TestName = "Escape: no unicode or hex escapes in LSL")]
+        public void StringEscapesCompileToTheirLslMeaning(string literal, string expected)
+        {
+            TestListener listener = new TestListener();
+            MCompilerFrontend compiler = new MCompilerFrontend(listener);
+
+            var script = compiler.Compile("default\n{\n    state_entry()\n    {\n        llSay(0, \"" + literal + "\");\n    }\n}\n");
+
+            Assert.That(listener.ErrorCount, Is.Zero, listener.ErrorMessages());
+            Assert.That(script, Is.Not.Null);
+            Assert.That(script.ConstPool.OfType<string>(), Does.Contain(expected));
+        }
+
         [Test]
         public void EmbeddedCompilerTemplatesWorkOutsideApplicationDirectory()
         {
