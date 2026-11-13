@@ -36,11 +36,11 @@ namespace Chattel {
 		private static readonly Logging.ILog LOG = Logging.LogProvider.For<ChattelWriter>();
 
 		private readonly ChattelConfiguration _config;
-		private readonly IChattelLocalStorage _localStorage;
+		private readonly IChattelLocalStorage? _localStorage;
 
-		private readonly ConcurrentDictionary<Guid, ReaderWriterLockSlim> _activeWriteLocks = new ConcurrentDictionary<Guid, ReaderWriterLockSlim>();
+		private readonly ConcurrentDictionary<Guid, Lazy<Task>> _activeWrites = new ConcurrentDictionary<Guid, Lazy<Task>>();
 
-		private readonly WriteCache _writeCache;
+		private readonly WriteCache? _writeCache;
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="T:ChattelWriter"/> class.
@@ -61,7 +61,7 @@ namespace Chattel {
 			}
 
 			if (config.LocalStorageEnabled && config.WriteCacheFile != null) {
-				_writeCache = new WriteCache(config.WriteCacheFile, config.WriteCacheRecordCount, this, localStorage);
+				_writeCache = new WriteCache(config.WriteCacheFile, config.WriteCacheRecordCount, this, _localStorage);
 			}
 		}
 
@@ -101,115 +101,90 @@ namespace Chattel {
 		/// Throws AssetExistsException or AggregateException.
 		/// </summary>
 		/// <param name="asset">The asset to store.</param>
-		public void PutAssetSync(StratusAsset asset) {
-			asset = asset ?? throw new ArgumentNullException(nameof(asset));
+		public void PutAssetSync(StratusAsset asset) => PutAssetAsync(asset).GetAwaiter().GetResult();
 
+		/// <summary>Stores an asset. Cancellation stops the wait; an accepted write continues to completion.</summary>
+		/// <remarks>This avoids abandoning a write after local persistence. A canceled wait does not imply rollback.</remarks>
+		public Task PutAssetAsync(StratusAsset asset, CancellationToken cancellationToken = default) {
+			ArgumentNullException.ThrowIfNull(asset);
 			if (asset.Id == Guid.Empty) {
 				throw new ArgumentException("Asset cannot have zero ID.", nameof(asset));
 			}
+			if (cancellationToken.IsCancellationRequested) {
+				return Task.FromCanceled(cancellationToken);
+			}
+			var pending = _activeWrites.GetOrAdd(asset.Id, _ => new Lazy<Task>(() => Task.Run(async () => {
+				try {
+					await PutAssetCoreAsync(asset).ConfigureAwait(false);
+				}
+				finally {
+					_activeWrites.TryRemove(asset.Id, out var removed);
+				}
+			})));
+			var operation = pending.Value;
+			AssetServerTasks.ObserveFailure(operation);
+			return operation.WaitAsync(cancellationToken);
+		}
 
-			// Handle parallel calls with the same asset ID.
-			var firstLock = new ReaderWriterLockSlim();
+		private async Task PutAssetCoreAsync(StratusAsset asset) {
+			if (_localStorage?.TryGetAsset(asset.Id, out var existing) ?? false) {
+				throw new AssetExistsException(asset.Id);
+			}
+			var exceptions = new List<Exception>();
+			WriteCacheNode? activeNode = null;
 			try {
-				firstLock.EnterWriteLock();
-
-				var activeLock = _activeWriteLocks.GetOrAdd(asset.Id, firstLock);
-				if (firstLock != activeLock) {
-					LOG.Log(Logging.LogLevel.Warn, () => $"Another thread already storing asset with ID {asset.Id}, halting this call until the first completes, then just returning.");
-					// There's another thread currently adding this exact ID, so we need to wait on it so that we return when it's actually ready for a GET.
-					activeLock.EnterReadLock();
-					activeLock.ExitReadLock();
+				_localStorage?.StoreAsset(asset);
+				if (HasUpstream) {
+					activeNode = _writeCache?.WriteNode(asset);
+				}
+				else {
+					if (_localStorage == null) {
+						throw new ChattelConfigurationException("No local storage or upstream server is configured.");
+					}
 					return;
 				}
+			}
+			catch (Exception error) {
+				exceptions.Add(error);
+			}
+			await StoreUpstreamAsync(asset, exceptions).ConfigureAwait(false);
+			if (activeNode != null) {
+				_writeCache!.ClearNode(activeNode);
+			}
+		}
 
-				// Hit up local storage first.
-				if (_localStorage?.TryGetAsset(asset.Id, out var result) ?? false) {
-					_activeWriteLocks.TryRemove(asset.Id, out var lockObj);
-					// Lock is cleared in the finally clause.
-					throw new AssetExistsException(asset.Id);
+		// Recovery must bypass the local duplicate check and must not allocate another pending record.
+		internal void ReplayAsset(StratusAsset asset) => StoreUpstreamAsync(asset, new List<Exception>()).GetAwaiter().GetResult();
+
+		private async Task StoreUpstreamAsync(StratusAsset asset, List<Exception> exceptions) {
+			foreach (var servers in _config.SerialParallelAssetServers) {
+				var errors = await Task.WhenAll(servers.Select(async server => {
+					try {
+						await AssetServerTasks.StoreAsync(server, asset).ConfigureAwait(false);
+						return (Exception?)null;
+					}
+                    catch (AssetExistsException) {
+                        // A confirmed duplicate is already durable upstream: assets are immutable.
+                        // Handle it before aggregation so replay can clear its original record.
+                        return null;
+                    }
+					catch (Exception error) {
+						return error;
+					}
+				})).ConfigureAwait(false);
+				if (errors.Any(error => error == null)) {
+					return;
 				}
-
-				var exceptions = new List<Exception>();
-				var success = false;
-				WriteCacheNode activeNode = null;
-
-				// First step: get it in local storage.
-				try {
-					_localStorage?.StoreAsset(asset);
-
-					if (HasUpstream) {
-						// Write to writecache file. In this way if we crash after this point we can recover and send the asset to the servers.
-						activeNode = _writeCache.WriteNode(asset);
-						// If that fails, it'll throw.
+				foreach (var error in errors) {
+					if (error is AggregateException aggregate) {
+						exceptions.AddRange(aggregate.InnerExceptions);
 					}
 					else {
-						// Set success if there're no upstream servers. This supports applications that act as asset servers.
-						success = true;
+						exceptions.Add(error!);
 					}
-				}
-				catch (WriteCacheFullException e) {
-					LOG.Log(Logging.LogLevel.Warn, () => $"Local cache is full, attempting remote servers before failing.", e);
-					exceptions.Add(e);
-				}
-				catch (Exception e) {
-					exceptions.Add(e);
-				}
-
-				// Got to go try the servers now.
-				foreach (var parallelServers in _config.SerialParallelAssetServers) {
-					// Remember each iteration of this loop is going through serially accessed blocks of parallel-access servers.
-					// Therefore any failure or problem in one of the blocks means to just continue to the next block.
-					try {
-						if (parallelServers.Count() == 1) {
-							parallelServers.First().StoreAssetSync(asset);
-						}
-						else {
-							var errorBag = new ConcurrentBag<Exception>();
-
-							Parallel.ForEach(parallelServers, server => {
-								try {
-									server.StoreAssetSync(asset);
-								}
-								catch (Exception e) {
-									errorBag.Add(e);
-								}
-							});
-
-							if (errorBag.Count >= parallelServers.Count()) {
-								// If all the servers choked, then pass the buck.
-								throw new AggregateException(errorBag);
-							}
-						}
-
-						if (activeNode != null) {
-							_writeCache.ClearNode(activeNode);
-						}
-
-						success = true;
-						break; // It was successfully stored in the first bank of parallel servers, don't do the next bank.
-					}
-					catch (AssetException e) {
-						exceptions.Add(e);
-					}
-					catch (AggregateException e) {
-						// Unwind the aggregate one layer.
-						foreach (var ex in e.InnerExceptions) {
-							exceptions.Add(ex);
-						}
-					}
-					catch (Exception e) {
-						exceptions.Add(e);
-					}
-				}
-
-				if (!success) {
-					throw new AggregateException("Unable to store asset anywhere. See inner exceptions for details.", exceptions);
 				}
 			}
-			finally {
-				_activeWriteLocks.TryRemove(asset.Id, out var lockObj);
-				firstLock.ExitWriteLock();
-			}
+			throw new AggregateException("Unable to store asset anywhere. See inner exceptions for details.", exceptions);
 		}
 	}
 }

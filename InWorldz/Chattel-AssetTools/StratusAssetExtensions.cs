@@ -25,6 +25,8 @@
 
 using System;
 using InWorldz.Data.Assets.Stratus;
+using CoreJ2K.Skia;
+using SkiaSharp;
 
 namespace ChattelAssetTools {
 	public static class StratusAssetExtensions {
@@ -120,35 +122,25 @@ namespace ChattelAssetTools {
 		}
 
 		/// <summary>
-		/// Converts the underlying data to the image type T specified.
-		/// If the underlying image data cannot be converted to the specified type an InvalidCastException will be thrown.
-		/// Currently limited to assets of type Texture as C# doesn't have TGA support natively and I've not gone looking for a lib.
-		/// </summary>
-		/// <returns>The image in the type specified..</returns>
-		/// <param name="asset">Asset.</param>
-		/// <typeparam name="T">The 1st type parameter.</typeparam>
-		public static T ToImage<T>(this StratusAsset asset) {
-			if (!asset.HasAssetData()) {
-				return default(T);
-			}
-
+		/// <summary>Decodes JPEG 2000 or JPEG data to a bitmap owned by the caller.</summary>
+		/// <returns>A bitmap to dispose, or null for empty or unsupported assets.</returns>
+		public static SKBitmap ToImage(this StratusAsset asset) {
+			if (!asset.HasAssetData()) return null;
+			SKBitmap image;
 			switch (asset.Type) {
 				case (sbyte)AssetType.Texture:
-					return CSJ2K.J2kImage.FromBytes(asset.Data).As<T>();
+					using (var decoded = SKBitmapJ2kExtensions.FromJ2KBytes(asset.Data)) {
+						image = decoded?.Copy();
+					}
+					break;
 				case (sbyte)AssetType.ImageJPEG:
-					System.Drawing.Image image;
-					using (var stream = new System.IO.MemoryStream(asset.Data)) {
-						image = System.Drawing.Image.FromStream(stream);
-					}
-
-					if (!image.GetType().IsAssignableFrom(typeof(T))) {
-						throw new InvalidCastException($"Cannot cast to '{typeof(T).Name}'; type must be assignable from '{image.GetType().Name}'");
-					}
-
-					return (T)(object)image;
+					image = SKBitmap.Decode(asset.Data);
+					break;
 				default:
-					return default(T);
+					return null;
 			}
+			if (image == null) return null;
+			return image;
 		}
 
 		// ----

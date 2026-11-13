@@ -1,90 +1,26 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="..\..\packages\NUnit.3.10.1\build\NUnit.props" Condition="Exists('..\..\packages\NUnit.3.10.1\build\NUnit.props')" />
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{20548DEB-3F25-49AC-A666-6D835323B188}</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <RootNamespace>ChattelTests</RootNamespace>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>ChattelTests</AssemblyName>
-    <TargetFrameworkVersion>v4.6.1</TargetFrameworkVersion>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <OutputPath>..\..\bin</OutputPath>
-    <DefineConstants>DEBUG;</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <Optimize>true</Optimize>
-    <OutputPath>..\..\bin</OutputPath>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
+    <RootNamespace>ChattelTests</RootNamespace>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="System" />
-    <Reference Include="log4net">
-      <HintPath>..\..\packages\log4net.2.0.8\lib\net45-full\log4net.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Xml" />
-    <Reference Include="System.Configuration" />
-    <Reference Include="NSubstitute">
-      <HintPath>..\..\packages\NSubstitute.3.1.0\lib\net46\NSubstitute.dll</HintPath>
-    </Reference>
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="InWorldz.Whip.Client">
-      <HintPath>..\..\packages\InWorldz.Whip.Client.1.1.0.6\lib\net461\InWorldz.Whip.Client.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Runtime.Serialization" />
-    <Reference Include="System.ServiceModel" />
-    <Reference Include="Castle.Core">
-      <HintPath>..\..\packages\Castle.Core.4.3.1\lib\net45\Castle.Core.dll</HintPath>
-    </Reference>
-    <Reference Include="nunit.framework">
-      <HintPath>..\..\packages\NUnit.3.10.1\lib\net45\nunit.framework.dll</HintPath>
-    </Reference>
-    <Reference Include="protobuf-net">
-      <HintPath>..\..\packages\protobuf-net.2.3.13\lib\net40\protobuf-net.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Runtime.CompilerServices.Unsafe">
-      <HintPath>..\..\packages\System.Runtime.CompilerServices.Unsafe.4.5.0\lib\netstandard2.0\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Threading.Tasks.Extensions">
-      <HintPath>..\..\packages\System.Threading.Tasks.Extensions.4.5.1\lib\netstandard2.0\System.Threading.Tasks.Extensions.dll</HintPath>
-    </Reference>
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="log4net" />
+    <PackageReference Include="InWorldz.Whip.Client" />
+    <PackageReference Include="protobuf-net" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="TestWriteCacheNode.cs" />
-    <Compile Include="RandomUtil.cs" />
-    <Compile Include="Setup.cs" />
-    <Compile Include="Constants.cs" />
-    <Compile Include="TestWriteCache.cs" />
-    <Compile Include="TestStratusAsset.cs" />
-    <Compile Include="TestAssetStorageSimpleFolderTree.cs" />
-    <Compile Include="TestChattelConfiguration.cs" />
-    <Compile Include="TestChattelReader.cs" />
-    <Compile Include="TestChattelWriter.cs" />
-    <Compile Include="TestDateRange.cs" />
-    <Compile Include="TestAssetFilter.cs" />
+    <ProjectReference Include="../Chattel/Chattel.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Chattel\Chattel.csproj">
-      <Project>{2EEF5095-2220-4A49-BFF1-4022C62FD762}</Project>
-      <Name>Chattel</Name>
-    </ProjectReference>
+    <EmbeddedResource Include="Fixtures/LegacyFormats/*.hex" LogicalName="ChattelTests.Fixtures.LegacyFormats.%(Filename)%(Extension)" />
+    <None Update="ChattelTests.config" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="ChattelTests.ini" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="packages.config" />
-    <None Include="ChattelTests.config">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="ChattelTests.ini">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
 </Project>

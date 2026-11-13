@@ -37,6 +37,21 @@ namespace Chattel {
 
 		internal IEnumerable<IEnumerable<IAssetServer>> SerialParallelAssetServers;
 
+        private TimeSpan _readGroupTimeout = TimeSpan.FromSeconds(30);
+
+        /// <summary>Maximum wait per parallel upstream read group. Set before constructing a reader.</summary>
+        /// <remarks>Defaults to 30 seconds. Expiry permits serial fallback; it does not abort transport I/O.</remarks>
+        public TimeSpan ReadGroupTimeout {
+            get => _readGroupTimeout;
+            set {
+                if (value <= TimeSpan.Zero || value.TotalMilliseconds > uint.MaxValue - 1) {
+                    throw new ArgumentOutOfRangeException(nameof(value), "Read group timeout must be positive and at most 4294967294 milliseconds.");
+                }
+                _readGroupTimeout = value;
+            }
+        }
+
+
 		/// <summary>
 		/// Gets the local storage folder info instance.
 		/// </summary>

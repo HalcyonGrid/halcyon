@@ -24,6 +24,8 @@
 // THE SOFTWARE.
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using InWorldz.Data.Assets.Stratus;
 using InWorldz.Whip.Client;
 
@@ -31,7 +33,7 @@ namespace Chattel {
 	/// <summary>
 	/// Provides a WHIP-protocol connection to a WHIP or WHIP-compatible asset server.
 	/// </summary>
-	public sealed class AssetServerWHIP : IAssetServer {
+	public sealed class AssetServerWHIP : IAsyncAssetServer {
 		private static readonly Logging.ILog LOG = Logging.LogProvider.For<AssetServerWHIP>();
 
 		public string Host { get; private set; }
@@ -108,6 +110,38 @@ namespace Chattel {
 				LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Authentication error sending asset to server.", e);
 				throw new AssetWriteException(asset.Id, e);
 			}
+		}
+
+		/// <summary>Reads via the WHIP callback; waiting for the reply does not occupy a worker thread.</summary>
+		/// <remarks>The legacy client's socket send is synchronous and cannot be interrupted.</remarks>
+		public async Task<StratusAsset?> RequestAssetAsync(Guid assetId, CancellationToken cancellationToken = default) {
+			cancellationToken.ThrowIfCancellationRequested();
+			ObjectDisposedException.ThrowIf(disposedValue, this);
+			var completion = new TaskCompletionSource<StratusAsset?>(TaskCreationOptions.RunContinuationsAsynchronously);
+			await Task.Run(() => {
+				try {
+					_provider.GetAssetAsync(assetId.ToString(), (asset, error) => {
+						try {
+							if (error != null) {
+								LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Error getting asset from server.", error);
+							}
+							completion.TrySetResult(error == null && asset != null ? StratusAsset.FromWHIPAsset(asset) : null);
+						}
+						catch (Exception failure) {
+							completion.TrySetException(failure);
+						}
+					});
+				}
+				catch (AssetServerError) { completion.TrySetResult(null); }
+				catch (AuthException) { completion.TrySetResult(null); }
+			}, cancellationToken).ConfigureAwait(false);
+			return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+		}
+
+		/// <summary>Offloads the legacy blocking WHIP write. Cancellation can prevent scheduling, but cannot interrupt a sent write.</summary>
+		public Task StoreAssetAsync(StratusAsset asset, CancellationToken cancellationToken = default) {
+			ObjectDisposedException.ThrowIf(disposedValue, this);
+			return Task.Run(() => StoreAssetSync(asset), cancellationToken);
 		}
 
 		#region IDisposable Support

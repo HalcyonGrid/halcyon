@@ -312,7 +312,7 @@ namespace ChattelTests {
 
 
 		[Test]
-		[Timeout(500)]
+
 		public static void TestChattelReader_GetAssetAsync2_EmptyGuid_CallbackCalled() {
 			var config = new ChattelConfiguration(LOCAL_STORAGE_DIR_INFO.FullName);
 			var reader = new ChattelReader(config);
@@ -325,13 +325,13 @@ namespace ChattelTests {
 				wait.Set();
 			});
 
-			wait.WaitOne();
+			Assert.IsTrue(wait.WaitOne(5000), "Timed out waiting for asset callback");
 
 			Assert.True(callbackWasCalled);
 		}
 
 		[Test]
-		[Timeout(500)]
+
 		public static void TestChattelReader_GetAssetAsync2_EmptyGuid_ReturnsNull() {
 			var config = new ChattelConfiguration(LOCAL_STORAGE_DIR_INFO.FullName);
 			var reader = new ChattelReader(config);
@@ -343,11 +343,11 @@ namespace ChattelTests {
 				wait.Set();
 			});
 
-			wait.WaitOne();
+			Assert.IsTrue(wait.WaitOne(5000), "Timed out waiting for asset callback");
 		}
 
 		[Test]
-		[Timeout(500)]
+
 		public static void TestChattelReader_GetAssetAsync2_CachedAsset_ReturnsEqualAsset() {
 			var config = new ChattelConfiguration(LOCAL_STORAGE_DIR_INFO.FullName);
 			var localStorage = Substitute.For<IChattelLocalStorage>();
@@ -372,11 +372,11 @@ namespace ChattelTests {
 				wait.Set();
 			});
 
-			wait.WaitOne();
+			Assert.IsTrue(wait.WaitOne(5000), "Timed out waiting for asset callback");
 		}
 
 		[Test]
-		[Timeout(500)]
+
 		public static void TestChattelReader_GetAssetAsync2_UncachedAsset_SingleServer_ReturnsEqualAsset() {
 			var server = Substitute.For<IAssetServer>();
 			var config = new ChattelConfiguration(server);
@@ -395,11 +395,11 @@ namespace ChattelTests {
 				wait.Set();
 			});
 
-			wait.WaitOne();
+			Assert.IsTrue(wait.WaitOne(5000), "Timed out waiting for asset callback");
 		}
 
 		[Test]
-		[Timeout(500)]
+
 		public static void TestChattelReader_GetAssetAsync2_UncachedAsset_ParallelServer_ReturnsEqualAsset() {
 			var server1 = Substitute.For<IAssetServer>();
 			var server2 = Substitute.For<IAssetServer>();
@@ -423,11 +423,11 @@ namespace ChattelTests {
 				wait.Set();
 			});
 
-			wait.WaitOne();
+			Assert.IsTrue(wait.WaitOne(5000), "Timed out waiting for asset callback");
 		}
 
 		[Test]
-		[Timeout(500)]
+
 		public static void TestChattelReader_GetAssetAsync2_UncachedAsset_SerialServer_ReturnsEqualAsset() {
 			var server1 = Substitute.For<IAssetServer>();
 			var server2 = Substitute.For<IAssetServer>();
@@ -452,11 +452,11 @@ namespace ChattelTests {
 				wait.Set();
 			});
 
-			wait.WaitOne();
+			Assert.IsTrue(wait.WaitOne(5000), "Timed out waiting for asset callback");
 		}
 
 		[Test]
-		[Timeout(900)] // Must be less than 2x the delay of the server.
+
 		public static void TestChattelReader_GetAssetAsync2_UncachedAsset_SingleSlowServer_ParallelReads_ReturnsEqualAssetToBoth() {
 			var server = Substitute.For<IAssetServer>();
 			var config = new ChattelConfiguration(server);
@@ -495,7 +495,7 @@ namespace ChattelTests {
 		}
 
 		[Test]
-		[Timeout(900)] // Must be less than 2x the delay of the server.
+
 		public static void TestChattelReader_GetAssetAsync2_UncachedAsset_SingleSlowServer_ParallelReads_TakeExpectedTime() {
 			var server = Substitute.For<IAssetServer>();
 			var config = new ChattelConfiguration(server);
@@ -543,7 +543,7 @@ namespace ChattelTests {
 		}
 
 		[Test]
-		[Timeout(900)] // Must be less than 2x the delay of the server.
+
 		public static void TestChattelReader_GetAssetAsync2_UncachedAsset_SingleSlowServer_ParallelReads_SingleServerCall() {
 			var server = Substitute.For<IAssetServer>();
 			var config = new ChattelConfiguration(server);

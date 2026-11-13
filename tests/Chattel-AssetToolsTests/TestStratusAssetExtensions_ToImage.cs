@@ -27,7 +27,7 @@ using NUnit.Framework;
 using System;
 using InWorldz.Data.Assets.Stratus;
 using ChattelAssetTools;
-using System.Drawing;
+using SkiaSharp;
 using System.IO;
 
 namespace ChattelAssetToolsTests {
@@ -104,33 +104,33 @@ namespace ChattelAssetToolsTests {
 
 		[OneTimeSetUp]
 		public static void SetupOnce() {
-			CSJ2K.Util.BitmapImageCreator.Register();
+			// The legacy bitmap adapter is unavailable in the netstandard asset.
 		}
 
-		#region Texture to Bitmap
+		#region Texture to SKBitmap
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_TextureEmpty() {
+		public static void TestStatusAsset_ToImage_SKBitmap_TextureEmpty() {
 			var asset = new StratusAsset {
 				Type = 0,
 				Data = new byte[] { },
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_TextureNull() {
+		public static void TestStatusAsset_ToImage_SKBitmap_TextureNull() {
 			var asset = new StratusAsset {
 				Type = 0,
 				Data = null,
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_Texture() {
+		public static void TestStatusAsset_ToImage_SKBitmap_Texture() {
 			var data = new byte[JPEG2000_DATA.Length];
 			Array.Copy(JPEG2000_DATA, data, JPEG2000_DATA.Length);
 
@@ -139,36 +139,39 @@ namespace ChattelAssetToolsTests {
 				Data = data,
 			};
 
-			var img = asset.ToImage<Bitmap>();
+			var img = asset.ToImage();
 			Assert.IsNotNull(img);
+			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img.Height, Is.EqualTo(1));
+			img.Dispose();
 		}
 
 		#endregion
 
-		#region ImageJPEG to Bitmap
+		#region ImageJPEG to SKBitmap
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_ImageJPEGEmpty() {
+		public static void TestStatusAsset_ToImage_SKBitmap_ImageJPEGEmpty() {
 			var asset = new StratusAsset {
 				Type = 19,
 				Data = new byte[] { },
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_ImageJPEGNull() {
+		public static void TestStatusAsset_ToImage_SKBitmap_ImageJPEGNull() {
 			var asset = new StratusAsset {
 				Type = 19,
 				Data = null,
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_ImageJPEG() {
+		public static void TestStatusAsset_ToImage_SKBitmap_ImageJPEG() {
 			var data = new byte[JPEG_DATA.Length];
 			Array.Copy(JPEG_DATA, data, JPEG_DATA.Length);
 
@@ -177,36 +180,39 @@ namespace ChattelAssetToolsTests {
 				Data = data,
 			};
 
-			var img = asset.ToImage<Bitmap>();
+			var img = asset.ToImage();
 			Assert.IsNotNull(img);
+			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img.Height, Is.EqualTo(1));
+			img.Dispose();
 		}
 
 		#endregion
 
-		#region ImageTGA to Bitmap
+		#region ImageTGA to SKBitmap
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_ImageTGAEmpty() {
+		public static void TestStatusAsset_ToImage_SKBitmap_ImageTGAEmpty() {
 			var asset = new StratusAsset {
 				Type = 18,
 				Data = new byte[] { },
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_ImageTGANull() {
+		public static void TestStatusAsset_ToImage_SKBitmap_ImageTGANull() {
 			var asset = new StratusAsset {
 				Type = 18,
 				Data = null,
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		//[Test] No TGA processor as yet.
-		public static void TestStatusAsset_ToImage_Bitmap_ImageTGA() {
+		public static void TestStatusAsset_ToImage_SKBitmap_ImageTGA() {
 			var data = new byte[TGA_DATA.Length];
 			Array.Copy(TGA_DATA, data, TGA_DATA.Length);
 
@@ -215,36 +221,39 @@ namespace ChattelAssetToolsTests {
 				Data = data,
 			};
 
-			var img = asset.ToImage<Bitmap>();
+			var img = asset.ToImage();
 			Assert.IsNotNull(img);
+			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img.Height, Is.EqualTo(1));
+			img.Dispose();
 		}
 
 		#endregion
 
-		#region TextureTGA to Bitmap
+		#region TextureTGA to SKBitmap
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_TextureTGAEmpty() {
+		public static void TestStatusAsset_ToImage_SKBitmap_TextureTGAEmpty() {
 			var asset = new StratusAsset {
 				Type = 18,
 				Data = new byte[] { },
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		[Test]
-		public static void TestStatusAsset_ToImage_Bitmap_TextureTGANull() {
+		public static void TestStatusAsset_ToImage_SKBitmap_TextureTGANull() {
 			var asset = new StratusAsset {
 				Type = 18,
 				Data = null,
 			};
 
-			Assert.IsNull(asset.ToImage<Bitmap>());
+			Assert.IsNull(asset.ToImage());
 		}
 
 		//[Test] No TGA processor as yet.
-		public static void TestStatusAsset_ToImage_Bitmap_TextureTGA() {
+		public static void TestStatusAsset_ToImage_SKBitmap_TextureTGA() {
 			var data = new byte[TGA_DATA.Length];
 			Array.Copy(TGA_DATA, data, TGA_DATA.Length);
 
@@ -253,8 +262,11 @@ namespace ChattelAssetToolsTests {
 				Data = data,
 			};
 
-			var img = asset.ToImage<Bitmap>();
+			var img = asset.ToImage();
 			Assert.IsNotNull(img);
+			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img.Height, Is.EqualTo(1));
+			img.Dispose();
 		}
 
 		#endregion

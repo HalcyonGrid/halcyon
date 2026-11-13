@@ -38,9 +38,10 @@ namespace Chattel {
 		public delegate void AssetHandler(StratusAsset asset);
 
 		private readonly ChattelConfiguration _config;
-		private readonly IChattelLocalStorage _localStorage;
+        private readonly TimeSpan _readGroupTimeout;
+		private readonly IChattelLocalStorage? _localStorage;
 
-		private readonly ConcurrentDictionary<Guid, Queue<AssetHandler>> _idsBeingFetched = new ConcurrentDictionary<Guid, Queue<AssetHandler>>();
+		private readonly ConcurrentDictionary<(Guid, CacheRule), Lazy<Task<StratusAsset?>>> _idsBeingFetched = new ConcurrentDictionary<(Guid, CacheRule), Lazy<Task<StratusAsset?>>>();
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="T:ChattelReader"/> class.
@@ -52,6 +53,7 @@ namespace Chattel {
 		/// <param name="purgeLocalStorage">Whether or not to attempt to purge local storage.</param>
 		public ChattelReader(ChattelConfiguration config, IChattelLocalStorage localStorage, bool purgeLocalStorage) {
 			_config = config ?? throw new ArgumentNullException(nameof(config));
+            _readGroupTimeout = config.ReadGroupTimeout;
 
 			if (_config.LocalStorageEnabled) {
 				_localStorage = localStorage ?? new AssetStorageSimpleFolderTree(config);
@@ -115,96 +117,97 @@ namespace Chattel {
 		/// <param name="handler">Callback delegate to hand the asset to.</param>
 		/// <param name="cacheRule">Bitfield controlling how local storage is to be handled when used as a cache for remote servers.</param>
 		public void GetAssetAsync(Guid assetId, AssetHandler handler, CacheRule cacheRule) {
-			// Ask for null, get null.
-			if (assetId == Guid.Empty) {
-				handler(null);
-			}
-
-			// TODO: see if https://github.com/Reactive-Extensions/Rx.NET would do a better job, but they have to finish releasing 4.0 first.
-
-			// It might be beneficial to move the listener processsing to another thread, but then you potentially lose parallism across multiple asset IDs.
-
-			StratusAsset result = null;
-
-			while (true) {
-				// Hit up the local storage first. If there's no upstream then ignore skipread.
-				if (!(cacheRule.HasFlag(CacheRule.SkipRead) && _config.SerialParallelAssetServers.Any()) && (_localStorage?.TryGetAsset(assetId, out result) ?? false)) {
-					handler(result);
-					return;
-				}
-
-				var listeners = new Queue<AssetHandler>();
-				listeners.Enqueue(handler); // Add myself to the new listeners list first thing, assuming, probably wrongly, that the following test is true.  If wrong, meh: this queue gets dropped like an old potato.
-				if (_idsBeingFetched.TryAdd(assetId, listeners)) {
-					// Got to go try the servers now.
-					foreach (var parallelServers in _config.SerialParallelAssetServers) {
-						if (parallelServers.Count() == 1) { // Optimization: no need to hit up the parallel stuff if there's only 1.
-							result = parallelServers.First().RequestAssetSync(assetId);
-						}
-						else {
-							result = parallelServers.AsParallel().Select(server => server.RequestAssetSync(assetId)).FirstOrDefault(a => a != null);
-						}
-
-						if (result != null) {
-							if (!cacheRule.HasFlag(CacheRule.SkipWrite)) {
-								_localStorage?.StoreAsset(result);
-							}
-							break;
-						}
-					}
-
-					// Now to process the listeners.
-					var exceptions = new ConcurrentQueue<Exception>();
-
-					lock (listeners) { // Prevent new listeners from being added.
-						Parallel.ForEach(listeners, waiting_handler => {
-							if (waiting_handler == null) {
-								LOG.Log(Logging.LogLevel.Warn, () => $"Attempted to process a handler for assetId {assetId} that was null!");
-								return;
-							}
-
-							try {
-								waiting_handler(result);
-							}
-							catch (Exception e) {
-								exceptions.Enqueue(e);
-							}
-						});
-
-						_idsBeingFetched.TryRemove(assetId, out var trash);
-					}
-
-					if (exceptions.Count > 0) {
-						LOG.Log(Logging.LogLevel.Error, () => $"Exceptions ({exceptions.Count}) were thrown by handler(s) listening for asset {assetId}", new AggregateException(exceptions));
-					}
-
-					return; // We're done here.
-				}
-
-				// See if we can add ourselves to the listener list.
-				if (_idsBeingFetched.TryGetValue(assetId, out listeners)) {
-					// Skiplock: if the lock cannot be taken, move on to the retry because the list is already being emptied.
-					var lockTaken = false;
-					try {
-						Monitor.TryEnter(listeners, ref lockTaken);
-						if (lockTaken) {
-							listeners.Enqueue(handler);
-							return;
-						}
-					}
-					finally {
-						if (lockTaken) {
-							Monitor.Exit(listeners);
-						}
-					}
-
-					// lock was skipped, therefore that list is already being cleaned out.
-				}
-
-				// It's gone already, so let's try again as the asset should be in local storage or we should query the servers again.
-				Thread.Sleep(50);
-			}
+			ArgumentNullException.ThrowIfNull(handler);
+			var asset = GetAssetAsync(assetId, cacheRule).GetAwaiter().GetResult();
+			handler(asset!);
 		}
+
+		/// <summary>Gets an asset, or null when missing. Cancellation stops only this caller's wait.</summary>
+		public Task<StratusAsset?> GetAssetAsync(Guid assetId, CancellationToken cancellationToken = default) =>
+			GetAssetAsync(assetId, CacheRule.Normal, cancellationToken);
+
+		/// <summary>Gets an asset using the specified cache policy. Identical in-flight reads are shared.</summary>
+		public Task<StratusAsset?> GetAssetAsync(Guid assetId, CacheRule cacheRule, CancellationToken cancellationToken = default) {
+			if (cancellationToken.IsCancellationRequested) {
+				return Task.FromCanceled<StratusAsset?>(cancellationToken);
+			}
+			if (assetId == Guid.Empty) {
+				return Task.FromResult<StratusAsset?>(null);
+			}
+			var key = (assetId, cacheRule);
+			var pending = _idsBeingFetched.GetOrAdd(key, _ => new Lazy<Task<StratusAsset?>>(() => Task.Run(async () => {
+				try {
+					return await FetchAssetAsync(assetId, cacheRule).ConfigureAwait(false);
+				}
+				finally {
+					_idsBeingFetched.TryRemove(key, out var removed);
+				}
+			})));
+			var operation = pending.Value;
+			AssetServerTasks.ObserveFailure(operation);
+			return operation.WaitAsync(cancellationToken);
+		}
+
+		private async Task<StratusAsset?> FetchAssetAsync(Guid assetId, CacheRule cacheRule) {
+			if (!(cacheRule.HasFlag(CacheRule.SkipRead) && HasUpstream) &&
+				(_localStorage?.TryGetAsset(assetId, out var cached) ?? false)) {
+				return cached;
+			}
+            var errors = new List<Exception>();
+            foreach (var servers in _config.SerialParallelAssetServers) {
+                var result = await ReadGroupAsync(servers, assetId, errors).ConfigureAwait(false);
+                if (result != null) {
+                    if (!cacheRule.HasFlag(CacheRule.SkipWrite)) {
+                        _localStorage?.StoreAsset(result);
+                    }
+                    return result;
+                }
+            }
+            if (errors.Count == 1) {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(errors[0]).Throw();
+            }
+            if (errors.Count > 1) {
+                throw new AggregateException("Unable to read asset. See inner exceptions for details.", errors);
+            }
+            return null;
+        }
+
+        private async Task<StratusAsset?> ReadGroupAsync(IEnumerable<IAssetServer> servers, Guid assetId, List<Exception> errors) {
+            // Offload connector entry too: a synchronous throw or blocking send must not
+            // prevent starting the other replicas. Observe even the tasks we leave behind.
+            var pending = servers.Select(server => Task.Run(() => AssetServerTasks.RequestAsync(server, assetId))).ToList();
+            foreach (var request in pending) {
+                AssetServerTasks.ObserveFailure(request);
+            }
+            using var deadlineCancellation = new CancellationTokenSource();
+            var deadline = Task.Delay(_readGroupTimeout, deadlineCancellation.Token);
+            try {
+                while (pending.Count > 0) {
+                    var completed = await Task.WhenAny(pending.Cast<Task>().Append(deadline)).ConfigureAwait(false);
+                    if (completed == deadline) {
+                        errors.Add(new TimeoutException($"Read group timed out for asset {assetId} after {_readGroupTimeout}."));
+                        return null;
+                    }
+                    var request = (Task<StratusAsset?>)completed;
+                    pending.Remove(request);
+                    try {
+                        var result = await request.ConfigureAwait(false);
+                        if (result != null) {
+                            return result;
+                        }
+                    }
+                    catch (Exception error) {
+                        errors.Add(error);
+                    }
+                }
+                return null;
+            }
+            finally {
+                // Stop our timer, not the accepted transport operations. Late responses
+                // cannot replace or cache a winner, and late failures remain observed.
+                deadlineCancellation.Cancel();
+            }
+        }
 
 		/// <summary>
 		/// Gets the asset from the server using CacheRule.Normal

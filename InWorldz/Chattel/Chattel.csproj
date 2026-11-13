@@ -1,99 +1,17 @@
-﻿<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{2EEF5095-2220-4A49-BFF1-4022C62FD762}</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <RootNamespace>Chattel</RootNamespace>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <AssemblyName>Chattel</AssemblyName>
-    <TargetFrameworkVersion>v4.6.1</TargetFrameworkVersion>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <OutputPath>..\..\bin</OutputPath>
-    <DefineConstants>DEBUG;</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-    <ConsolePause>false</ConsolePause>
-    <LangVersion>Default</LangVersion>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <DebugType>full</DebugType>
-    <Optimize>true</Optimize>
-    <OutputPath>..\..\bin</OutputPath>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-    <ConsolePause>false</ConsolePause>
-    <LangVersion>Default</LangVersion>
+    <RootNamespace>Chattel</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>Read and write Halcyon assets through WHIP and local storage.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="System" />
-    <Reference Include="System.Xml" />
-    <Reference Include="System.Core" />
-    <Reference Include="mscorlib" />
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="Flurl.Http">
-      <HintPath>..\..\packages\Flurl.Http.Signed.0.7.0\lib\net45\Flurl.Http.dll</HintPath>
-    </Reference>
-    <Reference Include="Marvin.JsonPatch">
-      <HintPath>..\..\packages\Marvin.JsonPatch.Signed.0.7.0\lib\portable-net40+win+wpa81\Marvin.JsonPatch.dll</HintPath>
-    </Reference>
-    <Reference Include="openstacknet">
-      <HintPath>..\..\packages\openstack.net.1.7.7\lib\net45\openstacknet.dll</HintPath>
-    </Reference>
-    <Reference Include="InWorldz.Whip.Client">
-      <HintPath>..\..\packages\InWorldz.Whip.Client.1.1.0.6\lib\net461\InWorldz.Whip.Client.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Configuration" />
-    <Reference Include="System.Runtime.Serialization" />
-    <Reference Include="System.ServiceModel" />
-    <Reference Include="Newtonsoft.Json">
-      <HintPath>..\..\packages\Newtonsoft.Json.9.0.1\lib\net45\Newtonsoft.Json.dll</HintPath>
-    </Reference>
-    <Reference Include="nunit.framework" />
-    <Reference Include="protobuf-net">
-      <HintPath>..\..\packages\protobuf-net.2.3.13\lib\net40\protobuf-net.dll</HintPath>
-    </Reference>
-    <Reference Include="Flurl">
-      <HintPath>..\..\packages\Flurl.Signed.2.7.1\lib\net40\Flurl.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Reflection.TypeExtensions">
-      <HintPath>..\..\packages\System.Reflection.TypeExtensions.4.5.0\lib\net461\System.Reflection.TypeExtensions.dll</HintPath>
-    </Reference>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
+    <PackageReference Include="InWorldz.Whip.Client" />
+    <PackageReference Include="protobuf-net" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="ChattelReader.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="IAssetServer.cs" />
-    <Compile Include="AssetServerWHIP.cs" />
-    <Compile Include="AssetServerCF.cs" />
-    <Compile Include="CloudFilesProvider\ExtendedCloudFilesProvider.cs" />
-    <Compile Include="CloudFilesProvider\ExtendedJsonRestServices.cs" />
-    <Compile Include="CloudFilesProvider\StratusAsset.cs" />
-    <Compile Include="ChattelConfiguration.cs" />
-    <Compile Include="AssetStorageSimpleFolderTree.cs" />
-    <Compile Include="ChattelWriter.cs" />
-    <Compile Include="AssetException.cs" />
-    <Compile Include="AssetExistsException.cs" />
-    <Compile Include="AssetWriteException.cs" />
-    <Compile Include="IChattelLocalStorage.cs" />
-    <Compile Include="LibLog.cs" />
-    <Compile Include="WriteCacheNode.cs" />
-    <Compile Include="ChattelConfigurationException.cs" />
-    <Compile Include="WriteCacheFullException.cs" />
-    <Compile Include="WriteCache.cs" />
-    <Compile Include="AssetNotFoundException.cs" />
-    <Compile Include="AssetFilter.cs" />
-    <Compile Include="DateRange.cs" />
-  </ItemGroup>
-  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
-  <ItemGroup>
-    <None Include="Chattel.nuspec" />
-    <None Include="packages.config" />
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="CloudFilesProvider\" />
+    <InternalsVisibleTo Include="ChattelTests" />
   </ItemGroup>
 </Project>

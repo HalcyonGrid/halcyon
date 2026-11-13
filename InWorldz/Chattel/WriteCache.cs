@@ -105,13 +105,7 @@ namespace Chattel {
 				LOG.Log(Logging.LogLevel.Debug, () => $"Attempting to remotely store {assetCacheNode.AssetId}.");
 
 				if (localStorage.TryGetAsset(assetCacheNode.AssetId, out var asset)) {
-					try {
-						writer.PutAssetSync(asset);
-					}
-					catch (AssetExistsException) {
-						// Ignore these.
-						LOG.Log(Logging.LogLevel.Info, () => $"Remote server reports that the asset with ID {assetCacheNode.AssetId} already exists.");
-					}
+                    writer.ReplayAsset(asset);
 
 					ClearNode(assetCacheNode);
 				}

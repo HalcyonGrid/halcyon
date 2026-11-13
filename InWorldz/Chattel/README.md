@@ -1,50 +1,98 @@
-<table width="100%" border="0">
-	<tr>
-		<th>
-			<h1 align="center">Chattel</h1>
-			<p align="center">.NET/Mono library for accessing WHIP and CloudFiles based Halcyon assets</p>
-		</th>
-		<th align="right">
-			<a href="https://ci.appveyor.com/project/kf6kjg/chattel"><img alt="Appveyor Build Status" src="https://ci.appveyor.com/api/projects/status/github/kf6kjg/chattel?svg=true&branch=master"/></a><br/>
-			<a href="https://www.nuget.org/packages/Chattel"><img alt="Nuget Version" src="https://img.shields.io/nuget/v/Chattel.svg?maxAge=2592000"/></a>
-			<a href="https://www.codacy.com/app/kf6kjg/chattel?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=kf6kjg/chattel&amp;utm_campaign=Badge_Grade"><img alt="Codacy Badge" src="https://api.codacy.com/project/badge/Grade/872446917ae24afdb205f06c8ee6e4cf"/></a>
-		</th>
-	</tr>
-</table>
+# Chattel
 
-Chattel is a library for Mono/.NET programs designed to make accessing assets stored in asset servers such as [WHIP][] or via [Halcyon][]'s CloudFiles integration simple and fast.
+Chattel reads and writes immutable Halcyon assets through local disk and WHIP
+asset servers. Chattel 3 targets .NET 10 and .NET 11. Cloud Files support has been
+removed; see [CHANGELOG.md](CHANGELOG.md) for migration details.
 
-[WHIP]: https://github.com/InWorldz/whip-server
-[Halcyon]: https://github.com/InWorldz/halcyon
-[nugetpackage]: https://www.nuget.org/packages/Chattel
-[appveyor]: https://ci.appveyor.com/project/kf6kjg/chattel
+Install the `Chattel` NuGet package for storage. `Chattel-AssetTools` adds JPEG and
+JPEG 2000 decoding through CoreJ2K/SkiaSharp; `asset.ToImage()` returns an owned
+`SKBitmap` that the caller disposes. Version 3.0.0 is in development and has not
+been published by this modernization.
 
-Chattel provides:
-* The ability to read and write assets.
-* Integration with the [WHIP asset server][WHIP].
-* Integration with [Halcyon][]'s CloudFiles asset server.
-* Asset servers can be set up in a series-parallel array.
-* Assets can be disk-cached for faster access.
-* Able to efficiently convert to and from WHIP-type and StratusAsset-type assets, in both object and serialized forms.
-* Chattel-AssetTools lib extends the included StratusAsset type to provide easy queries that don't require any extra external libraries.
-* Logging compatible with the majority of common .NET logging systems: your logging library will be detected and used.
+The reader checks local storage, then upstream server groups in order, querying
+each group's servers in parallel and returning the first successful response.
+Replica failures do not hide a healthy response. A group falls back when all its
+servers finish without an asset or its deadline expires. Set
+`ChattelConfiguration.ReadGroupTimeout` before creating the reader; the default
+is 30 seconds per group. If no group succeeds, failures/timeouts throw; reads
+that receive only missing responses return null. Successful remote reads can
+populate local storage. The writer stores locally and attempts upstream delivery. When configured
+with both local storage and an upstream, the write cache tracks unfinished
+uploads for replay when the writer is reconstructed. Asset content is protobuf;
+the local tree and write-cache formats remain compatible with legacy assets.
+Applications supply configuration and choose logging through LibLog.
 
-How is Chattel different from InWorldz' [whip-dotnet-client](https://github.com/InWorldz/whip-dotnet-client)? Simple: whip-dotnet-client is a very low-level library designed to allow connection to a WHIP server, but it cannot decode the resulting stream into something useful - Chattel can.  Chattel also takes this one step further and allows you connect to other asset servers that are not WHIP-based.
+Run the following local-storage example with
+`mise exec -- dotnet run --project samples/QuickStart`. Its source is compiled
+as part of the solution:
 
-# Series-parallel array of asset servers
-Chattel allows you to query multiple asset servers at the same time, aka in parallel, with the first one to return the asset winning. It also allows you to specify within this parallel list asset servers that should be queried in series until one returns the requested asset.
+```csharp
+using System;
+using System.IO;
+using Chattel;
+using InWorldz.Data.Assets.Stratus;
 
-The benefit of this arrangement only comes if your grid is growing and you've had to change asset servers.  Let's assume that you started your grid with WHIP, but later spun up a CloudFiles server and ported all your assets to the latter, but your WHIP servers are there just in case some asset didn't get ported.  With this set up you could specify that the CloudFiles servers should be queried first, then the old WHIP servers, by setting the CloudFiles server in series with WHIP.
+var directory = Directory.CreateTempSubdirectory("chattel-example-");
+try
+{
+    var config = new ChattelConfiguration(directory.FullName);
+    var writer = new ChattelWriter(config);
+    var reader = new ChattelReader(config);
+    var asset = new StratusAsset
+    {
+        Id = Guid.NewGuid(), Name = "example", Description = "local asset",
+        CreateTime = DateTime.UtcNow, Data = new byte[] { 1, 2, 3 }
+    };
 
-Alternatively, let's say you had multiple grids with different asset servers, but your application requires that you be able to pull assets from all of them.  Simply set each asset server in parallel.  If some of those have legacy asset servers, set the legacy asset servers in series with their primaries.
+    await writer.PutAssetAsync(asset);
+    var loaded = await reader.GetAssetAsync(asset.Id);
+    if (loaded == null || !asset.Equals(loaded)) throw new InvalidOperationException("Round trip failed.");
+    Console.WriteLine($"Read {loaded!.Data.Length} bytes");
 
-There are many possibilities and use-cases enabled by this architecture.
+    // Compatibility callback completes on the calling thread before returning,
+    // including when joining an active read. Use the task overload to avoid blocking.
+    reader.GetAssetAsync(asset.Id, result => Console.WriteLine(result?.Name));
+}
+finally
+{
+    directory.Delete(true);
+}
+```
 
-Note that since reading and writing are handled by separate classes, you can configure a different array for writing assets than you use for reading them.
+For WHIP, create `AssetServerWHIP` with a title, host, port and password, and pass
+it to `ChattelConfiguration`. For recovery, use its constructor accepting an
+existing local directory, write-cache file path, record capacity (at least two),
+and upstream. Dispose the server after all operations have completed. The legacy
+WHIP client still has blocking startup/send/write operations; task-based reads
+wait through its callback. Read-group deadlines permit fallback and retry but do
+not abort outstanding transport requests. A missing read returns null. Cancellation stops a
+caller's wait; it does not roll back an accepted write. Keep the writer, backend
+and asset alive and stable until the accepted operation finishes.
 
-# Installation
-Simply use your NuGet package manager to install the latest release straight from the [NuGet.org package][nugetpackage] built by the [Appveyor integration][appveyor].
+Build and validate on Linux:
 
-# Contributing
-Open source contributions are very welcome - please follow the style you find in the code.
+```sh
+mise install
+mise run restore
+mise run build:release
+mise run test
+mise run test:integration
+mise run format
+mise run pack
+```
 
+Unit tests need no external services. Integration tests use isolated temporary
+directories and Testcontainers to build and start the real C++ WHIP server from
+pinned upstream source. Docker with Linux containers and internet access are
+required; the first build can take several minutes. A server build or startup
+failure fails the suite. No grid credentials or sibling checkout is required.
+Packages and symbols go to `artifacts/packages`. The formatting check covers
+`tests/` and `samples/`; legacy `Source/` normalization is deferred to preserve
+BOMs and line endings. See [ADR 0010](docs/adr/0010-integration-and-delivery.md).
+
+[CI](.github/workflows/ci.yaml) builds, tests, checks formatting and packs on every
+push and PR. [Delivery](.github/workflows/cd.yaml) validates version tags, repeats
+those checks, packs the tag version, attaches packages to a draft GitHub release,
+and publishes packages and symbols to NuGet. It is restricted to `kf6kjg/chattel`.
+See [the release runbook](docs/releasing.md) for account setup, remaining release
+blockers and commands the owner runs. Architecture records are in [docs/adr](docs/adr/README.md).

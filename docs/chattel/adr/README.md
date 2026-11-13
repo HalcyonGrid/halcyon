@@ -9,3 +9,8 @@ These records describe significant decisions evidenced by the repository history
 - [0004. Let applications choose their logging library](0004-logging-facade.md)
 - [0005. Track unfinished upstream writes for recovery](0005-persist-unfinished-writes.md)
 - [0006. Leave configuration parsing and connector creation to applications](0006-application-owned-configuration.md)
+- [0007. Preserve persisted and wire formats during modernization](0007-preserve-persisted-formats.md)
+- [0008. Target modern .NET and update packages](0008-target-modern-dotnet-and-update-packages.md)
+- [0009. Share task-based asset operations and cancel individual waits](0009-task-based-asset-api.md)
+- [0010. Exercise real storage and WHIP before packing and publishing](0010-integration-and-delivery.md)
+- [0011. Return the first successful read and define callback completion](0011-first-successful-read-and-callback-contract.md)

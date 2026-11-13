@@ -1,0 +1,17 @@
+# Changelog
+
+## 3.0.0 (in progress)
+
+- Target .NET 10 and .NET 11 instead of .NET Framework 4.6.1. Consumers must use a supported modern .NET runtime.
+- Remove Rackspace Cloud Files support and `AssetServerCF`. Use the WHIP or local-storage backend.
+- Replace `StratusAssetExtensions.ToImage<T>()` with `ToImage()`, which returns a disposable `SkiaSharp.SKBitmap`. Update callers to dispose the returned bitmap.
+- Move to SDK-style projects and central NuGet package versions. The published `InWorldz.Whip.Client` package remains a temporary compatibility dependency pending its own modernization.
+
+- Add cancellable task-based `GetAssetAsync` and `PutAssetAsync`, plus optional `IAsyncAssetServer` for asynchronous transports. Cancellation stops the caller's wait; accepted writes continue and may succeed afterward.
+- Fix empty-ID reads invoking the handler twice and querying storage, optional write-cache null dereferences, and default-local-storage recovery initialization.
+- Fix write-cache restart replay: pending assets are uploaded even when present locally, and pending records remain after upload failure. A direct upstream `AssetExistsException` confirms delivery and clears the original record; unrelated aggregate failures still fail recovery. Stored formats are unchanged.
+- Callback reads complete before returning on the calling thread and propagate handler exceptions consistently. This deliberately changes legacy joining calls, which returned after queuing the handler. The consumer audit and decision are in ADR 0011. Migrate latency-sensitive consumers to the task overload.
+- Return the first successful parallel read without waiting for stalled replicas. Isolate replica failures and fall back across groups; `ReadGroupTimeout` defaults to 30 seconds per group. If no group succeeds, errors/timeouts throw instead of reporting a missing asset. Late faults are observed and late results cannot overwrite the selected result.
+- Concurrent same-ID writes share the original operation's failure as well as success. Writers with no storage destination now fail instead of silently discarding the asset.
+
+- Add real-disk recovery and containerized WHIP integration tests, a compiled quick start, mise-driven CI and tag-based NuGet delivery. Replace Travis/AppVeyor and legacy solution/nuspec packaging with the SDK build.
