@@ -1,7 +1,7 @@
 # Consumer read audit (2026-11-12)
 
 This follow-up checks the premise of the callback P1 in the independent review.
-It inspected the local working copies of Halcyon (`bb704505`), WHIP-LRU
+It inspected the local working copies of Halcyon (`f69d5d8d`), WHIP-LRU
 (`d090577`), Anaximander2 (`13d6dd0`) and AssetTool (`17d75a0`). These identify
 checkout HEADs; the audit reads working-tree source. It did not change, build or
 run the consumer repositories, and does not claim runtime integration coverage.

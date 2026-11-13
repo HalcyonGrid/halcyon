@@ -1,6 +1,6 @@
 # 0026. Chattel and the WHIP client move into this repository; they stay published packages
 
-- Status: Implemented (merge commits d391040a for the WHIP client and 765e7086 for Chattel, 2026-11-12)
+- Status: Implemented (merge commits 5b7f8f1b for the WHIP client and d735c6ad for Chattel, 2026-11-12)
 - Date: 2026-11-12
 
 ## Context
