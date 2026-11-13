@@ -177,13 +177,23 @@ namespace OpenSim.Framework
 
         /// <summary>
         /// Fetches an asset, blocking until the asset servers answer. Returns null if the asset
-        /// does not exist or the caller is not allowed to have it.
+        /// does not exist, the caller is not allowed to have it, or the asset servers cannot be read.
         /// </summary>
         public AssetBase GetAsset(UUID assetID, AssetRequestInfo reqInfo)
         {
             reqInfo.AssetId = assetID;
 
-            AssetBase asset = Fetch(assetID);
+            AssetBase asset;
+            try
+            {
+                asset = Fetch(assetID);
+            }
+            catch (Exception e)
+            {
+                // Chattel throws when no asset server could answer; callers here have only ever had null for that.
+                m_log.WarnFormat("[ASSETS]: Error while retrieving asset {0}: {1}", assetID, e.Message);
+                return null;
+            }
 
             return IsAssetRetrievalAllowed(asset, reqInfo) ? asset : null;
         }

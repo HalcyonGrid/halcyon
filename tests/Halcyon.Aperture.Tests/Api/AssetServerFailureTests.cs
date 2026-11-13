@@ -55,6 +55,17 @@ namespace Halcyon.Aperture.Tests.Api {
 		}
 
 		[Test]
+		public async Task TestWhipServerThatDropsTheConnectionIsInternalServerError() {
+			// The real WHIP adapter, not a fake: the read in flight when the connection goes, and the one after, which cannot be sent.
+			await using var whip = new DroppingWhipServer();
+			var (server, http) = await Start(new AssetServerWHIP("dropping", "127.0.0.1", whip.Port, "password"));
+			using (server) using (http) {
+				Assert.AreEqual(HttpStatusCode.InternalServerError, (await Get(http, Guid.NewGuid())).StatusCode);
+				Assert.AreEqual(HttpStatusCode.InternalServerError, (await Get(http, Guid.NewGuid())).StatusCode);
+			}
+		}
+
+		[Test]
 		public async Task TestAssetServerThatDoesNotHaveTheAssetIsNotFound() {
 			var (server, http) = await Start(new FakeAssetServer(_ => null));
 			using (server) using (http) {

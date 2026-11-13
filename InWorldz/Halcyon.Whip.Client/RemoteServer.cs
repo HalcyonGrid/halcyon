@@ -387,7 +387,7 @@ namespace Halcyon.Whip.Client
 
             if (response.Status == ServerResponseMsg.Result.NOT_FOUND)
             {
-                return new AssetServerError("Asset " + response.AssetUUID + " was not found");
+                return new AssetNotFoundError("Asset " + response.AssetUUID + " was not found");
             }
 
             return null;

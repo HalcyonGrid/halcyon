@@ -68,21 +68,26 @@ namespace Chattel {
 		/// <summary>
 		/// Handles an incoming request for an asset from the remote server.
 		/// </summary>
-		/// <returns>The asset or null if not found.</returns>
+		/// <returns>The asset, or null if the server answered that it does not have it.</returns>
 		/// <param name="assetID">Asset identifier.</param>
+		/// <exception cref="T:Halcyon.Whip.Client.AssetServerError">The server could not be asked (a lost connection) or answered with an error.</exception>
+		/// <exception cref="T:Halcyon.Whip.Client.AuthException">The server refused the connection's password.</exception>
 		public StratusAsset RequestAssetSync(Guid assetID) {
 			Asset whipAsset = null;
 
 			try {
 				whipAsset = _provider.GetAsset(assetID.ToString());
 			}
+			catch (AssetNotFoundError) {
+				return null;
+			}
 			catch (AssetServerError e) {
 				LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Error getting asset from server.", e);
-				return null;
+				throw;
 			}
 			catch (AuthException e) {
 				LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Authentication error getting asset from server.", e);
-				return null;
+				throw;
 			}
 
 			return StratusAsset.FromWHIPAsset(whipAsset);
@@ -123,7 +128,11 @@ namespace Chattel {
 			error.Message.EndsWith("asset already exists", StringComparison.Ordinal);
 
 		/// <summary>Reads via the WHIP callback; waiting for the reply does not occupy a worker thread.</summary>
-		/// <remarks>The legacy client's socket send is synchronous and cannot be interrupted.</remarks>
+		/// <remarks>
+		/// The legacy client's socket send is synchronous and cannot be interrupted.
+		/// Null means the server answered that it does not have the asset. A lost connection, a send that fails and a
+		/// server-side error fault the task instead: they are not evidence that the asset is missing (ADR chattel/0011).
+		/// </remarks>
 		public async Task<StratusAsset?> RequestAssetAsync(Guid assetId, CancellationToken cancellationToken = default) {
 			cancellationToken.ThrowIfCancellationRequested();
 			ObjectDisposedException.ThrowIf(disposedValue, this);
@@ -132,18 +141,30 @@ namespace Chattel {
 				try {
 					_provider.GetAssetAsync(assetId.ToString(), (asset, error) => {
 						try {
-							if (error != null) {
-								LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Error getting asset from server.", error);
+							if (error is AssetNotFoundError) {
+								completion.TrySetResult(null);
 							}
-							completion.TrySetResult(error == null && asset != null ? StratusAsset.FromWHIPAsset(asset) : null);
+							else if (error != null) {
+								LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Error getting asset from server.", error);
+								completion.TrySetException(error);
+							}
+							else {
+								completion.TrySetResult(asset != null ? StratusAsset.FromWHIPAsset(asset) : null);
+							}
 						}
 						catch (Exception failure) {
 							completion.TrySetException(failure);
 						}
 					});
 				}
-				catch (AssetServerError) { completion.TrySetResult(null); }
-				catch (AuthException) { completion.TrySetResult(null); }
+				catch (AssetServerError error) {
+					LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Error sending asset request to server.", error);
+					completion.TrySetException(error);
+				}
+				catch (AuthException error) {
+					LOG.Log(Logging.LogLevel.Error, () => $"[{_serverHandle}] Authentication error getting asset from server.", error);
+					completion.TrySetException(error);
+				}
 			}, cancellationToken).ConfigureAwait(false);
 			return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
 		}
