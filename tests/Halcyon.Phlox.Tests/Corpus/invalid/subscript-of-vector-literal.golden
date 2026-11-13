@@ -1,0 +1,6 @@
+== diagnostics
+error "line 3:27 Use of subscript .x requires a vector or rotation variable "
+error "line 3:15 '*' is not a valid operation between vector and void"
+error "line 3:11 v and <1, 2, 3> * <4, 5, 6>.x have incompatible types in vector v = <1, 2, 3> * <4, 5, 6>.x;"
+== script
+none
