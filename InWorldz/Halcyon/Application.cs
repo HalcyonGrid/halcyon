@@ -62,6 +62,42 @@ namespace OpenSim
         /// </summary>
         private static OpenSimBase m_sim = null;
 
+        /// <summary>
+        /// The command line as configuration: every switch the simulator accepts, as [Startup] keys,
+        /// in either spelling (-name value, --name=value). Operator launch scripts depend on these
+        /// names (see docs/compatibility.md), so a switch is not removed or renamed lightly.
+        /// </summary>
+        public static ArgvConfigSource CreateArgumentSource(string[] args)
+        {
+            var configSource = new ArgvConfigSource(args);
+
+            configSource.AddSwitch("Startup", "pidfile");
+            configSource.AddSwitch("Startup", "logconfig");
+
+            configSource.Alias.AddAlias("On", true);
+            configSource.Alias.AddAlias("Off", false);
+            configSource.Alias.AddAlias("True", true);
+            configSource.Alias.AddAlias("False", false);
+            configSource.Alias.AddAlias("Yes", true);
+            configSource.Alias.AddAlias("No", false);
+
+            configSource.AddSwitch("Startup", "background");
+            configSource.AddSwitch("Startup", "inifile");
+            configSource.AddSwitch("Startup", "inimaster");
+            configSource.AddSwitch("Startup", "inidirectory");
+            configSource.AddSwitch("Startup", "gridmode");
+            configSource.AddSwitch("Startup", "physics");
+            configSource.AddSwitch("Startup", "gui");
+            configSource.AddSwitch("Startup", "console");
+            configSource.AddSwitch("Startup", "save_crashes");
+            configSource.AddSwitch("Startup", "crash_dir");
+
+            configSource.AddConfig("StandAlone");
+            configSource.AddConfig("Network");
+
+            return configSource;
+        }
+
         //could move our main function into OpenSimMain and kill this class
         public static void Main(string[] args)
         {
@@ -75,14 +111,12 @@ namespace OpenSim
             ServicePointManager.DefaultConnectionLimit = 12;
 
             // Add the arguments supplied when running the application to the configuration
-            var configSource = new ArgvConfigSource(args);
+            var configSource = CreateArgumentSource(args);
 
-            configSource.AddSwitch("Startup", "pidfile");
             var pidFile = new PIDFileManager(configSource.Configs["Startup"].GetString("pidfile", string.Empty));
 
             pidFile.SetStatus(PIDFileManager.Status.Starting);
             // Configure Log4Net
-            configSource.AddSwitch("Startup", "logconfig");
             string logConfigFile = configSource.Configs["Startup"].GetString("logconfig", String.Empty);
             if (!String.IsNullOrEmpty(logConfigFile))
             {
@@ -110,27 +144,6 @@ namespace OpenSim
             // Configure nIni aliases and localles
             Culture.SetCurrentCulture();
             Culture.SetDefaultCulture(); // for the worker threads too: see Culture.SetDefaultCulture
-
-            configSource.Alias.AddAlias("On", true);
-            configSource.Alias.AddAlias("Off", false);
-            configSource.Alias.AddAlias("True", true);
-            configSource.Alias.AddAlias("False", false);
-            configSource.Alias.AddAlias("Yes", true);
-            configSource.Alias.AddAlias("No", false);
-
-            configSource.AddSwitch("Startup", "background");
-            configSource.AddSwitch("Startup", "inifile");
-            configSource.AddSwitch("Startup", "inimaster");
-            configSource.AddSwitch("Startup", "inidirectory");
-            configSource.AddSwitch("Startup", "gridmode");
-            configSource.AddSwitch("Startup", "physics");
-            configSource.AddSwitch("Startup", "gui");
-            configSource.AddSwitch("Startup", "console");
-            configSource.AddSwitch("Startup", "save_crashes");
-            configSource.AddSwitch("Startup", "crash_dir");
-
-            configSource.AddConfig("StandAlone");
-            configSource.AddConfig("Network");
 
             // Check if we're running in the background or not
             bool background = configSource.Configs["Startup"].GetBoolean("background", false);

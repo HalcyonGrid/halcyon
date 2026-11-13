@@ -92,17 +92,10 @@ namespace Halcyon.Simulator.Tests
             Directory.Delete(_root, true);
         }
 
-        /// <summary>The switches Application.Main registers, then the real ConfigurationLoader.</summary>
+        /// <summary>The real command-line parsing, then the real ConfigurationLoader.</summary>
         private static OpenSimConfigSource Load(string[] args, out ConfigSettings settings, out NetworkServersInfo network)
         {
-            var configSource = new ArgvConfigSource(args);
-            configSource.AddSwitch("Startup", "inifile");
-            configSource.AddSwitch("Startup", "inimaster");
-            configSource.AddSwitch("Startup", "inidirectory");
-            configSource.AddConfig("StandAlone");
-            configSource.AddConfig("Network");
-
-            return new ConfigurationLoader().LoadConfigSettings(configSource, out settings, out network);
+            return new ConfigurationLoader().LoadConfigSettings(Application.CreateArgumentSource(args), out settings, out network);
         }
 
         private static string[] Split(string commandLine)
@@ -205,30 +198,6 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(config.Source.Configs["Startup"].GetString("regionload_webserver_url"), Is.EqualTo("%WebsiteURL%/Regxml.aspx?Port=[Port]"));
             Assert.That(config.Source.Configs["Network"].GetString("internal_ip"), Is.EqualTo("%RegIntIP%"));
-        }
-
-        [Test]
-        public void TheSwitchesAreStillRegisteredByTheApplication()
-        {
-            // Load() above registers the switches itself, because Application.Main cannot be called from a
-            // test. This guards the real registration: removing or renaming one is a change the toolkit can see.
-            string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "InWorldz", "Halcyon", "Application.cs"));
-
-            Assert.That(source, Does.Contain("AddSwitch(\"Startup\", \"inifile\")"));
-            Assert.That(source, Does.Contain("AddSwitch(\"Startup\", \"inimaster\")"));
-            Assert.That(source, Does.Contain("AddSwitch(\"Startup\", \"inidirectory\")"));
-        }
-
-        private static string FindRepositoryRoot()
-        {
-            DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "Halcyon.slnx")))
-                directory = directory.Parent;
-
-            if (directory == null)
-                throw new InvalidOperationException("Could not find Halcyon.slnx above " + AppContext.BaseDirectory);
-
-            return directory.FullName;
         }
     }
 }
