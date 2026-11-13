@@ -2,6 +2,6 @@ g() { }
 integer n;
 f()
 {
-    for (g(); n < 1; n++) ;
+    do ; while (g());
 }
 default { state_entry() { } }

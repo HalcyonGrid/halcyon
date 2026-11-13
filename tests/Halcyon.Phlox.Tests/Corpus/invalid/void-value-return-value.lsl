@@ -2,6 +2,6 @@ g() { }
 integer n;
 f()
 {
-    if (g()) ; if (g()) ;
+    return g();
 }
 default { state_entry() { } }

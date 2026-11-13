@@ -2,6 +2,6 @@ g() { }
 integer n;
 f()
 {
-    if (llSay(0, "x")) ;
+    if (n) ; else if (g()) n = 2;
 }
 default { state_entry() { } }

@@ -2,6 +2,6 @@ g() { }
 integer n;
 f()
 {
-    while (g()) { if (g()) ; }
+    if (llSay(0, "x")) ;
 }
 default { state_entry() { } }
