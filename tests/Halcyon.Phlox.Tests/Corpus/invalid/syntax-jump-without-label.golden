@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 3:9 missing ID at ';'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

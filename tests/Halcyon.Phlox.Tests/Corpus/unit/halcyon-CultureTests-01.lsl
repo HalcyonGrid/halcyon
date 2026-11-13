@@ -1,0 +1,1 @@
+default { state_entry() { float value = 1.25; vector v = <0.5, 1.5, 2.5>; } }

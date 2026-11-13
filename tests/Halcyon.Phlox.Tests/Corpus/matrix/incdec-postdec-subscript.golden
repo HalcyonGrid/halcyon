@@ -1,0 +1,197 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+
+
+vconst <1.0,2.0,3.0>
+gstore 0
+rconst <0.0,0.0,0.0,1.0>
+gstore 1
+
+
+halt
+
+.def f0: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+
+fpostdec.l.sub 0,0
+pop
+
+fpostdec.l.sub 0,0
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 0,0
+pop
+
+fpostdec.g.sub 0,0
+scast
+syscall llOwnerSay()
+
+ret
+.def f1: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+
+fpostdec.l.sub 0,1
+pop
+
+fpostdec.l.sub 0,1
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 0,1
+pop
+
+fpostdec.g.sub 0,1
+scast
+syscall llOwnerSay()
+
+ret
+.def f2: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+
+fpostdec.l.sub 0,2
+pop
+
+fpostdec.l.sub 0,2
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 0,2
+pop
+
+fpostdec.g.sub 0,2
+scast
+syscall llOwnerSay()
+
+ret
+.def f3: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+fpostdec.l.sub 0,0
+pop
+
+fpostdec.l.sub 0,0
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 1,0
+pop
+
+fpostdec.g.sub 1,0
+scast
+syscall llOwnerSay()
+
+ret
+.def f4: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+fpostdec.l.sub 0,1
+pop
+
+fpostdec.l.sub 0,1
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 1,1
+pop
+
+fpostdec.g.sub 1,1
+scast
+syscall llOwnerSay()
+
+ret
+.def f5: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+fpostdec.l.sub 0,2
+pop
+
+fpostdec.l.sub 0,2
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 1,2
+pop
+
+fpostdec.g.sub 1,2
+scast
+syscall llOwnerSay()
+
+ret
+.def f6: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+fpostdec.l.sub 0,3
+pop
+
+fpostdec.l.sub 0,3
+scast
+syscall llOwnerSay()
+
+fpostdec.g.sub 1,3
+pop
+
+fpostdec.g.sub 1,3
+scast
+syscall llOwnerSay()
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f0()
+
+call f1()
+
+call f2()
+
+call f3()
+
+call f4()
+
+call f5()
+
+call f6()
+
+ret
+
+== script
+version 1
+globals 2
+const 0 vector 1(3f800000) 2(40000000) 3(40400000)
+const 1 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 2 function name=f0 args=0 locals=1 address=21
+const 3 function name=f1 args=0 locals=1 address=82
+const 4 function name=f2 args=0 locals=1 address=143
+const 5 function name=f3 args=0 locals=1 address=204
+const 6 function name=f4 args=0 locals=1 address=265
+const 7 function name=f5 args=0 locals=1 address=326
+const 8 function name=f6 args=0 locals=1 address=387
+event state=0 name=state_entry type=29 args=0 locals=0 address=448
+bytecode 484
+  0c0000000007000000000d0000000107000000015f0c0000000003000000002c
+  0000000000000000582c0000000000000000625e000001213000000000000000
+  0058300000000000000000625e000001215d0c0000000003000000002c000000
+  0000000001582c0000000000000001625e000001213000000000000000015830
+  0000000000000001625e000001215d0c0000000003000000002c000000000000
+  0002582c0000000000000002625e000001213000000000000000025830000000
+  0000000002625e000001215d0d0000000103000000002c000000000000000058
+  2c0000000000000000625e000001213000000001000000005830000000010000
+  0000625e000001215d0d0000000103000000002c0000000000000001582c0000
+  000000000001625e000001213000000001000000015830000000010000000162
+  5e000001215d0d0000000103000000002c0000000000000002582c0000000000
+  000002625e0000012130000000010000000258300000000100000002625e0000
+  01215d0d0000000103000000002c0000000000000003582c0000000000000003
+  625e0000012130000000010000000358300000000100000003625e000001215d
+  5c000000025c000000035c000000045c000000055c000000065c000000075c00
+  0000085d
+protobuf 645 sha256 2903921585b6574eff9ba61615adead0d3287fefb44316df7a2cb6d73ca43b1a

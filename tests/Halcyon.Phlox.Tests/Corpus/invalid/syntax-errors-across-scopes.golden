@@ -1,0 +1,12 @@
+== diagnostics
+info  "line 1:13 no viable alternative at input ';'"
+info  "\n"
+info  "line 2:4 missing RPAREN at '{'"
+info  "\n"
+info  "line 7:24 no viable alternative at input ';'"
+info  "\n"
+info  "line 9:27 missing RPAREN at '{'"
+info  "\n"
+error "4 syntax error(s)"
+== script
+none

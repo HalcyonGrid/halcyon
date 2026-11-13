@@ -1,0 +1,39 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f: args=0, locals=1
+iinit.l 0
+
+do_while_start_2:
+while_start_0:
+iconst 1
+brf while_out_1
+jmp while_start_0
+while_out_1:
+
+iconst 1
+brf do_while_out_3
+jmp do_while_start_2
+do_while_out_3:
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f args=0 locals=1 address=1
+event state=0 name=state_entry type=29 args=0 locals=0 address=37
+bytecode 38
+  5f7a0000000009000000016b000000155b0000000609000000016b000000245b
+  000000065d5d
+protobuf 74 sha256 8eab152ab8a1de5cebd683598a047f31db6bf763334ee911e0f563d451c70f84

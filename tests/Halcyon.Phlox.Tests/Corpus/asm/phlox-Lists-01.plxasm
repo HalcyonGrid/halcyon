@@ -1,0 +1,15 @@
+
+                            .globals 1
+                            .statedef default
+                            fconst 1.1
+                            fconst 3.2
+                            sconst "hi"
+                            sconst "\""
+                            iconst 5
+                            buildlist 5
+                            trace
+                            halt
+
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:16 Undefined symbol 'b'"
+== script
+none

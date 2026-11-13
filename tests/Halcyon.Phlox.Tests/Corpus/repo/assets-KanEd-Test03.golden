@@ -1,0 +1,130 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+
+
+iinit.g 0
+iinit.g 1
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar! Touch to change color and size."
+syscall llSay()
+
+iconst 0
+gstore 0
+
+ret
+
+.evt default/touch_start: args=1, locals=0
+gload 0
+iconst 1
+iadd
+gstore 0
+
+iconst 0
+sconst "Touched by angel number "
+gload 0
+scast
+sconcat
+syscall llSay()
+
+iconst 2
+fcast
+syscall llSetTimerEvent()
+
+ret
+
+.evt default/timer: args=0, locals=5
+ipostinc.g 1
+pop
+
+fconst 1.0
+syscall llFrand()
+
+store 0
+
+fconst 1.0
+syscall llFrand()
+
+store 1
+
+fconst 1.0
+syscall llFrand()
+
+store 2
+
+load 0
+load 1
+load 2
+buildvec
+store 3
+
+load 3
+iconst -1
+syscall llSetColor()
+
+fconst 10.0
+syscall llFrand()
+
+store 4
+
+load 4
+load 4
+load 4
+buildvec
+syscall llSetScale()
+
+gload 1
+iconst 19
+igt
+brf if_else_1
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst -1
+syscall llSetColor()
+
+iconst 0
+sconst "Object now resting and resetting script."
+syscall llSay()
+
+syscall llResetScript()
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+ret
+
+== script
+version 1
+globals 2
+const 0 string "Hello, Avatar! Touch to change color and size."
+const 1 string "Touched by angel number "
+const 2 float 1(3f800000)
+const 3 float 10(41200000)
+const 4 string "Object now resting and resetting script."
+event state=0 name=state_entry type=29 args=0 locals=0 address=11
+event state=0 name=touch_start type=33 args=1 locals=0 address=37
+event state=0 name=timer type=31 args=0 locals=5 address=87
+bytecode 281
+  740000000074000000015f09000000000b000000005e00000017090000000007
+  000000005d050000000009000000010f070000000009000000000b0000000105
+  00000000624c5e000000170900000002615e0000006b5d1e00000001580a0000
+  00025e0000000803000000000a000000025e0000000803000000010a00000002
+  5e00000008030000000201000000000100000001010000000266030000000301
+  0000000309ffffffff5e000000310a000000035e000000080300000004010000
+  000401000000040100000004665e0000002f05000000010900000013366b0000
+  01180900000000610900000000610900000000616609ffffffff5e0000003109
+  000000000b000000045e000000175e000000a35b000001185d
+protobuf 481 sha256 44f1fe6ccadf553c37eb9230497896abaf5325078cb43f48001134882d9001fe

@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 7:1 extraneous input '}' expecting EndOfFile"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

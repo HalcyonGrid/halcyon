@@ -1,0 +1,4 @@
+== diagnostics
+error "line 4:4 Symbol 'state_entry()' already defined"
+== script
+none

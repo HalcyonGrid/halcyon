@@ -1,0 +1,4 @@
+== diagnostics
+error "line 4:24 Function f() takes 2 parameters, 1 given"
+== script
+none

@@ -1,0 +1,13 @@
+== diagnostics
+== script
+version 1
+globals 0
+const 0 function name=func1 args=1 locals=1 address=22
+const 1 string "oh hai"
+const 2 function name=func2 args=1 locals=1 address=34
+const 3 string "gnarly"
+event state=0 name=state_entry type=29 args=0 locals=0 address=56
+bytecode 57
+  09000000145c00000000690b000000015c000000025f01000000006909000000
+  025d010000000003000000010b000000035c00000000585d5d
+protobuf 136 sha256 2cc57b9e03c3acc6d5aa30201acb69462e74da9d84553d76487ace94236123b2

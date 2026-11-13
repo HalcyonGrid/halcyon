@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:18 Rotation components must be float or implicitly convertable to float "
+== script
+none

@@ -1,0 +1,93 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+
+
+iinit.g 0
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar! Touch to change color and size."
+syscall llSay()
+
+iconst 0
+gstore 0
+
+ret
+
+.evt default/touch_start: args=1, locals=5
+gload 0
+iconst 1
+iadd
+gstore 0
+
+fconst 1.0
+syscall llFrand()
+
+store 1
+
+fconst 1.0
+syscall llFrand()
+
+store 2
+
+fconst 1.0
+syscall llFrand()
+
+store 3
+
+load 1
+load 2
+load 3
+buildvec
+store 4
+
+load 4
+iconst -1
+syscall llSetColor()
+
+fconst 10.0
+syscall llFrand()
+
+fconst 1.0
+fadd
+store 5
+
+load 5
+load 5
+load 5
+buildvec
+syscall llSetScale()
+
+iconst 0
+sconst "Touched by angel number "
+gload 0
+scast
+sconcat
+syscall llSay()
+
+ret
+
+== script
+version 1
+globals 1
+const 0 string "Hello, Avatar! Touch to change color and size."
+const 1 float 1(3f800000)
+const 2 float 10(41200000)
+const 3 string "Touched by angel number "
+event state=0 name=state_entry type=29 args=0 locals=0 address=6
+event state=0 name=touch_start type=33 args=1 locals=5 address=32
+bytecode 194
+  74000000005f09000000000b000000005e00000017090000000007000000005d
+  050000000009000000010f07000000000a000000015e0000000803000000010a
+  000000015e0000000803000000020a000000015e000000080300000003010000
+  000101000000020100000003660300000004010000000409ffffffff5e000000
+  310a000000025e000000080a000000013b030000000501000000050100000005
+  0100000005665e0000002f09000000000b000000030500000000624c5e000000
+  175d
+protobuf 337 sha256 c17c8c6bef11fb45e8e40384b5770711ccea673d682d6f6bda9648aba6be9430

@@ -1,0 +1,10 @@
+== diagnostics
+== script
+version 1
+globals 1
+const 0 string "test"
+event state=0 name=state_entry type=29 args=0 locals=0 address=40
+bytecode 41
+  5b0000000509000000005b0000000f09000000015b0000001909000000020b00
+  000000696969695f5d
+protobuf 76 sha256 98590858bfb26807ab44915b4b465edfccc89bffc79fdebc97145518da358365

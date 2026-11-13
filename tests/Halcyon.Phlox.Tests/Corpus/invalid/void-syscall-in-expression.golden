@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:12 a and llSay(0, \"x\") have incompatible types in integer a = llSay(0, \"x\");"
+== script
+none

@@ -1,0 +1,99 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f: args=0, locals=1
+iconst 1
+iconst 2
+iconst 3
+ibor
+iland
+store 0
+
+iconst 1
+iconst 2
+ibor
+iconst 3
+ilor
+store 0
+
+iconst 1
+iconst 2
+ilsh
+iconst 3
+ilsh
+store 0
+
+iconst 1
+iconst 2
+isub
+iconst 3
+isub
+iconst 4
+iadd
+store 0
+
+iconst 8
+iconst 2
+idiv
+iconst 2
+idiv
+iconst 3
+imul
+iconst 5
+imod
+store 0
+
+iconst 1
+iconst 2
+iband
+iconst 3
+iband
+iconst 4
+ibxor
+iconst 5
+ibxor
+iconst 6
+ibor
+iconst 7
+ibor
+store 0
+
+iconst 1
+iconst 2
+iland
+iconst 3
+iland
+iconst 4
+ilor
+iconst 5
+ilor
+store 0
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f args=0 locals=1 address=1
+event state=0 name=state_entry type=29 args=0 locals=0 address=210
+bytecode 216
+  5f09000000010900000002090000000314340300000000090000000109000000
+  0214090000000333030000000009000000010900000002180900000003180300
+  000000090000000109000000021009000000031009000000040f030000000009
+  0000000809000000021209000000021209000000031109000000051303000000
+  0009000000010900000002150900000003150900000004160900000005160900
+  0000061409000000071403000000000900000001090000000234090000000334
+  09000000043309000000053303000000005d5c000000005d
+protobuf 254 sha256 57c911281ecc767c742f1ef510c01e99f54fbbb70063f53cfcae032f8bda7924

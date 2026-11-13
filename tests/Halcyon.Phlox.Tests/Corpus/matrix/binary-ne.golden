@@ -1,0 +1,238 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f0: args=0, locals=2
+iconst 3
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+ineq
+scast
+syscall llOwnerSay()
+
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+fcast
+load 1
+fneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f2: args=0, locals=2
+fconst 2.5
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+fcast
+fneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+fneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f4: args=0, locals=2
+sconst "s"
+store 0
+
+sconst "s"
+store 1
+
+load 0
+load 1
+sneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f5: args=0, locals=2
+sconst "s"
+store 0
+
+sconst "00000000-0000-0000-0000-000000000001"
+store 1
+
+load 0
+load 1
+sneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f6: args=0, locals=2
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+
+sconst "s"
+store 1
+
+load 0
+load 1
+sneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f7: args=0, locals=2
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+
+sconst "00000000-0000-0000-0000-000000000001"
+store 1
+
+load 0
+load 1
+sneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f8: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+vconst <1.0,2.0,3.0>
+store 1
+
+load 0
+load 1
+vneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f9: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+rneq
+scast
+syscall llOwnerSay()
+
+ret
+.def f10: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+load 0
+load 1
+lneq
+scast
+syscall llOwnerSay()
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f0()
+
+call f1()
+
+call f2()
+
+call f3()
+
+call f4()
+
+call f5()
+
+call f6()
+
+call f7()
+
+call f8()
+
+call f9()
+
+call f10()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=39
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=78
+const 4 function name=f3 args=0 locals=2 address=117
+const 5 function name=f4 args=0 locals=2 address=155
+const 6 string "s"
+const 7 function name=f5 args=0 locals=2 address=193
+const 8 string "00000000-0000-0000-0000-000000000001"
+const 9 function name=f6 args=0 locals=2 address=231
+const 10 function name=f7 args=0 locals=2 address=269
+const 11 function name=f8 args=0 locals=2 address=307
+const 12 vector 1(3f800000) 2(40000000) 3(40400000)
+const 13 function name=f9 args=0 locals=2 address=345
+const 14 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 15 function name=f10 args=0 locals=2 address=383
+const 16 float 2(40000000)
+const 17 string "x"
+event state=0 name=state_entry type=29 args=0 locals=0 address=451
+bytecode 507
+  5f0900000003030000000009000000030300000001010000000001000000013a
+  625e000001215d090000000303000000000a0000000203000000010100000000
+  61010000000145625e000001215d0a0000000203000000000900000003030000
+  0001010000000001000000016145625e000001215d0a0000000203000000000a
+  0000000203000000010100000000010000000145625e000001215d0b00000006
+  03000000000b000000060300000001010000000001000000014e625e00000121
+  5d0b0000000603000000000b000000080300000001010000000001000000014e
+  625e000001215d0b0000000803000000000b0000000603000000010100000000
+  01000000014e625e000001215d0b0000000803000000000b0000000803000000
+  01010000000001000000014e625e000001215d0c0000000c03000000000c0000
+  000c0300000001010000000001000000014b625e000001215d0d0000000e0300
+  0000000d0000000e03000000010100000000010000000154625e000001215d09
+  000000010a000000100b000000116800000003030000000009000000010a0000
+  00100b00000011680000000303000000010100000000010000000180625e0000
+  01215d5c000000005c000000015c000000035c000000045c000000055c000000
+  075c000000095c0000000a5c0000000b5c0000000d5c0000000f5d
+protobuf 781 sha256 50faf876ccd2e53b0b8b040357b4d8198653fa61667665d3998b72a968738e82

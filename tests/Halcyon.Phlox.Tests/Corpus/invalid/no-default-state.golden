@@ -1,0 +1,4 @@
+== diagnostics
+error "line 1:6 State 'other(*)' cannot be defined yet. Default state must be defined first."
+== script
+none

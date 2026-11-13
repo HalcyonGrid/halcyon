@@ -1,0 +1,4 @@
+== diagnostics
+error "line 1:8 Symbol 'TRUE' already defined"
+== script
+none

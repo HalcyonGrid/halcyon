@@ -1,0 +1,29 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "The absolute value of -4 is: "
+iconst -4
+syscall llAbs()
+
+scast
+sconcat
+syscall llOwnerSay()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 string "The absolute value of -4 is: "
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 24
+  5f0b0000000009fffffffc5e00000006624c5e000001215d
+protobuf 82 sha256 d680bb4fc9131908dfadfdcdd4792b65b23645b5ff5d05aeb05d31b8d84f3369

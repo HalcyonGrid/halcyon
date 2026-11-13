@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 2:1 extraneous input '{' expecting ID"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

@@ -1,0 +1,10 @@
+== diagnostics
+info  "line 3:22 mismatched character 'q' expecting set "
+info  "\n"
+info  "line 12:1 mismatched character '<EOF>' expecting '\"'"
+info  "\n"
+info  "line 12:1 mismatched input '<EOF>' expecting SEMI"
+info  "\n"
+error "3 syntax error(s)"
+== script
+none

@@ -1,0 +1,11 @@
+== diagnostics
+== script
+version 1
+globals 1
+const 0 float 1.1(3f8ccccd)
+const 1 string "omg"
+event state=0 name=state_entry type=29 args=0 locals=0 address=54
+bytecode 55
+  0a0000000068000000010700000000050000000009000000195a07000000000b
+  0000000105000000005907000000000500000000695f5d
+protobuf 96 sha256 9f380a6cc5f2a501feb78bc78fc7cd561ec741b9341be5914f8af8a982fbc72d

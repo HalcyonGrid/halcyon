@@ -1,0 +1,5 @@
+== diagnostics
+error "line 3:23 '(' is not assignable"
+error "line 3:12 a and llRound(1.0)++ have incompatible types in integer a = llRound(1.0)++;"
+== script
+none

@@ -1,0 +1,73 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+
+
+iconst 4
+gstore 0
+finit.g 1
+iconst 4
+scast
+gstore 2
+
+
+halt
+
+.def func: args=0, locals=2
+gload 1
+fconst 0.3
+fadd
+gstore 1
+
+gload 0
+iconst 4
+imul
+gstore 0
+
+gload 2
+sconst "\nd"
+sconcat
+gstore 2
+
+vinit.l 0
+
+load 0
+iconst 1
+fcast
+iconst 1
+fcast
+iconst 1
+fcast
+iconst 1
+fcast
+buildrot
+vrmul
+store 0
+
+iconst -1
+store 1
+
+iconst -2
+store 1
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+version 1
+globals 3
+const 0 function name=func args=0 locals=2 address=27
+const 1 float 0.3(3e99999a)
+const 2 string "\nd"
+event state=0 name=state_entry type=29 args=0 locals=0 address=137
+bytecode 138
+  09000000040700000000750000000109000000046207000000025f0500000001
+  0a000000013b0700000001050000000009000000041107000000000500000002
+  0b000000024c07000000027c0000000001000000000900000001610900000001
+  610900000001610900000001616755030000000009ffffffff030000000109ff
+  fffffe03000000015d5d
+protobuf 194 sha256 1cfb55cf309b9cf2ff6b3a0ff252d323f4bd1cb60b7786db4052c3d510466df2

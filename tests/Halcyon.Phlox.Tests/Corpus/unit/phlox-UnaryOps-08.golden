@@ -1,0 +1,5 @@
+== diagnostics
+error "line 4:43 Use of subscript .x requires a vector or rotation variable "
+error "line 4:38 f and ((vector)s).x have incompatible types in float f = ((vector)s).x;"
+== script
+none

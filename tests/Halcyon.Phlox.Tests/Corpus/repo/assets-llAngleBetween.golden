@@ -1,0 +1,39 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=3
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+syscall llGetRot()
+
+store 1
+
+load 0
+load 1
+syscall llAngleBetween()
+
+store 2
+
+load 2
+scast
+syscall llOwnerSay()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=3 address=1
+bytecode 53
+  5f0d0000000003000000005e0000003e0300000001010000000001000000015e
+  000000ae03000000020100000002625e000001215d
+protobuf 104 sha256 6d8c710f4707c1ce7cab18fd631b1e59cd6a932c7526a3cd69113ce494e50218

@@ -1,0 +1,50 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+.statedef s
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=1
+iconst 1
+store 0
+
+load 0
+iconst 2
+iadd
+store 0
+
+load 0
+iconst -1
+imul
+scast
+syscall llOwnerSay()
+
+load 0
+iconst 1
+igt
+brf if_else_1
+statechg @s
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+ret
+.evt s/timer: args=0, locals=0
+ret
+
+== script
+version 1
+globals 0
+event state=0 name=state_entry type=29 args=0 locals=1 address=1
+event state=1 name=timer type=31 args=0 locals=0 address=71
+bytecode 72
+  5f09000000010300000000010000000009000000020f03000000000100000000
+  09ffffffff11625e0000012101000000000900000001366b000000466c000000
+  015b000000465d5d
+protobuf 118 sha256 cb0a42f5f471e12c6b10c7224159734b99688539d2b1e83d48f7b8412230333e

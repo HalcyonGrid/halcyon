@@ -1,0 +1,35 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar!"
+syscall llSay()
+
+ret
+
+.evt default/touch_start: args=1, locals=0
+iconst 0
+sconst "Touched."
+syscall llSay()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 string "Hello, Avatar!"
+const 1 string "Touched."
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+event state=0 name=touch_start type=33 args=1 locals=0 address=17
+bytecode 33
+  5f09000000000b000000005e000000175d09000000000b000000015e00000017
+  5d
+protobuf 109 sha256 7d9c38ca289eb64f772925e4c80e7c9fd579b8b10a12ee53aadd65dca57cde21

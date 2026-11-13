@@ -1,0 +1,392 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f0: args=0, locals=2
+iconst 3
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+iadd
+store 0
+
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+
+fconst 2.5
+store 1
+
+
+ret
+.def f2: args=0, locals=2
+iconst 3
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+fcast
+fadd
+store 0
+
+ret
+.def f4: args=0, locals=2
+fconst 2.5
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+fadd
+store 0
+
+ret
+.def f5: args=0, locals=2
+fconst 2.5
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+
+ret
+.def f6: args=0, locals=2
+sconst "s"
+store 0
+
+sconst "s"
+store 1
+
+load 0
+load 1
+sconcat
+store 0
+
+ret
+.def f7: args=0, locals=2
+sconst "s"
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+
+ret
+.def f8: args=0, locals=2
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+
+ret
+.def f9: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+vconst <1.0,2.0,3.0>
+store 1
+
+load 0
+load 1
+vadd
+store 0
+
+ret
+.def f10: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+
+ret
+.def f11: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+radd
+store 0
+
+ret
+.def f12: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+
+ret
+.def f13: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+.def f14: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+.def f15: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+sconst "s"
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+.def f16: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+sconst "00000000-0000-0000-0000-000000000001"
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+.def f17: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+vconst <1.0,2.0,3.0>
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+.def f18: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+.def f19: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+
+load 0
+load 1
+list.append
+store 0
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f0()
+
+call f1()
+
+call f2()
+
+call f3()
+
+call f4()
+
+call f5()
+
+call f6()
+
+call f7()
+
+call f8()
+
+call f9()
+
+call f10()
+
+call f11()
+
+call f12()
+
+call f13()
+
+call f14()
+
+call f15()
+
+call f16()
+
+call f17()
+
+call f18()
+
+call f19()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=38
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=59
+const 4 float 2(40000000)
+const 5 string "x"
+const 6 function name=f3 args=0 locals=2 address=95
+const 7 function name=f4 args=0 locals=2 address=133
+const 8 function name=f5 args=0 locals=2 address=170
+const 9 function name=f6 args=0 locals=2 address=206
+const 10 string "s"
+const 11 function name=f7 args=0 locals=2 address=243
+const 12 function name=f8 args=0 locals=2 address=279
+const 13 string "00000000-0000-0000-0000-000000000001"
+const 14 function name=f9 args=0 locals=2 address=315
+const 15 vector 1(3f800000) 2(40000000) 3(40400000)
+const 16 function name=f10 args=0 locals=2 address=352
+const 17 function name=f11 args=0 locals=2 address=388
+const 18 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 19 function name=f12 args=0 locals=2 address=425
+const 20 function name=f13 args=0 locals=2 address=461
+const 21 function name=f14 args=0 locals=2 address=513
+const 22 function name=f15 args=0 locals=2 address=565
+const 23 function name=f16 args=0 locals=2 address=617
+const 24 function name=f17 args=0 locals=2 address=669
+const 25 function name=f18 args=0 locals=2 address=721
+const 26 function name=f19 args=0 locals=2 address=773
+event state=0 name=state_entry type=29 args=0 locals=0 address=840
+bytecode 941
+  5f0900000003030000000009000000030300000001010000000001000000010f
+  03000000005d090000000303000000000a0000000203000000015d0900000003
+  030000000009000000010a000000040b00000005680000000303000000015d0a
+  0000000203000000000900000003030000000101000000000100000001613b03
+  000000005d0a0000000203000000000a00000002030000000101000000000100
+  0000013b03000000005d0a00000002030000000009000000010a000000040b00
+  000005680000000303000000015d0b0000000a03000000000b0000000a030000
+  0001010000000001000000014c03000000005d0b0000000a0300000000090000
+  00010a000000040b00000005680000000303000000015d0b0000000d03000000
+  0009000000010a000000040b00000005680000000303000000015d0c0000000f
+  03000000000c0000000f0300000001010000000001000000014603000000005d
+  0c0000000f030000000009000000010a000000040b0000000568000000030300
+  0000015d0d0000001203000000000d0000001203000000010100000000010000
+  00014f03000000005d0d00000012030000000009000000010a000000040b0000
+  0005680000000303000000015d09000000010a000000040b0000000568000000
+  03030000000009000000030300000001010000000001000000015a0300000000
+  5d09000000010a000000040b00000005680000000303000000000a0000000203
+  00000001010000000001000000015a03000000005d09000000010a000000040b
+  00000005680000000303000000000b0000000a03000000010100000000010000
+  00015a03000000005d09000000010a000000040b000000056800000003030000
+  00000b0000000d0300000001010000000001000000015a03000000005d090000
+  00010a000000040b00000005680000000303000000000c0000000f0300000001
+  010000000001000000015a03000000005d09000000010a000000040b00000005
+  680000000303000000000d000000120300000001010000000001000000015a03
+  000000005d09000000010a000000040b00000005680000000303000000000900
+  0000010a000000040b0000000568000000030300000001010000000001000000
+  015a03000000005d5c000000005c000000015c000000035c000000065c000000
+  075c000000085c000000095c0000000b5c0000000c5c0000000e5c000000105c
+  000000115c000000135c000000145c000000155c000000165c000000175c0000
+  00185c000000195c0000001a5d
+protobuf 1341 sha256 3e871ab44fc8161374ebe781f571d59db70b2236142c7727661e40d674a43bd5

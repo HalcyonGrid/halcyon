@@ -1,0 +1,4 @@
+default
+{
+    touch_start() { }
+}

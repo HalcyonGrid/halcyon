@@ -1,0 +1,172 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f0: args=0, locals=2
+iconst 3
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+idiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+fcast
+load 1
+fdiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f2: args=0, locals=2
+fconst 2.5
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+fcast
+fdiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+fdiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f4: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+vidiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f5: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+vfdiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f6: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+vrdiv
+scast
+syscall llOwnerSay()
+
+ret
+.def f7: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+rdiv
+scast
+syscall llOwnerSay()
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f0()
+
+call f1()
+
+call f2()
+
+call f3()
+
+call f4()
+
+call f5()
+
+call f6()
+
+call f7()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=39
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=78
+const 4 function name=f3 args=0 locals=2 address=117
+const 5 function name=f4 args=0 locals=2 address=155
+const 6 vector 1(3f800000) 2(40000000) 3(40400000)
+const 7 function name=f5 args=0 locals=2 address=193
+const 8 function name=f6 args=0 locals=2 address=231
+const 9 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 10 function name=f7 args=0 locals=2 address=269
+event state=0 name=state_entry type=29 args=0 locals=0 address=307
+bytecode 348
+  5f09000000030300000000090000000303000000010100000000010000000112
+  625e000001215d090000000303000000000a0000000203000000010100000000
+  6101000000013e625e000001215d0a0000000203000000000900000003030000
+  000101000000000100000001613e625e000001215d0a0000000203000000000a
+  000000020300000001010000000001000000013e625e000001215d0c00000006
+  0300000000090000000303000000010100000000010000000170625e00000121
+  5d0c0000000603000000000a0000000203000000010100000000010000000171
+  625e000001215d0c0000000603000000000d0000000903000000010100000000
+  010000000172625e000001215d0d0000000903000000000d0000000903000000
+  010100000000010000000152625e000001215d5c000000005c000000015c0000
+  00035c000000045c000000055c000000075c000000085c0000000a5d
+protobuf 525 sha256 0a0d0c9deef76c159f319fca9fa3b3e153735810eba184851136d9d06ff40823

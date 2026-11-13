@@ -1,0 +1,4 @@
+== diagnostics
+error "line 5:32 Undefined state bam(*)"
+== script
+none

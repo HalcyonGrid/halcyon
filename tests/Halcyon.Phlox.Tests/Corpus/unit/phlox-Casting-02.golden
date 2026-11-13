@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:37 Can not cast from vector to integer"
+== script
+none

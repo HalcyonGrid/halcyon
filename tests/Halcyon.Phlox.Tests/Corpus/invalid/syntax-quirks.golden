@@ -1,0 +1,12 @@
+== diagnostics
+info  "line 6:15 mismatched input ',' expecting SEMI"
+info  "\n"
+info  "line 6:29 missing RPAREN at ';'"
+info  "\n"
+info  "line 6:34 mismatched input ',' expecting SEMI"
+info  "\n"
+info  "line 6:39 extraneous input ')' expecting SEMI"
+info  "\n"
+error "4 syntax error(s)"
+== script
+none

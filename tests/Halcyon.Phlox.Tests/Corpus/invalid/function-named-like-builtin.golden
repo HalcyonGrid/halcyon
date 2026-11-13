@@ -1,0 +1,4 @@
+== diagnostics
+error "Symbol 'llSay()' already defined"
+== script
+none

@@ -1,0 +1,25 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Script Running"
+syscall llSay()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 string "Script Running"
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 17
+  5f09000000000b000000005e000000175d
+protobuf 60 sha256 47e6d81db71b90348b60382624dc163c6198c7aeb5cd0f664deec0cbdc0e2c1f

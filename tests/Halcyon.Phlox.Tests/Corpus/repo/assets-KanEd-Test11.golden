@@ -1,0 +1,160 @@
+== diagnostics
+== assembly
+.globals 4
+.statedef default
+
+
+iconst 427
+gstore 0
+sconst "Go up"
+sconst "Go down"
+buildlist 2
+gstore 1
+vinit.g 2
+finit.g 3
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+gload 0
+sconst ""
+sconst "00000000-0000-0000-0000-000000000000"
+sconst ""
+syscall llListen()
+pop
+syscall llGetPos()
+
+gstore 2
+
+gload 2
+syscall llGround()
+
+gstore 3
+
+ret
+
+.evt default/touch_start: args=1, locals=0
+iconst 0
+syscall llDetectedKey()
+
+sconst "What do you want to do?"
+gload 1
+gload 0
+syscall llDialog()
+
+ret
+
+.evt default/listen: args=4, locals=1
+syscall llGetPos()
+
+store 4
+
+gload 1
+load 3
+buildlist 1
+syscall llListFindList()
+
+iconst -1
+ineq
+brf if_else_9
+load 3
+sconst "Go up"
+seq
+brf if_else_7
+load.sub 4,2
+gload.sub 2,2
+fconst 10.0
+fadd
+flt
+brf if_else_1
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 0
+fcast
+fconst 1.0
+buildvec
+vadd
+syscall llSetPos()
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+jmp if_end_6
+if_else_7:
+load 3
+sconst "Go down"
+seq
+brf if_else_5
+load.sub 4,2
+gload 3
+fconst 1.0
+fadd
+fgt
+brf if_else_3
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 0
+fcast
+fconst -1.0
+buildvec
+vadd
+syscall llSetPos()
+
+jmp if_end_2
+if_else_3:
+if_end_2:
+
+jmp if_end_4
+if_else_5:
+if_end_4:
+
+if_end_6:
+
+jmp if_end_8
+if_else_9:
+iconst 0
+sconst "Invalid choice: "
+load 3
+sconcat
+syscall llSay()
+
+if_end_8:
+
+ret
+
+== script
+version 1
+globals 4
+const 0 string "Go up"
+const 1 string "Go down"
+const 2 string "<EOF>"
+const 3 string "00000000-0000-0000-0000-000000000000"
+const 4 string "What do you want to do?"
+const 5 float 10(41200000)
+const 6 float 1(3f800000)
+const 7 float -1(bf800000)
+const 8 string "Invalid choice: "
+event state=0 name=state_entry type=29 args=0 locals=0 address=41
+event state=0 name=touch_start type=33 args=1 locals=0 address=93
+event state=0 name=listen type=17 args=4 locals=1 address=124
+bytecode 358
+  09000001ab07000000000b000000000b00000001680000000207000000017600
+  00000275000000035f05000000000b000000020b000000030b000000025e0000
+  0019585e0000003b070000000205000000025e0000002a07000000035d090000
+  00005e000000200b00000004050000000105000000005e000000f65d5e000000
+  3b03000000040500000001010000000368000000015e000000c909ffffffff3a
+  6b0000015001000000030b000000004d6b000000fa0200000004000000020600
+  000002000000020a000000053b406b000000f55e0000003b0900000000610900
+  000000610a0000000666465e0000003a5b000000f55b0000014b01000000030b
+  000000014d6b0000014b02000000040000000205000000030a000000063b416b
+  000001465e0000003b0900000000610900000000610a0000000766465e000000
+  3a5b000001465b0000014b5b0000016509000000000b0000000801000000034c
+  5e000000175d
+protobuf 562 sha256 94406b8ec439115e1c3451f5f4b95f2ff9e35f4ca61b4fb7fc482116dfe0eb98

@@ -1,0 +1,5 @@
+== diagnostics
+error "line 4:32 Use of subscript .x requires a vector or rotation variable"
+error "line 0:-1 ++ not valid for type void"
+== script
+none

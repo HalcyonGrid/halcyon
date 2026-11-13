@@ -1,0 +1,15 @@
+.globals 1
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=1
+fconst .5
+fconst .25
+fconst 3.
+fconst -2.5
+iconst -0x1F
+iconst 0x10
+sconst "tab\tnl\nq\"bs\\"
+vconst <1.0,-2.0,.5>
+rconst <0.0,0.0,0.0,1.0>
+store 0
+ret

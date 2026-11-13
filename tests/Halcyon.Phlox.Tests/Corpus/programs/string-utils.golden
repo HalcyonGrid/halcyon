@@ -1,0 +1,548 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def pad: args=3, locals=0
+while_start_0:
+load 0
+syscall llStringLength()
+
+load 1
+ilt
+brf while_out_1
+load 2
+load 0
+sconcat
+store 0
+
+jmp while_start_0
+while_out_1:
+
+load 0
+ret
+
+ret
+.def replaceAll: args=3, locals=2
+load 1
+sconst ""
+seq
+brf if_else_3
+load 0
+ret
+
+jmp if_end_2
+if_else_3:
+if_end_2:
+
+load 0
+load 1
+syscall llSubStringIndex()
+
+store 3
+
+sconst ""
+store 4
+
+while_start_4:
+load 3
+iconst -1
+ineq
+brf while_out_5
+load 4
+load 0
+iconst 0
+load 3
+iconst 1
+isub
+syscall llGetSubString()
+
+load 2
+sconcat
+sconcat
+store 4
+
+load 0
+iconst 0
+load 3
+load 1
+syscall llStringLength()
+
+iadd
+iconst 1
+isub
+syscall llDeleteSubString()
+
+store 0
+
+load 0
+load 1
+syscall llSubStringIndex()
+
+store 3
+
+jmp while_start_4
+while_out_5:
+
+load 4
+load 0
+sconcat
+ret
+
+ret
+.def formatFloat: args=2, locals=6
+load 0
+iconst 0
+fcast
+flt
+store 2
+
+load 2
+brf if_else_7
+load 0
+fneg
+store 0
+
+jmp if_end_6
+if_else_7:
+if_end_6:
+
+iconst 1
+store 3
+
+iinit.l 4
+
+iconst 0
+store 4
+load 4
+pop
+forloop_start_8:
+
+load 4
+load 1
+ilt
+brf forloop_out_9
+load 3
+iconst 10
+imul
+store 3
+
+ipostinc.l 4
+pop
+jmp forloop_start_8
+forloop_out_9:
+load 0
+icast
+store 5
+
+load 0
+load 5
+fcast
+fsub
+load 3
+fcast
+fmul
+syscall llRound()
+
+store 6
+
+load 6
+load 3
+igte
+brf if_else_11
+load 5
+iconst 1
+iadd
+store 5
+
+load 6
+load 3
+isub
+store 6
+
+jmp if_end_10
+if_else_11:
+if_end_10:
+
+load 5
+scast
+store 7
+
+load 1
+iconst 0
+igt
+brf if_else_13
+load 7
+sconst "."
+load 6
+scast
+load 1
+sconst "0"
+call pad()
+
+sconcat
+sconcat
+store 7
+
+jmp if_end_12
+if_else_13:
+if_end_12:
+
+load 2
+brf if_else_15
+sconst "-"
+load 7
+sconcat
+store 7
+
+jmp if_end_14
+if_else_15:
+if_end_14:
+
+load 7
+ret
+
+ret
+.def bubbleSort: args=1, locals=3
+load 0
+syscall llGetListLength()
+
+store 1
+
+iconst 1
+store 2
+
+while_start_20:
+load 2
+brf while_out_21
+iconst 0
+store 2
+
+iinit.l 3
+
+iconst 1
+store 3
+load 3
+pop
+forloop_start_18:
+
+load 3
+load 1
+ilt
+brf forloop_out_19
+load 0
+load 3
+iconst 1
+isub
+syscall llList2Integer()
+
+load 0
+load 3
+syscall llList2Integer()
+
+igt
+brf if_else_17
+load 0
+load 0
+load 3
+syscall llList2Integer()
+
+load 0
+load 3
+iconst 1
+isub
+syscall llList2Integer()
+
+buildlist 2
+load 3
+iconst 1
+isub
+load 3
+syscall llListReplaceList()
+
+store 0
+
+iconst 1
+store 2
+
+jmp if_end_16
+if_else_17:
+if_end_16:
+
+ipreinc.l 3
+pop
+jmp forloop_start_18
+forloop_out_19:
+ipredec.l 1
+pop
+
+jmp while_start_20
+while_out_21:
+
+load 0
+ret
+
+ret
+.def hex: args=1, locals=3
+sconst "0123456789abcdef"
+store 1
+
+sconst ""
+store 2
+
+iinit.l 3
+
+iconst 0
+store 3
+load 3
+pop
+forloop_start_22:
+
+load 3
+iconst 8
+ilt
+brf forloop_out_23
+load 1
+load 0
+iconst 0xF
+iband
+load 0
+iconst 0xF
+iband
+syscall llGetSubString()
+
+load 2
+sconcat
+store 2
+
+load 0
+iconst 4
+irsh
+store 0
+
+ipreinc.l 3
+pop
+jmp forloop_start_22
+forloop_out_23:
+sconst "0x"
+load 2
+sconcat
+ret
+
+ret
+.def bitCount: args=1, locals=1
+iconst 0
+store 1
+
+while_start_24:
+load 0
+brf while_out_25
+load 1
+load 0
+iconst 1
+iband
+iadd
+store 1
+
+load 0
+iconst 1
+irsh
+iconst 0x7FFFFFFF
+iband
+store 0
+
+jmp while_start_24
+while_out_25:
+
+load 1
+ret
+
+ret
+
+
+.evt default/state_entry: args=0, locals=1
+sconst "7"
+iconst 3
+sconst "0"
+call pad()
+
+syscall llOwnerSay()
+
+sconst "a-b-c"
+sconst "-"
+sconst "+"
+call replaceAll()
+
+syscall llOwnerSay()
+
+fconst -3.14159
+iconst 2
+call formatFloat()
+
+sconst " "
+sconcat
+fconst 2.999
+iconst 2
+call formatFloat()
+
+sconcat
+syscall llOwnerSay()
+
+iconst 5
+iconst 3
+iconst 9
+iconst 1
+iconst 7
+iconst 2
+buildlist 6
+call bubbleSort()
+
+syscall llList2CSV()
+
+syscall llOwnerSay()
+
+iconst -1
+call hex()
+
+sconst " "
+sconcat
+iconst 255
+call hex()
+
+sconcat
+sconst " "
+sconcat
+iconst 0xF0F0
+call bitCount()
+
+scast
+sconcat
+syscall llOwnerSay()
+
+sconst "a,,b;c"
+sconst ","
+sconst ";"
+buildlist 2
+buildlist 0
+syscall llParseStringKeepNulls()
+
+store 0
+
+load 0
+sconst "|"
+syscall llDumpList2String()
+
+sconst " "
+sconcat
+load 0
+syscall llGetListLength()
+
+scast
+sconcat
+syscall llOwnerSay()
+
+sconst "MiXeD"
+syscall llToLower()
+
+sconst "case"
+syscall llToUpper()
+
+sconcat
+sconst "  x  "
+iconst 3
+syscall llStringTrim()
+
+sconcat
+syscall llOwnerSay()
+
+iconst 3
+iconst 1
+iconst 2
+iconst 3
+iconst 4
+buildlist 4
+syscall llListStatistics()
+
+scast
+syscall llOwnerSay()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=pad args=3 locals=0 address=1
+const 1 function name=replaceAll args=3 locals=2 address=50
+const 2 string "<EOF>"
+const 3 function name=formatFloat args=2 locals=6 address=246
+const 4 string "."
+const 5 string "0"
+const 6 string "-"
+const 7 function name=bubbleSort args=1 locals=3 address=564
+const 8 function name=hex args=1 locals=3 address=804
+const 9 string "0123456789abcdef"
+const 10 string "0x"
+const 11 function name=bitCount args=1 locals=1 address=944
+const 12 string "7"
+const 13 string "a-b-c"
+const 14 string "+"
+const 15 float -3.14159(c0490fd0)
+const 16 string " "
+const 17 float 2.999(403fef9e)
+const 18 string "a,,b;c"
+const 19 string ","
+const 20 string ";"
+const 21 string "|"
+const 22 string "MiXeD"
+const 23 string "case"
+const 24 string "  x  "
+event state=0 name=state_entry type=29 args=0 locals=1 address=1020
+bytecode 1369
+  5f01000000005e000000800100000001356b0000002b01000000020100000000
+  4c03000000005b0000000101000000005d5d01000000010b000000024d6b0000
+  004d01000000005d5b0000004d010000000001000000015e000000b503000000
+  030b000000020300000004010000000309ffffffff3a6b000000e90100000004
+  0100000000090000000001000000030900000001105e0000005e01000000024c
+  4c030000000401000000000900000000010000000301000000015e000000800f
+  0900000001105e0000005f0300000000010000000001000000015e000000b503
+  000000035b0000006b010000000401000000004c5d5d01000000000900000000
+  6140030000000201000000026b0000012101000000003f03000000005b000001
+  21090000000103000000037a0000000409000000000300000004010000000458
+  01000000040100000001356b0000016b0100000003090000000a110300000003
+  1a00000004585b00000140010000000060030000000501000000000100000005
+  613c0100000003613d5e0000000b030000000601000000060100000003386b00
+  0001c8010000000509000000010f030000000501000000060100000003100300
+  0000065b000001c8010000000562030000000701000000010900000000366b00
+  00020e01000000070b0000000401000000066201000000010b000000055c0000
+  00004c4c03000000075b0000020e01000000026b0000022d0b00000006010000
+  00074c03000000075b0000022d01000000075d5d01000000005e000000b90300
+  0000010900000001030000000201000000026b0000031d090000000003000000
+  027a000000030900000001030000000301000000035801000000030100000001
+  356b00000312010000000001000000030900000001105e000000ba0100000000
+  01000000035e000000ba366b000003070100000000010000000001000000035e
+  000000ba010000000001000000030900000001105e000000ba68000000020100
+  00000309000000011001000000035e0000012503000000000900000001030000
+  00025b000003071900000003585b000002761b00000001585b0000024d010000
+  00005d5d0b0000000903000000010b0000000203000000027a00000003090000
+  0000030000000301000000035801000000030900000008356b000003a3010000
+  00010100000000090000000f150100000000090000000f155e0000005e010000
+  00024c0300000002010000000009000000041703000000001900000003585b00
+  00034d0b0000000a01000000024c5d5d0900000000030000000101000000006b
+  000003f5010000000101000000000900000001150f0300000001010000000009
+  0000000117097fffffff1503000000005b000003ba01000000015d5d0b000000
+  0c09000000030b000000055c000000005e000001210b0000000d0b000000060b
+  0000000e5c000000015e000001210a0000000f09000000025c000000030b0000
+  00104c0a0000001109000000025c000000034c5e000001210900000005090000
+  0003090000000909000000010900000007090000000268000000065c00000007
+  5e000000c35e0000012109ffffffff5c000000080b000000104c09000000ff5c
+  000000084c0b000000104c090000f0f05c0000000b624c5e000001210b000000
+  120b000000130b00000014680000000268000000005e0000011a030000000001
+  000000000b000000155e000000f40b000000104c01000000005e000000b9624c
+  5e000001210b000000165e000000620b000000175e000000614c0b0000001809
+  000000035e000001474c5e000001210900000003090000000109000000020900
+  000003090000000468000000045e00000138625e000001215d
+protobuf 1656 sha256 79c9d623242ee5d8028b6cc941b8892db3e1a4f2b6848373717ab1d9e32faac7

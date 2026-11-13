@@ -1,0 +1,4 @@
+== diagnostics
+error "line 4:5 Symbol '@here' already defined"
+== script
+none

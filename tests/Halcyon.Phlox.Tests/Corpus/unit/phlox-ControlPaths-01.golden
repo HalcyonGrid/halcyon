@@ -1,0 +1,107 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f: args=1, locals=0
+ipostinc.l 0
+pop
+
+load 0
+ret
+
+ret
+.def g: args=0, locals=0
+iconst 1
+brf if_else_1
+fconst 1.1
+ret
+
+jmp if_end_0
+if_else_1:
+iconst 2
+fcast
+ret
+
+if_end_0:
+
+ret
+.def h: args=0, locals=0
+iconst 0
+brf if_else_3
+iconst 9
+fcast
+ret
+
+jmp if_end_2
+if_else_3:
+if_end_2:
+
+iconst 1
+brf if_else_9
+iconst 1
+call f()
+
+iconst 1
+ieq
+brf if_else_5
+iconst 7
+fcast
+ret
+
+jmp if_end_4
+if_else_5:
+if_end_4:
+
+iconst 4
+fcast
+ret
+
+jmp if_end_8
+if_else_9:
+iconst 2
+call f()
+
+iconst 5
+ieq
+brf if_else_7
+iconst 8
+fcast
+ret
+
+jmp if_end_6
+if_else_7:
+iconst 9
+fcast
+ret
+
+if_end_6:
+
+if_end_8:
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f args=1 locals=0 address=1
+const 1 function name=g args=0 locals=0 address=14
+const 2 float 1.1(3f8ccccd)
+const 3 function name=h args=0 locals=0 address=43
+event state=0 name=state_entry type=29 args=0 locals=0 address=161
+bytecode 162
+  5f1a000000005801000000005d5d09000000016b000000230a000000025d5b00
+  00002a0900000002615d5d09000000006b000000410900000009615d5b000000
+  4109000000016b0000007809000000015c000000000900000001396b0000006c
+  0900000007615d5b0000006c0900000004615d5b000000a009000000025c0000
+  00000900000005396b000000990900000008615d5b000000a00900000009615d
+  5d5d
+protobuf 225 sha256 019a0b95581afc6eb321ca7d9c7dd7130e7ca3e3f11845ccc2334e3f8de37519

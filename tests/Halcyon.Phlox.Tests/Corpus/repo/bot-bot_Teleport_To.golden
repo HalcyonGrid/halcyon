@@ -1,0 +1,115 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+
+
+iconst 0
+gstore 0
+kinit.g 1
+syscall llGetPos()
+
+iconst 5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+syscall llGetPos()
+
+iconst -5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst -5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+buildlist 4
+gstore 2
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+
+iconst 0
+syscall botCreateBot()
+
+gstore 1
+
+iconst 5
+fcast
+syscall llSetTimerEvent()
+
+ret
+
+.evt default/timer: args=0, locals=1
+gload 2
+ipostinc.g 0
+syscall llList2Vector()
+
+store 0
+
+gload 1
+load 0
+syscall botTeleportTo()
+
+gload 0
+iconst 4
+ieq
+brf if_else_1
+iconst 0
+gstore 0
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+ret
+
+== script
+version 1
+globals 3
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string "<EOF>"
+event state=0 name=state_entry type=29 args=0 locals=0 address=126
+event state=0 name=timer type=31 args=0 locals=1 address=173
+bytecode 240
+  0900000000070000000081000000015e0000003b090000000561090000000061
+  09000000006166465e0000003b09000000006109000000056109000000006166
+  465e0000003b09fffffffb6109000000006109000000006166465e0000003b09
+  000000006109fffffffb610900000000616646680000000407000000025f0b00
+  0000000b000000010b000000025e0000003b09000000005e000001ac07000000
+  010900000005615e0000006b5d05000000021e000000005e000000be03000000
+  00050000000101000000005e000001c405000000000900000004396b000000ef
+  090000000007000000005b000000ef5d
+protobuf 308 sha256 3af84f44458c4019c4f43b13f1b3d6cecfd7801709ffb26b5d17df192374972a

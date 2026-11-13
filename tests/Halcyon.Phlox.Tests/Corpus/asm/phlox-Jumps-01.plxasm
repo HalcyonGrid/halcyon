@@ -1,0 +1,21 @@
+
+                            .globals 1
+                            .statedef default
+                            iconst 0
+                            gstore 0
+                            loop:
+                            gload 0
+                            iconst 1
+                            iadd
+                            gstore 0
+                            gload 0
+                            trace
+                            gload 0
+                            iconst 10
+                            ilt
+                            brt loop
+                            halt
+
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

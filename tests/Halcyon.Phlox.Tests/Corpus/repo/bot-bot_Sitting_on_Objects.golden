@@ -1,0 +1,66 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+
+
+iconst 0
+gstore 0
+kinit.g 1
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+
+iconst 0
+syscall botCreateBot()
+
+gstore 1
+
+ret
+
+.evt default/touch_start: args=1, locals=1
+gload 0
+ilnot
+brf if_else_1
+syscall llGetKey()
+
+store 1
+
+gload 1
+load 1
+syscall botSitObject()
+
+jmp if_end_0
+if_else_1:
+gload 1
+syscall botStandUp()
+
+if_end_0:
+
+gload 0
+ilnot
+gstore 0
+
+ret
+
+== script
+version 1
+globals 2
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string "<EOF>"
+event state=0 name=state_entry type=29 args=0 locals=0 address=16
+event state=0 name=touch_start type=33 args=1 locals=1 address=52
+bytecode 115
+  0900000000070000000081000000015f0b000000000b000000010b000000025e
+  0000003b09000000005e000001ac07000000015d0500000000326b0000005d5e
+  000000790300000001050000000101000000015e000001ba5b00000067050000
+  00015e000001bb05000000003207000000005d
+protobuf 189 sha256 bd3fb3e584881380793c4605483207c8073f0382a6d18a166c37f99aced121fd

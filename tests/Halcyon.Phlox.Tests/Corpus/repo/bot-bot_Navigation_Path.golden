@@ -1,0 +1,136 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+
+
+iconst 0
+gstore 0
+kinit.g 1
+syscall llGetPos()
+
+iconst 5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst -5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst -5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+buildlist 8
+gstore 2
+iconst 1
+iconst 5
+iconst 2
+iconst 5
+iconst 3
+iconst 5
+iconst 4
+iconst 5
+buildlist 8
+gstore 3
+iconst 0
+iconst 1
+iconst 1
+iconst 5
+buildlist 4
+gstore 4
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+
+iconst 0
+syscall botCreateBot()
+
+gstore 1
+
+gload 1
+gload 2
+gload 3
+gload 4
+syscall botSetNavigationPoints()
+
+ret
+
+.evt default/touch_start: args=1, locals=0
+gload 0
+brf if_else_1
+gload 1
+syscall botResumeMovement()
+
+jmp if_end_0
+if_else_1:
+gload 1
+syscall botPauseMovement()
+
+if_end_0:
+
+gload 0
+ilnot
+gstore 0
+
+ret
+
+== script
+version 1
+globals 5
+const 0 float 1(3f800000)
+const 1 string "Test"
+const 2 string "Bot"
+const 3 string "<EOF>"
+event state=0 name=state_entry type=29 args=0 locals=0 address=226
+event state=0 name=touch_start type=33 args=1 locals=0 address=287
+bytecode 334
+  0900000000070000000081000000015e0000003b090000000561090000000061
+  09000000006166460a000000005e0000003b0900000000610900000005610900
+  0000006166460a000000005e0000003b09fffffffb6109000000006109000000
+  006166460a000000005e0000003b09000000006109fffffffb61090000000061
+  66460a0000000068000000080700000002090000000109000000050900000002
+  0900000005090000000309000000050900000004090000000568000000080700
+  0000030900000000090000000109000000010900000005680000000407000000
+  045f0b000000010b000000020b000000035e0000003b09000000005e000001ac
+  070000000105000000010500000002050000000305000000045e000001ca5d05
+  000000006b0000013805000000015e000001b35b0000014205000000015e0000
+  01b205000000003207000000005d
+protobuf 416 sha256 0288d1f441b64c882c07d4d4c30eb37bc52e964f7d2fff2ef9aa93596bb50c0b

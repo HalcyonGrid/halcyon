@@ -1,0 +1,35 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f: args=0, locals=0
+a_usrlbl__0:
+
+jmp a_usrlbl__0
+
+ret
+.def g: args=0, locals=0
+a_usrlbl__1:
+
+jmp a_usrlbl__1
+
+ret
+
+
+.evt default/touch_start: args=1, locals=0
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f args=0 locals=0 address=1
+const 1 function name=g args=0 locals=0 address=7
+event state=0 name=touch_start type=33 args=1 locals=0 address=13
+bytecode 14
+  5f5b000000015d5b000000075d5d
+protobuf 59 sha256 b3fe677ed72f5aa646c75f40da94bd0657f1cdc3ff80335001b127b0cff73ef7

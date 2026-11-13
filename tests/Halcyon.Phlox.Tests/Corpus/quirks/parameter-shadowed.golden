@@ -1,0 +1,27 @@
+== diagnostics
+info  "line 3:12 Symbol 'a' shadows parameter of the same name"
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def g: args=1, locals=1
+iinit.l 1
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=g args=1 locals=1 address=1
+event state=0 name=state_entry type=29 args=0 locals=0 address=7
+bytecode 8
+  5f7a000000015d5d
+protobuf 46 sha256 01291a3c221a2ad0205f97a3339b9b14bae19f16a7c14810c5f307d9036ed939

@@ -1,0 +1,17 @@
+== diagnostics
+error "State other must contain at least 1 event"
+== assembly
+.globals 0
+.statedef default
+.statedef other
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+none

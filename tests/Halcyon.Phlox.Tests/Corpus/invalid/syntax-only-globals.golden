@@ -1,0 +1,15 @@
+== diagnostics
+error "Script must contain a default state"
+== assembly
+.globals 2
+
+iconst 1
+gstore 0
+finit.g 1
+
+
+halt
+
+
+== script
+none

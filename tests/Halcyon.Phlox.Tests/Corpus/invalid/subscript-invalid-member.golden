@@ -1,0 +1,5 @@
+== diagnostics
+error "line 4:14 Invalid subscript .q"
+error "line 4:10 f and v.q have incompatible types in float f = v.q;"
+== script
+none

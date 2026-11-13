@@ -1,0 +1,300 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+
+
+iconst 0
+gstore 0
+kinit.g 1
+syscall llGetPos()
+
+iconst 5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst -5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst -5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+buildlist 8
+gstore 2
+iconst 1
+iconst 5
+iconst 2
+iconst 5
+iconst 3
+iconst 5
+iconst 4
+iconst 5
+buildlist 8
+gstore 3
+iconst 0
+iconst 1
+iconst 1
+iconst 5
+buildlist 4
+gstore 4
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+
+iconst 0
+syscall botCreateBot()
+
+gstore 1
+
+gload 1
+gload 2
+gload 3
+gload 4
+syscall botSetNavigationPoints()
+
+ret
+
+.evt default/bot_update: args=3, locals=10
+load 1
+iconst 1
+ieq
+brf if_else_9
+load 2
+iconst 0
+syscall llList2Vector()
+
+store 3
+
+iconst 0
+sconst "Move completed - Bot position: "
+load 3
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_8
+if_else_9:
+load 1
+iconst 2
+ieq
+brf if_else_7
+load 2
+iconst 0
+syscall llList2Integer()
+
+store 4
+
+load 2
+iconst 1
+syscall llList2Vector()
+
+store 5
+
+iconst 0
+sconst "Move to next node "
+load 4
+scast
+sconcat
+sconst " completed - Bot position: "
+sconcat
+load 5
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_6
+if_else_7:
+load 1
+iconst 3
+ieq
+brf if_else_5
+load 2
+iconst 0
+syscall llList2Integer()
+
+store 6
+
+load 2
+iconst 1
+syscall llList2Vector()
+
+store 7
+
+iconst 0
+sconst "Move to next node "
+load 6
+scast
+sconcat
+sconst " failed, teleporting to next node - Bot position: "
+sconcat
+load 7
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_4
+if_else_5:
+load 1
+iconst 3
+ieq
+brf if_else_3
+load 2
+iconst 0
+syscall llList2Integer()
+
+store 8
+
+load 2
+iconst 1
+syscall llList2Vector()
+
+store 9
+
+iconst 0
+sconst "Move to next node "
+load 8
+scast
+sconcat
+sconst " failed, teleporting to next node - Bot position: "
+sconcat
+load 9
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_2
+if_else_3:
+load 1
+iconst 4
+ieq
+brf if_else_1
+load 2
+iconst 0
+syscall llList2Vector()
+
+store 10
+
+load 2
+iconst 1
+syscall llList2Float()
+
+store 11
+
+load 2
+iconst 2
+syscall llList2Vector()
+
+store 12
+
+iconst 0
+sconst "Lost avatar at "
+load 10
+scast
+sconcat
+sconst ", avatar is "
+sconcat
+load 11
+scast
+sconcat
+sconst "m away - Bot position: "
+sconcat
+load 12
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+if_end_2:
+
+if_end_4:
+
+if_end_6:
+
+if_end_8:
+
+ret
+
+== script
+version 1
+globals 5
+const 0 float 1(3f800000)
+const 1 string "Test"
+const 2 string "Bot"
+const 3 string "<EOF>"
+const 4 string "Move completed - Bot position: "
+const 5 string "Move to next node "
+const 6 string " completed - Bot position: "
+const 7 string " failed, teleporting to next node - Bot position: "
+const 8 string "Lost avatar at "
+const 9 string ", avatar is "
+const 10 string "m away - Bot position: "
+event state=0 name=state_entry type=29 args=0 locals=0 address=226
+event state=0 name=bot_update type=35 args=3 locals=10 address=287
+bytecode 768
+  0900000000070000000081000000015e0000003b090000000561090000000061
+  09000000006166460a000000005e0000003b0900000000610900000005610900
+  0000006166460a000000005e0000003b09fffffffb6109000000006109000000
+  006166460a000000005e0000003b09000000006109fffffffb61090000000061
+  66460a0000000068000000080700000002090000000109000000050900000002
+  0900000005090000000309000000050900000004090000000568000000080700
+  0000030900000000090000000109000000010900000005680000000407000000
+  045f0b000000010b000000020b000000035e0000003b09000000005e000001ac
+  070000000105000000010500000002050000000305000000045e000001ca5d01
+  000000010900000001396b0000015e010000000209000000005e000000be0300
+  00000309000000000b000000040100000003624c5e000000175b000002ff0100
+  0000010900000002396b000001be010000000209000000005e000000ba030000
+  0004010000000209000000015e000000be030000000509000000000b00000005
+  0100000004624c0b000000064c0100000005624c5e000000175b000002ff0100
+  0000010900000003396b0000021e010000000209000000005e000000ba030000
+  0006010000000209000000015e000000be030000000709000000000b00000005
+  0100000006624c0b000000074c0100000007624c5e000000175b000002ff0100
+  0000010900000003396b0000027e010000000209000000005e000000ba030000
+  0008010000000209000000015e000000be030000000909000000000b00000005
+  0100000008624c0b000000074c0100000009624c5e000000175b000002ff0100
+  0000010900000004396b000002ff010000000209000000005e000000be030000
+  000a010000000209000000015e000000bb030000000b01000000020900000002
+  5e000000be030000000c09000000000b00000008010000000a624c0b00000009
+  4c010000000b624c0b0000000a4c010000000c624c5e000000175b000002ff5d
+protobuf 1055 sha256 0e0060847f674a98eee24c8cabb33098bc317c6be79b708be0209e6508e1e24c

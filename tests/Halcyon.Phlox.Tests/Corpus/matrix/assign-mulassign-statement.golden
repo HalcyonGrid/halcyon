@@ -1,0 +1,202 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f0: args=0, locals=2
+iconst 3
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+imul
+store 0
+
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+
+fconst 2.5
+store 1
+
+
+ret
+.def f2: args=0, locals=2
+iconst 3
+store 0
+
+vconst <1.0,2.0,3.0>
+store 1
+
+
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+fcast
+fmul
+store 0
+
+ret
+.def f4: args=0, locals=2
+fconst 2.5
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+fmul
+store 0
+
+ret
+.def f5: args=0, locals=2
+fconst 2.5
+store 0
+
+vconst <1.0,2.0,3.0>
+store 1
+
+
+ret
+.def f6: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+vimul
+store 0
+
+ret
+.def f7: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+fconst 2.5
+store 1
+
+load 0
+load 1
+vfmul
+store 0
+
+ret
+.def f8: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+vconst <1.0,2.0,3.0>
+store 1
+
+load 0
+load 1
+vmul
+store 0
+
+ret
+.def f9: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+vrmul
+store 0
+
+ret
+.def f10: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+
+rconst <0.0,0.0,0.0,1.0>
+store 1
+
+load 0
+load 1
+rmul
+store 0
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f0()
+
+call f1()
+
+call f2()
+
+call f3()
+
+call f4()
+
+call f5()
+
+call f6()
+
+call f7()
+
+call f8()
+
+call f9()
+
+call f10()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=38
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=59
+const 4 vector 1(3f800000) 2(40000000) 3(40400000)
+const 5 function name=f3 args=0 locals=2 address=80
+const 6 function name=f4 args=0 locals=2 address=118
+const 7 function name=f5 args=0 locals=2 address=155
+const 8 function name=f6 args=0 locals=2 address=176
+const 9 function name=f7 args=0 locals=2 address=213
+const 10 function name=f8 args=0 locals=2 address=250
+const 11 function name=f9 args=0 locals=2 address=287
+const 12 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 13 function name=f10 args=0 locals=2 address=324
+event state=0 name=state_entry type=29 args=0 locals=0 address=361
+bytecode 417
+  5f09000000030300000000090000000303000000010100000000010000000111
+  03000000005d090000000303000000000a0000000203000000015d0900000003
+  03000000000c0000000403000000015d0a000000020300000000090000000303
+  0000000101000000000100000001613d03000000005d0a000000020300000000
+  0a000000020300000001010000000001000000013d03000000005d0a00000002
+  03000000000c0000000403000000015d0c000000040300000000090000000303
+  00000001010000000001000000015603000000005d0c0000000403000000000a
+  000000020300000001010000000001000000015703000000005d0c0000000403
+  000000000c000000040300000001010000000001000000014803000000005d0c
+  0000000403000000000d0000000c030000000101000000000100000001550300
+  0000005d0d0000000c03000000000d0000000c03000000010100000000010000
+  00015103000000005d5c000000005c000000015c000000035c000000055c0000
+  00065c000000075c000000085c000000095c0000000a5c0000000b5c0000000d
+  5d
+protobuf 633 sha256 e970af13f0a6d25929a3471ceab74afa0cd2ac9abe2ff8ecb931ea5c9a4b01d5

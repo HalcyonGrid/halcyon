@@ -1,0 +1,24 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "tabs"
+syscall llOwnerSay()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 string "tabs"
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 12
+  5f0b000000005e000001215d
+protobuf 45 sha256 a6d47c704d22aacfd11b3f52bbb0fe076a44a202d34a0524f786cefb6b7a9e49

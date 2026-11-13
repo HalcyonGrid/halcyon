@@ -1,0 +1,85 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f: args=0, locals=0
+iconst 0
+ret
+
+ret
+
+
+.evt default/touch_start: args=1, locals=2
+load 0
+brf if_else_1
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+while_start_2:
+load 0
+brf while_out_3
+jmp while_start_2
+while_out_3:
+
+iinit.l 1
+
+iconst 0
+store 1
+load 1
+pop
+forloop_start_4:
+
+load 1
+iconst 4
+ilt
+brf forloop_out_5
+ipostinc.l 1
+pop
+jmp forloop_start_4
+forloop_out_5:
+do_while_start_6:
+iconst 1
+brf do_while_out_7
+jmp do_while_start_6
+do_while_out_7:
+
+call f()
+
+iconst -1
+ieq
+brf if_else_9
+jmp if_end_8
+if_else_9:
+if_end_8:
+
+iconst 1
+iconst 2
+ilt
+fcast
+iconst 3
+fcast
+iconst 4
+fcast
+buildvec
+store 2
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f args=0 locals=0 address=1
+event state=0 name=touch_start type=33 args=1 locals=2 address=8
+bytecode 153
+  5f09000000005d5d01000000006b000000175b0000001701000000006b000000
+  265b000000177a00000001090000000003000000010100000001580100000001
+  0900000004356b000000561a00000001585b0000003b09000000016b00000065
+  5b000000565c0000000009ffffffff396b0000007a5b0000007a090000000109
+  0000000235610900000003610900000004616603000000025d
+protobuf 192 sha256 864bc7e15b25bc724bd7a917d23f909563bb01868b3cf17d9d49c9ba7625b93b

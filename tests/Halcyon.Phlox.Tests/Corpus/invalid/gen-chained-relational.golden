@@ -1,0 +1,13 @@
+== diagnostics
+info  "Gen.g: node from after line 4:4 no viable alternative at input 'DOWN'"
+info  "\n"
+info  "Gen.g: node from after line 4:4 no viable alternative at input 'DOWN'"
+info  "\n"
+info  "Gen.g: node from line 4:16 rule assignmentExpression failed predicate: {pushfinal}?"
+info  "\n"
+info  "Gen.g: node from line 4:18 no viable alternative at input '<'"
+info  "\n"
+info  "Gen.g: node from line 4:24 mismatched tree node: 3 expecting <UP>"
+info  "\n"
+== script
+none

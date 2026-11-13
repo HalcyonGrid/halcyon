@@ -1,0 +1,63 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=3
+syscall llGetOwner()
+
+iconst 3
+buildlist 1
+syscall llGetObjectDetails()
+
+store 0
+
+load 0
+buildlist 0
+lneq
+brf if_else_1
+iconst 1
+iconst 1
+syscall llSetStatus()
+
+load 0
+iconst 0
+syscall llList2Vector()
+
+store 1
+
+load 1
+syscall llGetPos()
+
+vsub
+syscall llVecNorm()
+
+store 2
+
+load 2
+iconst 100
+vimul
+iconst 0
+syscall llApplyImpulse()
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+ret
+
+== script
+version 1
+globals 0
+event state=0 name=state_entry type=29 args=0 locals=3 address=1
+bytecode 125
+  5f5e00000075090000000368000000015e000001490300000000010000000068
+  00000000806b0000007c090000000109000000015e0000002d01000000000900
+  0000005e000000be030000000101000000015e0000003b475e0000000d030000
+  0002010000000209000000645609000000005e000000485b0000007c5d
+protobuf 152 sha256 4c15a9ba570a7e40017905d363c0ddb0b8f1c2746e95d2b29c0b56ccb0f683c1

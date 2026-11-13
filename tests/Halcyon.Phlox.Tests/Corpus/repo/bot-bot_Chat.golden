@@ -1,0 +1,104 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+
+
+sconst "Test"
+gstore 0
+sconst "Bot"
+gstore 1
+sconst ""
+gstore 2
+syscall llGetPos()
+
+gstore 3
+iconst 0
+gstore 4
+kinit.g 5
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+gload 0
+gload 1
+gload 2
+gload 3
+iconst 0
+syscall botCreateBot()
+
+gstore 5
+
+ret
+
+.evt default/touch_start: args=1, locals=0
+gload 4
+iconst 0
+ieq
+brf if_else_5
+gload 5
+iconst 0
+sconst "I'm whispering"
+syscall botWhisper()
+
+jmp if_end_4
+if_else_5:
+gload 4
+iconst 1
+ieq
+brf if_else_3
+gload 5
+iconst 0
+sconst "I'm talking"
+syscall botSay()
+
+jmp if_end_2
+if_else_3:
+gload 4
+iconst 2
+ieq
+brf if_else_1
+gload 5
+iconst 0
+sconst "I'm shouting"
+syscall botShout()
+
+iconst -1
+gstore 4
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+if_end_2:
+
+if_end_4:
+
+ipostinc.g 4
+pop
+
+ret
+
+== script
+version 1
+globals 6
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string "<EOF>"
+const 3 string "I'm whispering"
+const 4 string "I'm talking"
+const 5 string "I'm shouting"
+event state=0 name=state_entry type=29 args=0 locals=0 address=56
+event state=0 name=touch_start type=33 args=1 locals=0 address=92
+bytecode 232
+  0b0000000007000000000b0000000107000000010b0000000207000000025e00
+  00003b07000000030900000000070000000481000000055f0500000000050000
+  00010500000002050000000309000000005e000001ac07000000055d05000000
+  040900000000396b00000085050000000509000000000b000000035e000001b4
+  5b000000e105000000040900000001396b000000ae050000000509000000000b
+  000000045e000001b55b000000e105000000040900000002396b000000e10500
+  00000509000000000b000000055e000001b609ffffffff07000000045b000000
+  e11e00000004585d
+protobuf 354 sha256 7cbfedd33095a8b67a6135425781766e40607f63ae5f3285febbe4bdc1b401dd

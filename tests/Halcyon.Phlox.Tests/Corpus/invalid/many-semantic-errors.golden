@@ -1,0 +1,18 @@
+== diagnostics
+error "line 3:12 a0 and \"x0\" have incompatible types in integer a0 = \"x0\";"
+error "line 4:12 a1 and \"x1\" have incompatible types in integer a1 = \"x1\";"
+error "line 5:12 a2 and \"x2\" have incompatible types in integer a2 = \"x2\";"
+error "line 6:12 a3 and \"x3\" have incompatible types in integer a3 = \"x3\";"
+error "line 7:12 a4 and \"x4\" have incompatible types in integer a4 = \"x4\";"
+error "line 8:12 a5 and \"x5\" have incompatible types in integer a5 = \"x5\";"
+error "line 9:12 a6 and \"x6\" have incompatible types in integer a6 = \"x6\";"
+error "line 10:12 a7 and \"x7\" have incompatible types in integer a7 = \"x7\";"
+error "line 11:12 a8 and \"x8\" have incompatible types in integer a8 = \"x8\";"
+error "line 12:12 a9 and \"x9\" have incompatible types in integer a9 = \"x9\";"
+error "line 13:12 a10 and \"x10\" have incompatible types in integer a10 = \"x10\";"
+error "line 14:12 a11 and \"x11\" have incompatible types in integer a11 = \"x11\";"
+error "line 15:12 a12 and \"x12\" have incompatible types in integer a12 = \"x12\";"
+error "line 16:12 a13 and \"x13\" have incompatible types in integer a13 = \"x13\";"
+error "line 17:12 a14 and \"x14\" have incompatible types in integer a14 = \"x14\";"
+== script
+none

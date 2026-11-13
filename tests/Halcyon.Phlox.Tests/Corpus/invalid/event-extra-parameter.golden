@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:4 Incorrect parameters for event listen(integer,string,key,string)"
+== script
+none

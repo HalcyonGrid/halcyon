@@ -1,0 +1,57 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def test: args=0, locals=3
+sinit.l 0
+
+load 0
+syscall llCSV2List()
+
+store 1
+
+load 1
+syscall llGetListLength()
+
+store 2
+
+load 1
+sconst "all"
+buildlist 1
+syscall llListFindList()
+
+iconst -1
+ineq
+brf if_else_1
+iconst 1
+ret
+
+jmp if_end_0
+if_else_1:
+iconst 0
+ret
+
+if_end_0:
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=test args=0 locals=3 address=1
+const 1 string "all"
+event state=0 name=state_entry type=29 args=0 locals=0 address=85
+bytecode 86
+  5f7e0000000001000000005e000000c4030000000101000000015e000000b903
+  0000000201000000010b0000000168000000015e000000c909ffffffff3a6b00
+  00004e09000000015d5b0000005409000000005d5d5d
+protobuf 132 sha256 3f3eedb8c1c53fef7e79ccffda8e252926dc6d78a7528d80b115d195f960811e

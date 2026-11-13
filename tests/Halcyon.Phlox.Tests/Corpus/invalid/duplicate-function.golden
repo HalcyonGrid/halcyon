@@ -1,0 +1,4 @@
+== diagnostics
+error "Symbol 'g()' already defined"
+== script
+none

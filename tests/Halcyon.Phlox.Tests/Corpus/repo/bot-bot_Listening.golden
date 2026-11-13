@@ -1,0 +1,81 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+
+
+iinit.g 0
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=1
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+
+iconst 0
+syscall botCreateBot()
+
+store 0
+
+load 0
+iconst 0x00000000
+sconst ""
+syscall llGetOwner()
+
+sconst ""
+syscall botListen()
+
+gstore 0
+
+ret
+
+.evt default/listen: args=4, locals=2
+syscall iwDetectedBot()
+
+store 4
+
+load 4
+syscall botGetName()
+
+store 5
+
+load 5
+sconst " heard "
+sconcat
+load 1
+sconcat
+sconst " say "
+sconcat
+load 3
+sconcat
+syscall llOwnerSay()
+
+gload 0
+syscall llListenRemove()
+
+load 4
+syscall botRemoveBot()
+
+ret
+
+== script
+version 1
+globals 1
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string "<EOF>"
+const 3 string " heard "
+const 4 string " say "
+event state=0 name=state_entry type=29 args=0 locals=1 address=6
+event state=0 name=listen type=17 args=4 locals=2 address=77
+bytecode 157
+  74000000005f0b000000000b000000010b000000025e0000003b09000000005e
+  000001ac0300000000010000000009000000000b000000025e000000750b0000
+  00025e000001d307000000005d5e000001d2030000000401000000045e000001
+  c1030000000501000000050b000000034c01000000014c0b000000044c010000
+  00034c5e0000012105000000005e0000001b01000000045e000001b15d
+protobuf 249 sha256 42e2702b84b4bf46644bcf5bd06c643d049c661000c84d770fc6878c1478da0f

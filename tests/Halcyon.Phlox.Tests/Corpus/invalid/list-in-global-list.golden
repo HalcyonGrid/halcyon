@@ -1,0 +1,4 @@
+== diagnostics
+error "line 1:9 A list can not contain another list"
+== script
+none

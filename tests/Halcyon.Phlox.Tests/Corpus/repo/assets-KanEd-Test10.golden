@@ -1,0 +1,220 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+
+
+vinit.g 0
+finit.g 1
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst ""
+syscall llGetOwner()
+
+sconst ""
+syscall llListen()
+pop
+syscall llGetPos()
+
+gstore 0
+
+gload 0
+syscall llGround()
+
+gstore 1
+
+iconst 0
+sconst "Control this object with chat commands like:"
+syscall llSay()
+
+iconst 0
+sconst "'up' or 'down' followed by a distance."
+syscall llSay()
+
+ret
+
+.evt default/listen: args=4, locals=5
+load 3
+sconst " "
+buildlist 1
+buildlist 0
+syscall llParseString2List()
+
+store 4
+
+load 4
+iconst 0
+syscall llList2String()
+
+store 5
+
+load 4
+iconst 1
+syscall llList2String()
+
+store 6
+
+load 6
+fcast
+store 7
+
+syscall llGetPos()
+
+store 8
+
+load 5
+sconst "up"
+seq
+brf if_else_7
+load.sub 8,2
+load 7
+fadd
+gload.sub 0,2
+fconst 10.0
+fadd
+flt
+brf if_else_1
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 0
+fcast
+load 7
+buildvec
+vadd
+syscall llSetPos()
+
+sconst "Went up "
+load 7
+scast
+sconcat
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst 1
+fcast
+syscall llSetText()
+
+jmp if_end_0
+if_else_1:
+sconst "Can't go so high."
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst 1
+fcast
+syscall llSetText()
+
+if_end_0:
+
+jmp if_end_6
+if_else_7:
+load 5
+sconst "down"
+seq
+brf if_else_5
+load.sub 8,2
+load 7
+fsub
+gload 1
+fgt
+brf if_else_3
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 0
+fcast
+load 7
+fneg
+buildvec
+vadd
+syscall llSetPos()
+
+sconst "Went down "
+load 7
+scast
+sconcat
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst 1
+fcast
+syscall llSetText()
+
+jmp if_end_2
+if_else_3:
+sconst "Can't go so low."
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst 1
+fcast
+syscall llSetText()
+
+if_end_2:
+
+jmp if_end_4
+if_else_5:
+if_end_4:
+
+if_end_6:
+
+ret
+
+== script
+version 1
+globals 2
+const 0 string "<EOF>"
+const 1 string "Control this object with chat commands like:"
+const 2 string "'up' or 'down' followed by a distance."
+const 3 string " "
+const 4 string "up"
+const 5 float 10(41200000)
+const 6 string "Went up "
+const 7 string "Can't go so high."
+const 8 string "down"
+const 9 string "Went down "
+const 10 string "Can't go so low."
+event state=0 name=state_entry type=29 args=0 locals=0 address=11
+event state=0 name=listen type=17 args=4 locals=5 address=93
+bytecode 512
+  760000000075000000015f09000000000b000000005e000000750b000000005e
+  00000019585e0000003b070000000005000000005e0000002a07000000010900
+  0000000b000000015e0000001709000000000b000000025e000000175d010000
+  00030b00000003680000000168000000005e000000d603000000040100000004
+  09000000005e000000bc0300000005010000000409000000015e000000bc0300
+  00000601000000066103000000075e0000003b030000000801000000050b0000
+  00044d6b0000016002000000080000000201000000073b060000000000000002
+  0a000000053b406b000001385e0000003b090000000061090000000061010000
+  000766465e0000003a0b000000060100000007624c0900000001610900000000
+  61090000000061660900000001615e000000985b0000015b0b00000007090000
+  000161090000000061090000000061660900000001615e000000985b000001ff
+  01000000050b000000084d6b000001ff02000000080000000201000000073c05
+  00000001416b000001d75e0000003b0900000000610900000000610100000007
+  3f66465e0000003a0b000000090100000007624c090000000161090000000061
+  090000000061660900000001615e000000985b000001fa0b0000000a09000000
+  0161090000000061090000000061660900000001615e000000985b000001ff5d
+protobuf 750 sha256 3fa2b8b18e45f67826d9595aebd012cf437fdd2a1c290963029a480165a3fd20

@@ -1,0 +1,39 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def f0: args=0, locals=2
+iconst 3
+store 0
+
+iconst 3
+store 1
+
+load 0
+load 1
+ilor
+scast
+syscall llOwnerSay()
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+call f0()
+
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+event state=0 name=state_entry type=29 args=0 locals=0 address=39
+bytecode 45
+  5f09000000030300000000090000000303000000010100000000010000000133
+  625e000001215d5c000000005d
+protobuf 82 sha256 63db03299108e19864e76a250f8a368f2f29827b335ec5bc6b018da546fbaf8e

@@ -1,0 +1,4 @@
+== diagnostics
+error "line 8:6 Symbol 's(*)' already defined"
+== script
+none

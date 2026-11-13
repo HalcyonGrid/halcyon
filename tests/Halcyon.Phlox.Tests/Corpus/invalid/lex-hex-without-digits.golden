@@ -1,0 +1,8 @@
+== diagnostics
+info  "line 3:19 required (...)+ loop did not match anything at character ';'"
+info  "\n"
+info  "line 4:1 no viable alternative at input '}'"
+info  "\n"
+error "2 syntax error(s)"
+== script
+none

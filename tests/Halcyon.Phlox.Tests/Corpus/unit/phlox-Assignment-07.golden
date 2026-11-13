@@ -1,0 +1,36 @@
+== diagnostics
+info  "line 4:31 Symbol 'v' shadows parameter of the same name"
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+.def func: args=1, locals=1
+vconst <1.0,1.0,1.0>
+store 0
+
+load 0
+store 1
+
+vconst <1.0,1.0,1.0>
+store 1
+
+ret
+
+
+.evt default/state_entry: args=0, locals=0
+ret
+
+== script
+version 1
+globals 0
+const 0 function name=func args=1 locals=1 address=1
+const 1 vector 1(3f800000) 1(3f800000) 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=32
+bytecode 33
+  5f0c000000010300000000010000000003000000010c0000000103000000015d
+  5d
+protobuf 93 sha256 110749e39e7fa7d1eb0eaf8268629d5a7974ea4aac0a0ff2442923bd30913d77

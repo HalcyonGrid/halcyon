@@ -1,0 +1,8 @@
+== diagnostics
+info  "line 1:1 no viable alternative at character '#'"
+info  "\n"
+info  "line 1:10 mismatched input '\"other.lsl\"' expecting LPAREN"
+info  "\n"
+error "2 syntax error(s)"
+== script
+none

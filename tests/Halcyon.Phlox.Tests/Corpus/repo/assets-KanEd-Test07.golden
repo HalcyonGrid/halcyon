@@ -1,0 +1,115 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+
+
+vinit.g 0
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=1
+iconst 0
+sconst "Hello, Avatar!"
+syscall llSay()
+
+syscall llGetPos()
+
+store 0
+
+load 0
+iconst 3
+fcast
+iconst 3
+fcast
+iconst 3
+fcast
+buildvec
+vadd
+gstore 0
+
+ret
+
+.evt default/touch_start: args=1, locals=6
+iconst 0
+sconst "Touched."
+syscall llSay()
+
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 15
+fcast
+fconst 0.01745329238
+fmul
+buildvec
+syscall llEuler2Rot()
+
+store 1
+
+iinit.l 2
+
+iconst 1
+store 2
+load 2
+pop
+forloop_start_0:
+
+load 2
+iconst 100
+ilt
+brf forloop_out_1
+syscall llGetPos()
+
+store 3
+
+load 3
+gload 0
+vsub
+store 4
+
+load 4
+load 1
+vrmul
+store 5
+
+gload 0
+load 5
+vadd
+store 6
+
+load 6
+syscall llSetPos()
+
+ipostinc.l 2
+pop
+jmp forloop_start_0
+forloop_out_1:
+iconst 0
+sconst "Orbiting stopped"
+syscall llSay()
+
+ret
+
+== script
+version 1
+globals 1
+const 0 string "Hello, Avatar!"
+const 1 string "Touched."
+const 2 float 0.017453292(3c8efa35)
+const 3 string "Orbiting stopped"
+event state=0 name=state_entry type=29 args=0 locals=1 address=6
+event state=0 name=touch_start type=33 args=1 locals=6 address=62
+bytecode 244
+  76000000005f09000000000b000000005e000000175e0000003b030000000001
+  00000000090000000361090000000361090000000361664607000000005d0900
+  0000000b000000015e00000017090000000061090000000061090000000f610a
+  000000023d665e0000001003000000017a000000020900000001030000000201
+  000000025801000000020900000064356b000000e45e0000003b030000000301
+  0000000305000000004703000000040100000004010000000155030000000505
+  00000000010000000546030000000601000000065e0000003a1a00000002585b
+  0000008509000000000b000000035e000000175d
+protobuf 354 sha256 3a16306fcafd20e1be20f40b6f70a497b9bba99955a223cf0dc9146be91182a8

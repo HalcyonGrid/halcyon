@@ -1,0 +1,8 @@
+== diagnostics
+info  "line 3:17 no viable alternative at input '1.0'"
+info  "\n"
+info  "line 3:20 mismatched input ',' expecting SEMI"
+info  "\n"
+error "2 syntax error(s)"
+== script
+none

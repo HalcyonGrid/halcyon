@@ -1,0 +1,6 @@
+== diagnostics
+error "line 7:49 '+' is not a valid operation between string and float"
+error "line 7:8 In call of function llOwnerSay(): "
+error "line 7:58 Parameter msg, expected string got void"
+== script
+none

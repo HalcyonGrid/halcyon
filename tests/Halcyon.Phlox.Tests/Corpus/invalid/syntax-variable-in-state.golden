@@ -1,0 +1,8 @@
+== diagnostics
+info  "line 3:5 missing '}' at 'integer'"
+info  "\n"
+info  "line 5:1 extraneous input '}' expecting EndOfFile"
+info  "\n"
+error "2 syntax error(s)"
+== script
+none

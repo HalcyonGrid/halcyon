@@ -1,0 +1,4 @@
+== diagnostics
+error "line 4:28 Incorrect parameters for event touch_start(integer)"
+== script
+none

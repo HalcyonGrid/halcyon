@@ -1,0 +1,24 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/touch_start: args=1, locals=0
+aLabel_usrlbl__0:
+
+jmp aLabel_usrlbl__0
+
+ret
+
+== script
+version 1
+globals 0
+event state=0 name=touch_start type=33 args=1 locals=0 address=1
+bytecode 7
+  5f5b000000015d
+protobuf 34 sha256 f3aac5a1a0a7e86cb8a0cae0e2483c12f2e360ad2b0a8922927afb5024548212

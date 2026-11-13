@@ -1,0 +1,16 @@
+== diagnostics
+info  "line 1:37 mismatched character 'i' expecting '<EOF>'"
+info  "\n"
+info  "line 1:45 mismatched input 'x' expecting LPAREN"
+info  "\n"
+info  "line 1:47 mismatched input '=' expecting LPAREN"
+info  "\n"
+info  "line 1:76 mismatched character '/' expecting '<EOF>'"
+info  "\n"
+info  "line 1:85 mismatched input 'comment' expecting LPAREN"
+info  "\n"
+info  "line 1:93 mismatched input '*' expecting LPAREN"
+info  "\n"
+error "6 syntax error(s)"
+== script
+none

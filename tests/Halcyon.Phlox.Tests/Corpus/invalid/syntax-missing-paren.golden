@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 3:11 missing RPAREN at 'llOwnerSay'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

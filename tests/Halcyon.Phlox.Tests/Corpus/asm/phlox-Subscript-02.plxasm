@@ -1,0 +1,14 @@
+
+                            .globals 1
+                            .statedef default
+                            vconst <1.1,1.2,1.3>
+                            gstore 0
+                            fpreinc.g.sub 0,1
+                            trace
+                            gload 0
+                            trace
+                            halt
+
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

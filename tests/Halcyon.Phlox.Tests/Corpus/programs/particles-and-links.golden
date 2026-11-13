@@ -1,0 +1,259 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+
+
+iinit.g 0
+
+
+halt
+
+.def particles: args=1, locals=0
+load 0
+ilnot
+brf if_else_1
+buildlist 0
+syscall llParticleSystem()
+
+ret
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+iconst 0
+iconst 256
+iconst 1
+ibor
+iconst 2
+ibor
+iconst 32
+ibor
+iconst 9
+iconst 2
+iconst 1
+vconst <1.0,0.8,0.2>
+iconst 3
+vconst <1.0,0.1,0.0>
+iconst 2
+fconst 1.0
+iconst 4
+fconst 0.0
+iconst 5
+vconst <0.2,0.2,0.0>
+iconst 6
+vconst <0.8,0.8,0.0>
+iconst 7
+fconst 2.5
+iconst 13
+fconst 0.05
+iconst 15
+iconst 8
+iconst 17
+fconst 0.5
+iconst 18
+fconst 1.5
+iconst 8
+fconst 0.0
+fconst 0.0
+fconst -0.3
+buildvec
+iconst 21
+vconst <0.0,0.0,0.0>
+buildlist 30
+syscall llParticleSystem()
+
+ret
+.def setColor: args=3, locals=0
+load 0
+iconst 18
+iconst -1
+load 1
+load 2
+iconst 25
+iconst -1
+load 2
+fconst 0.2
+fmul
+iconst 20
+iconst -1
+load 2
+fconst 0.5
+fgt
+buildlist 10
+syscall llSetLinkPrimitiveParamsFast()
+
+ret
+
+
+.evt default/state_entry: args=0, locals=1
+iconst 0
+gstore 0
+
+gload 0
+call particles()
+
+iinit.l 0
+
+iconst 2
+store 0
+load 0
+pop
+forloop_start_2:
+
+load 0
+syscall llGetNumberOfPrims()
+
+ilte
+brf forloop_out_3
+load 0
+load 0
+fcast
+iconst 10
+fcast
+fdiv
+fconst 0.5
+fconst 1.0
+load 0
+fcast
+iconst 10
+fcast
+fdiv
+fsub
+buildvec
+fconst 1.0
+call setColor()
+
+ipreinc.l 0
+pop
+jmp forloop_start_2
+forloop_out_3:
+ret
+
+.evt default/touch_start: args=1, locals=0
+gload 0
+ilnot
+gstore 0
+
+gload 0
+call particles()
+
+iconst -1
+gload 0
+sconst "toggle"
+iconst 0
+syscall llDetectedKey()
+
+syscall llMessageLinked()
+
+ret
+
+.evt default/link_message: args=4, locals=1
+load 2
+sconst "color"
+seq
+brf if_else_7
+load 3
+scast
+syscall llCSV2List()
+
+store 4
+
+load 0
+load 4
+iconst 0
+syscall llList2Float()
+
+load 4
+iconst 1
+syscall llList2Float()
+
+load 4
+iconst 2
+syscall llList2Float()
+
+buildvec
+load 1
+fcast
+iconst 100
+fcast
+fdiv
+call setColor()
+
+jmp if_end_6
+if_else_7:
+load 2
+sconst "reset"
+seq
+brf if_else_5
+syscall llResetScript()
+
+jmp if_end_4
+if_else_5:
+if_end_4:
+
+if_end_6:
+
+ret
+
+.evt default/changed: args=1, locals=0
+load 0
+iconst 32
+iband
+brf if_else_9
+syscall llResetScript()
+
+jmp if_end_8
+if_else_9:
+if_end_8:
+
+ret
+
+== script
+version 1
+globals 1
+const 0 function name=particles args=1 locals=0 address=6
+const 1 vector 1(3f800000) 0.8(3f4ccccd) 0.2(3e4ccccd)
+const 2 vector 1(3f800000) 0.1(3dcccccd) 0(00000000)
+const 3 float 1(3f800000)
+const 4 float 0(00000000)
+const 5 vector 0.2(3e4ccccd) 0.2(3e4ccccd) 0(00000000)
+const 6 vector 0.8(3f4ccccd) 0.8(3f4ccccd) 0(00000000)
+const 7 float 2.5(40200000)
+const 8 float 0.05(3d4ccccd)
+const 9 float 0.5(3f000000)
+const 10 float 1.5(3fc00000)
+const 11 float -0.3(be99999a)
+const 12 vector 0(00000000) 0(00000000) 0(00000000)
+const 13 function name=setColor args=3 locals=0 address=223
+const 14 float 0.2(3e4ccccd)
+const 15 string "toggle"
+const 16 string "color"
+const 17 string "reset"
+event state=0 name=state_entry type=29 args=0 locals=1 address=301
+event state=0 name=touch_start type=33 args=1 locals=0 address=423
+event state=0 name=link_message type=16 args=4 locals=1 address=475
+event state=0 name=changed type=4 args=1 locals=0 address=608
+bytecode 635
+  74000000005f0100000000326b0000002168000000005e000000e55d5b000000
+  2109000000000900000100090000000114090000000214090000002014090000
+  0009090000000209000000010c0000000109000000030c000000020900000002
+  0a0000000309000000040a0000000409000000050c0000000509000000060c00
+  00000609000000070a00000007090000000d0a00000008090000000f09000000
+  0809000000110a0000000909000000120a0000000a09000000080a000000040a
+  000000040a0000000b6609000000150c0000000c680000001e5e000000e55d01
+  00000000090000001209ffffffff01000000010100000002090000001909ffff
+  ffff01000000020a0000000e3d090000001409ffffffff01000000020a000000
+  0941680000000a5e0000015e5d0900000000070000000005000000005c000000
+  007a000000000900000002030000000001000000005801000000005e00000110
+  376b000001a60100000000010000000061090000000a613e0a000000090a0000
+  0003010000000061090000000a613e3c660a000000035c0000000d1900000000
+  585b000001565d050000000032070000000005000000005c0000000009ffffff
+  ff05000000000b0000000f09000000005e000000205e000000a45d0100000002
+  0b000000104d6b000002450100000003625e000000c403000000040100000000
+  010000000409000000005e000000bb010000000409000000015e000000bb0100
+  00000409000000025e000000bb660100000001610900000064613e5c0000000d
+  5b0000025f01000000020b000000114d6b0000025f5e000000a35b0000025f5d
+  01000000000900000020156b0000027a5e000000a35b0000027a5d
+protobuf 948 sha256 a6baf199c1b1bad28253259a8eb64fca3dfb972753e4cc335db394b0da7a375f

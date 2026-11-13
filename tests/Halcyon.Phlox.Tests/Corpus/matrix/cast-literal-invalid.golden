@@ -1,0 +1,22 @@
+== diagnostics
+error "line 5:17 Can not cast from integer to key"
+error "line 12:20 Can not cast from integer to vector"
+error "line 19:22 Can not cast from integer to rotation"
+error "line 26:17 Can not cast from float to key"
+error "line 33:20 Can not cast from float to vector"
+error "line 40:22 Can not cast from float to rotation"
+error "line 47:21 Can not cast from vector to integer"
+error "line 54:19 Can not cast from vector to float"
+error "line 61:17 Can not cast from vector to key"
+error "line 68:22 Can not cast from vector to rotation"
+error "line 75:21 Can not cast from rotation to integer"
+error "line 82:19 Can not cast from rotation to float"
+error "line 89:17 Can not cast from rotation to key"
+error "line 96:20 Can not cast from rotation to vector"
+error "line 103:21 Can not cast from list to integer"
+error "line 110:19 Can not cast from list to float"
+error "line 117:17 Can not cast from list to key"
+error "line 124:20 Can not cast from list to vector"
+error "line 131:22 Can not cast from list to rotation"
+== script
+none

@@ -1,0 +1,299 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+
+
+iconst 1
+gstore 0
+kinit.g 1
+syscall llGetPos()
+
+iconst 5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst 5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst -5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+syscall llGetPos()
+
+iconst 0
+fcast
+iconst -5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+fconst 1.0
+buildlist 8
+gstore 2
+iconst 1
+iconst 5
+iconst 2
+iconst 5
+iconst 3
+iconst 5
+iconst 4
+iconst 5
+buildlist 8
+gstore 3
+iconst 0
+iconst 1
+iconst 1
+iconst 5
+buildlist 4
+gstore 4
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+
+iconst 0
+syscall botCreateBot()
+
+gstore 1
+
+gload 1
+gload 2
+gload 3
+gload 4
+syscall botSetNavigationPoints()
+
+gload 1
+syscall botDeregisterFromNavigationEvents()
+
+ret
+
+.evt default/touch_start: args=1, locals=0
+gload 0
+brf if_else_1
+gload 1
+syscall botRegisterForNavigationEvents()
+
+jmp if_end_0
+if_else_1:
+gload 1
+syscall botDeregisterFromNavigationEvents()
+
+if_end_0:
+
+gload 0
+ilnot
+gstore 0
+
+iconst 0
+sconst "Deregistered: "
+gload 0
+scast
+sconcat
+syscall llSay()
+
+ret
+
+.evt default/bot_update: args=3, locals=8
+load 1
+iconst 1
+ieq
+brf if_else_9
+load 2
+iconst 0
+syscall llList2Vector()
+
+store 3
+
+iconst 0
+sconst "Move completed - Bot position: "
+load 3
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_8
+if_else_9:
+load 1
+iconst 2
+ieq
+brf if_else_7
+load 2
+iconst 0
+syscall llList2Integer()
+
+store 4
+
+load 2
+iconst 1
+syscall llList2Vector()
+
+store 5
+
+iconst 0
+sconst "Move to next node "
+load 4
+scast
+sconcat
+sconst " completed - Bot position: "
+sconcat
+load 5
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_6
+if_else_7:
+load 1
+iconst 3
+ieq
+brf if_else_5
+load 2
+iconst 0
+syscall llList2Integer()
+
+store 6
+
+load 2
+iconst 1
+syscall llList2Vector()
+
+store 7
+
+iconst 0
+sconst "Move to next node "
+load 6
+scast
+sconcat
+sconst " failed, teleporting to next node - Bot position: "
+sconcat
+load 7
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_4
+if_else_5:
+load 1
+iconst 4
+ieq
+brf if_else_3
+load 2
+iconst 0
+syscall llList2Vector()
+
+store 8
+
+load 2
+iconst 1
+syscall llList2Float()
+
+store 9
+
+load 2
+iconst 2
+syscall llList2Vector()
+
+store 10
+
+iconst 0
+sconst "Lost avatar at "
+load 8
+scast
+sconcat
+sconst ", avatar is "
+sconcat
+load 9
+scast
+sconcat
+sconst "m away - Bot position: "
+sconcat
+load 10
+scast
+sconcat
+syscall llSay()
+
+jmp if_end_2
+if_else_3:
+if_end_2:
+
+if_end_4:
+
+if_end_6:
+
+if_end_8:
+
+ret
+
+== script
+version 1
+globals 5
+const 0 float 1(3f800000)
+const 1 string "Test"
+const 2 string "Bot"
+const 3 string "<EOF>"
+const 4 string "Deregistered: "
+const 5 string "Move completed - Bot position: "
+const 6 string "Move to next node "
+const 7 string " completed - Bot position: "
+const 8 string " failed, teleporting to next node - Bot position: "
+const 9 string "Lost avatar at "
+const 10 string ", avatar is "
+const 11 string "m away - Bot position: "
+event state=0 name=state_entry type=29 args=0 locals=0 address=226
+event state=0 name=touch_start type=33 args=1 locals=0 address=297
+event state=0 name=bot_update type=35 args=3 locals=8 address=366
+bytecode 751
+  0900000001070000000081000000015e0000003b090000000561090000000061
+  09000000006166460a000000005e0000003b0900000000610900000005610900
+  0000006166460a000000005e0000003b09fffffffb6109000000006109000000
+  006166460a000000005e0000003b09000000006109fffffffb61090000000061
+  66460a0000000068000000080700000002090000000109000000050900000002
+  0900000005090000000309000000050900000004090000000568000000080700
+  0000030900000000090000000109000000010900000005680000000407000000
+  045f0b000000010b000000020b000000035e0000003b09000000005e000001ac
+  070000000105000000010500000002050000000305000000045e000001ca0500
+  0000015e000001d65d05000000006b0000014205000000015e000001cb5b0000
+  014c05000000015e000001d6050000000032070000000009000000000b000000
+  040500000000624c5e000000175d01000000010900000001396b000001ad0100
+  00000209000000005e000000be030000000309000000000b0000000501000000
+  03624c5e000000175b000002ee01000000010900000002396b0000020d010000
+  000209000000005e000000ba0300000004010000000209000000015e000000be
+  030000000509000000000b000000060100000004624c0b000000074c01000000
+  05624c5e000000175b000002ee01000000010900000003396b0000026d010000
+  000209000000005e000000ba0300000006010000000209000000015e000000be
+  030000000709000000000b000000060100000006624c0b000000084c01000000
+  07624c5e000000175b000002ee01000000010900000004396b000002ee010000
+  000209000000005e000000be0300000008010000000209000000015e000000bb
+  0300000009010000000209000000025e000000be030000000a09000000000b00
+  0000090100000008624c0b0000000a4c0100000009624c0b0000000b4c010000
+  000a624c5e000000175b000002ee5d
+protobuf 1078 sha256 7fc34d69e47020196f2c6744b494abfe64b2df5faee1f2b1899bda82043def16

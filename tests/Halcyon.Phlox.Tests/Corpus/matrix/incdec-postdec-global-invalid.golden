@@ -1,0 +1,23 @@
+== diagnostics
+error "line 10:8 -- not valid for type string"
+error "line 11:28 -- not valid for type string"
+error "line 11:28 -- not valid for type string"
+error "line 11:20 Can not cast from void to string"
+error "line 17:8 -- not valid for type key"
+error "line 18:28 -- not valid for type key"
+error "line 18:28 -- not valid for type key"
+error "line 18:20 Can not cast from void to string"
+error "line 24:8 -- not valid for type vector"
+error "line 25:28 -- not valid for type vector"
+error "line 25:28 -- not valid for type vector"
+error "line 25:20 Can not cast from void to string"
+error "line 31:8 -- not valid for type rotation"
+error "line 32:28 -- not valid for type rotation"
+error "line 32:28 -- not valid for type rotation"
+error "line 32:20 Can not cast from void to string"
+error "line 38:8 -- not valid for type list"
+error "line 39:28 -- not valid for type list"
+error "line 39:28 -- not valid for type list"
+error "line 39:20 Can not cast from void to string"
+== script
+none

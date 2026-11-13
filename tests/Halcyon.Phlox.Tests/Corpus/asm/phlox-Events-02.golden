@@ -1,0 +1,4 @@
+== diagnostics
+error "line 5:41 Event 'default.touch_start' already defined"
+== script
+none

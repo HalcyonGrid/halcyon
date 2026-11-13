@@ -1,0 +1,8 @@
+== diagnostics
+info  "line 1:9 no viable alternative at input 'default'"
+info  "\n"
+info  "line 1:16 mismatched input ';' expecting '{'"
+info  "\n"
+error "2 syntax error(s)"
+== script
+none

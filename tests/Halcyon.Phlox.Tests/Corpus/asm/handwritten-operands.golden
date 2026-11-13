@@ -1,0 +1,16 @@
+== diagnostics
+== script
+version 1
+globals 1
+const 0 float 0.5(3f000000)
+const 1 float 0.25(3e800000)
+const 2 float 3(40400000)
+const 3 float -2.5(c0200000)
+const 4 string "tab    nl\nq\"bs\\"
+const 5 vector 1(3f800000) -2(c0000000) 0.5(3f000000)
+const 6 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=1 address=1
+bytecode 52
+  5f0a000000000a000000010a000000020a0000000309ffffffe109000000100b
+  000000040c000000050d0000000603000000005d
+protobuf 171 sha256 3e4a2cb81238db0dd2a0164ef8245b99c20a5e09170327d444c2a3edcd4a05df

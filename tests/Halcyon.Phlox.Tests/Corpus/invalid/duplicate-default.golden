@@ -1,0 +1,4 @@
+== diagnostics
+error "line 7:0 Symbol 'default(*)' already defined"
+== script
+none

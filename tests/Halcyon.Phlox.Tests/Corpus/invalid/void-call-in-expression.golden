@@ -1,0 +1,5 @@
+== diagnostics
+error "line 4:17 '+' is not a valid operation between void and integer"
+error "line 4:12 a and g() + 1 have incompatible types in integer a = g() + 1;"
+== script
+none

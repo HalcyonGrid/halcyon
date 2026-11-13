@@ -1,0 +1,7 @@
+
+                            .statedef default
+                            .evt default/touch_start: args=1, locals=0
+                            halt
+                            .evt default/touch_start: args=1, locals=0
+                            halt
+                            

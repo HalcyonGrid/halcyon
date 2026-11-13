@@ -1,0 +1,64 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+
+
+
+halt
+
+
+.evt default/state_entry: args=0, locals=0
+vconst <0.0,0.0,0.1>
+rconst <0.0,0.0,0.0,1.0>
+syscall llSitTarget()
+
+ret
+
+.evt default/changed: args=1, locals=1
+load 0
+iconst 32
+iband
+brf if_else_3
+syscall llAvatarOnSitTarget()
+
+store 1
+
+load 1
+booleval
+brf if_else_1
+iconst 0
+sconst "Hello "
+load 1
+syscall llKey2Name()
+
+sconcat
+sconst ", thank you for sitting down"
+sconcat
+syscall llSay()
+
+jmp if_end_0
+if_else_1:
+if_end_0:
+
+jmp if_end_2
+if_else_3:
+if_end_2:
+
+ret
+
+== script
+version 1
+globals 0
+const 0 vector 0(00000000) 0(00000000) 0.1(3dcccccd)
+const 1 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 2 string "Hello "
+const 3 string ", thank you for sitting down"
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+event state=0 name=changed type=4 args=1 locals=1 address=17
+bytecode 97
+  5f0c000000000d000000015e000000ed5d01000000000900000020156b000000
+  605e000000ee03000000010100000001836b0000005b09000000000b00000002
+  01000000015e000000d24c0b000000034c5e000000175b0000005b5b00000060
+  5d
+protobuf 226 sha256 78ba0761eaccdc8ed67ea77a47698c0dba871f197bd6aa7da8ee745048664c40
