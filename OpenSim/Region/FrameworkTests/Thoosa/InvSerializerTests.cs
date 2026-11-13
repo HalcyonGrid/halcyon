@@ -70,12 +70,13 @@ namespace InWorldz.Region.Data.Thoosa.Tests
 
             SceneObjectGroup deserGroup = serEngine.InventoryObjectSerializer.DeserializeGroupFromInventoryBytes(grpBytes);
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(group, deserGroup), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(group, deserGroup);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]
@@ -114,12 +115,13 @@ namespace InWorldz.Region.Data.Thoosa.Tests
 
             var deserColObj = serEngine.InventoryObjectSerializer.DeserializeCoalescedObjFromInventoryBytes(colbytes);
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(cobj, deserColObj), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(cobj, deserColObj);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]

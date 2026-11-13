@@ -78,12 +78,13 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             pgrp2.AddPart(deserPart);
             deserPart.Rezzed = part.Rezzed;
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(part, deserPart), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(part, deserPart);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]
@@ -101,12 +102,13 @@ namespace InWorldz.Region.Data.Thoosa.Tests
 
             SceneObjectGroup deserGroup = serEngine.SceneObjectSerializer.DeserializeGroupFromBytes(grpBytes);
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(group, deserGroup), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(group, deserGroup);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]
@@ -145,12 +147,13 @@ namespace InWorldz.Region.Data.Thoosa.Tests
 
             var deserColObj = serEngine.CoalescedObjectSerializer.DeserializeObjectFromBytes(colbytes);
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(cobj, deserColObj), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(cobj, deserColObj);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
 
         [Test]
@@ -206,6 +209,26 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             {
                 var deserObj = serEngine.SceneObjectSerializer.DeserializeGroupFromBytes(serBytes);
             });
+        }
+
+        [Test]
+        public void TestMediaEntriesSurviveWhenSomeFacesHaveNone()
+        {
+            var sop1 = Util.RandomSOP("Root", 1);
+            sop1.Shape.Media = new PrimitiveBaseShape.PrimMedia(3);
+            sop1.Shape.Media[1] = new MediaEntry { HomeURL = "http://example.com/", Width = 640, Height = 480 };
+
+            var group = new SceneObjectGroup(sop1);
+            byte[] bytes = serEngine.SceneObjectSerializer.SerializeGroupToBytes(group, SerializationFlags.None);
+            var deser = serEngine.SceneObjectSerializer.DeserializeGroupFromBytes(bytes);
+
+            var media = deser.RootPart.Shape.Media;
+            Assert.NotNull(media);
+            // Pins today's stored format: empty faces are not written, so the entry moves to index 0.
+            // If positions are ever preserved, this changes to media[1] and needs a format decision.
+            Assert.AreEqual("http://example.com/", media[0].HomeURL);
+            Assert.AreEqual(640, media[0].Width);
+            Assert.AreEqual(480, media[0].Height);
         }
 
         [Test]
@@ -284,12 +307,13 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             byte[] byteFormat = serEngine.MiscObjectSerializer.SerializeKeyframeAnimationToBytes(anim);
             KeyframeAnimation deserializedAnim = serEngine.MiscObjectSerializer.DeserializeKeyframeAnimationFromBytes(byteFormat);
 
-            CompareObjects comp = new CompareObjects();
-            comp.CompareStaticFields = false;
-            comp.CompareStaticProperties = false;
-            comp.ElementsToIgnore = PrimCompareIgnoreList;
+            CompareLogic comp = new CompareLogic();
+            comp.Config.CompareStaticFields = false;
+            comp.Config.CompareStaticProperties = false;
+            comp.Config.MembersToIgnore = PrimCompareIgnoreList;
 
-            Assert.IsTrue(comp.Compare(anim, deserializedAnim), comp.DifferencesString);
+            ComparisonResult result = comp.Compare(anim, deserializedAnim);
+            Assert.IsTrue(result.AreEqual, result.DifferencesString);
         }
     }
 }

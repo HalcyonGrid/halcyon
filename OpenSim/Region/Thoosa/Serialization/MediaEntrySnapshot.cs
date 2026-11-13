@@ -139,14 +139,18 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         {
             if (mediaList == null) return null;
 
-            MediaEntrySnapshot[] snapList = new MediaEntrySnapshot[mediaList.Count];
+            // protobuf-net 3 throws on a null element in a repeated field; protobuf-net 2, which wrote the
+            // stored data, silently skipped them. Skipping keeps the bytes identical to what grids hold.
+            // Known limitation: entries after a skipped one move down a face on reload (SnapshotArrayToList is sequential).
+            var snapList = new List<MediaEntrySnapshot>(mediaList.Count);
 
             for (int index=0; index<mediaList.Count; index++)
             {
-                snapList[index] = MediaEntrySnapshot.FromMediaEntry(mediaList[index]);
+                var snap = MediaEntrySnapshot.FromMediaEntry(mediaList[index]);
+                if (snap != null) snapList.Add(snap);
             }
 
-            return snapList;
+            return snapList.ToArray();
         }
 
         public static OpenSim.Framework.PrimitiveBaseShape.PrimMedia SnapshotArrayToList(MediaEntrySnapshot[] snapList)
