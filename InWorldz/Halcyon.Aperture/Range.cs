@@ -170,8 +170,8 @@ namespace Halcyon.Aperture {
 
 			foreach (var range in byMin.Skip(1)) { // O(n)
 				if (current.Max >= range.Min) { // TODO: The RFC suggests coalescing if the requested ranges are "are separated by a gap that is smaller than the overhead of sending multiple parts"
-					// If the current range's max overlaps the new range's min, they can be coalesced.
-					current.Max = range.Max;
+					// If the current range's max overlaps the new range's min, they can be coalesced; the new one may lie inside it.
+					current.Max = Math.Max(current.Max.Value, range.Max.Value);
 				}
 				else {
 					// New range cannot be coalesced into the current range, so set the current for output and make the new one current.

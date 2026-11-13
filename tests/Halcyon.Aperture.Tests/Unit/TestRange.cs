@@ -433,6 +433,18 @@ namespace Halcyon.Aperture.Tests.Unit {
 			}, result);
 		}
 
+		[Test]
+		public void TestRange_SortAndCoalesceRanges_overlapContained_Correct() {
+			var list = new List<Range> {
+				new Range(0, 100),
+				new Range(10, 20),
+			};
+			var result = Range.SortAndCoalesceRanges(list, 200);
+			Assert.AreEqual(new List<Range> {
+				new Range(0, 100),
+			}, result);
+		}
+
 		#endregion
 
 		#region Normallize

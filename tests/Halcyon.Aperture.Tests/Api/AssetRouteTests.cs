@@ -183,6 +183,7 @@ namespace Halcyon.Aperture.Tests.Api {
 		[TestCase("bytes=5-9999", 5, 11)] // Clamped to the size.
 		[TestCase("bytes=5-4294967295", 5, 11)] // An end past int.MaxValue is clamped too, as by the C++ server.
 		[TestCase("bytes=-3", 9, 11)] // The last three bytes (RFC 7233). The C++ server sent the first four.
+		[TestCase("bytes=0-8,2-3", 0, 8)] // A range inside another coalesces into it.
 		public async Task TestSingleRangeIsPartialContent(string range, int first, int last) {
 			var response = await ApiServer.GetAsset(_capId, _texture.Id, range: range);
 
