@@ -77,13 +77,14 @@ namespace Halcyon.IntegrationTests
             }
         }
 
-        [Test]
-        public async Task StandaloneSimulatorStartsAndAnswersHttp()
+        [TestCase(false, TestName = "StandaloneSimulatorStartsAndAnswersHttp(assets on local disk)")]
+        [TestCase(true, TestName = "StandaloneSimulatorStartsAndAnswersHttp(assets on a WHIP server)")]
+        public async Task StandaloneSimulatorStartsAndAnswersHttp(bool assetsOnWhip)
         {
             int httpPort = FreeTcpPort();
             int regionPort = FreeUdpPort();
 
-            PrepareRunDirectory(httpPort, regionPort);
+            PrepareRunDirectory(httpPort, regionPort, assetsOnWhip);
             StartSimulator();
 
             Uri probe = new Uri("http://127.0.0.1:" + httpPort + "/get_grid_info");
@@ -127,9 +128,12 @@ namespace Halcyon.IntegrationTests
             string output = Output();
             Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED"), OutputTail());
             Assert.That(output, Does.Contain("[LOADREGIONS]: Creating Region"), OutputTail());
+
+            if (assetsOnWhip)
+                Assert.That(output, Does.Not.Contain("[ASSETS]: No asset_server_url set"), "The simulator did not use the WHIP server.\n" + OutputTail());
         }
 
-        private void PrepareRunDirectory(int httpPort, int regionPort)
+        private void PrepareRunDirectory(int httpPort, int regionPort, bool assetsOnWhip)
         {
             string repository = HalcyonDatabase.RepositoryRoot;
 
@@ -154,8 +158,16 @@ namespace Halcyon.IntegrationTests
             ini = SetKey(ini, "user_source", HalcyonDatabase.CoreConnectionString);
             ini = SetKey(ini, "http_listener_port", httpPort.ToString(), false);
             ini = Regex.Replace(ini, @"^(\s*)physics\s*=.*$", "$1physics = basicphysics", RegexOptions.Multiline);
-            ini = Regex.Replace(ini, @"^(\s*)asset_server_url\s*=.*$", "$1;asset_server_url not set: assets are local for this test", RegexOptions.Multiline);
-            ini = ini.Replace(";LocalStoragePath = \"./assets-local\"", "LocalStoragePath = \"./assets-local\"");
+            if (assetsOnWhip)
+            {
+                // No local storage: every asset read and write goes to the server.
+                ini = SetKey(ini, "asset_server_url", WhipServer.Url);
+            }
+            else
+            {
+                ini = Regex.Replace(ini, @"^(\s*)asset_server_url\s*=.*$", "$1;asset_server_url not set: assets are local for this test", RegexOptions.Multiline);
+                ini = ini.Replace(";LocalStoragePath = \"./assets-local\"", "LocalStoragePath = \"./assets-local\"");
+            }
             ini = ini.Replace("192.168.147.100", "127.0.0.1");
 
             File.WriteAllText(Path.Combine(m_runDirectory, "Halcyon.ini"), ini);
@@ -205,6 +217,10 @@ namespace Halcyon.IntegrationTests
             };
             start.ArgumentList.Add(simulatorDll);
             start.ArgumentList.Add("-background=true");
+
+            // The fixture instance is shared by the test cases; each starts with an empty log.
+            lock (m_output)
+                m_output.Clear();
 
             m_simulator = new Process { StartInfo = start };
             m_simulator.OutputDataReceived += Collect;
