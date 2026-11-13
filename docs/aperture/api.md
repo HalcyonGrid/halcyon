@@ -1,139 +1,92 @@
-# Features
+# Aperture's HTTP interface
 
-- WHIP
-- CF
-- Pausable (requests are queued for later processing, else sync call.)
-- 500 error if upstreams not available. "[HTTP] Connection to WHIP server is not established. Sending HTTP 500"
-- 
+Aperture serves assets to viewers and is controlled by the simulator, over HTTP on one port (8000 by default). This
+page is the contract. The simulator side is `OpenSim/Region/CoreModules/Capabilities/AssetCapsModule.cs`; the server is
+`InWorldz/Halcyon.Aperture/ApertureEndpoints.cs`; the tests that pin every line below are in
+`tests/Halcyon.Aperture.Tests/Api/`. It began as `apertureAPI.md` of f-stop, which described the C++ Aperture it
+re-implemented; the C++ server is the behaviour reference (ADR 0027).
 
-# URL
+All routes are GET. Every reply carries `Accept-Ranges: bytes`. Replies are never chunked: `Content-Length` is always set.
+A *capability ID* (cap) is a UUID in either form (`01234567-89ab-cdef-0123-456789abcdef` or the 32 digits alone). The
+simulator makes one per avatar and hands the viewer its URL, `http://{region host}:{port}/CAPS/HTT/{cap}`, for both
+`GetTexture` and `GetMesh`: one capability, so one bandwidth limit and one pause cover both.
 
-domain/path?query
+## Paths
 
-			// /CAPS/HTT/ADDCAP/{TOKEN}/{CAP_UUID}/{BANDWIDTH}
-			// /CAPS/HTT/REMCAP/{TOKEN}/{CAP_UUID}
-			// /CAPS/HTT/PAUSE/{TOKEN}/{CAP_UUID}
-			// /CAPS/HTT/RESUME/{TOKEN}/{CAP_UUID}
-			// /CAPS/HTT/LIMIT/{TOKEN}/{CAP_UUID}/{BANDWIDTH}
-			// /CAPS/HTT/{CAP_UUID}/?texture_id={TEXTUREUUID}
-			// /CAPS/HTT/{CAP_UUID}/?mesh_id={TEXTUREUUID}
+A path split at `/` has, counting the empty piece before the first `/` as piece 0:
 
+| Piece | Control routes | Asset route |
+| --- | --- | --- |
+| 0 | empty | empty |
+| 1 | `CAPS` | `CAPS` |
+| 2 | `HTT` | `HTT` |
+| 3 | the verb: `ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT` | the capability ID |
+| 4 | the token | (the query string follows) |
+| 5 | the capability ID | |
+| 6 | the bandwidth in bytes per second (`ADDCAP`: optional, `LIMIT`: required) | |
 
+| Route | Used by |
+| --- | --- |
+| `/CAPS/HTT/TEST` | An operator checking that Aperture is up. Answers `200 OK` with the text `OK`. |
+| `/CAPS/HTT/ADDCAP/{token}/{cap}/{bandwidth?}` | The simulator, when an avatar's capabilities are registered |
+| `/CAPS/HTT/REMCAP/{token}/{cap}` | The simulator, when they are deregistered (twice: for `GetTexture` and `GetMesh`) |
+| `/CAPS/HTT/PAUSE/{token}/{cap}`, `/CAPS/HTT/RESUME/{token}/{cap}` | The simulator, around a region crossing |
+| `/CAPS/HTT/LIMIT/{token}/{cap}/{bandwidth}` | The simulator, when the viewer's bandwidth slider changes |
+| `/CAPS/HTT/{cap}/?texture_id={uuid}` or `?mesh_id={uuid}` | The viewer |
 
-## Asset request
+## Control routes
 
-path == 
-			// /CAPS/HTT/{CAP_UUID}/?texture_id={TEXTUREUUID}
-			// /CAPS/HTT/{CAP_UUID}/?mesh_id={TEXTUREUUID}
+The token is `AdminToken` in `aperture.ini` (`aperture_server_caps_token` in the simulator's `Halcyon.ini`), compared exactly,
+case and all. A wrong token is `400` and changes nothing. A reply that succeeds is `200` with an empty body and
+`Content-Length: 0`; every failure is `400` with a small HTML page.
 
-query is standard keypairs.
+| Route | What it does | Answers |
+| --- | --- | --- |
+| `ADDCAP` | Registers the capability. With a bandwidth, limits it to that many bytes per second; without, or with 0, it is not limited. | `200`. Registering one that is registered is `200` too, and a bandwidth replaces its limit. `400`: a bandwidth that is not a whole number of 0 or more. |
+| `REMCAP` | Removes the capability. Requests held for it (paused) are answered from the store as it goes. | `200`, also if it is not registered. |
+| `PAUSE` | Holds every request for the capability from now on, up to 50; the 51st takes the oldest out with `503`. No thread is held: a held request waits on a task. | `200`, also twice, and also if the capability is not registered (nothing is remembered then). |
+| `RESUME` | Answers every held request, in the order they came in, and lets new ones through. | `200`, also if not paused or not registered. |
+| `LIMIT` | Sets the capability's limit, in bytes per second, replacing the old one; 0 lifts it. A limit of 319,000 or more (the viewer slider's maximum) is raised to at least 625,000, so a viewer asking for the most gets about 5 Mbit. | `200`. `400`: no bandwidth, one that is not a whole number of 0 or more, or a capability that is not registered. |
 
-Query keys, one required. If both, texture_id is used:
-- texture_id = guid
-- mesh_id = guid
+### Bandwidth limits
 
-### Request Headers
+A capability's limit is a token bucket, ported from the C++ server. The bucket holds one second's worth of bytes, starts
+full and refills with time. A reply is written in pieces of at most that size, each when the bucket has the tokens for it;
+otherwise the reply waits 15 ms and asks again. All the capability's requests share the bucket. A new limit starts a new
+bucket, and it applies to a transfer already under way, from its next piece. `ADDCAP`'s limit is used as given; only `LIMIT`
+raises 319,000 and more (the simulator sends no limit with `ADDCAP`).
 
-- `Range`
-	- value is `bytes=a-b` where `a` and `b` are nullable integers specifying the byte range to return.  IE: `-123` is from start to byte 123 inclusive, whereas `123-` is from byte 123 inclusive to end.
+## Asset route
 
-### Responses
+`GET /CAPS/HTT/{cap}/?texture_id={uuid}` or `?mesh_id={uuid}`. The query names are not case sensitive; the UUID is in either
+form. Exactly one of the two is expected.
 
-If the asset requested is NOT a texture or mesh, reply with 404.
+| Request | Answer |
+| --- | --- |
+| Neither `texture_id` nor `mesh_id`; both; or one that is not a UUID | `400` |
+| A capability that is not registered | `404` |
+| An asset the asset server does not have, including the zero UUID | `404` |
+| An asset of a type that is not served (a script, a notecard; anything not in `AllowedAssetTypes`), or a mesh asked for as a texture or a texture as a mesh | `404` |
+| An asset server that cannot be reached | `500` |
+| A capability that is paused | Held until `RESUME`, then answered as below. `503` if the queue of 50 overflows. |
+| Otherwise | `200`, or `206` for a range, below |
 
-Texture MIME: `image/x-j2c`
-Mesh MIME: `application/vnd.ll.mesh`
-TODO: add support for the other three image types.
+Types served by default: `0` (texture, `Content-Type: image/x-j2c`) for `texture_id` and `49` (mesh,
+`application/vnd.ll.mesh`) for `mesh_id`. Others can be listed in `AllowedAssetTypes` for `texture_id`: `12` and `18` (TGA
+images, `image/x-tga`) and `19` (JPEG, `image/jpeg`). The body is the asset's data alone, none of the asset's header.
 
-If there's a range error/exception sending the data to the client, send a `RANGE_ERROR` with at Content-Range header of `bytes 0-{max}/{max}`, other errors are `BAD_REQUEST`
+A type that turns out not to be served is remembered for `NegativeCacheItemLifetimeSeconds` (default 120), so a viewer that
+asks again does not make Aperture read it again.
 
-If a `Range` header was sent, only send the bytes in that range.  If the range exceeds bounardies of data, clamp to the the data boundaries.  If the range is backwards, just return all the data.
+### Range
 
-The data sent is just the internal asset data: if a JPEG, just the JPEG, none of the asset headers.
+A `Range` header is used if it starts with `bytes=`; any other unit is ignored (RFC 7233). Forms: `a-b`, `a-`, and `-n`
+for the last `n` bytes. The end is clamped to the size of the asset; ranges that overlap are coalesced; a range that covers
+everything is a plain `200`.
 
-Response headers
-
-- `Content-Length` with integer value of the full asset size in bytes.
-- `Content-Type` with string of MIME type.
-- `Content-Range`
-	- Only if `Range` header was sent.
-	- `bytes a-b/c` where `a` is the start of the range being sent, `b` is the end of the range being sent, and `c` is the total number of bytes of the full asset data - the same number of bytes that would have been sent if the range had not been specified.
-
-## Add cap
-
-path == 0/1/2/3/4/5/6
-			// /CAPS/HTT/ADDCAP/{TOKEN}/{CAP_UUID}/{BANDWIDTH}
-
-0. ?
-1. ?
-2. ?
-3. ?
-4. cap token, should match token set in config.
-5. CAP ID
-6. bandwidth in bytes/sec to use for the cap. if it is missing there is no limit
-
-## Remove cap
-
-path == 0/1/2/3/4/5
-			// /CAPS/HTT/REMCAP/{TOKEN}/{CAP_UUID}
-
-0. ?
-1. ?
-2. ?
-3. ?
-4. cap token, should match token set in config.
-5. CAP ID
-
-## Pause cap
-
-path == 0/1/2/3/4/5
-			// /CAPS/HTT/PAUSE/{TOKEN}/{CAP_UUID}
-
-0. ?
-1. ?
-2. ?
-3. ?
-4. cap token, should match token set in config.
-5. CAP ID
-
-## Resume cap
-
-path == 0/1/2/3/4/5
-			// /CAPS/HTT/RESUME/{TOKEN}/{CAP_UUID}
-
-0. ?
-1. ?
-2. ?
-3. ?
-4. cap token, should match token set in config.
-5. CAP ID
-
-Immediately and synchronously dequeues all pending requests in this cap.
-
-## Limit cap
-
-path == 0/1/2/3/4/5/6
-			// /CAPS/HTT/LIMIT/{TOKEN}/{CAP_UUID}/{BANDWIDTH}
-
-0. ?
-1. ?
-2. ?
-3. ?
-4. cap token, should match token set in config.
-5. CAP ID
-6. bandwidth in bytes/sec to use for the cap. if it is missing there is no limit
-
-            //maximum bandwidth the viewer provides to us with the slider
-            const int VIEWER_BW_MAX = 319000;
-            if (bwLimit >= VIEWER_BW_MAX)
-            {
-                const int REPLACEMENT_BW = 625000;
-
-                //if the user is asking for the max bandwidth, set the
-                //texture bandwidth to at least 5 mbit instead of 2.5
-                bwLimit = std::max(REPLACEMENT_BW, bwLimit);
-            }
-
+- One range: `206`, with `Content-Range: bytes a-b/size`, `Content-Length` of the bytes sent, and the asset's `Content-Type`.
+- Several (at most 5), asked for in any order: `206 multipart/byteranges`, the parts in ascending order, each with its own `Content-Type` and `Content-Range`.
+- A range that cannot be satisfied, that is malformed, or that has more than 5 parts: `416`, with `Content-Range: bytes 0-{size-1}/{size}` (the C++ server's answer, not RFC 7233's `bytes */size`). An unknown asset is still `404`: the asset is looked up before the range is judged.
 
 # Differences from the C++ Aperture
 

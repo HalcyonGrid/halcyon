@@ -60,6 +60,12 @@ description of a minimal setup.
 3. Put a region definition in `Regions/` (see `share/RegionLoading`).
 4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
 
+Textures and meshes are sent to viewers by [Aperture](docs/aperture/README.md), which runs beside the
+simulator on each region server host (`use_aperture_server = yes`, the default in the sample). Copy
+`bin/aperture.sample.ini` to `aperture.ini`, set `AdminToken` to the simulator's `aperture_server_caps_token`
+and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the same way. Without it, set
+`use_aperture_server = no` and the simulator sends them itself.
+
 Settings that used to name DLLs to load (`storage_plugin`,
 `clientstack_plugin`, `inventory_plugin`, and so on) no longer load anything;
 see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
@@ -73,6 +79,7 @@ see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `InWorldz/InWorldz.Phlox.Engine/` | Halcyon.Scripting: the LSL API and script engine host |
 | `InWorldz/Chattel/`, `InWorldz/Chattel-AssetTools/` | Chattel, the asset library the simulator reads and writes assets through, imported with its history and still published to NuGet (see its [README](InWorldz/Chattel/README.md)) |
 | `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
+| `InWorldz/Halcyon.Aperture/` | Aperture, the server that sends textures and meshes to viewers, one per region server host; imported with its history from f-stop and ported to ASP.NET Core (ADR 0027). See its [README](docs/aperture/README.md) |
 | `InWorldz/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](InWorldz/Halcyon.Phlox/README.md)) |
 | `tools/` | Phlox's command-line compiler and function-table generator |
 | `InWorldz/Halcyon/` | The simulator executable |
