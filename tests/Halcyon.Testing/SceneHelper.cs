@@ -66,6 +66,51 @@ namespace InWorldz.Testing
             return scene;
         }
 
+        /// <summary>
+        /// A complete scene (scene graph, permissions, terrain, estate and region settings) on the
+        /// null region store, with the basic physics engine, so object, terrain and archive code can run.
+        /// Nothing is persisted. Pass the same ports/locations rules as <see cref="CreateScene"/>.
+        /// </summary>
+        public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc)
+        {
+            var config = new Nini.Config.IniConfigSource();
+            config.AddConfig("Startup");
+            config.AddConfig("Network").Set("grid_send_key", "test");
+
+            BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
+            var assetStore = CreateLocalAssetStore();
+            // The mesher and others fetch the asset store from the registry, as the simulator registers it.
+            OpenSim.Framework.ProviderRegistry.Instance.RegisterInterface<OpenSim.Framework.AssetStore>(assetStore);
+            var commsManager = new TestCommunicationsManager(new OpenSim.Framework.NetworkServersInfo(), server,
+                    assetStore, new LibraryRootFolder(".", "Library"));
+            var gridSvc = new SceneCommunicationService(commsManager);
+            var regionInfo = new OpenSim.Framework.RegionInfo(xloc, yloc,
+                    new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
+                    "localhost");
+
+            var restComms = new RESTInterregionComms();
+            gridSvc.UnitTest_SetCommsOut(restComms);
+            var storage = new OpenSim.Region.Framework.StorageManager("null", "", "");
+            Scene scene = new Scene(regionInfo, commsManager, gridSvc, storage,
+                    new OpenSim.Region.Framework.ModuleLoader(config), false, false, config);
+            restComms.Initialize_Unittest(scene);
+            server.Start();
+
+            scene.LandChannel = new NoParcelsLandChannel();
+            scene.LoadWorldMap();
+            // The null store has no terrain to load; the simulator would generate a default one.
+            if (scene.Heightmap == null) scene.Heightmap = new OpenSim.Region.Framework.Scenes.TerrainChannel();
+            var physics = new OpenSim.Region.Physics.Manager.PhysicsPluginManager();
+            physics.AddMeshingPlugin(new OpenSim.Region.Physics.Meshing.MeshmerizerPlugin());
+            physics.AddPhysicsPlugin(new OpenSim.Region.Physics.BasicPhysicsPlugin.BasicPhysicsPlugin());
+            scene.PhysicsScene = physics.GetPhysicsScene("basicphysics", "Meshmerizer", config, "test", scene.RegionInfo.RegionID);
+            scene.PhysicsScene.TerrainChannel = scene.Heightmap;
+            scene.PhysicsScene.RegionSettings = scene.RegionInfo.RegionSettings;
+            scene.PhysicsScene.SetStartupTerrain(scene.Heightmap.GetFloatsSerialized(), scene.Heightmap.RevisionNumber);
+            scene.PhysicsScene.SetWaterLevel((float)regionInfo.RegionSettings.WaterHeight);
+            return scene;
+        }
+
         public static void TearDownScene(Scene scene)
         {
             ((BaseHttpServer)scene.CommsManager.HttpServer).Stop();
