@@ -13,6 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
     <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../../OpenSim/Region/Halcyon.Region.csproj" />
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
     <!-- Built first so the boot test can start it; not referenced as code. -->
     <ProjectReference Include="../../InWorldz/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->

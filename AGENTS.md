@@ -31,7 +31,7 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
-| Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`) | NUnit. `tests/legacy/` is not built: old fixtures awaiting triage |
+| Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database |
 
 Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged. Phlox's namespace is `Halcyon.Phlox`.
 `InWorldz/InWorldz.PhysxPhysics/` is not in the solution: it is the old PhysX plugin,

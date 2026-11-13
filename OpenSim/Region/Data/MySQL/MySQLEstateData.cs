@@ -425,6 +425,7 @@ namespace OpenSim.Data.MySQL
                 {
                     using (MySqlTransaction transaction = conn.BeginTransaction())
                     {
+                        cmd.Transaction = transaction; // MySqlConnector refuses a command that is not tied to the open transaction
                         cmd.CommandText = "delete from estateban where EstateID = ?EstateID";
                         cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
 
@@ -457,6 +458,7 @@ namespace OpenSim.Data.MySQL
                 {
                     using (MySqlTransaction transaction = conn.BeginTransaction())
                     {
+                        cmd.Transaction = transaction; // MySqlConnector refuses a command that is not tied to the open transaction
                         cmd.CommandText = "delete from " + table + " where EstateID = ?EstateID";
                         cmd.Parameters.AddValue("?EstateID", EstateID.ToString());
 

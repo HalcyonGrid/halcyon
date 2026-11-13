@@ -23,7 +23,7 @@ The alternative, pinning 2.6.10, avoids all of this today and leaves the migrati
 
 ## Consequences
 
-- protobuf-net had the same class of problem, differently: the LibreMetaverse 1.x build Halcyon used declared protobuf contracts on `Vector3` and `Quaternion`, and 3.x does not. `ProtobufSurrogates` registers surrogates with the old member numbers from a module initializer; `ProtobufSurrogateTests` pins the wire format. The Thoosa fixtures themselves are still parked in `tests/legacy/Thoosa` and should be revived.
+- protobuf-net had the same class of problem, differently: the LibreMetaverse 1.x build Halcyon used declared protobuf contracts on `Vector3` and `Quaternion`, and 3.x does not. `ProtobufSurrogates` registers surrogates with the old member numbers from a module initializer; `ProtobufSurrogateTests` pins the wire format. The Thoosa fixtures run in `Halcyon.Region.Tests` (`OpenSim/Region/FrameworkTests/Thoosa/`).
 - Any future reflection-based serializer needs the same scrutiny.
 - New XML-serialized root types must be added to the guard test's list by hand.
 
