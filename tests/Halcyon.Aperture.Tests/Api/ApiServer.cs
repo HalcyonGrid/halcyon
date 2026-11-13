@@ -38,8 +38,9 @@ namespace Halcyon.Aperture.Tests.Api {
 			Options = new ApertureOptions {
 				AdminToken = ADMIN_TOKEN,
 				NegativeCacheItemLifetime = TimeSpan.FromSeconds(120),
-				// 18 and 19 are image types that exist but are not served, to test that.
-				ValidTypes = new System.Collections.Concurrent.ConcurrentBag<sbyte> { 0, 12, 49 },
+				// 18 and 19 are image types that exist but are not served, to test that. 7 (notecard) and 10 (script) are
+				// listed on purpose: they must not be served whatever the configuration says.
+				ValidTypes = new System.Collections.Concurrent.ConcurrentBag<sbyte> { 0, 12, 49, 1, 3, 5, 13, 20, 21, 56, 57, 58, 59, 7, 10 },
 			};
 
 			_server = new ApertureServer(Options, reader, "127.0.0.1", 0);

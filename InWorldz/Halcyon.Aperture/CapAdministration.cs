@@ -149,7 +149,19 @@ namespace Halcyon.Aperture {
 			return false;
 		}
 
-		public void RequestTextureAssetOnCap(Guid capId, Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
+		public void RequestTextureAssetOnCap(Guid capId, Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) =>
+			RequestAssetOnCap(capId, assetId, AssetKinds.Texture, handler, errHandler);
+
+		public void RequestMeshAssetOnCap(Guid capId, Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) =>
+			RequestAssetOnCap(capId, assetId, AssetKinds.Mesh, handler, errHandler);
+
+		/// <summary>
+		/// Reads an asset for a capability and hands it to <paramref name="handler"/> if it is of a type that <paramref name="kind"/> is
+		/// answered with, is among the configured valid types, and is not one that is never served; anything else goes to
+		/// <paramref name="errHandler"/>, once.
+		/// </summary>
+		public void RequestAssetOnCap(Guid capId, Guid assetId, AssetKind kind, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
+			kind = kind ?? throw new ArgumentNullException(nameof(kind));
 			handler = handler ?? throw new ArgumentNullException(nameof(handler));
 			errHandler = errHandler ?? throw new ArgumentNullException(nameof(errHandler));
 
@@ -175,7 +187,7 @@ namespace Halcyon.Aperture {
 				cap.RequestAsset(
 					assetId,
 					(asset) => {
-						if (!_options.ValidTypes.Any(type => type == asset.Type)) {
+						if (AssetKinds.NeverServedTypes.Contains(asset.Type) || !_options.ValidTypes.Any(type => type == asset.Type)) {
 							if (_negativeCache != null) {
 								_negativeCacheLock.EnterWriteLock();
 								try {
@@ -192,75 +204,7 @@ namespace Halcyon.Aperture {
 							return;
 						}
 
-						switch (asset.Type) {
-							case 0:
-							case 12:
-							case 18:
-							case 19:
-								handler(asset);
-							break;
-							default:
-								errHandler(new AssetError {
-									Error = AssetErrorType.AssetTypeWrong,
-								});
-							break;
-						}
-					},
-					errHandler
-				);
-
-				return;
-			}
-
-			errHandler(new AssetError {
-				Error = AssetErrorType.CapabilityIdUnknown,
-			});
-		}
-
-		public void RequestMeshAssetOnCap(Guid capId, Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) {
-			handler = handler ?? throw new ArgumentNullException(nameof(handler));
-			errHandler = errHandler ?? throw new ArgumentNullException(nameof(errHandler));
-
-			if (_negativeCache != null) {
-				_negativeCacheLock.EnterReadLock();
-				var negCacheContainsId = false;
-				try {
-					negCacheContainsId = _negativeCache.TryGetValue(assetId.ToString("N"), out _);
-				}
-				finally {
-					_negativeCacheLock.ExitReadLock();
-				}
-
-				if (negCacheContainsId) {
-					errHandler(new AssetError {
-						Error = AssetErrorType.AssetTypeWrong,
-					});
-					return;
-				}
-			}
-
-			if (_caps.TryGetValue(capId, out Capability cap)) {
-				cap.RequestAsset(
-					assetId,
-					(asset) => {
-						if (!_options.ValidTypes.Any(type => type == asset.Type)) {
-							if (_negativeCache != null) {
-								_negativeCacheLock.EnterWriteLock();
-								try {
-									_negativeCache.Set(assetId.ToString("N"), 0, _negativeCachePolicy);
-								}
-								finally {
-									_negativeCacheLock.ExitWriteLock();
-								}
-							}
-
-							errHandler(new AssetError {
-								Error = AssetErrorType.AssetTypeWrong,
-							});
-							return;
-						}
-
-						if (asset.Type == 49) {
+						if (kind.Types.Contains(asset.Type)) {
 							handler(asset);
 						}
 						else {

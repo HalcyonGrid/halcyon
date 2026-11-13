@@ -36,7 +36,7 @@ namespace Halcyon.Aperture {
 		public const uint DEFAULT_PORT = 8000;
 		public const string DEFAULT_ADMIN_TOKEN = "changemenow";
 		public const uint DEFAULT_NC_LIFETIME_SECONDS = 120;
-		public const string DEFAULT_VALID_ASSET_TYPES = "0,49";
+		public const string DEFAULT_VALID_ASSET_TYPES = AssetKinds.DEFAULT_VALID_ASSET_TYPES;
 
 		/// <summary>The token the simulator sends with ADDCAP, REMCAP, PAUSE, RESUME and LIMIT.</summary>
 		public string AdminToken { get; set; } = DEFAULT_ADMIN_TOKEN;
@@ -48,6 +48,6 @@ namespace Halcyon.Aperture {
 		public TimeProvider Clock { get; set; } = TimeProvider.System;
 
 		/// <summary>The asset types that may be served at all.</summary>
-		public ConcurrentBag<sbyte> ValidTypes { get; set; } = new ConcurrentBag<sbyte> { 0, 49 };
+		public ConcurrentBag<sbyte> ValidTypes { get; set; } = ApertureSettings.ParseTypes(DEFAULT_VALID_ASSET_TYPES);
 	}
 }

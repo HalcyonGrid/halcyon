@@ -191,7 +191,7 @@ namespace Halcyon.Aperture {
 					return;
 				}
 
-				if (!_options.ValidTypes.Contains(asset.Type)) {
+				if (!_options.ValidTypes.Contains(asset.Type) || AssetKinds.NeverServedTypes.Contains(asset.Type)) {
 					errHandler(new AssetError {
 						Error = AssetErrorType.AssetTypeWrong,
 					});

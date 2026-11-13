@@ -118,9 +118,14 @@ namespace Halcyon.Aperture {
 		}
 
 		public static System.Collections.Concurrent.ConcurrentBag<sbyte> ParseTypes(string types) {
-			return new System.Collections.Concurrent.ConcurrentBag<sbyte>(
-				types.Split(',').Select(type => type.Trim()).Where(type => type.Length > 0).Select(type => sbyte.Parse(type, System.Globalization.CultureInfo.InvariantCulture))
-			);
+			var parsed = types.Split(',').Select(type => type.Trim()).Where(type => type.Length > 0).Select(type => sbyte.Parse(type, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+			var forbidden = parsed.Where(AssetKinds.NeverServedTypes.Contains).Distinct().ToList();
+			if (forbidden.Count > 0) {
+				LOG.Warn($"AllowedAssetTypes lists {string.Join(", ", forbidden)}, which are never served (scripts, notecards and other types whose access needs an inventory permission check). Ignoring them.");
+			}
+
+			return new System.Collections.Concurrent.ConcurrentBag<sbyte>(parsed.Except(forbidden));
 		}
 
 		/// <summary>Whether to log at debug level (the C++ server's debug option; aperture.ini sets the level in the log4net configuration).</summary>

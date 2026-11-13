@@ -41,9 +41,11 @@ namespace Halcyon.Aperture {
 		private readonly string _contentRange;
 		private readonly IReadOnlyList<ReadOnlyMemory<byte>> _segments;
 		private readonly Guid _capId;
+		private readonly string _etag;
 
-		private AssetReply(Guid capId, int status, string contentType, string contentRange, IReadOnlyList<ReadOnlyMemory<byte>> segments) {
+		private AssetReply(Guid capId, string etag, int status, string contentType, string contentRange, IReadOnlyList<ReadOnlyMemory<byte>> segments) {
 			_capId = capId;
+			_etag = etag;
 			_status = status;
 			_contentType = contentType;
 			_contentRange = contentRange;
@@ -80,16 +82,17 @@ namespace Halcyon.Aperture {
 			}
 
 			var contentType = GetContentType(asset);
+			var etag = $"\"{asset.Id:N}\""; // Assets are immutable: an ID is one set of bytes for ever.
 			var data = asset.Data ?? Array.Empty<byte>();
 
 			if (ranges == null) { // Everything was requested, so send it all!
-				return new AssetReply(capId, StatusCodes.Status200OK, contentType, null, new[] { new ReadOnlyMemory<byte>(data) });
+				return new AssetReply(capId, etag, StatusCodes.Status200OK, contentType, null, new[] { new ReadOnlyMemory<byte>(data) });
 			}
 
 			if (ranges.Count() == 1) { // Single part partial response
 				var range = ranges.First();
 
-				return new AssetReply(capId, 
+				return new AssetReply(capId, etag, 
 					StatusCodes.Status206PartialContent,
 					contentType,
 					$"bytes {range.Min}-{range.Max}/{size}",
@@ -111,7 +114,7 @@ namespace Halcyon.Aperture {
 
 			segments.Add(Encoding.ASCII.GetBytes($"\r\n--{boundary}-- \r\n"));
 
-			return new AssetReply(capId, StatusCodes.Status206PartialContent, $"multipart/byteranges; boundary={boundary}", null, segments);
+			return new AssetReply(capId, etag, StatusCodes.Status206PartialContent, $"multipart/byteranges; boundary={boundary}", null, segments);
 		}
 
 		/// <summary>The content type the viewer expects for the asset's type, as the C++ Aperture sends them.</summary>
@@ -124,13 +127,23 @@ namespace Halcyon.Aperture {
 					return "image/x-tga";
 				case 19: // ImageJPEG
 					return "image/jpeg";
-				default: // Mesh
+				case 49: // Mesh
 					return "application/vnd.ll.mesh";
+				default: // What ViewerAsset sends: viewers read the body as raw bytes and never look at the content type.
+					return "application/octet-stream";
 			}
 		}
 
 		public async Task ExecuteAsync(HttpContext httpContext) {
 			var response = httpContext.Response;
+
+			response.Headers.CacheControl = "public, max-age=86400";
+			response.Headers.ETag = _etag;
+
+			if (_status == StatusCodes.Status200OK && httpContext.Request.Headers.IfNoneMatch.Any(value => value == _etag || value == "*")) {
+				response.StatusCode = StatusCodes.Status304NotModified; // No body, so no Content-Length.
+				return;
+			}
 
 			response.StatusCode = _status;
 			response.ContentType = _contentType;

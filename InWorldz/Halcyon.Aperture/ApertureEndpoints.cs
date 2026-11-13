@@ -120,23 +120,30 @@ namespace Halcyon.Aperture {
 			var remote = context.Connection.RemoteIpAddress;
 			var query = context.Request.Query;
 
-			var hasTexture = query.ContainsKey("texture_id");
-			var hasMesh = query.ContainsKey("mesh_id");
+			// Which asset the viewer is asking for is named by the query parameter: texture_id and mesh_id, and for ViewerAsset
+			// "{asset type name}_id" (sound_id, animatn_id, ...). Exactly one is expected.
+			var named = AssetKinds.AllParameters.Where(query.ContainsKey).ToList();
 
-			if (!hasTexture && !hasMesh) {
-				LOG.Warn($"Bad request for asset from {remote}: mesh_id nor texture_id supplied");
+			if (named.Count == 0) {
+				LOG.Warn($"Bad request for asset from {remote}: no asset ID parameter supplied");
 				return Reply.BadRequest();
 			}
 
-			if (hasTexture && hasMesh) {
-				// Difference from the C++ Aperture, which continues and only uses the texture_id when both are specc'd.
-				LOG.Warn($"Bad request for asset from {remote}: both mesh_id and texture_id supplied");
+			if (named.Count > 1) {
+				// Difference from the C++ Aperture, which continues and only uses the texture_id when both texture_id and mesh_id are specc'd.
+				LOG.Warn($"Bad request for asset from {remote}: more than one asset ID parameter supplied: {string.Join(", ", named)}");
 				return Reply.BadRequest();
 			}
 
-			var kind = hasTexture ? "texture" : "mesh";
-			if (!Guid.TryParse(query[hasTexture ? "texture_id" : "mesh_id"].ToString(), out var assetId)) {
-				LOG.Warn($"Bad request for asset from {remote}: the {kind} ID is not a UUID.");
+			if (AssetKinds.NeverServed.ContainsKey(named[0])) {
+				// Scripts, notecards and the rest need an inventory permission check to read: answered like an unknown ID.
+				LOG.Warn($"Request from {remote} for an asset type that is never served ({named[0]}) on cap {capId}");
+				return Reply.NotFound();
+			}
+
+			var kind = AssetKinds.ByParameter(named[0]);
+			if (!Guid.TryParse(query[named[0]].ToString(), out var assetId)) {
+				LOG.Warn($"Bad request for asset from {remote}: the {named[0]} is not a UUID.");
 				return Reply.BadRequest();
 			}
 
@@ -202,15 +209,10 @@ namespace Halcyon.Aperture {
 			}
 
 			try {
-				if (hasTexture) {
-					caps.RequestTextureAssetOnCap(capId, assetId, assetHandler, errorHandler);
-				}
-				else {
-					caps.RequestMeshAssetOnCap(capId, assetId, assetHandler, errorHandler);
-				}
+				caps.RequestAssetOnCap(capId, assetId, kind, assetHandler, errorHandler);
 			}
 			catch (Exception e) {
-				LOG.Error($"Failed to get {kind} {assetId} for {remote} on cap {capId}.", e);
+				LOG.Error($"Failed to get {named[0]} {assetId} for {remote} on cap {capId}.", e);
 				completion.TrySetResult(Reply.InternalServerError());
 			}
 

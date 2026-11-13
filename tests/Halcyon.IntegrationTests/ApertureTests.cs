@@ -56,6 +56,8 @@ namespace Halcyon.IntegrationTests
         private ChildProcess m_aperture;
         private HttpClient m_http;
         private AssetBase m_texture;
+        private AssetBase m_animation;
+        private AssetBase m_notecard;
 
         [OneTimeSetUp]
         public async Task StartAperture()
@@ -67,9 +69,21 @@ namespace Halcyon.IntegrationTests
             new Random().NextBytes(m_texture.Data);
             new byte[] { 0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20, 0x0D, 0x0A, 0x87, 0x0A }.CopyTo(m_texture.Data, 0); // JPEG-2000 magic numbers
 
+            m_animation = new AssetBase(UUID.Random(), "aperture test animation");
+            m_animation.Type = (sbyte)AssetType.Animation;
+            m_animation.Data = new byte[3000];
+            new Random().NextBytes(m_animation.Data);
+
+            m_notecard = new AssetBase(UUID.Random(), "aperture test notecard");
+            m_notecard.Type = (sbyte)AssetType.Notecard;
+            m_notecard.Data = System.Text.Encoding.UTF8.GetBytes("Linden text version 2\n{\n}\nText length 0\n");
+
             IConfigSource source = new IniConfigSource();
             source.AddConfig("Network").Set("asset_server_url", WhipServer.Url);
-            AssetStore.FromConfig(source).AddAsset(m_texture, AssetRequestInfo.InternalRequest());
+            AssetStore store = AssetStore.FromConfig(source);
+            store.AddAsset(m_texture, AssetRequestInfo.InternalRequest());
+            store.AddAsset(m_animation, AssetRequestInfo.InternalRequest());
+            store.AddAsset(m_notecard, AssetRequestInfo.InternalRequest());
 
             // aperture.ini, made from the sample that ships (bin/aperture.sample.ini), as the operator would.
             int port = ChildProcess.FreeTcpPort();
@@ -230,6 +244,32 @@ namespace Halcyon.IntegrationTests
                 {
                     Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
                     Assert.That(await response.Content.ReadAsByteArrayAsync(), Is.EqualTo(m_texture.Data));
+                }
+
+                (await RemoveCap(capId)).Dispose();
+            });
+        }
+
+        [Test]
+        public async Task ViewerAssetServesAnAnimationAndNeverANotecard()
+        {
+            await WithLogsOnFailure(async () =>
+            {
+                // The ViewerAsset capability is the same URL: the viewer adds "/?{asset type name}_id=" (docs/aperture/api.md).
+                UUID capId = UUID.Random();
+                (await AddCap(capId)).Dispose();
+
+                using (HttpResponseMessage animation = await m_http.GetAsync("/CAPS/HTT/" + capId + "/?animatn_id=" + m_animation.FullID))
+                {
+                    Assert.That(animation.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                    Assert.That(await animation.Content.ReadAsByteArrayAsync(), Is.EqualTo(m_animation.Data));
+                }
+
+                // A notecard is in WHIP and its ID is right, but access to it needs an inventory permission check.
+                foreach (string parameter in new[] { "notecard_id", "sound_id", "texture_id" })
+                {
+                    using (HttpResponseMessage notecard = await m_http.GetAsync("/CAPS/HTT/" + capId + "/?" + parameter + "=" + m_notecard.FullID))
+                        Assert.That(notecard.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), parameter);
                 }
 
                 (await RemoveCap(capId)).Dispose();
