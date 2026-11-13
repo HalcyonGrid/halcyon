@@ -43,7 +43,7 @@ namespace Halcyon.Physics.Tests
     /// with <see cref="Step"/>, so the results do not depend on the machine's speed.
     /// </summary>
     [TestFixture]
-    public class JoltPrimTests
+    public partial class JoltPrimTests
     {
         private const int RegionSize = 256;
         private const float Ground = 20f;

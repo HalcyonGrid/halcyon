@@ -45,11 +45,11 @@ namespace Halcyon.Physics
     /// </summary>
     /// <remarks>
     /// Ported from the PhysX engine's PhysxScene with the threads, timing and command queue
-    /// unchanged. Code under <c>#if PORT_PENDING_CHARACTERS</c> or <c>PORT_PENDING_CONTACTS</c>
-    /// is the PhysX engine's, kept in place untranslated until avatars (brief 01, phase 6) and
-    /// contacts (phase 5) are ported; until then avatars are refused and no collision is reported.
+    /// unchanged. Code under <c>#if PORT_PENDING_CHARACTERS</c> is the PhysX engine's, kept in
+    /// place untranslated until avatars are ported (brief 01, phase 6); until then avatars are
+    /// refused. Contacts are in JoltScene.Contacts.cs.
     /// </remarks>
-    internal class JoltScene : PhysicsScene
+    internal partial class JoltScene : PhysicsScene
     {
         public const int TIMESTEP = 15;
         public const float TIMESTEP_IN_SECONDS = TIMESTEP / 1000.0f;
@@ -201,9 +201,7 @@ namespace Halcyon.Physics
 
         public override RegionSettings RegionSettings { get; set; }
 
-#if PORT_PENDING_CONTACTS
         public Debugging.ContactDebugManager ContactDebug { get; set; }
-#endif
 
         public IEnumerable<JoltPrim> DynamicPrims
         {
@@ -238,9 +236,7 @@ namespace Halcyon.Physics
                 {TaintType.ChangedShape, HandlePrimChangedShape}
             };
 
-#if PORT_PENDING_CONTACTS
             ContactDebug = new Debugging.ContactDebugManager(this);
-#endif
         }
 
         /// <summary>
@@ -299,6 +295,7 @@ namespace Halcyon.Physics
 
             _world = new JoltWorld(_limits);
             _assertFailuresSeen = JoltWorld.AssertFailures;
+            SubscribeContactCallbacks();
 
             _meshingStage = new Meshing.MeshingStage(meshmerizer);
             _meshingStage.OnShapeNeedsFreeing += new Meshing.MeshingStage.ShapeNeedsFreeingDelegate(_meshingStage_OnShapeNeedsFreeing);
@@ -382,9 +379,8 @@ namespace Halcyon.Physics
                 }
 
                 _frameTimeAvg.AddValue((uint)Environment.TickCount - startingFrame);
-#if PORT_PENDING_CONTACTS
                 ContactDebug.OnFramePassed();
-#endif
+                _contactDebugCollecting = ContactDebug.Collecting;
 
                 if (_currentCommandQueue.Count == 0)
                 {
@@ -400,6 +396,9 @@ namespace Halcyon.Physics
             ApplyKinematicTargets(timeStep);
             StepWorld(timeStep);
             StopMovedKinematics();
+
+            // PhysX delivered contacts while fetching the step's results, before the prims synced.
+            ProcessContactEvents(frameNum);
 
             ProcessDynamicPrimChanges(timeStep, ticksSinceLastSimulate, frameNum);
             ProcessCollisionRepeats(timeStep, ticksSinceLastSimulate, frameNum);
@@ -836,6 +835,7 @@ namespace Halcyon.Physics
             _meshingStage.Stop();
 
             _meshingStage.Dispose();
+            UnsubscribeContactCallbacks();
             _world.Dispose();
         }
 
@@ -942,73 +942,6 @@ namespace Halcyon.Physics
         internal void RemoveCharacterSync(JoltCharacter physxCharacter)
         {
             _charActors.Remove(physxCharacter);
-        }
-
-#endif
-
-#if PORT_PENDING_CONTACTS
-        private void OnContact(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs)
-        {
-            if ((contactPairHeader.Flags & PhysX.ContactPairHeaderFlag.DeletedActor0) == 0)
-            {
-                bool wasPrim = TryInformPrimOfContactChange(contactPairHeader, pairs, 0);
-                if (! wasPrim)
-                {
-                    TryInformCharacterOfContactChange(contactPairHeader, pairs, 0);
-                }
-            }
-
-            if ((contactPairHeader.Flags & PhysX.ContactPairHeaderFlag.DeletedActor1) == 0)
-            {
-                bool wasPrim = TryInformPrimOfContactChange(contactPairHeader, pairs, 1);
-                if (!wasPrim)
-                {
-                    TryInformCharacterOfContactChange(contactPairHeader, pairs, 1);
-                }
-            }
-        }
-
-        private bool TryInformCharacterOfContactChange(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs, int actorIndex)
-        {
-            JoltCharacter character = contactPairHeader.Actors[actorIndex].UserData as JoltCharacter;
-            if (character != null)
-            {
-                character.OnContactChangeSync(contactPairHeader, pairs, actorIndex);
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        private bool TryInformPrimOfContactChange(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs, int actorIndex)
-        {
-            JoltPrim prim = contactPairHeader.Actors[actorIndex].UserData as JoltPrim;
-            if (prim != null)
-            {
-                prim.OnContactChangeSync(contactPairHeader, pairs, actorIndex);
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        void OnTrigger(PhysX.TriggerPair[] pairs)
-        {
-            foreach (var pair in pairs)
-            {
-                if (pair.TriggerShape != null)
-                {
-                    JoltPrim triggerPrim = pair.TriggerShape.Actor.UserData as JoltPrim;
-                    if (triggerPrim != null)
-                    {
-                        triggerPrim.OnTrigger(pair);
-                    }
-                }
-            }
         }
 
 #endif
@@ -1121,42 +1054,33 @@ namespace Halcyon.Physics
             _movedKinematics.Clear();
         }
 
-#if PORT_PENDING_CONTACTS
         public override void DumpCollisionInfo()
         {
             ContactDebug.OnDataReady += new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
             ContactDebug.BeginCollectingContactData();
         }
 
-        void ContactDebug_OnDataReady(IEnumerable<KeyValuePair<PhysX.Actor, int>> data)
+        void ContactDebug_OnDataReady(IEnumerable<KeyValuePair<object, int>> data)
         {
-            m_log.InfoFormat("[InWorldz.PhysX.Debugging] Contact Dump --");
+            m_log.InfoFormat("[Halcyon.Physics.Debugging] Contact Dump --");
 
             foreach (var kvp in data)
             {
-                if (kvp.Key.UserData == null) continue;
-
-                JoltPrim prim = kvp.Key.UserData as JoltPrim;
+                JoltPrim prim = kvp.Key as JoltPrim;
                 if (prim == null)
                 {
-                    m_log.DebugFormat("[InWorldz.PhysX.Debugging]: (object) {0}", kvp.Value);
+                    m_log.DebugFormat("[Halcyon.Physics.Debugging]: (object) {0}", kvp.Value);
                 }
                 else
                 {
                     LibreMetaverse.Vector3 pos = prim.Position;
-                    m_log.DebugFormat("[InWorldz.PhysX.Debugging]: {0} {1} at {2}/{3}/{4}", prim.SOPName, kvp.Value,
+                    m_log.DebugFormat("[Halcyon.Physics.Debugging]: {0} {1} at {2}/{3}/{4}", prim.SOPName, kvp.Value,
                         (int)(pos.X + 0.5), (int)(pos.Y + 0.5), (int)(pos.Z + 0.5));
                 }
             }
 
             ContactDebug.OnDataReady -= new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
         }
-
-#else
-        public override void DumpCollisionInfo()
-        {
-        }
-#endif
 
         public override void SendPhysicsWindData(LibreMetaverse.Vector2[] sea, LibreMetaverse.Vector2[] gnd, LibreMetaverse.Vector2[] air,
                                                  float[] ranges, float[] maxheights)

@@ -216,6 +216,68 @@ namespace Halcyon.Physics.Tests
             Assert.That(persisted, Is.GreaterThan(0));
         }
 
+        /// <summary>
+        /// JoltScene.Contacts relies on this: Jolt removes the contacts of a body that falls
+        /// asleep (PhysX kept them) and adds them again, with the same sub-shape ids, when it
+        /// wakes.
+        /// </summary>
+        [Test]
+        public void ABodyFallingAsleepLosesItsContactsAndWakingFindsThemAgain()
+        {
+            var added = new List<(uint Body1, uint SubShape1, uint Body2, uint SubShape2)>();
+            var removed = new List<(uint Body1, uint SubShape1, uint Body2, uint SubShape2)>();
+            m_world.System.OnContactAdded += (PhysicsSystem system, in Body a, in Body b, in ContactManifold manifold, ref ContactSettings settings) =>
+            {
+                lock (added) added.Add((a.ID.ID, manifold.SubShapeID1.Value, b.ID.ID, manifold.SubShapeID2.Value));
+            };
+            m_world.System.OnContactRemoved += (PhysicsSystem system, ref SubShapeIDPair pair) =>
+            {
+                lock (removed) removed.Add((pair.Body1ID.ID, pair.SubShapeID1, pair.Body2ID.ID, pair.SubShapeID2));
+            };
+
+            BodyID box = AddBox(new Vector3(100f, 100f, Height(100f, 100f) + 0.51f), 0.5f);
+            Step(300);
+
+            Assert.That(m_world.Bodies.IsActive(box), Is.False, "the box should be asleep");
+            Assert.That(added, Is.Not.Empty);
+            Assert.That(removed, Is.EquivalentTo(added), "every contact removed as the box slept");
+
+            int before = added.Count;
+            m_world.Bodies.ActivateBody(box);
+            Step(1);
+
+            Assert.That(added.Count, Is.GreaterThan(before), "found again on waking");
+            Assert.That(removed, Does.Contain(added[before]), "under the same bodies and sub-shapes");
+        }
+
+        /// <summary>
+        /// JoltScene.Contacts relies on this too: an awake body's contacts are removed in the
+        /// step after it is destroyed, under its old id.
+        /// </summary>
+        [Test]
+        public void DestroyingAnAwakeBodyRemovesItsContactsOnTheNextStep()
+        {
+            List<BodyID> removed = new List<BodyID>();
+            m_world.System.OnContactRemoved += (PhysicsSystem system, ref SubShapeIDPair pair) =>
+            {
+                lock (removed)
+                {
+                    removed.Add(pair.Body1ID);
+                    removed.Add(pair.Body2ID);
+                }
+            };
+
+            BodyID box = AddBox(new Vector3(120f, 120f, Height(120f, 120f) + 0.51f), 0.5f);
+            Step(5);
+            Assert.That(m_world.Bodies.IsActive(box), Is.True);
+            Assert.That(removed, Is.Empty);
+
+            m_world.Bodies.RemoveAndDestroyBody(box);
+            Step(1);
+
+            Assert.That(removed, Does.Contain(box));
+        }
+
         [Test]
         public void CompoundBodyWithTwoPartsRests()
         {

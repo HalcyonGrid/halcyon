@@ -35,26 +35,40 @@ using System.Text;
 using log4net;
 using System.Reflection;
 
-namespace InWorldz.PhysxPhysics.Debugging
+namespace Halcyon.Physics.Debugging
 {
+    /// <summary>
+    /// The physics console's contact dump: counts, for a quarter of a second, the contacts of
+    /// every dynamic object, to find what is slowing the simulation.
+    /// </summary>
+    /// <remarks>
+    /// Keyed by the objects' root prims; the terrain and anything else that is not a prim
+    /// appears as "(object)", as under PhysX.
+    /// </remarks>
     internal class ContactDebugManager
     {
-        public delegate void DataCallback(IEnumerable<KeyValuePair<PhysX.Actor, int>> data);
-
-        //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+        public delegate void DataCallback(IEnumerable<KeyValuePair<object, int>> data);
 
         private const int SAMPLE_TIME_MS = 250;
 
-        private PhysxScene _scene;
+        private JoltScene _scene;
         private uint _contactDebugStartedAt;
         private bool _setShapeDebugNextFrame;
-        private Dictionary<PhysX.Actor, int> _contactCounts = new Dictionary<PhysX.Actor, int>();
+        private Dictionary<object, int> _contactCounts = new Dictionary<object, int>();
 
         public event DataCallback OnDataReady;
 
-        public ContactDebugManager(PhysxScene scene)
+        public ContactDebugManager(JoltScene scene)
         {
             _scene = scene;
+        }
+
+        /// <summary>
+        /// Whether contact data is being collected
+        /// </summary>
+        public bool Collecting
+        {
+            get { return _contactDebugStartedAt != 0; }
         }
 
         /// <summary>
@@ -63,6 +77,7 @@ namespace InWorldz.PhysxPhysics.Debugging
         public void BeginCollectingContactData()
         {
             _contactDebugStartedAt = (uint)Environment.TickCount;
+            if (_contactDebugStartedAt == 0) _contactDebugStartedAt = 1;
             _contactCounts.Clear();
 
             _setShapeDebugNextFrame = true;
@@ -83,40 +98,38 @@ namespace InWorldz.PhysxPhysics.Debugging
         }
 
         /// <summary>
-        /// When contact debugging is enabled, prims will forward all their contact information to this debug
-        /// manager instance. 
+        /// When contact debugging is enabled, prims forward their contacts found and persisting to this
+        /// debug manager instance instead of processing them.
         /// </summary>
-        /// <param name="contactPairHeader"></param>
-        /// <param name="pairs"></param>
-        public void AnalyzeContactChange(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs)
+        /// <param name="actor1">One side: a root prim, or another object for the terrain</param>
+        /// <param name="actor2">The other side</param>
+        /// <param name="contactCount">The contact points between them</param>
+        public void AnalyzeContactChange(object actor1, object actor2, int contactCount)
         {
             if (_contactDebugStartedAt == 0) return;
 
-            if (contactPairHeader.Actors[0] == null || contactPairHeader.Actors[1] == null)
+            int currCount;
+            if (_contactCounts.TryGetValue(actor1, out currCount))
             {
-                return;
+                currCount += contactCount;
+            }
+            else
+            {
+                currCount = contactCount;
             }
 
-            foreach (var pair in pairs)
+            _contactCounts[actor1] = currCount;
+
+            if (_contactCounts.TryGetValue(actor2, out currCount))
             {
-                if ((pair.Events & PhysX.PairFlag.NotifyTouchFound) != 0 || (pair.Events & PhysX.PairFlag.NotifyTouchPersists) != 0)
-                {
-                    int currCount = pair.ContactCount;
-                    if (_contactCounts.TryGetValue(contactPairHeader.Actors[0], out currCount))
-                    {
-                        currCount += pair.ContactCount;
-                    }
-
-                    _contactCounts[contactPairHeader.Actors[0]] = currCount;
-
-                    if (_contactCounts.TryGetValue(contactPairHeader.Actors[1], out currCount))
-                    {
-                        currCount += pair.ContactCount;
-                    }
-
-                    _contactCounts[contactPairHeader.Actors[1]] = currCount;
-                }
+                currCount += contactCount;
             }
+            else
+            {
+                currCount = contactCount;
+            }
+
+            _contactCounts[actor2] = currCount;
         }
 
         /// <summary>
@@ -142,13 +155,11 @@ namespace InWorldz.PhysxPhysics.Debugging
             uint timePassed = (uint)Environment.TickCount - _contactDebugStartedAt;
             if (timePassed > SAMPLE_TIME_MS)
             {
-                foreach (var primKvp in _contactCounts)
+                // The PhysX engine called back once per entry, each time with all of them.
+                DataCallback callback = OnDataReady;
+                if (callback != null)
                 {
-                    DataCallback callback = OnDataReady;
-                    if (callback != null)
-                    {
-                        callback(_contactCounts);
-                    }
+                    callback(_contactCounts);
                 }
 
                 CancelContactDataCollection();
