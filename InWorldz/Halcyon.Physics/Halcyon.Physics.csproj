@@ -16,4 +16,8 @@
     <PackageReference Include="JoltPhysicsSharp" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.Physics.Tests" />
+  </ItemGroup>
+
 </Project>

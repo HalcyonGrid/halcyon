@@ -28,13 +28,11 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
+    /// <summary>
+    /// Engine-wide settings read from configuration when the scene starts.
+    /// </summary>
     internal class Settings
     {
         private static readonly Settings _inst = new Settings();
@@ -46,11 +44,11 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public bool UseVisualDebugger { get; set; }
+        // The PhysX visual debugger setting (use_visual_debugger) and the native ground material
+        // are gone: Jolt has no remote debugger connection, and the ground is Material.GROUND.
         public bool UseCCD { get; set; }
         public float Gravity { get; set; }
         public bool ThrowOnSdkError { get; set; }
-        public PhysX.Material GroundMaterial { get; set; }
         public bool InstrumentMeshing { get; set; }
     }
 }

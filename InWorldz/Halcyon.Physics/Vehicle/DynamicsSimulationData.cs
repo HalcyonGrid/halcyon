@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace InWorldz.PhysxPhysics.Vehicle
+namespace Halcyon.Physics.Vehicle
 {
     /// <summary>
     /// Internal dynamics values used by the vehicle simulator

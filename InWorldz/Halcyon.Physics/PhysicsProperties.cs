@@ -35,7 +35,7 @@ using System.Text;
 using OpenSim.Region.Physics.Manager;
 using ProtoBuf;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
     /// <summary>
     /// Physics properties (see IPhysicsProperties)
@@ -192,12 +192,12 @@ namespace InWorldz.PhysxPhysics
         {
             get
             {
-                return PhysxMaterial;
+                return MaterialImpl;
             }
 
             set
             {
-                PhysxMaterial = (Material)value;
+                MaterialImpl = (Material)value;
             }
         }
 
@@ -205,7 +205,7 @@ namespace InWorldz.PhysxPhysics
         /// The actual material implementation actively used for this object
         /// </summary>
         [ProtoMember(8)]
-        internal Material PhysxMaterial { get; set; }
+        internal Material MaterialImpl { get; set; }
 
         [ProtoMember(21)]
         public LibreMetaverse.Vector3 MoveTarget { get; set; }
@@ -257,12 +257,12 @@ namespace InWorldz.PhysxPhysics
         /// Fills out the physics material implementation from the description. Used when
         /// deserializing a physics material
         /// </summary>
-        internal void FillMaterialFromDesc(PhysX.Physics physics)
+        internal void FillMaterialFromDesc()
         {
-            PhysxMaterial = PhysxMaterial.ToLocalMaterial(physics);
+            MaterialImpl = MaterialImpl.ToLocalMaterial();
         }
 
-        internal static PhysicsProperties DeserializeOrCreateNew(PhysxScene scene, IMaterial fallbackMaterial, byte[] serializedProperties)
+        internal static PhysicsProperties DeserializeOrCreateNew(IMaterial fallbackMaterial, byte[] serializedProperties)
         {
             PhysicsProperties properties = null;
             if (serializedProperties != null)
@@ -274,14 +274,14 @@ namespace InWorldz.PhysxPhysics
                         properties = ProtoBuf.Serializer.Deserialize<PhysicsProperties>(ms);
                     }
 
-                    properties.FillMaterialFromDesc(scene.SceneImpl.Physics);
+                    properties.FillMaterialFromDesc();
 
                     return properties;
                 }
                 catch (Exception e)
                 {
                     //unable to deserialize physics properties, fallthrough
-                    m_log.ErrorFormat("[InWorldz.PhysxX] PhysicsProperties.DeserializeOrCreateNew: Deserialization failed, falling back to defaults: {0}", e);
+                    m_log.ErrorFormat("[Halcyon.Physics] PhysicsProperties.DeserializeOrCreateNew: Deserialization failed, falling back to defaults: {0}", e);
                 }
             }
 

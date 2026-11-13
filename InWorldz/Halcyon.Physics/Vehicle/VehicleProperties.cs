@@ -35,7 +35,7 @@ using System.Text;
 using ProtoBuf;
 using OpenSim.Region.Physics.Manager.Vehicle;
 
-namespace InWorldz.PhysxPhysics.Vehicle
+namespace Halcyon.Physics.Vehicle
 {
     /// <summary>
     /// Properties that are persisted and passed on crossings for vehicle physics objects
