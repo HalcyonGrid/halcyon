@@ -127,7 +127,9 @@ namespace OpenSim.Data.SimpleDB
                     Dictionary<string, string> row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     for (int i = 0; i < r.FieldCount; i++)
                     {
-                        if (!r.IsDBNull(i)) row[r.GetName(i)] = r.GetString(i);
+                        // MySqlConnector's GetString throws on a column that is not text (COUNT(*), a
+                        // bigint total, SUM()); every caller wants the value as a string.
+                        if (!r.IsDBNull(i)) row[r.GetName(i)] = ValueToString(r.GetValue(i));
                         else row[r.GetName(i)] = null;
                     }
 
@@ -137,6 +139,14 @@ namespace OpenSim.Data.SimpleDB
                 r.Close();
             }
             return resultSet;
+        }
+
+        private static string ValueToString(object value)
+        {
+            if (value is byte[] bytes)
+                return System.Text.Encoding.UTF8.GetString(bytes);
+
+            return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         public List<Dictionary<string, string>> QueryWithResults(string queryText)

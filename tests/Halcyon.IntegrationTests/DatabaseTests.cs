@@ -27,6 +27,8 @@
 
 using LibreMetaverse;
 using NUnit.Framework;
+using System.Collections.Generic;
+using OpenSim.Data.SimpleDB;
 using OpenSim.Data.MySQL;
 using OpenSim.Framework;
 
@@ -40,6 +42,28 @@ namespace Halcyon.IntegrationTests
         {
             Assert.That(HalcyonDatabase.CountTables(HalcyonDatabase.CoreDatabase), Is.GreaterThanOrEqualTo(40));
             Assert.That(HalcyonDatabase.CountTables(HalcyonDatabase.RegionDatabase), Is.GreaterThanOrEqualTo(9));
+        }
+
+        [Test]
+        public void SimpleDbReturnsNumbersAndNullsAsStrings()
+        {
+            // COUNT(*) is a bigint and SUM() a decimal; MySqlConnector's GetString throws on both, which
+            // took every economy balance and transfer down.
+            var factory = new ConnectionFactory("MySQL", HalcyonDatabase.CoreConnectionString);
+            using (ISimpleDB db = factory.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = db.QueryWithResults(
+                    "SELECT COUNT(*) AS n, CAST(-5 AS SIGNED) AS signed_value, SUM(2.5) AS total, 'x' AS text, NULL AS nothing FROM users WHERE 1 = 0 " +
+                    "UNION ALL SELECT 3, -5, 7, 'x', NULL");
+
+                Assert.That(rows, Has.Count.EqualTo(2));
+                Assert.That(rows[0]["n"], Is.EqualTo("0"));
+                Assert.That(rows[1]["n"], Is.EqualTo("3"));
+                Assert.That(rows[1]["signed_value"], Is.EqualTo("-5"));
+                Assert.That(rows[1]["text"], Is.EqualTo("x"));
+                Assert.That(rows[1]["nothing"], Is.Null);
+                Assert.That(rows[0]["total"], Is.Null, "SUM over no rows is NULL");
+            }
         }
 
         [Test]
