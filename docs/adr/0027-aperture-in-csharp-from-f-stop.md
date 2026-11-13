@@ -1,0 +1,46 @@
+# 0027. Aperture comes into this repository as C#, from f-stop; the C++ server is retired
+
+- Status: Accepted
+- Date: 2026-11-13
+- Refines: 0018 (Aperture is no longer a separate project the upgrade guide only points at); replaces what 0017 point 6 said about Aperture
+
+## Context
+
+Aperture is the HTTP server that sends textures and meshes to viewers. Each region server runs one, on port 8000 by default. The simulator hands viewers `GetTexture` and `GetMesh` capability URLs that point at it, and drives it over a small HTTP control protocol: `/CAPS/HTT/ADDCAP`, `REMCAP`, `PAUSE`, `RESUME` and `LIMIT`, each carrying a shared token (`OpenSim/Region/CoreModules/Capabilities/AssetCapsModule.cs`, keys `use_aperture_server`, `aperture_server_port`, `aperture_server_caps_token`). Pausing is how a region crossing stops texture traffic for an avatar in transit (`InWorldz/General_Docs/TransitManager/avatar_transit_sequence.txt`). `LIMIT` applies the viewer's bandwidth slider.
+
+On 2026-11-13 the owner said that Aperture is the way textures and meshes are served. Second Life no longer serves assets from its regions, and the region's own asset serving may be removed. Aperture should be extended to serve the modern `ViewerAsset` capability, rather than the simulator serving it (`docs/issue-triage.md`, issue 103). Until then the plan had been to drop the prebuilt `bin/aperture.exe` and document Aperture as a separate project (ADR 0017 point 6, brief 05 item 6).
+
+Two implementations exist:
+
+- **Aperture**, `HalcyonGrid/aperture` (master `fa9c7b1`, 2018-11-08, Apache-2.0): about 6,750 lines of C++14 on Boost.Asio, with its own C++ WHIP client and a Rackspace Cloud Files reader. It is built with Conan 1 from the Bintray remotes, which shut down in 2021, against Boost 1.66, protobuf 3.5 and curl 7.56. Its last commit was a CI workaround because the Ubuntu build was broken. It has no releases or tags on GitHub; the only binary anyone has is the Windows `bin/aperture.exe` in this repository.
+- **f-stop**, `kf6kjg/f-stop` (master `2d2104d`, 2018-02-20, MIT, 83 commits): the owner's re-implementation of Aperture in C#, on .NET Framework 4.6.1, reading assets through Chattel 2.1. It implements the asset route with HTTP Range, all five control routes, pausing with queued requests, and a negative cache. It has unit tests, and HTTP API tests that host it in-process against a Chattel local store. Its one open issue (#1) says bandwidth limits are stored but not applied. Its HTTP layer is Nancy, whose repository has been archived since 2021, and its configuration is Nini.
+
+The owner does not want a C++ toolchain in this repository. Halcyon already contains everything Aperture reimplements in C++: Chattel, the WHIP client and the disk cache (ADR 0026).
+
+## Decision
+
+1. **f-stop comes into this repository with its history**, the way Chattel did (ADR 0026 point 1), and becomes Halcyon's Aperture: one project `InWorldz/Halcyon.Aperture/` (f-stop's library and executable merged), producing an executable named `aperture`, with tests in `tests/Halcyon.Aperture.Tests/`. The name operators and the simulator's configuration already use is kept; "f-stop" survives in the history.
+2. **No C++ comes in, not even as history.** The C++ Aperture is the reference for behaviour, read from its own repository. It is retired, and `bin/aperture.exe` and `bin/aperture.example.cfg` are deleted. Its repository gets a `moved-to-halcyon` branch saying what replaced it, as ADR 0026 point 5 did for the others; archiving it is the owner's step.
+3. **The wire protocol stays exactly as it is.** The asset route `/CAPS/HTT/{cap}/?texture_id=` or `?mesh_id=`, the five control routes and their token, the default port 8000, the content types, and Range and `Content-Range` behaviour are all unchanged, so the simulator's `AssetCapsModule` works with it unmodified. Where f-stop differs from the C++ server in a way a viewer or the simulator could notice, it follows the C++ server, unless the C++ behaviour is a defect; each difference that remains is listed in `docs/aperture/api.md`.
+4. **Bandwidth limiting works.** `ADDCAP` and `LIMIT` are applied with the C++ server's algorithm: a token bucket per capability, and its rule that a request at the viewer's slider maximum (319,000) is raised to at least 625,000 bytes per second.
+5. **It runs on what Halcyon runs on**: .NET 11, ASP.NET Core and Kestrel through the shared framework (the same reference brief 10 brings in for the admin API), Chattel and the WHIP client by project reference, Halcyon's logging, and Halcyon's configuration layer, so the move to TOML (ADR 0016) converts it along with everything else. Cloud Files is not carried over (Chattel 3 dropped it). Nancy, Nini, RestSharp, Flurl and the unused CSJ2K reference go.
+6. **An old `aperture.cfg` still starts it, for one transition release.** If Aperture's own configuration is absent and an `aperture.cfg` is beside it, it reads `http_listen_port`, `caps_token`, `whip_url`, `cache_size` and `debug` from it, warns once, and ignores the Cloud Files keys with a warning naming them. The upgrade guide (ADR 0018) says how to move to the new file.
+7. **It stays a separate process**, one per region server host as now, and is shipped in the Halcyon release for Windows and Linux. It is versioned with Halcyon and is not a NuGet package.
+8. **`ViewerAsset` is served by Aperture.** It gets a route for the capability's parameter scheme and the asset types the target viewers fetch through it (ADR 0022). It never serves scripts, notecards or anything else whose access needs an inventory permission check. The simulator only registers the URL. Brief 14 item 6 is changed to match.
+9. Not decided here: removing the simulator's own `GetTexture` and `GetMesh` handlers (`use_aperture_server = no`), and making Aperture mandatory. Both wait until Aperture has served real viewers. Project-local decisions about Aperture, if any arise, start the series `docs/aperture/adr/` at 0001.
+
+## Consequences
+
+- One language and one build for everything a grid runs except the WHIP server. Aperture gets the same Chattel caching, WHIP connection handling and tests as the simulator, and a change that crosses the boundary (a new capability, the `ViewerAsset` scheme) is one commit.
+- Grids get an Aperture binary for Linux for the first time since 2018, and one that is current on Windows.
+- The texture path finally has an integration test: a simulator, Aperture and a WHIP server together, with a capability registered by the simulator and fetched with a Range.
+- Operators replace `aperture.exe` with the new `aperture`. Their `aperture.cfg` keeps working for the transition release; a grid that used Cloud Files through Aperture has to move to WHIP, which no known grid does.
+- The C++ server's performance is not a target. Kestrel serving cached byte ranges is not expected to be slower, but nobody has measured either one.
+
+## Evidence
+
+- `HalcyonGrid/aperture` at `fa9c7b1`: `aperture/request_handler.cpp` (routes, Range handling, content types), `aperture/TokenBucket.cpp`, `aperture/Settings.cpp` (configuration keys), `conanfile.txt`, `appveyor.yml`. GitHub API, 2026-11-13: not archived, last push 2018-11-09, five closed pull requests, no issues, releases or tags. Local clones: `/home/kf6kjg/develop/dev_halcyon/inworldz/aperture` (current with `HalcyonGrid`) and `/home/kf6kjg/develop/dev_halcyon/aperture` (older; its unmerged branches hold build and editor configuration only).
+- `kf6kjg/f-stop` at `2d2104d`: `apertureAPI.md`, `Source/LibF_Stop/F_StopRouter.cs`, its tests; issue #1. Local clones `/home/kf6kjg/develop/dev_halcyon/f-stop` and `/home/kf6kjg/develop/dev_halcyon/inworldz/f-stop`, both at `2d2104d`. The second has an uncommitted package-version change and a 2018 stash, both of which only reorder or downgrade package references.
+- NancyFx/Nancy: archived, last push 2021-01-24, last release 2.0.0 (2019-04-27).
+- `docs/issue-triage.md`, issue 103, owner's note of 2026-11-13.
+- Related: 0012, 0016, 0017, 0018, 0022, 0026; assets/0001.

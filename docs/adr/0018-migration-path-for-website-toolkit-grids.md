@@ -1,6 +1,6 @@
 # 0018. Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable
 
-- Status: Accepted
+- Status: Accepted, refined by 0027 (Aperture)
 - Date: 2026-11-12
 - Supersedes: 0017 (the "contract" framing; its findings stand as evidence)
 
