@@ -225,6 +225,8 @@ bin/assets/AssetSets.xml.loaded
 # Other files that need to be created per-installation
 bin/Halcyon.ini
 bin/aperture.cfg
+bin/aperture.ini
+bin/aperture.log
 bin/GridServer_Config.xml
 bin/MessagingServer_Config.xml
 bin/UserServer_Config.xml
