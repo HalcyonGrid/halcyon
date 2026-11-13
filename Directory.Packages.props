@@ -49,7 +49,6 @@
   <ItemGroup Label="Scripting (Phlox)">
     <!-- Antlr3.Runtime and StringTemplate3 last shipped in 2018; they go when Phlox moves to ANTLR 4 (ADR 0025, brief 22). -->
     <PackageVersion Include="Antlr3.Runtime" Version="3.5.1" />
-    <PackageVersion Include="StringTemplate3" Version="3.5.1" />
     <!-- The C# runtime's latest release (2023-09); the ANTLR project is active (ADR phlox/0007). -->
     <PackageVersion Include="Antlr4.Runtime.Standard" Version="4.13.1" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />

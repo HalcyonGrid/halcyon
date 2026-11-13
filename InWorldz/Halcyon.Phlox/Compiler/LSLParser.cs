@@ -1181,7 +1181,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			{
 			// AST REWRITE
-			// elements: paramList, funcBlock, TYPE, ID
+			// elements: paramList, ID, funcBlock, TYPE
 			// token labels:
 			// rule labels: retval
 			// token list labels:
@@ -2416,16 +2416,16 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: subscript, expression, lhs, lhs, t, expression, t
-				// token labels: subscript, t
+				// elements: t, t, lhs, lhs, expression, subscript, expression
+				// token labels: t, subscript
 				// rule labels: retval
 				// token list labels:
 				// rule list labels:
 				// wildcard labels:
 				if (state.backtracking == 0) {
 				retval.Tree = root_0;
-				RewriteRuleITokenStream stream_subscript=new RewriteRuleITokenStream(adaptor,"token subscript",subscript);
 				RewriteRuleITokenStream stream_t=new RewriteRuleITokenStream(adaptor,"token t",t);
+				RewriteRuleITokenStream stream_subscript=new RewriteRuleITokenStream(adaptor,"token subscript",subscript);
 				RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
 
 				root_0 = (LSLAst)adaptor.Nil();
@@ -2557,7 +2557,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: expression, s, e
+				// elements: s, e, expression
 				// token labels:
 				// rule labels: s, e, retval
 				// token list labels:
@@ -2751,7 +2751,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: loop, cond, init, statement
+				// elements: statement, loop, init, cond
 				// token labels:
 				// rule labels: init, loop, cond, retval
 				// token list labels:
@@ -2841,7 +2841,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: statement, expression
+				// elements: expression, statement
 				// token labels:
 				// rule labels: retval
 				// token list labels:
@@ -2993,7 +2993,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: ID, subscript, ID
+				// elements: ID, ID, subscript
 				// token labels: subscript
 				// rule labels: retval
 				// token list labels:
@@ -3130,7 +3130,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: ID, subscript, ID
+				// elements: subscript, ID, ID
 				// token labels: subscript
 				// rule labels: retval
 				// token list labels:
@@ -3267,7 +3267,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 				{
 				// AST REWRITE
-				// elements: ID, ID, subscript
+				// elements: ID, subscript, ID
 				// token labels: subscript
 				// rule labels: retval
 				// token list labels:
@@ -4160,7 +4160,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			{
 			// AST REWRITE
-			// elements: ID, funcBlock, paramList
+			// elements: funcBlock, paramList, ID
 			// token labels:
 			// rule labels: retval
 			// token list labels:
@@ -4431,7 +4431,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			{
 			// AST REWRITE
-			// elements: TYPE, ID
+			// elements: ID, TYPE
 			// token labels:
 			// rule labels: retval
 			// token list labels:
@@ -4588,7 +4588,7 @@ public partial class LSLParser : Antlr.Runtime.Parser
 
 			{
 			// AST REWRITE
-			// elements: ID, TYPE, expression
+			// elements: TYPE, ID, expression
 			// token labels:
 			// rule labels: retval
 			// token list labels:
