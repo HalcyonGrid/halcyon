@@ -32,7 +32,7 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
-| Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database |
+| Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database; `tests/Halcyon.Simulator.Tests/` covers the executable's start-up (launch-line configuration) |
 
 Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged. Phlox's namespace is `Halcyon.Phlox`.
 `InWorldz/InWorldz.PhysxPhysics/` is not in the solution: it is the old PhysX plugin,
@@ -71,6 +71,15 @@ library inventory), not build output.
    (`Bitmap`, `Graphics`) is not available on Linux and must not come back.
 9. **Legacy files have mixed line endings and BOMs.** Preserve what a file
    has; do not reformat files you are not otherwise changing.
+
+## Canaries for operator tooling
+
+the website toolkit, the website toolkit most grids use, reads and writes the database, serves region
+XML and launches regions with `--inimaster`/`--inifile`. Canary tests pin each of those
+(`tests/Halcyon.IntegrationTests/OperatorTooling/`, `OpenSim/Framework/Tests/RegionLoaderWebServerTests.cs`,
+`tests/Halcyon.Simulator.Tests/`); [docs/compatibility.md](docs/compatibility.md) lists them. When
+one fails on purpose, update the test, `docs/upgrading.md` and the release notes in the same commit;
+if it fails by accident, fix the code, not the test.
 
 ## Where decisions live
 

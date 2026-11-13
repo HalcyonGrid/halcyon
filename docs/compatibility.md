@@ -1,0 +1,76 @@
+# Compatibility with operator tooling
+
+For contributors. Halcyon grids are run with tooling this project does not own; the one the owner
+asked to support first is the **the website toolkit** website toolkit (the toolkit's site), which is how
+most grids are set up today. It uses no Halcyon library: it reads and writes the grid database, serves region
+definitions over HTTP, and launches regions from a batch file. Those are the de facto public interface.
+The evidence is ADR 0017 (superseded, but its findings stand); the stance is ADR 0018.
+
+Breaking changes are allowed in this release. They must be **on purpose, announced and documented**.
+So the tests below are canaries, not guards: each fails loudly when something toolkit-visible changes.
+
+## The rule
+
+A deliberate change to anything in the table updates, **in the same commit**:
+
+1. the canary test (or its data file),
+2. the upgrade guide, `docs/upgrading.md` (written after briefs 07 and 05 land; until then leave a
+   note in the handoff `STATUS.md`),
+3. the release notes.
+
+A canary that fails and was not meant to is a bug in the change, not in the test.
+
+## What operator tooling depends on, and the canary for each
+
+| # | Dependency | Canary |
+| --- | --- | --- |
+| 1 | **Database schema**, read and written directly: 22 tables, listed with every column's type in `SchemaContract.tsv`. Additive changes pass; a missing column or changed type fails | `SchemaContractTests` |
+| 2 | **Accounts**: a `users` row with `passwordHash = md5(md5(password) + ":" + passwordSalt)` (lowercase hex; the website always uses an empty salt), its `agents`, `userpreferences` and 18 starting `inventoryfolders`; a password reset is an update of hash and salt; `passwordHash = 'NoPass'` is a disabled account; the website blocks an account by setting `passwordSalt = email` | `WebsiteAccountTests` |
+| 3 | **Region definitions over HTTP**: `region_info_source = "webserver"`, `regionload_webserver_url`, and the `<Regions><Root><Config sim_UUID=… />` document; attributes the simulator does not know are ignored | `RegionLoaderWebServerTests` |
+| 4 | **Launch line**: `--inimaster=..\Halcyon.ini --inifile=Region.ini` (and the other spellings), master read first, the region file overriding it | `LaunchLineTests` |
+| 5 | **Economy**: `AvatarCurrency` and the `economy_transaction` and `economy_totals` tables (two rows per transfer, totals kept by the schema's trigger) | `EconomyTests` |
+| 6 | **The grid servers and their `*_Config.xml` files**, run from the same release | not tested here; the grid-mode boot test in `tests/Halcyon.IntegrationTests` starts all three |
+| 7 | **`hc-database --init --type=core …`** | the replacement tool's own tests (brief 05) |
+| 8 | **`aperture` and WHIP**, configured by `aperture.cfg`; `aperture.cfg` is still read for one release (ADR 0027) | `tests/Halcyon.Aperture.Tests`, `ApertureTests` |
+
+Where they live: the database, account and economy canaries are integration tests (Docker) in
+`tests/Halcyon.IntegrationTests/OperatorTooling/`; the region loader's are unit tests in
+`OpenSim/Framework/Tests/`; the launch line's are in `tests/Halcyon.Simulator.Tests/`. Run them with
+`mise run test:integration` and `mise run test`.
+
+Brief 07 (TOML) must keep `LaunchLineTests` passing on the TOML loader, or update it with the guide.
+Brief 13 (Argon2id) must keep `WebsiteAccountTests` passing unchanged: the website's registration,
+reset and login are its safety net.
+
+## What the canaries found
+
+Reading the toolkit's source to build them showed the following; none of it is a promise, it is what
+`docs/upgrading.md` has to account for.
+
+- **The table list in ADR 0017 was incomplete and miscounted.** Re-deriving it from the website's SQL
+  (every `from`, `join`, `into`, `update`, `delete from` target, intersected with the tables in its
+  `the toolkit's schema dump`) gives 22 tables, not the 17 the ADR says: it also uses `estate_map` and `estate_settings`.
+  The website also writes `agents`, `osagent`, `osgroupmembership`, `osgrouprolemembership` and
+  `offlines`, not only the four tables ADR 0017 names.
+- **Three columns are not identical to the toolkit's `the toolkit's schema dump`**, although ADR 0017 says they are:
+  `land.LandFlags` is `int unsigned` here and `int` there; `offlines.binaryBucket` is `varchar(45)`
+  here and `varchar(80)` there; `prims.PassTouches` is `tinyint(1) NOT NULL DEFAULT 0` here and
+  `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this repository's types.
+- **the website toolkit keeps everything in one database (`mydata`); Halcyon's base schemas split it.** `land`,
+  `prims`, `primitems` and `regionsettings` are in the region database (`halcyon-rdb-base.sql`), the
+  rest in the core database. The website joins `regions` to `land` in a single query, so a grid that
+  runs it needs both schemas in the one database.
+- **The simulator has no "blocked" account.** The website blocks by setting `passwordSalt` to the email;
+  the stored hash then no longer matches whatever the user types, so login fails. Unblocking (salt back
+  to empty) restores it. The marker's meaning is the website's own.
+- **`NoPass` could be used as a credential.** The login code also accepts a password whose `$1$` form
+  equals the stored hash, so a hand-built client sending `$1$NoPass` entered a disabled account. Fixed
+  in both login services; the wider clause goes with the password rework (ADR 0021).
+- **`AvatarCurrency` was broken on this branch**: every balance check and transfer threw, because
+  `SimpleDB` read numeric columns with `GetString`, which MySqlConnector rejects. Fixed.
+- **A failed region download threw** (server down, error status, bad XML) and an XML declaration in
+  front of the document made the loader return nothing without saying why. Both now log a clear error;
+  the loader returns no regions for each, and start-up stops with "no region configuration could be
+  loaded" instead of a null-reference stack trace.
+- **The setup guide's backslash launch line (`--inimaster=..\Halcyon.ini`) works only on Windows.**
+  On Linux write `../Halcyon.ini`.
