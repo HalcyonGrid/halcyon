@@ -26,10 +26,10 @@
 using System;
 using System.IO;
 using InWorldz.Data.Assets.Stratus;
-using LibF_Stop;
+using Halcyon.Aperture;
 using NUnit.Framework;
 
-namespace f_stopUnitTests {
+namespace Halcyon.Aperture.Tests.Unit {
 	[TestFixture]
 	public class TestCapability {
 		private StratusAsset _knownTextureAsset;

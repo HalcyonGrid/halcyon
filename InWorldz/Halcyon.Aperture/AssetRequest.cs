@@ -26,7 +26,7 @@
 using System;
 using InWorldz.Data.Assets.Stratus;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	public class AssetRequest {
 		public delegate void AssetRequestHandler(StratusAsset asset);
 		public delegate void AssetErrorHandler(AssetError error);

@@ -27,7 +27,7 @@ using System;
 using System.IO;
 using NUnit.Framework;
 
-namespace f_stopUnitTests {
+namespace Halcyon.Aperture.Tests.Unit {
 	internal static class Constants {
 		public static readonly string EXECUTABLE_DIRECTORY;
 

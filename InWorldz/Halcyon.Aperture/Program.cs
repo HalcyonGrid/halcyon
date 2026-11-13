@@ -31,12 +31,12 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
 using Chattel;
-using LibF_Stop;
+using Halcyon.Aperture;
 using log4net;
 using log4net.Config;
 using Nini.Config;
 
-namespace f_stop {
+namespace Halcyon.Aperture {
 	class MainClass {
 		private static readonly ILog LOG = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 

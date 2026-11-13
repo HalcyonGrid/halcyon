@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Aperture's unit tests (Unit/) and HTTP API tests (Api/), imported from f-stop with their history (ADR 0027). -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.Aperture.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <!-- The API tests need the ASP.NET Core host and an HttpClient in place of RestSharp: ported with the tests commit. -->
+  <ItemGroup>
+    <Compile Remove="Api/**" />
+  </ItemGroup>
+
+</Project>

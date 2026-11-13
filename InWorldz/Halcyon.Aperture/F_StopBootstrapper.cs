@@ -30,7 +30,7 @@ using Nancy.Bootstrapper;
 using Nancy.ErrorHandling;
 using Nancy.TinyIoc;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	// Automagically called by the default bootstrapper.
 	public class F_StopBootstrapper : DefaultNancyBootstrapper {
 		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);

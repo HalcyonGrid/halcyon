@@ -27,8 +27,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
+using Microsoft.Extensions.Caching.Memory;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	internal class CapAdministration {
 		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -37,16 +38,16 @@ namespace LibF_Stop {
 		/// <summary>
 		/// Stores IDs that are invalid.  No need to disk backup, it's OK to lose this info in a restart.
 		/// </summary>
-		private readonly System.Runtime.Caching.ObjectCache _negativeCache;
-		private readonly System.Runtime.Caching.CacheItemPolicy _negativeCachePolicy;
+		private readonly MemoryCache _negativeCache;
+		private readonly MemoryCacheEntryOptions _negativeCachePolicy;
 		private readonly ReaderWriterLockSlim _negativeCacheLock;
 
 		public CapAdministration() {
 			if (ConfigSingleton.NegativeCacheItemLifetime.TotalSeconds > 0) {
-				_negativeCache = System.Runtime.Caching.MemoryCache.Default;
+				_negativeCache = new MemoryCache(new MemoryCacheOptions());
 				_negativeCacheLock = new ReaderWriterLockSlim();
 
-				_negativeCachePolicy = new System.Runtime.Caching.CacheItemPolicy {
+				_negativeCachePolicy = new MemoryCacheEntryOptions {
 					SlidingExpiration = ConfigSingleton.NegativeCacheItemLifetime,
 				};
 			}
@@ -126,7 +127,7 @@ namespace LibF_Stop {
 				_negativeCacheLock.EnterReadLock();
 				var negCacheContainsId = false;
 				try {
-					negCacheContainsId = _negativeCache.Contains(assetId.ToString("N"));
+					negCacheContainsId = _negativeCache.TryGetValue(assetId.ToString("N"), out _);
 				}
 				finally {
 					_negativeCacheLock.ExitReadLock();
@@ -148,7 +149,7 @@ namespace LibF_Stop {
 							if (_negativeCache != null) {
 								_negativeCacheLock.EnterWriteLock();
 								try {
-									_negativeCache.Set(new System.Runtime.Caching.CacheItem(assetId.ToString("N"), 0), _negativeCachePolicy);
+									_negativeCache.Set(assetId.ToString("N"), 0, _negativeCachePolicy);
 								}
 								finally {
 									_negativeCacheLock.ExitWriteLock();
@@ -193,7 +194,7 @@ namespace LibF_Stop {
 				_negativeCacheLock.EnterReadLock();
 				var negCacheContainsId = false;
 				try {
-					negCacheContainsId = _negativeCache.Contains(assetId.ToString("N"));
+					negCacheContainsId = _negativeCache.TryGetValue(assetId.ToString("N"), out _);
 				}
 				finally {
 					_negativeCacheLock.ExitReadLock();
@@ -215,7 +216,7 @@ namespace LibF_Stop {
 							if (_negativeCache != null) {
 								_negativeCacheLock.EnterWriteLock();
 								try {
-									_negativeCache.Set(new System.Runtime.Caching.CacheItem(assetId.ToString("N"), 0), _negativeCachePolicy);
+									_negativeCache.Set(assetId.ToString("N"), 0, _negativeCachePolicy);
 								}
 								finally {
 									_negativeCacheLock.ExitWriteLock();

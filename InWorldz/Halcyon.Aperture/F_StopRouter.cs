@@ -32,7 +32,7 @@ using ChattelAssetTools;
 using InWorldz.Data.Assets.Stratus;
 using Nancy;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	public sealed class F_StopRouter : NancyModule {
 		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 

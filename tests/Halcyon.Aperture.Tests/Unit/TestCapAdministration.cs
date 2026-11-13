@@ -26,9 +26,9 @@
 using NUnit.Framework;
 using System;
 using InWorldz.Data.Assets.Stratus;
-using LibF_Stop;
+using Halcyon.Aperture;
 
-namespace f_stopUnitTests {
+namespace Halcyon.Aperture.Tests.Unit {
 	[TestFixture]
 	public class TestCapAdministration {
 		private const string ADMIN_TOKEN = "test";

@@ -28,7 +28,7 @@ using System.Net;
 using NUnit.Framework;
 using RestSharp;
 
-namespace f_stopHttpApiTests {
+namespace Halcyon.Aperture.Tests.Api {
 	[TestFixture]
 	public class Test0Test {
 		[Test]

@@ -30,7 +30,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	internal class Capability {
 		public const uint MAX_QUEUED_REQUESTS = 50;
 

@@ -28,7 +28,7 @@ using System;
 using RestSharp;
 using System.Net;
 
-namespace f_stopHttpApiTests {
+namespace Halcyon.Aperture.Tests.Api {
 	[TestFixture]
 	public class TestAddCap {
 		public static IRestResponse AddCap(Guid capId, int? bandwidth = null, string adminToken = Constants.SERVICE_ADMIN_TOKEN) {

@@ -30,7 +30,7 @@ using InWorldz.Data.Assets.Stratus;
 using NUnit.Framework;
 using RestSharp;
 
-namespace f_stopHttpApiTests {
+namespace Halcyon.Aperture.Tests.Api {
 	[TestFixture]
 	public class TestResumeCap {
 		private StratusAsset _knownTextureAsset;

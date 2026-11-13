@@ -25,7 +25,7 @@
 
 using System;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	public struct AssetError : IEquatable<AssetError> {
 		public AssetErrorType Error;
 		public string Message;

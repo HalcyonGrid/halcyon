@@ -27,7 +27,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	public struct Range : IEquatable<Range> {
 		// https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Range
 		// https://tools.ietf.org/html/rfc7233#appendix-D

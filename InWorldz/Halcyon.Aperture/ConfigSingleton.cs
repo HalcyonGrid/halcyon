@@ -25,7 +25,7 @@
 
 using System;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	/// <summary>
 	/// This abomination only exists because Nancy 1.x doesn't have any other way to pass data into the application space.
 	/// </summary>

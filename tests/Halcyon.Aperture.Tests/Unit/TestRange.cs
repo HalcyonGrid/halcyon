@@ -26,10 +26,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using LibF_Stop;
+using Halcyon.Aperture;
 using NUnit.Framework;
 
-namespace f_stopUnitTests {
+namespace Halcyon.Aperture.Tests.Unit {
 	[TestFixture]
 	public class TestRange {
 		#region Ctor

@@ -28,12 +28,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Chattel;
-using LibF_Stop;
+using Halcyon.Aperture;
 using log4net.Config;
 using Nini.Config;
 using NUnit.Framework;
 
-namespace f_stopHttpApiTests {
+namespace Halcyon.Aperture.Tests.Api {
 	[SetUpFixture]
 	public sealed class Setup {
 		private F_Stop _service;

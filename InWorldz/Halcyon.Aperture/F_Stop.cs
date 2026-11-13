@@ -26,7 +26,7 @@
 using System;
 using Nancy.Hosting.Self;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	public sealed class F_Stop : IDisposable {
 		public const string DEFAULT_ADDRESS = "*";
 		public const uint DEFAULT_PORT = 8000;

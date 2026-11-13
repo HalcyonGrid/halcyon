@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="InWorldz/Chattel/Chattel.csproj" />
     <Project Path="InWorldz/Chattel-AssetTools/Chattel-AssetTools.csproj" />
+    <Project Path="InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" />
     <Project Path="InWorldz/Halcyon.Physics/Halcyon.Physics.csproj" />
     <Project Path="InWorldz/Halcyon/Halcyon.csproj" />
     <Project Path="InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
@@ -26,6 +27,7 @@
     <Project Path="tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj" />
     <Project Path="tests/ChattelTests/ChattelTests.csproj" />
     <Project Path="OpenSim/Region/FrameworkTests/Halcyon.Region.Tests.csproj" />
+    <Project Path="tests/Halcyon.Aperture.Tests/Halcyon.Aperture.Tests.csproj" />
     <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
     <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
     <Project Path="tests/Halcyon.Physics.Tests/Halcyon.Physics.Tests.csproj" />

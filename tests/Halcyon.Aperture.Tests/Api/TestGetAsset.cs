@@ -30,12 +30,12 @@ using System.Net;
 using System.Text;
 using System.Linq;
 using InWorldz.Data.Assets.Stratus;
-using LibF_Stop;
+using Halcyon.Aperture;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
 
-namespace f_stopHttpApiTests {
+namespace Halcyon.Aperture.Tests.Api {
 	[TestFixture]
 	public class TestGetAsset {
 		private Guid _capId;
@@ -115,7 +115,7 @@ namespace f_stopHttpApiTests {
 				Type = type,
 			};
 
-			f_stopHttpApiTests.Setup.LocalStorage.StoreAsset(asset);
+			Setup.LocalStorage.StoreAsset(asset);
 
 			return asset;
 		}

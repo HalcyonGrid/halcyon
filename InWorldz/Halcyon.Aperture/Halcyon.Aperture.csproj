@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Aperture: the HTTP server on each region server host that sends textures and meshes to viewers
+    (port 8000 by default). The simulator registers capabilities with it and pauses, resumes and
+    rate-limits them (OpenSim/Region/CoreModules/Capabilities/AssetCapsModule.cs).
+
+    Imported from kf6kjg/f-stop with its history and ported from .NET Framework and Nancy to
+    ASP.NET Core (ADR 0027). It replaces the C++ Aperture, which is retired.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aperture</AssemblyName>
+    <RootNamespace>Halcyon.Aperture</RootNamespace>
+    <Description>Serves textures and meshes to viewers over HTTP, reading assets through Chattel.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="log4net" />
+    <PackageReference Include="nini-core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Chattel/Chattel.csproj" />
+    <ProjectReference Include="../Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.Aperture.Tests" />
+  </ItemGroup>
+
+  <!-- Until the Nancy router and host are replaced by ASP.NET Core (next commits). -->
+  <ItemGroup>
+    <Compile Remove="F_Stop.cs;F_StopBootstrapper.cs;F_StopRouter.cs;Program.cs" />
+  </ItemGroup>
+
+  <!--
+    Put aperture next to the simulator's executable, so the files a region server needs are in one
+    place (Directory.Build.props sends all output under artifacts/).
+  -->
+  <Target Name="PlaceBesideSimulator" AfterTargets="Build" Condition="'$(OutDir)' != ''">
+    <ItemGroup>
+      <ApertureOutput Include="$(OutDir)**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ApertureOutput)"
+          DestinationFiles="@(ApertureOutput->'$(ArtifactsPath)/bin/Halcyon/$(Configuration.ToLowerInvariant())/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -26,7 +26,7 @@
 using System;
 using System.Runtime.Serialization;
 
-namespace LibF_Stop {
+namespace Halcyon.Aperture {
 	internal class AssetAlreadySetException : Exception {
 		public AssetAlreadySetException() {
 		}

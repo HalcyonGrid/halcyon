@@ -26,7 +26,7 @@
 using NUnit.Framework;
 using System;
 
-namespace f_stopHttpApiTests {
+namespace Halcyon.Aperture.Tests.Api {
 	[TestFixture]
 	public class TestLimitCap {
 		// TODO: Tests for API cap limit
