@@ -56,26 +56,13 @@ namespace CompilerTests
         {
             try
             {
-                AssemblerLexer lex = new AssemblerLexer(input);
-                CommonTokenStream tokens = new CommonTokenStream(lex);
-                AssemblerParser p = new AssemblerParser(tokens);
                 BytecodeGenerator gen = new BytecodeGenerator(Defaults.SystemMethods.Values);
-                
-                p.SetGenerator(gen);
-                if (_traceDestination != null)
-                {
-                    p.TraceDestination = _traceDestination;
-                }
-                else
-                {
-                    p.TraceDestination = Console.Out;
-                }
+                Assembler assembler = new Assembler(gen, _traceDestination ?? Console.Out);
+                assembler.Assemble(input.Substring(0, input.Count));
 
-                p.program();
-
-                if (p.NumberOfSyntaxErrors > 0 && _listener != null)
+                if (assembler.SyntaxErrors > 0 && _listener != null)
                 {
-                    _listener.Error(Convert.ToString(p.NumberOfSyntaxErrors) + " syntax error(s)");
+                    _listener.Error(Convert.ToString(assembler.SyntaxErrors) + " syntax error(s)");
                     return;
                 }
 

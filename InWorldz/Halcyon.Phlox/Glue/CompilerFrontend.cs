@@ -199,21 +199,16 @@ namespace Halcyon.Phlox.Glue
                 //
                 // Bytecode compilation
                 //
-                AssemblerLexer alex = new AssemblerLexer(new ANTLRStringStream(assembly));
-                CommonTokenStream atokens = new CommonTokenStream(alex);
-                AssemblerParser ap = new AssemblerParser(atokens);
                 BytecodeGenerator bcgen = new BytecodeGenerator(Defaults.SystemMethods.Values);
-
-                ap.SetGenerator(bcgen);
-                ap.TraceDestination = _traceRedirect;
+                Assembler assembler = new Assembler(bcgen, _traceRedirect);
 
                 try
                 {
-                    ap.program();
+                    assembler.Assemble(assembly);
 
-                    if (_listener.HasErrors() || alex.NumberOfSyntaxErrors > 0 || ap.NumberOfSyntaxErrors > 0)
+                    if (_listener.HasErrors() || assembler.LexerErrors > 0 || assembler.SyntaxErrors > 0)
                     {
-                        _listener.Error(Convert.ToString(ap.NumberOfSyntaxErrors) + " bytecode generation error(s)");
+                        _listener.Error(Convert.ToString(assembler.SyntaxErrors) + " bytecode generation error(s)");
                         return null;
                     }
 

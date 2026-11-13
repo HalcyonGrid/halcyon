@@ -40,15 +40,12 @@ namespace PhloxGolden
             CompiledScript script = null;
             try
             {
-                var lexer = new AssemblerLexer(new Antlr.Runtime.ANTLRStringStream(source));
-                var parser = new AssemblerParser(new Antlr.Runtime.CommonTokenStream(lexer));
                 var generator = new BytecodeGenerator(Defaults.SystemMethods.Values);
-                parser.SetGenerator(generator);
-                parser.TraceDestination = trace;
-                parser.program();
-                if (listener.HasErrors() || lexer.NumberOfSyntaxErrors > 0 || parser.NumberOfSyntaxErrors > 0)
+                var assembler = new Assembler(generator, trace);
+                assembler.Assemble(source);
+                if (listener.HasErrors() || assembler.LexerErrors > 0 || assembler.SyntaxErrors > 0)
                 {
-                    listener.Error(Convert.ToString(parser.NumberOfSyntaxErrors, CultureInfo.InvariantCulture) + " bytecode generation error(s)");
+                    listener.Error(Convert.ToString(assembler.SyntaxErrors, CultureInfo.InvariantCulture) + " bytecode generation error(s)");
                 }
                 else
                 {

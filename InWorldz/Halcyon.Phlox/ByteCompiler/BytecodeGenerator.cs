@@ -7,7 +7,6 @@ using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
 using Halcyon.Phlox.Util;
 
-using Antlr.Runtime;
 using LibreMetaverse;
 
 namespace Halcyon.Phlox.ByteCompiler
@@ -132,7 +131,7 @@ namespace Halcyon.Phlox.ByteCompiler
             }
         }
 
-        public void Gen(IToken instrToken)
+        public void Gen(AsmToken instrToken)
         {
             OpCode code;
             if (!_instructionOpCodeMap.TryGetValue(instrToken.Text, out code))
@@ -144,19 +143,19 @@ namespace Halcyon.Phlox.ByteCompiler
             _code[_ip++] = (byte)code;
         }
 
-        public void Gen(IToken instrToken, IToken operandToken)
+        public void Gen(AsmToken instrToken, AsmToken operandToken)
         {
             Gen(instrToken);
             GenOperand(operandToken);
         }
 
-        public void Gen(IToken instrToken, IToken oToken1, IToken oToken2)
+        public void Gen(AsmToken instrToken, AsmToken oToken1, AsmToken oToken2)
         {
             Gen(instrToken, oToken1);
             GenOperand(oToken2);
         }
 
-        public void Gen(IToken instrToken, IToken oToken1, IToken oToken2, IToken oToken3)
+        public void Gen(AsmToken instrToken, AsmToken oToken1, AsmToken oToken2, AsmToken oToken3)
         {
             Gen(instrToken, oToken1, oToken2);
             GenOperand(oToken3);
@@ -284,19 +283,19 @@ namespace Halcyon.Phlox.ByteCompiler
             return retval.ToString();
         }
 
-        public void GenOperand(IToken operand)
+        public void GenOperand(AsmToken operand)
         {
             int val = 0;
             switch (operand.Type)
             {
-                case AssemblerParser.INT: val = ConvertToInt(operand.Text); break;
-                case AssemblerParser.FLOAT: val = GetConstantPoolIndex(Convert.ToSingle(operand.Text, System.Globalization.CultureInfo.InvariantCulture)); break;
-                case AssemblerParser.STRING: val = GetConstantPoolIndex(UnescapeStringChars(operand.Text)); break;
-                case AssemblerParser.VECTOR: val = GetConstantPoolIndex(Vector3.Parse(operand.Text)); break;
-                case AssemblerParser.ROTATION: val = GetConstantPoolIndex(Quaternion.Parse(operand.Text)); break;
-                case AssemblerParser.FUNC: val = GetFunctionIndex(operand.Text); break;
-                case AssemblerParser.ID: val = GetLabelAddress(operand.Text); break;
-                case AssemblerParser.STATE_ID: val = GetStateId(operand.Text); break;
+                case AsmToken.INT: val = ConvertToInt(operand.Text); break;
+                case AsmToken.FLOAT: val = GetConstantPoolIndex(Convert.ToSingle(operand.Text, System.Globalization.CultureInfo.InvariantCulture)); break;
+                case AsmToken.STRING: val = GetConstantPoolIndex(UnescapeStringChars(operand.Text)); break;
+                case AsmToken.VECTOR: val = GetConstantPoolIndex(Vector3.Parse(operand.Text)); break;
+                case AsmToken.ROTATION: val = GetConstantPoolIndex(Quaternion.Parse(operand.Text)); break;
+                case AsmToken.FUNC: val = GetFunctionIndex(operand.Text); break;
+                case AsmToken.ID: val = GetLabelAddress(operand.Text); break;
+                case AsmToken.STATE_ID: val = GetStateId(operand.Text); break;
 
                 default: throw new GenerationException(String.Format("Invalid operand type {0} in GenOperand()", operand.Type));
             }
@@ -361,7 +360,7 @@ namespace Halcyon.Phlox.ByteCompiler
             }
         }
 
-        public void DefineFunction(IToken idToken, int nargs, int nlocals)
+        public void DefineFunction(AsmToken idToken, int nargs, int nlocals)
         {
             FunctionSymbol searchSym;
             if (_functions.TryGetValue(idToken.Text, out searchSym))
@@ -384,7 +383,7 @@ namespace Halcyon.Phlox.ByteCompiler
             }
         }
 
-        public void DefineLabel(IToken idToken)
+        public void DefineLabel(AsmToken idToken)
         {
             LabelSymbol label;
             if (_labels.TryGetValue(idToken.Text, out label))
@@ -408,7 +407,7 @@ namespace Halcyon.Phlox.ByteCompiler
             }
         }
 
-        public void DefineEventHandler(IToken stateIdToken, IToken idToken, int nargs, int nlocals)
+        public void DefineEventHandler(AsmToken stateIdToken, AsmToken idToken, int nargs, int nlocals)
         {
             int stateId;
             if (!_states.TryGetValue(stateIdToken.Text, out stateId))
@@ -431,7 +430,7 @@ namespace Halcyon.Phlox.ByteCompiler
             }
         }
 
-        public void DefineState(IToken stateId)
+        public void DefineState(AsmToken stateId)
         {
             if (_states.ContainsKey(stateId.Text))
             {
