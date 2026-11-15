@@ -43,6 +43,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Implemented | 2026-11-12 |
 | 0026 | [Chattel and the WHIP client move into this repository; they stay published packages](0026-chattel-and-whip-client-move-here.md) | Implemented | 2026-11-12 |
 | 0027 | [Aperture comes into this repository as C#, from f-stop; the C++ server is retired](0027-aperture-in-csharp-from-f-stop.md) | Accepted | 2026-11-13 |
+| 0028 | [Container images, health endpoints and Kubernetes](0028-container-images-health-endpoints-and-kubernetes.md) | Accepted | 2026-11-14 |
 
 Records from 0008 onward document the 2026 modernization.
 
