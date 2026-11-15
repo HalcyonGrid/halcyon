@@ -280,12 +280,10 @@ namespace Halcyon.Physics
         /// </summary>
         private Lazy<List<JoltPrim>> _primsBeingWatchedForDeletes = new Lazy<List<JoltPrim>>();
 
-#if PORT_PENDING_VEHICLES
         /// <summary>
         /// Vehicle simulation entrypoint
         /// </summary>
         private Vehicle.VehicleDynamics _vehicleDynamics;
-#endif
 
 
         internal Dictionary<JoltPrim, RelatedShapes> ChildShapes
@@ -313,6 +311,49 @@ namespace Halcyon.Physics
         internal bool IsKinematic
         {
             get { return _hasBody && _motionType == MotionType.Kinematic; }
+        }
+
+        /// <summary>The body's velocity: PhysX's RigidDynamic.LinearVelocity, for the vehicle code.</summary>
+        internal LibreMetaverse.Vector3 BodyLinearVelocity
+        {
+            get { return PhysUtil.JoltVectorToOmv(Bodies.GetLinearVelocity(_body)); }
+        }
+
+        /// <summary>PhysX's RigidDynamic.AngularVelocity, for the vehicle code.</summary>
+        internal LibreMetaverse.Vector3 BodyAngularVelocity
+        {
+            get { return PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body)); }
+        }
+
+        /// <summary>
+        /// The principal moments of inertia (PhysX's MassSpaceInertiaTensor), as computed by
+        /// <see cref="UpdateMassAndInertia"/>.
+        /// </summary>
+        internal LibreMetaverse.Vector3 MassSpaceInertiaTensor
+        {
+            get { return _massSpaceInertiaTensor; }
+        }
+
+        /// <summary>
+        /// Whether the body may fall asleep. PhysX's vehicles set a sleep threshold of zero to stay
+        /// awake; that is this, false.
+        /// </summary>
+        internal void SetAllowSleeping(bool allow)
+        {
+            if (!_hasBody) return;
+
+            BodyLockInterface locks = _scene.World.System.BodyLockInterface;
+            BodyLockWrite bodyLock;
+            locks.LockWrite(_body, out bodyLock);
+            try
+            {
+                if (bodyLock.Succeeded)
+                    bodyLock.Body.AllowSleeping = allow;
+            }
+            finally
+            {
+                locks.UnlockWrite(bodyLock);
+            }
         }
 
         private BodyInterface Bodies
@@ -527,13 +568,11 @@ namespace Halcyon.Physics
 
             this.AssignActor(myActor, myShape, _isPhysical, DeleteActorFlags.None);
 
-#if PORT_PENDING_VEHICLES
             if (_properties.VehicleProps != null && _properties.VehicleProps.Type != VehicleType.None)
             {
                 //init dynamics
                 CheckCreateVehicleDynamics();
             }
-#endif
         }
 
         private void AssignActor(JoltActor myActor, PhysicsShape newShape, bool isPhysical, DeleteActorFlags flags)
@@ -1575,10 +1614,8 @@ namespace Halcyon.Physics
 
         private void UpdateDynamicForVehicleDynamics(float timeStep, uint frameNum)
         {
-#if PORT_PENDING_VEHICLES
             if (_vehicleDynamics != null && IsFreeDynamic)
                 _vehicleDynamics.Simulate(timeStep, frameNum);
-#endif
         }
 
         private static Random _PrimRand = new Random();
@@ -1598,7 +1635,7 @@ namespace Halcyon.Physics
 
                 System.Numerics.Vector3 f2 = new System.Numerics.Vector3(fx,fy,fz);
 
-                Bodies.AddLinearVelocity(_body, f2);    //PhysX ForceMode.VelocityChange
+                _scene.PendingImpulses.AddLinearVelocity(_body, f2);    //PhysX ForceMode.VelocityChange
             }
         }
 
@@ -1723,11 +1760,11 @@ namespace Halcyon.Physics
                     if (_properties.ForceIsLocal)
                     {
                         //a local impulse at the centre of mass
-                        Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt((_properties.Force * timeStep) * _rotation));
+                        _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt((_properties.Force * timeStep) * _rotation));
                     }
                     else
                     {
-                        Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Force * timeStep));
+                        _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Force * timeStep));
                     }
                 }
 
@@ -1760,7 +1797,7 @@ namespace Halcyon.Physics
                         }
 
                         // m_log.DebugFormat("[Buoyancy] f={0} zvel={1} dp={2} at {3} b={4} gm={5}", force, _dynActor.LinearVelocity.Z, _positiondeltaz, _position, _properties.Buoyancy, _properties.Material.GravityMultiplier);
-                        Bodies.AddImpulse(_body, new System.Numerics.Vector3(0.0f, 0.0f, force * timeStep));
+                        _scene.PendingImpulses.AddImpulse(_body, new System.Numerics.Vector3(0.0f, 0.0f, force * timeStep));
                         _lastposition = _position;
                     }
                 }
@@ -2013,24 +2050,24 @@ namespace Halcyon.Physics
                 switch (type)
                 {
                     case ForceType.LocalAngularImpulse:
-                        Bodies.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(force * _rotation));
+                        _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(force * _rotation));
                         break;
 
                     case ForceType.GlobalAngularImpulse:  // this really means GlobalAngularImpulse
-                        Bodies.AddAngularImpulse(_body, pforce);
+                        _scene.PendingImpulses.AddAngularImpulse(_body, pforce);
                         break;
 
                     case ForceType.LocalLinearImpulse:
                         //a local impulse at the centre of mass
-                        Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(force * _rotation));
+                        _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt(force * _rotation));
                         break;
 
                     case ForceType.GlobalLinearImpulse:
                         if (poffset == System.Numerics.Vector3.Zero)
-                            Bodies.AddImpulse(_body, pforce);
+                            _scene.PendingImpulses.AddImpulse(_body, pforce);
                         else
                             //the offset is in the body's frame, from its origin (the root prim)
-                            Bodies.AddImpulse(_body, pforce, PhysUtil.OmvVectorToJolt(_position + forceOffset * _rotation));
+                            _scene.PendingImpulses.AddImpulse(_body, pforce, PhysUtil.OmvVectorToJolt(_position + forceOffset * _rotation));
                         break;
 
                     case ForceType.ReplaceGlobalAngularVelocity:
@@ -2065,7 +2102,7 @@ namespace Halcyon.Physics
             }
 
             //PhysX applied two velocity changes for the local case, -current then +force: the same
-            Bodies.AddLinearVelocity(_body, PhysUtil.OmvVectorToJolt(force - currLinearVel));
+            _scene.PendingImpulses.AddLinearVelocity(_body, PhysUtil.OmvVectorToJolt(force - currLinearVel));
         }
 
         private void ReplaceAngularVelocity(LibreMetaverse.Vector3 force, bool local)
@@ -2089,7 +2126,7 @@ namespace Halcyon.Physics
         /// </summary>
         private void AddAngularVelocityChange(LibreMetaverse.Vector3 change)
         {
-            Bodies.AddLinearAndAngularVelocity(_body, System.Numerics.Vector3.Zero, PhysUtil.OmvVectorToJolt(change));
+            _scene.PendingImpulses.AddLinearAndAngularVelocity(_body, System.Numerics.Vector3.Zero, PhysUtil.OmvVectorToJolt(change));
         }
 
         /// <summary>
@@ -2097,7 +2134,7 @@ namespace Halcyon.Physics
         /// </summary>
         private void AddLinearVelocityChange(LibreMetaverse.Vector3 change)
         {
-            Bodies.AddLinearVelocity(_body, PhysUtil.OmvVectorToJolt(change));
+            _scene.PendingImpulses.AddLinearVelocity(_body, PhysUtil.OmvVectorToJolt(change));
         }
 
         private void ChangeToChild(JoltPrim parent, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
@@ -3429,12 +3466,10 @@ namespace Halcyon.Physics
                 if (_isPhysical)
                 {
                     SetKinematicFlag(true);
-#if PORT_PENDING_VEHICLES
                     if (_vehicleDynamics != null)
                     {
                         _vehicleDynamics.OnPhysicsSuspended();
                     }
-#endif
                 }
 
                 lock (_properties)
@@ -3504,12 +3539,10 @@ namespace Halcyon.Physics
                     //kick the prim to resume its velocity
                     Bodies.SetLinearAndAngularVelocity(_body, PhysUtil.OmvVectorToJolt(_velocity), PhysUtil.OmvVectorToJolt(_angularVelocity));
 
-#if PORT_PENDING_VEHICLES
                     if (_vehicleDynamics != null)
                     {
                         _vehicleDynamics.OnPhysicsResumed();
                     }
-#endif
 
                     RequestPhysicsTerseUpdate();
                 }
@@ -3622,7 +3655,6 @@ namespace Halcyon.Physics
             }
         }
 
-#if PORT_PENDING_VEHICLES
         public override void SetVehicleType(VehicleType type)
         {
             _scene.QueueCommand(
@@ -3729,7 +3761,7 @@ namespace Halcyon.Physics
                 lock (_properties)
                 {
                     if (_vehicleDynamics == null)
-                        _vehicleDynamics = new Vehicle.VehicleDynamics(this, _properties.VehicleProps, _scene.SceneImpl.Physics, _scene);
+                        _vehicleDynamics = new Vehicle.VehicleDynamics(this, _properties.VehicleProps, _scene);
                 }
             }
         }
@@ -3754,7 +3786,6 @@ namespace Halcyon.Physics
             }
         }
 
-#endif
 
         public override byte[] GetSerializedPhysicsShapes()
         {

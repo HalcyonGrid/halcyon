@@ -44,6 +44,12 @@ namespace Halcyon.Physics.Tests
         /// <summary>Where the centre of a standing avatar is above what it stands on.</summary>
         private const float StandingCentre = AvatarHeight / 2f;
 
+        /// <summary>
+        /// Platforms the tests move by hand, too heavy for the avatar's kicks (which come with
+        /// a large spurious torque, see JoltCharacter.KickOrRideOnPrim) to tip them.
+        /// </summary>
+        private static readonly Material Heavy = new Material(Material.WOOD.StaticFriction, Material.WOOD.DynamicFriction, 0f, 1.0e6f);
+
         private PhysicsActor AddAvatar(Vector3 position, bool flying = false)
         {
             // The simulator passes a size of (0, 0, height).
@@ -252,7 +258,7 @@ namespace Halcyon.Physics.Tests
             // A large physical platform in the air, held level and moved east at 1 m/s. PhysX
             // carried an avatar on a physical prim (wider than 1.25 m) once it had stood there
             // for a second; until then the platform slides under it.
-            JoltPrim platform = AddPhysicalBox(new Vector3(128f, 60f, Ground + 5f), new Vector3(6f, 6f, 0.5f));
+            JoltPrim platform = AddPhysicalBox(new Vector3(128f, 60f, Ground + 5f), new Vector3(6f, 6f, 0.5f), Heavy);
             PhysicsActor avatar = AddAvatar(new Vector3(128f, 60f, Ground + 5.25f + StandingCentre + 0.3f));
 
             float platformStartX = 0f;
@@ -281,7 +287,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarDoesNotRideAPrimSmallerThanTheLimit()
         {
-            JoltPrim platform = AddPhysicalBox(new Vector3(128f, 30f, Ground + 5f), new Vector3(1f, 1f, 0.5f));
+            JoltPrim platform = AddPhysicalBox(new Vector3(128f, 30f, Ground + 5f), new Vector3(1f, 1f, 0.5f), Heavy);
             PhysicsActor avatar = AddAvatar(new Vector3(128f, 30f, Ground + 5.25f + StandingCentre + 0.3f));
 
             float avatarStartX = Where(avatar).X;

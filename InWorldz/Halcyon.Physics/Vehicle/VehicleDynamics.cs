@@ -37,8 +37,9 @@ using OpenSim.Framework;
 using LibreMetaverse;
 using log4net;
 using System.Reflection;
+using OpenSim.Region.Physics.Manager;
 
-namespace InWorldz.PhysxPhysics.Vehicle
+namespace Halcyon.Physics.Vehicle
 {
     public static class Mathz
     {
@@ -54,6 +55,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
     /// <summary>   
     /// The internal limits to various vehicle parameters
     /// </summary>
+    /// <summary>
+    /// How a force is applied: PhysX's ForceMode, the vocabulary this code was written in.
+    /// </summary>
+    internal enum ForceMode
+    {
+        Force,
+        Impulse,
+        VelocityChange,
+        Acceleration,
+    }
+
     internal class VehicleLimits
     {
         // The interaction between these limits are nonintuitive. Test all cases before settling on any changes.
@@ -144,7 +156,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <summary>
         /// Our actual physics actor
         /// </summary>
-        private PhysxPrim _actor;
+        private JoltPrim _actor;
 
         /// <summary>
         /// We shadow the vehicle properties here so that we don't have to take a lock every
@@ -155,12 +167,11 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <summary>
         /// The physx physics object
         /// </summary>
-        private PhysX.Physics _physics;
 
         /// <summary>
         /// The physx scene
         /// </summary>
-        private PhysxScene _scene;
+        private JoltScene _scene;
     
         /// <summary>
         /// This is the region's ID used to determine if the instance
@@ -199,7 +210,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         private LibreMetaverse.Vector3 localAngularVel;
         private LibreMetaverse.Vector3 localLinearVel;
 
-        public VehicleDynamics(PhysxPrim physxPrim, VehicleProperties shadowProps, PhysX.Physics physics, PhysxScene scene)
+        public VehicleDynamics(JoltPrim physxPrim, VehicleProperties shadowProps, JoltScene scene)
         {
             _angularstatsX = new RunningStat();
             _angularstatsY = new RunningStat();
@@ -210,9 +221,8 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             _actor = physxPrim;
             _props = new VehicleProperties();
-            _physics = physics;
             _scene = scene;
-            _motor = new VehicleMotor(ref _actor, ref _props, ref _physics, ref _scene);
+            _motor = new VehicleMotor(ref _actor, ref _props, ref _scene);
 
             // Preset the defaults and new common keys. This ensures scripts with older versions of saved state
             // do not crash the simulator since the new keys do not exist in the old state.
@@ -353,10 +363,10 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <returns>clamped_newvalue</returns>
         internal static LibreMetaverse.Quaternion ClampRotationParam(RotationParams param, LibreMetaverse.Quaternion newValue)
         {
-            if (float.IsNaN(newValue.X))    newValue.X = 0;
-            if (float.IsNaN(newValue.Y))    newValue.Y = 0;
-            if (float.IsNaN(newValue.Z))    newValue.Z = 0;
-            if (float.IsNaN(newValue.W))    newValue.W = 0;
+            if (float.IsNaN(newValue.X))    newValue = newValue.WithX(0);
+            if (float.IsNaN(newValue.Y))    newValue = newValue.WithY(0);
+            if (float.IsNaN(newValue.Z))    newValue = newValue.WithZ(0);
+            if (float.IsNaN(newValue.W))    newValue = newValue.WithW(0);
 
             switch (param)
             {
@@ -385,76 +395,76 @@ namespace InWorldz.PhysxPhysics.Vehicle
         /// <returns>clamped_newvalue</returns>
         internal static LibreMetaverse.Vector3 ClampVectorParam(VectorParams param, LibreMetaverse.Vector3 newValue)
         {
-            if (float.IsNaN(newValue.X))    newValue.X = 0;
-            if (float.IsNaN(newValue.Y))    newValue.Y = 0;
-            if (float.IsNaN(newValue.Z))    newValue.Z = 0;
+            if (float.IsNaN(newValue.X))    newValue = newValue.WithX(0);
+            if (float.IsNaN(newValue.Y))    newValue = newValue.WithY(0);
+            if (float.IsNaN(newValue.Z))    newValue = newValue.WithZ(0);
 
             switch (param)
             {
                 case VectorParams.VehicleAngularMotorDirection:
-                    newValue.X = Utils.Clamp(newValue.X, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
-                    newValue.Y = Utils.Clamp(newValue.Y, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
-                    newValue.Z = Utils.Clamp(newValue.Z, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
                     break;
 
                 case VectorParams.VehicleLinearMotorDirection:
-                    newValue.X = Utils.Clamp(newValue.X, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity);
-                    newValue.Y = Utils.Clamp(newValue.Y, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity);
-                    newValue.Z = Utils.Clamp(newValue.Z, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity));
                     break;
 
                 case VectorParams.VehicleAngularMotorDecayTimescale:
-                    newValue.X = Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Y = Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Z = Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
                     break;
 
                 case VectorParams.VehicleAngularMotorTimescale:
-                    newValue.X = Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Y = Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Z = Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
                     break;
 
                 case VectorParams.VehicleLinearMotorDecayTimescale:
-                    newValue.X = Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Y = Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Z = Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
                     break;
 
                 case VectorParams.VehicleLinearMotorTimescale:
-                    newValue.X = Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Y = Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Z = Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
                     break;
 
                 case VectorParams.VehicleLinearMotorOffset:
-                    newValue.X = Utils.Clamp(newValue.X, -VehicleLimits.MaxLinearOffset, VehicleLimits.MaxLinearOffset);
-                    newValue.Y = Utils.Clamp(newValue.Y, -VehicleLimits.MaxLinearOffset, VehicleLimits.MaxLinearOffset);
-                    newValue.Z = Utils.Clamp(newValue.Z, -VehicleLimits.MaxLinearOffset, VehicleLimits.MaxLinearOffset);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, -VehicleLimits.MaxLinearOffset, VehicleLimits.MaxLinearOffset));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, -VehicleLimits.MaxLinearOffset, VehicleLimits.MaxLinearOffset));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, -VehicleLimits.MaxLinearOffset, VehicleLimits.MaxLinearOffset));
                     break;
 
                 case VectorParams.VehicleAngularFrictionTimescale:
-                    newValue.X = Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Y = Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Z = Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
                     break;
 
                 case VectorParams.VehicleLinearFrictionTimescale:
-                    newValue.X = Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Y = Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
-                    newValue.Z = Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, VehicleLimits.MinPhysicsTimestep, VehicleLimits.MaxTimescale));
                     break;
 
                 case VectorParams.VehicleLinearWindEfficiency:
-                    newValue.X = Utils.Clamp(newValue.X, -10.0f, 10.0f);
-                    newValue.Y = Utils.Clamp(newValue.Y, -10.0f, 10.0f);
-                    newValue.Z = Utils.Clamp(newValue.Z, -10.0f, 10.0f);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, -10.0f, 10.0f));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, -10.0f, 10.0f));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, -10.0f, 10.0f));
                     break;
 
                 case VectorParams.VehicleAngularWindEfficiency:
-                    newValue.X = Utils.Clamp(newValue.X, -10.0f, 10.0f);
-                    newValue.Y = Utils.Clamp(newValue.Y, -10.0f, 10.0f);
-                    newValue.Z = Utils.Clamp(newValue.Z, -10.0f, 10.0f);
+                    newValue = newValue.WithX(Utils.Clamp(newValue.X, -10.0f, 10.0f));
+                    newValue = newValue.WithY(Utils.Clamp(newValue.Y, -10.0f, 10.0f));
+                    newValue = newValue.WithZ(Utils.Clamp(newValue.Z, -10.0f, 10.0f));
                     break;
             }
 
@@ -581,36 +591,36 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Per axis, when velocities are opposing, make a two-frame average to eliminate that physX jitter.
 
             // Angular
-            if ((worldAngularVel.X * _actor.DynActorImpl.AngularVelocity.X) >= 0)
-                worldAngularVel.X = _actor.DynActorImpl.AngularVelocity.X;
+            if ((worldAngularVel.X * _actor.BodyAngularVelocity.X) >= 0)
+                worldAngularVel = worldAngularVel.WithX(_actor.BodyAngularVelocity.X);
             else
-                worldAngularVel.X  = worldAngularVel.X * 0.5f + _actor.DynActorImpl.AngularVelocity.X * 0.5f;
+                worldAngularVel = worldAngularVel.WithX(worldAngularVel.X * 0.5f + _actor.BodyAngularVelocity.X * 0.5f);
 
-            if ((worldAngularVel.Y * _actor.DynActorImpl.AngularVelocity.Y) >= 0)
-                worldAngularVel.Y = _actor.DynActorImpl.AngularVelocity.Y;
+            if ((worldAngularVel.Y * _actor.BodyAngularVelocity.Y) >= 0)
+                worldAngularVel = worldAngularVel.WithY(_actor.BodyAngularVelocity.Y);
             else
-                worldAngularVel.Y  = worldAngularVel.Y * 0.5f + _actor.DynActorImpl.AngularVelocity.Y * 0.5f;
+                worldAngularVel = worldAngularVel.WithY(worldAngularVel.Y * 0.5f + _actor.BodyAngularVelocity.Y * 0.5f);
 
-            if ((worldAngularVel.Z * _actor.DynActorImpl.AngularVelocity.Z) >= 0)
-                worldAngularVel.Z = _actor.DynActorImpl.AngularVelocity.Z;
+            if ((worldAngularVel.Z * _actor.BodyAngularVelocity.Z) >= 0)
+                worldAngularVel = worldAngularVel.WithZ(_actor.BodyAngularVelocity.Z);
             else
-                worldAngularVel.Z  = worldAngularVel.Z * 0.5f + _actor.DynActorImpl.AngularVelocity.Z * 0.5f;
+                worldAngularVel = worldAngularVel.WithZ(worldAngularVel.Z * 0.5f + _actor.BodyAngularVelocity.Z * 0.5f);
 
             //Linear
-            if ((worldLinearVel.X * _actor.DynActorImpl.LinearVelocity.X) >= 0)
-                worldLinearVel.X = _actor.DynActorImpl.LinearVelocity.X;
+            if ((worldLinearVel.X * _actor.BodyLinearVelocity.X) >= 0)
+                worldLinearVel = worldLinearVel.WithX(_actor.BodyLinearVelocity.X);
             else
-                worldLinearVel.X  = worldLinearVel.X * 0.5f + _actor.DynActorImpl.LinearVelocity.X * 0.5f;
+                worldLinearVel = worldLinearVel.WithX(worldLinearVel.X * 0.5f + _actor.BodyLinearVelocity.X * 0.5f);
 
-            if ((worldLinearVel.Y * _actor.DynActorImpl.LinearVelocity.Y) >= 0)
-                worldLinearVel.Y = _actor.DynActorImpl.LinearVelocity.Y;
+            if ((worldLinearVel.Y * _actor.BodyLinearVelocity.Y) >= 0)
+                worldLinearVel = worldLinearVel.WithY(_actor.BodyLinearVelocity.Y);
             else
-                worldLinearVel.Y  = worldLinearVel.Y * 0.5f + _actor.DynActorImpl.LinearVelocity.Y * 0.5f;
+                worldLinearVel = worldLinearVel.WithY(worldLinearVel.Y * 0.5f + _actor.BodyLinearVelocity.Y * 0.5f);
 
-            if ((worldLinearVel.Z * _actor.DynActorImpl.LinearVelocity.Z) >= 0)
-                worldLinearVel.Z = _actor.DynActorImpl.LinearVelocity.Z;
+            if ((worldLinearVel.Z * _actor.BodyLinearVelocity.Z) >= 0)
+                worldLinearVel = worldLinearVel.WithZ(_actor.BodyLinearVelocity.Z);
             else
-                worldLinearVel.Z  = worldLinearVel.Z * 0.5f + _actor.DynActorImpl.LinearVelocity.Z * 0.5f;
+                worldLinearVel = worldLinearVel.WithZ(worldLinearVel.Z * 0.5f + _actor.BodyLinearVelocity.Z * 0.5f);
 
             localAngularVel  = worldAngularVel * LibreMetaverse.Quaternion.Inverse(rotation);
             localLinearVel   = worldLinearVel * LibreMetaverse.Quaternion.Inverse(rotation);
@@ -630,7 +640,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
                 // Do this to prevent a phantom stall-detection at the crossing
                 // object rez or object made physical.
-                _props.Dynamics.LastAccessTOD = DateTime.Now;
+                _props.Dynamics.LastAccessTOD = _scene.WallClock();
                 SetVehicleDefaultActions();
             }
 
@@ -675,8 +685,8 @@ namespace InWorldz.PhysxPhysics.Vehicle
             if (_actor.Position.Z - gnd < VehicleLimits.MaxGroundPenetration)
             {
                 LibreMetaverse.Vector3 zforce = LibreMetaverse.Vector3.Zero;
-                zforce.Z = 1.0f + Math.Abs(localLinearVel.Z * 3.0f);
-                _actor.DynActorImpl.AddForce(PhysUtil.OmvVectorToPhysx(zforce), PhysX.ForceMode.VelocityChange, true);
+                zforce = zforce.WithZ(1.0f + Math.Abs(localLinearVel.Z * 3.0f));
+                _motor.AddBodyForce(zforce, ForceMode.VelocityChange, true);
             }
 
             // -------------------------------------------------------------------------------------------
@@ -776,7 +786,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             _props.Dynamics.WaterDirection = Vector3.Zero;
 
             // This can be called before the dynamic actor has been set up.
-            if (_actor.DynActorImpl == null) return;
+            if (!_actor.HasDynActor) return;
 
             // Another minor hack. There is no nicer way to do this since the proper way would
             // be to plumb mouselook, point and wind shift events to communicate with the object
@@ -784,9 +794,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
             if ((_props.Flags & (VehicleFlags.MouselookBank | VehicleFlags.MouselookSteer | 
                                  VehicleFlags.MousePointBank | VehicleFlags.MousePointSteer |
                                  VehicleFlags.ReactToCurrents | VehicleFlags.ReactToWind)) != 0)
-                _actor.DynActorImpl.SleepThreshold = 0.0f;
+                _actor.SetAllowSleeping(false);     // PhysX: a sleep threshold of zero
             else
-                _actor.DynActorImpl.SleepThreshold = PhysxPhysics.PhysxActorFactory.GetDefaultSleepThreshold();
+                _actor.SetAllowSleeping(true);      // PhysX: the default sleep threshold
         }
 
         internal void SimulateCameraBasedMotorInput(float timeStep, uint frameNum)
@@ -900,15 +910,15 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 float dy = (pos.Y - y0 * 16) / 16.0f;
                 //m_log.DebugFormat("pos={0} x0={1} x1={2} y0={3} y1={4} dx={5} dy={6}", pos, x0, x0, y0, y1, dx, dy);
 
-                wind.X =  windmatrix[y0 * 16 + x0].X * (1.0f - dx) * (1.0f - dy);
-                wind.X += windmatrix[y0 * 16 + x1].X * dx * (1.0f - dy);
-                wind.X += windmatrix[y1 * 16 + x0].X * dy * (1.0f - dx);
-                wind.X += windmatrix[y1 * 16 + x1].X * dx * dy;
+                wind = wind.WithX(windmatrix[y0 * 16 + x0].X * (1.0f - dx) * (1.0f - dy));
+                wind = wind.WithX(wind.X + (windmatrix[y0 * 16 + x1].X * dx * (1.0f - dy)));
+                wind = wind.WithX(wind.X + (windmatrix[y1 * 16 + x0].X * dy * (1.0f - dx)));
+                wind = wind.WithX(wind.X + (windmatrix[y1 * 16 + x1].X * dx * dy));
 
-                wind.Y =  windmatrix[y0 * 16 + x0].Y * (1.0f - dx) * (1.0f - dy);
-                wind.Y += windmatrix[y0 * 16 + x1].Y * dx * (1.0f - dy);
-                wind.Y += windmatrix[y1 * 16 + x0].Y * dy * (1.0f - dx);
-                wind.Y += windmatrix[y1 * 16 + x1].Y * dx * dy;
+                wind = wind.WithY(windmatrix[y0 * 16 + x0].Y * (1.0f - dx) * (1.0f - dy));
+                wind = wind.WithY(wind.Y + (windmatrix[y0 * 16 + x1].Y * dx * (1.0f - dy)));
+                wind = wind.WithY(wind.Y + (windmatrix[y1 * 16 + x0].Y * dy * (1.0f - dx)));
+                wind = wind.WithY(wind.Y + (windmatrix[y1 * 16 + x1].Y * dx * dy));
 
                 if (VehicleLimits.DebugWind) m_log.DebugFormat("[VehicleWindData] pos={0} wind={1}", _actor.Position, wind);
             }
@@ -922,22 +932,22 @@ namespace InWorldz.PhysxPhysics.Vehicle
         {
             LibreMetaverse.Vector3 windscale = _props.ParamsVec[VectorParams.VehicleLinearWindEfficiency];
             LibreMetaverse.Vector3 windvel   = _props.Dynamics.WindDirection * LibreMetaverse.Quaternion.Inverse(rotation);
-            LibreMetaverse.Vector3 wtensor   = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.MassSpaceInertiaTensor);
+            LibreMetaverse.Vector3 wtensor   = _actor.MassSpaceInertiaTensor;
 
             // The wind force tapers off once the vehicle achieves the current wind speed.
             if (localLinearVel.X * windvel.X >= 0)
-                if (Mathz.PosNeg(localLinearVel.X) * (localLinearVel.X - windvel.X) > 0) windvel.X = 0;
+                if (Mathz.PosNeg(localLinearVel.X) * (localLinearVel.X - windvel.X) > 0) windvel = windvel.WithX(0);
 
             if (localLinearVel.Y * windvel.Y >= 0)
-                if (Mathz.PosNeg(localLinearVel.Y) * (localLinearVel.Y - windvel.Y) > 0) windvel.Y = 0;
+                if (Mathz.PosNeg(localLinearVel.Y) * (localLinearVel.Y - windvel.Y) > 0) windvel = windvel.WithY(0);
 
             if (localLinearVel.Z * windvel.Z >= 0)
-                if (Mathz.PosNeg(localLinearVel.Z) * (localLinearVel.Z - windvel.Z) > 0) windvel.Z = 0;
+                if (Mathz.PosNeg(localLinearVel.Z) * (localLinearVel.Z - windvel.Z) > 0) windvel = windvel.WithZ(0);
 
             // Apply efficiency (-10 -to +10).
-            windvel.X *= windscale.X;
-            windvel.Y *= windscale.Y;
-            windvel.Z *= windscale.Z;
+            windvel = windvel.WithX(windvel.X * (windscale.X));
+            windvel = windvel.WithY(windvel.Y * (windscale.Y));
+            windvel = windvel.WithZ(windvel.Z * (windscale.Z));
 
             // Linear wind induction
             if (LibreMetaverse.Vector3.Mag(windvel) >= VehicleLimits.MinPhysicsForce)
@@ -949,31 +959,31 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 windvel *= _actor.Mass;
                 windvel *= rotation;
 
-                _actor.DynActorImpl.AddForce(PhysUtil.OmvVectorToPhysx(windvel), PhysX.ForceMode.Impulse, true);
+                _motor.AddBodyForce(windvel, ForceMode.Impulse, true);
             }
 
             // Wind roll and pitch
             windscale = _props.ParamsVec[VectorParams.VehicleAngularWindEfficiency];
             LibreMetaverse.Vector3 windrot   = _props.Dynamics.WindDirection * LibreMetaverse.Quaternion.Inverse(rotation);
 
-            windvel.X = -windrot.Y;
-            windvel.Y = windrot.X;
-            windvel.Z = 0;
+            windvel = windvel.WithX(-windrot.Y);
+            windvel = windvel.WithY(windrot.X);
+            windvel = windvel.WithZ(0);
 
             // The wind force tapers off once the vehicle achieves the current wind speed.
             if (localAngularVel.X * windvel.X >= 0)
-                if (Mathz.PosNeg(localAngularVel.X) * (localAngularVel.X - windvel.X) > 0) windvel.X = 0;
+                if (Mathz.PosNeg(localAngularVel.X) * (localAngularVel.X - windvel.X) > 0) windvel = windvel.WithX(0);
 
             if (localAngularVel.Y * windvel.Y >= 0)
-                if (Mathz.PosNeg(localAngularVel.Y) * (localAngularVel.Y - windvel.Y) > 0) windvel.Y = 0;
+                if (Mathz.PosNeg(localAngularVel.Y) * (localAngularVel.Y - windvel.Y) > 0) windvel = windvel.WithY(0);
 
             if (localAngularVel.Z * windvel.Z >= 0)
-                if (Mathz.PosNeg(localAngularVel.Z) * (localAngularVel.Z - windvel.Z) > 0) windvel.Z = 0;
+                if (Mathz.PosNeg(localAngularVel.Z) * (localAngularVel.Z - windvel.Z) > 0) windvel = windvel.WithZ(0);
 
             // Apply timescale.
-            windvel.X *= windscale.X;
-            windvel.Y *= windscale.Y;
-            windvel.Z = 0;
+            windvel = windvel.WithX(windvel.X * (windscale.X));
+            windvel = windvel.WithY(windvel.Y * (windscale.Y));
+            windvel = windvel.WithZ(0);
 
             // Wind roll induction
             if (LibreMetaverse.Vector3.Mag(windvel) >= VehicleLimits.MinPhysicsForce)
@@ -987,7 +997,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 windvel *= (wtensor * vframe);
                 windvel *= rotation;
 
-                _motor.AddTorque(windvel, PhysX.ForceMode.Impulse, "wind");
+                _motor.AddTorque(windvel, ForceMode.Impulse, "wind");
             }
         }
         #endregion
@@ -1001,7 +1011,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // The timeStep passed to the simulate method does not always reflect actual elapsed time,
             // so a timestamp is used instead for the spike detection.
             LibreMetaverse.Vector3 xyrot = PhysUtil.Rot2Euler(rotation);
-            xyrot.Z = 0;
+            xyrot = xyrot.WithZ(0);
             float angle = PhysUtil.Rot2Angle(Quaternion.CreateFromEulers(xyrot));
 
             // Diminish the spike detection as the vehicle goes off X or Y axis.
@@ -1011,11 +1021,11 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             if (Math.Abs(accel) > 100.0f)   //empirically determined magic number
             {
-                LibreMetaverse.Vector3 remvel = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.AngularVelocity) * Quaternion.Inverse(rotation);
+                LibreMetaverse.Vector3 remvel = _actor.BodyAngularVelocity * Quaternion.Inverse(rotation);
                 // Tame the X and Y rotations.
-                remvel.Z = 0;
+                remvel = remvel.WithZ(0);
                 remvel *= rotation;
-                _motor.AddTorque(-remvel, PhysX.ForceMode.VelocityChange, "spike");
+                _motor.AddTorque(-remvel, ForceMode.VelocityChange, "spike");
                 if (VehicleLimits.DebugSpikeDetection) m_log.InfoFormat("[VehicleSpike] angaccel={0} vel={1} name={2}", accel, remvel, _actor.SOPName);
             }
 
@@ -1024,12 +1034,12 @@ namespace InWorldz.PhysxPhysics.Vehicle
             accel = (localLinearVel.Z - _props.Dynamics.LocalLinearVelocity.Z) / actualstep;
             if (accel > 50.0f) //empirically determined magic number
             {
-                LibreMetaverse.Vector3 remvel = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.LinearVelocity) * Quaternion.Inverse(rotation);
+                LibreMetaverse.Vector3 remvel = _actor.BodyLinearVelocity * Quaternion.Inverse(rotation);
                 // Tame vertical and some sideways velocity kicks.
-                remvel.X = 0;
-                remvel.Y *= 0.5f;
+                remvel = remvel.WithX(0);
+                remvel = remvel.WithY(remvel.Y * (0.5f));
                 remvel *= rotation;
-                _actor.DynActorImpl.AddForce(PhysUtil.OmvVectorToPhysx(-remvel), PhysX.ForceMode.VelocityChange, true);
+                _motor.AddBodyForce(-remvel, ForceMode.VelocityChange, true);
                 if (VehicleLimits.DebugSpikeDetection) m_log.InfoFormat("[VehicleSpike] linaccel={0} vel={1} name={2}", accel, remvel, _actor.SOPName);
             }
         }
@@ -1103,7 +1113,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     {
                         force *= rotation;
                         force *= _actor.Mass;
-                        _motor.AddForce(force, PhysX.ForceMode.Force, true);
+                        _motor.AddForce(force, ForceMode.Force, true);
                     }
                 }
             }
@@ -1161,7 +1171,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                         Math.Abs(vtwix.Y) >= VehicleLimits.ThresholdAngularMotorDeltaV ||
                         Math.Abs(vtwix.Z) >= VehicleLimits.ThresholdAngularMotorDeltaV)
                     {
-                        _motor.AddTorque(vtwix, PhysX.ForceMode.VelocityChange, "deflection");
+                        _motor.AddTorque(vtwix, ForceMode.VelocityChange, "deflection");
                         if (VehicleLimits.DebugDeflection) m_log.DebugFormat("[Vehicle Deflection] Angular: force={0} pct={1} angle={2} lvel={3} sdelta={4}", vtwix, timepct, angle, localLinearVel, _props.Dynamics.ShortTermPositionDelta);
                     }
                 }
@@ -1199,14 +1209,14 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     // Stop any upward deflection
                     if ((_props.Flags & VehicleFlags.NoDeflectionUp) != 0)
                     {
-                        if (worldvel.Z > 0) worldvel.Z = 0;
+                        if (worldvel.Z > 0) worldvel = worldvel.WithZ(0);
                     }
 
                     if (Math.Abs(worldvel.X) > VehicleLimits.ThresholdLinearMotorDeltaV ||
                         Math.Abs(worldvel.Y) > VehicleLimits.ThresholdLinearMotorDeltaV ||
                         Math.Abs(worldvel.Z) > VehicleLimits.ThresholdLinearMotorDeltaV)
                     {
-                        _motor.AddForce(worldvel, PhysX.ForceMode.VelocityChange, true);
+                        _motor.AddForce(worldvel, ForceMode.VelocityChange, true);
                         if (VehicleLimits.DebugDeflection) m_log.DebugFormat("[Vehicle Deflection] Linear: force={0} nvel={1} remvel={2}", worldvel, newvel, remvel);
                     }
                 }
@@ -1232,7 +1242,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 LibreMetaverse.Vector3 yrot = new Vector3(0, 1, 0) * rotation;
                 LibreMetaverse.Vector3 xyrot = PhysUtil.Rot2Euler(rotation);
 
-                xyrot.Z = 0;
+                xyrot = xyrot.WithZ(0);
                 angle = Math.Abs(PhysUtil.Rot2Angle(Quaternion.CreateFromEulers(xyrot)));
 
                 // Airplanes have two attractors since they can fly inverted, but
@@ -1278,9 +1288,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     if ((_props.Flags & VehicleFlags.LimitRollOnly) != 0)
                     {
                         if (_props.Type == VehicleType.Airplane || _props.Type == VehicleType.Balloon)
-                            vtwix.Y = 0.0f;
+                            vtwix = vtwix.WithY(0.0f);
                         else
-                            vtwix.Y *= 0.1f;
+                            vtwix = vtwix.WithY(vtwix.Y * (0.1f));
                     }
 
                     // If overturned and there is no progress in moving toward vertical, keep increasing the force.
@@ -1303,9 +1313,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
                     // Apply efficiency which is really the damping factor.
                     LibreMetaverse.Vector3 remvel = LibreMetaverse.Vector3.Zero;
-                    LibreMetaverse.Vector3 wtensor = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.MassSpaceInertiaTensor);
-                    remvel.X = localAngularVel.X * _motor.MovementExpGrowth(efficiency, 1.0f);
-                    remvel.Y = localAngularVel.Y * _motor.MovementExpGrowth(efficiency, 1.0f);
+                    LibreMetaverse.Vector3 wtensor = _actor.MassSpaceInertiaTensor;
+                    remvel = remvel.WithX(localAngularVel.X * _motor.MovementExpGrowth(efficiency, 1.0f));
+                    remvel = remvel.WithY(localAngularVel.Y * _motor.MovementExpGrowth(efficiency, 1.0f));
 
                     // The tensor has to be remapped to the object's x/y/z coordinates.
                     vtwix *= (wtensor * vframe);
@@ -1319,7 +1329,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     {
                         // Apply angular velocity
                         attractionForces = vtwix * timeStep / timescale;
-                        _motor.AddTorque(attractionForces, PhysX.ForceMode.Impulse, "vattract add");
+                        _motor.AddTorque(attractionForces, ForceMode.Impulse, "vattract add");
                         if (VehicleLimits.DebugAttractor) m_log.DebugFormat("[Vehicle Simulate] Vertical Attract: force={0} remvel={1} angle={2} avel={3}", vtwix, remvel, angle, localAngularVel);
                     }
 
@@ -1328,7 +1338,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     {
                         if (VehicleLimits.DebugAttractor) m_log.DebugFormat("[Vehicle Simulate] Vertical Damping: remvel={0} angle={1} avel={2} laxis={3}", remvel, angle, localAngularVel, _actor.Properties.LockedAxes);
                         remvel = remvel * rotation;
-                        _motor.AddTorque(-remvel, PhysX.ForceMode.VelocityChange, "vdamping");
+                        _motor.AddTorque(-remvel, ForceMode.VelocityChange, "vdamping");
                     }
                     _props.Dynamics.LastVerticalAngle = angle;
                 }
@@ -1401,7 +1411,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         #region Angular & Linear Friction
         internal void SimulateAngularFriction(float timeStep)
         {
-            LibreMetaverse.Vector3 newvel;
+            LibreMetaverse.Vector3 newvel = LibreMetaverse.Vector3.Zero;
             LibreMetaverse.Vector3 worldvel;
             LibreMetaverse.Vector3 frictionTS = _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale];
 
@@ -1410,28 +1420,28 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 frictionTS.Z < VehicleLimits.MaxTimescale)
             {
                 // Clamp the timescale to prevent exceptions.
-                frictionTS.X = Math.Max(frictionTS.X, timeStep);
-                frictionTS.Y = Math.Max(frictionTS.Y, timeStep);
-                frictionTS.Z = Math.Max(frictionTS.Z, timeStep);
+                frictionTS = frictionTS.WithX(Math.Max(frictionTS.X, timeStep));
+                frictionTS = frictionTS.WithY(Math.Max(frictionTS.Y, timeStep));
+                frictionTS = frictionTS.WithZ(Math.Max(frictionTS.Z, timeStep));
 
                 // Normalize to one physics frame time.
-                frictionTS.X = _motor.MovementLimitedGrowth(timeStep, frictionTS.X);
-                frictionTS.Y = _motor.MovementLimitedGrowth(timeStep, frictionTS.Y);
-                frictionTS.Z = _motor.MovementLimitedGrowth(timeStep, frictionTS.Z);
+                frictionTS = frictionTS.WithX(_motor.MovementLimitedGrowth(timeStep, frictionTS.X));
+                frictionTS = frictionTS.WithY(_motor.MovementLimitedGrowth(timeStep, frictionTS.Y));
+                frictionTS = frictionTS.WithZ(_motor.MovementLimitedGrowth(timeStep, frictionTS.Z));
 
                 // Compute new target local deltaV
-                newvel.X = -localAngularVel.X * frictionTS.X;
-                newvel.Y = -localAngularVel.Y * frictionTS.Y;
-                newvel.Z = -localAngularVel.Z * frictionTS.Z;
+                newvel = newvel.WithX(-localAngularVel.X * frictionTS.X);
+                newvel = newvel.WithY(-localAngularVel.Y * frictionTS.Y);
+                newvel = newvel.WithZ(-localAngularVel.Z * frictionTS.Z);
 
-                newvel.X = Utils.Clamp(newvel.X, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
-                newvel.Y = Utils.Clamp(newvel.Y, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
-                newvel.Z = Utils.Clamp(newvel.Z, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
+                newvel = newvel.WithX(Utils.Clamp(newvel.X, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
+                newvel = newvel.WithY(Utils.Clamp(newvel.Y, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
+                newvel = newvel.WithZ(Utils.Clamp(newvel.Z, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
 
                 // Clean up when below physX minimum threshold
-                if (Math.Abs(newvel.X) < VehicleLimits.MinPhysicsForce) newvel.X = Mathz.PosNeg(newvel.X) * VehicleLimits.MinPhysicsForce;
-                if (Math.Abs(newvel.Y) < VehicleLimits.MinPhysicsForce) newvel.Y = Mathz.PosNeg(newvel.Y) * VehicleLimits.MinPhysicsForce;
-                if (Math.Abs(newvel.Z) < VehicleLimits.MinPhysicsForce) newvel.Z = Mathz.PosNeg(newvel.Z) * VehicleLimits.MinPhysicsForce;
+                if (Math.Abs(newvel.X) < VehicleLimits.MinPhysicsForce) newvel = newvel.WithX(Mathz.PosNeg(newvel.X) * VehicleLimits.MinPhysicsForce);
+                if (Math.Abs(newvel.Y) < VehicleLimits.MinPhysicsForce) newvel = newvel.WithY(Mathz.PosNeg(newvel.Y) * VehicleLimits.MinPhysicsForce);
+                if (Math.Abs(newvel.Z) < VehicleLimits.MinPhysicsForce) newvel = newvel.WithZ(Mathz.PosNeg(newvel.Z) * VehicleLimits.MinPhysicsForce);
 
                 // Switch back to world coords
                 worldvel = newvel * rotation;
@@ -1450,7 +1460,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     
                     if (LibreMetaverse.Vector3.Mag(worldvel) > 0)
                     {
-                        _motor.AddTorque(worldvel, PhysX.ForceMode.VelocityChange, "friction");
+                        _motor.AddTorque(worldvel, ForceMode.VelocityChange, "friction");
                         if (VehicleLimits.DebugAngularFriction) m_log.DebugFormat("[Vehicle friction] Angular {0} local={1} avel={2}", worldvel, localAngularVel, worldAngularVel);
                     }
                 }
@@ -1459,7 +1469,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
         internal void SimulateLinearFriction(float timeStep)
         {
-            LibreMetaverse.Vector3 newvel;
+            LibreMetaverse.Vector3 newvel = LibreMetaverse.Vector3.Zero;
             LibreMetaverse.Vector3 worldvel;
             LibreMetaverse.Vector3 frictionTS = _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale];
 
@@ -1468,31 +1478,31 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 frictionTS.Z < VehicleLimits.MaxTimescale)
             {
                 // Clamp the timescale to prevent exceptions.
-                frictionTS.X = Math.Max(frictionTS.X, timeStep);
-                frictionTS.Y = Math.Max(frictionTS.Y, timeStep);
-                frictionTS.Z = Math.Max(frictionTS.Z, timeStep);
+                frictionTS = frictionTS.WithX(Math.Max(frictionTS.X, timeStep));
+                frictionTS = frictionTS.WithY(Math.Max(frictionTS.Y, timeStep));
+                frictionTS = frictionTS.WithZ(Math.Max(frictionTS.Z, timeStep));
 
                 // Normalize to one physics frame time.
-                frictionTS.X = _motor.MovementLimitedGrowth(timeStep, frictionTS.X);
-                frictionTS.Y = _motor.MovementLimitedGrowth(timeStep, frictionTS.Y);
-                frictionTS.Z = _motor.MovementLimitedGrowth(timeStep, frictionTS.Z);
+                frictionTS = frictionTS.WithX(_motor.MovementLimitedGrowth(timeStep, frictionTS.X));
+                frictionTS = frictionTS.WithY(_motor.MovementLimitedGrowth(timeStep, frictionTS.Y));
+                frictionTS = frictionTS.WithZ(_motor.MovementLimitedGrowth(timeStep, frictionTS.Z));
 
                 // Compute new target local deltaV
-                newvel.X = -localLinearVel.X * frictionTS.X;
-                newvel.Y = -localLinearVel.Y * frictionTS.Y;
-                newvel.Z = -localLinearVel.Z * frictionTS.Z;
+                newvel = newvel.WithX(-localLinearVel.X * frictionTS.X);
+                newvel = newvel.WithY(-localLinearVel.Y * frictionTS.Y);
+                newvel = newvel.WithZ(-localLinearVel.Z * frictionTS.Z);
 
 
                 // Clean up when below physX minimum threshold
-                if (Math.Abs(newvel.X) < VehicleLimits.MinPhysicsForce) newvel.X = Mathz.PosNeg(newvel.X) * VehicleLimits.MinPhysicsForce;
-                if (Math.Abs(newvel.Y) < VehicleLimits.MinPhysicsForce) newvel.Y = Mathz.PosNeg(newvel.Y) * VehicleLimits.MinPhysicsForce;
-                if (Math.Abs(newvel.Z) < VehicleLimits.MinPhysicsForce) newvel.Z = Mathz.PosNeg(newvel.Z) * VehicleLimits.MinPhysicsForce;
+                if (Math.Abs(newvel.X) < VehicleLimits.MinPhysicsForce) newvel = newvel.WithX(Mathz.PosNeg(newvel.X) * VehicleLimits.MinPhysicsForce);
+                if (Math.Abs(newvel.Y) < VehicleLimits.MinPhysicsForce) newvel = newvel.WithY(Mathz.PosNeg(newvel.Y) * VehicleLimits.MinPhysicsForce);
+                if (Math.Abs(newvel.Z) < VehicleLimits.MinPhysicsForce) newvel = newvel.WithZ(Mathz.PosNeg(newvel.Z) * VehicleLimits.MinPhysicsForce);
 
                 // Switch back to world coords
                 worldvel = newvel * rotation;
 
                 // Cheat: Do not fight gravity.
-                if (worldvel.Z > 0) worldvel.Z = 0;
+                if (worldvel.Z > 0) worldvel = worldvel.WithZ(0);
 
                 //m_log.DebugFormat("[Vehicle friction] Potential linear friction {0}", worldvel);
                 // Apply a force required to make this change in one physics frame
@@ -1509,7 +1519,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
                     if (LibreMetaverse.Vector3.Mag(worldvel) > 0)
                     {
-                        _motor.AddForce(worldvel, PhysX.ForceMode.VelocityChange, true);
+                        _motor.AddForce(worldvel, ForceMode.VelocityChange, true);
                         if (VehicleLimits.DebugLinearFriction) m_log.DebugFormat("[Vehicle friction] Linear {0}", worldvel);
                     }
                 }
@@ -1613,7 +1623,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
                 case VehicleType.Sled:
                     // Turn off friction.
-                    Material mstuff = new Material(_physics, 0.0f, 0.0f, _actor.PrimMaterial.Restitution, _actor.PrimMaterial.Density, _actor.PrimMaterial.GravityMultiplier);
+                    Material mstuff = new Material(0.0f, 0.0f, _actor.PrimMaterial.Restitution, _actor.PrimMaterial.Density, _actor.PrimMaterial.GravityMultiplier);
                     _actor.SetMaterialSync(mstuff, true);
                     break;
 
@@ -1659,7 +1669,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             _regionId = _scene.RegionID;
 
             // Do this to prevent a phantom stall detection at the crossing.
-            _props.Dynamics.LastAccessTOD = DateTime.Now;
+            _props.Dynamics.LastAccessTOD = _scene.WallClock();
             SetVehicleDefaultActions();
 
             // Ensure the physical object remains awake.
@@ -2013,10 +2023,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
     /// </summary>
     internal class VehicleMotor
     {
-        private PhysxPrim _actor;
+        private JoltPrim _actor;
         private VehicleProperties _props;
-        private PhysX.Physics _physics;
-        private PhysxScene _scene;
+        private JoltScene _scene;
 
         private static readonly ILog m_log
             = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -2033,11 +2042,10 @@ namespace InWorldz.PhysxPhysics.Vehicle
         private LibreMetaverse.Vector3 localAngularVel;
         private LibreMetaverse.Vector3 localLinearVel;
 
-        public VehicleMotor(ref PhysxPrim _actor, ref VehicleProperties _props, ref PhysX.Physics _physics, ref PhysxScene _scene)
+        public VehicleMotor(ref JoltPrim _actor, ref VehicleProperties _props, ref JoltScene _scene)
         {
             this._actor = _actor;
             this._props = _props;
-            this._physics = _physics;
             this._scene = _scene;
         }
 
@@ -2065,7 +2073,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         //
         internal float CheckResetMotors(float timeStep)
         {
-            DateTime tod = DateTime.Now;
+            DateTime tod = _scene.WallClock();
             TimeSpan td = tod - _props.Dynamics.LastAccessTOD;
             float    actualstep = (float)td.TotalSeconds;
             if (actualstep == 0) actualstep = VehicleLimits.MinPhysicsTimestep;
@@ -2151,18 +2159,18 @@ namespace InWorldz.PhysxPhysics.Vehicle
         internal void ResetDynamics()
         {
             //m_log.DebugFormat("[ResetDynamics] Resetting vehicle dynamics");
-            _props.Dynamics.LastAccessTOD       = DateTime.Now;
+            _props.Dynamics.LastAccessTOD       = _scene.WallClock();
             _props.Dynamics.LastPosition        = _actor.Position;  
 
             // Can be called before the dynamic actor has been created.
             // Can be called outside of the simulation loop.
-            if (_actor.DynActorImpl != null)
+            if (_actor.HasDynActor)
             {
                 LibreMetaverse.Quaternion vframe     = _props.ParamsRot[RotationParams.VehicleReferenceFrame];
                 LibreMetaverse.Quaternion rotation   = _actor.Rotation * vframe;
 
-                _props.Dynamics.LocalLinearVelocity = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.LinearVelocity) * LibreMetaverse.Quaternion.Inverse(rotation);
-                _props.Dynamics.LocalAngularVelocity = PhysUtil.PhysxVectorToOmv(_actor.DynActorImpl.AngularVelocity) * LibreMetaverse.Quaternion.Inverse(rotation);
+                _props.Dynamics.LocalLinearVelocity = _actor.BodyLinearVelocity * LibreMetaverse.Quaternion.Inverse(rotation);
+                _props.Dynamics.LocalAngularVelocity = _actor.BodyAngularVelocity * LibreMetaverse.Quaternion.Inverse(rotation);
             }
             _props.Dynamics.LastVerticalAngle   = 0.0f;
             _props.Dynamics.VerticalForceAdjust = 1.0f;
@@ -2286,55 +2294,33 @@ namespace InWorldz.PhysxPhysics.Vehicle
         private float HeightExceededTime = 0.0f;
 
         //
-        // Raycastng in physx 3.2.x has bugs. Raycast single is broken, Raycast multiple returns an unordered list, determining the
-        // hit array size has to be iterative. If a shape lies within another shape, that shape will be hit twice.
+        // The distance to the nearest thing a ray hits, other than this vehicle, or null. (PhysX 3.2's
+        // ray casts were buggy and unordered and this filtered them; Jolt's come back nearest first.)
         //
-        internal PhysX.RaycastHit RaycastNearest(LibreMetaverse.Vector3  position, LibreMetaverse.Vector3 raydirection, float searchdist)
+        internal float? RaycastNearest(LibreMetaverse.Vector3  position, LibreMetaverse.Vector3 raydirection, float searchdist)
         {
-            int   buffercount = 16;
-            int   maxbuffercount = 256;
-            float lowestdist  = searchdist + 1.0f;
-            PhysX.RaycastHit      hit  = new PhysX.RaycastHit();
-            PhysX.RaycastHit[]    hits = null;
-            PhysX.SceneQueryFlags oflags = PhysX.SceneQueryFlags.BlockingHit | PhysX.SceneQueryFlags.TouchingHit;
-
-            //Increase the buffer count if the call indicates overflow. Prevent infinite loops.
-            while (hits == null && buffercount <= maxbuffercount)
-            {
-                hits = _scene.SceneImpl.RaycastMultiple(PhysUtil.OmvVectorToPhysx(position),
-                                                        PhysUtil.OmvVectorToPhysx(raydirection),
-                                                        searchdist, oflags,
-                                                        buffercount,
-                                                        null);
-                buffercount *= 2;
-            }
-
-            // Give up,something went awry.
-            if (hits == null && buffercount > maxbuffercount) return null;
+            List<RayHit> hits = new List<RayHit>();
+            _scene.World.RayCastAll(PhysUtil.OmvVectorToJolt(position), PhysUtil.OmvVectorToJolt(raydirection * searchdist), hits);
 
             int itemnum = 0;
-            int itemmax = hits.Length;
-
-            // If nothing hit, return a zero hit.
-            if (itemmax == 0)
-                return null;
+            int itemmax = hits.Count;
 
             // Rummage through the hit list, excluding self-hits, to find the nearest shape hit.
-            PhysxPrim relactor;
-            foreach (var item in hits)
+            foreach (RayHit item in hits)
             {
+                PhysicsActor hitActor = _scene.ActorForBody(item.Body);
+                float distance = item.Fraction * searchdist;
+
                 if (VehicleLimits.DebugRayCast)
                 {
                     string sopname;
 
-                    if (item.Shape.Actor.UserData is PhysxPrim)
+                    if (hitActor is JoltPrim)
                     {
-                        relactor = (PhysxPrim)(item.Shape.Actor.UserData);
-                        sopname = relactor.SOPName;
+                        sopname = ((JoltPrim)hitActor).SOPName;
                     }
-                    else if (item.Shape.Actor.UserData is InWorldz.PhysxPhysics.TerrainManager)
+                    else if (hitActor == null)
                     {
-                        relactor = _actor;
                         sopname = "Terrain";
                     }
                     else
@@ -2343,29 +2329,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     }
 
                     itemnum++;
-                    m_log.DebugFormat("[Raycast] hits={0} of {1} dist={2} type={3} flags={4:X} name={5}", itemnum, itemmax, item.Distance, item.GetType(), item.Flags, sopname);
+                    m_log.DebugFormat("[Raycast] hits={0} of {1} dist={2} name={3}", itemnum, itemmax, distance, sopname);
                 }
 
-                if (item.Shape.Actor.UserData is PhysxPrim)
-                {
-                    relactor = (PhysxPrim)(item.Shape.Actor.UserData);
+                // Eliminate self hits
+                if (hitActor == _actor)
+                    continue;
 
-                    // Eliminate self hits
-                    if (relactor == _actor)
-                        continue;
-                }
-
-                if (item.Distance < lowestdist)
-                {
-                    lowestdist = item.Distance;
-                    hit = item;
-                }
+                return distance;
             }
 
-            if (lowestdist <= searchdist)
-                return hit;
-            else
-                return null;
+            return null;
         }
 #endregion
 
@@ -2373,7 +2347,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
         //
         // Motor add force that applies the vehicle linear offset.
         //
-        internal void AddForce(LibreMetaverse.Vector3 force, PhysX.ForceMode mode, bool wakeup)
+        internal void AddForce(LibreMetaverse.Vector3 force, ForceMode mode, bool wakeup)
         {
             LibreMetaverse.Vector3 loffset = _props.ParamsVec[VectorParams.VehicleLinearMotorOffset];
 
@@ -2382,15 +2356,15 @@ namespace InWorldz.PhysxPhysics.Vehicle
             wakeup = (Vector3.Mag(force) > VehicleLimits.ThresholdLinearMotorDeltaV) ? true : false;
 
             if (loffset == LibreMetaverse.Vector3.Zero)
-                _actor.DynActorImpl.AddForce(PhysUtil.OmvVectorToPhysx(force), mode, wakeup);
+                AddBodyForce(force, mode, wakeup);
             else
             {
                 // Velocity change is not supported for this PhysX function, so simulate it.
-                if (mode == PhysX.ForceMode.VelocityChange)
+                if (mode == ForceMode.VelocityChange)
                 {
                     force *= _actor.Mass;
                 }
-                _actor.DynActorImpl.AddForceAtLocalPosition(PhysUtil.OmvVectorToPhysx(force), PhysUtil.OmvVectorToPhysx(loffset), PhysX.ForceMode.Impulse, wakeup);
+                AddBodyImpulseAtLocalPosition(force, loffset, wakeup);
             }
 
             //m_log.DebugFormat("[VehicleMotor AddForce] force {0}", force);
@@ -2418,12 +2392,12 @@ namespace InWorldz.PhysxPhysics.Vehicle
         // Motor add torque. It acumulates velocity and impulse
         // torques separately so that they can be applied finally at the end of the physics frame.
         //
-        internal void AddTorque(LibreMetaverse.Vector3 force, PhysX.ForceMode mode, string code)
+        internal void AddTorque(LibreMetaverse.Vector3 force, ForceMode mode, string code)
         {
             LibreMetaverse.Vector3 torque = force;
-            if (mode == PhysX.ForceMode.VelocityChange)
+            if (mode == ForceMode.VelocityChange)
                 AccumTorqueVel += torque;
-            if (mode == PhysX.ForceMode.Impulse)
+            if (mode == ForceMode.Impulse)
                 AccumTorqueImpulse += torque;
             if (VehicleLimits.DebugAngular)
             {
@@ -2444,21 +2418,21 @@ namespace InWorldz.PhysxPhysics.Vehicle
         internal void TorqueFini()
         {
             // Avoid sending in too small values, causes physx to do strange things.
-            if (Math.Abs(AccumTorqueVel.X) < VehicleLimits.MinPhysicsForce) AccumTorqueVel.X = 0.0f;
-            if (Math.Abs(AccumTorqueVel.Y) < VehicleLimits.MinPhysicsForce) AccumTorqueVel.Y = 0.0f;
-            if (Math.Abs(AccumTorqueVel.Z) < VehicleLimits.MinPhysicsForce) AccumTorqueVel.Z = 0.0f;
+            if (Math.Abs(AccumTorqueVel.X) < VehicleLimits.MinPhysicsForce) AccumTorqueVel = AccumTorqueVel.WithX(0.0f);
+            if (Math.Abs(AccumTorqueVel.Y) < VehicleLimits.MinPhysicsForce) AccumTorqueVel = AccumTorqueVel.WithY(0.0f);
+            if (Math.Abs(AccumTorqueVel.Z) < VehicleLimits.MinPhysicsForce) AccumTorqueVel = AccumTorqueVel.WithZ(0.0f);
 
-            if (Math.Abs(AccumTorqueImpulse.X) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse.X = 0.0f;
-            if (Math.Abs(AccumTorqueImpulse.Y) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse.Y = 0.0f;
-            if (Math.Abs(AccumTorqueImpulse.Z) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse.Z = 0.0f;
+            if (Math.Abs(AccumTorqueImpulse.X) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse = AccumTorqueImpulse.WithX(0.0f);
+            if (Math.Abs(AccumTorqueImpulse.Y) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse = AccumTorqueImpulse.WithY(0.0f);
+            if (Math.Abs(AccumTorqueImpulse.Z) < VehicleLimits.MinPhysicsForce) AccumTorqueImpulse = AccumTorqueImpulse.WithZ(0.0f);
             
             Boolean vwake = (Vector3.Mag(AccumTorqueVel) > VehicleLimits.ThresholdAngularMotorDeltaV) ? true : false;
             if (AccumTorqueVel != LibreMetaverse.Vector3.Zero)
-                _actor.DynActorImpl.AddTorque(PhysUtil.OmvVectorToPhysx(AccumTorqueVel), PhysX.ForceMode.VelocityChange, vwake);
+                AddBodyTorque(AccumTorqueVel, ForceMode.VelocityChange, vwake);
             
             Boolean iwake = (Vector3.Mag(AccumTorqueImpulse) > VehicleLimits.ThresholdAngularMotorDeltaV) ? true : false;
             if (AccumTorqueImpulse != LibreMetaverse.Vector3.Zero)
-                _actor.DynActorImpl.AddTorque(PhysUtil.OmvVectorToPhysx(AccumTorqueImpulse), PhysX.ForceMode.Impulse, iwake);
+                AddBodyTorque(AccumTorqueImpulse, ForceMode.Impulse, iwake);
 
             if (VehicleLimits.DebugAngular && ((AccumTorqueImpulse != LibreMetaverse.Vector3.Zero) || (AccumTorqueVel != LibreMetaverse.Vector3.Zero)))
                 m_log.DebugFormat("[VehicleMotor FinTorque] vel={0} impulse={1}", AccumTorqueVel * Quaternion.Inverse(rotation), AccumTorqueImpulse * Quaternion.Inverse(rotation));
@@ -2468,6 +2442,82 @@ namespace InWorldz.PhysxPhysics.Vehicle
             AccumTorqueFirst   = true;
         }
         #endregion
+
+        #region The body
+        //
+        // What PhysX's RigidDynamic did for the calls above, on the vehicle's Jolt body.
+        //
+        private JoltPhysicsSharp.BodyInterface Bodies
+        {
+            get { return _scene.World.Bodies; }
+        }
+
+        //
+        // PhysX ignored a force with autowake off on a sleeping actor; Jolt wakes a body for any
+        // force. Small forces are passed without waking so that a vehicle at rest can sleep.
+        //
+        private bool CanApply(bool wakeup)
+        {
+            return wakeup || Bodies.IsActive(_actor.Body);
+        }
+
+        internal void AddBodyForce(LibreMetaverse.Vector3 force, ForceMode mode, bool wakeup)
+        {
+            if (!CanApply(wakeup)) return;
+
+            System.Numerics.Vector3 f = PhysUtil.OmvVectorToJolt(force);
+            switch (mode)
+            {
+                case ForceMode.Force:
+                    Bodies.AddForce(_actor.Body, f);
+                    break;
+                case ForceMode.Impulse:
+                    _scene.PendingImpulses.AddImpulse(_actor.Body, f);
+                    break;
+                case ForceMode.VelocityChange:
+                    _scene.PendingImpulses.AddLinearVelocity(_actor.Body, f);
+                    break;
+                case ForceMode.Acceleration:
+                    Bodies.AddForce(_actor.Body, f * _actor.Mass);
+                    break;
+            }
+        }
+
+        //
+        // PhysX's AddForceAtLocalPosition with an impulse: the offset is in the body's frame, from
+        // its origin (the root prim).
+        //
+        internal void AddBodyImpulseAtLocalPosition(LibreMetaverse.Vector3 impulse, LibreMetaverse.Vector3 localOffset, bool wakeup)
+        {
+            if (!CanApply(wakeup)) return;
+
+            System.Numerics.Vector3 point = Bodies.GetPosition(_actor.Body) +
+                System.Numerics.Vector3.Transform(PhysUtil.OmvVectorToJolt(localOffset), Bodies.GetRotation(_actor.Body));
+            _scene.PendingImpulses.AddImpulse(_actor.Body, PhysUtil.OmvVectorToJolt(impulse), point);
+        }
+
+        internal void AddBodyTorque(LibreMetaverse.Vector3 torque, ForceMode mode, bool wakeup)
+        {
+            if (!CanApply(wakeup)) return;
+
+            System.Numerics.Vector3 t = PhysUtil.OmvVectorToJolt(torque);
+            switch (mode)
+            {
+                case ForceMode.Force:
+                    Bodies.AddTorque(_actor.Body, t);
+                    break;
+                case ForceMode.Impulse:
+                    _scene.PendingImpulses.AddAngularImpulse(_actor.Body, t);
+                    break;
+                case ForceMode.VelocityChange:
+                    _scene.PendingImpulses.AddLinearAndAngularVelocity(_actor.Body, System.Numerics.Vector3.Zero, t);
+                    break;
+                default:
+                    throw new NotSupportedException("The vehicle code never applies torque as " + mode);
+            }
+        }
+        #endregion
+
 
         //
         // Motor simulation entry point.
@@ -2481,14 +2531,14 @@ namespace InWorldz.PhysxPhysics.Vehicle
             //
             // The ramping ranges from the current velocity to the goal velocity.
             // The decay ranges from the goal velocity to zero.
-            LibreMetaverse.Vector3 rfactor;
-            LibreMetaverse.Vector3 dfactor;
+            LibreMetaverse.Vector3 rfactor = LibreMetaverse.Vector3.Zero;
+            LibreMetaverse.Vector3 dfactor = LibreMetaverse.Vector3.Zero;
             LibreMetaverse.Vector3 lastvel;
             LibreMetaverse.Vector3 adjvel;
-            LibreMetaverse.Vector3 newvel;
+            LibreMetaverse.Vector3 newvel = LibreMetaverse.Vector3.Zero;
             LibreMetaverse.Vector3 worldvel;
             LibreMetaverse.Vector3 timescale;
-            LibreMetaverse.Vector3 dirsign;
+            LibreMetaverse.Vector3 dirsign = LibreMetaverse.Vector3.Zero;
 
             this.timeStep = timeStep;
             float buoy = _props.ParamsFloat[FloatParams.VehicleBuoyancy];
@@ -2515,7 +2565,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
             // Check every 1/8 second.
             if (_actor.OBBobject != null && motorheightlimit > 0 && (frameNum % VehicleLimits.NumTimeStepsPerRayCast) == 0)
             {
-                PhysX.RaycastHit hit;
+                float? hit;
                 Vector3 apos    = _actor.Position + _actor.OBBobject.Center * rotation;
                 Vector3 rdown   = new Vector3(0, 0, -1) * rotation;
                 Vector3 zadj    = new Vector3(0, 0, 1.0f) * rotation;
@@ -2530,7 +2580,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 hit = RaycastNearest(apos + dleft + zadj, rdown, motorheightlimit * 3);
                 if (hit != null)
                 {
-                    HitDist = hit.Distance - zadj.Z;
+                    HitDist = hit.Value - zadj.Z;
                     if (VehicleLimits.DebugRayCast) m_log.DebugFormat("[Vehicle Raycast] left hit={0}", HitDist);
                 }
                 else
@@ -2545,7 +2595,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     hit = RaycastNearest(apos + dright + zadj, rdown, motorheightlimit * 3);
                     if (hit != null)
                     {
-                        HitDist = hit.Distance - zadj.Z;
+                        HitDist = hit.Value - zadj.Z;
                         if (VehicleLimits.DebugRayCast) m_log.DebugFormat("[Vehicle Raycast] right hit={0}", HitDist);
                     }
                     else
@@ -2578,28 +2628,28 @@ namespace InWorldz.PhysxPhysics.Vehicle
             lastvel = localLinearVel;
             adjvel  = lastvel;
 
-            dirsign.X = Mathz.PosNeg(_props.Dynamics.LinearDirection.X);
-            dirsign.Y = Mathz.PosNeg(_props.Dynamics.LinearDirection.Y);
-            dirsign.Z = Mathz.PosNeg(_props.Dynamics.LinearDirection.Z);
+            dirsign = dirsign.WithX(Mathz.PosNeg(_props.Dynamics.LinearDirection.X));
+            dirsign = dirsign.WithY(Mathz.PosNeg(_props.Dynamics.LinearDirection.Y));
+            dirsign = dirsign.WithZ(Mathz.PosNeg(_props.Dynamics.LinearDirection.Z));
 
             // A target velocity is used in cases when the velocity is lower because high friction 
             // during low speeds causes velocity changes to be lost. The target ensures forward progress.
-            if (dirsign.X * (_props.Dynamics.LinearTargetVelocity.X - adjvel.X) >= 0) adjvel.X = _props.Dynamics.LinearTargetVelocity.X;
-            if (dirsign.Y * (_props.Dynamics.LinearTargetVelocity.Y - adjvel.Y) >= 0) adjvel.Y = _props.Dynamics.LinearTargetVelocity.Y;
-            if (dirsign.Z * (_props.Dynamics.LinearTargetVelocity.Z - adjvel.Z) >= 0) adjvel.Z = _props.Dynamics.LinearTargetVelocity.Z;
+            if (dirsign.X * (_props.Dynamics.LinearTargetVelocity.X - adjvel.X) >= 0) adjvel = adjvel.WithX(_props.Dynamics.LinearTargetVelocity.X);
+            if (dirsign.Y * (_props.Dynamics.LinearTargetVelocity.Y - adjvel.Y) >= 0) adjvel = adjvel.WithY(_props.Dynamics.LinearTargetVelocity.Y);
+            if (dirsign.Z * (_props.Dynamics.LinearTargetVelocity.Z - adjvel.Z) >= 0) adjvel = adjvel.WithZ(_props.Dynamics.LinearTargetVelocity.Z);
             
             
             // Compute rampup factors for the linear motor.
             timescale = _props.ParamsVec[VectorParams.VehicleLinearMotorTimescale];
-            rfactor.X = GetGrowthRate(adjvel.X, _props.Dynamics.LinearDirection.X, timescale.X/timeStep);
-            rfactor.Y = GetGrowthRate(adjvel.Y, _props.Dynamics.LinearDirection.Y, timescale.Y/timeStep);
-            rfactor.Z = GetGrowthRate(adjvel.Z, _props.Dynamics.LinearDirection.Z, timescale.Z/timeStep);
+            rfactor = rfactor.WithX(GetGrowthRate(adjvel.X, _props.Dynamics.LinearDirection.X, timescale.X/timeStep));
+            rfactor = rfactor.WithY(GetGrowthRate(adjvel.Y, _props.Dynamics.LinearDirection.Y, timescale.Y/timeStep));
+            rfactor = rfactor.WithZ(GetGrowthRate(adjvel.Z, _props.Dynamics.LinearDirection.Z, timescale.Z/timeStep));
 
             // Compute the decay factor then step to the next index.
             timescale = _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale];
-            dfactor.X = MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.X);
-            dfactor.Y = MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Y);
-            dfactor.Z = MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Z);
+            dfactor = dfactor.WithX(MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.X));
+            dfactor = dfactor.WithY(MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Y));
+            dfactor = dfactor.WithZ(MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Z));
             _props.Dynamics.LinearDecayIndex += timeStep;
 
             // If the decay hits maximum entropy no futher computations are required.
@@ -2612,58 +2662,58 @@ namespace InWorldz.PhysxPhysics.Vehicle
             {
                 // Compute a new velocity based on the current velocity, the target velocity and timescale
                 // This is a stepwise iteration of the continuous a*b^(t*Tau) function.
-                newvel.X = (adjvel.X + adjvel.X * rfactor.X);
-                newvel.Y = (adjvel.Y + adjvel.Y * rfactor.Y);
-                newvel.Z = (adjvel.Z + adjvel.Z * rfactor.Z);
+                newvel = newvel.WithX((adjvel.X + adjvel.X * rfactor.X));
+                newvel = newvel.WithY((adjvel.Y + adjvel.Y * rfactor.Y));
+                newvel = newvel.WithZ((adjvel.Z + adjvel.Z * rfactor.Z));
 
                 // If at crossover point,flip to indicate velocity is growing.
-                if (rfactor.X == VehicleLimits.ThresholdInverseCrossover) rfactor.X = -rfactor.X;
-                if (rfactor.Y == VehicleLimits.ThresholdInverseCrossover) rfactor.Y = -rfactor.Y;
-                if (rfactor.Z == VehicleLimits.ThresholdInverseCrossover) rfactor.Z = -rfactor.Z;
+                if (rfactor.X == VehicleLimits.ThresholdInverseCrossover) rfactor = rfactor.WithX(-rfactor.X);
+                if (rfactor.Y == VehicleLimits.ThresholdInverseCrossover) rfactor = rfactor.WithY(-rfactor.Y);
+                if (rfactor.Z == VehicleLimits.ThresholdInverseCrossover) rfactor = rfactor.WithZ(-rfactor.Z);
 
                 // Avoid zero velocity stiction when the new velocity is increasing.
                 if (rfactor.X > 0 && _props.Dynamics.LinearDirection.X != 0 && Math.Abs(newvel.X) < VehicleLimits.ThresholdLinearMotorDeltaV)
-                    newvel.X = dirsign.X * VehicleLimits.ThresholdLinearMotorDeltaV * 8;
+                    newvel = newvel.WithX(dirsign.X * VehicleLimits.ThresholdLinearMotorDeltaV * 8);
                 if (rfactor.Y > 0 && _props.Dynamics.LinearDirection.Y != 0 && Math.Abs(newvel.Y) < VehicleLimits.ThresholdLinearMotorDeltaV)
-                    newvel.Y = dirsign.Y * VehicleLimits.ThresholdLinearMotorDeltaV * 8;
+                    newvel = newvel.WithY(dirsign.Y * VehicleLimits.ThresholdLinearMotorDeltaV * 8);
                 if (rfactor.Z > 0 && _props.Dynamics.LinearDirection.Z != 0 && Math.Abs(newvel.Z) < VehicleLimits.ThresholdLinearMotorDeltaV)
-                    newvel.Z = dirsign.Z * VehicleLimits.ThresholdLinearMotorDeltaV * 8;
+                    newvel = newvel.WithZ(dirsign.Z * VehicleLimits.ThresholdLinearMotorDeltaV * 8);
 
                 // Compute new target velocities.
                 // When the motor is ramping towards zero, the target is set to the lower of the computed new velocity or previous target velocity.
                 // When ramping away from zero, the target is set to the lower of the linear direction or the new velocity.
                 if (_props.Dynamics.LinearDirection.X * newvel.X < 0 || rfactor.X < 0)
-                    _props.Dynamics.LinearTargetVelocity.X = newvel.X;
+                    _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithX(newvel.X);
                 else
-                    _props.Dynamics.LinearTargetVelocity.X = Utils.Clamp(newvel.X, -Math.Abs(_props.Dynamics.LinearDirection.X), Math.Abs(_props.Dynamics.LinearDirection.X));
+                    _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithX(Utils.Clamp(newvel.X, -Math.Abs(_props.Dynamics.LinearDirection.X), Math.Abs(_props.Dynamics.LinearDirection.X)));
 
                 if (_props.Dynamics.LinearDirection.Y * newvel.Y < 0 || rfactor.Y < 0)
-                    _props.Dynamics.LinearTargetVelocity.Y = newvel.Y;
+                    _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithY(newvel.Y);
                 else
-                    _props.Dynamics.LinearTargetVelocity.Y = Utils.Clamp(newvel.Y, -Math.Abs(_props.Dynamics.LinearDirection.Y), Math.Abs(_props.Dynamics.LinearDirection.Y));
+                    _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithY(Utils.Clamp(newvel.Y, -Math.Abs(_props.Dynamics.LinearDirection.Y), Math.Abs(_props.Dynamics.LinearDirection.Y)));
 
                 if (_props.Dynamics.LinearDirection.Z * newvel.Z < 0 || rfactor.Z < 0)
-                    _props.Dynamics.LinearTargetVelocity.Z = newvel.Z;
+                    _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithZ(newvel.Z);
                 else
-                    _props.Dynamics.LinearTargetVelocity.Z = Utils.Clamp(newvel.Z, -Math.Abs(_props.Dynamics.LinearDirection.Z), Math.Abs(_props.Dynamics.LinearDirection.Z));
+                    _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithZ(Utils.Clamp(newvel.Z, -Math.Abs(_props.Dynamics.LinearDirection.Z), Math.Abs(_props.Dynamics.LinearDirection.Z)));
 
                 // Limit max velocities
-                newvel.X = Utils.Clamp(newvel.X, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity);
-                newvel.Y = Utils.Clamp(newvel.Y, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity);
-                newvel.Z = Utils.Clamp(newvel.Z, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity);
+                newvel = newvel.WithX(Utils.Clamp(newvel.X, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity));
+                newvel = newvel.WithY(Utils.Clamp(newvel.Y, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity));
+                newvel = newvel.WithZ(Utils.Clamp(newvel.Z, -VehicleLimits.MaxLinearVelocity, VehicleLimits.MaxLinearVelocity));
 
                 // Release motors when the delta is zero and the direction is zero.
-                if (_props.Dynamics.LinearTargetVelocity.X == 0 && _props.Dynamics.LinearDirection.X == 0) newvel.X = lastvel.X;
-                if (_props.Dynamics.LinearTargetVelocity.Y == 0 && _props.Dynamics.LinearDirection.Y == 0) newvel.Y = lastvel.Y;
-                if (_props.Dynamics.LinearTargetVelocity.Z == 0 && _props.Dynamics.LinearDirection.Z == 0) newvel.Z = lastvel.Z;
+                if (_props.Dynamics.LinearTargetVelocity.X == 0 && _props.Dynamics.LinearDirection.X == 0) newvel = newvel.WithX(lastvel.X);
+                if (_props.Dynamics.LinearTargetVelocity.Y == 0 && _props.Dynamics.LinearDirection.Y == 0) newvel = newvel.WithY(lastvel.Y);
+                if (_props.Dynamics.LinearTargetVelocity.Z == 0 && _props.Dynamics.LinearDirection.Z == 0) newvel = newvel.WithZ(lastvel.Z);
 
                 //m_log.DebugFormat("[VehicleMotor] Linear Simulate: ramp={0} decay={1} nvel={2} tvel={5} ts={3} dindex={4}", rfactor, dfactor, newvel, timescale,  _props.Dynamics.LinearDecayIndex, _props.Dynamics.LinearTargetVelocity);
 
                 // If the local velocity along any axis is greater than the motor speed for that axis, use
                 // the velocity (meaning the motor is not adding any power).
-                if (rfactor.X >= 0 && (dirsign.X * (lastvel.X - newvel.X) > 0)) dfactor.X = 0;
-                if (rfactor.Y >= 0 && (dirsign.Y * (lastvel.Y - newvel.Y) > 0)) dfactor.Y = 0;
-                if (rfactor.Z >= 0 && (dirsign.Z * (lastvel.Z - newvel.Z) > 0)) dfactor.Z = 0;
+                if (rfactor.X >= 0 && (dirsign.X * (lastvel.X - newvel.X) > 0)) dfactor = dfactor.WithX(0);
+                if (rfactor.Y >= 0 && (dirsign.Y * (lastvel.Y - newvel.Y) > 0)) dfactor = dfactor.WithY(0);
+                if (rfactor.Z >= 0 && (dirsign.Z * (lastvel.Z - newvel.Z) > 0)) dfactor = dfactor.WithZ(0);
 
                 // Accelerate the decay when stalled.
                 if (LibreMetaverse.Vector3.Mag(dfactor) != 0 && IsLinearMotorStalled())
@@ -2675,9 +2725,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 }
 
                 // Apply decays to each axis.
-                newvel.X = (newvel.X * dfactor.X) + lastvel.X * (1.0f - dfactor.X);
-                newvel.Y = (newvel.Y * dfactor.Y) + lastvel.Y * (1.0f - dfactor.Y);
-                newvel.Z = (newvel.Z * dfactor.Z) + lastvel.Z * (1.0f - dfactor.Z);
+                newvel = newvel.WithX((newvel.X * dfactor.X) + lastvel.X * (1.0f - dfactor.X));
+                newvel = newvel.WithY((newvel.Y * dfactor.Y) + lastvel.Y * (1.0f - dfactor.Y));
+                newvel = newvel.WithZ((newvel.Z * dfactor.Z) + lastvel.Z * (1.0f - dfactor.Z));
 
                 //m_log.DebugFormat("[VehicleMotor] Linear: ramp={0}", rfactor);
                 //m_log.DebugFormat("[VehicleMotor] Linear: ramp={0} decay={1} nvel={2} tvel={5} dir={6} ts={3} dindex={4}", rfactor, dfactor, newvel, timescale,  _props.Dynamics.LinearDecayIndex, _props.Dynamics.LinearTargetVelocity, _props.Dynamics.LinearDirection);
@@ -2695,20 +2745,20 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     // Limit motor up
                     if ((_props.Flags & VehicleFlags.LimitMotorUp) != 0)
                     {
-                        if (worldvel.Z > 0) worldvel.Z = 0;
+                        if (worldvel.Z > 0) worldvel = worldvel.WithZ(0);
                     }
 
                     // Limit motor down
                     if ((_props.Flags & VehicleFlags.LimitMotorDown) != 0)
                     {
-                        if (worldvel.Z < 0) worldvel.Z = 0;
+                        if (worldvel.Z < 0) worldvel = worldvel.WithZ(0);
                     }
 
                     // Gravity check.Any up Z-forces less than the effective gravity are nulled.
                     if (worldvel.Z > 0)
                     {
-                        worldvel.Z += Settings.Instance.Gravity * (1.0f - buoy);
-                        if (worldvel.Z < 0) worldvel.Z = 0;
+                        worldvel = worldvel.WithZ(worldvel.Z + (Settings.Instance.Gravity * (1.0f - buoy)));
+                        if (worldvel.Z < 0) worldvel = worldvel.WithZ(0);
                     }
 
                     // Hover moderation. If hover is present, accelerate the motor decay.
@@ -2722,7 +2772,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     if (!DisableMotors)
                     {
                         // Apply a force required to make this change in one physics frame
-                        AddForce(worldvel, PhysX.ForceMode.VelocityChange, true);
+                        AddForce(worldvel, ForceMode.VelocityChange, true);
                         if (VehicleLimits.DebugLinear) m_log.DebugFormat("[VehicleMotor] Linear Simulate: ramp={0} decay={1} nvel={2} lvel={4} dindex={3}", rfactor, dfactor, worldvel * Quaternion.Inverse(rotation), _props.Dynamics.LinearDecayIndex, lastvel);
                     }
                 }
@@ -2737,9 +2787,9 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             // Compute the decay factor then step to the next index.
             timescale = _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale];
-            dfactor.X = MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.X);
-            dfactor.Y = MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Y);
-            dfactor.Z = MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Z);
+            dfactor = dfactor.WithX(MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.X));
+            dfactor = dfactor.WithY(MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Y));
+            dfactor = dfactor.WithZ(MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Z));
             _props.Dynamics.AngularDecayIndex += timeStep;
 
             // If the decay hits maximum entropy no futher computations are required.
@@ -2757,52 +2807,52 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 {
                     // Remove the world Z-rotation before converting the vehicle's rotation to local.
                     lastvel   = worldAngularVel;
-                    ztorque.Z = lastvel.Z;
-                    lastvel.Z = 0;
+                    ztorque = ztorque.WithZ(lastvel.Z);
+                    lastvel = lastvel.WithZ(0);
                     lastvel = lastvel * LibreMetaverse.Quaternion.Inverse(rotation);
 
                     // Save any velocity rotated into the local Z-axis.
                     // Replace the Z rotation with the world one for the rest of the calcs.
-                    ztorque.X = lastvel.Z;
-                    lastvel.Z = ztorque.Z;
+                    ztorque = ztorque.WithX(lastvel.Z);
+                    lastvel = lastvel.WithZ(ztorque.Z);
                 }
 
                 adjvel = lastvel;
 
-                dirsign.X = Mathz.PosNeg(_props.Dynamics.AngularDirection.X);
-                dirsign.Y = Mathz.PosNeg(_props.Dynamics.AngularDirection.Y);
-                dirsign.Z = Mathz.PosNeg(_props.Dynamics.AngularDirection.Z);
+                dirsign = dirsign.WithX(Mathz.PosNeg(_props.Dynamics.AngularDirection.X));
+                dirsign = dirsign.WithY(Mathz.PosNeg(_props.Dynamics.AngularDirection.Y));
+                dirsign = dirsign.WithZ(Mathz.PosNeg(_props.Dynamics.AngularDirection.Z));
 
                 // A target velocity is used in cases when the velocity is lower because high friction 
                 // during low speeds causes velocity changes to be lost. The target ensures forward progress.
-                if (dirsign.X * (_props.Dynamics.AngularTargetVelocity.X - adjvel.X) > 0) adjvel.X = _props.Dynamics.AngularTargetVelocity.X;
-                if (dirsign.Y * (_props.Dynamics.AngularTargetVelocity.Y - adjvel.Y) > 0) adjvel.Y = _props.Dynamics.AngularTargetVelocity.Y;
-                if (dirsign.Z * (_props.Dynamics.AngularTargetVelocity.Z - adjvel.Z) > 0) adjvel.Z = _props.Dynamics.AngularTargetVelocity.Z;
+                if (dirsign.X * (_props.Dynamics.AngularTargetVelocity.X - adjvel.X) > 0) adjvel = adjvel.WithX(_props.Dynamics.AngularTargetVelocity.X);
+                if (dirsign.Y * (_props.Dynamics.AngularTargetVelocity.Y - adjvel.Y) > 0) adjvel = adjvel.WithY(_props.Dynamics.AngularTargetVelocity.Y);
+                if (dirsign.Z * (_props.Dynamics.AngularTargetVelocity.Z - adjvel.Z) > 0) adjvel = adjvel.WithZ(_props.Dynamics.AngularTargetVelocity.Z);
 
                 // Compute rampup factors for the angular motor.
                 timescale = _props.ParamsVec[VectorParams.VehicleAngularMotorTimescale];
-                rfactor.X = GetGrowthRate(adjvel.X, _props.Dynamics.AngularDirection.X, timescale.X/timeStep);
-                rfactor.Y = GetGrowthRate(adjvel.Y, _props.Dynamics.AngularDirection.Y, timescale.Y/timeStep);
-                rfactor.Z = GetGrowthRate(adjvel.Z, _props.Dynamics.AngularDirection.Z, timescale.Z/timeStep);
+                rfactor = rfactor.WithX(GetGrowthRate(adjvel.X, _props.Dynamics.AngularDirection.X, timescale.X/timeStep));
+                rfactor = rfactor.WithY(GetGrowthRate(adjvel.Y, _props.Dynamics.AngularDirection.Y, timescale.Y/timeStep));
+                rfactor = rfactor.WithZ(GetGrowthRate(adjvel.Z, _props.Dynamics.AngularDirection.Z, timescale.Z/timeStep));
            
                 // Compute a new velocity based on the current velocity and timescale
                 // This is a stepwise iteration of the continuous a*b^(t*Tau) function.
-                newvel.X  = (adjvel.X + adjvel.X * rfactor.X);
-                newvel.Y  = (adjvel.Y + adjvel.Y * rfactor.Y);
-                newvel.Z  = (adjvel.Z + adjvel.Z * rfactor.Z);
+                newvel = newvel.WithX((adjvel.X + adjvel.X * rfactor.X));
+                newvel = newvel.WithY((adjvel.Y + adjvel.Y * rfactor.Y));
+                newvel = newvel.WithZ((adjvel.Z + adjvel.Z * rfactor.Z));
                 
                 // If at crossover point,flip to indicate velocity is growing.
-                if (rfactor.X == VehicleLimits.ThresholdInverseCrossover) rfactor.X = -rfactor.X;
-                if (rfactor.Y == VehicleLimits.ThresholdInverseCrossover) rfactor.Y = -rfactor.Y;
-                if (rfactor.Z == VehicleLimits.ThresholdInverseCrossover) rfactor.Z = -rfactor.Z;
+                if (rfactor.X == VehicleLimits.ThresholdInverseCrossover) rfactor = rfactor.WithX(-rfactor.X);
+                if (rfactor.Y == VehicleLimits.ThresholdInverseCrossover) rfactor = rfactor.WithY(-rfactor.Y);
+                if (rfactor.Z == VehicleLimits.ThresholdInverseCrossover) rfactor = rfactor.WithZ(-rfactor.Z);
 
                 // Avoid zero velocity stiction when the new velocity is increasing.
                 if (rfactor.X > 0 && _props.Dynamics.AngularDirection.X != 0 && Math.Abs(newvel.X) < VehicleLimits.ThresholdAngularMotorDeltaV)
-                    newvel.X  = dirsign.X * VehicleLimits.ThresholdAngularMotorDeltaV * 8;
+                    newvel = newvel.WithX(dirsign.X * VehicleLimits.ThresholdAngularMotorDeltaV * 8);
                 if (rfactor.Y > 0 && _props.Dynamics.AngularDirection.Y != 0 && Math.Abs(newvel.Y) < VehicleLimits.ThresholdAngularMotorDeltaV)
-                    newvel.Y  = dirsign.Y * VehicleLimits.ThresholdAngularMotorDeltaV * 8;
+                    newvel = newvel.WithY(dirsign.Y * VehicleLimits.ThresholdAngularMotorDeltaV * 8);
                 if (rfactor.Z > 0 && _props.Dynamics.AngularDirection.Z != 0 && Math.Abs(newvel.Z) < VehicleLimits.ThresholdAngularMotorDeltaV)
-                    newvel.Z  = dirsign.Z * VehicleLimits.ThresholdAngularMotorDeltaV * 8;
+                    newvel = newvel.WithZ(dirsign.Z * VehicleLimits.ThresholdAngularMotorDeltaV * 8);
                 //m_log.DebugFormat("[VehicleMotor] Angular1: ramp={0} decay={1}/{6} nvel={2} lvel={3} tvel={4} dir={5}", rfactor, dfactor, newvel, lastvel, _props.Dynamics.AngularTargetVelocity, _props.Dynamics.AngularDirection,_props.Dynamics.AngularDecayIndex);
 
 
@@ -2848,48 +2898,48 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
                     vvel = Utils.Clamp(newvel.X, -velclamp, velclamp);
                     if (newvel.X != vvel) vvel = vvel + (newvel.X - vvel) * voverthrust;
-                    newvel.X = vvel;
+                    newvel = newvel.WithX(vvel);
 
                     vvel = Utils.Clamp(newvel.Y, -velclamp, velclamp);
                     if (newvel.Y != vvel) vvel = vvel + (newvel.Y - vvel) * voverthrust;
-                    newvel.Y = vvel;
+                    newvel = newvel.WithY(vvel);
                 }
 
                 // Compute new target velocities. The target is set to the computed new velocity when the motor is ramping towards zero.
                 // When ramping away from zero, the target is set to the lower of the Angular direction or the new velocity.
                 if (_props.Dynamics.AngularDirection.X * newvel.X < 0 || rfactor.X < 0)
-                    _props.Dynamics.AngularTargetVelocity.X = newvel.X;
+                    _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithX(newvel.X);
                 else
-                    _props.Dynamics.AngularTargetVelocity.X = Utils.Clamp(newvel.X, -Math.Abs(_props.Dynamics.AngularDirection.X), Math.Abs(_props.Dynamics.AngularDirection.X));
+                    _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithX(Utils.Clamp(newvel.X, -Math.Abs(_props.Dynamics.AngularDirection.X), Math.Abs(_props.Dynamics.AngularDirection.X)));
 
                 if (_props.Dynamics.AngularDirection.Y * newvel.Y < 0 || rfactor.Y < 0)
-                    _props.Dynamics.AngularTargetVelocity.Y = newvel.Y;
+                    _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithY(newvel.Y);
                 else
-                    _props.Dynamics.AngularTargetVelocity.Y = Utils.Clamp(newvel.Y, -Math.Abs(_props.Dynamics.AngularDirection.Y), Math.Abs(_props.Dynamics.AngularDirection.Y));
+                    _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithY(Utils.Clamp(newvel.Y, -Math.Abs(_props.Dynamics.AngularDirection.Y), Math.Abs(_props.Dynamics.AngularDirection.Y)));
 
                 if (_props.Dynamics.AngularDirection.Z * newvel.Z < 0 || rfactor.Z < 0)
-                    _props.Dynamics.AngularTargetVelocity.Z = newvel.Z;
+                    _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithZ(newvel.Z);
                 else
-                    _props.Dynamics.AngularTargetVelocity.Z = Utils.Clamp(newvel.Z, -Math.Abs(_props.Dynamics.AngularDirection.Z), Math.Abs(_props.Dynamics.AngularDirection.Z));
+                    _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithZ(Utils.Clamp(newvel.Z, -Math.Abs(_props.Dynamics.AngularDirection.Z), Math.Abs(_props.Dynamics.AngularDirection.Z)));
 
                 // Limit max velocities
-                newvel.X = Utils.Clamp(newvel.X, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
-                newvel.Y = Utils.Clamp(newvel.Y, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
-                newvel.Z = Utils.Clamp(newvel.Z, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity);
+                newvel = newvel.WithX(Utils.Clamp(newvel.X, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
+                newvel = newvel.WithY(Utils.Clamp(newvel.Y, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
+                newvel = newvel.WithZ(Utils.Clamp(newvel.Z, -VehicleLimits.MaxAngularVelocity, VehicleLimits.MaxAngularVelocity));
 
                 // Release motors when the delta is zero and the direction is zero.
-                if (dfactor.X == 0 && _props.Dynamics.AngularDirection.X == 0) newvel.X = lastvel.X;
-                if (dfactor.Y == 0 && _props.Dynamics.AngularDirection.Y == 0) newvel.Y = lastvel.Y;
-                if (dfactor.Z == 0 && _props.Dynamics.AngularDirection.Z == 0) newvel.Z = lastvel.Z;
+                if (dfactor.X == 0 && _props.Dynamics.AngularDirection.X == 0) newvel = newvel.WithX(lastvel.X);
+                if (dfactor.Y == 0 && _props.Dynamics.AngularDirection.Y == 0) newvel = newvel.WithY(lastvel.Y);
+                if (dfactor.Z == 0 && _props.Dynamics.AngularDirection.Z == 0) newvel = newvel.WithZ(lastvel.Z);
 
                 //m_log.DebugFormat("[VehicleMotor] Angular: ramp={0}", rfactor); 
                 //m_log.DebugFormat("[VehicleMotor] Angular: ramp={0} decay={1}/{5} nvel={2} lvel={3} dir={4}", rfactor, dfactor, newvel, _props.Dynamics.LocalAngularVelocity, _props.Dynamics.AngularDirection,_props.Dynamics.AngularDecayIndex);
 
                 // If the local velocity along any axis is greater than the motor speed for that axis, use
                 // the velocity (meaning the motor is not adding any power).
-                if ((aforces.X != 0 && _props.Dynamics.AngularDirection.X == 0) || (rfactor.X >= 0 && (dirsign.X * (lastvel.X - newvel.X) > 0))) dfactor.X = 0;
-                if ((aforces.Y != 0 && _props.Dynamics.AngularDirection.Y == 0) || (rfactor.Y >= 0 && (dirsign.Y * (lastvel.Y - newvel.Y) > 0))) dfactor.Y = 0;
-                if ((aforces.Z != 0 && _props.Dynamics.AngularDirection.Z == 0) || (rfactor.Z >= 0 && (dirsign.Z * (lastvel.Z - newvel.Z) > 0))) dfactor.Z = 0;
+                if ((aforces.X != 0 && _props.Dynamics.AngularDirection.X == 0) || (rfactor.X >= 0 && (dirsign.X * (lastvel.X - newvel.X) > 0))) dfactor = dfactor.WithX(0);
+                if ((aforces.Y != 0 && _props.Dynamics.AngularDirection.Y == 0) || (rfactor.Y >= 0 && (dirsign.Y * (lastvel.Y - newvel.Y) > 0))) dfactor = dfactor.WithY(0);
+                if ((aforces.Z != 0 && _props.Dynamics.AngularDirection.Z == 0) || (rfactor.Z >= 0 && (dirsign.Z * (lastvel.Z - newvel.Z) > 0))) dfactor = dfactor.WithZ(0);
 
                 // Accelerate the angular decay when the linear motor stalled.
                 if (LibreMetaverse.Vector3.Mag(dfactor) != 0 && IsLinearMotorStalled())
@@ -2901,19 +2951,19 @@ namespace InWorldz.PhysxPhysics.Vehicle
                 }
 
                 // Apply decays to each axis.
-                newvel.X = (newvel.X * dfactor.X) + lastvel.X * (1.0f - dfactor.X);
-                newvel.Y = (newvel.Y * dfactor.Y) + lastvel.Y * (1.0f - dfactor.Y);
-                newvel.Z = (newvel.Z * dfactor.Z) + lastvel.Z * (1.0f - dfactor.Z);
+                newvel = newvel.WithX((newvel.X * dfactor.X) + lastvel.X * (1.0f - dfactor.X));
+                newvel = newvel.WithY((newvel.Y * dfactor.Y) + lastvel.Y * (1.0f - dfactor.Y));
+                newvel = newvel.WithZ((newvel.Z * dfactor.Z) + lastvel.Z * (1.0f - dfactor.Z));
 
                 //m_log.DebugFormat("[VehicleMotor] local Angular: force={0} decay={1} lastvel={2}", newvel, dfactor, lastvel);
                 // If working with split z forces...
                 if ((_props.Flags & VehicleFlags.TorqueWorldZ) != 0)
                 {
                     // Switch back to world coords
-                    ztorque.Z = newvel.Z;   // This is really world Z-forces
-                    newvel.Z  = ztorque.X;  // Restore the original local Z-forces
-                    newvel.Z = 0;
-                    ztorque.X = 0;
+                    ztorque = ztorque.WithZ(newvel.Z);   // This is really world Z-forces
+                    newvel = newvel.WithZ(ztorque.X);  // Restore the original local Z-forces
+                    newvel = newvel.WithZ(0);
+                    ztorque = ztorque.WithX(0);
 
                     worldvel = newvel * rotation;
                     worldvel += ztorque;
@@ -2931,7 +2981,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
                 // Save Z forces until after banking has been determined, since they have to be blended.
                 angularz = worldvel.Z;
-                worldvel.Z = 0;
+                worldvel = worldvel.WithZ(0);
 
                 // If the force drops below the threshold, do nothing to let the vehicle eventually sleep.
                 if (Math.Abs(worldvel.X) >= VehicleLimits.ThresholdAngularMotorDeltaV ||
@@ -2939,7 +2989,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     Math.Abs(worldvel.Z) >= VehicleLimits.ThresholdAngularMotorDeltaV)
                 {
                     // Apply a force required to make this change in one physics frame
-                    AddTorque(worldvel, PhysX.ForceMode.VelocityChange, "motor");
+                    AddTorque(worldvel, ForceMode.VelocityChange, "motor");
                     if (VehicleLimits.DebugAngular) m_log.DebugFormat("[VehicleMotor] Angular: ramp={0} decay={1} force={2} lvel={3} tvel={4} dir={5} dindex={6}", rfactor, dfactor, worldvel, _props.Dynamics.LocalAngularVelocity, _props.Dynamics.AngularTargetVelocity, _props.Dynamics.AngularDirection, _props.Dynamics.AngularDecayIndex);
                 }
             }
@@ -3024,7 +3074,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
 
             // Blend angular Z and banking forces.
             worldvel = LibreMetaverse.Vector3.Zero;
-            worldvel.Z = bnewvel + angularz;
+            worldvel = worldvel.WithZ(bnewvel + angularz);
 
             // If the force drops below the threshold, do nothing to let the vehicle eventually sleep.
             if (Math.Abs(worldvel.Z) >= VehicleLimits.ThresholdAngularMotorDeltaV)
@@ -3034,7 +3084,7 @@ namespace InWorldz.PhysxPhysics.Vehicle
                     bnewvel, angularz, worldAngularVel.Z, _props.Dynamics.BankingTargetVelocity, _props.Dynamics.AngularTargetVelocity.Z);
 
                 // Apply a force required to make this change in one physics frame
-                AddTorque(worldvel, PhysX.ForceMode.VelocityChange, "angz+banking");
+                AddTorque(worldvel, ForceMode.VelocityChange, "angz+banking");
             }
         }
 
@@ -3047,17 +3097,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
         internal void MoveLinear(LibreMetaverse.Vector3 direction)
         {
             if (_props.Type == VehicleType.None) return;
-            if (_actor.DynActorImpl == null) return;
+            if (!_actor.HasDynActor) return;
 
-            _props.Dynamics.LastAccessTOD     = DateTime.Now;
+            _props.Dynamics.LastAccessTOD     = _scene.WallClock();
 
             // Scale the target if the motor has been decaying.
             if (_props.Dynamics.LinearDecayIndex > VehicleLimits.ThresholdLinearMotorEngaged)
             {
                 LibreMetaverse.Vector3 timescale = _props.ParamsVec[VectorParams.VehicleLinearMotorDecayTimescale];
-                _props.Dynamics.LinearTargetVelocity.X *= MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.X);
-                _props.Dynamics.LinearTargetVelocity.Y *= MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Y);
-                _props.Dynamics.LinearTargetVelocity.Z *= MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Z);
+                _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithX(_props.Dynamics.LinearTargetVelocity.X * (MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.X)));
+                _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithY(_props.Dynamics.LinearTargetVelocity.Y * (MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Y)));
+                _props.Dynamics.LinearTargetVelocity = _props.Dynamics.LinearTargetVelocity.WithZ(_props.Dynamics.LinearTargetVelocity.Z * (MovementExpDecay(_props.Dynamics.LinearDecayIndex, timescale.Z)));
                 if (VehicleLimits.DebugLinearMotor) m_log.DebugFormat("[MoveLinear] scale target dindex={0} tvel={1}", _props.Dynamics.LinearDecayIndex, _props.Dynamics.LinearTargetVelocity);
             }
             
@@ -3080,17 +3130,17 @@ namespace InWorldz.PhysxPhysics.Vehicle
         internal void MoveAngular(LibreMetaverse.Vector3 direction)
         {
             if (_props.Type == VehicleType.None) return;
-            if (_actor.DynActorImpl == null) return;
+            if (!_actor.HasDynActor) return;
 
-            _props.Dynamics.LastAccessTOD     = DateTime.Now;
+            _props.Dynamics.LastAccessTOD     = _scene.WallClock();
 
             // Scale the target if the motor has been decaying.
             if (_props.Dynamics.AngularDecayIndex > VehicleLimits.ThresholdAngularMotorEngaged)
             {
                 LibreMetaverse.Vector3 timescale = _props.ParamsVec[VectorParams.VehicleAngularMotorDecayTimescale];
-                _props.Dynamics.AngularTargetVelocity.X *= MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.X);
-                _props.Dynamics.AngularTargetVelocity.Y *= MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Y);
-                _props.Dynamics.AngularTargetVelocity.Z *= MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Z);
+                _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithX(_props.Dynamics.AngularTargetVelocity.X * (MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.X)));
+                _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithY(_props.Dynamics.AngularTargetVelocity.Y * (MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Y)));
+                _props.Dynamics.AngularTargetVelocity = _props.Dynamics.AngularTargetVelocity.WithZ(_props.Dynamics.AngularTargetVelocity.Z * (MovementExpDecay(_props.Dynamics.AngularDecayIndex, timescale.Z)));
                 if (VehicleLimits.DebugAngularMotor) m_log.DebugFormat("[MoveAngular] scale target dindex={0} tvel={1}", _props.Dynamics.AngularDecayIndex, _props.Dynamics.AngularTargetVelocity.Z);
             }
 

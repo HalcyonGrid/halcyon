@@ -131,6 +131,12 @@ namespace Halcyon.Physics
 
         private Queue<Commands.ICommand> _freedCommands = new Queue<Commands.ICommand>();
 
+        /// <summary>
+        /// Impulses and velocity changes for the next step. Give them here, not to the body
+        /// interface, wherever the PhysX engine gave them to an actor (see <see cref="Physics.PendingImpulses"/>).
+        /// </summary>
+        internal readonly PendingImpulses PendingImpulses = new PendingImpulses();
+
         /// <summary>The prim or avatar of each body, by the body's user data</summary>
         private Dictionary<ulong, PhysicsActor> _bodyOwners = new Dictionary<ulong, PhysicsActor>();
 
@@ -393,6 +399,7 @@ namespace Halcyon.Physics
 
         public override float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
+            PendingImpulses.Apply(_world.Bodies);
             ApplyKinematicTargets(timeStep);
             StepWorld(timeStep);
             StopMovedKinematics();
@@ -1009,6 +1016,13 @@ namespace Halcyon.Physics
         {
             return CharacterClock();
         }
+
+        /// <summary>
+        /// The time of day by which vehicles measure the time between their frames, as under
+        /// PhysX (DateTime.Now). The tests replace it with simulated time, as they do
+        /// <see cref="CharacterClock"/>.
+        /// </summary>
+        internal Func<DateTime> WallClock = () => DateTime.Now;
 
         /// <summary>
         /// Forgets a prim that no longer has a body of its own.

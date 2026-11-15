@@ -291,7 +291,7 @@ namespace Halcyon.Physics
                 }
                 else
                 {
-                    Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(-velWithZOnly * _mass * timeStep * HOVER_DAMPING_MULTIPLIER * hoverDamping));
+                    _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt(-velWithZOnly * _mass * timeStep * HOVER_DAMPING_MULTIPLIER * hoverDamping));
                 }
             }
         }
@@ -319,7 +319,7 @@ namespace Halcyon.Physics
                 if (damping > 0.75f)
                     AddLinearVelocityChange(-velWithZOnly);
                 else
-                    Bodies.AddImpulse(_body, PhysUtil.OmvVectorToJolt(-velWithZOnly * _mass * timeStep));
+                    _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt(-velWithZOnly * _mass * timeStep));
             }
 
             // Note: the buoyancy check is here to be bug for bug compatible with standard vehicles;
@@ -332,7 +332,7 @@ namespace Halcyon.Physics
                 // Stay above PhysX NOP limits.
                 if (Math.Abs(zforce) < MIN_PHYSX_FORCE) zforce = Math.Sign(zforce) * MIN_PHYSX_FORCE;
 
-                Bodies.AddImpulse(_body, new System.Numerics.Vector3(0f, 0f, zforce));
+                _scene.PendingImpulses.AddImpulse(_body, new System.Numerics.Vector3(0f, 0f, zforce));
                 DoHoverDamping(damping, timeStep);
             }
         }
@@ -367,7 +367,7 @@ namespace Halcyon.Physics
             if (Math.Abs(zforce) < MIN_PHYSX_FORCE) zforce = Math.Sign(zforce) * MIN_PHYSX_FORCE;
 
             //apply enough force to get to the target in TAU, as well as applying damping
-            Bodies.AddImpulse(_body, new System.Numerics.Vector3(0f, 0f, zforce));
+            _scene.PendingImpulses.AddImpulse(_body, new System.Numerics.Vector3(0f, 0f, zforce));
             DoHoverDamping(1.0f, timeStep);
         }
 
@@ -486,8 +486,8 @@ namespace Halcyon.Physics
             LibreMetaverse.Vector3 currAngVel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body));
             LibreMetaverse.Vector3 velDamping = (tensor * (-currAngVel * strength * ROT_LOOKAT_SCALING_CONSTANT * LibreMetaverse.Quaternion.Inverse(adjRot))) * adjRot;
 
-            Bodies.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(t * timeStep));
-            Bodies.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(velDamping * timeStep));
+            _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(t * timeStep));
+            _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(velDamping * timeStep));
 
             //m_log.DebugFormat("New Ang Vel: {0}", targetAngVel);
             

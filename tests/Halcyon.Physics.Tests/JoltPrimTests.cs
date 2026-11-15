@@ -52,8 +52,8 @@ namespace Halcyon.Physics.Tests
         private uint m_frame = 1;
 
         /// <summary>
-        /// The avatars' clock, in milliseconds: simulated time, advanced by <see cref="Step"/>,
-        /// so that avatar movement does not depend on the machine's speed either.
+        /// The avatars' and vehicles' clock, in milliseconds: simulated time, advanced by
+        /// <see cref="Step"/>, so that their movement does not depend on the machine's speed either.
         /// </summary>
         private long m_clock = 1000000;
 
@@ -68,6 +68,7 @@ namespace Halcyon.Physics.Tests
             m_scene = (JoltScene)new PhysicsPlugin().GetScene("test region");
             m_scene.Initialize(new Meshmerizer(), config, UUID.Random());
             m_scene.CharacterClock = () => (ulong)Interlocked.Read(ref m_clock);
+            m_scene.WallClock = () => new DateTime(2026, 1, 1).AddMilliseconds(Interlocked.Read(ref m_clock));
 
             float[] heights = new float[RegionSize * RegionSize];
             Array.Fill(heights, Ground);
@@ -79,6 +80,9 @@ namespace Halcyon.Physics.Tests
                 for (int y = 0; y < RegionSize; y++)
                     map[x, y] = Ground;
             m_scene.TerrainChannel = new OpenSim.Region.Framework.Scenes.TerrainChannel(map);
+
+            // And its region settings (water height, for hovering).
+            m_scene.RegionSettings = new RegionSettings();
         }
 
         [SetUp]
