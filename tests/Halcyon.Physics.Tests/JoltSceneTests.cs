@@ -60,10 +60,7 @@ namespace Halcyon.Physics.Tests
         [SetUp]
         public void CreateScene()
         {
-            PhysicsPlugin plugin = new PhysicsPlugin();
-            Assert.That(plugin.Init(), Is.True);
-
-            m_scene = plugin.GetScene("test region");
+            m_scene = new JoltScene();
             m_scene.Initialize(new Meshmerizer(), new IniConfigSource(), UUID.Random());
 
             float[] heights = new float[RegionSize * RegionSize];
@@ -78,12 +75,6 @@ namespace Halcyon.Physics.Tests
         public void DestroyScene()
         {
             m_scene.Dispose();
-        }
-
-        [Test]
-        public void ThePluginIsCalledJolt()
-        {
-            Assert.That(new PhysicsPlugin().GetName(), Is.EqualTo("jolt"));
         }
 
         [TestCase(128f, 128f)]

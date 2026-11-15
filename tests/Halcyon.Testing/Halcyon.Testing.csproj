@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
+    <ProjectReference Include="../../InWorldz/Halcyon.Physics/Halcyon.Physics.csproj" />
   </ItemGroup>
 
 </Project>

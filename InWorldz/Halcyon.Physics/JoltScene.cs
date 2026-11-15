@@ -47,7 +47,7 @@ namespace Halcyon.Physics
     /// Ported from the PhysX engine's PhysxScene with the threads, timing and command queue
     /// unchanged. Contacts are in JoltScene.Contacts.cs; avatars are <see cref="JoltCharacter"/>.
     /// </remarks>
-    internal partial class JoltScene : PhysicsScene
+    public partial class JoltScene : PhysicsScene
     {
         public const int TIMESTEP = 15;
         public const float TIMESTEP_IN_SECONDS = TIMESTEP / 1000.0f;
@@ -207,9 +207,9 @@ namespace Halcyon.Physics
 
         public override RegionSettings RegionSettings { get; set; }
 
-        public Debugging.ContactDebugManager ContactDebug { get; set; }
+        internal Debugging.ContactDebugManager ContactDebug { get; set; }
 
-        public IEnumerable<JoltPrim> DynamicPrims
+        internal IEnumerable<JoltPrim> DynamicPrims
         {
             get
             {
@@ -286,8 +286,46 @@ namespace Halcyon.Physics
             return limits;
         }
 
+        /// <summary>
+        /// Compiles the protobuf models of the stored physics data and has the JIT prepare
+        /// every method of this assembly, once per process, so that the first prims and
+        /// avatars of the first region do not stall the simulation thread. The PhysX plugin
+        /// did this when the plugin selector loaded it.
+        /// </summary>
+        private static readonly Lazy<bool> s_preloaded = new Lazy<bool>(() =>
+        {
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Material)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Meshing.ConvexHull)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(PhysicsProperties)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Vehicle.DynamicsSimulationData)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Vehicle.VehicleProperties)].CompileInPlace();
+
+            foreach (Type type in Assembly.GetExecutingAssembly().GetTypes())
+            {
+                foreach (MethodInfo method in type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.NonPublic |
+                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
+                {
+                    if (method.IsAbstract || method.ContainsGenericParameters || method.IsGenericMethod ||
+                        method.IsGenericMethodDefinition || (method.Attributes & MethodAttributes.PinvokeImpl) > 0)
+                        continue;
+
+                    try
+                    {
+                        System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            return true;
+        });
+
         public override void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
         {
+            _ = s_preloaded.Value;
+
             _regionId = regionId;
             _mesher = meshmerizer;
 
@@ -843,7 +881,7 @@ namespace Halcyon.Physics
             get { return false; }
         }
 
-        public void QueueCommand(Commands.ICommand command)
+        internal void QueueCommand(Commands.ICommand command)
         {
             _currentCommandQueue.Enqueue(command);
             _timingSignal.Set();
@@ -952,12 +990,12 @@ namespace Halcyon.Physics
             return Material.FindImpl(materialEnum);
         }
 
-        public void PrimWantsCollisionRepeat(JoltPrim prim)
+        internal void PrimWantsCollisionRepeat(JoltPrim prim)
         {
             _collisionRepeatPrims.Add(prim);
         }
 
-        public void PrimDisabledCollisionRepeat(JoltPrim prim)
+        internal void PrimDisabledCollisionRepeat(JoltPrim prim)
         {
             _collisionRepeatPrims.Remove(prim);
         }

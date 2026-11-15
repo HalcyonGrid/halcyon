@@ -68,7 +68,7 @@ namespace InWorldz.Testing
 
         /// <summary>
         /// A complete scene (scene graph, permissions, terrain, estate and region settings) on the
-        /// null region store, with the basic physics engine, so object, terrain and archive code can run.
+        /// null region store, with a Jolt physics scene, so object, terrain and archive code can run.
         /// Nothing is persisted. Pass the same ports/locations rules as <see cref="CreateScene"/>.
         /// </summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc)
@@ -100,10 +100,9 @@ namespace InWorldz.Testing
             scene.LoadWorldMap();
             // The null store has no terrain to load; the simulator would generate a default one.
             if (scene.Heightmap == null) scene.Heightmap = new OpenSim.Region.Framework.Scenes.TerrainChannel();
-            var physics = new OpenSim.Region.Physics.Manager.PhysicsPluginManager();
-            physics.AddMeshingPlugin(new OpenSim.Region.Physics.Meshing.MeshmerizerPlugin());
-            physics.AddPhysicsPlugin(new OpenSim.Region.Physics.BasicPhysicsPlugin.BasicPhysicsPlugin());
-            scene.PhysicsScene = physics.GetPhysicsScene("basicphysics", "Meshmerizer", config, "test", scene.RegionInfo.RegionID);
+            var physics = new Halcyon.Physics.JoltScene();
+            physics.Initialize(new OpenSim.Region.Physics.Meshing.Meshmerizer(), config, scene.RegionInfo.RegionID);
+            scene.PhysicsScene = physics;
             scene.PhysicsScene.TerrainChannel = scene.Heightmap;
             scene.PhysicsScene.RegionSettings = scene.RegionInfo.RegionSettings;
             scene.PhysicsScene.SetStartupTerrain(scene.Heightmap.GetFloatsSerialized(), scene.Heightmap.RevisionNumber);
@@ -114,6 +113,11 @@ namespace InWorldz.Testing
         public static void TearDownScene(Scene scene)
         {
             ((BaseHttpServer)scene.CommsManager.HttpServer).Stop();
+
+            // A Jolt scene runs two threads until it is disposed. Only a full scene has one
+            // (a minimal scene has no scene graph to hold it).
+            if (scene.SceneGraph != null && scene.PhysicsScene != null)
+                scene.PhysicsScene.Dispose();
         }
     
         /// <summary>

@@ -36,21 +36,6 @@ namespace OpenSim.Framework
             set { _settingsFile = value; }
         }
 
-        private string m_physicsEngine;
-
-        public string PhysicsEngine
-        {
-            get { return m_physicsEngine; }
-            set { m_physicsEngine = value; }
-        }
-        private string m_meshEngineName;
-
-        public string MeshEngineName
-        {
-            get { return m_meshEngineName; }
-            set { m_meshEngineName = value; }
-        }
-
         private bool m_standalone;
 
         public bool Standalone

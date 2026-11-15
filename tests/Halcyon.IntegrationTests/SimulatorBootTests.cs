@@ -82,6 +82,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED"), m_simulator.OutputTail());
             Assert.That(output, Does.Contain("[LOADREGIONS]: Creating Region"), m_simulator.OutputTail());
             Assert.That(output, Does.Contain("[Halcyon.Physics]: Creating Jolt scene"), "The region did not start on Jolt.\n" + m_simulator.OutputTail());
+            Assert.That(output, Does.Not.Contain("is ignored: Jolt is the only physics engine"), "The sample configuration still sets physics.\n" + m_simulator.OutputTail());
 
             if (assetsOnWhip)
                 Assert.That(output, Does.Not.Contain("[ASSETS]: No asset_server_url set"), "The simulator did not use the WHIP server.\n" + m_simulator.OutputTail());

@@ -67,7 +67,7 @@ namespace Halcyon.Physics
     /// not found again within <see cref="DORMANT_VERIFY_FRAMES"/> steps has really ended.
     /// </para>
     /// </remarks>
-    internal partial class JoltScene
+    public partial class JoltScene
     {
         /// <summary>
         /// Steps after a body wakes in which Jolt must find a dormant contact of it again, or the

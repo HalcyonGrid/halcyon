@@ -21,7 +21,7 @@ about what it is before depending on it.
 | Tests | 91 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
 | Simulator | Starts standalone on Linux against MySQL, with assets on local disk and Jolt physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
 | Grid servers | Compile. Not yet started on .NET 11. |
-| Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `InWorldz/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the default; basic physics can still be selected until it is removed. |
+| Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `InWorldz/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the only engine ([ADR physics/0003](docs/physics/adr/0003-jolt-is-the-only-physics-engine.md)); the old `physics` setting is ignored. |
 | Windows | Not built or tested on this branch yet. |
 
 The last release that runs in production is on `master` (.NET Framework 4.7.1,

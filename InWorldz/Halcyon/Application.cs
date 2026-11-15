@@ -86,6 +86,7 @@ namespace OpenSim
             configSource.AddSwitch("Startup", "inimaster");
             configSource.AddSwitch("Startup", "inidirectory");
             configSource.AddSwitch("Startup", "gridmode");
+            // Does nothing now that Jolt is the only engine; kept so that -physics is warned about, not silently dropped.
             configSource.AddSwitch("Startup", "physics");
             configSource.AddSwitch("Startup", "gui");
             configSource.AddSwitch("Startup", "console");

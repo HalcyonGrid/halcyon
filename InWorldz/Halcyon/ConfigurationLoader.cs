@@ -212,8 +212,6 @@ namespace OpenSim
                 config.Set("region_info_source", "filesystem");
 
                 config.Set("gridmode", false);
-                config.Set("physics", "jolt");
-                config.Set("meshing", "Meshmerizer");
                 config.Set("physical_prim", true);
                 config.Set("see_into_this_sim_from_neighbor", true);
                 config.Set("serverside_object_permissions", false);
@@ -279,8 +277,12 @@ namespace OpenSim
             if (startupConfig != null)
             {
                 m_configSettings.Standalone = !startupConfig.GetBoolean("gridmode", false);
-                m_configSettings.PhysicsEngine = startupConfig.GetString("physics");
-                m_configSettings.MeshEngineName = startupConfig.GetString("meshing");
+                // Jolt is the only physics engine and Meshmerizer the only mesher (ADR
+                // physics/0003); the settings that chose them are read only to say so.
+                if (startupConfig.Contains("physics"))
+                    m_log.WarnFormat("[CONFIG]: [Startup] physics = {0} is ignored: Jolt is the only physics engine.", startupConfig.GetString("physics"));
+                if (startupConfig.Contains("meshing"))
+                    m_log.WarnFormat("[CONFIG]: [Startup] meshing = {0} is ignored: Meshmerizer is the only mesher.", startupConfig.GetString("meshing"));
                 m_configSettings.PhysicalPrim = startupConfig.GetBoolean("physical_prim", true);
 
                 m_configSettings.See_into_region_from_neighbor = startupConfig.GetBoolean("see_into_this_sim_from_neighbor", true);

@@ -577,7 +577,10 @@ namespace OpenSim
 
             scene.LoadWorldMap();
 
-            scene.PhysicsScene = GetPhysicsScene(scene.RegionInfo.RegionName, scene.RegionInfo.RegionID);
+            // Jolt is the only physics engine (ADR physics/0003) and Meshmerizer the only mesher.
+            Halcyon.Physics.JoltScene physicsScene = new Halcyon.Physics.JoltScene();
+            physicsScene.Initialize(new OpenSim.Region.Physics.Meshing.Meshmerizer(), m_config.Source, scene.RegionInfo.RegionID);
+            scene.PhysicsScene = physicsScene;
             scene.PhysicsScene.TerrainChannel = scene.Heightmap;
             scene.PhysicsScene.RegionSettings = scene.RegionInfo.RegionSettings;
             scene.PhysicsScene.SetStartupTerrain(scene.Heightmap.GetFloatsSerialized(), scene.Heightmap.RevisionNumber);
@@ -613,23 +616,6 @@ namespace OpenSim
         }
 
         # region Setup methods
-
-        protected override PhysicsScene GetPhysicsScene(string osSceneIdentifier, UUID regionId)
-        {
-            return GetPhysicsScene(
-                m_configSettings.PhysicsEngine, m_configSettings.MeshEngineName, m_config.Source, osSceneIdentifier,
-                regionId);
-        }
-
-        /// <summary>
-        /// Jolt (physics = jolt). Temporary, as is the selector it feeds: once Jolt boots a
-        /// region, basic physics and the selector go and the scene is constructed directly
-        /// (ADR physics/0003).
-        /// </summary>
-        protected override void RegisterPhysicsEngines(PhysicsPluginManager manager)
-        {
-            manager.AddPhysicsPlugin(new Halcyon.Physics.PhysicsPlugin());
-        }
 
         /// <summary>
         /// Handler to supply the current status of this sim

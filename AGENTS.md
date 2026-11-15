@@ -49,8 +49,9 @@ library inventory), not build output.
    factory or provider for a thing that has one implementation; construct it.
    Keep an interface where two exist today (region storage: MySQL and null;
    communications: standalone and grid). Physics is Jolt only (ADR
-   physics/0003); basic physics goes once Jolt boots a region, and
-   `PhysicsScene`/`PhysicsActor` stay until the last phase of the port.
+   physics/0003): basic physics and the engine selector are gone, and
+   `PhysicsScene`/`PhysicsActor` remain, as a known exception, until the
+   last phase of the port.
 3. **LibreMetaverse 3 structs are immutable.** `Vector3`, `Quaternion`,
    `Color4` cannot be assigned by component. Write `v = v.WithX(n)`
    (`OpenSim.Framework.VectorExtensions`).

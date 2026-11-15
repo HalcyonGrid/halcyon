@@ -38,7 +38,6 @@ using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
 
 namespace OpenSim.Region.ClientStack
 {
@@ -83,16 +82,6 @@ namespace OpenSim.Region.ClientStack
         }
         
         protected abstract void Initialize();
-        
-        /// <summary>
-        /// Get a new physics scene.
-        /// </summary>
-        /// 
-        /// <param name="osSceneIdentifier">
-        /// The name of the OpenSim scene this physics scene is serving.  This will be used in log messages.  
-        /// </param>
-        /// <returns></returns>        
-        protected abstract PhysicsScene GetPhysicsScene(string osSceneIdentifier, UUID regionId);
         
         protected abstract StorageManager CreateStorageManager();
         protected abstract ClientStackManager CreateClientStackManager();
@@ -141,35 +130,6 @@ namespace OpenSim.Region.ClientStack
             }
 
             base.StartupSpecific();
-        }
-
-        /// <summary>
-        /// Get a new physics scene.
-        /// </summary>
-        /// <param name="engine">The name of the physics engine to use</param>
-        /// <param name="meshEngine">The name of the mesh engine to use</param>
-        /// <param name="config">The configuration data to pass to the physics and mesh engines</param>
-        /// <param name="osSceneIdentifier">
-        /// The name of the OpenSim scene this physics scene is serving.  This will be used in log messages.  
-        /// </param>
-        /// <returns></returns>
-        /// <summary>
-        /// Adds physics engines that live outside the region assembly.
-        /// </summary>
-        protected virtual void RegisterPhysicsEngines(PhysicsPluginManager manager)
-        {
-        }
-
-        protected PhysicsScene GetPhysicsScene(
-            string engine, string meshEngine, IConfigSource config, string osSceneIdentifier,
-            UUID regionId)
-        {
-            PhysicsPluginManager physicsPluginManager = new PhysicsPluginManager();
-            physicsPluginManager.AddMeshingPlugin(new OpenSim.Region.Physics.Meshing.MeshmerizerPlugin());
-            physicsPluginManager.AddPhysicsPlugin(new OpenSim.Region.Physics.BasicPhysicsPlugin.BasicPhysicsPlugin());
-            RegisterPhysicsEngines(physicsPluginManager);
-            
-            return physicsPluginManager.GetPhysicsScene(engine, meshEngine, config, osSceneIdentifier, regionId);
         }
     }
 }
