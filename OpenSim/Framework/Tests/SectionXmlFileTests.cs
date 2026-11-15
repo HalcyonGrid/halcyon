@@ -35,6 +35,34 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void ARepeatedSectionNameAddsToTheSectionAlreadyRead()
+        {
+            File.WriteAllText(_path, "<Nini>\n  <Section Name=\"Skin\"><Key Name=\"name\" Value=\"first\"/><Key Name=\"file\" Value=\"a.jp2\"/></Section>\n" +
+                "  <Section Name=\"Shape\"><Key Name=\"name\" Value=\"s\"/></Section>\n" +
+                "  <Section Name=\"Skin\"><Key Name=\"name\" Value=\"second\"/><Key Name=\"extra\" Value=\"x\"/></Section>\n</Nini>");
+
+            ConfigSource source = SectionXmlFile.Read(_path);
+
+            Assert.That(source.Configs.Count, Is.EqualTo(2));
+            Assert.That(source.Configs[0].Name, Is.EqualTo("Skin"));
+            Assert.That(source.Configs[0].GetString("name"), Is.EqualTo("second"), "a later value wins");
+            Assert.That(source.Configs[0].GetString("file"), Is.EqualTo("a.jp2"), "a key only the first has is kept");
+            Assert.That(source.Configs[0].GetString("extra"), Is.EqualTo("x"));
+        }
+
+        [Test]
+        public void EveryShippedAssetListIsRead()
+        {
+            string root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "bin", "assets"));
+            if (!Directory.Exists(root))
+                Assert.Ignore("bin/assets not found from the test directory");
+
+            // The simulator reads these on its first start; OpenSimAssetSet and TexturesAssetSet repeat section names.
+            foreach (string file in Directory.GetFiles(root, "*.xml", SearchOption.AllDirectories))
+                Assert.DoesNotThrow(() => SectionXmlFile.Read(file), file);
+        }
+
+        [Test]
         public void TheShippedListsAreRead()
         {
             string root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "bin"));

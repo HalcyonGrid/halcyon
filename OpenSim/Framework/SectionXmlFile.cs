@@ -12,7 +12,7 @@ namespace OpenSim.Framework
     /// </summary>
     public static class SectionXmlFile
     {
-        /// <summary>One section per <c>Section</c> element, one setting per <c>Key</c> element in it.</summary>
+        /// <summary>One section per distinct <c>Section</c> name, one setting per <c>Key</c> element in it.</summary>
         /// <exception cref="System.Xml.XmlException">The file is not well-formed XML.</exception>
         public static ConfigSource Read(string path)
         {
@@ -28,7 +28,9 @@ namespace OpenSim.Framework
                 if (name == null)
                     continue;
 
-                IConfig config = source.AddConfig(name);
+                // A name that appears again adds its keys to the section already read (later values win), as nini-core's
+                // XML reader did: bin/assets/OpenSimAssetSet and TexturesAssetSet have repeated section names.
+                IConfig config = source.Configs[name] ?? source.AddConfig(name);
                 foreach (XElement key in section.Elements("Key"))
                 {
                     string keyName = (string)key.Attribute("Name");
