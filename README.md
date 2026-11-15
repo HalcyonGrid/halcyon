@@ -91,7 +91,9 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
-| `doc/` | Older notes: JWT setup, remote admin API specs, bot script examples |
+| `doc/` | The JWT setup notes and the remote admin and remote console specs, which go with those interfaces (ADR 0019) |
+| `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
+| `docs/bot-lsl-functions/`, `docs/transit/` | The bot LSL function reference and examples; developer notes on teleports and region crossings |
 
 Contributors and coding agents should read [AGENTS.md](AGENTS.md).
 
