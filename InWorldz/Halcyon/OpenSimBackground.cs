@@ -40,8 +40,6 @@ namespace OpenSim
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private ManualResetEvent WorldHasComeToAnEnd = new ManualResetEvent(false);
-
         public OpenSimBackground(IConfigSource configSource) : base(configSource)
         {
         }
@@ -58,18 +56,16 @@ namespace OpenSim
             m_log.InfoFormat("[HALCYON MAIN]: Startup complete, serving {0} region{1}",
                              m_clientServers.Count.ToString(), m_clientServers.Count > 1 ? "s" : String.Empty);
 
-            WorldHasComeToAnEnd.WaitOne();
-            WorldHasComeToAnEnd.Close();
+            WaitForProcessExit();
         }
 
         /// <summary>
         /// Performs any last-minute sanity checking and shuts down the region server
         /// </summary>
-        public override void Shutdown()
+        public override void ShutdownSpecific()
         {
-            WorldHasComeToAnEnd.Set();
             m_log.Info("[HALCYON MAIN]: World has come to an end");
-            base.Shutdown();
+            base.ShutdownSpecific();
         }
     }
 }

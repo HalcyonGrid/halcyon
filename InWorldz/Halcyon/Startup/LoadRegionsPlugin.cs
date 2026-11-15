@@ -114,6 +114,8 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 Environment.Exit(1);
             }
 
+            m_openSim.ExpectRegions(regionsToLoad.Length);
+
             List<IScene> loadedRegions = new List<IScene>();
 
             for (int i = 0; i < regionsToLoad.Length; i++)

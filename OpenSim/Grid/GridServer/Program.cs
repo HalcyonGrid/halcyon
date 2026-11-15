@@ -31,6 +31,7 @@ using log4net.Config;
 using log4net;
 using Nini.Config;
 using OpenSim.Framework;
+using OpenSim.Framework.Health;
 
 namespace OpenSim.Grid.GridServer
 {
@@ -40,6 +41,13 @@ namespace OpenSim.Grid.GridServer
 
         public static void Main(string[] args)
         {
+            // The executable is its own container health probe; nothing else may run first (ADR 0028).
+            if (HealthCheckCommand.IsRequested(args))
+            {
+                Environment.ExitCode = HealthCheckCommand.Run(args);
+                return;
+            }
+
             // Please note that if you are changing something in this function you should check to see if you need to change the other server's Main functions as well.
 
             // Under any circumstance other than an explicit exit the exit code should be 1.
@@ -62,6 +70,8 @@ namespace OpenSim.Grid.GridServer
 
             configSource.AddSwitch("Startup", "background");
             configSource.AddSwitch("Startup", "pidfile");
+
+            TerminalAvailability.Background = configSource.Configs["Startup"].GetBoolean("background", false);
 
             m_log.Info("[SERVER]: Launching GridServer...");
 

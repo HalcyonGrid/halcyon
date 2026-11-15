@@ -34,6 +34,7 @@ using log4net.Config;
 using Nini.Config;
 using OpenSim.Framework;
 using OpenSim.Framework.Console;
+using OpenSim.Framework.Health;
 
 namespace OpenSim
 {
@@ -102,6 +103,13 @@ namespace OpenSim
         //could move our main function into OpenSimMain and kill this class
         public static void Main(string[] args)
         {
+            // The executable is its own container health probe; nothing else may run first (ADR 0028).
+            if (HealthCheckCommand.IsRequested(args))
+            {
+                Environment.ExitCode = HealthCheckCommand.Run(args);
+                return;
+            }
+
             // Under any circumstance other than an explicit exit the exit code should be 1.
             Environment.ExitCode = 1;
 
@@ -148,6 +156,7 @@ namespace OpenSim
 
             // Check if we're running in the background or not
             bool background = configSource.Configs["Startup"].GetBoolean("background", false);
+            TerminalAvailability.Background = background;
 
             // Check if we're saving crashes
             m_saveCrashDumps = configSource.Configs["Startup"].GetBoolean("save_crashes", false);

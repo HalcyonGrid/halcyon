@@ -285,6 +285,9 @@ namespace OpenSim.Region.Framework.Scenes
         private string m_defaultScriptEngine;
         private int m_LastLogin = 0;
         private Thread HeartbeatThread;
+
+        /// <summary>Stopwatch timestamp of the last finished frame, or of Start; 0 until the heartbeat is started.</summary>
+        private long m_heartbeatStamp;
         private Thread TimingThread;
         private ManualResetEvent _timeOutSignal = new ManualResetEvent(true);
         private volatile bool shuttingdown = false;
@@ -1146,10 +1149,28 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// How long ago the heartbeat last finished a frame (the health endpoints' liveness check), or
+        /// null when it is not running: not started yet, or stopped for shutdown.
+        /// </summary>
+        public TimeSpan? HeartbeatAge
+        {
+            get
+            {
+                long stamp = Volatile.Read(ref m_heartbeatStamp);
+                if (stamp == 0 || shuttingdown)
+                    return null;
+
+                return System.Diagnostics.Stopwatch.GetElapsedTime(stamp);
+            }
+        }
+
+        /// <summary>
         /// Start the heartbeat and other timers
         /// </summary>
         public void Start()
         {
+            Volatile.Write(ref m_heartbeatStamp, System.Diagnostics.Stopwatch.GetTimestamp());
+
             HeartbeatThread = Watchdog.StartThread(new ThreadStart(Heartbeat), string.Format("Heartbeat for region {0}", RegionInfo.RegionName),
                 ThreadPriority.Normal, false);
 
@@ -1342,6 +1363,7 @@ namespace OpenSim.Region.Framework.Scenes
                     m_timedilation = tmpval;
 
                     m_lastUpdate = Environment.TickCount;
+                    Volatile.Write(ref m_heartbeatStamp, System.Diagnostics.Stopwatch.GetTimestamp());
                 }
 
 

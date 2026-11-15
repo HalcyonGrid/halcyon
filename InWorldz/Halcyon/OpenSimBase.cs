@@ -31,11 +31,13 @@ using OpenSim.ApplicationPlugins.CreateCommsManager;
 using OpenSim.ApplicationPlugins.LoadRegions;
 using OpenSim.ApplicationPlugins.RegionModulesController;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using log4net;
 using Nini.Config;
 using LibreMetaverse;
@@ -44,6 +46,7 @@ using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Services;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Framework.Console;
+using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Framework.Statistics;
@@ -145,6 +148,62 @@ namespace OpenSim
         public OpenSimBase(IConfigSource configSource) : base()
         {
             LoadConfigSettings(configSource);
+            AddHealthChecks();
+        }
+
+        /// <summary>The scenes whose heartbeat is running; the liveness check watches these.</summary>
+        private readonly ConcurrentDictionary<Scene, byte> m_heartbeatScenes = new ConcurrentDictionary<Scene, byte>();
+
+        private int m_regionsExpected = -1;
+        private int m_regionsRegistered;
+
+        /// <summary>
+        /// How many regions this process is configured to run (set once the region configuration has been
+        /// read). Start-up is not finished until that many have been created and have registered with the grid.
+        /// </summary>
+        public void ExpectRegions(int count)
+        {
+            m_regionsExpected = count;
+        }
+
+        /// <summary>
+        /// The simulator's health checks (ADR 0028). Live: HTTP answering, and every started region's heartbeat
+        /// has ticked within [Health] heartbeat_stall_seconds (a frozen region is worth a restart; a busy one
+        /// is not, hence the generous default). Startup: every configured region has been created and registered
+        /// with the grid. Neither waits for scripts to start: a large region takes minutes and nothing depends on it.
+        /// </summary>
+        private void AddHealthChecks()
+        {
+            int stallSeconds = 120;
+            IConfig healthConfig = m_config.Source.Configs["Health"];
+            if (healthConfig != null)
+                stallSeconds = healthConfig.GetInt("heartbeat_stall_seconds", stallSeconds);
+            if (stallSeconds < 1)
+                stallSeconds = 120;
+
+            TimeSpan stall = TimeSpan.FromSeconds(stallSeconds);
+
+            Health.AddCheck("region heartbeat", HealthCheckKind.Live, () =>
+            {
+                // A scene that has stopped for shutdown reports no age, and a stopping process stays live.
+                if (Health.IsShuttingDown)
+                    return true;
+
+                foreach (Scene scene in m_heartbeatScenes.Keys)
+                {
+                    TimeSpan? age = scene.HeartbeatAge;
+                    if (age.HasValue && age.Value > stall)
+                        return false;
+                }
+
+                return true;
+            });
+
+            Health.AddCheck("regions created and registered with the grid", HealthCheckKind.Startup, () =>
+            {
+                int expected = m_regionsExpected;
+                return expected >= 0 && Volatile.Read(ref m_regionsRegistered) >= expected;
+            });
         }
 
         protected virtual void LoadConfigSettings(IConfigSource configSource)
@@ -408,6 +467,7 @@ namespace OpenSim
 
             //we need to fire up the scene here. physics may depend ont he heartbeat running
             scene.Start();
+            m_heartbeatScenes[scene] = 0;
 
             // Prims have to be loaded after module configuration since some modules may be invoked during the load            
             scene.LoadPrimsFromStorage(regionInfo.originRegionID);
@@ -432,6 +492,7 @@ namespace OpenSim
             scene.EventManager.TriggerParcelPrimCountUpdate();
 
             m_sceneManager.Add(scene);
+            Interlocked.Increment(ref m_regionsRegistered);
 
             if (m_autoCreateClientStack)
             {
@@ -475,6 +536,9 @@ namespace OpenSim
 
             scene.DeleteAllSceneObjects();
             m_sceneManager.CloseScene(scene);
+
+            byte ignored;
+            m_heartbeatScenes.TryRemove(scene, out ignored);
 
             if (!cleanup)
                 return;

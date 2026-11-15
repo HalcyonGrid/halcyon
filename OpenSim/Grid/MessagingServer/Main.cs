@@ -41,6 +41,7 @@ using LibreMetaverse;
 
 using OpenSim.Framework;
 using OpenSim.Framework.Console;
+using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Grid.Framework;
@@ -63,12 +64,20 @@ namespace OpenSim.Grid.MessagingServer
 
         private UserDataBaseService m_userDataBaseService;
 
-        private ManualResetEvent Terminating = new ManualResetEvent(false);
-
         private InWorldz.RemoteAdmin.RemoteAdmin m_radmin;
+
+        // The one thing this server registers at start-up: its address with the user server (register_messageserver).
+        private readonly HealthFlag m_registeredWithUserServer;
 
         public static void Main(string[] args)
         {
+            // The executable is its own container health probe; nothing else may run first (ADR 0028).
+            if (HealthCheckCommand.IsRequested(args))
+            {
+                Environment.ExitCode = HealthCheckCommand.Run(args);
+                return;
+            }
+
             // Please note that if you are changing something in this function you should check to see if you need to change the other server's Main functions as well.
 
             // Under any circumstance other than an explicit exit the exit code should be 1.
@@ -92,6 +101,8 @@ namespace OpenSim.Grid.MessagingServer
             configSource.AddSwitch("Startup", "background");
             configSource.AddSwitch("Startup", "pidfile");
 
+            TerminalAvailability.Background = configSource.Configs["Startup"].GetBoolean("background", false);
+
             m_log.Info("[SERVER]: Launching MessagingServer...");
 
             var pidFile = new PIDFileManager(configSource.Configs["Startup"].GetString("pidfile", string.Empty));
@@ -108,6 +119,7 @@ namespace OpenSim.Grid.MessagingServer
 
         public OpenMessage_Main()
         {
+            m_registeredWithUserServer = Health.AddFlag("registered with the user server", HealthCheckKind.Startup);
             m_console = new LocalConsole("Messaging");
             MainConsole.Instance = m_console;
         }
@@ -116,8 +128,7 @@ namespace OpenSim.Grid.MessagingServer
         {
             if (background)
             {
-                Terminating.WaitOne();
-                Terminating.Close();
+                WaitForProcessExit();
             }
             else
             {
@@ -138,6 +149,7 @@ namespace OpenSim.Grid.MessagingServer
             {
                 m_log.Info("[SERVER]: Starting HTTP process");
                 m_httpServer = new BaseHttpServer(Cfg.HttpPort, null);
+                HealthHttpHandler.Register(m_httpServer, Health);
 
                 m_httpServer.AddXmlRPCHandler("login_to_simulator", msgsvc.UserLoggedOn);
                 m_httpServer.AddXmlRPCHandler("logout_of_simulator", msgsvc.UserLoggedOff);
@@ -165,6 +177,7 @@ namespace OpenSim.Grid.MessagingServer
                 m_httpServer.Start();
 
                 m_log.Info("[SERVER]: Userserver registration was successful");
+                m_registeredWithUserServer.Set();
             }
             else
             {
@@ -274,7 +287,6 @@ namespace OpenSim.Grid.MessagingServer
 
         public override void ShutdownSpecific()
         {
-            Terminating.Set();
             m_userServerModule.deregisterWithUserServer();
         }
 

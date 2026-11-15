@@ -39,6 +39,7 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Repository;
 using OpenSim.Framework.Console;
+using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Framework.Statistics;
@@ -90,6 +91,19 @@ namespace OpenSim.Framework.Servers
             get { return m_httpServer; }
         }
 
+        /// <summary>
+        /// What this process reports on /health/live, /health/startup and /health/ready (ADR 0028).
+        /// Each server adds its own checks; every check looks at this process only.
+        /// </summary>
+        public HealthState Health { get; } = new HealthState();
+
+        private readonly HealthFlag m_startupFinished;
+        private ShutdownSignals m_shutdownSignals;
+        private int m_shutdownStarted;
+
+        /// <summary>The exit code of an explicit shutdown from the console or the remote admin; see <see cref="Shutdown()"/>.</summary>
+        public const int ExplicitShutdownExitCode = 64;
+
       
         /// <summary>
         /// Holds the non-viewer statistics collection object for this service/server
@@ -102,6 +116,8 @@ namespace OpenSim.Framework.Servers
 
             // Random uuid for private data
             m_osSecret = UUID.Random().ToString();
+
+            m_startupFinished = Health.AddFlag("start-up finished", HealthCheckKind.Startup);
 
             m_periodicDiagnosticsTimer.Elapsed += new ElapsedEventHandler(LogDiagnostics);
             m_periodicDiagnosticsTimer.Enabled = true;
@@ -121,16 +137,20 @@ namespace OpenSim.Framework.Servers
                 }
             }
 
-            System.Console.CancelKeyPress += new System.ConsoleCancelEventHandler(HandleConsoleCancelEvent);
+            // SIGTERM (docker stop, Kubernetes, a service manager) and SIGINT (Ctrl-C) run the same orderly
+            // shutdown as the console's shutdown command. The process may be running without a console prompt,
+            // and then there is no other way to ask it to stop.
+            m_shutdownSignals = new ShutdownSignals(HandleShutdownSignal);
         }
 
-        protected void HandleConsoleCancelEvent(object sender, ConsoleCancelEventArgs args)
+        private void HandleShutdownSignal(string signal)
         {
-            // The system may be running without a console prompt and cannot issue SHUTDOWN command
-            // call shutdown on ctrl-c
-            this.Shutdown();
+            m_log.InfoFormat("[SHUTDOWN]: {0} received, shutting down.", signal);
+
+            // Exit code 0: asked to stop by the thing that runs us, and stopped cleanly.
+            Shutdown(0);
         }
-        
+
         /// <summary>
         /// Must be overriden by child classes for their own server specific startup behaviour.
         /// </summary>
@@ -299,6 +319,8 @@ namespace OpenSim.Framework.Servers
 
             StartupSpecific();
 
+            m_startupFinished.Set();
+
             // Report the version number near the end so you can still see it after startup.
             m_log.Info("[STARTUP]: Version: " + VersionInfo.Version + "\n");
 
@@ -307,26 +329,54 @@ namespace OpenSim.Framework.Servers
         }
 
         /// <summary>
-        /// Should be overriden and referenced by descendents if they need to perform extra shutdown processing
-        /// </summary>      
+        /// Shut down in an orderly way and end the process. This is the explicit shutdown of the console's
+        /// quit and shutdown commands and of the remote admin: exit code 64, which a launch script
+        /// can tell from a crash (the console's region restart exits with 63).
+        /// SIGTERM and SIGINT use the same path with exit code 0.
+        /// </summary>
         public virtual void Shutdown()
         {
             // Use a status of 64 (0b01000000) to indicate that this "error" is an explicit shutdown and not a real error.
-            Shutdown(64);
+            Shutdown(ExplicitShutdownExitCode);
         }
 
         /// <summary>
-        /// Shutdown the server with the specified exit code.
+        /// Shutdown the server with the specified exit code. Readiness turns unhealthy first. Does not
+        /// return: the process ends here, with <paramref name="exitCode"/> after a clean shutdown and
+        /// with 1 if the shutdown itself failed. A second request while one is running is ignored.
         /// </summary>
         /// <param name="exitCode">The exit code to be returned once shutdown has completed.</param>
         public void Shutdown(int exitCode)
         {
-            ShutdownSpecific();
+            if (Interlocked.Exchange(ref m_shutdownStarted, 1) != 0)
+                return;
+
+            Health.BeginShutdown();
+
+            try
+            {
+                ShutdownSpecific();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SHUTDOWN]: Shutdown failed: {0}", e);
+                exitCode = 1;
+            }
 
             m_log.Info("[SHUTDOWN]: Shutdown processing on main thread complete.  Exiting...");
             RemovePIDFile();
 
             Environment.Exit(exitCode);
+        }
+
+        /// <summary>
+        /// For the thread that has nothing left to do in background mode. Shutdown ends the process
+        /// itself, with its exit code; returning from Main while it runs would end the process early,
+        /// part way through the shutdown, with the wrong code.
+        /// </summary>
+        protected static void WaitForProcessExit()
+        {
+            Thread.Sleep(Timeout.Infinite);
         }
 
         private void HandleQuit(string module, string[] args)

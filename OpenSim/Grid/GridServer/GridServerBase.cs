@@ -39,6 +39,7 @@ using LibreMetaverse;
 
 using OpenSim.Framework;
 using OpenSim.Framework.Console;
+using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Grid.Framework;
@@ -82,6 +83,7 @@ namespace OpenSim.Grid.GridServer
 
             m_log.Info("[GRID]: Starting HTTP process");
             m_httpServer = new BaseHttpServer(m_config.HttpPort, null);
+            HealthHttpHandler.Register(m_httpServer, Health);
 
             LoadPlugins();
 

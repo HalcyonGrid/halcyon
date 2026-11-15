@@ -34,6 +34,7 @@ using Nini.Config;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
+using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Region.Framework;
@@ -99,6 +100,7 @@ namespace OpenSim.Region.ClientStack
             m_httpServer = new BaseHttpServer(m_httpServerPort, null);
             m_httpServer.HostName = m_networkServersInfo.HostName; 
             MainServer.AddHttpServer(m_httpServer);
+            HealthHttpHandler.Register(m_httpServer, Health);
 
             m_log.InfoFormat("[REGION]: Starting HTTP server on {0}:{1}", m_httpServer.HostName, m_httpServerPort);
             m_httpServer.Start();

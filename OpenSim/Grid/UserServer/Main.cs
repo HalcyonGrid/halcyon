@@ -44,6 +44,7 @@ using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Framework.Console;
+using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Framework.Statistics;
@@ -81,12 +82,17 @@ namespace OpenSim.Grid.UserServer
 
         protected JWTAuthenticator m_jwtAuthenticator;
 
-        private ManualResetEvent Terminating = new ManualResetEvent(false);
-
         private bool m_useJwt;
 
         public static void Main(string[] args)
         {
+            // The executable is its own container health probe; nothing else may run first (ADR 0028).
+            if (HealthCheckCommand.IsRequested(args))
+            {
+                Environment.ExitCode = HealthCheckCommand.Run(args);
+                return;
+            }
+
             // Please note that if you are changing something in this function you should check to see if you need to change the other server's Main functions as well.
 
             // Under any circumstance other than an explicit exit the exit code should be 1.
@@ -109,6 +115,8 @@ namespace OpenSim.Grid.UserServer
 
             configSource.AddSwitch("Startup", "background");
             configSource.AddSwitch("Startup", "pidfile");
+
+            TerminalAvailability.Background = configSource.Configs["Startup"].GetBoolean("background", false);
 
             m_log.Info("[SERVER]: Launching UserServer...");
 
@@ -134,8 +142,7 @@ namespace OpenSim.Grid.UserServer
         {
             if (background)
             {
-                Terminating.WaitOne();
-                Terminating.Close();
+                WaitForProcessExit();
             }
             else
             {
@@ -177,6 +184,7 @@ namespace OpenSim.Grid.UserServer
             Cfg = new UserConfig("USER SERVER", (Path.Combine(Util.configDir(), "UserServer_Config.xml")));
 
             m_httpServer = new BaseHttpServer(Cfg.HttpPort, null);
+            HealthHttpHandler.Register(m_httpServer, Health);
 
             RegisterInterface<CommandConsole>(m_console);
             RegisterInterface<UserConfig>(Cfg);
@@ -342,7 +350,6 @@ namespace OpenSim.Grid.UserServer
 
         public override void ShutdownSpecific()
         {
-            Terminating.Set();
             m_eventDispatcher.Close();
         }
 

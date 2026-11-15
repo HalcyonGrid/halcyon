@@ -27,7 +27,6 @@
 
 using System;
 using System.Reflection;
-using System.Threading;
 using log4net;
 
 namespace OpenSim.Grid.GridServer
@@ -37,25 +36,13 @@ namespace OpenSim.Grid.GridServer
 	/// </summary>
 	public class GridServerBackground : GridServerBase
 	{
-		private ManualResetEvent Terminating = new ManualResetEvent(false);
-
 		public GridServerBackground() : base()
 		{
 		}
 
 		public override void Work()
 		{
-			Terminating.WaitOne();
-			Terminating.Close();
-		}
-
-		/// <summary>
-		/// Performs any last-minute sanity checking and shuts down the region server
-		/// </summary>
-		public override void Shutdown()
-		{
-			Terminating.Set();
-			base.Shutdown();
+			WaitForProcessExit();
 		}
 	}
 }

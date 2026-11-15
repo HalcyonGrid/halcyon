@@ -33,6 +33,7 @@ using System.Threading;
 using log4net;
 using log4net.Config;
 using Nini.Config;
+using OpenSim.Framework.Health;
 
 namespace Halcyon.Aperture {
 	internal static class Program {
@@ -45,6 +46,11 @@ namespace Halcyon.Aperture {
 		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "aperture.ini");
 
 		public static int Main(string[] args) {
+			// The executable is its own container health probe; nothing else may run first (ADR 0028).
+			if (HealthCheckCommand.IsRequested(args)) {
+				return HealthCheckCommand.Run(args);
+			}
+
 			// First line, hook the appdomain to the crash reporter
 			AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
 
@@ -85,16 +91,23 @@ namespace Halcyon.Aperture {
 
 			// Ctrl-C and SIGTERM (a service manager's stop) end the program.
 			using var shutdown = new ManualResetEventSlim(false);
+			ApertureServer runningServer = null;
+
+			void BeginShutdown() {
+				// Readiness turns unhealthy first, then the server stops.
+				Volatile.Read(ref runningServer)?.Health.BeginShutdown();
+				shutdown.Set();
+			}
 
 			Console.CancelKeyPress += (sender, cargs) => {
 				LOG.Debug("CTRL-C pressed, terminating.");
 				cargs.Cancel = true;
-				shutdown.Set();
+				BeginShutdown();
 			};
 			using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context => {
 				LOG.Debug("SIGTERM received, terminating.");
 				context.Cancel = true;
-				shutdown.Set();
+				BeginShutdown();
 			});
 
 			// Read in the ini file; or, for one release, the old aperture.cfg of the C++ Aperture if there is no ini file.
@@ -152,6 +165,7 @@ namespace Halcyon.Aperture {
 			}
 
 			using var server = new ApertureServer(settings.Options, chattelReader, address, port);
+			Volatile.Write(ref runningServer, server);
 
 			try {
 				server.Start();
@@ -167,6 +181,7 @@ namespace Halcyon.Aperture {
 
 			shutdown.Wait();
 
+			server.Health.BeginShutdown();
 			server.Stop();
 
 			return 0;

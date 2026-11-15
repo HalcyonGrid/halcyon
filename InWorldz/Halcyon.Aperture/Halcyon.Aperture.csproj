@@ -24,6 +24,16 @@
     <PackageReference Include="nini-core" />
   </ItemGroup>
 
+  <!--
+    The health endpoints' contract and the health-check probe are one source in Halcyon.Framework, shared with
+    the simulator and grid servers (ADR 0028). Aperture does not reference Halcyon.Framework, so it compiles them in.
+  -->
+  <ItemGroup>
+    <Compile Include="../../OpenSim/Framework/Health/HealthCheckCommand.cs" Link="Health/HealthCheckCommand.cs" />
+    <Compile Include="../../OpenSim/Framework/Health/HealthResponse.cs" Link="Health/HealthResponse.cs" />
+    <Compile Include="../../OpenSim/Framework/Health/HealthState.cs" Link="Health/HealthState.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../Chattel/Chattel.csproj" />
     <ProjectReference Include="../Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />

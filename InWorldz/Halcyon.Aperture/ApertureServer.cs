@@ -40,6 +40,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OpenSim.Framework.Health;
 
 namespace Halcyon.Aperture {
 	/// <summary>Aperture's HTTP server: Kestrel hosting <see cref="ApertureEndpoints"/>.</summary>
@@ -47,7 +48,11 @@ namespace Halcyon.Aperture {
 		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
 		private readonly WebApplication _app;
+		private readonly HealthFlag _listening;
 		private bool _disposed;
+
+		/// <summary>What /health/live, /health/startup and /health/ready report. Startup is complete once the server is listening.</summary>
+		public HealthState Health { get; } = new HealthState();
 
 		/// <param name="address">An IP address or host name to listen on, or "*" for every address.</param>
 		/// <param name="port">The port to listen on; 0 picks a free one (see <see cref="Addresses"/>).</param>
@@ -75,13 +80,17 @@ namespace Halcyon.Aperture {
 			builder.Services.AddSingleton(options);
 			builder.Services.AddSingleton(new CapAdministration(options, chattelReader));
 
+			_listening = Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup);
+
 			_app = builder.Build();
 
 			_app.Use(async (context, next) => {
-				context.Response.OnStarting(() => {
-					context.Response.Headers.AcceptRanges = "bytes";
-					return Task.CompletedTask;
-				});
+				if (!context.Request.Path.StartsWithSegments("/health")) {
+					context.Response.OnStarting(() => {
+						context.Response.Headers.AcceptRanges = "bytes";
+						return Task.CompletedTask;
+					});
+				}
 
 				try {
 					await next();
@@ -101,6 +110,7 @@ namespace Halcyon.Aperture {
 				}
 			});
 
+			HealthEndpoints.Map(_app, Health);
 			ApertureEndpoints.Map(_app);
 		}
 
@@ -125,6 +135,7 @@ namespace Halcyon.Aperture {
 		public void Start() {
 			if (!_disposed) {
 				_app.StartAsync().GetAwaiter().GetResult();
+				_listening.Set();
 			}
 		}
 
