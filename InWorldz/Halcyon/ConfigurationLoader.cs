@@ -214,14 +214,12 @@ namespace OpenSim
                 config.Set("physical_prim", true);
                 config.Set("see_into_this_sim_from_neighbor", true);
                 config.Set("serverside_object_permissions", false);
-                config.Set("storage_plugin", "OpenSim.Data.SQLite.dll");
+                config.Set("storage_plugin", "mysql");
                 config.Set("storage_connection_string", "URI=file:OpenSim.db,version=3");
                 config.Set("storage_prim_inventories", true);
                 config.Set("startup_console_commands_file", String.Empty);
                 config.Set("shutdown_console_commands_file", String.Empty);
                 config.Set("DefaultScriptEngine", "XEngine");
-                config.Set("asset_database", "default");
-                config.Set("clientstack_plugin", "OpenSim.Region.ClientStack.LindenUDP.dll");
                 // life doesn't really work without this
                 config.Set("EventQueue", true);
             }
@@ -234,11 +232,8 @@ namespace OpenSim
 
                 config.Set("accounts_authenticate", true);
                 config.Set("welcome_message", "Welcome to Halcyon");
-                config.Set("inventory_plugin", "OpenSim.Data.SQLite.dll");
                 config.Set("inventory_connection_string", String.Empty);
-                config.Set("userDatabase_plugin", "OpenSim.Data.SQLite.dll");
                 config.Set("user_source", String.Empty);
-                config.Set("asset_plugin", "OpenSim.Data.SQLite.dll");
                 config.Set("asset_source", "URI=file:Asset.db,version=3");
                 config.Set("LibraryName", "Library");
                 config.Set("LibrariesXMLFile", string.Format(".{0}inventory{0}Libraries.xml", Path.DirectorySeparatorChar));
@@ -273,6 +268,7 @@ namespace OpenSim
         {
             IConfig startupConfig = m_config.Source.Configs["Startup"];
             IConfig inventoryConfig = m_config.Source.Configs["Inventory"];
+            ObsoleteSettings.Warn(m_config.Source);
             if (startupConfig != null)
             {
                 m_configSettings.Standalone = !startupConfig.GetBoolean("gridmode", false);
@@ -286,24 +282,14 @@ namespace OpenSim
 
                 m_configSettings.See_into_region_from_neighbor = startupConfig.GetBoolean("see_into_this_sim_from_neighbor", true);
 
-                m_configSettings.StorageDll = startupConfig.GetString("storage_plugin");
-                if (m_configSettings.StorageDll == "OpenSim.DataStore.MonoSqlite.dll")
-                {
-                    m_configSettings.StorageDll = "OpenSim.Data.SQLite.dll";
-                    m_log.Warn("WARNING: OpenSim.DataStore.MonoSqlite.dll is deprecated. Set storage_plugin to OpenSim.Data.SQLite.dll.");
-                    Thread.Sleep(3000);
-                }
+                // The key used to name a DLL; it now chooses between the MySQL region store and the null one,
+                // and the old DLL names still do (StorageManager).
+                m_configSettings.RegionStorageKind = startupConfig.GetString("storage_plugin");
 
                 m_configSettings.StorageConnectionString 
                     = startupConfig.GetString("storage_connection_string");
                 m_configSettings.EstateConnectionString 
                     = startupConfig.GetString("estate_connection_string", m_configSettings.StorageConnectionString);
-                m_configSettings.AssetStorage 
-                    = startupConfig.GetString("asset_database");
-                m_configSettings.AssetCache 
-                    = startupConfig.GetString("AssetCache", "OpenSim.Framework.Communications.Cache.AssetCache");
-                m_configSettings.ClientstackDll 
-                    = startupConfig.GetString("clientstack_plugin", "OpenSim.Region.ClientStack.LindenUDP.dll");
             }
 
             IConfig standaloneConfig = m_config.Source.Configs["StandAlone"];
@@ -312,9 +298,7 @@ namespace OpenSim
                 m_configSettings.StandaloneAuthenticate = standaloneConfig.GetBoolean("accounts_authenticate", true);
                 m_configSettings.StandaloneWelcomeMessage = standaloneConfig.GetString("welcome_message");
 
-                m_configSettings.StandaloneInventoryPlugin = standaloneConfig.GetString("inventory_plugin");
                 m_configSettings.StandaloneInventorySource = standaloneConfig.GetString("inventory_connection_string");
-                m_configSettings.StandaloneUserPlugin = standaloneConfig.GetString("userDatabase_plugin");
                 m_configSettings.StandaloneUserSource = standaloneConfig.GetString("user_source");
                 m_configSettings.StandaloneAssetSource = standaloneConfig.GetString("asset_source");
 
@@ -330,7 +314,6 @@ namespace OpenSim
             if (inventoryConfig != null)
             {
                 // Everything has defaults
-                m_configSettings.InventoryPlugin = inventoryConfig.GetString("inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll");
                 m_configSettings.InventorySource = inventoryConfig.GetString("legacy_inventory_source", m_configSettings.CoreConnectionString);
                 m_configSettings.InventorySource = inventoryConfig.GetString("inventory_connection_string", m_configSettings.InventorySource);
             }

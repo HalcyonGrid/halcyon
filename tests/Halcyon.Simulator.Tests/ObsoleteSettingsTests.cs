@@ -1,0 +1,141 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.IO;
+using System.Linq;
+using log4net;
+using log4net.Appender;
+using log4net.Config;
+using log4net.Core;
+using NUnit.Framework;
+using OpenSim;
+using OpenSim.Framework;
+
+namespace Halcyon.Simulator.Tests
+{
+    /// <summary>
+    /// Settings that used to name a plug-in DLL or a cache class select nothing now. A configuration that
+    /// still has one keeps working, with one warning per key that names it and says it is ignored.
+    /// </summary>
+    [TestFixture]
+    [NonParallelizable]
+    public class ObsoleteSettingsTests
+    {
+        private string _directory;
+        private string _previousDirectory;
+        private MemoryAppender _log;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousDirectory = Environment.CurrentDirectory;
+            _directory = Path.Combine(Path.GetTempPath(), "halcyon-obsolete-settings-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_directory);
+            Environment.CurrentDirectory = _directory;
+
+            _log = new MemoryAppender();
+            BasicConfigurator.Configure(LogManager.GetRepository(typeof(ConfigurationLoader).Assembly), _log);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            LogManager.GetRepository(typeof(ConfigurationLoader).Assembly).ResetConfiguration();
+            Environment.CurrentDirectory = _previousDirectory;
+            Directory.Delete(_directory, true);
+        }
+
+        private string[] Warnings(string about)
+        {
+            return _log.GetEvents()
+                .Where(e => e.Level >= Level.Warn && e.RenderedMessage.Contains(about))
+                .Select(e => e.RenderedMessage)
+                .ToArray();
+        }
+
+        private static ConfigSettings Load(string configToml)
+        {
+            File.WriteAllText("Halcyon.toml", configToml);
+            new ConfigurationLoader().LoadConfigSettings(
+                Application.CreateArgumentSource(new string[0]), out ConfigSettings settings, out NetworkServersInfo _);
+            return settings;
+        }
+
+        [TestCase("Startup", "asset_database", "default")]
+        [TestCase("Startup", "AssetCache", "OpenSim.Framework.Communications.Cache.AssetCache")]
+        [TestCase("Startup", "clientstack_plugin", "OpenSim.Region.ClientStack.LindenUDP.dll")]
+        [TestCase("StandAlone", "inventory_plugin", "OpenSim.Data.SQLite.dll")]
+        [TestCase("StandAlone", "userDatabase_plugin", "OpenSim.Data.MySQL.dll")]
+        [TestCase("StandAlone", "asset_plugin", "OpenSim.Data.SQLite.dll")]
+        [TestCase("Inventory", "inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll")]
+        public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
+        {
+            Load("[" + section + "]\n" + key + " = \"" + value + "\"\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[" + section + "] " + key + " is ignored"));
+        }
+
+        [Test]
+        public void EachObsoleteKeyGetsItsOwnWarning()
+        {
+            Load("[Startup]\nasset_database = \"default\"\nclientstack_plugin = \"x.dll\"\n[StandAlone]\nuserDatabase_plugin = \"y.dll\"\n");
+
+            Assert.That(Warnings(" is ignored: "), Has.Length.EqualTo(3));
+        }
+
+        [Test]
+        public void NothingIsSaidWhenNoObsoleteKeyIsSet()
+        {
+            Load("[Startup]\nstorage_plugin = \"mysql\"\n[StandAlone]\nuser_source = \"x\"\n");
+
+            Assert.That(Warnings(" is ignored: "), Is.Empty, "the built-in defaults must not set any obsolete key");
+        }
+
+        [TestCase("OpenSim.Data.MySQL.dll")]
+        [TestCase("OpenSim.Data.Null.dll")]
+        [TestCase("mysql")]
+        [TestCase("null")]
+        public void StoragePluginIsLiveAndTakesTheOldDllNamesWithoutAWarning(string value)
+        {
+            ConfigSettings settings = Load("[Startup]\nstorage_plugin = \"" + value + "\"\n");
+
+            Assert.That(settings.RegionStorageKind, Is.EqualTo(value));
+            Assert.That(Warnings(" is ignored: "), Is.Empty);
+        }
+
+        [Test]
+        public void StoragePluginDefaultsToMySql()
+        {
+            ConfigSettings settings = Load("[Startup]\n");
+
+            Assert.That(settings.RegionStorageKind, Is.EqualTo("mysql"));
+        }
+    }
+}

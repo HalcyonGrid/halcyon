@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -83,6 +84,12 @@ namespace Halcyon.Configuration.Tests
             }
         }
 
+        /// <summary>Settings that choose a DLL and select nothing now (<see cref="ObsoleteSettings"/>); the samples no longer carry them.</summary>
+        private static readonly HashSet<string> RemovedFromTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin",
+        };
+
         [Test]
         public void TheShippedTomlSamplesKeepEverySettingOfTheIniSamples()
         {
@@ -96,13 +103,17 @@ namespace Halcyon.Configuration.Tests
                 {
                     IConfig other = toml.Configs[section.Name];
                     Assert.That(other, Is.Not.Null, name + ": section [" + section.Name + "]");
-                    Assert.That(other.GetKeys(), Is.EqualTo(section.GetKeys()), name + ": keys of [" + section.Name + "]");
-                    foreach (string key in section.GetKeys())
+                    string[] expected = section.GetKeys().Where(k => !RemovedFromTheSamples.Contains(section.Name + "." + k)).ToArray();
+                    Assert.That(other.GetKeys(), Is.EqualTo(expected), name + ": keys of [" + section.Name + "]");
+                    foreach (string key in expected)
                     {
                         // The one deliberate edit: "yes" became true, which every boolean getter reads the same way.
                         string was = section.GetString(key);
                         string now = other.GetString(key);
                         if (was.Equals("yes", StringComparison.OrdinalIgnoreCase) && now == "true")
+                            continue;
+                        // The other one: storage_plugin names a kind of store now, not a DLL.
+                        if (section.Name + "." + key == "Startup.storage_plugin" && was == "OpenSim.Data.MySQL.dll" && now == "mysql")
                             continue;
                         Assert.That(now, Is.EqualTo(was), name + ": [" + section.Name + "] " + key);
                     }

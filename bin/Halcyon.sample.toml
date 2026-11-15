@@ -15,6 +15,12 @@
 # E.g.: save_crashes is false by default.  If you want it to be otherwise,
 #  uncomment and change the value.
 # The exception to this rule is when the value is obviously an example.
+#
+# Removed settings: these used to choose a plug-in DLL or a cache class, and nothing is loaded by name any more.
+# A file that still has one keeps working, with one warning per key at start-up saying it is ignored:
+#   [Startup] asset_database, AssetCache, clientstack_plugin
+#   [StandAlone] inventory_plugin, userDatabase_plugin, asset_plugin
+#   [Inventory] inventory_plugin
 
 [Startup]
     # Set this to true if you want to log crashes to disk
@@ -105,12 +111,12 @@
     # ##
 
     # Prim Storage
-    # "OpenSim.Data.Null.dll" stores nothing, effectively disabling persistence:
-    # "OpenSim.Data.MySQL.dll" backup region prims to MySQL.
+    # "null" (or the old "OpenSim.Data.Null.dll") stores nothing, effectively disabling persistence:
+    # "mysql" (or the old "OpenSim.Data.MySQL.dll") backs up region prims to MySQL. This is the default.
     #  To use MySQL storage, supply your own *_connection_string as this is
     #   only an example): note that the supplied account needs create
     #   privileges if you want it to auto-create needed tables.
-    storage_plugin="OpenSim.Data.MySQL.dll"
+    storage_plugin="mysql"
     # Used for the estate_connection_string if such is not handled separately,
     #  and primarily for a lot of per-region information.
     storage_connection_string="Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD"#
@@ -204,10 +210,6 @@
     #InterregionComms = "RESTComms"
 
 [Inventory]
-    # Which inventory plugin dll to load? Default and currently the only option is
-    #  Halcyon.Data.Inventory.MySQL.dll
-    #inventory_plugin = "Halcyon.Data.Inventory.MySQL.dll"
-
     # Connection string for the user inventory plugin.
     #  Defaults to the value of Startup/core_connection_string
     #inventory_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
@@ -223,7 +225,6 @@
 
     asset_source = "whip://password@localhost:32700"
 
-    userDatabase_plugin = "OpenSim.Data.MySQL.dll"
     user_source = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;"
 
     # Sets the name of the library folder that is common to all users.

@@ -52,20 +52,17 @@ namespace OpenSim.Framework
             set { m_see_into_region_from_neighbor = value; }
         }
 
-        private string m_storageDll;
+        private string m_regionStorageKind;
 
-        public string StorageDll
+        /// <summary>
+        /// Which region store to use: "mysql" (the default) or "null". Read from the
+        /// <c>[Startup] storage_plugin</c> setting, which used to name a DLL: the old
+        /// values ("OpenSim.Data.MySQL.dll", "OpenSim.Data.Null.dll") still work.
+        /// </summary>
+        public string RegionStorageKind
         {
-            get { return m_storageDll; }
-            set { m_storageDll = value; }
-        }
-
-        private string m_clientstackDll;
-
-        public string ClientstackDll
-        {
-            get { return m_clientstackDll; }
-            set { m_clientstackDll = value; }
+            get { return m_regionStorageKind; }
+            set { m_regionStorageKind = value; }
         }
 
         private bool m_physicalPrim;
@@ -92,23 +89,6 @@ namespace OpenSim.Framework
             set { m_standaloneWelcomeMessage = value; }
         }
 
-        private string m_standaloneInventoryPlugin;
-
-        public string StandaloneInventoryPlugin
-        {
-            get { return m_standaloneInventoryPlugin; }
-            set { m_standaloneInventoryPlugin = value; }
-        }
-
-
-        private string m_standaloneUserPlugin;
-
-        public string StandaloneUserPlugin
-        {
-            get { return m_standaloneUserPlugin; }
-            set { m_standaloneUserPlugin = value; }
-        }
-
         private string m_standaloneInventorySource;
 
         public string StandaloneInventorySource
@@ -131,22 +111,6 @@ namespace OpenSim.Framework
         {
             get { return m_standaloneUserSource; }
             set { m_standaloneUserSource = value; }
-        }
-
-        private string m_assetStorage = "local";
-
-        public string AssetStorage
-        {
-            get { return m_assetStorage; }
-            set { m_assetStorage = value; }
-        }
-
-        private string m_assetCache;
-
-        public string AssetCache
-        {
-            get { return m_assetCache; }
-            set { m_assetCache = value; }
         }
 
         protected string m_storageConnectionString;
@@ -195,7 +159,6 @@ namespace OpenSim.Framework
             }
         }
 
-        public string InventoryPlugin;
         public string InventorySource;
 
         public string CoreConnectionString;

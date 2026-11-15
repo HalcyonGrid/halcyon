@@ -52,7 +52,9 @@ namespace OpenSim.Region.Communications.Local
                 = new LocalUserServices(
                     serversInfo.DefaultHomeLocX, serversInfo.DefaultHomeLocY, this);
             //lus.AddPlugin(new TemporaryUserProfilePlugin());
-            lus.AddPlugin(configSettings.StandaloneUserPlugin, configSettings.StandaloneUserSource);            
+            OpenSim.Data.MySQL.MySQLUserData userData = new OpenSim.Data.MySQL.MySQLUserData();
+            userData.Initialize(configSettings.StandaloneUserSource);
+            lus.AddPlugin(userData);
             m_userService = lus;
             m_userAdminService = lus;            
             m_avatarService = lus;

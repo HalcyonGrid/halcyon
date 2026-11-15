@@ -201,8 +201,9 @@ namespace OpenSim.Grid.UserServer
             ConfigSettings settings = new ConfigSettings();
             settings.CoreConnectionString = startupConfig.GetString("core_connection_string");
 
+            ObsoleteSettings.Warn(defaultConfig);
+
             // Everything has defaults
-            settings.InventoryPlugin = inventoryConfig.GetString("inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll");
             settings.InventorySource = inventoryConfig.GetString("legacy_inventory_source", settings.CoreConnectionString);
             settings.InventorySource = inventoryConfig.GetString("inventory_connection_string", settings.InventorySource);
 

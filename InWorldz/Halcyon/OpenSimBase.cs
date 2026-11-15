@@ -661,7 +661,7 @@ namespace OpenSim
 
         protected StorageManager CreateStorageManager(string connectionstring, string estateconnectionstring)
         {
-            return new StorageManager(m_configSettings.StorageDll, connectionstring, estateconnectionstring);
+            return new StorageManager(m_configSettings.RegionStorageKind, connectionstring, estateconnectionstring);
         }
 
         protected override ClientStackManager CreateClientStackManager()
