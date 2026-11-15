@@ -281,6 +281,61 @@ namespace Halcyon.Data.Inventory.MySQL
 
 
         /// <summary>
+        /// The user's folders with a zero parent and the folders directly under them, one query. Unlike the other
+        /// reads here, a database failure is thrown, not logged and answered with null: the login repairs what it
+        /// finds, and must not mistake "the database did not answer" for "this account has no root".
+        /// </summary>
+        public List<InventoryFolderBase> getRootAndTopLevelFolders(UUID user)
+        {
+            string query =
+                "SELECT * FROM inventoryfolders WHERE agentID = ?uuid AND parentFolderID = ?zero " +
+                "UNION ALL " +
+                "SELECT c.* FROM inventoryfolders c WHERE c.agentID = ?uuid AND c.parentFolderID IN " +
+                "(SELECT r.folderID FROM inventoryfolders r WHERE r.agentID = ?uuid AND r.parentFolderID = ?zero)";
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?uuid", user.ToString());
+            parms.Add("?zero", UUID.Zero.ToString());
+            return readFolders(query, parms);
+        }
+
+        /// <summary>Every folder of the user. Throws on a database failure (see <see cref="getRootAndTopLevelFolders"/>).</summary>
+        public List<InventoryFolderBase> getAllFolders(UUID user)
+        {
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?uuid", user.ToString());
+            return readFolders("SELECT * FROM inventoryfolders WHERE agentID = ?uuid", parms);
+        }
+
+        private List<InventoryFolderBase> readFolders(string query, Dictionary<string, object> parms)
+        {
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            using (IDataReader reader = conn.QueryAndUseReader(query, parms))
+            {
+                List<InventoryFolderBase> folders = new List<InventoryFolderBase>();
+                while (reader.Read())
+                {
+                    // A row that cannot be read is logged by readInventoryFolder; it is left out, not made null.
+                    InventoryFolderBase folder = readInventoryFolder(reader);
+                    if (folder != null)
+                        folders.Add(folder);
+                }
+                return folders;
+            }
+        }
+
+        /// <summary>Sets a folder's parent and nothing else. No rules: the login's repair of a damaged root.</summary>
+        public void setFolderParent(UUID folderId, UUID parentId)
+        {
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?folderID", folderId.ToString());
+                parms.Add("?parentFolderID", parentId.ToString());
+                conn.QueryNoResults("UPDATE inventoryfolders SET parentFolderID=?parentFolderID WHERE folderID=?folderID", parms);
+            }
+        }
+
+        /// <summary>
         /// see <see cref="InventoryItemBase.getUserRootFolder"/>
         /// </summary>
         /// <param name="user">The user UUID</param>

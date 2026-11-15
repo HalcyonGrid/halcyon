@@ -46,6 +46,26 @@ namespace OpenSim.Data
         List<InventoryFolderBase> GetInventorySkeleton(UUID userId);
 
         /// <summary>
+        /// Returns the user's folders that have a zero parent (the root, and any that should not be) and the folders
+        /// directly under them, in one query. Throws on a database failure rather than returning less, so a caller
+        /// can tell an account with no root from a database that did not answer. Used by the login (account maintenance).
+        /// </summary>
+        List<InventoryFolderBase> GetTopLevelFolders(UUID userId);
+
+        /// <summary>
+        /// Returns every folder of the user, in one query, whatever its parent. Throws on a database failure.
+        /// Used by the login's repair of a damaged root.
+        /// </summary>
+        List<InventoryFolderBase> GetAllFolders(UUID userId);
+
+        /// <summary>
+        /// Sets a folder's parent with no rules applied, a zero parent included, and no version change. For the
+        /// repair of a damaged root at login only (<see cref="InventoryAccountMaintenance"/>); everything a viewer asks
+        /// for goes through <see cref="MoveFolder"/> and <see cref="InventoryFolderRules"/>.
+        /// </summary>
+        void SetFolderParent(UUID folderId, UUID parentId);
+
+        /// <summary>
         /// Returns a full copy of the requested folder including items and sub folder ids
         /// </summary>
         /// <param name="folderId">The ID of the folder to retrieve</param>

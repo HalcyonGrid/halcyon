@@ -74,6 +74,21 @@ namespace Halcyon.Data.Inventory.MySQL
             return retFolders;
         }
 
+        public List<InventoryFolderBase> GetTopLevelFolders(UUID userId)
+        {
+            return _impl.getRootAndTopLevelFolders(userId);
+        }
+
+        public List<InventoryFolderBase> GetAllFolders(UUID userId)
+        {
+            return _impl.getAllFolders(userId);
+        }
+
+        public void SetFolderParent(UUID folderId, UUID parentId)
+        {
+            _impl.setFolderParent(folderId, parentId);
+        }
+
         public InventoryFolderBase GetFolder(UUID folderId)
         {
             InventoryFolderBase folder = _impl.getInventoryFolder(folderId);

@@ -1172,6 +1172,10 @@ namespace OpenSim.Framework.Communications.Services
             IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
             IInventoryStorage inventory = inventorySelect.GetProvider(userID);
 
+            // Before the skeleton is read for the response: add the system folders the account lacks (and, since the
+            // account may have lost its root, repair it). Firestorm 6.6.16 and later cannot create them itself.
+            InventoryAccountMaintenance.PrepareForLogin(inventory, userID);
+
             List<InventoryFolderBase> folders = inventory.GetInventorySkeleton(userID);
 
             if (folders == null || folders.Count == 0)
