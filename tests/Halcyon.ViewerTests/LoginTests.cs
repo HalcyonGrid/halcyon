@@ -25,22 +25,82 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
+using System.Collections;
 using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
 {
+    /// <summary>Login, the region handshake, the event queue and logout: the first things every viewer does.</summary>
     [TestFixture]
     public class LoginTests
     {
+        private static ViewerWorld World { get { return ViewerWorld.Current; } }
+
         [Test]
-        public async Task AViewerLogsInAndOut()
+        public async Task AViewerLogsInReceivesTheRegionHandshakeAndPollsTheEventQueue()
         {
-            ViewerAccount account = await ViewerWorld.Current.CreateAccount();
-            await using (ViewerSession viewer = await ViewerSession.LogIn(ViewerWorld.Current, account))
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
                 Assert.That(viewer.Client.Network.Connected, Is.True);
-                TestContext.Out.WriteLine(viewer.Client.Network.CurrentSim.Name);
+                Assert.That(viewer.Client.Network.CurrentSim.HandshakeComplete, Is.True);
+                Assert.That(viewer.Client.Network.CurrentSim.Name, Is.EqualTo("Integration Test Region"));
+                Assert.That(viewer.Client.Self.AgentID, Is.EqualTo(account.Id));
+
+                // EventQueueGet: LibreMetaverse starts polling it when the seed capability has answered.
+                await WaitFor(() => viewer.Client.Network.CurrentSim.Caps != null && viewer.Client.Network.CurrentSim.Caps.IsEventQueueRunning, "the event queue to run");
+            }
+        }
+
+        [Test]
+        public async Task TheLoginResponseCarriesWhatAViewerNeeds()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Hashtable response = viewer.LoginResponse;
+                foreach (string key in new[] { "login", "agent_id", "session_id", "secure_session_id", "circuit_code", "sim_ip", "sim_port", "seed_capability", "inventory-root", "inventory-skeleton", "inventory-lib-root", "inventory-skel-lib" })
+                    Assert.That(response.ContainsKey(key), Is.True, key + " is missing from the login response.\n" + viewer.RawLoginResponse);
+
+                Assert.That(Guid.Parse((string)response["agent_id"]), Is.EqualTo(account.Id.Guid));
+                Assert.That(viewer.SeedCapability.AbsolutePath, Does.StartWith("/CAPS/"));
+                Assert.That(viewer.RawLoginResponse, Does.Contain("<methodResponse>"));
+            }
+        }
+
+        [Test]
+        public async Task LoggingOutLetsTheSameAccountLogInAgain()
+        {
+            ViewerAccount account = await World.CreateAccount();
+
+            await using (ViewerSession first = await ViewerSession.LogIn(World, account))
+                Assert.That(first.Client.Network.Connected, Is.True);
+
+            // A login while the first is still registered is refused as "already logged in"; the logout has to have cleared it.
+            await WaitFor(() => true, "nothing");
+            await using (ViewerSession second = await ViewerSession.LogIn(World, account))
+                Assert.That(second.Client.Network.Connected, Is.True, World.Logs());
+        }
+
+        [Test]
+        public async Task AWrongPasswordIsRefused()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            string raw = await ViewerSession.RawLogin(World, new ViewerAccount(account.First, account.Last, "not the password", account.Id));
+
+            Assert.That(raw, Does.Contain("<name>login</name>").And.Contain("false"), raw);
+        }
+
+        internal static async Task WaitFor(Func<bool> condition, string what, int seconds = 30)
+        {
+            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(seconds);
+            while (!condition())
+            {
+                if (DateTime.UtcNow > deadline)
+                    Assert.Fail("Timed out waiting for " + what + ".\n" + ViewerWorld.Current.Logs());
+                await Task.Delay(100);
             }
         }
     }

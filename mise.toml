@@ -35,10 +35,11 @@ description = "Run the fast unit tests (no containers needed)"
 run = "dotnet test Halcyon.slnx --filter 'Category!=Integration&Category!=Containers'"
 
 [tasks."test:integration"]
-description = "Run the Testcontainers-backed integration tests (needs Docker); keeps the MySQL container for the next run"
+description = "Run the Testcontainers-backed integration tests and the headless viewer tests (needs Docker); keeps the MySQL container for the next run"
 env = { HALCYON_TEST_REUSE_DB = "1" }
 run = [
   "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj",
+  "dotnet test tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj",
   "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj",
 ]
 

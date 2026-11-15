@@ -50,10 +50,11 @@ namespace Halcyon.IntegrationTests.Viewer
     /// </code>
     ///
     /// LibreMetaverse 3 logs in with an LLSD POST, which Halcyon's login service does not take: Halcyon, like OpenSimulator
-    /// and the viewers' OpenSim builds, answers the XML-RPC <c>login_to_simulator</c>. So the session sends that request
-    /// itself, keeps the answer (<see cref="RawLoginResponse"/>, byte for byte, and <see cref="LoginResponse"/>, parsed
-    /// into the Hashtable the handlers produce), and hands the parsed answer to the GridClient, which then connects
-    /// (circuit, region handshake, the seed capability and the event queue) as it does for any grid.
+    /// and the viewers' OpenSim builds, answers the XML-RPC <c>login_to_simulator</c>. A <see cref="LoginTranslator"/> stands
+    /// between them for the one login, so the GridClient does the whole login itself (circuit, region handshake, the seed
+    /// capability, the event queue) and the session keeps what the login server really said:
+    /// <see cref="RawLoginResponse"/> byte for byte, and <see cref="LoginResponse"/> parsed into the Hashtable the
+    /// handlers produce. <see cref="RawLogin"/> sends the request without a client, for refusals.
     /// </summary>
     public sealed class ViewerSession : IAsyncDisposable
     {
@@ -135,24 +136,33 @@ namespace Halcyon.IntegrationTests.Viewer
 
             try
             {
-                session.RawLoginResponse = await RawLogin(world, account, start);
+                using (LoginTranslator translator = new LoginTranslator(world.LoginUri))
+                {
+                    LoginParams parameters = session.Client.Network.DefaultLoginParams(account.First, account.Last, account.Password, "HalcyonViewerTests", "1.0.0");
+                    parameters.URI = translator.Uri.ToString();
+                    parameters.Start = start;
+
+                    using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90)))
+                    {
+                        bool ok = await session.Client.Network.LoginAsync(parameters, timeout.Token);
+                        session.RawLoginResponse = translator.RawResponse;
+                        Assert.That(ok, Is.True, "The login failed: " + session.Client.Network.LoginStatusCode + " " + session.Client.Network.LoginErrorKey + " " + session.Client.Network.LoginMessage +
+                            "\n" + translator.RawResponse + "\n" + world.Logs());
+                    }
+                }
 
                 XmlRpcResponse answer = XmlRpcWire.DeserializeResponse(session.RawLoginResponse);
                 Assert.That(answer.IsFault, Is.False, "The login server sent a fault.\n" + session.RawLoginResponse);
                 session.LoginResponse = (Hashtable)answer.Value;
-                Assert.That(Convert.ToString(session.LoginResponse["login"]), Is.EqualTo("true"), "The login was refused.\n" + session.RawLoginResponse + "\n" + world.Logs());
                 session.SeedCapability = new Uri((string)session.LoginResponse["seed_capability"]);
 
-                LoginResponseData data = new LoginResponseData();
-                data.Parse(session.LoginResponse);
-
-                TaskCompletionSource<bool> handshake = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                session.Client.Network.SimConnected += (sender, e) => handshake.TrySetResult(true);
-
-                Assert.That(session.Client.Network.Login(data), Is.True, "The client could not connect to the simulator.\n" + world.Logs());
-
-                Task finished = await Task.WhenAny(handshake.Task, Task.Delay(TimeSpan.FromSeconds(60)));
-                Assert.That(finished, Is.SameAs(handshake.Task), "The region handshake did not finish.\n" + world.Logs());
+                // The region's handshake follows the circuit.
+                DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+                while (!session.Client.Network.CurrentSim.HandshakeComplete)
+                {
+                    Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "The region handshake did not finish.\n" + world.Logs());
+                    await Task.Delay(100);
+                }
             }
             catch
             {
@@ -257,7 +267,10 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 try
                 {
-                    Body = OSDParser.Deserialize(bytes);
+                    // Some capabilities (FetchInventoryDescendents2 is one) send a UTF-8 byte order mark before the LLSD; viewers
+                    // read through it, LibreMetaverse's parser does not.
+                    int skip = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+                    Body = OSDParser.Deserialize(skip == 0 ? bytes : bytes[skip..]);
                 }
                 catch (Exception)
                 {
