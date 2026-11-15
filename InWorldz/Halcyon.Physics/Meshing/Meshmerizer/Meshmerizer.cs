@@ -40,7 +40,7 @@ using System.IO.Compression;
 
 namespace OpenSim.Region.Physics.Meshing
 {
-    public class Meshmerizer : IMesher
+    public class Meshmerizer
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         //private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);

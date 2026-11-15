@@ -101,7 +101,7 @@ namespace InWorldz.Testing
             // The null store has no terrain to load; the simulator would generate a default one.
             if (scene.Heightmap == null) scene.Heightmap = new OpenSim.Region.Framework.Scenes.TerrainChannel();
             var physics = new Halcyon.Physics.JoltScene();
-            physics.Initialize(new OpenSim.Region.Physics.Meshing.Meshmerizer(), config, scene.RegionInfo.RegionID);
+            physics.Initialize(config, scene.RegionInfo.RegionID);
             scene.PhysicsScene = physics;
             scene.PhysicsScene.TerrainChannel = scene.Heightmap;
             scene.PhysicsScene.RegionSettings = scene.RegionInfo.RegionSettings;

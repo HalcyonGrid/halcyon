@@ -33,7 +33,6 @@ using Nini.Config;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Physics.Meshing;
 
 namespace Halcyon.Physics.Tests
 {
@@ -66,7 +65,7 @@ namespace Halcyon.Physics.Tests
         private void CreateScene(IConfigSource config)
         {
             m_scene = new JoltScene();
-            m_scene.Initialize(new Meshmerizer(), config, UUID.Random());
+            m_scene.Initialize(config, UUID.Random());
             m_scene.CharacterClock = () => (ulong)Interlocked.Read(ref m_clock);
             m_scene.WallClock = () => new DateTime(2026, 1, 1).AddMilliseconds(Interlocked.Read(ref m_clock));
 

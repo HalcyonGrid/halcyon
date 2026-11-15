@@ -577,9 +577,9 @@ namespace OpenSim
 
             scene.LoadWorldMap();
 
-            // Jolt is the only physics engine (ADR physics/0003) and Meshmerizer the only mesher.
+            // Jolt is the only physics engine (ADR physics/0003); it builds its own mesher.
             Halcyon.Physics.JoltScene physicsScene = new Halcyon.Physics.JoltScene();
-            physicsScene.Initialize(new OpenSim.Region.Physics.Meshing.Meshmerizer(), m_config.Source, scene.RegionInfo.RegionID);
+            physicsScene.Initialize(m_config.Source, scene.RegionInfo.RegionID);
             scene.PhysicsScene = physicsScene;
             scene.PhysicsScene.TerrainChannel = scene.Heightmap;
             scene.PhysicsScene.RegionSettings = scene.RegionInfo.RegionSettings;

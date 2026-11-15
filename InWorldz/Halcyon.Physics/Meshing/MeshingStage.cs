@@ -74,7 +74,7 @@ namespace Halcyon.Physics.Meshing
             void Execute(MeshingStage meshingStage);
         }
 
-        private OpenSim.Region.Physics.Manager.IMesher _mesher;
+        private OpenSim.Region.Physics.Meshing.Meshmerizer _mesher;
 
         private Queue<IMeshingQueueItem> _meshWaitingQueue = new Queue<IMeshingQueueItem>();
 
@@ -96,7 +96,7 @@ namespace Halcyon.Physics.Meshing
             get { return s_hullCache.Value; }
         }
 
-        public MeshingStage(OpenSim.Region.Physics.Manager.IMesher mesher)
+        public MeshingStage(OpenSim.Region.Physics.Meshing.Meshmerizer mesher)
         {
             _mesher = mesher;
 

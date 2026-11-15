@@ -32,7 +32,6 @@ using Nini.Config;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Physics.Meshing;
 
 namespace Halcyon.Physics.Tests
 {
@@ -61,7 +60,7 @@ namespace Halcyon.Physics.Tests
         public void CreateScene()
         {
             m_scene = new JoltScene();
-            m_scene.Initialize(new Meshmerizer(), new IniConfigSource(), UUID.Random());
+            m_scene.Initialize(new IniConfigSource(), UUID.Random());
 
             float[] heights = new float[RegionSize * RegionSize];
             for (int y = 0; y < RegionSize; y++)

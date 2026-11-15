@@ -52,13 +52,6 @@ namespace OpenSim.Region.Physics.Manager
         public List<Vector3> SingleConvex;
     }
 
-    public interface IMesher
-    {
-        MeshingResult CreateMesh(String primName, PrimitiveBaseShape primShape, LibreMetaverse.Vector3 size, float lod, ShapeType shapeType, bool preScale);
-
-        ulong TotalProcessedPrims { get; }
-        ulong TotalProcessedVerts { get; }
-    }
     
     public interface IMesh
     {

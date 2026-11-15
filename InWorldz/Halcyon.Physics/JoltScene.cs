@@ -230,8 +230,8 @@ namespace Halcyon.Physics
             }
         }
 
-        IMesher _mesher;
-        public IMesher Mesher 
+        OpenSim.Region.Physics.Meshing.Meshmerizer _mesher;
+        public OpenSim.Region.Physics.Meshing.Meshmerizer Mesher 
         {
             get
             {
@@ -335,12 +335,12 @@ namespace Halcyon.Physics
             return true;
         });
 
-        public void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
+        public void Initialize(Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
         {
             _ = s_preloaded.Value;
 
             _regionId = regionId;
-            _mesher = meshmerizer;
+            _mesher = new OpenSim.Region.Physics.Meshing.Meshmerizer();
 
             m_log.Info("[Halcyon.Physics] Creating Jolt scene");
 
@@ -354,7 +354,7 @@ namespace Halcyon.Physics
             _assertFailuresSeen = JoltWorld.AssertFailures;
             SubscribeContactCallbacks();
 
-            _meshingStage = new Meshing.MeshingStage(meshmerizer);
+            _meshingStage = new Meshing.MeshingStage(_mesher);
             _meshingStage.OnShapeNeedsFreeing += new Meshing.MeshingStage.ShapeNeedsFreeingDelegate(_meshingStage_OnShapeNeedsFreeing);
 
             _kinematicManager = new KinematicManager();
