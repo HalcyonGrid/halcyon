@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Brings up the Compose test grid (deploy/compose) from the images `mise run images:build` made, and checks it is a
+    working grid. Everything here is in the NUnit category "Containers": it builds images and takes minutes, so
+    `mise run test` filters it out, `mise run test:integration` does not include it, and `mise run test:containers`
+    runs it. Docker with Compose v2 is required, and ports 8000, 8002, 9000 and 9001 on 127.0.0.1 must be free.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.ContainerTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

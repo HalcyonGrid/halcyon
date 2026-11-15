@@ -32,7 +32,7 @@ run = "dotnet build Halcyon.slnx -c Release"
 #   mise run test -- --logger trx
 [tasks.test]
 description = "Run the fast unit tests (no containers needed)"
-run = "dotnet test Halcyon.slnx --filter 'Category!=Integration'"
+run = "dotnet test Halcyon.slnx --filter 'Category!=Integration&Category!=Containers'"
 
 [tasks."test:integration"]
 description = "Run the Testcontainers-backed integration tests (needs Docker); keeps the MySQL container for the next run"
@@ -46,9 +46,32 @@ run = [
 description = "Remove the MySQL container that test:integration keeps between runs"
 run = "docker rm -f $(docker ps -aq --filter label=halcyon.integration-tests=mysql)"
 
+[tasks."test:containers"]
+description = "Build the images, bring up the Compose test grid, check it, and take it down (needs Docker; minutes)"
+depends = ["images:build"]
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj"
+
 [tasks."test:all"]
 description = "Run every test"
 run = "dotnet test Halcyon.slnx"
+
+# Container images and the Compose test grid (ADR 0028, docs/containers.md). Grid mode only.
+[tasks."images:build"]
+description = "Build every container image, tagged :dev (docker buildx bake)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
+
+[tasks."grid:up"]
+description = "Start the Compose test grid and wait until every service is healthy"
+run = "docker compose -f deploy/compose/compose.yaml up --wait"
+
+# Add -v to also delete the databases and assets: mise run grid:down -- -v
+[tasks."grid:down"]
+description = "Stop the Compose test grid (keeps its data; pass -v to delete it)"
+run = "docker compose -f deploy/compose/compose.yaml down"
+
+[tasks."grid:logs"]
+description = "Follow the logs of the Compose test grid (name a service to follow only that one)"
+run = "docker compose -f deploy/compose/compose.yaml logs -f"
 
 [tasks.format]
 description = "Apply the repo's .editorconfig formatting"

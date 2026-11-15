@@ -30,6 +30,7 @@
     <Project Path="OpenSim/Region/FrameworkTests/Halcyon.Region.Tests.csproj" />
     <Project Path="tests/Halcyon.Aperture.Tests/Halcyon.Aperture.Tests.csproj" />
     <Project Path="tests/Halcyon.Configuration.Tests/Halcyon.Configuration.Tests.csproj" />
+    <Project Path="tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj" />
     <Project Path="tests/Halcyon.Database.Tests/Halcyon.Database.Tests.csproj" />
     <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
     <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
