@@ -35,7 +35,11 @@ using OpenSim.Framework;
 namespace OpenSim.Data
 {
     /// <summary>
-    /// Inventory storage interface
+    /// Inventory storage interface.
+    ///
+    /// The writes that change a folder's contents return the new version of each folder they raised, as the database's
+    /// atomic increment returned it (ADR inventory/0002 point 8): a version is never computed by a caller, and a caller
+    /// that sends one to a viewer takes it from here or reads it from the store.
     /// </summary>
     public interface IInventoryStorage
     {
@@ -83,21 +87,24 @@ namespace OpenSim.Data
         /// Creates a new folder and sets its parent correctly as well as other properties
         /// </summary>
         /// <param name="folder"></param>
-        void CreateFolder(InventoryFolderBase folder);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder);
 
         /// <summary>
         /// Stores changes made to the base properties of the folder. Can not be used to reassign a new
         /// parent
         /// </summary>
         /// <param name="folder">The folder to save</param>
-        void SaveFolder(InventoryFolderBase folder);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder);
 
         /// <summary>
         /// Moves the specified folder to the new parent
         /// </summary>
         /// <param name="folder">The folder to move</param>
         /// <param name="parentId">The destination folder to move the folder into</param>
-        void MoveFolder(InventoryFolderBase folder, UUID parentId);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId);
 
         /// <summary>
         /// Moves a folder and its subitems into the trash folder
@@ -125,13 +132,15 @@ namespace OpenSim.Data
         /// Purges all subfolders and items from the specified folder
         /// </summary>
         /// <param name="folder">The folder to purge</param>
-        void PurgeFolderContents(InventoryFolderBase folder);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> PurgeFolderContents(InventoryFolderBase folder);
 
         /// <summary>
         /// Purges all subfolders and items from the specified folder and then removes the folder
         /// </summary>
         /// <param name="folder">The folder to purge</param>
-        void PurgeFolder(InventoryFolderBase folder);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> PurgeFolder(InventoryFolderBase folder);
 
         /// <summary>
         /// Removes (deletes) a folder that is KNOWN to be empty.
@@ -167,20 +176,23 @@ namespace OpenSim.Data
         /// Creates a new item in the given folder
         /// </summary>
         /// <param name="item">The item to create</param>
-        void CreateItem(InventoryItemBase item);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item);
 
         /// <summary>
         /// Saves changes that have been made to an item
         /// </summary>
         /// <param name="item">The item to store</param>
-        void SaveItem(InventoryItemBase item);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item);
         
         /// <summary>
         /// Moves the given item to the given folder
         /// </summary>
         /// <param name="item">The item to move</param>
         /// <param name="parentFolder">The parent folder to move the item into</param>
-        void MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder);
 
         /// <summary>
         /// Sends the given item to the trash folder
@@ -193,7 +205,8 @@ namespace OpenSim.Data
         /// Purges a single item from the inventory
         /// </summary>
         /// <param name="item">The item to purge</param>
-        void PurgeItem(InventoryItemBase item);
+        /// <returns>The new version of each folder this raised, by folder ID</returns>
+        IReadOnlyDictionary<UUID, int> PurgeItem(InventoryItemBase item);
 
         /// <summary>
         /// Purges multiple items from the inventory

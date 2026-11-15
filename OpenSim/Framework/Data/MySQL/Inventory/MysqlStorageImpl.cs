@@ -537,7 +537,7 @@ namespace Halcyon.Data.Inventory.MySQL
                 folder.ID = new UUID(Convert.ToString(reader["folderID"]));
                 folder.Name = (string)reader["folderName"];
                 folder.Type = (short)reader["type"];
-                folder.Version = (ushort)((int)reader["version"]);
+                folder.Version = Convert.ToInt32(reader["version"]);
                 return folder;
             }
             catch (Exception e)
@@ -585,11 +585,113 @@ namespace Halcyon.Data.Inventory.MySQL
             }
         }
 
+        private static Dictionary<string, object> ItemParameters(InventoryItemBase item)
+        {
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?inventoryID", item.ID.ToString());
+            parms.Add("?assetID", item.AssetID.ToString());
+            parms.Add("?assetType", item.AssetType.ToString());
+            parms.Add("?parentFolderID", item.Folder.ToString());
+            parms.Add("?avatarID", item.Owner.ToString());
+            parms.Add("?inventoryName", item.Name);
+            parms.Add("?inventoryDescription", item.Description);
+            parms.Add("?inventoryNextPermissions", item.NextPermissions.ToString());
+            parms.Add("?inventoryCurrentPermissions", item.CurrentPermissions.ToString());
+            parms.Add("?invType", item.InvType);
+            parms.Add("?creatorID", item.CreatorId);
+            parms.Add("?inventoryBasePermissions", item.BasePermissions);
+            parms.Add("?inventoryEveryOnePermissions", item.EveryOnePermissions);
+            parms.Add("?inventoryGroupPermissions", item.GroupPermissions);
+            parms.Add("?salePrice", item.SalePrice);
+            parms.Add("?saleType", item.SaleType);
+            parms.Add("?creationDate", item.CreationDate);
+            parms.Add("?groupID", item.GroupID);
+            parms.Add("?groupOwned", item.GroupOwned);
+            parms.Add("?flags", item.Flags);
+            return parms;
+        }
+
         /// <summary>
-        /// Adds a specified item to the database
+        /// Runs a write and the version increments it makes in one transaction, so a change and the versions that record
+        /// it are stored together or not at all. Returns the new version of each folder raised (ADR inventory/0002 point 8).
+        /// A database failure is logged and answers an empty set, as the writes here always have.
+        /// </summary>
+        private Dictionary<UUID, int> Write(string what, Action<ISimpleDB, Dictionary<UUID, int>> write)
+        {
+            Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                using (ITransaction transaction = conn.BeginTransaction())
+                {
+                    write(conn, versions);
+                    transaction.Commit();
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[Inventory]: {0} failed: {1}", what, e);
+                versions.Clear();
+            }
+            return versions;
+        }
+
+        /// <summary>
+        /// Raises a folder's version by one and records the new value: the only way a version changes (ADR inventory/0002
+        /// point 8). The increment is done by the database, so two writers (a region and the inventory service) cannot lose
+        /// one, and <c>LAST_INSERT_ID(expr)</c> hands back this statement's value on this connection whatever other
+        /// connections do. A zero ID, or a folder that does not exist, raises nothing.
+        /// </summary>
+        private static void IncrementFolderVersion(ISimpleDB conn, UUID folderId, Dictionary<UUID, int> versions)
+        {
+            if (folderId == UUID.Zero)
+                return;
+
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?folderID", folderId.ToString());
+            int matched = conn.QueryNoResults("UPDATE inventoryfolders SET version = LAST_INSERT_ID(version + 1) WHERE folderID = ?folderID", parms);
+            if (matched == 0)
+                return;
+
+            using (IDataReader reader = conn.QueryAndUseReader("SELECT LAST_INSERT_ID()"))
+            {
+                if (reader.Read())
+                    versions[folderId] = Convert.ToInt32(reader.GetValue(0));
+            }
+        }
+
+        /// <summary>The stored parent of a folder, locked for the rest of the transaction; null when the folder does not exist.</summary>
+        private static UUID? LockFolderParent(ISimpleDB conn, UUID folderId)
+        {
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?folderID", folderId.ToString());
+            using (IDataReader reader = conn.QueryAndUseReader("SELECT parentFolderID FROM inventoryfolders WHERE folderID = ?folderID FOR UPDATE", parms))
+            {
+                if (!reader.Read())
+                    return null;
+                return new UUID(Convert.ToString(reader["parentFolderID"]));
+            }
+        }
+
+        /// <summary>The stored folder of an item, locked for the rest of the transaction; null when the item does not exist.</summary>
+        private static UUID? LockItemFolder(ISimpleDB conn, UUID itemId)
+        {
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?inventoryID", itemId.ToString());
+            using (IDataReader reader = conn.QueryAndUseReader("SELECT parentFolderID FROM inventoryitems WHERE inventoryID = ?inventoryID FOR UPDATE", parms))
+            {
+                if (!reader.Read())
+                    return null;
+                return new UUID(Convert.ToString(reader["parentFolderID"]));
+            }
+        }
+
+        /// <summary>
+        /// Adds a specified item to the database, and raises the version of its folder.
         /// </summary>
         /// <param name="item">The inventory item</param>
-        public void addInventoryItem(InventoryItemBase item)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> addInventoryItem(InventoryItemBase item)
         {
             string query =
                 "REPLACE INTO inventoryitems (inventoryID, assetID, assetType, parentFolderID, avatarID, inventoryName"
@@ -602,59 +704,21 @@ namespace Halcyon.Data.Inventory.MySQL
                     + ", ?inventoryBasePermissions, ?inventoryEveryOnePermissions, ?inventoryGroupPermissions, ?salePrice, ?saleType, ?creationDate"
                     + ", ?groupID, ?groupOwned, ?flags)";
 
-            try
+            return Write("Adding item " + item.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?inventoryID", item.ID.ToString());
-                    parms.Add("?assetID", item.AssetID.ToString());
-                    parms.Add("?assetType", item.AssetType.ToString());
-                    parms.Add("?parentFolderID", item.Folder.ToString());
-                    parms.Add("?avatarID", item.Owner.ToString());
-                    parms.Add("?inventoryName", item.Name);
-                    parms.Add("?inventoryDescription", item.Description);
-                    parms.Add("?inventoryNextPermissions", item.NextPermissions.ToString());
-                    parms.Add("?inventoryCurrentPermissions", item.CurrentPermissions.ToString());
-                    parms.Add("?invType", item.InvType);
-                    parms.Add("?creatorID", item.CreatorId);
-                    parms.Add("?inventoryBasePermissions", item.BasePermissions);
-                    parms.Add("?inventoryEveryOnePermissions", item.EveryOnePermissions);
-                    parms.Add("?inventoryGroupPermissions", item.GroupPermissions);
-                    parms.Add("?salePrice", item.SalePrice);
-                    parms.Add("?saleType", item.SaleType);
-                    parms.Add("?creationDate", item.CreationDate);
-                    parms.Add("?groupID", item.GroupID);
-                    parms.Add("?groupOwned", item.GroupOwned);
-                    parms.Add("?flags", item.Flags);
-
-                    conn.QueryNoResults(query, parms);
-
-                    // Also increment the parent version number if not null.
-                    this.IncrementSpecifiedFolderVersion(conn, item.Folder);
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+                conn.QueryNoResults(query, ItemParameters(item));
+                IncrementFolderVersion(conn, item.Folder, versions);
+            });
         }
 
         /// <summary>
-        /// Updates the specified inventory item
+        /// Updates the specified inventory item. When the item's folder changes (a move), the folder it left and the
+        /// folder it entered are each raised once; otherwise its folder is raised once.
         /// </summary>
         /// <param name="item">Inventory item to update</param>
-        public void updateInventoryItem(InventoryItemBase item)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> updateInventoryItem(InventoryItemBase item)
         {
-
-            //addInventoryItem(item);
-
-            /* 12/9/2009 - Ele's Edit - Rather than simply adding a whole new item, which seems kind of pointless to me, 
-             let's actually try UPDATING the item as it should be. This is not fully functioning yet from the updating of items
-             * within Scene.Inventory.cs MoveInventoryItem yet. Not sure the effect it will have on the rest of the updates either, as they
-             * originally pointed back to addInventoryItem above.
-            */
-
             string query =
                 "UPDATE inventoryitems SET assetID=?assetID, assetType=?assetType, parentFolderID=?parentFolderID, "
                  + "avatarID=?avatarID, inventoryName=?inventoryName, inventoryDescription=?inventoryDescription, inventoryNextPermissions=?inventoryNextPermissions, "
@@ -663,68 +727,34 @@ namespace Halcyon.Data.Inventory.MySQL
                 + "saleType=?saleType, creationDate=?creationDate, groupID=?groupID, groupOwned=?groupOwned, flags=?flags "
                 + "WHERE inventoryID=?inventoryID";
 
-            try
+            return Write("Updating item " + item.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?inventoryID", item.ID.ToString());
-                    parms.Add("?assetID", item.AssetID.ToString());
-                    parms.Add("?assetType", item.AssetType.ToString());
-                    parms.Add("?parentFolderID", item.Folder.ToString());
-                    parms.Add("?avatarID", item.Owner.ToString());
-                    parms.Add("?inventoryName", item.Name);
-                    parms.Add("?inventoryDescription", item.Description);
-                    parms.Add("?inventoryNextPermissions", item.NextPermissions.ToString());
-                    parms.Add("?inventoryCurrentPermissions", item.CurrentPermissions.ToString());
-                    parms.Add("?invType", item.InvType);
-                    parms.Add("?creatorID", item.CreatorId);
-                    parms.Add("?inventoryBasePermissions", item.BasePermissions);
-                    parms.Add("?inventoryEveryOnePermissions", item.EveryOnePermissions);
-                    parms.Add("?inventoryGroupPermissions", item.GroupPermissions);
-                    parms.Add("?salePrice", item.SalePrice);
-                    parms.Add("?saleType", item.SaleType);
-                    parms.Add("?creationDate", item.CreationDate);
-                    parms.Add("?groupID", item.GroupID);
-                    parms.Add("?groupOwned", item.GroupOwned);
-                    parms.Add("?flags", item.Flags);
+                UUID? oldFolder = LockItemFolder(conn, item.ID);
+                conn.QueryNoResults(query, ItemParameters(item));
 
-                    conn.QueryNoResults(query, parms);
-
-                    // Also increment the parent version number if not null.
-                    this.IncrementSpecifiedFolderVersion(conn, item.Folder);
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+                IncrementFolderVersion(conn, item.Folder, versions);
+                if (oldFolder.HasValue && oldFolder.Value != item.Folder)
+                    IncrementFolderVersion(conn, oldFolder.Value, versions);
+            });
         }
 
         /// <summary>
-        /// Detele the specified inventory item
+        /// Detele the specified inventory item, and raises the version of its folder.
         /// </summary>
         /// <param name="item">The inventory item UUID to delete</param>
-        public void deleteInventoryItem(InventoryItemBase item)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> deleteInventoryItem(InventoryItemBase item)
         {
-            try
+            return Write("Deleting item " + item.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    string query = "DELETE FROM inventoryitems WHERE inventoryID=?uuid";
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?uuid", item.ID.ToString());
+                UUID? folder = LockItemFolder(conn, item.ID);
 
-                    conn.QueryNoResults(query, parms);
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?uuid", item.ID.ToString());
+                conn.QueryNoResults("DELETE FROM inventoryitems WHERE inventoryID=?uuid", parms);
 
-                    // Also increment the parent version number if not null.
-                    this.IncrementSpecifiedFolderVersion(conn, item.Folder);
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+                IncrementFolderVersion(conn, folder ?? item.Folder, versions);
+            });
         }
 
         public InventoryItemBase queryInventoryItem(UUID itemID)
@@ -738,123 +768,103 @@ namespace Halcyon.Data.Inventory.MySQL
         }
 
         /// <summary>
-        /// Creates a new inventory folder
+        /// Creates a new inventory folder with <c>INSERT</c>, so a create can never overwrite a folder that exists (it fails,
+        /// and is logged, instead), and raises the version of its parent.
         /// </summary>
         /// <param name="folder">Folder to create</param>
-        public void addInventoryFolder(InventoryFolderBase folder)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> addInventoryFolder(InventoryFolderBase folder)
         {
             if (folder.ID == UUID.Zero)
             {
                 m_log.Error("[Inventory]: Not storing zero UUID folder for " + folder.Owner.ToString());
-                return;
+                return new Dictionary<UUID, int>();
             }
 
             string query =
-                "REPLACE INTO inventoryfolders (folderID, agentID, parentFolderID, folderName, type, version) VALUES ";
+                "INSERT INTO inventoryfolders (folderID, agentID, parentFolderID, folderName, type, version) VALUES ";
             query += "(?folderID, ?agentID, ?parentFolderID, ?folderName, ?type, ?version)";
 
-            try
+            return Write("Adding folder " + folder.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?folderID", folder.ID.ToString());
-                    parms.Add("?agentID", folder.Owner.ToString());
-                    parms.Add("?parentFolderID", folder.ParentID.ToString());
-                    parms.Add("?folderName", folder.Name);
-                    parms.Add("?type", (short)folder.Type);
-                    parms.Add("?version", folder.Version);
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?folderID", folder.ID.ToString());
+                parms.Add("?agentID", folder.Owner.ToString());
+                parms.Add("?parentFolderID", folder.ParentID.ToString());
+                parms.Add("?folderName", folder.Name);
+                parms.Add("?type", (short)folder.Type);
+                parms.Add("?version", folder.Version);
 
-                    conn.QueryNoResults(query, parms);
+                conn.QueryNoResults(query, parms);
 
-                    // Also increment the parent version number if not null.
-                    this.IncrementSpecifiedFolderVersion(conn, folder.ParentID);
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+                IncrementFolderVersion(conn, folder.ParentID, versions);
+            });
         }
 
         /// <summary>
-        /// Increments the version of the passed folder, making sure the folder isn't Zero. Must be called from within a using{} block!
-        /// </summary>
-        /// <param name="conn">Database connection.</param>
-        /// <param name="folderId">Folder UUID to increment</param>
-        private void IncrementSpecifiedFolderVersion(ISimpleDB conn, UUID folderId)
-        {
-            if (folderId != UUID.Zero)
-            {
-                string query = "update inventoryfolders set version=version+1 where folderID = ?folderID";
-                Dictionary<string, object> updParms = new Dictionary<string, object>();
-                updParms.Add("?folderID", folderId.ToString());
-
-                conn.QueryNoResults(query, updParms);
-            }
-        }
-
-        /// <summary>
-        /// Updates an inventory folder
+        /// Updates an inventory folder: its name, type and parent, as the caller (the folder rules, through
+        /// <c>CheckedInventoryStorage</c>) decided. The folder's own version is raised once; when its parent changes, the old
+        /// and the new parent are raised once each, as for a move.
         /// </summary>
         /// <param name="folder">Folder to update</param>
-        public void updateInventoryFolder(InventoryFolderBase folder)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> updateInventoryFolder(InventoryFolderBase folder)
         {
             string query =
-                "update inventoryfolders set folderName=?folderName where folderID=?folderID";
+                "UPDATE inventoryfolders SET folderName=?folderName, type=?type, parentFolderID=?parentFolderID WHERE folderID=?folderID";
 
-            try
+            return Write("Updating folder " + folder.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
+                UUID? oldParent = LockFolderParent(conn, folder.ID);
+                if (!oldParent.HasValue)
+                    return;
+
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?folderName", folder.Name);
+                parms.Add("?type", (short)folder.Type);
+                parms.Add("?parentFolderID", folder.ParentID.ToString());
+                parms.Add("?folderID", folder.ID.ToString());
+
+                conn.QueryNoResults(query, parms);
+
+                IncrementFolderVersion(conn, folder.ID, versions);
+                if (oldParent.Value != folder.ParentID)
                 {
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?folderName", folder.Name);
-                    parms.Add("?folderID", folder.ID.ToString());
-
-                    conn.QueryNoResults(query, parms);
-
-                    // Also increment the version number if not null.
-                    this.IncrementSpecifiedFolderVersion(conn, folder.ID);
+                    IncrementFolderVersion(conn, oldParent.Value, versions);
+                    IncrementFolderVersion(conn, folder.ParentID, versions);
                 }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
-
+            });
         }
 
         /// <summary>
-        /// Move an inventory folder
+        /// Move an inventory folder. The folder it left and the folder it entered are each raised once.
         /// </summary>
-        /// <param name="folder">Folder to move</param>
-        /// <remarks>UPDATE inventoryfolders SET parentFolderID=?parentFolderID WHERE folderID=?folderID</remarks>
-        public void moveInventoryFolder(InventoryFolderBase folder, UUID parentId)
+        /// <param name="folder">Folder to move; its <c>ParentID</c> is set to <paramref name="parentId"/> when the move is stored</param>
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> moveInventoryFolder(InventoryFolderBase folder, UUID parentId)
         {
             string query = "UPDATE inventoryfolders SET parentFolderID=?parentFolderID WHERE folderID=?folderID";
 
-            try
+            Dictionary<UUID, int> result = Write("Moving folder " + folder.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?folderID", folder.ID.ToString());
-                    parms.Add("?parentFolderID", parentId.ToString());
+                UUID? oldParent = LockFolderParent(conn, folder.ID);
+                if (!oldParent.HasValue)
+                    return;
 
-                    conn.QueryNoResults(query, parms);
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?folderID", folder.ID.ToString());
+                parms.Add("?parentFolderID", parentId.ToString());
 
-                    folder.ParentID = parentId; // Only change if the above succeeded.
+                conn.QueryNoResults(query, parms);
 
-                    // Increment both the old and the new parents - checking for null.
-                    this.IncrementSpecifiedFolderVersion(conn, parentId);
-                    this.IncrementSpecifiedFolderVersion(conn, folder.ParentID);
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+                IncrementFolderVersion(conn, oldParent.Value, versions);
+                IncrementFolderVersion(conn, parentId, versions);
+            });
 
+            if (result.Count > 0)
+                folder.ParentID = parentId; // Only change if the above succeeded.
+
+            return result;
         }
 
         /// <summary>
@@ -1037,73 +1047,52 @@ namespace Halcyon.Data.Inventory.MySQL
         }
 
         /// <summary>
-        /// Delete all subfolders and items in a folder.
+        /// Delete all subfolders and items in a folder, and raises the folder's version.
         /// </summary>
         /// <param name="folderID">the folder UUID</param>
-        public void deleteFolderContents(UUID folderID)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> deleteFolderContents(UUID folderID)
         {
-            try
+            // One transaction: it'd be bad to have a partial delete of the tree!
+            return Write("Purging the contents of folder " + folderID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    using (ITransaction transaction = conn.BeginTransaction()) // Use a transaction to guarantee that the following it atomic - it'd be bad to have a partial delete of the tree!
-                    {
-                        deleteFolderContents(conn, folderID);
-
-                        // Increment the version of the purged folder.
-                        this.IncrementSpecifiedFolderVersion(conn, folderID);
-
-                        transaction.Commit();
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+                deleteFolderContents(conn, folderID);
+                IncrementFolderVersion(conn, folderID, versions);
+            });
         }
 
         /// <summary>
-        /// Deletes an inventory folder
+        /// Deletes an inventory folder and everything in it, and raises the version of its parent.
         /// </summary>
         /// <param name="folderId">Id of folder to delete</param>
-        public void deleteInventoryFolder(InventoryFolderBase folder)
+        /// <returns>The new version of each folder raised</returns>
+        public Dictionary<UUID, int> deleteInventoryFolder(InventoryFolderBase folder)
         {
             // Get a flattened list of all subfolders.
             List<InventoryFolderBase> subFolders = getFolderHierarchy(folder.ID);
 
-            try
+            // One transaction: it'd be bad to have a partial delete of the tree!
+            return Write("Purging folder " + folder.ID, (conn, versions) =>
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
+                UUID? parent = LockFolderParent(conn, folder.ID);
+
+                // Since the DB doesn't currently have foreign key constraints the order of delete ops doean't matter, 
+                //  however it's better practice to remove the contents and then remove the folder itself.
+
+                // Delete all sub-folders
+                foreach (InventoryFolderBase f in subFolders)
                 {
-
-                    using (ITransaction transaction = conn.BeginTransaction()) // Use a transaction to guarantee that the following it atomic - it'd be bad to have a partial delete of the tree!
-                    {
-                        // Since the DB doesn't currently have foreign key constraints the order of delete ops doean't matter, 
-                        //  however it's better practice to remove the contents and then remove the folder itself.
-
-                        // Delete all sub-folders
-                        foreach (InventoryFolderBase f in subFolders)
-                        {
-                            deleteFolderContents(conn, f.ID);
-                            deleteOneFolder(conn, f);
-                        }
-
-                        // Delete the actual row
-                        deleteFolderContents(conn, folder.ID);
-                        deleteOneFolder(conn, folder);
-
-                        // Increment the version of the parent of the purged folder.
-                        this.IncrementSpecifiedFolderVersion(conn, folder.ParentID);
-
-                        transaction.Commit();
-                    }
+                    deleteFolderContents(conn, f.ID);
+                    deleteOneFolder(conn, f);
                 }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
+
+                // Delete the actual row
+                deleteFolderContents(conn, folder.ID);
+                deleteOneFolder(conn, folder);
+
+                // Increment the version of the parent of the purged folder.
+                IncrementFolderVersion(conn, parent ?? folder.ParentID, versions);
+            });
         }
 
         public List<InventoryItemBase> fetchActiveGestures(UUID avatarID)

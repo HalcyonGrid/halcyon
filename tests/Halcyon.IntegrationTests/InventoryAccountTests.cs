@@ -153,7 +153,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(InventoryAccountMaintenance.EnsureSystemFolders(m_storage, owner).Count, Is.EqualTo(6));
             string once = Snapshot(m_storage.GetAllFolders(owner));
-            ushort rootVersion = m_storage.GetInventorySkeleton(owner)[0].Version;
+            int rootVersion = m_storage.GetInventorySkeleton(owner)[0].Version;
 
             Assert.That(InventoryAccountMaintenance.EnsureSystemFolders(m_storage, owner), Is.Empty);
             Assert.That(Snapshot(m_storage.GetAllFolders(owner)), Is.EqualTo(once));

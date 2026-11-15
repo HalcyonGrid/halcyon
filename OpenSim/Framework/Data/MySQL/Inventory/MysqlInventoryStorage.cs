@@ -124,34 +124,41 @@ namespace Halcyon.Data.Inventory.MySQL
             return _impl.getInventoryFolder(folderId);
         }
 
-        public void CreateFolder(InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder)
         {
-            _impl.addInventoryFolder(folder);
+            return _impl.addInventoryFolder(folder);
         }
 
-        public void SaveFolder(InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder)
         {
-            folder.Version++;
-            _impl.updateInventoryFolder(folder);
+            // The version is raised by the database, never guessed here (ADR inventory/0002 point 8); the caller's copy
+            // is given the value the increment returned.
+            IReadOnlyDictionary<UUID, int> versions = _impl.updateInventoryFolder(folder);
+            int version;
+            if (versions.TryGetValue(folder.ID, out version))
+                folder.Version = version;
+            return versions;
         }
 
-        public void MoveFolder(InventoryFolderBase folder, UUID parentId)
+        private static readonly IReadOnlyDictionary<UUID, int> NoVersions = new Dictionary<UUID, int>();
+
+        public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId)
         {
             // Don't do anything with a folder that wants to set its new parent to the same folder as its current parent.
             if (folder.ParentID == parentId)
             {
                 m_log.WarnFormat("[Inventory]: Refusing to move folder {0} to new parent {1} for {2}. The source and destination are the same", folder.ID, parentId, folder.Owner);
-                return;
+                return NoVersions;
             }
 
             // Don't do anything with a folder that wants to set its new parent to UUID.Zero
             if (parentId == UUID.Zero)
             {
                 m_log.WarnFormat("[Inventory]: Refusing to move folder {0} to new parent {1} for {2}. New parent has ID UUID.Zero", folder.ID, parentId, folder.Owner);
-                return;
+                return NoVersions;
             }
 
-            _impl.moveInventoryFolder(folder, parentId);
+            return _impl.moveInventoryFolder(folder, parentId);
         }
 
         public UUID SendFolderToTrash(InventoryFolderBase folder, UUID trashFolderHint)
@@ -195,14 +202,14 @@ namespace Halcyon.Data.Inventory.MySQL
             return _impl.findUserTopLevelFolderFor(owner, folderID);
         }
 
-        public void PurgeFolderContents(InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> PurgeFolderContents(InventoryFolderBase folder)
         {
-            _impl.deleteFolderContents(folder.ID);
+            return _impl.deleteFolderContents(folder.ID);
         }
 
-        public void PurgeFolder(InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> PurgeFolder(InventoryFolderBase folder)
         {
-            _impl.deleteInventoryFolder(folder);
+            return _impl.deleteInventoryFolder(folder);
         }
 
         public void PurgeEmptyFolder(InventoryFolderBase folder)
@@ -229,24 +236,25 @@ namespace Halcyon.Data.Inventory.MySQL
             throw new NotImplementedException();
         }
 
-        public void CreateItem(InventoryItemBase item)
+        public IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item)
         {
             // TODO: Maybe. Cassandra does a CheckAndFixItemParentFolder(item) here.   Not sure if that should be replicated here too... ~Ricky 20151007
 
-            _impl.addInventoryItem(item);
+            return _impl.addInventoryItem(item);
         }
 
-        public void SaveItem(InventoryItemBase item)
+        public IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item)
         {
             // TODO: Maybe. Cassandra does a CheckAndFixItemParentFolder(item) here.   Not sure if that should be replicated here too... ~Ricky 20151007
 
-            _impl.updateInventoryItem(item);
+            return _impl.updateInventoryItem(item);
         }
 
-        public void MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder)
+        public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder)
         {
+            // The update raises the folder the item left and the folder it entered.
             item.Folder = parentFolder.ID;
-            _impl.updateInventoryItem(item);
+            return _impl.updateInventoryItem(item);
         }
 
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint)
@@ -257,9 +265,9 @@ namespace Halcyon.Data.Inventory.MySQL
             return trashFolder.ID;
         }
 
-        public void PurgeItem(InventoryItemBase item)
+        public IReadOnlyDictionary<UUID, int> PurgeItem(InventoryItemBase item)
         {
-            _impl.deleteInventoryItem(item);
+            return _impl.deleteInventoryItem(item);
         }
 
         public void PurgeItems(IEnumerable<InventoryItemBase> items)

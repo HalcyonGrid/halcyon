@@ -139,7 +139,6 @@ namespace OpenSim.Region.CoreModules.Avatar.AvatarFactory
                         if (currentOutfitFolder != null)
                         {
                             currentOutfitFolder.Level = InventoryFolderBase.FolderLevel.TopLevel;
-                            userInfo.UpdateFolder(currentOutfitFolder);
                         }
                     }
                 }
@@ -187,8 +186,8 @@ namespace OpenSim.Region.CoreModules.Avatar.AvatarFactory
 
                 InventoryFolderBase CurrentOutfitFolder = GetCurrentOutfitFolder(userInfo);
                 if (CurrentOutfitFolder == null) return; //No COF, just ignore
-                userInfo.UpdateFolder(CurrentOutfitFolder);//Update the versionID
 
+                // Each delete raises the folder's version in the store; nothing else does (ADR inventory/0002 point 8).
                 foreach (InventoryItemBase cofItem in CurrentOutfitFolder.Items)
                 {
                     if (cofItem.AssetID == _wearableInventoryItemID)
@@ -196,7 +195,12 @@ namespace OpenSim.Region.CoreModules.Avatar.AvatarFactory
                 }
                 ScenePresence presence;
                 if ((presence = _scene.GetScenePresence(_avatarID)) != null)
-                    presence.ControllingClient.SendInventoryFolderDetails(presence.UUID, CurrentOutfitFolder, GetCurrentOutfitFolder(userInfo).Items, new List<InventoryFolderBase>(), false, true);
+                {
+                    // Read again, so the viewer is sent the version the store has now.
+                    InventoryFolderBase updated = GetCurrentOutfitFolder(userInfo);
+                    if (updated != null)
+                        presence.ControllingClient.SendInventoryFolderDetails(presence.UUID, updated, updated.Items, new List<InventoryFolderBase>(), false, true);
+                }
             }
 
             private void CreateLink()
@@ -233,8 +237,7 @@ namespace OpenSim.Region.CoreModules.Avatar.AvatarFactory
 
                         InventoryFolderBase CurrentOutfitFolder = GetCurrentOutfitFolder(userInfo);
                         if (CurrentOutfitFolder == null) return; //No COF, just ignore
-                        CurrentOutfitFolder.Version++;
-                        userInfo.UpdateFolder(CurrentOutfitFolder);
+                        // Adding the link raises the folder's version in the store; no guess here (ADR inventory/0002 point 8).
 
                         InventoryItemBase item = new InventoryItemBase();
                         item.Owner = _avatarID;

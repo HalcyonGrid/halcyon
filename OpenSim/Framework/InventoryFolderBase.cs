@@ -53,11 +53,10 @@ namespace OpenSim.Framework
         private short _type;
 
         /// <summary>
-        /// This is used to denote the version of the client, needed
-        /// because of the changes clients have with inventory from
-        /// time to time (1.19.1 caused us some fits there).
+        /// The folder's version: raised by one, in the database, by every change to the folder or its contents, and how
+        /// a viewer decides what to fetch again. 32-bit, as the column is (ADR inventory/0002 point 8); it only goes up.
         /// </summary>
-        private ushort _version;
+        private int _version;
 
         /// <summary>
         /// The level this folder is at (LEVEL: root, toplevel, leaf. leaf is default)
@@ -87,7 +86,7 @@ namespace OpenSim.Framework
             set { _type = value; }
         }
 
-        public virtual ushort Version
+        public virtual int Version
         {
             get { return _version; }
             set { _version = value; }
@@ -142,7 +141,7 @@ namespace OpenSim.Framework
             ParentID = parent;
         }
 
-        public InventoryFolderBase(UUID id, string name, UUID owner, short type, UUID parent, ushort version)
+        public InventoryFolderBase(UUID id, string name, UUID owner, short type, UUID parent, int version)
         {
             ID = id;
             Name = name;

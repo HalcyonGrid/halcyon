@@ -84,11 +84,13 @@ namespace OpenSim.Framework.Communications.Cache
         private System.Threading.AutoResetEvent _namesOfCallingCardsInCallingCardsFriendsAllFolderWaitLock = null;
 
         /// <summary>
-        /// Holds the most appropriate folders for the given type.
-        /// Note:  Thus far in the code, this folder doesn't have to be kept up to date as it will 
-        /// only be used to retrieve an ID.  If this ever changes, this collection will have to be kept up to date
+        /// The ID of the folder found for each type. IDs only: the folder itself (its version, name and contents) is read
+        /// from the store each time, because another writer (another region, the inventory service) may have changed it
+        /// (ADR inventory/0002 point 8). The ID of a system folder stays right because the folder rules forbid every writer
+        /// to move, re-type or remove one. The root is never cached as the stand-in for a type that has no folder, so a
+        /// folder of that type created later is found.
         /// </summary>
-        private Dictionary<int, InventoryFolderBase> _folderTypeCache = new Dictionary<int, InventoryFolderBase>();
+        private Dictionary<int, UUID> _folderTypeCache = new Dictionary<int, UUID>();
 
         public UUID SessionID
         {
@@ -632,17 +634,36 @@ namespace OpenSim.Framework.Communications.Cache
         /// <returns>null if no appropriate folder exists</returns>
         public InventoryFolderBase FindFolderForType(int type)
         {
-            InventoryFolderBase bestFolderForType;
-
-            lock (_folderTypeCache)
-            {
-                _folderTypeCache.TryGetValue(type, out bestFolderForType);
-
-                if (bestFolderForType != null) return bestFolderForType;
-            }
-
             IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
             IInventoryStorage provider = inventorySelect.GetProvider(m_userProfile.ID);
+
+            UUID cachedId;
+            bool cached;
+            lock (_folderTypeCache)
+            {
+                cached = _folderTypeCache.TryGetValue(type, out cachedId);
+            }
+
+            InventoryFolderBase bestFolderForType = null;
+            if (cached)
+            {
+                try
+                {
+                    bestFolderForType = provider.GetFolderAttributes(cachedId);
+                }
+                catch
+                { }
+
+                if (bestFolderForType != null && bestFolderForType.Owner == m_userProfile.ID)
+                    return bestFolderForType;
+
+                // Gone (or never this user's): forget it and look again.
+                bestFolderForType = null;
+                lock (_folderTypeCache)
+                {
+                    _folderTypeCache.Remove(type);
+                }
+            }
 
             try
             {
@@ -651,33 +672,28 @@ namespace OpenSim.Framework.Communications.Cache
             catch
             { }
 
-            if (bestFolderForType == null)
+            if (bestFolderForType != null)
             {
-                //next best folder will be the user root folder, it has to exist
-                try
+                lock (_folderTypeCache)
                 {
-                    bestFolderForType = provider.FindFolderForType(m_userProfile.ID, (AssetType)FolderType.Root);
+                    _folderTypeCache[type] = bestFolderForType.ID;
                 }
-                catch
-                { }
-
-                if (bestFolderForType == null)
-                {
-                    throw new InventoryStorageException(
-                        String.Format("Can not retrieve a destination folder for types, user {0} has no root folder", m_userProfile.ID));
-                }
+                return bestFolderForType;
             }
 
-            lock (_folderTypeCache)
+            //next best folder will be the user root folder, it has to exist. Not cached for this type: a folder of the
+            //type may be created later, by this region or another writer.
+            try
             {
-                if (_folderTypeCache.ContainsKey(type))
-                {
-                    _folderTypeCache[type] = bestFolderForType;
-                }
-                else
-                {
-                    _folderTypeCache.Add(type, bestFolderForType);
-                }
+                bestFolderForType = provider.FindFolderForType(m_userProfile.ID, (AssetType)FolderType.Root);
+            }
+            catch
+            { }
+
+            if (bestFolderForType == null)
+            {
+                throw new InventoryStorageException(
+                    String.Format("Can not retrieve a destination folder for types, user {0} has no root folder", m_userProfile.ID));
             }
 
             return bestFolderForType;

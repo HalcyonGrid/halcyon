@@ -109,7 +109,7 @@ namespace OpenSim.Data
             return folder;
         }
 
-        public void CreateFolder(UUID userId, InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> CreateFolder(UUID userId, InventoryFolderBase folder)
         {
             if (folder.Owner != userId)
             {
@@ -123,10 +123,10 @@ namespace OpenSim.Data
                     Refuse(userId, "creating", folder.ID, refused.Value);
             }
 
-            _storage.CreateFolder(folder);
+            return _storage.CreateFolder(folder);
         }
 
-        public void SaveFolder(UUID userId, InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> SaveFolder(UUID userId, InventoryFolderBase folder)
         {
             if (folder.Owner != userId)
             {
@@ -147,10 +147,10 @@ namespace OpenSim.Data
                 }
             }
 
-            _storage.SaveFolder(folder);
+            return _storage.SaveFolder(folder);
         }
 
-        public void MoveFolder(UUID userId, UUID folderId, UUID parentId)
+        public IReadOnlyDictionary<UUID, int> MoveFolder(UUID userId, UUID folderId, UUID parentId)
         {
             if (_rules != null)
             {
@@ -173,7 +173,7 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not moving folder {0} for user {1}. User does not own the folder", subjectFolder.ID, userId));
             }
 
-            _storage.MoveFolder(subjectFolder, parentId);
+            return _storage.MoveFolder(subjectFolder, parentId);
         }
 
         public UUID SendFolderToTrash(UUID userId, UUID folderId, UUID trashFolderHint)
@@ -212,7 +212,7 @@ namespace OpenSim.Data
             return _storage.FindTopLevelFolderFor(owner, folderID);
         }
 
-        public void PurgeFolderContents(UUID userId, UUID folderId)
+        public IReadOnlyDictionary<UUID, int> PurgeFolderContents(UUID userId, UUID folderId)
         {
             if (_rules != null)
             {
@@ -229,10 +229,10 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not purging folder contents in folder {0} for user {1}. User does not own the folder", subjectFolder.ID, userId));
             }
 
-            _storage.PurgeFolderContents(subjectFolder);
+            return _storage.PurgeFolderContents(subjectFolder);
         }
 
-        public void PurgeFolder(UUID userId, UUID folderId)
+        public IReadOnlyDictionary<UUID, int> PurgeFolder(UUID userId, UUID folderId)
         {
             if (_rules != null)
             {
@@ -249,7 +249,7 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not purging folder {0} for user {1}. User does not own the folder", subjectFolder.ID, userId));
             }
 
-            _storage.PurgeFolder(subjectFolder);
+            return _storage.PurgeFolder(subjectFolder);
         }
 
         public void PurgeFolders(UUID userId, IEnumerable<UUID> folderIds)
@@ -311,27 +311,27 @@ namespace OpenSim.Data
             return subjectItems;
         }
 
-        public void CreateItem(UUID userId, InventoryItemBase item)
+        public IReadOnlyDictionary<UUID, int> CreateItem(UUID userId, InventoryItemBase item)
         {
             if (item.Owner != userId)
             {
                 throw new InventorySecurityException(String.Format("Not creating item {0} for user {1}. User does not own the item", item.ID, userId));
             }
 
-            _storage.CreateItem(item);
+            return _storage.CreateItem(item);
         }
 
-        public void SaveItem(UUID userId, InventoryItemBase item)
+        public IReadOnlyDictionary<UUID, int> SaveItem(UUID userId, InventoryItemBase item)
         {
             if (item.Owner != userId)
             {
                 throw new InventorySecurityException(String.Format("Not saving item {0} for user {1}. User does not own the item", item.ID, userId));
             }
 
-            _storage.SaveItem(item);
+            return _storage.SaveItem(item);
         }
 
-        public void MoveItem(UUID userId, UUID itemId, UUID parentFolderId)
+        public IReadOnlyDictionary<UUID, int> MoveItem(UUID userId, UUID itemId, UUID parentFolderId)
         {
             InventoryItemBase item = _storage.GetItem(itemId, UUID.Zero);
             InventoryFolderBase folder = _storage.GetFolderAttributes(parentFolderId);
@@ -351,10 +351,10 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not moving item {0} for user {1}. User does not own the item or destination folder", item.ID, userId));
             }
 
-            _storage.MoveItem(item, folder);
+            return _storage.MoveItem(item, folder);
         }
 
-        public void ModifyAndMoveItem(UUID userId, InventoryItemBase item, UUID parentFolderId)
+        public IReadOnlyDictionary<UUID, int> ModifyAndMoveItem(UUID userId, InventoryItemBase item, UUID parentFolderId)
         {
             InventoryFolderBase folder = _storage.GetFolderAttributes(parentFolderId);
 
@@ -363,7 +363,7 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not moving item {0} for user {1}. User does not own the item or destination folder", item.ID, userId));
             }
 
-            _storage.MoveItem(item, folder);
+            return _storage.MoveItem(item, folder);
         }
 
         public UUID SendItemToTrash(UUID userId, UUID itemId, UUID trashFolderHint)
@@ -378,7 +378,7 @@ namespace OpenSim.Data
             return _storage.SendItemToTrash(item, trashFolderHint);
         }
 
-        public void PurgeItem(UUID userId, UUID itemId)
+        public IReadOnlyDictionary<UUID, int> PurgeItem(UUID userId, UUID itemId)
         {
             InventoryItemBase item = _storage.GetItem(itemId, UUID.Zero);
 
@@ -387,7 +387,7 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not purging item {0} for user {1}. User does not own the item", item.ID, userId));
             }
 
-            _storage.PurgeItem(item);
+            return _storage.PurgeItem(item);
         }
 
         public void PurgeItems(UUID userId, IEnumerable<UUID> itemIds)

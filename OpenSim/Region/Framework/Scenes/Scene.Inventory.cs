@@ -1229,8 +1229,7 @@ namespace OpenSim.Region.Framework.Scenes
 
                         if (count > 1) // Only report if more than one was removed.
                             m_log.InfoFormat("[AGENT INVENTORY] Removed {0} out of date folder links from the COF for avatar {1}.", count, userInfo.UserProfile.ID);
-
-                        userInfo.UpdateFolder(currentOutfitFolder);
+                        // Each delete raised the folder's version in the store (ADR inventory/0002 point 8).
                     }
                 }
 
@@ -1302,7 +1301,6 @@ namespace OpenSim.Region.Framework.Scenes
                     if (currentOutfitFolder != null)
                     {
                         currentOutfitFolder.Level = InventoryFolderBase.FolderLevel.TopLevel;
-                        userInfo.UpdateFolder(currentOutfitFolder);
                     }
                 }
             }
@@ -1945,7 +1943,15 @@ namespace OpenSim.Region.Framework.Scenes
 
             UUID newFolderID = UUID.Random();
 
-            InventoryFolderBase rootFolder = profile.FindFolderForType((int)FolderType.Root);
+            InventoryFolderBase rootFolder;
+            try
+            {
+                rootFolder = profile.FindFolderForType((int)FolderType.Root);
+            }
+            catch (InventoryStorageException)
+            {
+                rootFolder = null;  // the account has no root (FindFolderForType throws for that)
+            }
             if (rootFolder == null || profile.CreateFolder(category, newFolderID, (short)AssetType.Unknown, rootFolder.ID) == null)
             {
                 // No root to put it under, or the folder rules refused the folder (and logged why): nowhere to put the items.

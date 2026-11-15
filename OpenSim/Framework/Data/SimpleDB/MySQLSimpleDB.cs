@@ -199,7 +199,7 @@ namespace OpenSim.Data.SimpleDB
             }
         }
 
-        public void QueryNoResults(string queryText)
+        public int QueryNoResults(string queryText)
         {
             this.CheckConnection();
 
@@ -209,11 +209,11 @@ namespace OpenSim.Data.SimpleDB
             {
                 cmd.CommandText = queryText;
 
-                this.ExecuteNonQueryRetryable(cmd);
+                return this.ExecuteNonQueryRetryable(cmd);
             }
         }
 
-        public void QueryNoResults(string queryText, Dictionary<string, object> parms)
+        public int QueryNoResults(string queryText, Dictionary<string, object> parms)
         {
             this.CheckConnection();
 
@@ -228,11 +228,11 @@ namespace OpenSim.Data.SimpleDB
                     cmd.Parameters.AddValue(parm.Key, parm.Value);
                 }
 
-                this.ExecuteNonQueryRetryable(cmd);
+                return this.ExecuteNonQueryRetryable(cmd);
             }
         }
 
-        private void ExecuteNonQueryRetryable(MySqlCommand cmd)
+        private int ExecuteNonQueryRetryable(MySqlCommand cmd)
         {
             int retryCount = 0;
             int lastRetryWait = 0;
@@ -241,8 +241,7 @@ namespace OpenSim.Data.SimpleDB
             {
                 try
                 {
-                    cmd.ExecuteNonQuery();
-                    return;
+                    return cmd.ExecuteNonQuery();
                 }
                 catch (MySqlException e)
                 {

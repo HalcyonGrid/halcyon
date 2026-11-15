@@ -221,7 +221,8 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void GivingAFolderWhenTheRulesRefuseToCreateItFailsInsteadOfMovingItemsIntoNothing()
         {
-            // The agent's root is cached by the region, then gone from the database: the create names a parent that is not there.
+            // The agent's root was found once by the region, then is gone from the database. The region caches no folder, only
+            // IDs (ADR inventory/0002 point 8), so it finds no root now; the items still go nowhere and the call does not throw.
             UUID stranger = UUID.Random();
             foreach (InventoryFolderBase folder in InventorySkeleton.Create(stranger))
                 m_storage.CreateFolder(folder);

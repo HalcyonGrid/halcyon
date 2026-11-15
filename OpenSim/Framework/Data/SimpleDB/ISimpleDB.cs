@@ -67,14 +67,16 @@ namespace OpenSim.Data.SimpleDB
         /// Runs the given query
         /// </summary>
         /// <param name="queryText">The query text.</param>
-        void QueryNoResults(string queryText);
+        /// <returns>The number of rows the statement matched</returns>
+        int QueryNoResults(string queryText);
 
         /// <summary>
         /// Runs the given query with parameters
         /// </summary>
         /// <param name="queryText">The query text.</param>
         /// <param name="queryText">Query parameters to be replaced in the query text</param>
-        void QueryNoResults(string queryText, Dictionary<string, object> parms);
+        /// <returns>The number of rows the statement matched</returns>
+        int QueryNoResults(string queryText, Dictionary<string, object> parms);
 
         /// <summary>
         /// Begins a transaction on this connection
