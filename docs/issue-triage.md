@@ -106,6 +106,16 @@ removed or replaced), **covered** (a brief will do it), **quick** (a real defect
 | 164 | Restore IAR (inventory archives) | **won't do** | Owner (2026-11-13): no. The skeletal IAR code was never fully implemented, per a comment in #150. |
 | 165 | Physics toggle glitch | **covered** | Brief 01 |
 
+## Findings without an issue
+
+Defects found while working that have no GitHub issue, so no row above. Nothing was filed.
+
+| Found | Finding | Outcome |
+| --- | --- | --- |
+| 2026-11-15 | The UDP `CopyInventoryItem` packet names the agent to copy from, and `Scene.CopyInventoryItem` honoured it: a modified viewer could copy another agent's copy/no-transfer items (a worn attachment's item ID goes to every viewer that sees it), with no Transfer check | **fixed**: 1e4217f4 refuses any source outside the library and the caller's own inventory |
+| 2026-11-15 | `Scene.RezScript` stored the owner and creator named in the packet on a new script in a prim | **fixed**: 3b13cb0c, found in the same sweep |
+| 2026-11-15 | `CheckedInventoryStorage.CreateItem` checks that the item's owner is the caller but not that the destination folder is too, so a viewer that knows another agent's folder ID can put an item of its own in it | **owner**: not fixed here; belongs with the folder rules of brief 18 stage B |
+
 ## Counts
 
 85 in all: fixed 6 (3 of them pull requests), obsolete 3, covered by a brief 21, quick 8, bug 27, feature 6, won't do 7, owner 7.
