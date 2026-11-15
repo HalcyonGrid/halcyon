@@ -39,7 +39,7 @@ using System.Xml;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Authentication;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using Amib.Threading;
@@ -785,7 +785,7 @@ namespace OpenSim.Framework.Servers.HttpServer
 
             try
             {
-                xmlRprcRequest = (XmlRpcRequest) (new XmlRpcRequestDeserializer()).Deserialize(requestBody);
+                xmlRprcRequest = XmlRpcWire.DeserializeRequest(requestBody);
                 methodName = xmlRprcRequest.MethodName;
             }
             catch (XmlException e)
@@ -888,7 +888,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                 }
 
                 response.ContentType = "text/xml";
-                responseString = XmlRpcResponseSerializer.Singleton.Serialize(xmlRpcResponse);
+                responseString = XmlRpcWire.Serialize(xmlRpcResponse);
             }
 
             byte[] buffer = Encoding.UTF8.GetBytes(responseString);

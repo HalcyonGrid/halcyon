@@ -30,7 +30,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;

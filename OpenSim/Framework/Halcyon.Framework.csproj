@@ -27,7 +27,7 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SmartThreadPool.dll" />
-    <PackageReference Include="XmlRpcCs" />
+    <PackageReference Include="XmlRpcCore" />
   </ItemGroup>
 
   <ItemGroup>

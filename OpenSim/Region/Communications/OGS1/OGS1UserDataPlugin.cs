@@ -34,7 +34,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Serialization;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using ProtoBuf;
 using LibreMetaverse;
 using OpenSim.Data;

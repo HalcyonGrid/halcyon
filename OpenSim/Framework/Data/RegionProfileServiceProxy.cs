@@ -29,7 +29,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;
 

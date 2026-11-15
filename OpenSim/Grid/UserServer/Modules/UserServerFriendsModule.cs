@@ -32,7 +32,7 @@ using System.Reflection;
 using System.IO;
 using System.Net;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using ProtoBuf;
 using LibreMetaverse;
 using OpenSim.Framework;

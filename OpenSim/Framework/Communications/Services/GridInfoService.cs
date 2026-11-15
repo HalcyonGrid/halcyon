@@ -33,7 +33,7 @@ using System.Text;
 using System.Net;
 using log4net;
 using Nini.Config;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using OpenSim.Framework.Servers.HttpServer;
 
 namespace OpenSim.Framework.Communications.Services

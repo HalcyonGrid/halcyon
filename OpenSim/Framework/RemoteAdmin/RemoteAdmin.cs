@@ -34,7 +34,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Timers;
 using InWorldz.JWT;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers.HttpServer;

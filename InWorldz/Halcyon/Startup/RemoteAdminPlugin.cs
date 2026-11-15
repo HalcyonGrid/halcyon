@@ -39,7 +39,7 @@ using System.Threading.Tasks;
 
 using log4net;
 using Nini.Config;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 
 using LibreMetaverse;
 

@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using System.Net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using log4net;
 using OpenSim.Data;
 using OpenSim.Framework.Servers;

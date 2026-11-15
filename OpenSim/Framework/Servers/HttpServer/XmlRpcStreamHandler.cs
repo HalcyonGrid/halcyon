@@ -32,7 +32,7 @@ using System.Text;
 using System.Xml;
 using System.Reflection;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using System.IO.Compression;
 
 namespace OpenSim.Framework.Servers.HttpServer
@@ -68,7 +68,7 @@ namespace OpenSim.Framework.Servers.HttpServer
 
             try
             {
-                xmlRpcRequest = (XmlRpcRequest)(new XmlRpcRequestDeserializer()).Deserialize(requestBody);
+                xmlRpcRequest = XmlRpcWire.DeserializeRequest(requestBody);
             }
             catch (XmlException e)
             {
@@ -116,7 +116,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                         String.Format("Requested method [{0}] not found", methodName));
                 }
             
-                response = Encoding.UTF8.GetBytes(XmlRpcResponseSerializer.Singleton.Serialize(xmlRpcResponse));
+                response = Encoding.UTF8.GetBytes(XmlRpcWire.Serialize(xmlRpcResponse));
                 httpResponse.ContentType = "text/xml";
             }
             else

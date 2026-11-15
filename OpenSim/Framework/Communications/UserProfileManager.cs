@@ -31,7 +31,7 @@ using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Data;

@@ -35,7 +35,7 @@ using System.Threading;
 using System.Web;
 using System.Net;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;

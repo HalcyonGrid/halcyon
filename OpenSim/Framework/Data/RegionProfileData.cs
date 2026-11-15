@@ -27,7 +27,7 @@
 
 using System;
 using System.Collections;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;
 

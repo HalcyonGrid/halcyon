@@ -33,7 +33,7 @@ using System.Reflection;
 using System.Threading;
 using System.Timers;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Data;
 using OpenSim.Framework;

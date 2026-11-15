@@ -33,7 +33,7 @@ using System.Threading;
 using System.Net;
 using log4net;
 using Nini.Config;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers;

@@ -29,7 +29,7 @@ using System.Collections;
 using System.Net;
 using System.Reflection;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using OpenSim.Data;
 using OpenSim.Framework;
 

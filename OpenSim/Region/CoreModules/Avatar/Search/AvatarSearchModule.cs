@@ -41,7 +41,7 @@ using LibreMetaverse;
 using DirFindFlags = LibreMetaverse.DirectoryManager.DirFindFlags;
 using log4net;
 using Nini.Config;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;

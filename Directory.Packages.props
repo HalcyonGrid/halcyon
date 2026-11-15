@@ -28,7 +28,7 @@
     <PackageVersion Include="log4net" Version="3.6.0" />
     <PackageVersion Include="nini-core" Version="0.9.2.16" />
     <PackageVersion Include="LitJson" Version="0.19.0" />
-    <PackageVersion Include="XmlRpcCs" Version="2.1.1.2" />
+    <PackageVersion Include="XmlRpcCore" Version="3.2.0.2" />
     <PackageVersion Include="C5" Version="3.0.0" />
     <PackageVersion Include="SmartThreadPool.dll" Version="2.3.0" />
     <PackageVersion Include="protobuf-net" Version="3.4.40" />

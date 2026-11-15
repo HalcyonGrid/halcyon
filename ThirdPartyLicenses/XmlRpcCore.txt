@@ -1,12 +1,11 @@
-<HTML>
-<head>
-<title>XmlRpcCS LICENSE</title>
-</head>
-<body>
-<h1>XmlRpcCS LICENSE</h1>
-<pre>
+XmlRpcCore (NuGet package XmlRpcCore, https://github.com/cinderblocks/XmlRpcCore),
+a fork of XmlRpcCS (http://xmlrpccs.sourceforge.net/).
+
 Copyright (c) 2003, Nicholas Christopher
+Copyright (c) 2016-2025, Sjofn LLC
 All rights reserved.
+
+Licensed under the BSD 3-Clause licence (SPDX: BSD-3-Clause):
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -32,6 +31,4 @@ ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
-</pre>
-</body> </HTML>
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

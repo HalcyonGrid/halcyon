@@ -37,7 +37,7 @@ using System.Threading;
 using LibreMetaverse;
 using log4net;
 using Nini.Config;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using OpenSim.Framework;
 
 using OpenSim.Framework.Communications.Capabilities;

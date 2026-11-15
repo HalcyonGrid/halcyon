@@ -33,7 +33,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Authentication;
 using log4net;
-using Nwc.XmlRpc;
+using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;

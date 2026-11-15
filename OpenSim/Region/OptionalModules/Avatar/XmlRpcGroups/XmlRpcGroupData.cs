@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using System.Reflection;
 //using System.Text;
 
-using Nwc.XmlRpc;
+using XmlRpcCore;
 
 using log4net;
 // using Nini.Config;
@@ -797,7 +797,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.XmlRpcGroups
     }
 }
 /*
-namespace Nwc.XmlRpc
+namespace XmlRpcCore
 {
     using System;
     using System.Collections;
