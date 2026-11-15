@@ -36,7 +36,7 @@ using System.Text;
 using System.Threading;
 using System.Timers;
 using System.Xml;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
 using LibreMetaverse.Packets;

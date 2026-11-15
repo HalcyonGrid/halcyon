@@ -33,7 +33,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse.Packets;
 using OpenSim.Framework;
 using OpenSim.Framework.Statistics;

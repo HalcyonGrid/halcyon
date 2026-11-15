@@ -34,7 +34,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.Capabilities;
@@ -78,7 +78,7 @@ namespace Halcyon.IntegrationTests
             m_notecard.Type = (sbyte)AssetType.Notecard;
             m_notecard.Data = System.Text.Encoding.UTF8.GetBytes("Linden text version 2\n{\n}\nText length 0\n");
 
-            IConfigSource source = new IniConfigSource();
+            IConfigSource source = new ConfigSource();
             source.AddConfig("Network").Set("asset_server_url", WhipServer.Url);
             AssetStore store = AssetStore.FromConfig(source);
             store.AddAsset(m_texture, AssetRequestInfo.InternalRequest());

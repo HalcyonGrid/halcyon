@@ -31,7 +31,7 @@ using OpenSim.Region.ScriptEngine.Shared;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework.Interfaces;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Region.ScriptEngine.Interfaces;
 using OpenSim.Framework;
 using System.Collections.Generic;

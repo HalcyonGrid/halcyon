@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 
-using Nini.Config;
+using Halcyon.Configuration;
 using log4net;
 
 using LibreMetaverse;

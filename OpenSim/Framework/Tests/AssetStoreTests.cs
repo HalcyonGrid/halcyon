@@ -30,7 +30,7 @@ using System.IO;
 using System.Threading;
 using Chattel;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 
 namespace OpenSim.Framework.Tests
@@ -180,7 +180,7 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void ConfigurationWithoutAnyStorageIsRejected()
         {
-            IniConfigSource source = new IniConfigSource();
+            ConfigSource source = new ConfigSource();
             source.AddConfig("Network");
 
             Assert.Throws<Exception>(() => AssetStore.FromConfig(source));
@@ -189,7 +189,7 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void ConfigurationWithLocalStorageOnlyWorks()
         {
-            IniConfigSource source = new IniConfigSource();
+            ConfigSource source = new ConfigSource();
             source.AddConfig("Assets").Set("LocalStoragePath", m_directory);
 
             AssetStore store = AssetStore.FromConfig(source);
@@ -202,7 +202,7 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void MalformedServerUrlIsRejected()
         {
-            IniConfigSource source = new IniConfigSource();
+            ConfigSource source = new ConfigSource();
             source.AddConfig("Network").Set("asset_server_url", "http://example.invalid/");
 
             Assert.Throws<Exception>(() => AssetStore.FromConfig(source));

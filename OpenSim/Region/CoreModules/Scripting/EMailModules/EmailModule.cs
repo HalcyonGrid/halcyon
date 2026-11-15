@@ -32,7 +32,7 @@ using System.Text.RegularExpressions;
 using MailKit.Net.Smtp;
 using MimeKit;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;

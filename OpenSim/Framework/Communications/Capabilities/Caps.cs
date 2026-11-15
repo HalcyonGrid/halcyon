@@ -35,7 +35,7 @@ using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse.Imaging;
 using LibreMetaverse.StructuredData;
 using OpenSim.Data;

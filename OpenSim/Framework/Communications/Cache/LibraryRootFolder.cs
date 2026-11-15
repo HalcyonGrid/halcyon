@@ -31,7 +31,7 @@ using System.IO;
 using System.Reflection;
 using System.Xml;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 
 namespace OpenSim.Framework.Communications.Cache
@@ -209,7 +209,7 @@ namespace OpenSim.Framework.Communications.Cache
             {
                 try
                 {
-                    XmlConfigSource source = new XmlConfigSource(path);
+                    ConfigSource source = SectionXmlFile.Read(path);
 
                     for (int i = 0; i < source.Configs.Count; i++)
                     {

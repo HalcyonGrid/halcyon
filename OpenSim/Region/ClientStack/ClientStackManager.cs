@@ -29,7 +29,7 @@ using System;
 using System.Net;
 using System.Reflection;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework;
 
 namespace OpenSim.Region.ClientStack

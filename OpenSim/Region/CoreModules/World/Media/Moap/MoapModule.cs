@@ -34,7 +34,7 @@ using System.IO;
 using System.Web;
 using System.Xml;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Messages.Linden;
 using LibreMetaverse.StructuredData;

@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Xml;
 using InWorldz.JWT;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework.Servers.HttpServer;
 

@@ -27,7 +27,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
 using OpenSim.Framework;

@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Net;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;

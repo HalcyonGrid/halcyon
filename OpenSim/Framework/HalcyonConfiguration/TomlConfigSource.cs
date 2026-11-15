@@ -56,8 +56,20 @@ namespace Halcyon.Configuration
 
         public override string ToString()
         {
+            return Generate(this);
+        }
+
+        /// <summary>Writes any source (whatever it was read from, layered or not) as generated TOML.</summary>
+        public static void Write(IConfigSource source, string path)
+        {
+            File.WriteAllText(path, Generate(source), new UTF8Encoding(false));
+        }
+
+        /// <summary>The generated TOML for a source.</summary>
+        public static string Generate(IConfigSource source)
+        {
             TomlTable root = new TomlTable();
-            foreach (IConfig config in Configs)
+            foreach (IConfig config in source.Configs)
             {
                 TomlTable table = new TomlTable();
                 string[] keys = config.GetKeys();

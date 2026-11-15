@@ -29,8 +29,8 @@ namespace OpenSim.Framework
 {
     public class ConfigSettings
     {
-        private Nini.Config.ConfigCollection _settingsFile;
-        public Nini.Config.ConfigCollection SettingsFile
+        private Halcyon.Configuration.ConfigCollection _settingsFile;
+        public Halcyon.Configuration.ConfigCollection SettingsFile
         {
             get { return _settingsFile; }
             set { _settingsFile = value; }

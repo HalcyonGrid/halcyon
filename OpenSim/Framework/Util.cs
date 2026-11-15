@@ -43,7 +43,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Threading;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -927,29 +927,6 @@ namespace OpenSim.Framework
                 }
             }
             return FileName;
-        }
-
-        // Nini (config) related Methods
-        public static IConfigSource ConvertDataRowToXMLConfig(DataRow row, string fileName)
-        {
-            if (!File.Exists(fileName))
-            {
-                //create new file
-            }
-            XmlConfigSource config = new XmlConfigSource(fileName);
-            AddDataRowToConfig(config, row);
-            config.Save();
-
-            return config;
-        }
-
-        public static void AddDataRowToConfig(IConfigSource config, DataRow row)
-        {
-            config.Configs.Add((string)row[0]);
-            for (int i = 0; i < row.Table.Columns.Count; i++)
-            {
-                config.Configs[(string)row[0]].Set(row.Table.Columns[i].ColumnName, row[i]);
-            }
         }
 
         public static float Clip(float x, float min, float max)

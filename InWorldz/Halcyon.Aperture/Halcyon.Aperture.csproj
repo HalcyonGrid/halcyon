@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <PackageReference Include="log4net" />
-    <PackageReference Include="nini-core" />
+    <PackageReference Include="Tomlyn" />
   </ItemGroup>
 
   <!--
@@ -32,6 +32,8 @@
     <Compile Include="../../OpenSim/Framework/Health/HealthCheckCommand.cs" Link="Health/HealthCheckCommand.cs" />
     <Compile Include="../../OpenSim/Framework/Health/HealthResponse.cs" Link="Health/HealthResponse.cs" />
     <Compile Include="../../OpenSim/Framework/Health/HealthState.cs" Link="Health/HealthState.cs" />
+    <!-- The same for the configuration layer (ADR 0016). -->
+    <Compile Include="../../OpenSim/Framework/HalcyonConfiguration/*.cs" Link="Configuration/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -37,7 +37,7 @@ using LibreMetaverse;
 using System.Net;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework.Interfaces;
-using Nini.Config;
+using Halcyon.Configuration;
 using System.Xml;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Region.Framework;

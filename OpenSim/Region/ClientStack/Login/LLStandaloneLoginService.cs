@@ -32,7 +32,7 @@ using System.Net;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;

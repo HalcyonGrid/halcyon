@@ -73,7 +73,7 @@ namespace InWorldz.Testing
         /// </summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc)
         {
-            var config = new Nini.Config.IniConfigSource();
+            var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
             config.AddConfig("Network").Set("grid_send_key", "test");
 

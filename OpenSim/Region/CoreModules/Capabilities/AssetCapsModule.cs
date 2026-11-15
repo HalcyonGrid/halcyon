@@ -31,7 +31,7 @@ using System.Reflection;
 using System.Net;
 
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 
 using LibreMetaverse;
 using JoltPrim = Halcyon.Physics.JoltPrim;

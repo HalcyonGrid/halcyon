@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;

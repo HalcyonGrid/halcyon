@@ -28,7 +28,7 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
@@ -60,7 +60,7 @@ namespace Halcyon.Physics.Tests
         public void CreateScene()
         {
             m_scene = new JoltScene();
-            m_scene.Initialize(new IniConfigSource(), UUID.Random());
+            m_scene.Initialize(new ConfigSource(), UUID.Random());
 
             float[] heights = new float[RegionSize * RegionSize];
             for (int y = 0; y < RegionSize; y++)
@@ -142,7 +142,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void TheJoltSectionIsRead()
         {
-            IniConfigSource config = new IniConfigSource();
+            ConfigSource config = new ConfigSource();
             IConfig jolt = config.AddConfig("Jolt");
             jolt.Set("gravity", "-3.5");
             jolt.Set("max_bodies", "1000");
@@ -160,7 +160,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void TheOldPhysXSectionIsStillRead()
         {
-            IniConfigSource config = new IniConfigSource();
+            ConfigSource config = new ConfigSource();
             config.AddConfig("InWorldz.PhysxPhysics").Set("gravity", "-5");
 
             Assert.That(JoltScene.ReadSettings(config).Gravity, Is.EqualTo(-5f));
@@ -169,7 +169,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void JoltWinsOverTheOldSection()
         {
-            IniConfigSource config = new IniConfigSource();
+            ConfigSource config = new ConfigSource();
             config.AddConfig("InWorldz.PhysxPhysics").Set("gravity", "-5");
             config.AddConfig("Jolt").Set("gravity", "-7");
 
@@ -179,7 +179,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void DefaultsWithoutASection()
         {
-            JoltWorldLimits limits = JoltScene.ReadSettings(new IniConfigSource());
+            JoltWorldLimits limits = JoltScene.ReadSettings(new ConfigSource());
 
             Assert.That(limits.Gravity, Is.EqualTo(-9.8f));
             Assert.That(limits.MaxBodies, Is.EqualTo(new JoltWorldLimits().MaxBodies));

@@ -27,7 +27,7 @@
 
 using System;
 using System.Reflection;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Data;
 using OpenSim.Services.Interfaces;
 

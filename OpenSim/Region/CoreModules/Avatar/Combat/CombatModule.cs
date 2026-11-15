@@ -27,7 +27,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 

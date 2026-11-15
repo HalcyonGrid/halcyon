@@ -30,7 +30,7 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Framework;
 
@@ -45,7 +45,7 @@ namespace Halcyon.IntegrationTests
     {
         private static AssetStore StoreFor(string assetServerUrl)
         {
-            IConfigSource source = new IniConfigSource();
+            IConfigSource source = new ConfigSource();
             IConfig network = source.AddConfig("Network");
             network.Set("asset_server_url", assetServerUrl);
 

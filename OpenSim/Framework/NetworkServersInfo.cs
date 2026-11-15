@@ -27,7 +27,7 @@
 
 using System;
 using System.Security.Authentication;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace OpenSim.Framework
 {

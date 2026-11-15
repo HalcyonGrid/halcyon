@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 //using OpenSim.Framework.Console;
-using Nini.Config;
+using Halcyon.Configuration;
 using System.Threading.Tasks;
 
 namespace OpenSim.Framework

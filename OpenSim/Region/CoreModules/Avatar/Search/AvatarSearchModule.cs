@@ -40,7 +40,7 @@ using System.Xml;
 using LibreMetaverse;
 using DirFindFlags = LibreMetaverse.DirectoryManager.DirFindFlags;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using XmlRpcCore;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;

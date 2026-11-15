@@ -36,7 +36,7 @@ using System.Threading.Tasks;
 
 using log4net;
 using log4net.Config;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 
 using OpenSim.Framework;

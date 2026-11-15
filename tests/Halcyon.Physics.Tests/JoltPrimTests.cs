@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
@@ -87,7 +87,7 @@ namespace Halcyon.Physics.Tests
         [SetUp]
         public void CreateScene()
         {
-            CreateScene(new IniConfigSource());
+            CreateScene(new ConfigSource());
         }
 
         /// <summary>A scene without gravity, for tests of forces.</summary>
@@ -95,7 +95,7 @@ namespace Halcyon.Physics.Tests
         {
             m_scene.Dispose();
 
-            IniConfigSource config = new IniConfigSource();
+            ConfigSource config = new ConfigSource();
             config.AddConfig("Jolt").Set("gravity", "0");
             CreateScene(config);
         }

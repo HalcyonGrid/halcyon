@@ -36,7 +36,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Framework;

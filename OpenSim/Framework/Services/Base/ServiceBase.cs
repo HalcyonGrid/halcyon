@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Services.Interfaces;
 
 namespace OpenSim.Services.Base

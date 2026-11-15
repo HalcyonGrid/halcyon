@@ -43,7 +43,7 @@ using Halcyon.Phlox.Glue;
 using Halcyon.Phlox.Types;
 using OpenSim.Framework;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using System.Threading;
 using OpenSim.Region.Framework;
 using OpenSim.Region.CoreModules.Capabilities;
@@ -89,7 +89,7 @@ namespace InWorldz.Phlox.Engine
             get { return null; }
         }
 
-        public void Initialize(Nini.Config.IConfigSource source)
+        public void Initialize(Halcyon.Configuration.IConfigSource source)
         {
             _configSource = source;
 
@@ -609,12 +609,12 @@ namespace InWorldz.Phlox.Engine
             _exeScheduler.ResetScript(itemID);
         }
 
-        public Nini.Config.IConfig Config
+        public Halcyon.Configuration.IConfig Config
         {
             get { return _scriptConfigSource; }
         }
 
-        public Nini.Config.IConfigSource ConfigSource
+        public Halcyon.Configuration.IConfigSource ConfigSource
         {
             get { return _configSource; }
         }

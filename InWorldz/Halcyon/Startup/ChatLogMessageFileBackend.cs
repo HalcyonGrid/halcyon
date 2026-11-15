@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using OpenSim.Framework;
 using OpenSim;
-using Nini.Config;
+using Halcyon.Configuration;
 using System.IO;
 
 namespace InWorldz.ApplicationPlugins.ChatLog

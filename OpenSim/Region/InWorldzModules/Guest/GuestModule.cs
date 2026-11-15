@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;

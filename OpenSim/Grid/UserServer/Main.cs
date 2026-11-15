@@ -36,7 +36,7 @@ using System.Threading.Tasks;
 
 using log4net;
 using log4net.Config;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 
 using OpenSim.Data;
@@ -189,7 +189,9 @@ namespace OpenSim.Grid.UserServer
             RegisterInterface<CommandConsole>(m_console);
             RegisterInterface<UserConfig>(Cfg);
 
-            IConfigSource defaultConfig = new IniConfigSource("Halcyon.ini");
+            IConfigSource defaultConfig = ConfigFiles.OpenWithLegacyFallback("Halcyon.toml");
+            if (defaultConfig == null)
+                throw new FileNotFoundException("Halcyon.toml (or the legacy Halcyon.ini) not found in " + Directory.GetCurrentDirectory());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             IConfig jwtConfig = defaultConfig.Configs["JWT"];

@@ -26,7 +26,7 @@
  */
 
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;

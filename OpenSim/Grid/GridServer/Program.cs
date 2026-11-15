@@ -29,7 +29,7 @@ using System;
 using System.Net;
 using log4net.Config;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework;
 using OpenSim.Framework.Health;
 

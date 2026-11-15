@@ -32,7 +32,7 @@ using System.Net;
 using System.Reflection;
 using System.Threading;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;

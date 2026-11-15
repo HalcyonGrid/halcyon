@@ -31,7 +31,7 @@ using System.IO;
 using System.Reflection;
 
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;

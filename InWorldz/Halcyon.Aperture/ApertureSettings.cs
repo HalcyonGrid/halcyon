@@ -28,7 +28,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Chattel;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace Halcyon.Aperture {
 	/// <summary>One WHIP server Aperture reads assets from.</summary>

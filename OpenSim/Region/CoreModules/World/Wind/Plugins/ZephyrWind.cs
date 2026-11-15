@@ -108,7 +108,7 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 
         #region IWindModelPlugin Members
 
-        public void WindConfig(OpenSim.Region.Framework.Scenes.Scene scene, Nini.Config.IConfig windConfig)
+        public void WindConfig(OpenSim.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
         {
             _scene = scene;
 

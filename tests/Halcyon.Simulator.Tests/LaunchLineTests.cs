@@ -28,7 +28,7 @@
 using System;
 using System.IO;
 using NUnit.Framework;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim;
 using OpenSim.Framework;
 

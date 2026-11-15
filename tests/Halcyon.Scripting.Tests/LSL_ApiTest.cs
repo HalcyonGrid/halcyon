@@ -28,8 +28,7 @@
 using System;
 using InWorldz.Testing;
 using LibreMetaverse;
-using Nini.Config;
-using Nini.Ini;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Region.Framework.Scenes;
 
@@ -48,7 +47,7 @@ namespace InWorldz.Phlox.Engine.Tests
         [SetUp]
         public void SetUp()
         {
-            var configSource = new IniConfigSource(new IniDocument());
+            var configSource = new ConfigSource();
             configSource.AddConfig("InWorldz.Phlox");
             m_world = SceneHelper.CreateScene(9000, 1000, 1000);
             var engine = new MockScriptEngine(m_world, configSource);

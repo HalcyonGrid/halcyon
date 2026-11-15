@@ -44,7 +44,7 @@ using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework;
 using OpenSim.Data.SimpleDB;
 using System.Data;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Region.Framework.Scenes.Serialization;
 
 namespace OpenSim.Region.CoreModules.World.Archiver

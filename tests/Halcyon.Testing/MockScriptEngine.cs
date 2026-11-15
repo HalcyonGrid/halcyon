@@ -1,4 +1,4 @@
-﻿using Nini.Config;
+﻿using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;

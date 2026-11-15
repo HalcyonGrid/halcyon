@@ -29,7 +29,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
 using OpenSim.Framework;

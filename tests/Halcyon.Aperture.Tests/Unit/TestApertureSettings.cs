@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 
 namespace Halcyon.Aperture.Tests.Unit {
 	[TestFixture]
 	public class TestApertureSettings {
 		private static ApertureSettings Read(string ini) {
-			var source = new IniConfigSource(new System.IO.StringReader(ini));
+			var source = new LegacyIniConfigSource(new System.IO.StringReader(ini));
 			source.Alias.AddAlias("Yes", true);
 			return ApertureSettings.FromIni(source);
 		}

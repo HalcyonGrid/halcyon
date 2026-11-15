@@ -35,7 +35,7 @@ using InWorldz.Data.Assets.Stratus;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace OpenSim.Framework
 {

@@ -32,7 +32,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using log4net;
 using log4net.Config;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework.Health;
 
 namespace Halcyon.Aperture {
@@ -43,7 +43,7 @@ namespace Halcyon.Aperture {
 
 		private static readonly TimeSpan ASSET_SERVER_RETRY = TimeSpan.FromSeconds(5);
 
-		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "aperture.ini");
+		private static readonly string DEFAULT_INI_FILE = Path.Combine(EXECUTABLE_DIRECTORY, "aperture.toml");
 
 		public static int Main(string[] args) {
 			// The executable is its own container health probe; nothing else may run first (ADR 0028).
@@ -58,6 +58,7 @@ namespace Halcyon.Aperture {
 			var configSource = new ArgvConfigSource(args);
 
 			// Commandline switches
+			configSource.AddSwitch("Startup", "config");
 			configSource.AddSwitch("Startup", "inifile");
 			configSource.AddSwitch("Startup", "logconfig");
 			configSource.AddSwitch("Startup", "pidfile");
@@ -119,12 +120,12 @@ namespace Halcyon.Aperture {
 				settings = ApertureSettings.FromIni(configSource);
 			}
 			else if (File.Exists(legacyFile)) {
-				LOG.Warn($"There is no aperture.ini, so the old {legacyFile} is being read instead. This works for one release only: " +
-					"move its settings to aperture.ini (aperture.sample.ini shows how; docs/aperture/README.md has the table).");
+				LOG.Warn($"There is no aperture.toml, so the old {legacyFile} is being read instead. This works for one release only: " +
+					"move its settings to aperture.toml (aperture.sample.toml shows how; docs/aperture/README.md has the table).");
 				settings = ApertureSettings.FromLegacyCfg(File.ReadAllText(legacyFile), LOG.Warn);
 			}
 			else {
-				LOG.Fatal($"No configuration found: neither the ini file nor {legacyFile}. Copy aperture.sample.ini to aperture.ini and edit it.");
+				LOG.Fatal($"No configuration found: neither the ini file nor {legacyFile}. Copy aperture.sample.toml to aperture.toml and edit it.");
 				return 1;
 			}
 
@@ -205,18 +206,25 @@ namespace Halcyon.Aperture {
 		/// <returns>True if an ini file was found and read.</returns>
 		private static bool ReadConfigurationFromINI(IConfigSource configSource) {
 			var startupConfig = configSource.Configs["Startup"];
-			var iniFileName = startupConfig.GetString("inifile", DEFAULT_INI_FILE);
+			var iniFileName = startupConfig.GetString("config", startupConfig.GetString("inifile", DEFAULT_INI_FILE));
 
 			// As given (relative to the working directory), then relative to the installation.
 			foreach (var path in new[] { Path.GetFullPath(iniFileName), Path.GetFullPath(Path.Combine(EXECUTABLE_DIRECTORY, iniFileName)) }.Distinct()) {
 				try {
 					LOG.Info($"Attempting to read configuration file {path}");
-					startupConfig.ConfigSource.Merge(new IniConfigSource(path));
+					// aperture.toml; for one release the aperture.ini beside it when there is no .toml. A name
+					// that ends in .ini is read as the old format.
+					var file = ConfigFiles.OpenWithLegacyFallback(path);
+					if (file == null) {
+						LOG.Warn($"Failure reading configuration file at {path}");
+						continue;
+					}
+					startupConfig.ConfigSource.Merge(file);
 					LOG.Info("Success reading configuration file.");
 					return true;
 				}
-				catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) {
-					LOG.Warn($"Failure reading configuration file at {path}");
+				catch (Exception e) when (e is IOException || e is ConfigException || e is UnauthorizedAccessException || e is ArgumentException) {
+					LOG.Warn($"Failure reading configuration file at {path}" + (e is ConfigException ? ": " + e.Message : string.Empty));
 				}
 			}
 

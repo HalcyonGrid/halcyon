@@ -31,7 +31,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Nini.Config;
+using Halcyon.Configuration;
 using log4net;
 using OpenSim.Data.SimpleDB;
 

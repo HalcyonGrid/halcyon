@@ -33,7 +33,7 @@ using System.Reflection;
 using System.Timers;
 
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;

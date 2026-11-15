@@ -34,7 +34,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Timers;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers;
@@ -701,7 +701,7 @@ namespace OpenSim
                             // if (c == null)
                             //     c = DefaultConfig().AddConfig(cmdparams[1]);
                             IConfig c;
-                            IConfigSource source = new IniConfigSource();
+                            IConfigSource source = new ConfigSource();
                             c = source.AddConfig(cmdparams[1]);
                             if (c != null)
                             {

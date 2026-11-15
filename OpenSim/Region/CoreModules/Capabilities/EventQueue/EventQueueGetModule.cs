@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Reflection;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 
 using LibreMetaverse;
 using LibreMetaverse.Messages.Linden;

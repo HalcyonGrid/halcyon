@@ -39,7 +39,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
@@ -866,16 +866,8 @@ namespace OpenSim
 
         public void Save(string path)
         {
-            if (Source is IniConfigSource)
-            {
-                IniConfigSource iniCon = (IniConfigSource) Source;
-                iniCon.Save(path);
-            }
-            else if (Source is XmlConfigSource)
-            {
-                XmlConfigSource xmlCon = (XmlConfigSource) Source;
-                xmlCon.Save(path);
-            }
+            // Generated TOML; comments in the file that was read are not kept (ADR 0016).
+            TomlConfigSource.Write(Source, path);
         }
     }
 }

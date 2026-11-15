@@ -28,7 +28,7 @@
 using System;
 using System.Reflection;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Servers.Base;

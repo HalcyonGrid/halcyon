@@ -32,7 +32,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Framework.RegionLoader.Web;
 
@@ -128,7 +128,7 @@ namespace OpenSim.Framework.Tests
 
         private static RegionLoaderWebServer LoaderFor(string url)
         {
-            var source = new IniConfigSource();
+            var source = new ConfigSource();
             IConfig startup = source.AddConfig("Startup");
             startup.Set("region_info_source", "webserver");
             if (url != null)

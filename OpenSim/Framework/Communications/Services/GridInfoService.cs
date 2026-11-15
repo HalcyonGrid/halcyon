@@ -32,7 +32,7 @@ using System.Reflection;
 using System.Text;
 using System.Net;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using XmlRpcCore;
 using OpenSim.Framework.Servers.HttpServer;
 
@@ -61,18 +61,20 @@ namespace OpenSim.Framework.Communications.Services
         }
 
         /// <summary>
-        /// Default constructor, uses Halcyon.ini.
+        /// Default constructor, uses Halcyon.toml.
         /// </summary>
         public GridInfoService()
         {
             try
             {
-                IConfigSource configSource = new IniConfigSource(Path.Combine(Util.configDir(), "Halcyon.ini"));
+                IConfigSource configSource = ConfigFiles.OpenWithLegacyFallback(Path.Combine(Util.configDir(), "Halcyon.toml"));
+                if (configSource == null)
+                    throw new FileNotFoundException("Halcyon.toml");
                 loadGridInfo(configSource);
             }
             catch (FileNotFoundException)
             {
-                _log.Warn("[GridInfoService] no Halcyon.ini file found --- GridInfoServices WILL NOT BE AVAILABLE to your users");
+                _log.Warn("[GridInfoService] no Halcyon.toml file found --- GridInfoServices WILL NOT BE AVAILABLE to your users");
             }
         }
 

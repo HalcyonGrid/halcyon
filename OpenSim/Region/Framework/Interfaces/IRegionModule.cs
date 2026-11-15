@@ -26,7 +26,7 @@
  */
 
 using System;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Region.Framework.Scenes;
 
 namespace OpenSim.Region.Framework.Interfaces

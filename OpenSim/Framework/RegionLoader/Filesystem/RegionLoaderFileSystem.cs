@@ -27,7 +27,7 @@
 
 using System;
 using System.IO;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace OpenSim.Framework.RegionLoader.Filesystem
 {

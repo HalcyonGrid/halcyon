@@ -19,7 +19,7 @@ using System.Reflection;
 using System.Xml;
 using LibreMetaverse;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using XmlRpcCore;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;

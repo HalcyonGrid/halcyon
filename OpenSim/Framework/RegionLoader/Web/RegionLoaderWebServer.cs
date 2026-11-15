@@ -31,7 +31,7 @@ using System.Threading.Tasks;
 using System.Reflection;
 using System.Xml;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace OpenSim.Framework.RegionLoader.Web
 {

@@ -32,7 +32,7 @@ using System.Net.Sockets;
 using InWorldz.Testing;
 using LibreMetaverse;
 using MySqlConnector;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Region.CoreModules.Avatar.Currency;
 using OpenSim.Region.Framework.Scenes;
@@ -67,7 +67,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
 
             _scene = SceneHelper.CreateFullScene(port, 1000, 1000);
 
-            var config = new IniConfigSource();
+            var config = new ConfigSource();
             IConfig economy = config.AddConfig("Economy");
             economy.Set("EconomyConnString", HalcyonDatabase.CoreConnectionString);
             economy.Set("CurrencyAccount", _bank.ToString());

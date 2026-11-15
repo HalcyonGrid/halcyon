@@ -263,11 +263,11 @@ namespace Halcyon.Physics
         /// [InWorldz.PhysxPhysics] is read if there is no [Jolt], so existing configuration
         /// files keep their settings.
         /// </summary>
-        internal static JoltWorldLimits ReadSettings(Nini.Config.IConfigSource config)
+        internal static JoltWorldLimits ReadSettings(Halcyon.Configuration.IConfigSource config)
         {
             JoltWorldLimits limits = new JoltWorldLimits();
 
-            Nini.Config.IConfig section = config == null ? null : (config.Configs[CONFIG_SECTION] ?? config.Configs[OLD_CONFIG_SECTION]);
+            Halcyon.Configuration.IConfig section = config == null ? null : (config.Configs[CONFIG_SECTION] ?? config.Configs[OLD_CONFIG_SECTION]);
 
             if (section != null)
             {
@@ -335,7 +335,7 @@ namespace Halcyon.Physics
             return true;
         });
 
-        public void Initialize(Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
+        public void Initialize(Halcyon.Configuration.IConfigSource config, LibreMetaverse.UUID regionId)
         {
             _ = s_preloaded.Value;
 
@@ -346,7 +346,7 @@ namespace Halcyon.Physics
 
             _limits = ReadSettings(config);
 
-            Nini.Config.IConfig startupcfg = config == null ? null : config.Configs["Startup"];
+            Halcyon.Configuration.IConfig startupcfg = config == null ? null : config.Configs["Startup"];
             if (startupcfg != null)
                 _gridmode = startupcfg.GetBoolean("gridmode", false);
 

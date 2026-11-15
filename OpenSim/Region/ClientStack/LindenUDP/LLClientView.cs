@@ -47,7 +47,7 @@ using OpenSim.Framework.Communications;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using Timer=System.Timers.Timer;
-using Nini.Config;
+using Halcyon.Configuration;
 using System.Drawing;
 using LibreMetaverse.StructuredData;
 using System.Threading.Tasks;

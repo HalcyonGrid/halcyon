@@ -34,7 +34,7 @@ using System.Reflection;
 using XmlRpcCore;
 
 using log4net;
-// using Nini.Config;
+// using Halcyon.Configuration;
 
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;

@@ -58,7 +58,7 @@ namespace InWorldz.Region.Data.Thoosa
             get { return null; }
         }
 
-        public void Initialize(Nini.Config.IConfigSource source)
+        public void Initialize(Halcyon.Configuration.IConfigSource source)
         {
             var cfg = source.Configs["InWorldz.Thoosa"];
             if (cfg == null || cfg.GetBoolean("enable_serialization_engine", true))

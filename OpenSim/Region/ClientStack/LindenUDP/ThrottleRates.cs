@@ -27,7 +27,7 @@
 
 using System;
 using OpenSim.Framework;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace OpenSim.Region.ClientStack.LindenUDP
 {

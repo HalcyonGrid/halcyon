@@ -31,7 +31,7 @@ using System.IO;
 using System.Reflection;
 using System.Xml;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 
 /// <summary>
@@ -96,8 +96,8 @@ namespace OpenSim.Framework.AssetLoader.Filesystem
                 string assetRootPath = String.Empty;
                 try
                 {
-                    XmlConfigSource source = new XmlConfigSource(assetSetFilename);
-                    assetRootPath = Path.GetFullPath(source.SavePath);
+                    ConfigSource source = SectionXmlFile.Read(assetSetFilename);
+                    assetRootPath = Path.GetFullPath(assetSetFilename);
                     assetRootPath = Path.GetDirectoryName(assetRootPath);
 
                     for (int i = 0; i < source.Configs.Count; i++)
@@ -133,7 +133,7 @@ namespace OpenSim.Framework.AssetLoader.Filesystem
             {
                 try
                 {
-                    XmlConfigSource source = new XmlConfigSource(assetSetPath);
+                    ConfigSource source = SectionXmlFile.Read(assetSetPath);
                     String dir = Path.GetDirectoryName(assetSetPath);
 
                     for (int i = 0; i < source.Configs.Count; i++)

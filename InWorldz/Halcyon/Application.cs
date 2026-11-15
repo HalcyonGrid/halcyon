@@ -31,7 +31,7 @@ using System.Net;
 using System.Reflection;
 using log4net;
 using log4net.Config;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework;
 using OpenSim.Framework.Console;
 using OpenSim.Framework.Health;
@@ -83,6 +83,11 @@ namespace OpenSim
             configSource.Alias.AddAlias("No", false);
 
             configSource.AddSwitch("Startup", "background");
+            // The settings were renamed (ADR 0016); the old spellings stay because launch scripts use them.
+            configSource.AddSwitch("Startup", "config_file");
+            configSource.AddSwitch("Startup", "config_master");
+            configSource.AddSwitch("Startup", "config_directory");
+            configSource.AddSwitch("Startup", "config");
             configSource.AddSwitch("Startup", "inifile");
             configSource.AddSwitch("Startup", "inimaster");
             configSource.AddSwitch("Startup", "inidirectory");

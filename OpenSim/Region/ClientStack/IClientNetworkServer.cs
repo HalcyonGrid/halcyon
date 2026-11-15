@@ -27,7 +27,7 @@
 
 using System.Net;
 using System.Net.Sockets;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework;
 
 namespace OpenSim.Region.ClientStack

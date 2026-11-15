@@ -30,7 +30,7 @@ using System.IO;
 using System.Threading;
 using InWorldz.Testing;
 using LibreMetaverse;
-using Nini.Config;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Framework.Serialization;
@@ -56,7 +56,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
 
         private static IConfigSource CreateConfig()
         {
-            var config = new IniConfigSource();
+            var config = new ConfigSource();
             config.AddConfig("Startup");
             return config;
         }

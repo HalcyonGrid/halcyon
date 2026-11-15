@@ -10,7 +10,7 @@ using OpenSim.Framework;
 using log4net;
 using System.Reflection;
 using OpenSim.Data.SimpleDB;
-using Nini.Config;
+using Halcyon.Configuration;
 
 namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
 {
@@ -35,7 +35,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
             get { return null; }
         }
 
-        public void Initialize(Nini.Config.IConfigSource source)
+        public void Initialize(Halcyon.Configuration.IConfigSource source)
         {
             //read our connection string 
             IConfig userConfig = source.Configs["UserService"];

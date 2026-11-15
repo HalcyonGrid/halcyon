@@ -30,7 +30,7 @@ using System.IO;
 using System.Reflection;
 using System.Security;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.World.Terrain;

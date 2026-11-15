@@ -31,7 +31,7 @@ using System.Reflection;
 using System.Threading;
 using LibreMetaverse;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using OpenSim.Framework;
 using OpenSim.Framework.Console;
 using OpenSim.Framework.Communications.Cache;

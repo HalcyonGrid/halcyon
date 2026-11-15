@@ -29,7 +29,7 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Xml;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using ProtoBuf;

@@ -31,8 +31,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using InWorldz.Testing;
-using Nini.Config;
-using Nini.Ini;
+using Halcyon.Configuration;
 using NUnit.Framework;
 using LibreMetaverse;
 using LibreMetaverse.Assets;
@@ -54,7 +53,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         {
             m_module = new MoapModule();
             m_scene = SceneHelper.CreateScene(9000, 1000, 1000);
-            m_module.Initialize(new IniConfigSource(new IniDocument()));
+            m_module.Initialize(new ConfigSource());
             m_module.AddRegion(m_scene);
             m_module.RegionLoaded(m_scene);
         }

@@ -29,7 +29,7 @@ using System;
 using System.Globalization;
 using System.Reflection;
 using log4net;
-using Nini.Config;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
