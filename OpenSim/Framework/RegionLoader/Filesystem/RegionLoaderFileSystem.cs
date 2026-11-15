@@ -26,6 +26,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Halcyon.Configuration;
 
@@ -59,12 +60,12 @@ namespace OpenSim.Framework.RegionLoader.Filesystem
                 Directory.CreateDirectory(regionConfigPath);
             }
 
-            string[] configFiles = Directory.GetFiles(regionConfigPath, "*.xml");
+            string[] configFiles = FindRegionFiles(regionConfigPath);
 
             if (configFiles.Length == 0)
             {
-                new RegionInfo("DEFAULT REGION CONFIG", Path.Combine(regionConfigPath, "default.xml"), false, m_configSource);
-                configFiles = Directory.GetFiles(regionConfigPath, "*.xml");
+                new RegionInfo("DEFAULT REGION CONFIG", Path.Combine(regionConfigPath, "default.toml"), false, m_configSource);
+                configFiles = FindRegionFiles(regionConfigPath);
             }
 
             RegionInfo[] regionInfos = new RegionInfo[configFiles.Length];
@@ -75,6 +76,22 @@ namespace OpenSim.Framework.RegionLoader.Filesystem
             }
 
             return regionInfos;
+        }
+
+        /// <summary>
+        /// The region definitions in a folder: every <c>*.toml</c>, and the <c>*.xml</c> of the older form that has no
+        /// <c>.toml</c> of the same name. The XML form stays readable (the website toolkit writes it), with no end date.
+        /// </summary>
+        private static string[] FindRegionFiles(string regionConfigPath)
+        {
+            List<string> files = new List<string>(Directory.GetFiles(regionConfigPath, "*.toml"));
+            foreach (string xmlFile in Directory.GetFiles(regionConfigPath, "*.xml"))
+            {
+                if (!File.Exists(Path.ChangeExtension(xmlFile, ".toml")))
+                    files.Add(xmlFile);
+            }
+            files.Sort(StringComparer.Ordinal);
+            return files.ToArray();
         }
     }
 }

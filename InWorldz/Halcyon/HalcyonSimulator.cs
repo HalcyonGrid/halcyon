@@ -644,9 +644,9 @@ namespace OpenSim
 
         private void HandleCreateRegion(string module, string[] cmd)
         {
-            if (cmd.Length < 4 || !cmd[3].EndsWith(".xml"))
+            if (cmd.Length < 4 || !(cmd[3].EndsWith(".toml") || cmd[3].EndsWith(".xml")))
             {
-                m_console.Error("Usage: create region <region name> <region_file.xml>");
+                m_console.Error("Usage: create region <region name> <region_file.toml>");
                 return;
             }
 

@@ -270,9 +270,11 @@ namespace Halcyon.IntegrationTests
 
             File.WriteAllText(Path.Combine(directory, configFileName), configuration);
 
-            // The user server also reads the database and inventory settings from Halcyon.ini.
-            File.WriteAllText(Path.Combine(directory, "Halcyon.ini"),
-                "[Startup]\ncore_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"\n\n[Inventory]\n");
+            // The user server also reads the database and inventory settings from Halcyon.toml.
+            Halcyon.Configuration.ConfigSource halcyonConfig = new Halcyon.Configuration.ConfigSource();
+            halcyonConfig.AddConfig("Startup").Set("core_connection_string", HalcyonDatabase.CoreConnectionString);
+            halcyonConfig.AddConfig("Inventory");
+            Halcyon.Configuration.TomlConfigSource.Write(halcyonConfig, Path.Combine(directory, "Halcyon.toml"));
 
             // The user server reads the library description from the working directory.
             CopyDirectory(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory"), Path.Combine(directory, "inventory"));

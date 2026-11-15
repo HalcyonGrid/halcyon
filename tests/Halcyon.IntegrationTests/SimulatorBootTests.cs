@@ -27,6 +27,7 @@
 
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -86,6 +87,37 @@ namespace Halcyon.IntegrationTests
 
             if (assetsOnWhip)
                 Assert.That(output, Does.Not.Contain("[ASSETS]: No asset_server_url set"), "The simulator did not use the WHIP server.\n" + m_simulator.OutputTail());
+
+            Assert.That(output, Does.Contain("[CONFIG] Layer: main file"), "The simulator did not read Halcyon.toml.\n" + m_simulator.OutputTail());
+            Assert.That(output, Does.Not.Contain("old INI format"), m_simulator.OutputTail());
+        }
+
+        /// <summary>
+        /// The way a container is run: Halcyon.toml holds no database settings, and every connection string
+        /// arrives as a HALCYON__SECTION__KEY environment variable. The simulator has to reach the databases with them.
+        /// </summary>
+        [Test]
+        public async Task StandaloneSimulatorTakesItsDatabaseSettingsFromTheEnvironment()
+        {
+            int httpPort = ChildProcess.FreeTcpPort();
+            int regionPort = ChildProcess.FreeUdpPort();
+            Dictionary<string, string> environment = new Dictionary<string, string>();
+
+            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), environment);
+            Assert.That(File.ReadAllText(Path.Combine(m_runDirectory, "Halcyon.toml")), Does.Not.Contain(HalcyonDatabase.CoreConnectionString), "the file must not hold the secret");
+
+            m_simulator = new ChildProcess("Halcyon", "Halcyon", m_runDirectory, new[] { "-background=true" }, environment);
+
+            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
+            await Task.Delay(TimeSpan.FromSeconds(10));
+
+            Assert.That(m_simulator.HasExited, Is.False, "The simulator exited after start-up.\n" + m_simulator.OutputTail());
+
+            string output = m_simulator.Output();
+            Assert.That(output, Does.Contain("[CONFIG] Layer: environment variable HALCYON__STARTUP__CORE_CONNECTION_STRING"), m_simulator.OutputTail());
+            Assert.That(output, Does.Not.Contain(HalcyonDatabase.CoreConnectionString), "a connection string was logged");
+            Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED"), m_simulator.OutputTail());
         }
     }
 }

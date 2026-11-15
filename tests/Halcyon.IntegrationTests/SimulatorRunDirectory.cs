@@ -27,8 +27,9 @@
 
 
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
+using Halcyon.Configuration;
 
 namespace Halcyon.IntegrationTests
 {
@@ -43,7 +44,7 @@ namespace Halcyon.IntegrationTests
     }
 
     /// <summary>
-    /// Builds the working directory a test simulator runs in: the run-time data, a Halcyon.ini
+    /// Builds the working directory a test simulator runs in: the run-time data, a Halcyon.toml
     /// made from the sample for the test databases, and one region.
     /// </summary>
     public static class SimulatorRunDirectory
@@ -51,7 +52,10 @@ namespace Halcyon.IntegrationTests
         /// <param name="assetServerUrl">A whip:// URL, or null for assets on local disk.</param>
         /// <param name="regionId">The region's id, so a test can look it up afterwards.</param>
         /// <param name="grid">The grid servers to register with, or null for standalone.</param>
-        public static string Create(int httpPort, int regionPort, string assetServerUrl, GridEndpoints grid, Guid regionId)
+        /// <param name="environment">When not null, the database connection strings are left out of the file and put
+        /// here as HALCYON__SECTION__KEY variables for the caller to give the process, the way a container is run.</param>
+        public static string Create(int httpPort, int regionPort, string assetServerUrl, GridEndpoints grid, Guid regionId,
+            IDictionary<string, string> environment = null)
         {
             string repository = HalcyonDatabase.RepositoryRoot;
 
@@ -64,84 +68,96 @@ namespace Halcyon.IntegrationTests
             CopyDirectory(Path.Combine(repository, "bin", "inventory"), Path.Combine(runDirectory, "inventory"));
             CopyDirectory(Path.Combine(repository, "bin", "data"), Path.Combine(runDirectory, "data"));
 
-            string ini = File.ReadAllText(Path.Combine(repository, "bin", "Halcyon.sample.ini"));
+            // The configuration the operator would have: the sample, edited, as Halcyon.toml. (The sample is still
+            // INI until brief 07's last stage; the legacy reader reads it and the TOML source writes the result.)
+            ConfigSource config = new LegacyIniConfigSource(Path.Combine(repository, "bin", "Halcyon.sample.ini"));
 
             // Region data (prims, terrain, parcels) is in the region database; estates are in core.
-            ini = SetKey(ini, "storage_connection_string", HalcyonDatabase.RegionConnectionString);
-            ini = Regex.Replace(ini, @"^(\s*)(storage_connection_string\s*=.*)$",
-                m => m.Groups[1].Value + m.Groups[2].Value + "\n" + m.Groups[1].Value + "estate_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"",
-                RegexOptions.Multiline);
-            ini = SetKey(ini, "core_connection_string", HalcyonDatabase.CoreConnectionString);
-            ini = SetKey(ini, "rdb_connection_template", HalcyonDatabase.RegionConnectionString);
-            ini = SetKey(ini, "user_source", HalcyonDatabase.CoreConnectionString);
-            ini = SetKey(ini, "http_listener_port", httpPort.ToString(), false);
+            Secret(config, "Startup", "storage_connection_string", HalcyonDatabase.RegionConnectionString, environment);
+            Secret(config, "Startup", "estate_connection_string", HalcyonDatabase.CoreConnectionString, environment);
+            Secret(config, "Startup", "core_connection_string", HalcyonDatabase.CoreConnectionString, environment);
+            Secret(config, "Startup", "rdb_connection_template", HalcyonDatabase.RegionConnectionString, environment);
+            Secret(config, "StandAlone", "user_source", HalcyonDatabase.CoreConnectionString, environment);
+            config.Configs["Network"].Set("http_listener_port", httpPort);
 
             if (assetServerUrl != null)
             {
                 // No local storage: every asset read and write goes to the server.
-                ini = SetKey(ini, "asset_server_url", assetServerUrl);
+                config.Configs["Network"].Set("asset_server_url", assetServerUrl);
             }
             else
             {
-                ini = Regex.Replace(ini, @"^(\s*)asset_server_url\s*=.*$", "$1;asset_server_url not set: assets are local for this test", RegexOptions.Multiline);
-                ini = ini.Replace(";LocalStoragePath = \"./assets-local\"", "LocalStoragePath = \"./assets-local\"");
+                config.Configs["Network"].Remove("asset_server_url");
+                config.Configs["Assets"].Set("LocalStoragePath", "./assets-local");
             }
 
-            ini = ini.Replace("192.168.147.100", "127.0.0.1");
+            foreach (IConfig section in config.Configs)
+            {
+                foreach (string key in section.GetKeys())
+                {
+                    string value = section.GetString(key);
+                    if (value.Contains("192.168.147.100"))
+                        section.Set(key, value.Replace("192.168.147.100", "127.0.0.1"));
+                }
+            }
 
             if (grid != null)
             {
-                ini = Regex.Replace(ini, @"^(\s*);gridmode\s*=.*$", "$1gridmode = true", RegexOptions.Multiline);
-                ini = SetKey(ini, "grid_server_url", "http://127.0.0.1:" + grid.GridServerPort);
-                ini = SetKey(ini, "grid_send_key", GridEndpoints.Key);
-                ini = SetKey(ini, "grid_recv_key", GridEndpoints.Key);
-                ini = SetKey(ini, "user_server_url", "http://127.0.0.1:" + grid.UserServerPort);
-                ini = SetKey(ini, "user_send_key", GridEndpoints.Key);
-                ini = SetKey(ini, "user_recv_key", GridEndpoints.Key);
-                ini = SetKey(ini, "messaging_server_url", "http://127.0.0.1:" + grid.MessagingServerPort);
+                config.Configs["Startup"].Set("gridmode", true);
+                IConfig network = config.Configs["Network"];
+                network.Set("grid_server_url", "http://127.0.0.1:" + grid.GridServerPort);
+                network.Set("grid_send_key", GridEndpoints.Key);
+                network.Set("grid_recv_key", GridEndpoints.Key);
+                network.Set("user_server_url", "http://127.0.0.1:" + grid.UserServerPort);
+                network.Set("user_send_key", GridEndpoints.Key);
+                network.Set("user_recv_key", GridEndpoints.Key);
+                network.Set("messaging_server_url", "http://127.0.0.1:" + grid.MessagingServerPort);
             }
 
-            File.WriteAllText(Path.Combine(runDirectory, "Halcyon.ini"), ini);
+            TomlConfigSource.Write(config, Path.Combine(runDirectory, "Halcyon.toml"));
 
+            // The region definition, in TOML.
             Directory.CreateDirectory(Path.Combine(runDirectory, "Regions"));
-            File.WriteAllText(Path.Combine(runDirectory, "Regions", "test.xml"),
-                "<Root>\n  <Config\n" +
-                "   sim_UUID=\"" + regionId + "\"\n" +
-                "   sim_name=\"Integration Test Region\"\n" +
-                "   sim_location_x=\"1000\"\n" +
-                "   sim_location_y=\"1000\"\n" +
-                "   internal_ip_address=\"0.0.0.0\"\n" +
-                "   internal_ip_port=\"" + regionPort + "\"\n" +
-                "   allow_alternate_ports=\"false\"\n" +
-                "   external_host_name=\"127.0.0.1\"\n" +
-                "   master_avatar_uuid=\"00000000-0000-0000-0000-000000000000\"\n" +
-                "   master_avatar_first=\"Test\"\n" +
-                "   master_avatar_last=\"Owner\"\n" +
-                "   master_avatar_pass=\"test\"\n" +
-                "   lastmap_uuid=\"00000000-0000-0000-0000-000000000000\"\n" +
-                "   lastmap_refresh=\"0\"\n" +
-                "   nonphysical_prim_max=\"256\"\n" +
-                "   physical_prim_max=\"10\"\n" +
-                "   clamp_prim_size=\"false\"\n" +
-                "   object_capacity=\"0\"\n" +
-                "   region_product=\"1\"\n" +
-                "   region_access=\"0\"\n" +
-                "   outside_ip=\"\"\n" +
-                "  />\n</Root>\n");
+            ConfigSource region = new ConfigSource();
+            IConfig definition = region.AddConfig("Region");
+            definition.Set("sim_UUID", regionId.ToString());
+            definition.Set("sim_name", "Integration Test Region");
+            definition.Set("sim_location_x", "1000");
+            definition.Set("sim_location_y", "1000");
+            definition.Set("internal_ip_address", "0.0.0.0");
+            definition.Set("internal_ip_port", regionPort.ToString());
+            definition.Set("allow_alternate_ports", "false");
+            definition.Set("external_host_name", "127.0.0.1");
+            definition.Set("master_avatar_uuid", "00000000-0000-0000-0000-000000000000");
+            definition.Set("master_avatar_first", "Test");
+            definition.Set("master_avatar_last", "Owner");
+            definition.Set("master_avatar_pass", "test");
+            definition.Set("lastmap_uuid", "00000000-0000-0000-0000-000000000000");
+            definition.Set("lastmap_refresh", "0");
+            definition.Set("nonphysical_prim_max", "256");
+            definition.Set("physical_prim_max", "10");
+            definition.Set("clamp_prim_size", "false");
+            definition.Set("object_capacity", "0");
+            definition.Set("region_product", "1");
+            definition.Set("region_access", "0");
+            definition.Set("outside_ip", "");
+            TomlConfigSource.Write(region, Path.Combine(runDirectory, "Regions", "test.toml"));
 
             return runDirectory;
         }
 
 
-        private static string SetKey(string ini, string key, string value, bool quote = true)
+        /// <summary>Sets a connection string in the file, or leaves it out and offers it as an environment variable.</summary>
+        private static void Secret(ConfigSource config, string section, string key, string value, IDictionary<string, string> environment)
         {
-            string replacement = quote ? key + " = \"" + value + "\"" : key + " = " + value;
-            string result = Regex.Replace(ini, @"^(\s*)" + Regex.Escape(key) + @"\s*=.*$", m => m.Groups[1].Value + replacement, RegexOptions.Multiline);
+            if (environment == null)
+            {
+                config.Configs[section].Set(key, value);
+                return;
+            }
 
-            if (ReferenceEquals(result, ini) || result == ini)
-                throw new InvalidOperationException("Setting '" + key + "' not found in the sample configuration");
-
-            return result;
+            config.Configs[section].Remove(key);
+            environment[EnvironmentConfigSource.VariableName(section, key)] = value;
         }
 
         private static void CopyDirectory(string source, string destination)

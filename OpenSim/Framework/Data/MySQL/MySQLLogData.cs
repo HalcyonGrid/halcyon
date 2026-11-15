@@ -26,7 +26,9 @@
  */
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
+using Halcyon.Configuration;
 using log4net;
 using OpenSim.Framework;
 
@@ -63,15 +65,35 @@ namespace OpenSim.Data.MySQL
             }
             else
             {
-                m_log.Warn("Using deprecated mysql_connection.ini.  Please update database_connect in GridServer_Config.xml and we'll use that instead");
+                m_log.Warn("Using deprecated mysql_connection.toml.  Please update database_connect in GridServer_Config.xml and we'll use that instead");
 
-                IniFile GridDataMySqlFile = new IniFile("mysql_connection.ini");
-                string settingHostname = GridDataMySqlFile.ParseFileReadValue("hostname");
-                string settingDatabase = GridDataMySqlFile.ParseFileReadValue("database");
-                string settingUsername = GridDataMySqlFile.ParseFileReadValue("username");
-                string settingPassword = GridDataMySqlFile.ParseFileReadValue("password");
-                string settingPooling = GridDataMySqlFile.ParseFileReadValue("pooling");
-                string settingPort = GridDataMySqlFile.ParseFileReadValue("port");
+                // mysql_connection.toml has the settings in a [MySql] section; for one release the old
+                // mysql_connection.ini (the same names, no section) is read when there is no .toml.
+                string settingHostname, settingDatabase, settingUsername, settingPassword, settingPooling, settingPort;
+                if (File.Exists("mysql_connection.toml"))
+                {
+                    IConfigSource connectionFile = new TomlConfigSource("mysql_connection.toml");
+                    IConfig mysql = connectionFile.Configs["MySql"];
+                    if (mysql == null)
+                        throw new InvalidOperationException("mysql_connection.toml needs a [MySql] section holding hostname, database, username, password, pooling and port");
+                    settingHostname = mysql.GetString("hostname", null);
+                    settingDatabase = mysql.GetString("database", null);
+                    settingUsername = mysql.GetString("username", null);
+                    settingPassword = mysql.GetString("password", null);
+                    settingPooling = mysql.GetString("pooling", null);
+                    settingPort = mysql.GetString("port", null);
+                }
+                else
+                {
+                    IniFile GridDataMySqlFile = new IniFile("mysql_connection.ini");
+                    settingHostname = GridDataMySqlFile.ParseFileReadValue("hostname");
+                    settingDatabase = GridDataMySqlFile.ParseFileReadValue("database");
+                    settingUsername = GridDataMySqlFile.ParseFileReadValue("username");
+                    settingPassword = GridDataMySqlFile.ParseFileReadValue("password");
+                    settingPooling = GridDataMySqlFile.ParseFileReadValue("pooling");
+                    settingPort = GridDataMySqlFile.ParseFileReadValue("port");
+                    ConfigFiles.WarnLegacy("mysql_connection.ini");
+                }
 
                 database = new MySQLManager(settingHostname, settingDatabase, settingUsername, settingPassword,
                                             settingPooling, settingPort);

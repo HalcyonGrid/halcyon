@@ -8,8 +8,8 @@ namespace Halcyon.Configuration.Tests.Characterization
     /// <summary>
     /// A snapshot of every section, key and value that nini-core reads from the INI files shipped in the repository.
     /// (tests/ChattelTests/ChattelTests.ini is Chattel's own format, not Nini's, and is not covered.)
-    /// Set HALCYON_UPDATE_SNAPSHOTS=1 to rewrite the snapshots from the engine under test; do that with the Nini
-    /// engine only, and only on purpose.
+    /// The snapshots were written from nini-core and
+    /// are compared against the legacy reader; set HALCYON_UPDATE_SNAPSHOTS=1 to rewrite them, only on purpose.
     /// </summary>
     public class RepositoryFilesCharacterization : EngineTestBase
     {
@@ -57,19 +57,5 @@ namespace Halcyon.Configuration.Tests.Characterization
             Assert.That(actual, Is.EqualTo(File.ReadAllText(snapshotPath)));
         }
 
-        [Test]
-        public void AnIniDocumentSavesWithItsSectionsAndKeysInOrder()
-        {
-            if (!IsNini)
-                Assert.Ignore("the layer saves TOML, tested in TomlSaveTests");
-
-            IConfigDoc doc = Ini("; header\n[A]\nx = 1 ; trailing\n\n; about y\ny = \"two words\"\n[B]\nz = 3\n");
-            doc.Section("A").Set("w", 0);
-            doc.AddSection("C").Set("k", "v");
-            // Comments on their own line survive; a trailing comment does not (the keys are rewritten from
-            // the configuration, not from the document); values lose their quotes.
-            Assert.That(doc.Save().Replace("\r\n", "\n"), Is.EqualTo(
-                "; header\n[A]\nx = 1\n\n; about y\ny = two words\nw = 0\n[B]\nz = 3\n[C]\nk = v\n"));
-        }
     }
 }

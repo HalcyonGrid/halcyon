@@ -27,6 +27,7 @@
 
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -126,6 +127,12 @@ namespace Halcyon.IntegrationTests
         /// <param name="project">Project name, which is its output folder, for example Halcyon.Aperture.</param>
         /// <param name="assembly">The assembly it builds, when that is not the project's name, for example aperture.</param>
         public ChildProcess(string project, string assembly, string workingDirectory, string[] arguments)
+            : this(project, assembly, workingDirectory, arguments, null)
+        {
+        }
+
+        /// <param name="environment">Environment variables to add for this process, or null.</param>
+        public ChildProcess(string project, string assembly, string workingDirectory, string[] arguments, IDictionary<string, string> environment)
         {
             Name = assembly;
 
@@ -144,6 +151,11 @@ namespace Halcyon.IntegrationTests
                 RedirectStandardInput = true,
                 UseShellExecute = false,
             };
+            if (environment != null)
+            {
+                foreach (KeyValuePair<string, string> variable in environment)
+                    start.Environment[variable.Key] = variable.Value;
+            }
             start.ArgumentList.Add(dll);
             foreach (string argument in arguments)
                 start.ArgumentList.Add(argument);

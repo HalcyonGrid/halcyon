@@ -185,11 +185,9 @@ namespace Halcyon.Configuration.Tests.Characterization
         {
             IConfigDoc doc = Ini("[Startup]\nk = v\n");
             Assert.That(doc.Section("Startup"), Is.Not.Null);
-            if (IsNini)
-            {
-                Assert.That(doc.Section("startup"), Is.Null);
-            }
-            // Deliberate difference (ADR 0016 point 2): Halcyon.Configuration looks sections up without regard to case.
+            // Deliberate difference (ADR 0016 point 2): Nini's lookup was case-sensitive (doc.Section("startup") was null);
+            // Halcyon.Configuration looks sections up without regard to case.
+            Assert.That(doc.Section("startup"), Is.Not.Null);
         }
 
         [Test]
@@ -197,12 +195,10 @@ namespace Halcyon.Configuration.Tests.Characterization
         {
             IConfigSection s = Section("[S]\nGridMode = true\n", "S");
             Assert.That(s.Get("GridMode"), Is.EqualTo("true"));
-            if (IsNini)
-            {
-                // IniConfigSource.CaseSensitive defaults to true and Halcyon never turns it off.
-                Assert.That(s.Get("gridmode"), Is.Null);
-                Assert.That(s.Contains("gridmode"), Is.False);
-            }
+            // Deliberate difference: Nini's IniConfigSource.CaseSensitive defaulted to true and Halcyon never turned it
+            // off, so "gridmode" was not found; now it is.
+            Assert.That(s.Get("gridmode"), Is.EqualTo("true"));
+            Assert.That(s.Contains("gridmode"), Is.True);
         }
 
         [Test]

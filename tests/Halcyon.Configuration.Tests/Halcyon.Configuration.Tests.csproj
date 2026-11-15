@@ -1,10 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Characterization of the configuration layer (ADR 0016). The same behaviours are pinned for nini-core
-    and for Halcyon.Configuration through a small adapter (Characterization/IConfigEngine.cs), so every
-    difference between them is a line in a test, not a surprise. Nini comes in through Halcyon.Framework
-    until it is removed; the Nini adapter and its tests are deleted with it (brief 07, stage 2).
+    The configuration layer (ADR 0016). The Characterization folder pins what nini-core did, captured from nini-core
+    itself in brief 07 stage 1 and kept as the specification of LegacyIniConfigSource, which reads the old INI files.
   -->
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>

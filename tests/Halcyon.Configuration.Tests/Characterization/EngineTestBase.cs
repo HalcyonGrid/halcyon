@@ -4,9 +4,9 @@ using NUnit.Framework;
 namespace Halcyon.Configuration.Tests.Characterization
 {
     /// <summary>
-    /// Base of every characterization fixture: it runs once per engine. A test that pins something the two
-    /// engines do differently branches on <see cref="IsNini"/> and says why in a comment, so the list of
-    /// deliberate differences is greppable ("Deliberate difference").
+    /// Base of every characterization fixture. The behaviours were captured from nini-core 0.9.2.16 while it was
+    /// still in the repository (brief 07, stage 1) and are pinned here for <see cref="LegacyIniConfigSource"/>; a
+    /// "Deliberate difference" comment marks each place the layer departs from what Nini did.
     /// </summary>
     [TestFixtureSource(typeof(Engines), nameof(Engines.All))]
     public abstract class EngineTestBase
@@ -17,8 +17,6 @@ namespace Halcyon.Configuration.Tests.Characterization
         {
             Engine = engine;
         }
-
-        protected bool IsNini { get { return Engine is NiniEngine; } }
 
         protected IConfigDoc Ini(string text) { return Engine.ParseIni(text); }
 

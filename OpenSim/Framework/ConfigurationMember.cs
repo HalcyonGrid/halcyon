@@ -162,7 +162,7 @@ namespace OpenSim.Framework
                 m_log.Error("[CONFIG]: READING CONFIGURATION COUT: " + cE.ToString());
 
 
-            configurationPlugin = LoadConfigDll(configurationPluginFilename);
+            configurationPlugin = LoadConfigDll(configurationFilename);
             configurationOptions.Clear();
             if (loadFunction == null)
             {
@@ -203,7 +203,7 @@ namespace OpenSim.Framework
                     configurationPlugin.LoadData();
                     useFile = true;
                 }
-                catch (XmlException e)
+                catch (Exception e) when (e is XmlException || e is Halcyon.Configuration.ConfigException)
                 {
                     m_log.WarnFormat("[CONFIG]: Not using {0}: {1}",
                             configurationFilename,
@@ -518,9 +518,14 @@ namespace OpenSim.Framework
             }
         }
 
-        private static IGenericConfig LoadConfigDll(string dllName)
+        private static IGenericConfig LoadConfigDll(string fileName)
         {
-            // XML is the only configuration file format; the name is ignored.
+            // A .toml file is a region definition in TOML (ADR 0016); anything else, and a definition that came
+            // as an XML node, is XML, which the grid servers' own files and the web region loader still use.
+            if (!String.IsNullOrEmpty(fileName)
+                && String.Equals(System.IO.Path.GetExtension(fileName), ".toml", StringComparison.OrdinalIgnoreCase))
+                return new OpenSim.Framework.Configuration.Toml.TomlConfiguration();
+
             return new OpenSim.Framework.Configuration.XML.XmlConfiguration();
         }
     }

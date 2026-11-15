@@ -119,12 +119,9 @@ namespace Halcyon.Configuration.Tests.Characterization
             IConfigDoc over = Ini("[C]\nnew = 1\n");
             baseDoc.Merge(over);
             over.Section("C").Set("new", "changed later");
-            if (IsNini)
-            {
-                // Merge adds the very same IConfig object, so a later Set through either document shows in both.
-                Assert.That(baseDoc.Section("C").Get("new"), Is.EqualTo("changed later"));
-            }
-            // Deliberate difference: Halcyon.Configuration copies, so documents never alias each other.
+            // Deliberate difference: Nini's Merge added the very same IConfig object, so a later Set through either document
+            // showed in both. Halcyon.Configuration copies, so documents never alias each other.
+            Assert.That(baseDoc.Section("C").Get("new"), Is.EqualTo("1"));
         }
 
         [Test]
@@ -134,16 +131,9 @@ namespace Halcyon.Configuration.Tests.Characterization
             IConfigDoc over = Ini("[A]\nx = 2\n[B]\ny = 3\n");
             baseDoc.Merge(over);
             string second = Outcome(() => { baseDoc.Merge(over); return 0; });
-            if (IsNini)
-            {
-                // The shared [B] object is already in the collection: "IConfig already exists".
-                Assert.That(second, Is.EqualTo("throws ArgumentException"));
-            }
-            else
-            {
-                // Deliberate difference: a second merge is harmless.
-                Assert.That(second, Does.Not.StartWith("throws"));
-            }
+            // Deliberate difference: Nini threw ArgumentException ("IConfig already exists") here, because the shared [B]
+            // object was already in the collection. A second merge is harmless.
+            Assert.That(second, Does.Not.StartWith("throws"));
         }
 
         [Test]
