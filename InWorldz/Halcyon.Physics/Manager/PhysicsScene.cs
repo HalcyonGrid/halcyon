@@ -36,8 +36,6 @@ using OpenSim.Region.Interfaces;
 
 namespace OpenSim.Region.Physics.Manager
 {
-    public delegate void physicsCrash();
-
     public abstract class PhysicsScene
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -55,13 +53,6 @@ namespace OpenSim.Region.Physics.Manager
             FromCrossing                = (1 << 6)
         }
 
-        public event physicsCrash OnPhysicsCrash;
-
-        public static PhysicsScene Null
-        {
-            get { return null; }
-        }
-
         public abstract float SimulationFPS { get; }
 
         public abstract int SimulationFrameTimeAvg { get; }
@@ -73,16 +64,6 @@ namespace OpenSim.Region.Physics.Manager
         }
 
         public abstract IMesher Mesher { get; }
-
-        public virtual void TriggerPhysicsBasedRestart()
-        {
-            physicsCrash handler = OnPhysicsCrash;
-            if (handler != null)
-            {
-                OnPhysicsCrash();
-            }
-        }
-
 
         public abstract void Initialize(IMesher meshmerizer, IConfigSource config, UUID regionId);
 
@@ -103,66 +84,6 @@ namespace OpenSim.Region.Physics.Manager
         /// <param name="flags"></param>
         /// <returns></returns>
         public abstract void BulkAddPrimShapes(ICollection<BulkShapeData> shapeData, AddPrimShapeFlags flags);
-
-        public virtual bool SupportsNINJAJoints
-        {
-            get { return false; }
-        }
-
-        public virtual PhysicsJoint RequestJointCreation(string objectNameInScene, PhysicsJointType jointType, LibreMetaverse.Vector3 position,
-                                            Quaternion rotation, string parms, List<string> bodyNames, string trackedBodyName, Quaternion localRotation)
-        { return null; }
-
-        public virtual void RequestJointDeletion(string objectNameInScene)
-        { return; }
-
-        public virtual void RemoveAllJointsConnectedToActorThreadLocked(PhysicsActor actor)
-        { return; }
-
-        public virtual void DumpJointInfo()
-        { return; }
-
-        public event JointMoved OnJointMoved;
-
-        protected virtual void DoJointMoved(PhysicsJoint joint)
-        {
-            // We need this to allow subclasses (but not other classes) to invoke the event; C# does
-            // not allow subclasses to invoke the parent class event.
-            if (OnJointMoved != null)
-            {
-                OnJointMoved(joint);
-            }
-        }
-
-        public event JointDeactivated OnJointDeactivated;
-
-        protected virtual void DoJointDeactivated(PhysicsJoint joint)
-        {
-            // We need this to allow subclasses (but not other classes) to invoke the event; C# does
-            // not allow subclasses to invoke the parent class event.
-            if (OnJointDeactivated != null)
-            {
-                OnJointDeactivated(joint);
-            }
-        }
-
-        public event JointErrorMessage OnJointErrorMessage;
-
-        protected virtual void DoJointErrorMessage(PhysicsJoint joint, string message)
-        {
-            // We need this to allow subclasses (but not other classes) to invoke the event; C# does
-            // not allow subclasses to invoke the parent class event.
-            if (OnJointErrorMessage != null)
-            {
-                OnJointErrorMessage(joint, message);
-            }
-        }
-
-        public virtual LibreMetaverse.Vector3 GetJointAnchor(PhysicsJoint joint)
-        { return LibreMetaverse.Vector3.Zero; }
-
-        public virtual LibreMetaverse.Vector3 GetJointAxis(PhysicsJoint joint)
-        { return LibreMetaverse.Vector3.Zero; }
 
         //public abstract ITerrainChannel
 
@@ -214,7 +135,4 @@ namespace OpenSim.Region.Physics.Manager
         public int FaceIndex;
     }
 
-    public delegate void JointMoved(PhysicsJoint joint);
-    public delegate void JointDeactivated(PhysicsJoint joint);
-    public delegate void JointErrorMessage(PhysicsJoint joint, string message); // this refers to an "error message due to a problem", not "amount of joint constraint violation"
 }

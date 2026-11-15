@@ -321,26 +321,7 @@ namespace OpenSim.Region.Framework.Scenes
         public PhysicsScene PhysicsScene
         {
             get { return m_sceneGraph.PhysicsScene; }
-            set
-            {
-                // If we're not doing the initial set
-                // Then we've got to remove the previous
-                // event handler
-                if (PhysicsScene != null && PhysicsScene.SupportsNINJAJoints)
-                {
-                    PhysicsScene.OnJointDeactivated -= jointDeactivated;
-                    PhysicsScene.OnJointErrorMessage -= jointErrorMessage;
-                }
-
-                m_sceneGraph.PhysicsScene = value;
-
-                if (PhysicsScene != null && m_sceneGraph.PhysicsScene.SupportsNINJAJoints)
-                {
-                    // register event handlers to respond to joint movement/deactivation
-                    PhysicsScene.OnJointDeactivated += jointDeactivated;
-                    PhysicsScene.OnJointErrorMessage += jointErrorMessage;
-                }
-            }
+            set { m_sceneGraph.PhysicsScene = value; }
         }
 
         // This gets locked so things stay thread safe.
@@ -449,14 +430,6 @@ namespace OpenSim.Region.Framework.Scenes
                 new EventManager.LandObjectRemoved(m_storageManager.DataStore.RemoveLandObject);
 
             m_sceneGraph = new SceneGraph(this, m_regInfo);
-
-            // If the scene graph has an Unrecoverable error, restart this sim.
-            // Currently the only thing that causes it to happen is two kinds of specific
-            // Physics based crashes.
-            //
-            // Out of memory
-            // Operating system has killed the plugin
-            m_sceneGraph.UnRecoverableError += RestartNow;
 
             RegisterDefaultSceneEvents();
 
@@ -5831,43 +5804,6 @@ namespace OpenSim.Region.Framework.Scenes
                 return health;
 
             return health;
-        }
-
-        // This callback allows the PhysicsScene to call back to its caller (the SceneGraph) and
-        // update non-physical objects like the joint proxy objects that represent the position
-        // of the joints in the scene.
-
-        // This routine is normally called from within a lock (OdeLock) from within the OdePhysicsScene
-        // WARNING: be careful of deadlocks here if you manipulate the scene. Remember you are being called
-        // from within the OdePhysicsScene.
-        protected internal void jointDeactivated(PhysicsJoint joint)
-        {
-            //m_log.Debug("[NINJA] SceneGraph.jointDeactivated, joint:" + joint.ObjectNameInScene);
-            SceneObjectPart jointProxyObject = GetSceneObjectPart(joint.ObjectNameInScene);
-            if (jointProxyObject == null)
-            {
-                jointErrorMessage(joint, "WARNING, trying to deactivate (stop interpolation of) joint proxy, but not found, name " + joint.ObjectNameInScene);
-                return;
-            }
-
-            // turn the proxy non-physical, which also stops its client-side interpolation
-            bool wasUsingPhysics = ((jointProxyObject.ObjectFlags & (uint)PrimFlags.Physics) != 0);
-            if (wasUsingPhysics)
-            {
-                jointProxyObject.UpdatePrimFlags(false, false, true, false, null); // FIXME: possible deadlock here; check to make sure all the scene alterations set into motion here won't deadlock
-            }
-        }
-
-        // This callback allows the PhysicsScene to call back to its caller (the SceneGraph) and
-        // alert the user of errors by using the debug channel in the same way that scripts alert
-        // the user of compile errors.
-
-        // This routine is normally called from within a lock (OdeLock) from within the OdePhysicsScene
-        // WARNING: be careful of deadlocks here if you manipulate the scene. Remember you are being called
-        // from within the OdePhysicsScene.
-        public void jointErrorMessage(PhysicsJoint joint, string message)
-        {
-            
         }
 
         public Scene ConsoleScene()

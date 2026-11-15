@@ -39,8 +39,6 @@ using System.Threading;
 
 namespace OpenSim.Region.Framework.Scenes
 {
-    public delegate void PhysicsCrash();
-
     public delegate void ObjectDuplicateDelegate(EntityBase original, EntityBase clone);
 
     public delegate void ObjectCreateDelegate(EntityBase obj);
@@ -57,8 +55,6 @@ namespace OpenSim.Region.Framework.Scenes
 
         #region Events
 
-        protected internal event PhysicsCrash UnRecoverableError;
-        private PhysicsCrash handlerPhysicsCrash = null;
 
         public event ObjectDuplicateDelegate OnObjectDuplicate;
         public event ObjectCreateDelegate OnObjectCreate;
@@ -123,20 +119,7 @@ namespace OpenSim.Region.Framework.Scenes
         public PhysicsScene PhysicsScene
         {
             get { return _PhyScene; }
-            set
-            {
-                // If we're not doing the initial set
-                // Then we've got to remove the previous
-                // event handler
-
-                if (_PhyScene != null)
-                    _PhyScene.OnPhysicsCrash -= physicsBasedCrash;
-
-                _PhyScene = value;
-
-                if (_PhyScene != null)
-                    _PhyScene.OnPhysicsCrash += physicsBasedCrash;
-            }
+            set { _PhyScene = value; }
         }
 
         protected internal void Close()
@@ -1517,15 +1500,6 @@ namespace OpenSim.Region.Framework.Scenes
         #endregion
 
         #region Other Methods
-
-        protected internal void physicsBasedCrash()
-        {
-            handlerPhysicsCrash = UnRecoverableError;
-            if (handlerPhysicsCrash != null)
-            {
-                handlerPhysicsCrash();
-            }
-        }
 
         protected internal UUID ConvertLocalIDToFullID(uint localID)
         {

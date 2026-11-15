@@ -4581,53 +4581,6 @@ namespace OpenSim.Region.Framework.Scenes
             return true;
         }
 
-        public bool IsHingeJoint()
-        {
-            // For now, we use the NINJA naming scheme for identifying joints.
-            // In the future, we can support other joint specification schemes such as a 
-            // custom checkbox in the viewer GUI.
-            if (m_parentGroup.Scene.PhysicsScene.SupportsNINJAJoints)
-            {
-                string hingeString = "hingejoint";
-                return (Name.Length >= hingeString.Length && Name.Substring(0, hingeString.Length) == hingeString);
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        public bool IsBallJoint()
-        {
-            // For now, we use the NINJA naming scheme for identifying joints.
-            // In the future, we can support other joint specification schemes such as a 
-            // custom checkbox in the viewer GUI.
-            if (m_parentGroup.Scene.PhysicsScene.SupportsNINJAJoints)
-            {
-                string ballString = "balljoint";
-                return (Name.Length >= ballString.Length && Name.Substring(0, ballString.Length) == ballString);
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        public bool IsJoint()
-        {
-            // For now, we use the NINJA naming scheme for identifying joints.
-            // In the future, we can support other joint specification schemes such as a 
-            // custom checkbox in the viewer GUI.
-            if (m_parentGroup.Scene.PhysicsScene.SupportsNINJAJoints)
-            {
-                return IsHingeJoint() || IsBallJoint();
-            }
-            else
-            {
-                return false;
-            }
-        }
-
         public void UpdatePrimFlags(bool UsePhysics, bool IsTemporary, bool IsPhantom, bool IsVD,
                                     ObjectFlagUpdatePacket.ExtraPhysicsBlock[] blocks)
         {

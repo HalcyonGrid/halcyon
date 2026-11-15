@@ -157,11 +157,6 @@ namespace OpenSim.Region.Physics.Manager
             return new CameraData { Valid = false };
         }
 
-        public static PhysicsActor Null
-        {
-            get { return null; }
-        }
-
         public virtual int TotalComplexity { get { return 0; } }
 
         public abstract bool Stopped { get; }
