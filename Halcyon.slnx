@@ -38,5 +38,6 @@
     <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
     <Project Path="tests/Halcyon.Simulator.Tests/Halcyon.Simulator.Tests.csproj" />
     <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
+    <Project Path="tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj" />
   </Folder>
 </Solution>

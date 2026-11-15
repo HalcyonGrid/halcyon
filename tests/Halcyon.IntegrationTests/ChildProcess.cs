@@ -68,6 +68,13 @@ namespace Halcyon.IntegrationTests
             Assert.That(kill(m_process.Id, signal), Is.EqualTo(0), "kill(" + m_process.Id + ", " + signal + ") failed");
         }
 
+        /// <summary>Writes a line to the process's standard input (a console command).</summary>
+        public void WriteLine(string line)
+        {
+            m_process.StandardInput.WriteLine(line);
+            m_process.StandardInput.Flush();
+        }
+
         /// <summary>Waits for the process to exit; true if it did within the time.</summary>
         public bool WaitForExit(TimeSpan timeout)
         {

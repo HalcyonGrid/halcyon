@@ -1,0 +1,181 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Halcyon.Configuration;
+using LibreMetaverse;
+using NUnit.Framework;
+using OpenSim.Framework;
+using SkiaSharp;
+
+namespace Halcyon.IntegrationTests.Viewer
+{
+    /// <summary>
+    /// One grid for the whole run of the viewer tests: MySQL and WHIP (the set-up fixtures in the namespace above),
+    /// the user, grid and messaging servers, Aperture, and a simulator with one region at 1000,1000, everything
+    /// started the way an operator would. Starting it takes about a minute, so the tests share it and make an
+    /// account each (<see cref="CreateAccount"/>) instead of a world each.
+    ///
+    /// The simulator and Aperture share the WHIP server, so an asset put there with <see cref="Assets"/> is what a
+    /// viewer fetches through GetTexture and GetMesh.
+    /// </summary>
+    [SetUpFixture]
+    public class ViewerWorld
+    {
+        private const string ApertureToken = "viewer-tests-token";
+
+        /// <summary>The world the tests run in. Set once the whole run starts; null outside a run.</summary>
+        public static ViewerWorld Current { get; private set; }
+
+        private TestGrid m_grid;
+        private ChildProcess m_aperture;
+        private int m_nextAccount;
+
+        public ChildProcess Simulator { get; private set; }
+        public ChildProcess Aperture { get { return m_aperture; } }
+        public int SimulatorPort { get; private set; }
+        public Guid RegionId { get; private set; }
+
+        /// <summary>The login URI to give a viewer: the user server's.</summary>
+        public string LoginUri { get { return m_grid.LoginUri; } }
+
+        /// <summary>The asset store the simulator and Aperture share (WHIP), for putting an asset where a viewer will find it.</summary>
+        public AssetStore Assets { get; private set; }
+
+        [OneTimeSetUp]
+        public async Task StartWorld()
+        {
+            Current = this;
+
+            IConfigSource assetSource = new ConfigSource();
+            assetSource.AddConfig("Network").Set("asset_server_url", WhipServer.Url);
+            Assets = AssetStore.FromConfig(assetSource);
+
+            m_grid = await TestGrid.Start(userServerConsole: true);
+
+            // Aperture, from the sample that ships (bin/aperture.sample.toml), as the operator would edit it.
+            int aperturePort = ChildProcess.FreeTcpPort();
+            string apertureDirectory = m_grid.NewDirectory("aperture-viewer-");
+            string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "aperture.sample.toml"));
+            text = Replace(text, "AdminToken = \"\"", "AdminToken = \"" + ApertureToken + "\"");
+            text = Replace(text, "#Port = 8000", "Port = " + aperturePort);
+            text = Replace(text, "#Servers = \"\"", "Servers = \"AssetWHIP1\"");
+            text = Replace(text, "#Type = \"WHIP\"", "Type = \"WHIP\"");
+            text = Replace(text, "#Host = \"\"", "Host = \"" + WhipServer.Host + "\"");
+            text = Replace(text, "#Port = 32700", "Port = " + WhipServer.MappedPort);
+            text = Replace(text, "#Password = \"changeme\"", "Password = \"" + WhipServer.Password + "\"");
+            string configPath = Path.Combine(apertureDirectory, "aperture.toml");
+            File.WriteAllText(configPath, text);
+
+            m_aperture = m_grid.Own(new ChildProcess("Halcyon.Aperture", "aperture", apertureDirectory, new[] { "-config=" + configPath }));
+            await m_aperture.WaitForHttp("http://127.0.0.1:" + aperturePort + "/CAPS/HTT/TEST", TimeSpan.FromSeconds(60));
+
+            SimulatorPort = ChildProcess.FreeTcpPort();
+            RegionId = Guid.NewGuid();
+            Simulator = m_grid.StartSimulator(SimulatorPort, RegionId, WhipServer.Url, config =>
+            {
+                IConfig startup = config.Configs["Startup"];
+                startup.Set("use_aperture_server", true);
+                startup.Set("aperture_server_port", aperturePort);
+                startup.Set("aperture_server_caps_token", ApertureToken);
+            });
+            await Simulator.WaitForReady(SimulatorPort, TimeSpan.FromSeconds(180));
+        }
+
+        [OneTimeTearDown]
+        public void StopWorld()
+        {
+            Current = null;
+            m_grid?.Dispose();
+            m_grid = null;
+        }
+
+        /// <summary>The ends of the logs of every process, for a failure message.</summary>
+        public string Logs()
+        {
+            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail();
+        }
+
+        /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>
+        public async Task<ViewerAccount> CreateAccount(string first = null, string last = "Tester", string password = "viewer-test-password")
+        {
+            if (first == null)
+                first = "Viewer" + System.Threading.Interlocked.Increment(ref m_nextAccount) + Guid.NewGuid().ToString("N").Substring(0, 6);
+
+            Guid id = await m_grid.CreateUser(first, last, password);
+            return new ViewerAccount(first, last, password, new UUID(id));
+        }
+
+        /// <summary>
+        /// Puts a small JPEG 2000 image in the asset server as a texture and returns its asset; the ID is random.
+        /// </summary>
+        public AssetBase AddTexture(string name = "viewer test texture")
+        {
+            using (SKBitmap bitmap = new SKBitmap(64, 64))
+            {
+                using (SKCanvas canvas = new SKCanvas(bitmap))
+                    canvas.Clear(new SKColor(200, 30, 30));
+
+                AssetBase texture = new AssetBase(UUID.Random(), name);
+                texture.Type = (sbyte)AssetType.Texture;
+                texture.Data = J2K.Encode(bitmap, true);
+                Assets.AddAsset(texture, AssetRequestInfo.InternalRequest());
+                return texture;
+            }
+        }
+
+        private static string Replace(string text, string from, string to)
+        {
+            Assert.That(text, Does.Contain(from), "aperture.sample.toml no longer has the line this fixture edits: " + from);
+            return text.Replace(from, to);
+        }
+    }
+
+    /// <summary>An account the world made.</summary>
+    public sealed class ViewerAccount
+    {
+        public string First { get; private set; }
+        public string Last { get; private set; }
+        public string Password { get; private set; }
+        public UUID Id { get; private set; }
+
+        public ViewerAccount(string first, string last, string password, UUID id)
+        {
+            First = first;
+            Last = last;
+            Password = password;
+            Id = id;
+        }
+
+        public override string ToString()
+        {
+            return First + " " + Last;
+        }
+    }
+}

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The headless viewer harness (ADR 0022 point 7, handoff brief 14): a LibreMetaverse GridClient logs in to a
+    simulator that these tests start in grid mode, with the three grid servers, WHIP, Aperture and MySQL, and
+    exercises what a viewer does. Every later viewer-facing change adds its tests here.
+
+    Everything is in the NUnit category "Integration" (HalcyonDatabase.cs carries the assembly attribute):
+    `mise run test` filters it out, `mise run test:integration` runs it. Docker must be available.
+
+    The process and container helpers are the integration tests' own, compiled in rather than referenced because
+    an NUnit set-up fixture runs only in the assembly under test.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.ViewerTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/SimulatorRunDirectory.cs" Link="Shared/SimulatorRunDirectory.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/HalcyonDatabase.cs" Link="Shared/HalcyonDatabase.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/WhipServer.cs" Link="Shared/WhipServer.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/TestGrid.cs" Link="Shared/TestGrid.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+    <!-- The schema loader is used as code. -->
+    <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
+    <!-- Built first so the tests can start them; not referenced as code. -->
+    <ProjectReference Include="../../InWorldz/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->
+  <ItemGroup>
+    <None Include="../Chattel.IntegrationTests/Whip/**" Link="whip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.MySql" />
+  </ItemGroup>
+
+</Project>

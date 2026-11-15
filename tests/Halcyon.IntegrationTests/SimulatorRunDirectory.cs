@@ -54,8 +54,9 @@ namespace Halcyon.IntegrationTests
         /// <param name="grid">The grid servers to register with, or null for standalone.</param>
         /// <param name="environment">When not null, the database connection strings are left out of the file and put
         /// here as HALCYON__SECTION__KEY variables for the caller to give the process, the way a container is run.</param>
+        /// <param name="configure">Last changes to the configuration before it is written, or null.</param>
         public static string Create(int httpPort, int regionPort, string assetServerUrl, GridEndpoints grid, Guid regionId,
-            IDictionary<string, string> environment = null)
+            IDictionary<string, string> environment = null, Action<ConfigSource> configure = null)
         {
             string repository = HalcyonDatabase.RepositoryRoot;
 
@@ -112,6 +113,8 @@ namespace Halcyon.IntegrationTests
                 network.Set("user_recv_key", GridEndpoints.Key);
                 network.Set("messaging_server_url", "http://127.0.0.1:" + grid.MessagingServerPort);
             }
+
+            configure?.Invoke(config);
 
             TomlConfigSource.Write(config, Path.Combine(runDirectory, "Halcyon.toml"));
 

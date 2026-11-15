@@ -48,81 +48,36 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class GridModeBootTests
     {
-        private readonly System.Collections.Generic.List<ChildProcess> m_processes = new System.Collections.Generic.List<ChildProcess>();
-        private readonly System.Collections.Generic.List<string> m_directories = new System.Collections.Generic.List<string>();
+        private TestGrid m_testGrid;
 
         [TearDown]
         public void StopEverything()
         {
-            for (int i = m_processes.Count - 1; i >= 0; i--)
-                m_processes[i].Dispose();
-            m_processes.Clear();
-
-            foreach (string directory in m_directories)
-            {
-                if (Directory.Exists(directory))
-                {
-                    try { Directory.Delete(directory, true); } catch (IOException) { }
-                }
-            }
-            m_directories.Clear();
+            m_testGrid?.Dispose();
+            m_testGrid = null;
         }
 
-        private sealed class Grid
+        /// <summary>The user, grid and messaging servers, ready; everything stops and is removed after the test.</summary>
+        private async Task<TestGrid> StartGridServers()
         {
-            public GridEndpoints Endpoints;
-            public ChildProcess UserServer;
-            public ChildProcess GridServer;
-            public ChildProcess MessagingServer;
+            m_testGrid = await TestGrid.Start();
+            return m_testGrid;
         }
 
-        /// <summary>
-        /// Starts the user, grid and messaging servers. The grid server and the user server are asked
-        /// for things by the others as they start, so they come up in this order, each ready (its
-        /// /health/ready answering 200) before the next begins.
-        /// </summary>
-        private async Task<Grid> StartGridServers()
+        private static ChildProcess StartSimulator(TestGrid grid, int simulatorPort, Guid regionId)
         {
-            Grid grid = new Grid
-            {
-                Endpoints = new GridEndpoints
-                {
-                    UserServerPort = ChildProcess.FreeTcpPort(),
-                    GridServerPort = ChildProcess.FreeTcpPort(),
-                    MessagingServerPort = ChildProcess.FreeTcpPort(),
-                },
-            };
-
-            grid.UserServer = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints));
-            await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
-
-            grid.GridServer = StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints));
-            await grid.GridServer.WaitForReady(grid.Endpoints.GridServerPort, TimeSpan.FromSeconds(60));
-
-            grid.MessagingServer = StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid.Endpoints));
-            await grid.MessagingServer.WaitForReady(grid.Endpoints.MessagingServerPort, TimeSpan.FromSeconds(60));
-
-            return grid;
+            return grid.StartSimulator(simulatorPort, regionId);
         }
 
-        private ChildProcess StartSimulator(Grid grid, int simulatorPort, Guid regionId)
+        private static string Logs(ChildProcess simulator, TestGrid grid)
         {
-            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, ChildProcess.FreeUdpPort(), null, grid.Endpoints, regionId);
-            m_directories.Add(runDirectory);
-            ChildProcess simulator = new ChildProcess("Halcyon", runDirectory, "-background=true");
-            m_processes.Add(simulator);
-            return simulator;
-        }
-
-        private static string Logs(ChildProcess simulator, Grid grid)
-        {
-            return simulator.OutputTail() + "\n" + grid.UserServer.OutputTail() + "\n" + grid.GridServer.OutputTail() + "\n" + grid.MessagingServer.OutputTail();
+            return grid.Logs(simulator);
         }
 
         [Test]
         public async Task SimulatorRegistersWithTheGridServersAndServes()
         {
-            Grid grid = await StartGridServers();
+            TestGrid grid = await StartGridServers();
             ChildProcess userServer = grid.UserServer;
             ChildProcess gridServer = grid.GridServer;
             ChildProcess messagingServer = grid.MessagingServer;
@@ -201,7 +156,7 @@ namespace Halcyon.IntegrationTests
             if (OperatingSystem.IsWindows())
                 Assert.Ignore("SIGTERM is not a Windows signal.");
 
-            Grid grid = await StartGridServers();
+            TestGrid grid = await StartGridServers();
             int simulatorPort = ChildProcess.FreeTcpPort();
             Guid regionId = Guid.NewGuid();
             ChildProcess simulator = StartSimulator(grid, simulatorPort, regionId);
@@ -255,103 +210,12 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AMissingSettingEndsAServerWithoutPrompting()
         {
-            ChildProcess userServer = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", "<Root>\n  <Config />\n</Root>\n");
+            m_testGrid = new TestGrid();
+            ChildProcess userServer = m_testGrid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", "<Root>\n  <Config />\n</Root>\n");
 
             Assert.That(userServer.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "The user server did not stop.\n" + userServer.OutputTail());
             Assert.That(userServer.ExitCode, Is.EqualTo(1), userServer.OutputTail());
             Assert.That(userServer.Output(), Does.Contain("is missing from").And.Contain("UserServer_Config.xml").And.Contain("no terminal"), userServer.OutputTail());
-        }
-
-        private ChildProcess StartGridServer(string project, string configFileName, string configuration)
-        {
-            string directory = Path.Combine(Path.GetTempPath(), "halcyon-grid-" + project + "-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            m_directories.Add(directory);
-
-            File.WriteAllText(Path.Combine(directory, configFileName), configuration);
-
-            // The user server also reads the database and inventory settings from Halcyon.toml.
-            Halcyon.Configuration.ConfigSource halcyonConfig = new Halcyon.Configuration.ConfigSource();
-            halcyonConfig.AddConfig("Startup").Set("core_connection_string", HalcyonDatabase.CoreConnectionString);
-            halcyonConfig.AddConfig("Inventory");
-            Halcyon.Configuration.TomlConfigSource.Write(halcyonConfig, Path.Combine(directory, "Halcyon.toml"));
-
-            // The user server reads the library description from the working directory.
-            CopyDirectory(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory"), Path.Combine(directory, "inventory"));
-
-            ChildProcess process = new ChildProcess(project, directory, "-background=true");
-            m_processes.Add(process);
-            return process;
-        }
-
-        private static string UserServerConfig(GridEndpoints grid)
-        {
-            return "<Root>\n  <Config\n" +
-                "    default_startup_message=\"Integration test grid\"\n" +
-                "    default_grid_server=\"http://127.0.0.1:" + grid.GridServerPort + "/\"\n" +
-                "    grid_send_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    grid_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    default_authentication_server=\"http://127.0.0.1:" + grid.UserServerPort + "/\"\n" +
-                "    library_name=\"Library\"\n" +
-                "    library_location=\"./inventory/Libraries.xml\"\n" +
-                "    database_provider=\"OpenSim.Data.MySQL.dll\"\n" +
-                "    database_connect=\"" + Escape(HalcyonDatabase.CoreConnectionString) + "\"\n" +
-                "    http_port=\"" + grid.UserServerPort + "\"\n" +
-                "    http_ssl=\"False\"\n" +
-                "    default_X=\"1000\"\n" +
-                "    default_Y=\"1000\"\n" +
-                "    map_server_uri=\"\"\n" +
-                "    profile_server_uri=\"\"\n" +
-                "    enable_hg_login=\"False\"\n" +
-                "    default_loginLevel=\"0\"\n" +
-                "    currency_symbol=\"\"\n" +
-                "    ssl_private_certificate=\"\"\n" +
-                "    ssl_public_certificate=\"\"\n" +
-                "  />\n</Root>\n";
-        }
-
-        private static string GridServerConfig(GridEndpoints grid)
-        {
-            return "<Root>\n  <Config\n" +
-                "    default_asset_server=\"" + Escape(WhipServer.Url) + "\"\n" +
-                "    asset_send_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    asset_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    default_user_server=\"http://127.0.0.1:" + grid.UserServerPort + "/\"\n" +
-                "    user_send_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    user_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    sim_send_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    sim_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    database_provider=\"OpenSim.Data.MySQL.dll\"\n" +
-                "    database_connect=\"" + Escape(HalcyonDatabase.CoreConnectionString) + "\"\n" +
-                "    http_port=\"" + grid.GridServerPort + "\"\n" +
-                "    allow_forceful_banlines=\"TRUE\"\n" +
-                "    allow_region_registration=\"True\"\n" +
-                "    ssl_public_certificate=\"\"\n" +
-                "  />\n</Root>\n";
-        }
-
-        private static string MessagingServerConfig(GridEndpoints grid)
-        {
-            return "<Root>\n  <Config\n" +
-                "    default_user_server=\"http://127.0.0.1:" + grid.UserServerPort + "/\"\n" +
-                "    user_send_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    user_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    default_grid_server=\"http://127.0.0.1:" + grid.GridServerPort + "/\"\n" +
-                "    grid_send_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    grid_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    database_connect=\"" + Escape(HalcyonDatabase.CoreConnectionString) + "\"\n" +
-                "    database_provider=\"OpenSim.Data.MySQL.dll\"\n" +
-                "    region_comms_provider=\"OpenSim.Region.Communications.OGS1.dll\"\n" +
-                "    http_port=\"" + grid.MessagingServerPort + "\"\n" +
-                "    http_ssl=\"False\"\n" +
-                "    published_ip=\"127.0.0.1\"\n" +
-                "    ssl_public_certificate=\"\"\n" +
-                "  />\n</Root>\n";
-        }
-
-        private static string Escape(string value)
-        {
-            return System.Security.SecurityElement.Escape(value);
         }
 
         private static bool RegionIsInGridDatabase(Guid regionId)
@@ -380,17 +244,6 @@ namespace Halcyon.IntegrationTests
             }
 
             return condition();
-        }
-
-        private static void CopyDirectory(string source, string destination)
-        {
-            Directory.CreateDirectory(destination);
-
-            foreach (string file in Directory.GetFiles(source))
-                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), true);
-
-            foreach (string directory in Directory.GetDirectories(source))
-                CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
         }
     }
 }
