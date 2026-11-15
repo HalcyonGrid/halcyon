@@ -11,4 +11,4 @@ and drive non-player avatars. Moved here from `doc/` on 2026-11-15, when they we
 - Six implemented functions have no page: `botChangeOwner`, `botGetBotTags`, `botGiveInventory`, `botHasTag`,
   `botSearchBotOutfits` and `botSetProfile`. Their signatures are in `LSLSystemAPI.cs`.
 
-The brief behaviours of these functions are part of the LSL contract (AGENTS.md, rule 6): scripts in existing grids depend on them.
+The behaviour of these functions is part of the LSL contract (AGENTS.md, rule 6): scripts in existing grids depend on them.
