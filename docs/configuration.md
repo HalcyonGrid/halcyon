@@ -1,0 +1,681 @@
+# Configuration reference
+
+Every setting the code reads, with the value it uses when the setting is absent and what it does. It was built by
+searching the code for the reads (`Configs["..."]`, `GetString`, `GetBoolean`, `GetInt`, `GetFloat` and the other getters)
+and reconciling the result with [`bin/Halcyon.sample.toml`](../bin/Halcyon.sample.toml) and
+[`bin/aperture.sample.toml`](../bin/aperture.sample.toml). Where the two disagree, the code is the truth and the
+[last section](#the-sample-and-the-code) lists the differences.
+
+## How a setting is found
+
+`Halcyon.toml` is TOML: text in `"quotes"`, numbers and `true`/`false` without, `#` for comments, `[Section]` headers.
+Section and key names are not case-sensitive. A value is looked up in layers, each overriding the one before
+(`ConfigurationLoader`, ADR 0016):
+
+1. the defaults built into the program (the "default" column below is what applies when no layer sets it);
+2. the master file, `config_master`;
+3. the files in `config/`, `*.toml` in name order;
+4. the main file, `Halcyon.toml` (or what `config_file` or `-config` names);
+5. environment variables `HALCYON__<SECTION>__<KEY>` (two underscores between the parts), for example
+   `HALCYON__STARTUP__CORE_CONNECTION_STRING`. Typed like the file: `true`, `42`, `1.5` are read as such. The log
+   names the variable, never the value, so a secret can go here;
+6. the command line: these `[Startup]` switches, written `-name=value` or `-name value`: `-gridmode`, `-config` (or
+   `-config_file`), `-config_master`, `-config_directory`, `-background`, `-console`, `-gui`, `-save_crashes`, `-crash_dir`,
+   `-pidfile`, `-logconfig`, and the old names `-inifile`, `-inimaster`, `-inidirectory`. Nothing else can be set there.
+
+A boolean may be written `true`/`false` (or, in a file that is still INI or on the command line, `yes`/`no`/`on`/`off`).
+A number that does not parse is reported and the default used. An old `Halcyon.ini` is still read, with a warning, for one
+release: [configuration-migration.md](configuration-migration.md) explains the conversion (`Halcyon --convert-config`) and
+lists what changed.
+
+## Files and switches
+
+| What | Setting or switch | Default |
+| --- | --- | --- |
+| The main file | `-config=PATH` (or `-config_file`), or `[Startup] config_file` (old: `-inifile`) | `Halcyon.toml`, or `Halcyon.ini` beside it |
+| The master file | `-config_master=PATH`, or `config_master` (old: `-inimaster`) | none |
+| The drop-in directory | `-config_directory=DIR`, or `config_directory` (old: `-inidirectory`) | `config` |
+| Log configuration | `-logconfig=PATH` (switch only) | the built-in log4net setup |
+| PID file | `-pidfile=PATH` (switch only; `[Startup] PIDFile` in a file does the same) | none |
+| The old physics switch | `-physics=...` | ignored with a warning |
+
+Region definitions are not in `Halcyon.toml`. They are `Regions/*.toml` (or the older `*.xml`), one region each, read by
+`RegionLoaderFileSystem`, or XML from a web server (see [Region files](#region-files)).
+
+## [Startup]
+
+How the process starts and the settings that belong to no one module.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `gridmode` | `false` | `false` runs standalone (user and grid services inside the simulator); `true` connects to the user, grid and messaging servers. |
+| `config_file` | `Halcyon.toml` | The main configuration file, relative to the working directory. The command line spelling is `-config`. Old names: `inifile`. |
+| `config_master` | none | A master file read first (a path; a URL is no longer accepted). Old name: `inimaster`. |
+| `config_directory` | `config` | A directory whose `*.toml` files are read in name order after the master file. Old name: `inidirectory`. |
+| `background` | `false` | Run without a console prompt (service mode). Command line: `-background`. |
+| `console` | `local` | `local` is display-only; `basic` has a command prompt; `rest` serves the console over HTTP (going away with the remote console, ADR 0019). |
+| `gui` | `false` | Driven by an external GUI: a command console without a prompt. Command line only. |
+| `startup_console_commands_file` | `startup_commands.txt` | A file of console commands to run once start-up has finished; a missing file is skipped. |
+| `shutdown_console_commands_file` | `shutdown_commands.txt` | Console commands to run at shutdown. |
+| `timer_Script` | `disabled` | A file of console commands to run every 20 minutes; `disabled` turns it off. |
+| `PIDFile` | none | Path of a PID file to write once running. (The `-pidfile` switch does the same and also records the state.) |
+| `LogFile` | none | Overrides the file the log4net file appender writes to. |
+| `save_crashes` | `false` | Write an unhandled exception, with a copy of the configuration file, to `crash_dir`. |
+| `crash_dir` | `crashes` | Where crash reports go when `save_crashes` is on. |
+| `Stats_URI` | none | URI at which the simulator serves its statistics (`UXSimStatusHandler`); empty serves none. |
+| `region_info_source` | `filesystem` | `filesystem` reads region definitions from `regionload_regionsdir`; `webserver` fetches them from `regionload_webserver_url`. |
+| `regionload_regionsdir` | `Regions` | Directory of region definitions (`*.toml`, or the older `*.xml`). |
+| `regionload_webserver_url` | none | URL that returns the region definitions as XML (`<Regions><Root><Config .../>`). Required when `region_info_source = "webserver"`. |
+| `storage_plugin` | `mysql` | `mysql` keeps regions and estates in MySQL; `null` stores nothing (tests and throwaway regions). The old DLL names `OpenSim.Data.MySQL.dll` and `OpenSim.Data.Null.dll` still work. |
+| `storage_connection_string` | none | MySQL connection string of the region database: prims, terrain, parcels, region settings. |
+| `estate_connection_string` | the `storage_connection_string` | MySQL connection string for estate data. |
+| `core_connection_string` | none | MySQL connection string of the core database: inventory, and in standalone mode users and the grid tables. |
+| `physical_prim` | `true` | Allow prims to be physical. |
+| `see_into_this_sim_from_neighbor` | `true` | Let avatars in neighbouring regions see into this one. |
+| `MaxRootAgents` | `100` | The most avatars a region admits at once. |
+| `NonPhysicalPrimMax` | `256` | Maximum size on any axis of a non-physical prim. A region file's `nonphysical_prim_max`, when above 0, overrides it. |
+| `PhysicalPrimMax` | `10` | Maximum size on any axis of a physical prim. A region file's `physical_prim_max`, when above 0, overrides it. |
+| `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
+| `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
+| `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
+| `AllowScriptCrossing` | `false` | Let scripts keep running when their object crosses into another region. |
+| `StrictAccessControl` | `true` | Read into the scene, which nothing consults: no effect. |
+| `enableflyslow` | `false` | Allow the slower flying speed some viewers can select. |
+| `enableprejump` | `false` | Allow the viewer's pre-jump animation. |
+| `DefaultScriptEngine` | `InWorldz.Phlox` | The name of the script engine the scene starts scripts with. Phlox is the only engine. |
+| `serverside_object_permissions` | `false` | Enforce permissions on the server (copy, modify, transfer). With `false` the server carries out no checks. |
+| `propagate_permissions` | `true` | Propagate permission restrictions down through an object's contents. |
+| `allow_grid_gods` | `false` | Let grid gods bypass permission checks. |
+| `permissionmodules` | `DefaultPermissionsModule` | Which permissions module runs; the default is the only one. |
+| `HttpProxy` | none | A proxy `llHTTPRequest` and dynamic textures go through. |
+| `HttpProxyExceptions` | none | Regular expressions, separated by `;`, of URLs that bypass `HttpProxy`. |
+| `use_aperture_server` | `false` | Hand textures and meshes to [Aperture](aperture/README.md) (`true`; `yes` in an old file). The sample turns it on. |
+| `aperture_server_port` | `8000` | Aperture's port, which the simulator reaches at the region's host name. It must be Aperture's `[Server] Port`. |
+| `aperture_server_caps_token` | none | The token sent with every control request to Aperture; must equal Aperture's `[Server] AdminToken`. |
+| `rdb_connection_template` | none | Connection string for the region database used by places search and parcel lookups; the server part is filled in per region. |
+| `rdb_connection_template_debug` | none | As above, used instead when debugging search. |
+| `emailmodule` | `DefaultEmailModule` | Which email module sends `llEmail` mail. |
+| `getemailmodule` | `DefaultGetEmailModule` | Which module receives mail for `llGetNextEmail`. |
+| `XmlRpcRouterModule` | `XmlRpcRouterModule` | Which XML-RPC router module `llRemoteData` and `llOpenRemoteDataChannel` use. |
+| `XmlRpcHubURI` | none | The hub URI the grid XML-RPC router module sends to. |
+
+## [Network]
+
+Where this simulator listens and where the grid is.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `hostname` | this machine's address | The host name or address viewers and other simulators use to reach this simulator. Also `NetworkServersInfo.HostName`. |
+| `http_listener_port` | `9000` | The port of the region HTTP server: capabilities, region-to-region REST, XML-RPC from the grid servers. |
+| `http_listener_ssl` | `false` | Also serve HTTPS (experimental; needs a certificate). |
+| `http_listener_sslport` | `9001` | The HTTPS port. It must differ from `http_listener_port`. |
+| `http_listener_cn` | `localhost` | The certificate's common name to look up in the certificate store. |
+| `http_listener_ssl_cert` | none | A certificate file to use instead of the store. |
+| `http_listener_ssl_passwd` | none | The password of that certificate file. |
+| `https_ssl_protocol` | `Default` | The TLS protocol version to require (a .NET `SslProtocols` name). |
+| `grid_server_url` | `http://127.0.0.1:8001` | The grid server. |
+| `grid_send_key` | `null` | The key this simulator sends to the grid server. Must match the grid server's. |
+| `grid_recv_key` | `null` | The key the simulator expects from the grid server. |
+| `user_server_url` | `http://127.0.0.1:8002` | The user server. |
+| `user_send_key` | `null` | The key this simulator sends to the user server. |
+| `user_recv_key` | `null` | The key it expects from the user server. |
+| `messaging_server_url` | `http://127.0.0.1:8006` | The messaging server; it uses the user server's keys. |
+| `asset_server_url` | none | The WHIP server, `whip://password@host:32700`. Leave unset and set `[Assets] LocalStoragePath` to keep assets on local disk (development). |
+| `shard` | `Production` | The value of `X-SecondLife-Shard` sent by `llHTTPRequest`. |
+| `user_agent` | not sent | The `User-Agent` `llHTTPRequest` sends. |
+| `remoteDataPort` | `0` | Port of a separate XML-RPC server for `llRemoteData` requests, started when the XML-RPC module is enabled. |
+| `proxy_url` | none | URL of a port proxy to register each region's port with. |
+| `proxy_offset` | `0` | The port offset the proxy applies. |
+
+## [StandAlone]
+
+Used only when `gridmode = false`.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `accounts_authenticate` | `true` | Check passwords at login. |
+| `welcome_message` | none | The message shown at login (the sample sets `Welcome to Halcyon`). |
+| `user_source` | none | MySQL connection string for user data. |
+| `default_location_x` | `1000` | X of the default home location of a new user, in regions. (Read from `[StandAlone]`, although the sample lists it under `[Network]`.) |
+| `default_location_y` | `1000` | Y of the default home location. |
+| `inventory_connection_string` | none | MySQL connection string for inventory. |
+| `LibraryName` | none | The name of the library folder every user sees (`Library`; other values cause translation problems in viewers). |
+| `LibrariesXMLFile` | `./inventory/Libraries.xml` | The library inventory definition. |
+| `AssetSetsXMLFile` | `./assets/AssetSets.xml` | The default asset sets to load into an empty asset store. |
+| `dump_assets_to_file` | `false` | Write uploaded assets to files as well (debugging). |
+| `map_server_uri` | none | Map server URI given to viewers at login. |
+| `profile_server_uri` | none | Profile server URI given to viewers at login. |
+
+## [Assets]
+
+Local storage beside the asset server (Chattel). The simulator keeps no asset cache of its own (AGENTS.md, rule 7).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `LocalStoragePath` | none | A folder in which Chattel keeps a permanent copy of every asset it reads or writes, and serves reads from it. With no `asset_server_url`, the only store. |
+| `WriteCacheFile` | none | With local storage on, a file that journals writes not yet confirmed by the asset server so they are re-sent after a crash. |
+| `WriteCacheRecordCount` | `0` | How many records that journal holds. |
+
+## [Communications]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `InterregionComms` | `RESTComms` | `RESTComms` for communication between all regions; `LocalComms` for only those on the same simulator. |
+
+## [Modules]
+
+Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<port>/<class>` (see [architecture.md](architecture.md)).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Setup_<Id>` | none | `<Id>` is the module's name in `RegionModuleCatalog`. `disabled` stops it loading. |
+| `UserServices` | none | Names the user services connector to activate: `LocalUserServicesConnector` (reads `[UserService] ConnectionString` directly) or `RemoteUserServicesConnector`. |
+
+## [Inventory]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `inventory_connection_string` | `legacy_inventory_source` | MySQL connection string for inventory. |
+| `legacy_inventory_source` | the `core_connection_string` | Where inventory lives when `inventory_connection_string` is not set. |
+
+## [Health]
+
+The health endpoints (ADR 0028).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `heartbeat_stall_seconds` | `120` | A region whose frame loop has not finished a frame for this long makes the liveness check fail. |
+
+## [Chat]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `true` | The chat module. |
+| `say_distance` | `30` | Metres ordinary chat travels. |
+| `shout_distance` | `100` | Metres a shout travels. |
+| `whisper_distance` | `10` | Metres a whisper travels. |
+
+## [Messaging]
+
+Which region module handles each kind of message. Setting a name other than the default disables the stock module so another can take over.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `InstantMessageModule` | `InstantMessageModule` | The instant message module. |
+| `MessageTransferModule` | `MessageTransferModule` | Carries instant messages between regions. |
+| `InventoryTransferModule` | `InventoryTransferModule` | Inventory offers between users. |
+| `LureModule` | `LureModule` | Teleport offers. |
+| `PresenceModule` | `PresenceModule` | Presence reporting to the messaging server. |
+| `OfflineMessageModule` | `None` | `None` disables offline messages. |
+| `OfflineMessageURL` | none | Service that stores offline messages. |
+| `MuteListModule` | `None` | `None` disables mute lists. |
+| `MuteListDBType` | none | Database type for the mute list. |
+| `MuteListConnString` | none | Connection string for the mute list. |
+| `Debug` | `0` | Debug level of message transfer. |
+
+## [Profile]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `ProfileConnString` | none | Connection string of the profile database that avatar currency and profile modules read. |
+
+## [UserService]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `ConnectionString` | none | Connection string for the user service base class. |
+
+## [SMTP]
+
+Mail for `llEmail`.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Send and receive script email. |
+| `SMTP_SERVER_HOSTNAME` | none | The mail server. |
+| `SMTP_SERVER_PORT` | `25` | Its port. |
+| `SMTP_SERVER_LOGIN` | none | Its login. |
+| `SMTP_SERVER_PASSWORD` | none | Its password. |
+| `host_domain_header_from` | none | The domain used in the `From` header. |
+| `internal_object_host` | `lsl.inworldz.local` | Host name for mail between objects. |
+| `inbound` | `true` | Accept inbound mail for objects. |
+| `inbound_storage_connection` | none | Connection string for the store of inbound mail. |
+
+## [ClientStack.LindenUDP]
+
+The viewer UDP connection. Throttle rates are bytes per second; the sample does not mention this section.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `async_packet_handling` | `true` | Handle incoming packets on a separate thread. |
+| `client_socket_rcvbuf_size` | `0` | Receive buffer size of the UDP socket; 0 leaves the system default. |
+| `scene_throttle_max_bps` | `0` | Cap on a region's total outgoing rate; 0 is no cap. |
+| `PrimUpdatesPerCallback` | `20` | Prim updates sent per outgoing-packet round. |
+| `TextureSendLimit` | `20` | Textures sent at once per client. |
+| `DefaultRTO` | `0` | Initial retransmission timeout in ms; 0 uses the built-in value. |
+| `MaxRTO` | `0` | Maximum retransmission timeout in ms; 0 uses the built-in value. |
+| `resend_default` | `12500` | Drip rate for resent packets. |
+| `land_default` | `12500` | Terrain packets. |
+| `wind_default` | `2500` | Wind packets. |
+| `cloud_default` | `2500` | Cloud packets. |
+| `task_default` | `38750` | Task (object) packets. |
+| `texture_default` | `38750` | Texture packets. |
+| `asset_default` | `17500` | Asset packets. |
+| `state_default` | `31000` | State packets. |
+| `resend_limit` | `12500` | Maximum burst for resent packets. |
+| `land_limit` | `1400` | Maximum burst for terrain packets. |
+| `wind_limit` | `1400` | Wind. |
+| `cloud_limit` | `1400` | Cloud. |
+| `task_limit` | `1400` | Task. |
+| `texture_limit` | `1400` | Texture. |
+| `asset_limit` | `1400` | Asset. |
+| `state_limit` | `1400` | State. |
+
+## [LLClient]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `FullUpdatesPerPacket` | `56` | Full prim updates sent in one packet. |
+
+## [PacketPool]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `RecyclePackets` | `true` | Reuse packet objects instead of allocating. |
+| `RecycleDataBlocks` | `true` | Reuse packet data blocks. |
+
+## [Statistics.Binary]
+
+Binary packet statistics, off unless `enabled` is set.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Collect binary statistics. |
+| `collect_packet_headers` | `false` | Record each packet's header. |
+| `packet_headers_period_seconds` | none | Only its presence matters: when set, `region_stats_period_seconds` is read (the code tests this key and reads that one). |
+| `region_stats_period_seconds` | none | How long one statistics file covers. |
+| `stats_dir` | none | The directory the files go in. |
+
+## [SceneView]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `UseCulling` | `true` | Cull what a viewer cannot see when deciding which updates to send. |
+
+## [Cloud]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Generate classic particle clouds above the region. |
+| `density` | `0.5` | Cloud cover, 0.0 to 1.0. |
+| `cloud_update_rate` | `1000` | Update interval of the `llCloud` data. |
+
+## [Sun]
+
+Commented out in the sample under `#[Sun]`.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `mode` | `SL` | How the sun is computed. |
+| `day_length` | `4` | Wall clock hours in a simulated day; 24 is real time. |
+| `year_length` | `60` | Days in a year. |
+| `day_night_offset` | `0.5` | Day to night ratio. (The sample's example, 0.45, differs from the default.) |
+| `day_time_sun_hour_scale` | `0.5` | Scale applied to daytime sun hours. |
+| `latitude` | `41.29` | Latitude used for the sun's path. |
+| `longitude` | `-73.53` | Longitude. |
+| `update_interval` | `100` | A sun update goes out every this many frames; lower is smoother and costs more network. |
+
+## [Wind]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `true` | The wind module. |
+| `wind_plugin` | `ZephyrWind` | Which wind model: `ZephyrWind`, `ConfigurableWind` or `SimpleRandomWind`. |
+| `wind_update_rate` | `150` | How often wind updates, in frames (about 50 a second). |
+| `strength`, `avg_strength`, `avg_direction`, `var_strength`, `var_direction`, `rate_change`, `rate_change_aloft`, `rate_change_flutter` | per model | Parameters of the chosen model; `strength` is read by all three, the others by `ConfigurableWind` and `ZephyrWind` (`rate_change_*` by `ZephyrWind` only). Defaults: strength 5 (1 for `SimpleRandomWind`), avg_strength 5, avg_direction 0, var_strength 5, var_direction 30, rate_change 1, rate_change_aloft 1, rate_change_flutter 64. |
+
+## [Trees]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `active_trees` | `false` | Let the tree module grow, seed and kill trees. |
+| `tree_density` | `50` | Tree population density. |
+
+## [Environment]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `true` | The environment (Windlight) module. |
+
+## [MediaOnAPrim]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `true` | Media on a prim. |
+
+## [Mesh]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `AllowMeshUpload` | `true` | Let users upload mesh (the capability flag). |
+
+## [RenderMaterials]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `true` | Render materials (normal and specular maps). |
+| `DebugEnabled` | `false` | Log material traffic. |
+
+## [RegionReady]
+
+Tells scripts the region has finished starting.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Send a region-ready message on a channel. |
+| `channel_notify` | `-1000` | The channel it is sent on. |
+
+## [SimulatorFeatures]
+
+What the simulator tells viewers it supports (the `SimulatorFeatures` capability).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `MeshEnabled` | `true` | Mesh objects allowed. |
+| `PhysicsMaterialsEnabled` | `true` | Physics materials allowed (read with the same default as `MeshEnabled`). |
+| `RenderMaterialsCapability` | `1.0` | Version of the render materials capability. |
+| `MaxMaterialsPerTransaction` | `50` | Materials per update. |
+| `DynamicPathfindingEnabled` | `false` | Advertise dynamic pathfinding. |
+| `ExportSupported` | `true` | Advertise export. |
+| `SearchServerURI` | none | The search server. |
+| `MapImageServerURI` | none | The map image server. |
+| `SitTargetCompatibilityMode` | `SecondLife` | Sit-target offset calculation: `SecondLife` (as Second Life Server 18.11.09) or `Legacy` (as Halcyon used to). |
+
+## [AvatarFactory]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `EnableCachedBakedTextures` | `true` | Honour the viewer's cached baked texture requests. |
+| `EnableCOFSync` | `false` | Synchronise the current outfit folder. |
+
+## [BotSettings]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `MaximumNumberOfBots` | `40` | Most bots a region may have. |
+| `MaxLandImpactAllowedByBotOutfitAttachments` | `5000` | Land impact a bot's attachments may total. |
+
+## [InWorldz.Thoosa]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enable_serialization_engine` | `true` | The Thoosa object serialization module. |
+
+## [Economy]
+
+The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `EconomyConnString` | none | MySQL connection string of the economy tables (`economy_transaction`, `economy_totals`). |
+| `CurrencySymbol` | `I'z$` | The symbol shown beside amounts. |
+| `CurrencyAccount` | `efbfe4e6-95c2-4af3-9d27-25a35c2fd575` | The avatar UUID that receives fees. |
+| `MinDebugMoney` | `Int32.MinValue` | Debt a debug account may run to. |
+| `ObjectCapacity` | `45000` | Default prim limit of a region, used for pricing. |
+| `PriceUpload` | `0` | Fee to upload textures, animations and so on. |
+| `PriceGroupCreate` | `-1` | Fee to create a group; -1 refuses. |
+| `PriceEnergyUnit` | `100` | Price of an energy unit. |
+| `PriceObjectClaim` | `10` | Fee to claim an object. |
+| `PricePublicObjectDecay` | `4` | Fee when a public object decays. |
+| `PricePublicObjectDelete` | `4` | Fee when a public object is deleted. |
+| `PriceParcelClaim` | `1` | Fee to claim a parcel. |
+| `PriceParcelClaimFactor` | `1` | Multiplier on the parcel claim price. |
+| `PriceRentLight` | `5` | Fee to rent a light. |
+| `TeleportMinPrice` | `2` | Cheapest teleport. |
+| `TeleportPriceExponent` | `2` | Exponent of the distance-based teleport price. |
+| `EnergyEfficiency` | `1` | Efficiency factor of the energy cost. |
+| `PriceObjectRent` | `1` | Rent of an object. |
+| `PriceObjectScaleFactor` | `10` | Scale factor of object rent. |
+| `PriceParcelRent` | `1` | Rent of a parcel. |
+
+## [Groups]
+
+Groups, by the FlexiGroups module.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `false` | Turn groups on. |
+| `Module` | `Default` | `Default` runs the built-in groups module; `FlexiGroups` runs FlexiGroups instead. |
+| `Provider` | none | Where group data lives: `XmlRpc` or `Native`. |
+| `XmlRpcServiceURL` | none | The XML-RPC groups service (provider `XmlRpc`). |
+| `XmlRpcDisableKeepAlive` | `false` | Do not reuse connections to that service. |
+| `XmlRpcServiceReadKey` | none | Key for read requests. |
+| `XmlRpcServiceWriteKey` | none | Key for write requests. |
+| `NativeProviderDBType` | none | Database type for provider `Native`. |
+| `NativeProviderConnString` | none | Its connection string. |
+| `XmlRpcDebugEnabled` | `true` | Log group traffic on the console (chatty). |
+| `XmlRpcNoticesEnabled` | `true` | Group notices. |
+| `XmlRpcMessagingEnabled` | `true` | Group chat. |
+
+## [GridInfo]
+
+Published to viewers by the `get_grid_info` request. Every key in the section is sent, so any extra key you add (`login`, `welcome`, `economy`, `about`, `register`, `help`, `password`, ...) becomes part of the grid info.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `gridname` | `Halcyon` | The grid's long name. |
+| `gridnick` | `Halcyon` | Its short name. |
+| `gridmanagement` | `Halcyon` | The grid management name. |
+| `platform` | `1` when the software is Halcyon, otherwise none | The platform identifier. |
+| `slurl_base` | `http://places.inworldz.com/` | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. |
+
+## [Concierge]
+
+The concierge region module: greets avatars and reports visitors.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Turn it on. |
+| `whoami` | `conferencier` | The name the concierge speaks as. |
+| `concierge_channel` | `42` | The channel it listens on. |
+| `welcomes` | none | A directory of welcome texts. |
+| `announce_entering` | `{0} enters {1} (now {2} visitors in this region)` | What is said when someone arrives. |
+| `announce_leaving` | `{0} leaves {1} (back to {2} visitors in this region)` | When they leave. |
+| `regions` | none | The regions it serves. |
+| `password` | none | The XML-RPC password for its commands. |
+| `broker` | none | A URL that is told the visitor lists. |
+| `broker_timeout` | `300` | Seconds between updates to the broker. |
+
+## [VivoxVoice]
+
+Vivox voice (needs an account with Vivox).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Turn on voice. |
+| `vivox_server` | none | Vivox's server. |
+| `vivox_sip_uri` | none | The SIP URI. |
+| `vivox_admin_user` | none | The admin user. |
+| `vivox_admin_password` | none | Its password. |
+| `vivox_channel_distance_model` | `2` | Attenuation: 0 none, 1 inverse, 2 linear, 3 exponent. |
+| `vivox_channel_roll_off` | `2.0` | Volume roll-off, 1.0 to 4.0. |
+| `vivox_channel_max_range` | `80` | Distance at which a channel is silent, 0 to 160. |
+| `vivox_channel_mode` | `open` | `open`, `lecture`, `presentation` or `auditorium`. |
+| `vivox_channel_type` | `positional` | Spatial (`positional`) or not (`channel`). |
+| `vivox_channel_clamping_distance` | `10` | Distance before attenuation applies, 0 to 160. |
+| `forced_channel_name` | none | A channel every region of this instance uses. |
+| `dump_xml` | `false` | Log Vivox's XML. |
+
+## [FreeSwitchVoice]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | FreeSWITCH voice. |
+| `account_service` | none | The account service URL. |
+
+## [AvatarRemoteCommands]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `false` | Serve `/avatarremotecommand` on the region HTTP port for avatar commands. |
+
+## [ChatFilterModule]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `false` | Filter chat. |
+
+## [ChatLogModule]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `false` | Log chat. |
+| `Backend` | none | `FileBackend` is the only one. |
+| `File` | `Chat.log` | The file `FileBackend` writes. |
+
+## [GuestModule]
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `false` | Guest logins. |
+| `GuestRegionName` | none | The region guests are limited to. |
+| `ViewerString` | none | Only viewers whose version contains this are admitted as guests. |
+
+## [HttpRequest]
+
+Where `llHTTPRequest` may not go.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `HostBlacklist` | none | Host names, separated by commas. |
+| `PortBlacklist` | none | Ports, separated by commas. |
+| `HostnameAndPortBlacklist` | none | `host:port` pairs, separated by commas. |
+
+## [InWorldz.Phlox]
+
+The script engine (the section is named by `[Startup] DefaultScriptEngine`).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `true` | Run scripts. |
+| `ScriptDelayFactor` | `1.0` | Multiplier on the delays scripts incur (`llSleep`-style function delays). |
+| `MinTimerInterval` | `0.01` | The shortest interval `llSetTimerEvent` honours, in seconds. |
+| `AutomaticLinkPermission` | `false` | Grant link permission automatically. |
+| `NotecardLineReadCharsMax` | `255` | Characters `llGetNotecardLine` returns. |
+| `AllowGodFunctions` | `false` | Allow the god-mode functions. |
+
+## [Jolt]
+
+The physics engine (ADR physics/0002). `[InWorldz.PhysxPhysics]` is read when there is no `[Jolt]` section. `[Startup] gridmode` is also read.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `use_ccd` | `true` | Continuous collision detection. |
+| `gravity` | `-9.8` | Gravity, m/s². |
+| `throw_on_sdk_error` | `false` | Throw rather than log engine errors. |
+| `instrument_meshing` | `false` | Time the mesher. |
+| `max_bodies` | the engine's limit | Most bodies. |
+| `max_body_pairs` | the engine's limit | Most body pairs. |
+| `max_contact_constraints` | the engine's limit | Most contact constraints. |
+| `penetration_slop` | the engine's value | Allowed penetration before correction. |
+| `use_visual_debugger` | `false` | Start Jolt's visual debugger. |
+
+## Settings that are read and ignored
+
+Ignored settings do no harm and are not an error, except where noted.
+
+| Setting | What happens |
+| --- | --- |
+| `[Startup] physics`, `meshing` | One warning at start-up; Jolt and Meshmerizer are the only choices (ADR physics/0003). |
+| `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
+| `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
+| `[Startup] StrictAccessControl` | Read into the scene and consulted by nothing. |
+| `[StandAlone] asset_source` | Read into the settings and used by nothing (assets come from `[Network] asset_server_url`). |
+
+These belong to interfaces that are going away with the remote console, the remote admin and JWT (ADR 0019) and are not
+documented further: `[Startup] console = "rest"`, `[Network] console_port`, `ConsoleAllowedOrigin`, `SSLCertFile`, and `[JWT] enabled`
+(read by the user server).
+
+## Region files
+
+One region per file, in `Regions/` (`regionload_regionsdir`). A TOML file has one `[Region]` table with these keys; the
+older XML form has the same names as attributes of `<Config>`. Defaults apply to a key that is absent.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `sim_UUID` | a new random UUID | The region's ID. Keep it: it is the key of the region's rows in the database. |
+| `sim_name` | `Halcyon Test` | Its name. |
+| `sim_location_x`, `sim_location_y` | `1000`, `1000` | Its place on the grid map, in regions. |
+| `internal_ip_address` | `0.0.0.0` | The address its UDP socket binds to. |
+| `internal_ip_port` | `9000` | The UDP port viewers connect to. |
+| `allow_alternate_ports` | `false` | Take the next free UDP port when this one is in use. |
+| `external_host_name` | `127.0.0.1` | The host name viewers and neighbours use to reach it. |
+| `outside_ip` | none | The address as seen from outside, when it differs. |
+| `master_avatar_uuid`, `master_avatar_first`, `master_avatar_last`, `master_avatar_pass` | none, `Test`, `User`, `test` | The region's master avatar (standalone mode; the password is sandbox-only). |
+| `nonphysical_prim_max`, `physical_prim_max` | `0` | Largest prim size on any axis for this region; 0 uses `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax`. |
+| `clamp_prim_size` | `false` | Clamp prims to those maximums in this region. |
+| `object_capacity` | `0` | The most objects the region holds; 0 uses the built-in limit. |
+| `region_product` | `0` | Region type: 1 full, 2 ocean or strait, 3 scenic, 4 plus. |
+| `region_access` | `0` | 0 anyone, 1 only Plus users. |
+
+A region that sets none of these has the defaults above, which is why the first start writes `Regions/default.toml`.
+When the definitions come from a web server, the document is `<Regions><Root><Config sim_UUID="..." .../></Root></Regions>`
+(see [compatibility.md](compatibility.md)); attributes the simulator does not know are ignored.
+
+## mysql_connection.toml
+
+The grid servers' and the simulator's database tools can read their connection from a `[MySql]` table in
+`mysql_connection.toml` (an old sectionless `mysql_connection.ini` is read when there is no `.toml`): `hostname`,
+`database`, `username`, `password`, `pooling` and `port`, all text, all absent by default. The connection string settings above
+are preferred.
+
+## Aperture
+
+Aperture reads `aperture.toml` (`-config=PATH`, default beside the executable; an `aperture.ini` is read when there is none).
+Its sections are `[Server]` (`Address`, `Port`, `AdminToken`, `AllowedAssetTypes`), `[Cache]`
+(`NegativeCacheItemLifetimeSeconds`) and `[AssetsRead]` (`CachePath`, `Servers`, and one table per WHIP server with `Type`,
+`Host`, `Port`, default 32700, and `Password`). Each key, its default and its meaning are in
+[aperture/README.md](aperture/README.md); the file is [`bin/aperture.sample.toml`](../bin/aperture.sample.toml).
+
+## The grid servers
+
+The user, grid and messaging servers are configured by `UserServer_Config.xml`, `GridServer_Config.xml` and
+`MessagingServer_Config.xml`, read at start-up and asked for interactively when absent; their keys (`http_port`,
+`database_connect`, the server URLs and keys) are `ConfigurationMember` options in `UserConfig.cs`, `GridConfig.cs` and
+`MessageServerConfig.cs` in [`OpenSim/Framework/`](../OpenSim/Framework/). The user server also reads `[Startup]
+core_connection_string` and `[Inventory]` from `Halcyon.toml`. These files stay XML (ADR 0018).
+
+## The sample and the code
+
+Compared on 2026-11-15.
+
+**In the sample and read by no code**
+
+- The whole `[WorldMap]` section (`WorldMapModule`, `RegionMapTileExportFilename`, `DrawPrimOnMapTile`, `TextureOnMapTile`,
+  `MinimumTaintedMapTileWaitTime`, `MaximumTaintedMapTileWaitTime`): the world map module reads no configuration.
+- `[Startup] DrawPrimOnMapTile`, `TextureOnMapTile`; `[Messaging] MuteListURL`; `[Economy] CurrencyServer`, `LandServer`,
+  `EconomyBaseAccount`.
+- `[Network] default_location_x` and `default_location_y`: the code reads them from `[StandAlone]`, so in `[Network]` they do nothing.
+- `[StandAlone] asset_source`, and the keys under "Settings that are read and ignored" above.
+
+**Read by the code and absent from the sample**
+
+- Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`, `[Statistics.Binary]`,
+  `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[Environment]`, `[MediaOnAPrim]`, `[RenderMaterials]`, `[RegionReady]`,
+  `[AvatarFactory]`, `[BotSettings]`, `[FreeSwitchVoice]`, `[InWorldz.Thoosa]`, `[UserService]`, `[Health]`.
+- Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
+  `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
+  `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `Stats_URI`, `XmlRpcHubURI`,
+  `XmlRpcRouterModule` (and `config_file`, `config_master` and `config_directory`); in `[Network]` `proxy_url`,
+  `proxy_offset`, `remoteDataPort`, `http_listener_ssl_passwd`, `https_ssl_protocol`; in `[Economy]` the prices not shown
+  there; in `[Messaging]` `Debug`, `InventoryTransferModule`, `LureModule`, `PresenceModule`, `MuteListDBType`,
+  `MuteListConnString`; in `[SimulatorFeatures]` five keys; `[Groups] XmlRpcNoticesEnabled`, `XmlRpcMessagingEnabled`;
+  `[SMTP] inbound`, `inbound_storage_connection`; `[GridInfo] gridmanagement`, `platform`; `[VivoxVoice] dump_xml`;
+  `[Inventory] legacy_inventory_source`; `[Modules] UserServices`.
+- Settings a sample comment describes but gets wrong: `[Sun]` is given as `#[Sun]`, a comment, so its keys read as
+  part of `[VivoxVoice]` to a TOML parser; and its `day_night_offset = 0.45` example differs from the code's default, 0.5.
+
+**Worth a look**
+
+- `[Statistics.Binary]`: `packet_headers_period_seconds` is only tested for; the value read is `region_stats_period_seconds`.
+- `[Startup] StrictAccessControl` and the `[Network]` keys above are read and unused.
