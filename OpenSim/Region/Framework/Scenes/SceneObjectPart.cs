@@ -2172,14 +2172,14 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 PhysActor.OnRequestTerseUpdate -= this.PhysicsRequestingTerseUpdate;
                 PhysActor.OnRequestTerseUpdate += this.PhysicsRequestingTerseUpdate;
-                PhysActor.OnComplexityError -= new PhysicsActor.ComplexityError(PhysActor_OnComplexityError);
-                PhysActor.OnComplexityError += new PhysicsActor.ComplexityError(PhysActor_OnComplexityError);
+                PhysActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+                PhysActor.OnComplexityError += new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
                 PhysActor.OnPhysicsRequestingOBB -= PhysActor_OnPhysicsRequestingOBB;
                 PhysActor.OnPhysicsRequestingOBB += PhysActor_OnPhysicsRequestingOBB;
             }
 
-            PhysActor.OnNeedsPersistence -= new PhysicsActor.RequestPersistence(PhysActor_OnNeedsPersistence);
-            PhysActor.OnNeedsPersistence += new PhysicsActor.RequestPersistence(PhysActor_OnNeedsPersistence);
+            PhysActor.OnNeedsPersistence -= new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
+            PhysActor.OnNeedsPersistence += new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
             PhysActor.OnPositionUpdate -= new PositionUpdate(PhysActor_OnPositionUpdate);
             PhysActor.OnPositionUpdate += new PositionUpdate(PhysActor_OnPositionUpdate);
 
@@ -2382,15 +2382,15 @@ namespace OpenSim.Region.Framework.Scenes
                     if (useDynamics)
                     {
                         physActor.OnRequestTerseUpdate += this.PhysicsRequestingTerseUpdate;
-                        PhysActor.OnNeedsPersistence += new PhysicsActor.RequestPersistence(PhysActor_OnNeedsPersistence);
-                        PhysActor.OnComplexityError += new PhysicsActor.ComplexityError(PhysActor_OnComplexityError);
+                        PhysActor.OnNeedsPersistence += new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
+                        PhysActor.OnComplexityError += new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.MadeDynamic);
                     }
                     else
                     {
                         physActor.OnRequestTerseUpdate -= this.PhysicsRequestingTerseUpdate;
-                        PhysActor.OnNeedsPersistence -= new PhysicsActor.RequestPersistence(PhysActor_OnNeedsPersistence);
-                        PhysActor.OnComplexityError -= new PhysicsActor.ComplexityError(PhysActor_OnComplexityError);
+                        PhysActor.OnNeedsPersistence -= new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
+                        PhysActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.MadeStatic);
                     }
                 }

@@ -99,7 +99,7 @@ namespace Halcyon.Physics
         /// </summary>
         bool _grabDisableGravity;
 
-        public override PIDHoverFlag GetHoverType()
+        public PIDHoverFlag GetHoverType()
         {
             lock (_properties)
             {
@@ -107,7 +107,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override void SetHover(PIDHoverFlag hoverType, float height, float tau, float damping)
+        public void SetHover(PIDHoverFlag hoverType, float height, float tau, float damping)
         {
             lock (_properties)
             {
@@ -120,7 +120,7 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void ClearHover()
+        public void ClearHover()
         {
             lock (_properties)
             {
@@ -133,7 +133,7 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void SetGrabSpinVelocity(LibreMetaverse.Vector3 target)
+        public void SetGrabSpinVelocity(LibreMetaverse.Vector3 target)
         {
             lock (_properties)
             {
@@ -144,7 +144,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override void SetGrabTarget(LibreMetaverse.Vector3 target, float tau)
+        public void SetGrabTarget(LibreMetaverse.Vector3 target, float tau)
         {
             lock (_properties)
             {
@@ -158,7 +158,7 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void SetMoveToTarget(LibreMetaverse.Vector3 target, float tau)
+        public void SetMoveToTarget(LibreMetaverse.Vector3 target, float tau)
         {
             lock (_properties)
             {
@@ -169,7 +169,7 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void SetRotLookAtTarget(LibreMetaverse.Quaternion target, float strength, float damping)
+        public void SetRotLookAtTarget(LibreMetaverse.Quaternion target, float strength, float damping)
         {
             lock (_properties)
             {
@@ -181,7 +181,7 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.WakeUpCmd(this));
         }
 
-        public override void StopRotLookAt()
+        public void StopRotLookAt()
         {
             lock (_properties)
             {

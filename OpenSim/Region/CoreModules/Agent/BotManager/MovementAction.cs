@@ -251,9 +251,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
             OnBotAgentUpdate(botPresence, Vector3.Zero, m_movementFlag, m_bodyDirection, false);
             //botPresence.CollisionPlane = Vector4.UnitW;
-            var pa = botPresence.PhysicsActor;
-            if (pa != null)
-                pa.SetVelocity(Vector3.Zero, false);
+            // This also called PhysicsActor.SetVelocity(Vector3.Zero), which avatars never implemented:
+            // it was the base class's empty method, so it is gone (ADR physics/0004).
         }
 
 

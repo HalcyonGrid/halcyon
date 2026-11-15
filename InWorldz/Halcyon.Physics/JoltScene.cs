@@ -621,7 +621,7 @@ namespace Halcyon.Physics
 
         private void ProcessDynamicPrimChanges(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
-            foreach (PhysicsActor actor in _dynPrims)
+            foreach (JoltPrim actor in _dynPrims)
             {
                 actor.SyncWithPhysics(timeStep, ticksSinceLastSimulate, frameNum);
             }
@@ -632,7 +632,7 @@ namespace Halcyon.Physics
             //repeat collision notifications every 4 frames (7.5 fps nominal)
             if (ticksSinceLastSimulate > 0 && frameNum % 4 == 0)
             {
-                foreach (PhysicsActor actor in _collisionRepeatPrims)
+                foreach (JoltPrim actor in _collisionRepeatPrims)
                 {
                     actor.DoCollisionRepeats(timeStep, ticksSinceLastSimulate, frameNum);
                 }

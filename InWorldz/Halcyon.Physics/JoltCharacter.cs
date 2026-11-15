@@ -446,12 +446,12 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool Stopped
+        public bool Stopped
         {
             get { return false; }
         }
 
-        public override LibreMetaverse.Vector3 Size
+        public LibreMetaverse.Vector3 Size
         {
             get
             {
@@ -480,7 +480,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override OpenSim.Framework.PrimitiveBaseShape Shape
+        public OpenSim.Framework.PrimitiveBaseShape Shape
         {
             set {  }
             get { return null; }
@@ -504,38 +504,38 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool Grabbed
+        public bool Grabbed
         {
             set {  }
         }
 
-        public override bool Selected
+        public bool Selected
         {
             set {  }
             get { return false; }
         }
 
-        public override void CrossingFailure()
+        public void CrossingFailure()
         {
 
         }
 
-        public override void ForceAboveParcel(float height)
+        public void ForceAboveParcel(float height)
         {
 
         }
 
-        public override void DelinkFromParent(LibreMetaverse.Vector3 newWorldPos, LibreMetaverse.Quaternion newWorldRot)
+        public void DelinkFromParent(LibreMetaverse.Vector3 newWorldPos, LibreMetaverse.Quaternion newWorldRot)
         {
 
         }
 
-        public override LibreMetaverse.Vector3 GetLockedAngularMotion()
+        public LibreMetaverse.Vector3 GetLockedAngularMotion()
         {
             return LibreMetaverse.Vector3.Zero;
         }
 
-        public override void LockAngularMotion(LibreMetaverse.Vector3 axis)
+        public void LockAngularMotion(LibreMetaverse.Vector3 axis)
         {
 
         }
@@ -564,7 +564,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override float Mass
+        public float Mass
         {
             get
             {
@@ -572,7 +572,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override LibreMetaverse.Vector3 Force
+        public LibreMetaverse.Vector3 Force
         {
             get
             {
@@ -580,7 +580,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override LibreMetaverse.Vector3 ConstantForce
+        public LibreMetaverse.Vector3 ConstantForce
         {
             get
             {
@@ -588,7 +588,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool ConstantForceIsLocal
+        public bool ConstantForceIsLocal
         {
             get
             {
@@ -596,7 +596,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override OpenSim.Framework.Geom.Box OBBobject
+        public OpenSim.Framework.Geom.Box OBBobject
         {
             get
             {
@@ -608,17 +608,17 @@ namespace Halcyon.Physics
             }
         }
 
-        public override void SetVolumeDetect(bool param)
+        public void SetVolumeDetect(bool param)
         {
 
         }
 
-        public override LibreMetaverse.Vector3 GeometricCenter
+        public LibreMetaverse.Vector3 GeometricCenter
         {
             get { return new LibreMetaverse.Vector3(); }
         }
 
-        public override LibreMetaverse.Vector3 CenterOfMass
+        public LibreMetaverse.Vector3 CenterOfMass
         {
             get { return new LibreMetaverse.Vector3(); }
         }
@@ -640,7 +640,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override LibreMetaverse.Vector3 Torque
+        public LibreMetaverse.Vector3 Torque
         {
             get
             {
@@ -652,7 +652,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override float CollisionScore
+        public float CollisionScore
         {
             get
             {
@@ -664,7 +664,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override LibreMetaverse.Vector3 Acceleration
+        public LibreMetaverse.Vector3 Acceleration
         {
             get { return _acceleration; }
         }
@@ -698,7 +698,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool Flying
+        public bool Flying
         {
             get
             {
@@ -710,7 +710,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool SetAirBrakes
+        public bool SetAirBrakes
         {
             get
             {
@@ -722,7 +722,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool SetAlwaysRun
+        public bool SetAlwaysRun
         {
             get
             {
@@ -734,7 +734,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool ThrottleUpdates
+        public bool ThrottleUpdates
         {
             get
             {
@@ -746,7 +746,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool IsColliding
+        public bool IsColliding
         {
             get
             {
@@ -758,7 +758,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool CollidingGround
+        public bool CollidingGround
         {
             get
             {
@@ -770,7 +770,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool CollidingObj
+        public bool CollidingObj
         {
             get
             {
@@ -782,12 +782,12 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool FloatOnWater
+        public bool FloatOnWater
         {
             set {  }
         }
 
-        public override LibreMetaverse.Vector3 AngularVelocity
+        public LibreMetaverse.Vector3 AngularVelocity
         {
             get
             {
@@ -799,7 +799,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override LibreMetaverse.Vector3 AngularVelocityTarget
+        public LibreMetaverse.Vector3 AngularVelocityTarget
         {
             get
             {
@@ -811,7 +811,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override float Buoyancy
+        public float Buoyancy
         {
             get
             {
@@ -823,7 +823,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override IPhysicsProperties Properties
+        public IPhysicsProperties Properties
         {
             get
             {
@@ -869,7 +869,7 @@ namespace Halcyon.Physics
         }
 
         public static readonly LibreMetaverse.Vector4 NoCollPlane = new LibreMetaverse.Vector4(0f, 0f, 0f, 1f);
-        public override LibreMetaverse.Vector4 CollisionPlane
+        public LibreMetaverse.Vector4 CollisionPlane
         {
             get
             {
@@ -884,32 +884,32 @@ namespace Halcyon.Physics
             }
         }
 
-        public override void AddForce(LibreMetaverse.Vector3 force, ForceType ftype)
+        public void AddForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
             _scene.QueueCommand(new Commands.AddForceCmd(this, force, LibreMetaverse.Vector3.Zero, ftype));
         }
 
-        public override void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype)
+        public void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
 
         }
 
-        public override void SubscribeCollisionEvents(int ms)
+        public void SubscribeCollisionEvents(int ms)
         {
 
         }
 
-        public override void UnSubscribeEvents()
+        public void UnSubscribeEvents()
         {
 
         }
 
-        public override bool SubscribedEvents()
+        public bool SubscribedEvents()
         {
             return false;
         }
 
-        public override void SyncWithPhysics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
+        public void SyncWithPhysics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
             if (_suspended)
             {
@@ -1652,12 +1652,12 @@ namespace Halcyon.Physics
             }
         }
 
-        public override void LinkToNewParent(PhysicsActor obj, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
+        public void LinkToNewParent(PhysicsActor obj, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
         {
             throw new NotImplementedException();
         }
 
-        public override void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
+        public void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             throw new NotImplementedException();
         }
@@ -1782,7 +1782,7 @@ namespace Halcyon.Physics
             _collisionPlane = collPlane;
         }
 
-        public override void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation, out LibreMetaverse.Vector3 velocity,
+        public void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation, out LibreMetaverse.Vector3 velocity,
             out LibreMetaverse.Vector3 acceleration, out LibreMetaverse.Vector3 angularVelocity)
         {
             position = _position;
@@ -1880,7 +1880,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override void Suspend()
+        public void Suspend()
         {
             _scene.QueueCommand(new Commands.GenericSyncCmd(
                 (JoltScene scene) =>
@@ -1890,7 +1890,7 @@ namespace Halcyon.Physics
             ));
         }
 
-        public override void Resume(bool interpolate, AfterResumeCallback callback)
+        public void Resume(bool interpolate, AfterResumeCallback callback)
         {
             _scene.QueueCommand(new Commands.GenericSyncCmd(
                 (JoltScene scene) =>
