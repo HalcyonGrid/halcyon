@@ -194,6 +194,10 @@ Not caches but relevant:
   object change: whether the item is worn as an attachment (`InventoryItemIsAttached`, 375, the avatar's appearance in the
   scene) and whether the object asset still names the item's owner (`MatchInventoryRootPartStoredOwner`, 385, which deserializes
   the asset with the region's serializers; it stops a next-owner permission change on an item given and not yet rezzed).
+  *Added 2026-11-15:* the asset check guards no permission. It covers a defect in the first rez after a transfer, which treats the
+  item's current next-owner mask as the transfer's, so an edit made before the rez cuts the recipient's own object. A copyable
+  item never passes the check, because rezzing it leaves the item and its asset unchanged. The fix, and the removal of the check,
+  are ADR inventory/0002 point 12.
 - Aperture's registration: `AssetCapsModule.RegisterCaps` (131) sends `ADDCAP` synchronously with no timeout set (so
   `WebRequest`'s 100 seconds), and `DeregisterCaps` (275) sends `REMCAP` from inside `CapabilitiesModule.RemoveCaps`, which holds
   `m_syncRoot` while it raises `OnDeregisterCaps` (`CapabilitiesModule.cs:126-142`). Both break the rule that no lock is held

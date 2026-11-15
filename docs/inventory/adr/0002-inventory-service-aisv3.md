@@ -29,7 +29,8 @@ What the design has to live with, from the survey in [`docs/inventory/inventory-
   callers guess versions in C#, and the version is read into a 16-bit field.
 - **Two parts of AIS reach outside inventory.** A wearable saved with AIS is an item update that names an asset upload the
   region received (`hash_id`). A permission change on an object item is checked today against the scene (is it worn) and the
-  object asset (does it still name its owner).
+  object asset (does it still name its owner). The asset check exists only to cover a defect in the region's rez, and is
+  removed with that defect (point 12). The worn check can be answered from the stored attachment list.
 
 ## Decision
 
@@ -85,10 +86,18 @@ The service re-implements no rule.
 - **Folder create:** the service assigns the folder's ID (the viewer sends none) and the store inserts it with `INSERT`, not
   `REPLACE`, so a create can never overwrite a row. `CheckCreate` applies.
 - **Remove and purge:** `CheckRemove`, `CheckPurgeContents`.
-- **Items:** ownership as in `CheckedInventoryStorage`, and the permission masking of the UDP update (`Scene.UpdateInventoryItemAsset`:
-  everyone, group and next-owner permissions limited by the base permissions, the slam flag on objects). A change to the everyone,
-  group or next-owner permissions of an **object** item is refused (`403`, with the item as stored), because the two checks that guard
-  it need the scene and the object asset (open question 1). Links follow the UDP path's rules.
+- **Items:** ownership as in `CheckedInventoryStorage`, and the item permission rules of the UDP update (`Scene.UpdateInventoryItemAsset`):
+  everyone, group and next-owner permissions limited by the base permissions, and the slam bit and flag on an object whose
+  permissions change. These rules move into `Halcyon.Framework`, and the region and the service both call them. A mask is taken as
+  the viewer sent it: viewers send all of an item's masks on every update, so a mask of 0 means no permissions. (Today the UDP path
+  reads an everyone mask of 0 as "no change", so the everyone permissions of an item can never be cleared; that is corrected on both
+  paths.)
+- **Object permissions:** a change to the everyone, group or next-owner permissions of a **worn** object item is refused (`403`, with
+  the item as stored), as the region refuses it. The service reads "worn" from the agent's stored attachment list (`avatarattachments`).
+  The region saves that list about three seconds after each attach and detach, so the service's answer can lag by that much. That
+  is harmless: the rule keeps the item and the worn object consistent and guards nothing else, because a detach reads the item
+  fresh and replaces only its asset. The region's second check, that the object asset still names the item's owner, is removed with
+  the rez defect it covered (point 12). So the service reads no asset. Links follow the UDP path's rules.
 - **Library:** read-only. A library copy creates items owned by the agent, with the permissions the region's `CopyInventoryItem`
   gives a library item.
 - The service never goes through `CachedUserInfo`. That class's `FindFolderForType` throws for an account without a root, where
@@ -221,6 +230,50 @@ Everything the region does keeps working, because the region writes the database
 moves and copies. When it comes back, renewals restore registrations within 60 seconds and the viewer recovers on its next fetch or at the
 next login. When MySQL is down the service answers `503`; its readiness check does not look at MySQL (rule 10).
 
+### 12. The first rez after a transfer: the item's permissions decide
+
+This is a change to the region, made before the service serves item updates, because point 3 depends on it.
+
+**Today.** A transfer creates the recipient's item with its permissions already reduced: base becomes base & next, current becomes
+current & next, and everyone and group are cleared. This holds for a give, a folder give, a prim giving from its contents, a copy bought
+or taken from someone else's object, and a group-notice delivery (`CalcItemPermsFromInvItem`, `CalcItemPermsFromTaskItem`,
+`SceneObjectGroup.GetNewItemPermissions`). The recipient's item still points at the previous owner's object asset. At rez,
+`RezSingleObjectToWorld` sees that the root part's owner is not the item's owner and reduces the parts. If the item's slam bit is set,
+it first copies the item's everyone and next-owner masks onto every part. Then `ApplyNextOwnerPermissions` cuts each part's base, owner
+and everyone masks to the parts' next-owner masks.
+
+**The defect.** That reduction treats the item's next-owner mask as the one the transfer set. Once the recipient edits it, for the
+people they will pass the object on to, it is the recipient's choice. The recipient's own object is then cut to it at rez, and taking
+the object back writes the cut into the new item, so the loss is permanent. The edit cannot raise anything: it is limited by a base the
+transfer already reduced, and the rez only intersects. So it is a loss to the recipient, not an escalation. The region covers the defect
+by refusing the edit while the asset names someone else (`MatchInventoryRootPartStoredOwner`, "until it has been rezzed in-world by you
+at least once"). For a copyable item the refusal never ends. Rezzing a copy leaves the item and its asset as they were, so a reseller
+can never set next-owner permissions on a copyable object they were given.
+
+The reduction is also two different rules. Without a slam it uses the parts' own next-owner masks from the asset, which ignore the
+object's contents. With a slam it uses the item's next-owner mask, which is limited by the item's base, and that base includes the
+restrictions the contents put on the object when it was taken (`GetEffectivePermissions(true)`).
+
+**Decision.** When the root part's owner is not the item's owner, the rez applies the item's permissions:
+
+1. Each part's base mask is cut by the item's base permissions, and its owner and everyone masks by the item's current permissions.
+   The move bit keeps `Rationalize`'s rule. The export bit keeps today's rule (kept when the part's everyone mask has it).
+2. The contents of each part get their next-owner permissions as today (`SceneObjectPartInventory.ApplyNextOwnerPermissions`: each
+   content item by its own next-owner mask).
+3. When the item's slam bit is set, each part's next-owner and everyone masks are set from the item and its group mask is cleared, as
+   today.
+4. In a coalesced object, each object's permissions stored in the asset were set when it was taken and are not reduced by a give.
+   They are cut by the item's permissions as in step 1.
+
+Every step intersects, so nothing is raised. `MatchInventoryRootPartStoredOwner` and its refusal are removed from the UDP path, and
+the service never needs the asset.
+
+The recipient gets what their inventory showed. The difference from today: restrictions an object's contents put on it when it was taken
+are now written into its parts at the recipient's first rez, with or without a slam. For example, a no-copy notecard inside makes the
+item no-copy. Today, without a slam, a recipient who removes that notecard gets a copyable object. ADR 0018 allows this change. No data
+is migrated: every existing item already carries its transfer's reduction, and no pending item can have been edited, because the region
+refused the edit. Stored formats do not change (ADR 0022 point 6).
+
 ## Consequences
 
 - Firestorm 7 can create folders on Halcyon, and every target viewer's inventory reads come from one process, which can be restarted or
@@ -231,17 +284,26 @@ next login. When MySQL is down the service answers `503`; its readiness check do
   removed, 32-bit versions. The UDP paths' versions become correct as a side effect, so viewers that never see AIS refetch less.
 - The schema does not change. The region's asset transactions change in one place (point 9).
 - A region crash leaves capabilities working for up to 180 seconds, for the viewers that held them.
-- Changing an object item's permissions in inventory does not work through AIS until open question 1 is answered; Firestorm 7 users
-  change them on the rezzed object instead.
+- Object permissions can be changed in inventory through AIS as over UDP, except on a worn item. A recipient can set next-owner
+  permissions on an object they received before rezzing it, which today's region refuses, and forever for a copyable one. The
+  item-update rules have one implementation, in `Halcyon.Framework`.
+- After the change in point 12, the contents' restrictions on an object are fixed into its parts at the recipient's first rez
+  (point 12 has the example).
+- The everyone permissions of an item can be cleared; today the UDP path keeps them when the viewer sends 0.
 - What the region's inventory abstractions become is open question 5: `IInventoryProviderSelector`, `IInventoryStorage` and
   `ICheckedInventoryStorage` each have one implementation (AGENTS.md rule 2).
 
 ## Open questions for the owner
 
-1. **Object permission changes through AIS.** (a) Refuse them, as above: safe and small, but a creator using Firestorm 7 cannot set
-   next-owner permissions on an object in inventory. (b) Let the service decide them: it would read the object asset (through Chattel,
-   so it needs the asset store) with the object formats' readers moved into `Halcyon.Framework`, and the worn attachments from the
-   stored attachment list. **Recommended: (a) now, (b) as a follow-up if you want the feature.**
+1. **Object permission changes, and the rez after a transfer.** The asset check the region makes guards no permission. It covers
+   the rez defect in point 12, and blocks resellers. (a) Refuse object permission changes through AIS. That is small, but Firestorm 7
+   users then cannot set next-owner permissions on an object in inventory at all, and the defect stays. (b) Fix the rez as point 12
+   says and remove the asset check. The service then decides permission changes with the shared item rules and the stored attachment
+   list, and reads no asset. (c) Keep the check but record the pending transfer in inventory instead of reading the asset. That needs a
+   new column, because `Flags` is overwritten by every viewer update. To be exact through a chain of gives it also needs the asset's
+   per-part masks at give time, and it still leaves resellers blocked. **Recommended: (b), landed before the service serves item
+   updates, so no interim refusal ships.** Point 12's one behaviour change is what to accept or reject: contents' restrictions become
+   fixed in the parts at the first rez after a transfer.
 2. **The secure session ID in the service.** `ADDCAP` carries it so that `hash_id` can be resolved (point 9). The alternative is for the
    service to read it from the core database's agent records. **Recommended: in `ADDCAP`, on the internal port only.**
 3. **The region's upload change** (point 9): storing an agent-inventory upload at completion under its derived ID. Without it, saving a
@@ -271,9 +333,18 @@ next login. When MySQL is down the service answers `503`; its readiness check do
   `CheckedInventoryStorage.cs`, `OpenSim/Framework/Communications/Cache/CachedUserInfo.cs` (`_folderTypeCache`, `FindFolderForType`).
 - `OpenSim/Region/CoreModules/Capabilities/InventoryCapsModule.cs` (registration 189-224, the dormant handler 1428),
   `AssetCapsModule.cs` (`RegisterCaps` 131, `DeregisterCaps` 275), `CapabilitiesModule.cs:106-142`, `docs/aperture/api.md`.
-- `OpenSim/Region/Framework/Scenes/Scene.Inventory.cs` (`UpdateInventoryItemAsset` 461, `InventoryItemIsAttached` 375,
-  `MatchInventoryRootPartStoredOwner` 385), `OpenSim/Region/CoreModules/Agent/AssetTransaction/AgentAssetsTransactions.cs:205-265`,
+- `OpenSim/Region/Framework/Scenes/Scene.Inventory.cs` (`UpdateInventoryItemAsset` 461, the zero-mask handling 494-506,
+  `InventoryItemIsAttached` 375, `MatchInventoryRootPartStoredOwner` 385), `OpenSim/Region/CoreModules/Agent/AssetTransaction/AgentAssetsTransactions.cs:205-265`,
   `AssetXferUploader.cs:194-216`.
+- Point 12: `Scene.Inventory.cs` (`CalcItemPermsFromInvItem` 697, `CalcItemPermsFromTaskItem` 740, `DeliverItem` 785, the
+  first-rez reduction in `RezSingleObjectToWorld` 3543-3577, a copyable item kept after rez 3846-3860, the coalesced rez's stored
+  permissions via `FindPermissions` 4081, the detach write `DoStoreKnownAsset` 3196), `SceneObjectGroup.cs` (`GetNewItemPermissions` 4495),
+  `SceneObjectGroup.Inventory.cs` (`GetEffectivePermissions` 293, `GetEffectiveNextPermissions` 324), `SceneObjectPart.cs`
+  (`ApplyNextOwnerPermissions` 5024, `Rationalize` 5059), `SceneObjectPartInventory.cs` (`ApplyNextOwnerPermissions` 1103),
+  `AvatarFactoryModule.cs` (the appearance save, three seconds after a change, 656-740).
+- Firestorm `indra/llinventory/llinventorydefines.h` (`II_FLAGS_OBJECT_SLAM_PERM` and the overwrite flags: when one is set "the
+  inventory's permissions take precedence"), `llinventory.cpp` (`accumulatePermissionSlamBits`), `llpermissions.cpp:532` (every mask
+  sent on every update).
 - `OpenSim/Framework/Communications/Cache/LibraryRootFolder.cs`, `InWorldz/Halcyon/Startup/CommunicationsStartup.cs:96`,
   `OpenSim/Grid/UserServer/Main.cs:283`.
 - LibreMetaverse 3.3.0 (`LibreMetaverse.InventoryAISClient`), for the test client.
