@@ -1,0 +1,72 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Linq;
+using System.Net;
+using System.Threading.Tasks;
+using LibreMetaverse.StructuredData;
+using NUnit.Framework;
+
+namespace Halcyon.IntegrationTests.Viewer
+{
+    /// <summary>The SimulatorFeatures capability as a viewer reads it (the module's own rules are in Halcyon.Region.Tests).</summary>
+    [TestFixture]
+    public class SimulatorFeaturesTests
+    {
+        [Test]
+        public async Task TheRegionAnswersWithTheFeaturesItReallyHasAndNoMore()
+        {
+            ViewerAccount account = await ViewerWorld.Current.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(ViewerWorld.Current, account))
+            {
+                Uri url = await viewer.Capability("SimulatorFeatures");
+                Assert.That(url, Is.Not.Null);
+
+                LlsdResponse response = await ViewerSession.GetLlsd(url);
+                Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), response.Raw);
+                OSDMap features = (OSDMap)response.Body;
+
+                Assert.That(features["MeshRezEnabled"].AsBoolean(), Is.True);
+                Assert.That(features["MeshUploadEnabled"].AsBoolean(), Is.True, "the sample enables [Mesh] AllowMeshUpload");
+                Assert.That(features["AvatarHoverHeightEnabled"].AsBoolean(), Is.True);
+                Assert.That(((OSDMap)features["PhysicsShapeTypes"]).Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
+                foreach (string absent in new[] { "BakesOnMeshEnabled", "AnimatedObjects", "GLTFEnabled", "god_names" })
+                    Assert.That(features.ContainsKey(absent), Is.False, absent);
+
+                OSDMap extras = (OSDMap)features["OpenSimExtras"];
+                Assert.That(extras["GridName"].AsString(), Is.EqualTo("Standalone Halcyon Grid"), "from [GridInfo] gridname in the sample");
+                Assert.That(extras["GridNick"].AsString(), Is.EqualTo("halcyon"));
+                Assert.That(extras.ContainsKey("search-server-url"), Is.True);
+                Assert.That(extras.ContainsKey("map-server-url"), Is.True);
+
+                // The same answer reaches the client library, which reads the keys it knows.
+                await LoginTests.WaitFor(() => viewer.Client.Network.CurrentSim.Features != null, "LibreMetaverse to read the features");
+            }
+        }
+    }
+}

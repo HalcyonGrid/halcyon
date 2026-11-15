@@ -216,6 +216,17 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>GETs a capability URL (SimulatorFeatures, MapLayer and the like) and returns what came back.</summary>
+        public static async Task<LlsdResponse> GetLlsd(Uri capability)
+        {
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, capability))
+            {
+                request.Headers.TryAddWithoutValidation("Accept", "application/llsd+xml");
+                using (HttpResponseMessage response = await s_http.SendAsync(request))
+                    return new LlsdResponse(response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsByteArrayAsync());
+            }
+        }
+
         /// <summary>POSTs LLSD to the named capability of this agent.</summary>
         public async Task<LlsdResponse> PostCapability(string name, OSD body)
         {
