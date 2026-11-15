@@ -1,0 +1,19 @@
+<Root>
+  <!-- The grid server. A value that starts with $ is read from the environment variable of that name. -->
+  <Config
+    default_asset_server="$HALCYON_WHIP_URL"
+    asset_send_key="$HALCYON_GRID_KEY"
+    asset_recv_key="$HALCYON_GRID_KEY"
+    default_user_server="http://127.0.0.1:8002/"
+    user_send_key="$HALCYON_GRID_KEY"
+    user_recv_key="$HALCYON_GRID_KEY"
+    sim_send_key="$HALCYON_GRID_KEY"
+    sim_recv_key="$HALCYON_GRID_KEY"
+    database_provider="OpenSim.Data.MySQL.dll"
+    database_connect="$HALCYON_CORE_CONNECTION"
+    http_port="8001"
+    allow_forceful_banlines="TRUE"
+    allow_region_registration="True"
+    ssl_public_certificate=""
+  />
+</Root>

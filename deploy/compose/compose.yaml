@@ -1,0 +1,265 @@
+# The Halcyon test grid: a complete grid on one machine, for developers and small test grids (ADR 0028).
+#
+#   mise run images:build && mise run grid:up        # or: docker compose up --wait
+#
+# `up --wait` returns only when every service is healthy, which is the test that the grid is ready.
+# Grid mode only. See README.md in this directory.
+#
+# EVERY PASSWORD AND KEY BELOW IS A THROWAWAY FOR A TEST GRID, set by ${VARIABLE:-default}. Do not run a
+# grid that anyone else can reach with the defaults: they are in the repository.
+
+name: halcyon-testgrid
+
+# What every Halcyon container is: a read-only root filesystem, /tmp and /data as the only places to write,
+# no capabilities, and the network of the "net" service (see there).
+x-halcyon-service: &halcyon-service
+  network_mode: "service:net"
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+# Values the processes share. A value that starts with $ in a configuration file is read from here.
+x-grid-environment: &grid-environment
+  HALCYON_GRID_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON_CORE_CONNECTION: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON_WHIP_URL: whip://halcyon-test-whip@whip:32700
+
+# The simulator reads its secrets as HALCYON__SECTION__KEY (ADR 0016) on top of /config/Halcyon.toml.
+x-simulator-environment: &simulator-environment
+  <<: *grid-environment
+  HALCYON_PUBLIC_HOST: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
+  HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__ESTATE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__STORAGE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STANDALONE__USER_SOURCE: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};
+  HALCYON__GROUPS__NATIVEPROVIDERCONNSTRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
+  HALCYON__PROFILE__PROFILECONNSTRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
+  HALCYON__NETWORK__HOSTNAME: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
+  HALCYON__NETWORK__GRID_SEND_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__GRID_RECV_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__USER_SEND_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__USER_RECV_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@whip:32700
+  HALCYON__STARTUP__APERTURE_SERVER_CAPS_TOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+
+services:
+  # ---- the network the Halcyon processes share --------------------------------------------------
+  # The grid servers call the regions back at the address the regions advertise to viewers (HALCYON_PUBLIC_HOST),
+  # and a region reaches its own Aperture there too. With every Halcyon process in one network namespace, as on
+  # one machine, 127.0.0.1 is that address for all of them, and the published ports below are the only door.
+  # (This is Kubernetes' pause container, which does the same job for a pod.) The ports are published on the
+  # loopback address only; HALCYON_BIND=0.0.0.0 opens them to the network (and then set HALCYON_PUBLIC_HOST).
+  net:
+    image: registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Login (the user server): the viewer's login URI.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}:8002"
+      # Textures and meshes (Aperture).
+      - "${HALCYON_BIND:-127.0.0.1}:8000:8000"
+      # Region A and region B: HTTP, and the UDP port viewers connect to.
+      - "${HALCYON_BIND:-127.0.0.1}:9000:9000"
+      - "${HALCYON_BIND:-127.0.0.1}:9000:9000/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9001:9001"
+      - "${HALCYON_BIND:-127.0.0.1}:9001:9001/udp"
+
+  # ---- the databases and the asset server ------------------------------------------------------
+  mysql:
+    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    restart: unless-stopped
+    # The old schema dumps do not load under MySQL 8's default sql_mode; the integration tests clear it too.
+    command: ["--sql-mode="]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-halcyon-test-root}
+      HALCYON_DB_PASSWORD: ${HALCYON_DB_PASSWORD:-halcyon-test-db}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./config/mysql/10-halcyon-user.sh:/docker-entrypoint-initdb.d/10-halcyon-user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # Creates the two schemas, as root (the core schema's trigger needs SUPER). --if-empty makes it safe on every
+  # "up": a database that already has tables is left alone.
+  db-init-core:
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_TAG:-dev}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    command: ["--init", "--if-empty", "--type", "core", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  db-init-rdb:
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_TAG:-dev}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    command: ["--init", "--if-empty", "--type", "rdb", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  # A WHIP asset server for the test grid; a production grid brings its own (docs/containers.md).
+  # Built from the same Dockerfile the integration tests use. Its password is in config/whip/whip.cfg.
+  whip:
+    build:
+      context: ../../tests/Chattel.IntegrationTests/Whip
+    image: halcyon-test-whip:dev
+    restart: unless-stopped
+    volumes:
+      - ./config/whip/whip.cfg:/server/whip.cfg:ro
+      - whip-assets:/server/assets
+    healthcheck:
+      # WHIP speaks its own protocol, not HTTP: is the port open?
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/32700'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  # ---- the grid servers, in the order they need each other -------------------------------------
+  # Their configuration is XML in /config (ADR 0018). A value that starts with $ is read from the environment, so
+  # the files hold no secret; the connection string and the key come from the variables below.
+  userserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-userserver:${HALCYON_TAG:-dev}
+    # Not -background, and with a terminal: `docker attach` reaches the server's console, where `create user`
+    # makes an account (until halcyon-admin does it). Ctrl-P Ctrl-Q detaches; Ctrl-C would stop the server.
+    entrypoint: ["dotnet", "/app/Halcyon.UserServer.dll"]
+    tty: true
+    stdin_open: true
+    environment:
+      <<: *grid-environment
+      TERM: dumb
+      HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/grid/UserServer_Config.xml:/config/UserServer_Config.xml:ro
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      net:
+        condition: service_started
+      db-init-core:
+        condition: service_completed_successfully
+      db-init-rdb:
+        condition: service_completed_successfully
+
+  gridserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-gridserver:${HALCYON_TAG:-dev}
+    environment:
+      <<: *grid-environment
+    volumes:
+      - ./config/grid/GridServer_Config.xml:/config/GridServer_Config.xml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      userserver:
+        condition: service_healthy
+      whip:
+        condition: service_healthy
+
+  messagingserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-messagingserver:${HALCYON_TAG:-dev}
+    environment:
+      <<: *grid-environment
+    volumes:
+      - ./config/grid/MessagingServer_Config.xml:/config/MessagingServer_Config.xml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      gridserver:
+        condition: service_healthy
+
+  # ---- Aperture: one, shared by the regions, as on a single region host -----------------------------
+  aperture:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-aperture:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+      HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
+    volumes:
+      - ./config/aperture/aperture.toml:/config/aperture.toml:ro
+      - aperture-cache:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      messagingserver:
+        condition: service_healthy
+
+  # ---- the regions: two adjacent regions, one per process ------------------------------------------
+  # The grace period is set from the measured time a region takes to stop (docs/containers.md).
+  region-a:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
+    # The sample that ships in the image is the master file under /config/Halcyon.toml: every setting a module
+    # expects has its documented default, and Halcyon.toml and the environment change what differs.
+    command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
+    environment:
+      <<: *simulator-environment
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9000"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9000/health/ready
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-a.toml:/config/Regions/region-a.toml:ro
+      - region-a-data:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
+    depends_on: &region-dependencies
+      aperture:
+        condition: service_healthy
+
+  region-b:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
+    # The sample that ships in the image is the master file under /config/Halcyon.toml: every setting a module
+    # expects has its documented default, and Halcyon.toml and the environment change what differs.
+    command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
+    environment:
+      <<: *simulator-environment
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9001"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9001/health/ready
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-b.toml:/config/Regions/region-b.toml:ro
+      - region-b-data:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
+    depends_on: *region-dependencies
+
+volumes:
+  mysql-data:
+  whip-assets:
+  aperture-cache:
+  region-a-data:
+  region-b-data:

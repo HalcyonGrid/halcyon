@@ -1,0 +1,106 @@
+# The Halcyon test grid (Docker Compose)
+
+A complete Halcyon grid on one machine: MySQL, a WHIP asset server, the user, grid and messaging servers, Aperture
+and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000). It is for developers and
+small test grids. Grid mode only. The images, the health endpoints and everything behind this file are described in
+[docs/containers.md](../../docs/containers.md); the decisions are in [ADR 0028](../../docs/adr/0028-container-images-health-endpoints-and-kubernetes.md).
+
+**Every password and key in it is a throwaway**, set by a `${VARIABLE:-default}` and written in this repository.
+Do not run a grid anyone else can reach with the defaults.
+
+## Start it
+
+You need Docker with Compose v2 and [mise](https://mise.jdx.dev) (or run the two commands by hand).
+
+```sh
+mise run images:build      # docker buildx bake: the six images, tagged :dev (a minute or two)
+mise run grid:up           # docker compose up --wait
+```
+
+`up --wait` returns only when every service is healthy, which is the test that the grid is ready: the databases are
+created, the three grid servers answer, Aperture is up and both regions have registered with the grid server. It took
+about a minute from nothing (MySQL initializes, the schemas are loaded, the default assets are stored) and about 35
+seconds on a second start, on the machine this was measured on.
+
+```sh
+mise run grid:logs         # follow every service's log; add a service name to follow one
+mise run grid:down         # stop it, keep its data
+mise run grid:down -- -v   # stop it and delete the databases and assets
+```
+
+## Make an account and log in
+
+The user server runs with a terminal, so you can attach to its console and use `create user` (until `halcyon-admin`
+does this):
+
+```sh
+docker attach halcyon-testgrid-userserver-1
+User# create user Test User my-password 1000 1000 me@example.com
+```
+
+Detach with **Ctrl-P Ctrl-Q**. (Ctrl-C would stop the server; Ctrl-D closes its input and leaves it running.)
+
+In the viewer (Firestorm, OpenSim version), add a grid with the login URI **`http://127.0.0.1:8002/`**, then log in as
+the account you made. A viewer on the same machine reaches the regions at `127.0.0.1`.
+
+## What is published
+
+On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
+
+| Port | What |
+| --- | --- |
+| 8002 | login (the user server); `HALCYON_LOGIN_PORT` changes the host side |
+| 9000 TCP and UDP | Test Region A: HTTP and the viewers' UDP port |
+| 9001 TCP and UDP | Test Region B |
+| 8000 | Aperture, textures and meshes |
+
+MySQL and WHIP are not published. A region advertises the address in **`HALCYON_PUBLIC_HOST`** (default `127.0.0.1`)
+and the same port numbers, so a viewer on another machine needs `HALCYON_BIND=0.0.0.0` and `HALCYON_PUBLIC_HOST` set
+to this machine's address, before you start the grid: the regions register that address in the database when they start.
+
+## Settings you may change
+
+Set them in the environment or in a `.env` file beside `compose.yaml`.
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `HALCYON_PUBLIC_HOST` | `127.0.0.1` | The address regions advertise to viewers. |
+| `HALCYON_BIND` | `127.0.0.1` | The host address the ports are published on. |
+| `HALCYON_LOGIN_PORT` | `8002` | The host port of the login. |
+| `HALCYON_REGISTRY`, `HALCYON_TAG` | `ghcr.io/halcyongrid`, `dev` | Which images to run. |
+| `HALCYON_REGION_GRACE` | `60s` | How long a region has to stop before it is killed. |
+| `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
+| `HALCYON_GRID_KEY` | a throwaway | The key the grid servers and simulators share. |
+| `HALCYON_APERTURE_TOKEN` | a throwaway | The token between the simulators and Aperture. |
+
+The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configuration only from that file.
+
+## How it is put together
+
+- **One network namespace for the Halcyon processes.** The grid servers call a region back at the address it advertises
+  to viewers, and a region reaches its Aperture there. With 127.0.0.1 as that address, containers on separate networks
+  could not reach each other, so the six Halcyon containers join the network of one small `net` container (Kubernetes'
+  pause container, the same trick a pod uses) and meet on `127.0.0.1`, as the processes of one machine would. `net` is
+  also the only door: it publishes the ports above. MySQL and WHIP are on the ordinary Compose network and found by name.
+- **Start-up order** is `depends_on` with health: MySQL, then `db-init-core` and `db-init-rdb` (`hc-database --init
+  --if-empty`, which leaves an initialized database alone), then the user server, the grid server (and WHIP), the
+  messaging server, Aperture, and the two regions. No probe looks at a dependency; the order is Compose's.
+- **Read-only root filesystems.** Every Halcyon container runs with `read_only: true`, `/tmp` as a tmpfs, `/config`
+  mounted read-only from [config/](config/) and `/data` a named volume. Nothing is written anywhere else.
+- **Configuration.** The simulator reads `config/simulator/Halcyon.toml` on top of the sample that ships in the image
+  (`-config_master`), and each region is a file in `config/regions/`. Secrets and per-region values are
+  `HALCYON__SECTION__KEY` environment variables. The grid servers' XML files stay XML (ADR 0018); a value that starts with
+  `$` in them is read from the environment variable of that name, so the connection string and the key are in the
+  compose file's environment and not in the XML.
+- **The limited MySQL account.** `config/mysql/10-halcyon-user.sh` creates the account Halcyon runs as (`SELECT, INSERT,
+  UPDATE, DELETE` on the two databases) the first time MySQL starts. The databases are created by `db-init-*` as root,
+  because the core schema's trigger needs `SUPER` ([docs/database.md](../../docs/database.md)).
+- **The user server's console** runs with `TERM=dumb`, which gives it the plain line-by-line console: the cursor-moving
+  one needs a real terminal at the other end, and a container with nobody attached has none.
+
+## Checking it
+
+`mise run test:containers` builds the images, runs this compose file under a project name of its own, checks every
+service is healthy, both regions are in the grid database and answer their three health endpoints, makes an account on
+the console and logs it in, stops a region and checks it exited 0 inside its grace period, and takes everything down.
+It needs ports 8000, 8002, 9000 and 9001 on 127.0.0.1 free, so stop this grid first.
