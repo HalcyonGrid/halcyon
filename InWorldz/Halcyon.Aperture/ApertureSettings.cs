@@ -128,10 +128,10 @@ namespace Halcyon.Aperture {
 			return new System.Collections.Concurrent.ConcurrentBag<sbyte>(parsed.Except(forbidden));
 		}
 
-		/// <summary>Whether to log at debug level (the C++ server's debug option; aperture.ini sets the level in the log4net configuration).</summary>
+		/// <summary>Whether to log at debug level (the C++ server's debug option; aperture.toml sets the level in the log4net configuration).</summary>
 		public bool Debug { get; set; }
 
-		/// <summary>The file the old C++ Aperture was configured by, which is read for one release when there is no aperture.ini.</summary>
+		/// <summary>The file the old C++ Aperture was configured by, which is read for one release when there is no aperture.toml.</summary>
 		public const string LEGACY_FILE_NAME = "aperture.cfg";
 
 		/// <summary>The keys of the old aperture.cfg that mean something here.</summary>
@@ -198,7 +198,7 @@ namespace Halcyon.Aperture {
 
 			if (values.TryGetValue("cache_size", out var cacheSize) && cacheSize != "0") {
 				warn($"{LEGACY_FILE_NAME}: cache_size = {cacheSize} was a cache in memory, which this Aperture does not have. " +
-					"Set CachePath in [AssetsRead] of aperture.ini to keep the assets it reads in a folder on disk, which is not limited in size.");
+					"Set CachePath in [AssetsRead] of aperture.toml to keep the assets it reads in a folder on disk, which is not limited in size.");
 			}
 
 			var cloudFiles = values.Keys.Where(key => key == "enable_cloudfiles" || key.StartsWith("cf_", StringComparison.Ordinal)).OrderBy(key => key, StringComparer.Ordinal).ToList();

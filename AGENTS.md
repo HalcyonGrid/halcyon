@@ -34,6 +34,13 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database; `tests/Halcyon.Simulator.Tests/` covers the executable's start-up (launch-line configuration) |
 
+Configuration is TOML (ADR 0016), read through `Halcyon.Configuration` (`OpenSim/Framework/HalcyonConfiguration/`):
+`IConfigSource`/`IConfig` in the shape the code always used, case-insensitive, typed getters that take native TOML values and
+the strings the old format gave. `ConfigurationLoader` layers defaults, the master file, `config/*.toml`, `Halcyon.toml`,
+`HALCYON__SECTION__KEY` environment variables and the command line. An old `.ini` is still read, with a warning, by
+`LegacyIniConfigSource` for one release; `Halcyon --convert-config <file>` converts it (`docs/configuration-migration.md`).
+Sample: `bin/Halcyon.sample.toml`. `tests/Halcyon.Configuration.Tests` pins what nini-core did (its replacement is done).
+
 Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged. Phlox's namespace is `Halcyon.Phlox`.
 The physics engine is `InWorldz/Halcyon.Physics/` (Jolt Physics, ADR physics/0002), ported
 from the PhysX plugin, which is gone. `bin/` holds run-time data (sample config, default assets,
@@ -88,7 +95,7 @@ library inventory), not build output.
 ## Canaries for operator tooling
 
 The website toolkit most grids use reads and writes the database, serves region
-XML and launches regions with `--inimaster`/`--inifile`. Canary tests pin each of those
+XML and launches regions with `--inimaster`/`--inifile` (kept as the old names of `config_master` and `-config`). Canary tests pin each of those
 (`tests/Halcyon.IntegrationTests/OperatorTooling/`, `OpenSim/Framework/Tests/RegionLoaderWebServerTests.cs`,
 `tests/Halcyon.Simulator.Tests/`); [docs/compatibility.md](docs/compatibility.md) lists them. When
 one fails on purpose, update the test, `docs/upgrading.md` and the release notes in the same commit;

@@ -6,8 +6,8 @@ using NUnit.Framework;
 namespace Halcyon.Aperture.Tests.Unit {
 	[TestFixture]
 	public class TestApertureSettings {
-		private static ApertureSettings Read(string ini) {
-			var source = new LegacyIniConfigSource(new System.IO.StringReader(ini));
+		private static ApertureSettings Read(string toml) {
+			var source = TomlConfigSource.Parse(toml, "test");
 			source.Alias.AddAlias("Yes", true);
 			return ApertureSettings.FromIni(source);
 		}
@@ -26,10 +26,10 @@ namespace Halcyon.Aperture.Tests.Unit {
 		public void TestServerSectionIsRead() {
 			var settings = Read(@"
 [Server]
-Address = 127.0.0.1
+Address = ""127.0.0.1""
 Port = 8426
-AdminToken = secret
-AllowedAssetTypes = 0, 12, 49
+AdminToken = ""secret""
+AllowedAssetTypes = ""0, 12, 49""
 [Cache]
 NegativeCacheItemLifetimeSeconds = 0
 ");
@@ -42,23 +42,34 @@ NegativeCacheItemLifetimeSeconds = 0
 		}
 
 		[Test]
+		public void TestAllowedAssetTypesCanBeATomlArray() {
+			var settings = Read(@"
+[Server]
+AdminToken = ""secret""
+AllowedAssetTypes = [0, 12, 49]
+");
+
+			CollectionAssert.AreEquivalent(new sbyte[] { 0, 12, 49 }, settings.Options.ValidTypes);
+		}
+
+		[Test]
 		public void TestWhipServersGroupedSeriallyAndInParallel() {
 			var settings = Read(@"
 [Server]
-AdminToken = secret
+AdminToken = ""secret""
 [AssetsRead]
-Servers = A & B, C
+Servers = ""A & B, C""
 [A]
-Type = WHIP
-Host = a.example
+Type = ""WHIP""
+Host = ""a.example""
 [B]
-Type = whip
-Host = b.example
+Type = ""whip""
+Host = ""b.example""
 Port = 1234
-Password = pw
+Password = ""pw""
 [C]
-Type = WHIP
-Host = c.example
+Type = ""WHIP""
+Host = ""c.example""
 ");
 
 			Assert.AreEqual(0, settings.Problems().Count());
@@ -76,12 +87,12 @@ Host = c.example
 		public void TestCloudFilesAndUnknownSectionsAreSkipped() {
 			var settings = Read(@"
 [Server]
-AdminToken = secret
+AdminToken = ""secret""
 [AssetsRead]
-Servers = Lunacy, Mystery
+Servers = ""Lunacy, Mystery""
 [Lunacy]
-Type = CF
-Username = x
+Type = ""CF""
+Username = ""x""
 [Mystery]
 ");
 
@@ -92,9 +103,9 @@ Username = x
 		public void TestCachePathAloneIsEnoughToServeFrom() {
 			var settings = Read(@"
 [Server]
-AdminToken = secret
+AdminToken = ""secret""
 [AssetsRead]
-CachePath = somewhere
+CachePath = ""somewhere""
 ");
 
 			Assert.AreEqual("somewhere", settings.CachePath);

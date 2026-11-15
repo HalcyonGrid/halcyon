@@ -51,17 +51,17 @@ development, from local disk (leave `asset_server_url` unset and set
 working directory from the sample configuration and is the most reliable
 description of a minimal setup.
 
-1. Create a working directory and copy `bin/Halcyon.sample.ini` into it as
-   `Halcyon.ini`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
+1. Create a working directory and copy `bin/Halcyon.sample.toml` into it as
+   `Halcyon.toml`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
 2. Edit the connection strings (`storage_connection_string` for the region
    database; `estate_connection_string`, `core_connection_string` and
    `user_source` for the core database), and configure assets.
-3. Put a region definition in `Regions/` (see `share/RegionLoading`).
+3. Put a region definition in `Regions/` (a `.toml` with a `[Region]` section, or the older `.xml`; see `share/RegionLoading`).
 4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
 
 Textures and meshes are sent to viewers by [Aperture](docs/aperture/README.md), which runs beside the
 simulator on each region server host (`use_aperture_server = yes`, the default in the sample). Copy
-`bin/aperture.sample.ini` to `aperture.ini`, set `AdminToken` to the simulator's `aperture_server_caps_token`
+`bin/aperture.sample.toml` to `aperture.toml`, set `AdminToken` to the simulator's `aperture_server_caps_token`
 and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the same way. Without it, set
 `use_aperture_server = no` and the simulator sends them itself.
 

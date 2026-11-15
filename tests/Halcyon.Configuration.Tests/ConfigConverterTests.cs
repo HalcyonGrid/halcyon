@@ -1,0 +1,337 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using NUnit.Framework;
+
+namespace Halcyon.Configuration.Tests
+{
+    /// <summary>
+    /// The ini to TOML converter (ADR 0016 decision 6). The proof that it is safe is the equivalence test: for the shipped
+    /// samples and a corpus of awkward cases, what the legacy reader makes of the INI equals what the TOML reader makes of
+    /// the conversion, for every section and key, as text and through every typed getter.
+    /// </summary>
+    [TestFixture]
+    public class ConfigConverterTests
+    {
+        private static string RepositoryRoot()
+        {
+            DirectoryInfo dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Halcyon.slnx")))
+                dir = dir.Parent;
+            Assert.That(dir, Is.Not.Null);
+            return dir.FullName;
+        }
+
+        private static string Outcome(Func<object> call)
+        {
+            try { return Convert.ToString(call(), System.Globalization.CultureInfo.InvariantCulture) + ":" + call().GetType().Name; }
+            catch (Exception e) { return "throws " + e.GetType().Name; }
+        }
+
+        /// <summary>Converts, and asserts the legacy reading of the input equals the TOML reading of the output.</summary>
+        private static string AssertEquivalent(string ini, string name = "test.ini")
+        {
+            ConversionResult result = ConfigConverter.ConvertIni(ini, name);
+            Assert.That(result.Errors, Is.Empty, string.Join("\n", result.Errors));
+
+            ConfigSource legacy = LegacyIniConfigSource.Parse(ini, name);
+            ConfigSource converted = TomlConfigSource.Parse(result.Toml, "converted " + name);
+
+            Assert.That(converted.Configs.Select(c => c.Name).ToArray(), Is.EqualTo(legacy.Configs.Select(c => c.Name).ToArray()), "sections, in order");
+            foreach (IConfig section in legacy.Configs)
+            {
+                IConfig other = converted.Configs[section.Name];
+                Assert.That(other.GetKeys(), Is.EqualTo(section.GetKeys()), "keys of [" + section.Name + "]");
+                Assert.That(other.GetValues(), Is.EqualTo(section.GetValues()), "values of [" + section.Name + "]");
+
+                foreach (string key in section.GetKeys())
+                {
+                    Assert.That(Outcome(() => other.GetBoolean(key)), Is.EqualTo(Outcome(() => section.GetBoolean(key))), key + " as boolean");
+                    Assert.That(Outcome(() => other.GetInt(key)), Is.EqualTo(Outcome(() => section.GetInt(key))), key + " as int");
+                    Assert.That(Outcome(() => other.GetLong(key)), Is.EqualTo(Outcome(() => section.GetLong(key))), key + " as long");
+                    Assert.That(Outcome(() => other.GetDouble(key)), Is.EqualTo(Outcome(() => section.GetDouble(key))), key + " as double");
+                    Assert.That(Outcome(() => other.GetFloat(key)), Is.EqualTo(Outcome(() => section.GetFloat(key))), key + " as float");
+                }
+            }
+            return result.Toml;
+        }
+
+        [TestCase("tests/Halcyon.Configuration.Tests/Fixtures/Halcyon.sample.ini")]
+        [TestCase("tests/Halcyon.Configuration.Tests/Fixtures/aperture.sample.ini")]
+        public void TheShippedSamplesConvertEquivalently(string path)
+        {
+            string toml = AssertEquivalent(File.ReadAllText(Path.Combine(RepositoryRoot(), path)), path);
+            Assert.That(toml, Does.Not.Contain(";") .Or.Contain("#"), "comments are # now");
+        }
+
+        [Test]
+        public void TheSampleKeepsEveryLineExceptItsRewrittenOnes()
+        {
+            string ini = File.ReadAllText(Path.Combine(RepositoryRoot(), "tests/Halcyon.Configuration.Tests/Fixtures/Halcyon.sample.ini"));
+            string[] before = ini.Split('\n');
+            string[] after = ConfigConverter.ConvertIni(ini, "sample").Toml.Split('\n');
+
+            Assert.That(after.Length, Is.EqualTo(before.Length), "line by line: no line is added or lost");
+            for (int i = 0; i < before.Length; i++)
+            {
+                string trimmed = before[i].TrimStart();
+                if (trimmed.Length == 0 || trimmed[0] == ';')
+                    Assert.That(after[i].TrimStart().Length == 0 || after[i].TrimStart()[0] == '#', "line " + (i + 1) + " is a comment or blank");
+                if (trimmed.Length > 0 && trimmed[0] == ';')
+                    Assert.That(after[i], Is.EqualTo(before[i].Replace(";", "#").Substring(0, before[i].IndexOf(';') + 1) + before[i].Substring(before[i].IndexOf(';') + 1)));
+            }
+        }
+
+        [Test]
+        public void TheShippedTomlSamplesKeepEverySettingOfTheIniSamples()
+        {
+            // The hand-polished samples may be reorganised, but no setting may be lost or changed on the way.
+            foreach (string name in new[] { "Halcyon", "aperture" })
+            {
+                ConfigSource ini = LegacyIniConfigSource.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tests/Halcyon.Configuration.Tests/Fixtures", name + ".sample.ini")), name);
+                ConfigSource toml = new TomlConfigSource(Path.Combine(RepositoryRoot(), "bin", name + ".sample.toml"));
+
+                foreach (IConfig section in ini.Configs)
+                {
+                    IConfig other = toml.Configs[section.Name];
+                    Assert.That(other, Is.Not.Null, name + ": section [" + section.Name + "]");
+                    Assert.That(other.GetKeys(), Is.EqualTo(section.GetKeys()), name + ": keys of [" + section.Name + "]");
+                    foreach (string key in section.GetKeys())
+                    {
+                        // The one deliberate edit: "yes" became true, which every boolean getter reads the same way.
+                        string was = section.GetString(key);
+                        string now = other.GetString(key);
+                        if (was.Equals("yes", StringComparison.OrdinalIgnoreCase) && now == "true")
+                            continue;
+                        Assert.That(now, Is.EqualTo(was), name + ": [" + section.Name + "] " + key);
+                    }
+                }
+                Assert.That(toml.Configs.Count, Is.EqualTo(ini.Configs.Count), name + ": no section added");
+            }
+        }
+
+        #region The corpus
+
+        [TestCase("[S]\nk = \"a;b\"\n", "[S]\nk = \"a;b\"\n", TestName = "quoted value with ; inside")]
+        [TestCase("[S]\nk = v ; trailing\n", "[S]\nk = \"v\" # trailing\n", TestName = "trailing comment")]
+        [TestCase("[S]\nk = \"v\" ; trailing\n", "[S]\nk = \"v\" # trailing\n", TestName = "trailing comment after a quoted value")]
+        [TestCase("[S]\nk =\n", "[S]\nk =\"\"\n", TestName = "key with no value")]
+        [TestCase("[Empty]\n[Next]\n", "[Empty]\n[Next]\n", TestName = "empty section")]
+        [TestCase("[S]\n;commented = 1\n    ; indented = 2\n", "[S]\n#commented = 1\n    # indented = 2\n", TestName = "commented-out settings")]
+        [TestCase("[S]\nk = 0123\n", "[S]\nk = \"0123\"\n", TestName = "leading zero stays text")]
+        [TestCase("[S]\nk = 1.50\n", "[S]\nk = \"1.50\"\n", TestName = "1.50 stays text")]
+        [TestCase("[S]\nk = 1.5\nj = 1000.0\n", "[S]\nk = 1.5\nj = 1000.0\n", TestName = "a float whose text round-trips is a float")]
+        [TestCase("[S]\na = yes\nb = True\nc = true\nd = false\n", "[S]\na = \"yes\"\nb = \"True\"\nc = true\nd = false\n", TestName = "yes and True stay text, true and false are booleans")]
+        [TestCase("[S]\na = -5\nb = 0\nc = +5\nd = -0\n", "[S]\na = -5\nb = 0\nc = \"+5\"\nd = \"-0\"\n", TestName = "negative numbers")]
+        [TestCase("[S]\nk = ünï ; ça\n", "[S]\nk = \"ünï\" # ça\n", TestName = "unicode")]
+        [TestCase("[A B]\nk = 1\n[C.D]\nm = 2\n", "[\"A B\"]\nk = 1\n[\"C.D\"]\nm = 2\n", TestName = "section names with spaces and dots")]
+        [TestCase("[S]\nmy key = 1\nk.x = 2\n", "[S]\n\"my key\" = 1\n\"k.x\" = 2\n", TestName = "key names that need quoting")]
+        [TestCase("[S]\nk = a\\b \"c\"\n", "[S]\nk = \"a\\\\b\" # (ignored by the old reader: \"c\")\n", TestName = "a quote ends an unquoted value")]
+        [TestCase("[S]\r\nk = 1\r\n; c\r\n", "[S]\r\nk = 1\r\n# c\r\n", TestName = "Windows line endings kept")]
+        [TestCase("[S]\r\nk = 1\n; c\r\n", "[S]\r\nk = 1\n# c\r\n", TestName = "mixed line endings kept line by line")]
+        [TestCase("[S]\nk = 1", "[S]\nk = 1", TestName = "no final newline")]
+        public void CorpusCaseConvertsAsExpected(string ini, string expected)
+        {
+            Assert.That(AssertEquivalent(ini), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void ADuplicateKeyKeepsTheFirstAndIsReported()
+        {
+            string ini = "[S]\nk = first\nk = second\nK = third\n";
+            ConversionResult result = ConfigConverter.ConvertIni(ini, "d.ini");
+
+            Assert.That(result.Toml, Is.EqualTo("[S]\nk = \"first\"\n# (not converted: repeats line 2; the old reader keeps the first value) k = second\n# (not converted: repeats line 2; the old reader keeps the first value) K = third\n"));
+            Assert.That(result.Notes, Has.Some.Contain("line 3").And.Contain("keeps the first"));
+            Assert.That(AssertEquivalent(ini), Is.EqualTo(result.Toml));
+        }
+
+        [Test]
+        public void ARepeatedSectionKeepsOnlyTheLastAndIsReported()
+        {
+            string ini = "[T]\na = 1\n[S]\nx = 1\n[T]\nb = 2\n";
+            string toml = AssertEquivalent(ini);
+
+            Assert.That(toml, Does.StartWith("# (not converted: section repeated at line 5"));
+            Assert.That(ConfigConverter.ConvertIni(ini, "d.ini").Notes, Has.Some.Contain("line 1").And.Contain("repeated at line 5"));
+        }
+
+        [Test]
+        public void AKeyBeforeTheFirstSectionIsCommentedOut()
+        {
+            string toml = AssertEquivalent("stray = 1\n[S]\nk = 1\n");
+
+            Assert.That(toml, Does.StartWith("# (not converted: a key before the first [section]"));
+        }
+
+        [Test]
+        public void ABomIsKeptByTheCommand()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "halcyon-convert-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string path = Path.Combine(dir, "bom.ini");
+                File.WriteAllBytes(path, new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes("[S]\r\nk = \"é\" ; c\r\n")).ToArray());
+
+                StringWriter output = new StringWriter();
+                Assert.That(ConfigConvertCommand.Run(new[] { "--convert-config", path }, output), Is.EqualTo(0), output.ToString());
+
+                byte[] bytes = File.ReadAllBytes(Path.Combine(dir, "bom.toml"));
+                Assert.That(bytes.Take(3).ToArray(), Is.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "the BOM is kept");
+                Assert.That(Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3), Is.EqualTo("[S]\r\nk = \"é\" # c\r\n"));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void AnInvalidFileIsAnErrorAndNothingIsWritten()
+        {
+            ConversionResult missingEquals = ConfigConverter.ConvertIni("[S]\nnovalue\n", "bad.ini");
+            Assert.That(missingEquals.Success, Is.False);
+            Assert.That(missingEquals.Errors[0], Does.Contain("line 2").And.Contain("assignment"));
+
+            ConversionResult hashComment = ConfigConverter.ConvertIni("[S]\n# not a comment in the old format\n", "bad.ini");
+            Assert.That(hashComment.Success, Is.False, "the old reader rejected it too");
+        }
+
+        #endregion
+
+        #region The website toolkit's Region.ini (ADR 0018)
+
+        [Test]
+        public void TheWebsiteToolkitsTemplateConvertsWithItsPlaceholdersAsText()
+        {
+            string template = "[Startup]\n    region_info_source = \"webserver\"\n    regionload_webserver_url = \"%WebsiteURL%/Regxml.aspx?Port=[Port]\"\n" +
+                "[Network]\n    http_listener_port = [Port]      ; Set to region port\n    internal_ip = %RegIntIP%\n";
+
+            string toml = AssertEquivalent(template);
+            ConfigSource converted = TomlConfigSource.Parse(toml, "template");
+
+            Assert.That(converted.Configs["Network"].GetString("http_listener_port"), Is.EqualTo("[Port]"));
+            Assert.That(converted.Configs["Network"].GetString("internal_ip"), Is.EqualTo("%RegIntIP%"));
+            Assert.That(toml, Does.Contain("http_listener_port = \"[Port]\"      # Set to region port"));
+        }
+
+        [Test]
+        public void AfterTheScriptSubstitutesThePortTheTypedGettersStillReadIt()
+        {
+            // The toolkit's script replaces [Port] in the converted file, between the quotes: http_listener_port = "9500".
+            ConfigSource substituted = TomlConfigSource.Parse("[Network]\nhttp_listener_port = \"9500\"\n", "after");
+
+            Assert.That(substituted.Configs["Network"].GetInt("http_listener_port"), Is.EqualTo(9500));
+            Assert.That((uint)substituted.Configs["Network"].GetInt("http_listener_port", 9000), Is.EqualTo(9500u));
+        }
+
+        #endregion
+
+        #region The other file kinds
+
+        [Test]
+        public void MySqlConnectionIniGetsAMySqlSection()
+        {
+            ConversionResult result = ConfigConverter.ConvertMySqlConnection("; the database\nhostname = localhost\ndatabase=db\npassword = p;w\nport = 3306\n", "mysql_connection.ini");
+
+            Assert.That(result.Errors, Is.Empty);
+            Assert.That(result.Toml, Is.EqualTo("[MySql]\n# the database\nhostname = \"localhost\"\ndatabase = \"db\"\npassword = \"p;w\"\nport = 3306\n"));
+            ConfigSource back = TomlConfigSource.Parse(result.Toml, "x");
+            Assert.That(back.Configs["MySql"].GetString("port"), Is.EqualTo("3306"));
+        }
+
+        [Test]
+        public void ARegionXmlFileGetsARegionSection()
+        {
+            string xml = "<Root>\n  <!-- c -->\n  <Config sim_UUID=\"11111111-2222-3333-4444-555555555555\" sim_name=\"My Region\" sim_location_x=\"1000\" " +
+                "internal_ip_port=\"9500\" allow_alternate_ports=\"false\" outside_ip=\"\" />\n</Root>";
+
+            ConversionResult result = ConfigConverter.ConvertRegionXml(xml, "Regions/default.xml");
+
+            Assert.That(result.Errors, Is.Empty, string.Join("\n", result.Errors));
+            ConfigSource back = TomlConfigSource.Parse(result.Toml, "x");
+            Assert.That(back.Configs["Region"].GetString("sim_name"), Is.EqualTo("My Region"));
+            Assert.That(back.Configs["Region"].GetInt("sim_location_x"), Is.EqualTo(1000));
+            Assert.That(back.Configs["Region"].GetString("outside_ip"), Is.EqualTo(""));
+            Assert.That(result.Notes, Has.Some.Contain("comments"));
+        }
+
+        [Test]
+        public void AGridServerXmlFileIsNotConverted()
+        {
+            ConversionResult result = ConfigConverter.ConvertRegionXml("<Nini><Section Name=\"x\"/></Nini>", "UserServer_Config.xml");
+
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Errors[0], Does.Contain("grid servers"));
+        }
+
+        #endregion
+
+        #region The command
+
+        private string _dir;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _dir = Path.Combine(Path.GetTempPath(), "halcyon-convert-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Directory.Delete(_dir, true);
+        }
+
+        [Test]
+        public void TheCommandWritesBesideTheInputAndNeverEditsOrOverwrites()
+        {
+            string ini = Path.Combine(_dir, "Halcyon.ini");
+            string toml = Path.Combine(_dir, "Halcyon.toml");
+            File.WriteAllText(ini, "[Startup]\ngridmode = true ; g\n");
+
+            StringWriter output = new StringWriter();
+            Assert.That(ConfigConvertCommand.Run(new[] { "--convert-config", ini }, output), Is.EqualTo(0), output.ToString());
+
+            Assert.That(File.ReadAllText(ini), Is.EqualTo("[Startup]\ngridmode = true ; g\n"), "the input is not edited");
+            Assert.That(File.ReadAllText(toml), Is.EqualTo("[Startup]\ngridmode = true # g\n"));
+            Assert.That(output.ToString(), Does.Contain("1 sections, 1 keys (0 strings, 0 integers, 0 floats, 1 booleans)"));
+
+            File.WriteAllText(toml, "mine");
+            output = new StringWriter();
+            Assert.That(ConfigConvertCommand.Run(new[] { "--convert-config", ini }, output), Is.EqualTo(1));
+            Assert.That(File.ReadAllText(toml), Is.EqualTo("mine"), "an existing output is never overwritten");
+            Assert.That(output.ToString(), Does.Contain("already exists"));
+        }
+
+        [Test]
+        public void TheCommandReportsEachFileAndFailsIfAnyFails()
+        {
+            string good = Path.Combine(_dir, "good.ini");
+            string bad = Path.Combine(_dir, "bad.ini");
+            File.WriteAllText(good, "[S]\nk = 1\n");
+            File.WriteAllText(bad, "[S]\nnovalue\n");
+
+            StringWriter output = new StringWriter();
+            Assert.That(ConfigConvertCommand.Run(new[] { "--convert-config", bad, good }, output), Is.EqualTo(1));
+
+            Assert.That(File.Exists(Path.Combine(_dir, "good.toml")), Is.True, "the good file is converted anyway");
+            Assert.That(File.Exists(Path.Combine(_dir, "bad.toml")), Is.False);
+            Assert.That(output.ToString(), Does.Contain("NOT converted").And.Contain("1 file(s) were not converted"));
+        }
+
+        [Test]
+        public void TheSwitchIsRecognisedFirstOnTheCommandLine()
+        {
+            Assert.That(ConfigConvertCommand.IsRequested(new[] { "--convert-config", "x.ini" }), Is.True);
+            Assert.That(ConfigConvertCommand.IsRequested(new[] { "-convert-config", "x.ini" }), Is.True);
+            Assert.That(ConfigConvertCommand.IsRequested(new[] { "-background=true" }), Is.False);
+            Assert.That(ConfigConvertCommand.IsRequested(new string[0]), Is.False);
+        }
+
+        #endregion
+    }
+}

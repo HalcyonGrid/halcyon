@@ -24,23 +24,23 @@ ask, keeps what it has read in a folder.
 ## Starting it
 
 ```sh
-dotnet aperture.dll -inifile=/path/to/aperture.ini     # or ./aperture, the executable beside it
+dotnet aperture.dll -config=/path/to/aperture.toml     # or ./aperture, the executable beside it
 ```
 
 The files are beside `Halcyon.dll` in a release (and in `artifacts/bin/Halcyon/debug/` in a build). Switches:
 
 | Switch | Meaning |
 | --- | --- |
-| `-inifile=PATH` | The configuration file. Default: `aperture.ini` beside the executable. |
+| `-config=PATH` | The configuration file. Default: `aperture.toml` beside the executable (the old name, `-inifile`, still works, and an `aperture.ini` is read when there is no `aperture.toml`; convert it with `Halcyon --convert-config aperture.ini`). |
 | `-logconfig=PATH` | A log4net configuration file in place of the built-in one (log to the console and to `aperture.log` beside the executable). |
 | `-pidfile=PATH` | Where to write the process ID and state, as the simulator's switch does. |
 
 Aperture stops on Ctrl-C and on SIGTERM. If the WHIP server is not up when it starts, it says so and tries again every five
 seconds until it is.
 
-## Configuration: aperture.ini
+## Configuration: aperture.toml
 
-Copy `bin/aperture.sample.ini` to `aperture.ini` and edit it. The format is the same as `Halcyon.ini`'s.
+Copy `bin/aperture.sample.toml` to `aperture.toml` and edit it. The format is TOML, as `Halcyon.toml`'s is ([moving from INI](../configuration-migration.md)): text in quotes, numbers and `true`/`false` without.
 
 ### [Server]
 
@@ -76,10 +76,10 @@ Each server is a section of its own, named in `Servers`:
 ## Moving from the C++ Aperture
 
 Replace `aperture.exe` with the `aperture` of this release and keep its place and its port. **For this release only**, if
-there is no `aperture.ini` and an `aperture.cfg` is beside the executable, Aperture reads the old file and logs a warning
+there is no `aperture.toml` and an `aperture.cfg` is beside the executable, Aperture reads the old file and logs a warning
 that tells you to move to the new one. Do the move; the next release will not read `aperture.cfg`.
 
-| `aperture.cfg` | `aperture.ini` |
+| `aperture.cfg` | `aperture.toml` |
 | --- | --- |
 | `http_listen_port = 8000` | `[Server] Port = 8000` |
 | `caps_token = 2960079` | `[Server] AdminToken = "2960079"` |
@@ -93,12 +93,13 @@ No known grid does.
 
 ## Pointing the simulator at it
 
-In the simulator's `Halcyon.ini`, `[Startup]`:
+In the simulator's `Halcyon.toml`, `[Startup]`:
 
-```ini
-use_aperture_server = yes
-aperture_server_port = 8000          ; the Port in aperture.ini
-aperture_server_caps_token = 2960079 ; the AdminToken in aperture.ini
+```toml
+[Startup]
+use_aperture_server = true
+aperture_server_port = 8000                  # the Port in aperture.toml
+aperture_server_caps_token = "2960079"       # the AdminToken in aperture.toml
 ```
 
 With `use_aperture_server = no` the simulator sends textures and meshes itself, as it always could; Aperture is not
@@ -119,7 +120,7 @@ After=network.target
 [Service]
 User=halcyon
 WorkingDirectory=/opt/halcyon
-ExecStart=/opt/halcyon/aperture -inifile=/opt/halcyon/aperture.ini
+ExecStart=/opt/halcyon/aperture -config=/opt/halcyon/aperture.toml
 Restart=on-failure
 
 [Install]
@@ -129,7 +130,7 @@ WantedBy=multi-user.target
 Put it after your WHIP server if they share a host (`After=whip.service`); it will wait for WHIP anyway.
 
 **Windows.** Aperture does not host itself as a Windows service (it has not been run on Windows on this branch yet), so run
-it from the Task Scheduler: a task with the trigger *At startup*, the action `aperture.exe -inifile=C:\Halcyon\aperture.ini`
+it from the Task Scheduler: a task with the trigger *At startup*, the action `aperture.exe -config=C:\Halcyon\aperture.toml`
 with *Start in* set to the Halcyon folder, run whether or not a user is logged on, with *Restart on failure* ticked.
 
 ## Logs

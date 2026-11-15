@@ -4,7 +4,7 @@ info:
   version: "0.0.0"
   title: Halcyon Remote Admin
   description: |
-    Remote console access is only enabled if in the Halcyon.ini [Startup]::console is "rest" and either [Startup]::gui is false or [Startup]::background is true.
+    Remote console access is only enabled if in the Halcyon.toml [Startup]::console is "rest" and either [Startup]::gui is false or [Startup]::background is true.
 definitions:
   MethodResponseType:
     type: object

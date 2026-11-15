@@ -1,0 +1,160 @@
+# Moving your configuration from INI to TOML
+
+Halcyon reads its configuration from **TOML** files now (ADR 0016), not INI. The setting names are the same, so what
+you know about `Halcyon.ini` still holds. The format around them changed, and one command converts your files.
+
+This page is about the files. The upgrade as a whole, for a grid set up with the website toolkit, is in
+`docs/upgrading.md` when it is written (brief 09, part 2). Nothing the toolkit does with the region XML, the launch
+line or the database changes (ADRs 0017 and 0018).
+
+## The command
+
+```sh
+Halcyon --convert-config Halcyon.ini                         # writes Halcyon.toml beside it
+Halcyon --convert-config Halcyon.ini config/*.ini Region.ini # as many files as you like
+mise run config:convert -- Halcyon.ini                       # the same, from a source checkout
+```
+
+It writes `<name>.toml` next to each file you name. It **never edits the original and never overwrites** a `.toml` that
+is already there (it says so and moves on). It prints, for each file, how many sections and settings it converted and
+anything it noticed. The conversion is read back and compared, key by key, with how the old reader understood the
+original; if they do not agree, nothing is written for that file.
+
+What it converts:
+
+| File | Result |
+| --- | --- |
+| `Halcyon.ini`, `Region.ini`, `config/*.ini`, `aperture.ini` | `<name>.toml`, same sections and keys |
+| `Regions/*.xml` (a region definition: `<Root><Config .../></Root>`) | `Regions/<name>.toml`, a `[Region]` section with the same settings |
+| `mysql_connection.ini` | `mysql_connection.toml`, with the settings in a `[MySql]` section |
+
+What it does not touch: the grid servers' `UserServer_Config.xml`, `GridServer_Config.xml` and
+`MessagingServer_Config.xml`, and `estate_settings.xml`, which stay as they are in this release.
+
+### What the tool does to a file
+
+It works line by line, not by reading the file and writing it out again, so **comments, blank lines, order, spacing,
+commented-out example settings, line endings and a byte-order mark are all kept**.
+
+- `; comment` becomes `# comment`, also after a value.
+- `[Section]` and `key = value` lines are rewritten. A name that is not a plain word (`[My Region.1]`) is quoted:
+  `["My Region.1"]`.
+- A value becomes a TOML **number or `true`/`false` only when it reads back as exactly the same text**. `9000` and `true`
+  stay what they are; `0123`, `1.50`, `yes`, `True`, `+5` and `192.168.0.1` become quoted strings, so nothing changes
+  meaning on the way. Placeholders such as `%RegIntIP%` and `[Port]` become strings too; after your script puts a number
+  in (`http_listener_port = "9500"`), the number is still read as a number.
+- TOML does not allow what INI did quietly, so: a **repeated key** keeps the first value (what the old reader did) and the
+  later ones are commented out with a note; a **repeated section** keeps only the last one and the earlier ones are
+  commented out; a **setting before the first `[section]`** (the old reader ignored it) is commented out. Each is listed
+  in the tool's output with its line number.
+- A line the old reader could not read (no `=`, an unclosed quote, a `#` comment, which was never valid in the old
+  format) stops the conversion of that file with the line number.
+
+### Before and after, from the shipped sample
+
+`bin/Halcyon.sample.ini` (before):
+
+```ini
+    http_listener_ssl = false ; Also create a SSL server
+    http_listener_cn = "localhost" ; Use the cert with the common name
+    http_listener_sslport = 9001 ; Use this port for SSL connections
+```
+
+after the tool:
+
+```toml
+    http_listener_ssl = false # Also create a SSL server
+    http_listener_cn = "localhost" # Use the cert with the common name
+    http_listener_sslport = 9001 # Use this port for SSL connections
+```
+
+The sample that ships is now `bin/Halcyon.sample.toml`. It was made by the tool and then edited by hand (a new header,
+`yes` is `true`); every setting of the old sample is in it with the same value.
+
+## If you do nothing for one release
+
+If there is no `Halcyon.toml` but there is a `Halcyon.ini`, Halcyon reads the old file and carries on, and it logs a
+warning on every start that names the command above. The same holds for the region and drop-in files and for
+`mysql_connection.ini`. The old reader is removed in the release after this one. A file named on the launch line with
+`.ini` in its name (`--inifile=Region.ini`) is read as the old format.
+
+## What changed
+
+**Names stay, case does not matter.** `[Startup] gridmode` is still `gridmode`. Section and setting names are now
+looked up without regard to case (`GridMode` finds `gridmode`), where they used to have to match exactly.
+
+**Typos in numbers are caught.** A setting that cannot be read as the type the code wants (`maxplayers = "ten"`)
+used to stop start-up when it was read; where the code has a default it now uses the default and **logs a warning**.
+Before, an unreadable value with a default also stopped start-up.
+
+**Lists.** A semicolon-separated list is still a string. A TOML array also works where code reads a list: it is read as
+its elements joined with commas.
+
+**Renamed settings and switches.** The old names still work.
+
+| Old | New | Notes |
+| --- | --- | --- |
+| `inifile`, `-inifile` | `config_file`, `-config` | default `Halcyon.toml` (then `Halcyon.ini`) |
+| `inimaster`, `-inimaster` | `config_master` | a path; see below |
+| `inidirectory`, `-inidirectory` | `config_directory` | default `config`; reads `*.toml`, and `*.ini` that have no `.toml` beside them |
+
+Using an old name logs one information line. The launch line the website toolkit gives each region,
+`Halcyon.bat --inimaster=..\Halcyon.ini --inifile=Region.ini`, keeps working: master read first, the region file
+overriding it. (Aperture takes `-config` too; `-inifile` still works there.)
+
+**Removed.**
+- `Halcyon.xml` as a configuration file.
+- Configuration fetched from an HTTP URL (`inimaster` or `inifile` as `http://...`). Save the file and name it. This is
+  about the main configuration only: **a region definition fetched from the website
+  (`region_info_source = "webserver"`, `regionload_webserver_url`) works as it always has**, and so do region XML
+  files on disk.
+- Nini's `Include` and `${section|key}` expansion. Nothing shipped used them.
+
+**Region definitions on disk.** `Regions/*.toml` is the form now, one region per file, in a `[Region]` section with the
+same settings the XML file had as attributes. `Regions/*.xml` is still read (there is no date for removing it); if a `.toml`
+and an `.xml` have the same name, the `.toml` is used. A first start with no region files writes `Regions/default.toml`.
+The console's `create region <name> <file.toml>` writes TOML.
+
+**Saving.** The console's `config save` writes the current settings as generated TOML. **Comments are not kept** on that
+path; keep your own file for what you want to annotate.
+
+## Layers
+
+Each layer overrides the ones before it:
+
+1. built-in defaults
+2. the master file (`config_master`, a path to a file; given as `-config_master=` or `-inimaster=`)
+3. `config/*.toml`, in name order (or the folder `config_directory` names)
+4. `Halcyon.toml` (or the file `-config` names)
+5. environment variables
+6. the command line
+
+At start-up the log names every layer that was used (`[CONFIG] Layer: main file /path/Halcyon.toml`), and for the
+environment the variable names, never the values. To find which layer set a value, read those lines in order: the last
+layer that names the setting won. Settings that look like secrets (a name with `password`, `key`, `secret`, `token`,
+`connection_string`) are never logged with their values.
+
+## Environment variables
+
+`HALCYON__<SECTION>__<KEY>` sets `[Section] key`. The prefix is `HALCYON` and the separator is **two** underscores;
+names ignore case; a section or key whose own name contains two underscores cannot be set this way. Values are text and
+read through the same typed getters, so `HALCYON__NETWORK__HTTP_LISTENER_PORT=9500` is a number. This is the way to keep
+a password out of a file and to configure a container:
+
+```yaml
+# docker-compose.yaml (a sketch; docs for the container images come with brief 26)
+services:
+  halcyon:
+    image: halcyon
+    volumes:
+      - ./Halcyon.toml:/halcyon/Halcyon.toml:ro      # everything that is not secret
+    environment:
+      HALCYON__STARTUP__CORE_CONNECTION_STRING: "Data Source=db;Database=halcyon;User ID=halcyon;password=${DB_PASSWORD}"
+      HALCYON__STARTUP__STORAGE_CONNECTION_STRING: "Data Source=db;Database=halcyon_rdb;User ID=halcyon;password=${DB_PASSWORD}"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9000"
+```
+
+## Unchanged
+
+The grid servers' `*_Config.xml` files, `estate_settings.xml`, the library and asset-set lists under `bin/inventory` and
+`bin/assets`, the region XML the website serves, the database, and the command-line switches that are not about files.

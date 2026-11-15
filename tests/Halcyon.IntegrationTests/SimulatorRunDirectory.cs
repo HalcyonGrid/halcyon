@@ -68,9 +68,8 @@ namespace Halcyon.IntegrationTests
             CopyDirectory(Path.Combine(repository, "bin", "inventory"), Path.Combine(runDirectory, "inventory"));
             CopyDirectory(Path.Combine(repository, "bin", "data"), Path.Combine(runDirectory, "data"));
 
-            // The configuration the operator would have: the sample, edited, as Halcyon.toml. (The sample is still
-            // INI until brief 07's last stage; the legacy reader reads it and the TOML source writes the result.)
-            ConfigSource config = new LegacyIniConfigSource(Path.Combine(repository, "bin", "Halcyon.sample.ini"));
+            // The configuration the operator would have: the sample, edited, as Halcyon.toml.
+            ConfigSource config = new TomlConfigSource(Path.Combine(repository, "bin", "Halcyon.sample.toml"));
 
             // Region data (prims, terrain, parcels) is in the region database; estates are in core.
             Secret(config, "Startup", "storage_connection_string", HalcyonDatabase.RegionConnectionString, environment);

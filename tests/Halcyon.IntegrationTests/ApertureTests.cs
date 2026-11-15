@@ -85,23 +85,23 @@ namespace Halcyon.IntegrationTests
             store.AddAsset(m_animation, AssetRequestInfo.InternalRequest());
             store.AddAsset(m_notecard, AssetRequestInfo.InternalRequest());
 
-            // aperture.ini, made from the sample that ships (bin/aperture.sample.ini), as the operator would.
+            // aperture.toml, made from the sample that ships (bin/aperture.sample.toml), as the operator would.
             int port = ChildProcess.FreeTcpPort();
             m_runDirectory = Path.Combine(Path.GetTempPath(), "aperture-it-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(m_runDirectory);
 
-            string ini = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "aperture.sample.ini"));
+            string ini = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "aperture.sample.toml"));
             ini = Replace(ini, "AdminToken = \"\"", "AdminToken = \"" + Token + "\"");
-            ini = Replace(ini, ";Port = 8000", "Port = " + port);
-            ini = Replace(ini, ";Servers = \"\"", "Servers = \"AssetWHIP1\"");
-            ini = Replace(ini, ";Type = \"WHIP\"", "Type = \"WHIP\"");
-            ini = Replace(ini, ";Host = \"\"", "Host = \"" + WhipServer.Host + "\"");
-            ini = Replace(ini, ";Port = 32700", "Port = " + WhipServer.MappedPort);
-            ini = Replace(ini, ";Password = \"changeme\"", "Password = \"" + WhipServer.Password + "\"");
-            string iniPath = Path.Combine(m_runDirectory, "aperture.ini");
+            ini = Replace(ini, "#Port = 8000", "Port = " + port);
+            ini = Replace(ini, "#Servers = \"\"", "Servers = \"AssetWHIP1\"");
+            ini = Replace(ini, "#Type = \"WHIP\"", "Type = \"WHIP\"");
+            ini = Replace(ini, "#Host = \"\"", "Host = \"" + WhipServer.Host + "\"");
+            ini = Replace(ini, "#Port = 32700", "Port = " + WhipServer.MappedPort);
+            ini = Replace(ini, "#Password = \"changeme\"", "Password = \"" + WhipServer.Password + "\"");
+            string iniPath = Path.Combine(m_runDirectory, "aperture.toml");
             File.WriteAllText(iniPath, ini);
 
-            m_aperture = new ChildProcess("Halcyon.Aperture", "aperture", m_runDirectory, new[] { "-inifile=" + iniPath });
+            m_aperture = new ChildProcess("Halcyon.Aperture", "aperture", m_runDirectory, new[] { "-config=" + iniPath });
             m_http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + port), Timeout = TimeSpan.FromSeconds(30) };
 
             await m_aperture.WaitForHttp(m_http.BaseAddress + "CAPS/HTT/TEST", TimeSpan.FromSeconds(60));
@@ -121,7 +121,7 @@ namespace Halcyon.IntegrationTests
 
         private static string Replace(string text, string from, string to)
         {
-            Assert.That(text, Does.Contain(from), "aperture.sample.ini no longer has the line this test edits: " + from);
+            Assert.That(text, Does.Contain(from), "aperture.sample.toml no longer has the line this test edits: " + from);
             return text.Replace(from, to);
         }
 

@@ -115,6 +115,13 @@ namespace OpenSim
                 return;
             }
 
+            // A one-off tool, not a start-up: converts old configuration files to TOML (ADR 0016).
+            if (Halcyon.Configuration.ConfigConvertCommand.IsRequested(args))
+            {
+                Environment.ExitCode = Halcyon.Configuration.ConfigConvertCommand.Run(args, Console.Out);
+                return;
+            }
+
             // Under any circumstance other than an explicit exit the exit code should be 1.
             Environment.ExitCode = 1;
 

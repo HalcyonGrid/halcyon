@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Configuration.Tests.Characterization
 {
     /// <summary>
-    /// A snapshot of every section, key and value that nini-core reads from the INI files shipped in the repository.
+    /// A snapshot of every section, key and value that nini-core read from the last INI samples shipped (kept in Fixtures/ now that the shipped samples are TOML).
     /// (tests/ChattelTests/ChattelTests.ini is Chattel's own format, not Nini's, and is not covered.)
     /// The snapshots were written from nini-core and
     /// are compared against the legacy reader; set HALCYON_UPDATE_SNAPSHOTS=1 to rewrite them, only on purpose.
@@ -40,8 +40,8 @@ namespace Halcyon.Configuration.Tests.Characterization
             return text.ToString();
         }
 
-        [TestCase("bin/Halcyon.sample.ini", "Halcyon.sample.ini.txt")]
-        [TestCase("bin/aperture.sample.ini", "aperture.sample.ini.txt")]
+        [TestCase("tests/Halcyon.Configuration.Tests/Fixtures/Halcyon.sample.ini", "Halcyon.sample.ini.txt")]
+        [TestCase("tests/Halcyon.Configuration.Tests/Fixtures/aperture.sample.ini", "aperture.sample.ini.txt")]
         public void TheSampleReadsAsRecorded(string repositoryPath, string snapshot)
         {
             string text = File.ReadAllText(Path.Combine(RepositoryRoot(), repositoryPath));

@@ -9,7 +9,7 @@ tell you whether any of it feels right. This list is for someone who knows how t
 content should behave to go through in a viewer.
 
 Every check below says what to try, what PhysX did, what may differ, and what tunes it. A
-**setting** is in the `[Jolt]` section of `Halcyon.ini` (see `bin/Halcyon.sample.ini`; an old
+**setting** is in the `[Jolt]` section of `Halcyon.toml` (see `bin/Halcyon.sample.toml`; an old
 `[InWorldz.PhysxPhysics]` section is read when there is no `[Jolt]`). A **constant** is in the
 code under `InWorldz/Halcyon.Physics/` and needs a rebuild to change. Where nothing tunes a
 difference, it says so.

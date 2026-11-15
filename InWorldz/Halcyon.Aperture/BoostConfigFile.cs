@@ -31,7 +31,7 @@ namespace Halcyon.Aperture {
 	/// <summary>
 	/// A reader for the file format of the C++ Aperture's aperture.cfg, which was read by Boost program_options:
 	/// "key = value" lines, "#" comments and blank lines, and "[section]" headers that prefix the keys under them
-	/// ("section.key"). It is not the Nini format of aperture.ini, and it is read only to let an old configuration keep
+	/// ("section.key"). It is not the format of aperture.toml, and it is read only to let an old configuration keep
 	/// working for one release (ADR 0027).
 	/// </summary>
 	internal static class BoostConfigFile {

@@ -64,6 +64,12 @@ run = [
   "dotnet pack InWorldz/Chattel-AssetTools/Chattel-AssetTools.csproj -c Release --output artifacts/packages",
 ]
 
+# Converts INI configuration files (and region XML, and mysql_connection.ini) to TOML, beside the originals:
+#   mise run config:convert -- bin/Halcyon.ini Regions/default.xml
+[tasks."config:convert"]
+description = "Convert old configuration files to TOML: mise run config:convert -- <file>..."
+run = "dotnet run --project InWorldz/Halcyon/Halcyon.csproj -- --convert-config"
+
 [tasks.clean]
 description = "Remove build output"
 run = "dotnet clean Halcyon.slnx && rm -rf artifacts"

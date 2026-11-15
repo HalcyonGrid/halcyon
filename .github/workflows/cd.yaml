@@ -54,7 +54,7 @@ jobs:
           done
           # Run-time data the servers read from their working directory.
           cp -r bin/assets bin/inventory bin/data publish/halcyon/
-          cp bin/Halcyon.sample.ini bin/halcyon-core-base.sql bin/halcyon-rdb-base.sql LICENSE README.md publish/halcyon/
+          cp bin/Halcyon.sample.toml bin/halcyon-core-base.sql bin/halcyon-rdb-base.sql LICENSE README.md publish/halcyon/
 
       - name: Archive
         shell: bash

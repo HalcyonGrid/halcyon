@@ -36,7 +36,7 @@ A path split at `/` has, counting the empty piece before the first `/` as piece 
 
 ## Control routes
 
-The token is `AdminToken` in `aperture.ini` (`aperture_server_caps_token` in the simulator's `Halcyon.ini`), compared exactly,
+The token is `AdminToken` in `aperture.toml` (`aperture_server_caps_token` in the simulator's `Halcyon.toml`), compared exactly,
 case and all. A wrong token is `400` and changes nothing. A reply that succeeds is `200` with an empty body and
 `Content-Length: 0`; every failure is `400` with a small HTML page.
 
