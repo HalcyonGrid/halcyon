@@ -45,11 +45,7 @@ namespace OpenSim.Framework.Communications.Osp
             m_commsManager = commsManager;
         }
             
-        public string Name { get { return "OspInventoryWrapperPlugin"; } }
-        public string Version { get { return "0.1"; } }
-        public void Initialize() {}       
         public void Initialize(string connect) {}
-        public void Dispose() {}
 
         public InventoryItemBase getInventoryItem(UUID item)
         {

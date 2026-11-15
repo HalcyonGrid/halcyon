@@ -43,25 +43,11 @@ using OpenSim.Region.Communications.OGS1;
 
 namespace OpenSim.ApplicationPlugins.CreateCommsManager
 {
-    public class CreateCommsManagerPlugin : IApplicationPlugin
+    public class CommunicationsStartup : IStartupStep
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        #region IApplicationPlugin Members
-
-        // TODO: required by IPlugin, but likely not at all right
-        private string m_name = "CreateCommsManagerPlugin";
-        private string m_version = "0.0";
-
-        public string Version
-        {
-            get { return m_version; }
-        }
-
-        public string Name
-        {
-            get { return m_name; }
-        }
+        #region IStartupStep Members
 
         protected OpenSimBase m_openSim;
 
@@ -72,12 +58,6 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
         protected IHyperlink HGServices = null;
 
         protected IRegionCreator m_regionCreator;
-
-        public void Initialize()
-        {
-            m_log.Info("[LOADREGIONS]: " + Name + " cannot be default-initialized!");
-            throw new PluginNotInitializedException(Name);
-        }
 
         public void Initialize(OpenSimBase openSim)
         {
@@ -99,10 +79,6 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
             {
                 m_regionCreator.OnNewRegionCreated += RegionCreated;
             }
-        }
-
-        public void Dispose()
-        {
         }
 
         #endregion

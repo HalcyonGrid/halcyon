@@ -41,36 +41,16 @@ using OpenSim.Region.CoreModules.Scripting.XMLRPC;
 
 namespace OpenSim.ApplicationPlugins.LoadRegions
 {
-    public class LoadRegionsPlugin : IApplicationPlugin, IRegionCreator
+    public class LoadRegionsStartup : IStartupStep, IRegionCreator
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         public event NewRegionCreated OnNewRegionCreated;
         private NewRegionCreated m_newRegionCreatedHandler;
 
-        #region IApplicationPlugin Members
-
-        // TODO: required by IPlugin, but likely not at all right
-        private string m_name = "LoadRegionsPlugin";
-        private string m_version = "0.0";
-
-        public string Version
-        {
-            get { return m_version; }
-        }
-
-        public string Name
-        {
-            get { return m_name; }
-        }
+        #region IStartupStep Members
 
         protected OpenSimBase m_openSim;
-
-        public void Initialize()
-        {
-            m_log.Error("[LOADREGIONS]: " + Name + " cannot be default-initialized!");
-            throw new PluginNotInitializedException(Name);
-        }
 
         public void Initialize(OpenSimBase openSim)
         {
@@ -142,10 +122,6 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
             {
                 region.InformNeighborsImUp().FireAndForget();
             }
-        }
-
-        public void Dispose()
-        {
         }
 
         #endregion

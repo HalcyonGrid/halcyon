@@ -39,7 +39,7 @@ namespace OpenSim.Data
     /// <summary>
     /// Plugin that loads an inventory storage provider
     /// </summary>
-    public interface IInventoryStoragePlugin : IPlugin
+    public interface IInventoryStoragePlugin
     {
         /// <summary>
         /// Initializes the plugin with startup parameters

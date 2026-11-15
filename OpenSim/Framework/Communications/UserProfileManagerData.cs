@@ -145,7 +145,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to add user via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to add user via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
         }
@@ -163,7 +163,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to add agent via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to add agent via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
             return result;
@@ -207,7 +207,7 @@ namespace OpenSim.Framework.Communications
                 catch (Exception)
                 {
                     m_log.Error(
-                        "[USERSTORAGE]: Unable to generate AgentPickerData via  " + plugin.Name + "(" + query + ")");
+                        "[USERSTORAGE]: Unable to generate AgentPickerData via  " + plugin.GetType().Name + "(" + query + ")");
                 }
             }
 
@@ -230,7 +230,7 @@ namespace OpenSim.Framework.Communications
                 {
                     m_log.ErrorFormat(
                         "[USERSTORAGE]: Unable to set user {0} {1} via {2}: {3}", 
-                        profile.FirstName, profile.SurName, plugin.Name, e.ToString());
+                        profile.FirstName, profile.SurName, plugin.GetType().Name, e.ToString());
                 }
             }
             
@@ -281,7 +281,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to find user via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to find user via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
 
@@ -306,7 +306,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to find user via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to find user via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
 
@@ -332,7 +332,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to find user via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to find user via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
 
@@ -354,7 +354,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to GetUserFriendList via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to GetUserFriendList via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
 
@@ -376,7 +376,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to GetFriendRegionInfos via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to GetFriendRegionInfos via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
             
@@ -394,7 +394,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to Store WebLoginKey via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to Store WebLoginKey via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
         }
@@ -410,7 +410,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to AddNewUserFriend via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to AddNewUserFriend via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
         }
@@ -426,7 +426,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to RemoveUserFriend via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to RemoveUserFriend via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
         }
@@ -442,7 +442,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[USERSTORAGE]: Unable to UpdateUserFriendPerms via " + plugin.Name + "(" + e.ToString() + ")");
+                    m_log.Error("[USERSTORAGE]: Unable to UpdateUserFriendPerms via " + plugin.GetType().Name + "(" + e.ToString() + ")");
                 }
             }
         }
@@ -468,7 +468,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to find user appearance {0} via {1} ({2})", uuid.ToString(), plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to find user appearance {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
                 }
             }
             
@@ -493,7 +493,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to find user appearance {0} via {1} ({2})", uuid.ToString(), plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to find user appearance {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
                 }
             }
 
@@ -511,7 +511,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to update user appearance {0} via {1} ({2})", uuid.ToString(), plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to update user appearance {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
                 }
             }
         }
@@ -527,7 +527,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to add bot outfit {0} via {1} ({2})", uuid.ToString(), plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to add bot outfit {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
                 }
             }
         }
@@ -543,7 +543,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to remove bot outfit {0} via {1} ({2})", uuid.ToString(), plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to remove bot outfit {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
                 }
             }
         }
@@ -561,7 +561,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to get bot outfits {0} via {1} ({2})", uuid.ToString(), plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to get bot outfits {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
                 }
             }
             return null;
@@ -580,7 +580,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to save user preferences {0} via {1} ({2})", userPrefs.UserId, plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to save user preferences {0} via {1} ({2})", userPrefs.UserId, plugin.GetType().Name, e.ToString());
                 }
             }
         }
@@ -598,7 +598,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to retrieve user preferences {0} via {1} ({2})", uuid, plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to retrieve user preferences {0} via {1} ({2})", uuid, plugin.GetType().Name, e.ToString());
                 }
             }
 
@@ -622,7 +622,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to get baked textures via {0} ({1})", plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to get baked textures via {0} ({1})", plugin.GetType().Name, e.ToString());
                 }
             }
             return null;
@@ -639,7 +639,7 @@ namespace OpenSim.Framework.Communications
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[USERSTORAGE]: Unable to set baked textures via {0} ({1})", plugin.Name, e.ToString());
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to set baked textures via {0} ({1})", plugin.GetType().Name, e.ToString());
                 }
             }
         }

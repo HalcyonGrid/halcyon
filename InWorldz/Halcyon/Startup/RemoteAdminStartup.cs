@@ -56,36 +56,18 @@ using OpenSim.Region.Framework.Scenes;
 
 namespace InWorldz.RemoteAdmin
 {
-    class RemoteAdminPlugin : IApplicationPlugin
+    class RemoteAdminStartup : IStartupStep, IDisposable
     {
 
         #region Declares
         
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private string m_name = "RemoteAdmin";
-        private string m_version = "0.0";
         private static Object rslock = new Object();
         private RemoteAdmin m_admin = null;
         private OpenSimBase m_app = null;
 
         #endregion
-
-        public string Version
-        {
-            get { return m_version; }
-        }
-
-        public string Name
-        {
-            get { return m_name; }
-        }
-
-        public void Initialize()
-        {
-            m_log.Info("[RADMIN]: " + Name + " cannot be default-initialized!");
-            throw new PluginNotInitializedException(Name);
-        }
 
         public void Initialize(OpenSimBase openSim)
         {

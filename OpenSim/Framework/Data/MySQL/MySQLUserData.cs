@@ -54,12 +54,6 @@ namespace OpenSim.Data.MySQL
         private string m_appearanceTableName = "avatarappearance";
         private string m_attachmentsTableName = "avatarattachments";
 
-        public override void Initialize()
-        {
-            m_log.Info("[MySQLUserData]: " + Name + " cannot be default-initialized!");
-            throw new PluginNotInitializedException(Name);
-        }
-
         /// <summary>
         /// Initialize User Interface
         /// Loads and initializes the MySQL storage plugin
@@ -75,10 +69,6 @@ namespace OpenSim.Data.MySQL
             {
                 m_log.Info("[MySQLUserData.InWorldz]: Started");
             }
-        }
-
-        public override void Dispose()
-        {
         }
 
         public override void SaveUserPreferences(UserPreferencesData userPrefs)
@@ -1631,24 +1621,6 @@ namespace OpenSim.Data.MySQL
                 m_log.Error(e.ToString());
                 return null;
             }
-        }
-
-        /// <summary>
-        /// Database provider name
-        /// </summary>
-        /// <returns>Provider name</returns>
-        public override string Name
-        {
-            get { return "MySQL Userdata Interface"; }
-        }
-
-        /// <summary>
-        /// Database provider version
-        /// </summary>
-        /// <returns>provider version</returns>
-        public override string Version
-        {
-            get { return "0.1"; }
         }
 
         public List<AvatarAttachment> GetUserAttachments(UUID agentID)

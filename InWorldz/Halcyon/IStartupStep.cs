@@ -9,7 +9,7 @@
  *     * Redistributions in binary form must reproduce the above copyright
  *       notice, this list of conditions and the following disclaimer in the
  *       documentation and/or other materials provided with the distribution.
- *     * Neither the name of the OpenSim Project nor the
+ *     * Neither the name of the OpenSimulator Project nor the
  *       names of its contributors may be used to endorse or promote products
  *       derived from this software without specific prior written permission.
  *
@@ -25,40 +25,25 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
+using OpenSim.Framework;
 
-namespace OpenSim.Framework
+namespace OpenSim
 {
     /// <summary>
-    /// Exception thrown if Initialize has been called, but failed.
+    /// One step of the simulator's start-up sequence (<see cref="OpenSimBase"/>.RunStartupSteps).
+    /// The steps are a fixed, ordered list: nothing is discovered or loaded by name.
     /// </summary>
-    public class PluginNotInitializedException : Exception
-    {
-        public PluginNotInitializedException () : base() {}
-        public PluginNotInitializedException (string msg) : base(msg) {}
-        public PluginNotInitializedException (string msg, Exception e) : base(msg, e) {}
-    }
-
-    /// <summary>
-    /// This interface, describes a generic plugin
-    /// </summary>
-    public interface IPlugin : IDisposable
+    public interface IStartupStep
     {
         /// <summary>
-        /// Returns the plugin version
+        /// Runs the step. Steps run in list order, each before the next one starts.
         /// </summary>
-        /// <returns>Plugin version in MAJOR.MINOR.REVISION.BUILD format</returns>
-        string Version { get; }
+        /// <param name="openSim">The Application instance</param>
+        void Initialize(OpenSimBase openSim);
 
         /// <summary>
-        /// Returns the plugin name
+        /// Called, in list order, once every step has been initialized
         /// </summary>
-        /// <returns>Plugin name, eg MySQL User Provider</returns>
-        string Name { get; }
-
-        /// <summary>
-        /// Default-initializes the plugin
-        /// </summary>
-        void Initialize();
+        void PostInitialize();
     }
 }

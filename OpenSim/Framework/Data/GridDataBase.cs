@@ -43,11 +43,7 @@ namespace OpenSim.Data
         public abstract DataResponse UpdateProfile(RegionProfileData profile);
         public abstract DataResponse DeleteProfile(string uuid);
 
-        public abstract void Initialize();
         public abstract void Initialize(string connect);
-        public abstract void Dispose();
 
-        public abstract string Name { get; }
-        public abstract string Version { get; }
     }
 }

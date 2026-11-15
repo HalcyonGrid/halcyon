@@ -94,7 +94,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 }
                 catch (Exception)
                 {
-                    m_log.Warn("[storage]: Unable to write log via " + plugin.Name);
+                    m_log.Warn("[storage]: Unable to write log via " + plugin.GetType().Name);
                 }
             }
         }
@@ -136,7 +136,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 catch (Exception ex)
                 {
                     m_log.Debug("[storage]: " + ex.Message);
-                    m_log.Warn("[storage]: Unable to find region " + handle.ToString() + " via " + plugin.Name);
+                    m_log.Warn("[storage]: Unable to find region " + handle.ToString() + " via " + plugin.GetType().Name);
                 }
             }
             return null;
@@ -157,7 +157,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 }
                 catch
                 {
-                    m_log.Warn("[storage]: Unable to find region " + regionName + " via " + plugin.Name);
+                    m_log.Warn("[storage]: Unable to find region " + regionName + " via " + plugin.GetType().Name);
                 }
             }
             return null;
@@ -175,7 +175,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 }
                 catch
                 {
-                    m_log.Warn("[storage]: Unable to query regionblock via " + plugin.Name);
+                    m_log.Warn("[storage]: Unable to query regionblock via " + plugin.GetType().Name);
                 }
             }
 
@@ -195,7 +195,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 }
                 catch
                 {
-                    m_log.Warn("[storage]: Unable to query regionblock via " + plugin.Name);
+                    m_log.Warn("[storage]: Unable to query regionblock via " + plugin.GetType().Name);
                 }
             }
 
@@ -221,7 +221,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 catch (Exception e)
                 {
                     m_log.Warn("[LOGIN END]: " +
-                                          "Unable to login region " + sim.ToString() + " via " + plugin.Name);
+                                          "Unable to login region " + sim.ToString() + " via " + plugin.GetType().Name);
                     m_log.Warn("[LOGIN END]: " + e.ToString());
                 }
             }
@@ -244,7 +244,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 }
                 catch (Exception)
                 {
-                    m_log.Error("storage Unable to delete region " + uuid + " via " + plugin.Name);
+                    m_log.Error("storage Unable to delete region " + uuid + " via " + plugin.GetType().Name);
                     //MainLog.Instance.Warn("storage", e.ToString());
                     insertResponse = DataResponse.RESPONSE_ERROR;
                 }
@@ -279,7 +279,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 }
                 catch (Exception e)
                 {
-                    m_log.Warn("[GRID]: GetRegionPlugin Handle " + plugin.Name + " unable to add new sim: " +
+                    m_log.Warn("[GRID]: GetRegionPlugin Handle " + plugin.GetType().Name + " unable to add new sim: " +
                                                   e.ToString());
                 }
             }

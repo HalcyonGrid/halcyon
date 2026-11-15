@@ -34,7 +34,7 @@ namespace OpenSim.Data
     /// <summary>
     /// An interface for accessing inventory data from a storage server
     /// </summary>
-    public interface IInventoryDataPlugin : IPlugin
+    public interface IInventoryDataPlugin
     {
         /// <summary>
         /// Initializes the interface

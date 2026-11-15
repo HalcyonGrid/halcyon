@@ -50,7 +50,7 @@ namespace InWorldz.ApplicationPlugins.ChatLog
     /// 
     /// into Halcyon.ini.
     /// </summary>
-    public class InworldzChatLogMessageFileBackend : IApplicationPlugin, IChatMessageLogBackend
+    public class ChatLogFileBackend : IStartupStep, IChatMessageLogBackend, IDisposable
     {
         #region Declares
 
@@ -63,7 +63,7 @@ namespace InWorldz.ApplicationPlugins.ChatLog
 
         #endregion
 
-        #region IApplicationPlugin Members
+        #region IStartupStep Members
 
         public void Initialize(OpenSimBase openSim)
         {
@@ -81,20 +81,6 @@ namespace InWorldz.ApplicationPlugins.ChatLog
         }
 
         public void PostInitialize()
-        {
-        }
-
-        public string Version
-        {
-            get { return "1.0.0"; }
-        }
-
-        public string Name
-        {
-            get { return "InworldzChatLogMessageFileBackend"; }
-        }
-
-        public void Initialize()
         {
         }
 

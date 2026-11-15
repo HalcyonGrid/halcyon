@@ -35,7 +35,7 @@ namespace OpenSim.Data
     /// <summary>
     /// An interface for connecting to user storage servers.
     /// </summary>
-    public interface IUserDataPlugin : IPlugin
+    public interface IUserDataPlugin
     {
         /// <summary>
         /// Returns a user profile from a database via their UUID

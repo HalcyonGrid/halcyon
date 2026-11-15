@@ -45,12 +45,6 @@ namespace OpenSim.Data.MySQL
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private ConnectionFactory _connFactory;
 
-        override public void Initialize()
-        {
-            m_log.Info("[MySQLGridData]: " + Name + " cannot be default-initialized!");
-            throw new PluginNotInitializedException (Name);
-        }
-
         /// <summary>
         /// <para>Initializes Grid interface</para>
         /// <para>
@@ -72,32 +66,6 @@ namespace OpenSim.Data.MySQL
             {
                 m_log.Info("[MySQLGridData.InWorldz]: Sucessfully made connection to database");
             }
-        }
-
-        /// <summary>
-        /// Shuts down the grid interface
-        /// </summary>
-        override public void Dispose()
-        {
-
-        }
-
-        /// <summary>
-        /// Returns the plugin name
-        /// </summary>
-        /// <returns>Plugin name</returns>
-        override public string Name
-        {
-            get { return "MySql OpenGridData"; }
-        }
-
-        /// <summary>
-        /// Returns the plugin version
-        /// </summary>
-        /// <returns>Plugin version</returns>
-        override public string Version
-        {
-            get { return "0.1"; }
         }
 
         /// <summary>

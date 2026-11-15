@@ -74,11 +74,7 @@ namespace OpenSim.Data
 
         public abstract void LogoutUsers(UUID regionID);
 
-        public abstract string Version {get;}
-        public abstract string Name {get;}
         public abstract void Initialize(string connect);
-        public abstract void Initialize();
-        public abstract void Dispose();
 
         public abstract void SaveUserPreferences(UserPreferencesData userPrefs);
         public abstract UserPreferencesData RetrieveUserPreferences(UUID userId);

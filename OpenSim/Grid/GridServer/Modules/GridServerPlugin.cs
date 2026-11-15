@@ -68,24 +68,6 @@ namespace OpenSim.Grid.GridServer.Modules
 
         #endregion
 
-        #region IPlugin Members
-
-        public string Version
-        {
-            get { return "0.0"; }
-        }
-
-        public string Name
-        {
-            get { return "GridServerPlugin"; }
-        }
-
-        public void Initialize()
-        {
-        }
-
-        #endregion
-
         protected virtual void SetupGridServices()
         {
            // m_log.Info("[DATA]: Connecting to Storage Server");

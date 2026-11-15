@@ -62,32 +62,5 @@ namespace Halcyon.Data.Inventory.MySQL
 
         #endregion
 
-        #region IPlugin Members
-
-        public string Version
-        {
-            get { return "1.0.0"; }
-        }
-
-        public string Name
-        {
-            get { return "Halcyon.Data.Inventory.MySQL";  }
-        }
-
-        public void Initialize()
-        {
-            
-        }
-
-        #endregion
-
-        #region IDisposable Members
-
-        public void Dispose()
-        {
-            
-        }
-
-        #endregion
     }
 }

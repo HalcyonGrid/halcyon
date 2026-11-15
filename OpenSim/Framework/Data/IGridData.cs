@@ -42,7 +42,7 @@ namespace OpenSim.Data
     /// <summary>
     /// A standard grid interface
     /// </summary>
-    public interface IGridDataPlugin : IPlugin
+    public interface IGridDataPlugin
     {
         /// <summary>
         /// Initializes the interface

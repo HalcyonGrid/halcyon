@@ -51,7 +51,7 @@ library inventory), not build output.
 1. **No run-time discovery.** Nothing is loaded by name, by scanning a
    directory, or through a plugin framework. A region module runs only if it is
    listed in `InWorldz/Halcyon/Startup/RegionModuleCatalog.cs`. Startup steps
-   are an ordered list in `OpenSimBase.LoadPlugins`.
+   are an ordered list in `OpenSimBase.RunStartupSteps`.
 2. **An abstraction needs two real implementations.** Do not add an interface,
    factory or provider for a thing that has one implementation; construct it.
    Keep an interface where two exist today (region storage: MySQL and null;

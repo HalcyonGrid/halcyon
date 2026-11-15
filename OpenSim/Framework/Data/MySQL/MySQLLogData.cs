@@ -46,12 +46,6 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         public MySQLManager database;
 
-        public void Initialize()
-        {
-            m_log.Info("[MySQLLogData]: " + Name + " cannot be default-initialized!");
-            throw new PluginNotInitializedException (Name);
-        }
-
         /// <summary>
         /// Artificial constructor called when the plugin is loaded
         /// Uses the obsolete mysql_connection.ini if connect string is empty.
@@ -124,31 +118,5 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        /// <summary>
-        /// Returns the name of this DB provider
-        /// </summary>
-        /// <returns>A string containing the DB provider name</returns>
-        public string Name
-        {
-            get { return "MySQL Logdata Interface";}
-        }
-
-        /// <summary>
-        /// Closes the database provider
-        /// </summary>
-        /// <remarks>do nothing</remarks>
-        public void Dispose()
-        {
-            // Do nothing.
-        }
-
-        /// <summary>
-        /// Returns the version of this DB provider
-        /// </summary>
-        /// <returns>A string containing the provider version</returns>
-        public string Version
-        {
-            get { return "0.1"; }
-        }
     }
 }

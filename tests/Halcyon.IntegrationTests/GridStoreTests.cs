@@ -87,8 +87,6 @@ namespace Halcyon.IntegrationTests
 
             grid.DeleteProfile(profile.UUID.ToString());
             Assert.That(grid.GetProfileByUUID(profile.UUID), Is.Null);
-
-            grid.Dispose();
         }
     }
 }

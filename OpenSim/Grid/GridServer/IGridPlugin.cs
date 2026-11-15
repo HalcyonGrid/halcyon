@@ -26,11 +26,13 @@
 *
 */
 
+using System;
+
 using OpenSim.Framework;
 
 namespace OpenSim.Grid.GridServer
 {
-    public interface IGridPlugin : IPlugin
+    public interface IGridPlugin : IDisposable
     {
         void Initialize(GridServerBase gridServer);
     }

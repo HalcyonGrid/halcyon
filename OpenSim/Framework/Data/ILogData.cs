@@ -63,7 +63,7 @@ namespace OpenSim.Data
     /// <summary>
     /// An interface to a LogData storage system
     /// </summary>
-    public interface ILogDataPlugin : IPlugin
+    public interface ILogDataPlugin
     {
         void saveLog(string serverDaemon, string target, string methodCall, string arguments, int priority,
                      string logMessage);

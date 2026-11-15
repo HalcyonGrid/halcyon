@@ -100,7 +100,7 @@ namespace OpenSim
 
         public ConsoleCommand CreateAccount = null;
 
-        protected List<IApplicationPlugin> m_plugins = new List<IApplicationPlugin>();
+        protected List<IStartupStep> m_startupSteps = new List<IStartupStep>();
 
         /// <value>
         /// The config information passed into the OpenSim region server.
@@ -223,23 +223,23 @@ namespace OpenSim
             }
         }
 
-        protected virtual void LoadPlugins()
+        protected virtual void RunStartupSteps()
         {
             // The startup sequence, in order. Each step is initialized here and gets a
             // PostInitialize call once all of them exist.
-            m_plugins = new List<IApplicationPlugin>
+            m_startupSteps = new List<IStartupStep>
             {
-                new RegionModulesControllerPlugin(),
-                new CreateCommsManagerPlugin(),
-                new LoadRegionsPlugin(),
-                new RemoteAdminPlugin(),
-                new InworldzChatLogMessageFileBackend(),
+                new RegionModulesStartup(),
+                new CommunicationsStartup(),
+                new LoadRegionsStartup(),
+                new RemoteAdminStartup(),
+                new ChatLogFileBackend(),
             };
 
-            foreach (IApplicationPlugin plugin in m_plugins)
+            foreach (IStartupStep step in m_startupSteps)
             {
-                m_log.InfoFormat("[STARTUP]: Initializing {0}", plugin.Name);
-                plugin.Initialize(this);
+                m_log.InfoFormat("[STARTUP]: Initializing {0}", step.GetType().Name);
+                step.Initialize(this);
             }
         }
 
@@ -277,10 +277,10 @@ namespace OpenSim
             // Create a ModuleLoader instance
             m_moduleLoader = new ModuleLoader(m_config.Source);
 
-            LoadPlugins();
-            foreach (IApplicationPlugin plugin in m_plugins)
+            RunStartupSteps();
+            foreach (IStartupStep step in m_startupSteps)
             {
-                plugin.PostInitialize();
+                step.PostInitialize();
             }
 
             // Only enable logins to the regions once we have completely finished starting up (apart from scripts)

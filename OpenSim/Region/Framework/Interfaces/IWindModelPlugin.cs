@@ -35,8 +35,18 @@ using OpenSim.Region.Framework.Scenes;
 
 namespace OpenSim.Region.Framework.Interfaces
 {
-    public interface IWindModelPlugin : IPlugin
+    public interface IWindModelPlugin : IDisposable
     {
+        /// <summary>
+        /// The name the wind model is chosen by (<c>wind_plugin</c> in the [Wind] section).
+        /// </summary>
+        string Name { get; }
+
+        /// <summary>
+        /// Default-initializes the model
+        /// </summary>
+        void Initialize();
+
         /// <summary>
         /// Brief description of this plugin's wind model
         /// </summary>

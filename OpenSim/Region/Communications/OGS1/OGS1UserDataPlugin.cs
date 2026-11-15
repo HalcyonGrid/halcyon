@@ -55,7 +55,7 @@ namespace OpenSim.Region.Communications.OGS1
 
         public OGS1UserDataPlugin(CommunicationsManager commsManager, ConfigSettings settings)
         {
-            m_log.DebugFormat("[OGS1 USER SERVICES]: {0} initialized", Name);
+            m_log.DebugFormat("[OGS1 USER SERVICES]: {0} initialized", nameof(OGS1UserDataPlugin));
             m_commsManager = commsManager;
 
             //we short circuit some OGS calls to the user server due to numerous problems with user
@@ -67,13 +67,7 @@ namespace OpenSim.Region.Communications.OGS1
             //m_userDb = 
         }
 
-        public string Version { get { return "0.1"; } }
-        public string Name { get { return "Open Grid Services 1 (OGS1) User Data Plugin"; } }
-        public void Initialize() {}
-        
         public void Initialize(string connect) {}
-        
-        public void Dispose() {}
         
         // Arguably the presence of these means that IUserDataPlugin could be fissioned
         public UserAgentData GetUserAgent(string name) { return null; }

@@ -56,11 +56,6 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 
         #region IPlugin Members
 
-        public string Version
-        {
-            get { return "1.0.0.0"; }
-        }
-
         public string Name
         {
             get { return "ConfigurableWind"; }

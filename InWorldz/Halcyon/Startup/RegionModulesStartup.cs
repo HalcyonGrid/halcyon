@@ -36,8 +36,8 @@ using OpenSim.Region.Framework.Scenes;
 
 namespace OpenSim.ApplicationPlugins.RegionModulesController
 {
-    public class RegionModulesControllerPlugin : IRegionModulesController,
-            IApplicationPlugin
+    public class RegionModulesStartup : IRegionModulesController,
+            IStartupStep, IDisposable
     {
         // Logger
         private static readonly ILog m_log =
@@ -46,9 +46,6 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
 
         // Config access
         private OpenSimBase m_openSim;
-
-        // Our name
-        private string m_name;
 
         // Internal lists to collect information about modules present
         private List<RegionModuleEntry> m_nonSharedModules =
@@ -60,16 +57,13 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
         private List<ISharedRegionModule> m_sharedInstances =
                 new List<ISharedRegionModule>();
 
-#region IApplicationPlugin implementation
+#region IStartupStep implementation
         
         public void Initialize (OpenSimBase openSim)
         {
             m_openSim = openSim;
             m_openSim.ApplicationRegistry.RegisterInterface<IRegionModulesController>(this);
             m_log.DebugFormat("[REGIONMODULES]: Initializing...");
-
-            // Who we are
-            m_name = "RegionModulesController";
 
             // The [Modules] section in the ini file
             IConfig modulesConfig =
@@ -161,17 +155,6 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
 
 #endregion
 
-#region IPlugin implementation
-
-        // We don't do that here
-        //
-        public void Initialize ()
-        {
-            throw new System.NotImplementedException();
-        }
-
-#endregion
-
 #region IDisposable implementation
 
         // Cleanup
@@ -189,22 +172,6 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
         }
 
 #endregion
-
-        public string Version
-        {
-            get
-            {
-                return "1.0";
-            }
-        }
-
-        public string Name
-        {
-            get
-            {
-                return m_name;
-            }
-        }
 
 #region IRegionModulesController implementation
         
