@@ -296,6 +296,10 @@ namespace OpenSim.Framework
                         console_result = attribute;
                     }
 
+                    // What the file says, or the default: kept as it is for writing back, so that a value that came from an
+                    // environment variable (a connection string, a key) is never written into the file in its place.
+                    string valueAsWritten = console_result;
+
                     // If the first character of a multicharacter string is a "$", assume it's the name of an environment variable and substitute with the value of that variable.
                     if (console_result.StartsWith("$", StringComparison.InvariantCulture) && console_result.Length > 1)
                     {
@@ -305,7 +309,7 @@ namespace OpenSim.Framework
                         if (env_var_value != null)
                         {
                             // Log the use of an environment variable just in case someone didn't expect it.
-                            m_log.Info($"[CONFIG]: Parameter [{configOption.configurationKey}] started with '$'. Value replaced with environment variable '{env_var_key}' value '{env_var_value}'.");
+                            m_log.Info($"[CONFIG]: Parameter [{configOption.configurationKey}] started with '$'. Value replaced with the value of environment variable '{env_var_key}'.");
                             console_result = env_var_value;
                         }
                         else
@@ -478,7 +482,7 @@ namespace OpenSim.Framework
                     {
                         if (useFile)
                         {
-                            configurationPlugin.SetAttribute(configOption.configurationKey, console_result);
+                            configurationPlugin.SetAttribute(configOption.configurationKey, valueAsWritten);
                         }
 
                         if (!resultFunction(configOption.configurationKey, return_result))

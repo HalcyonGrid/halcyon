@@ -38,14 +38,15 @@ namespace InWorldz.Phlox.Engine
     internal class PhloxConstants
     {
         /// <summary>
-        /// Where compiles scripts are stored locally
+        /// Where compiles scripts are stored locally. Under the working directory, or under HALCYON_DATA_DIR
+        /// (the writable volume of a container) when that is set.
         /// </summary>
-        public const string COMPILE_CACHE_DIR = "./ScriptEngines/Phlox/cache";
+        public static readonly string COMPILE_CACHE_DIR = System.IO.Path.Combine(OpenSim.Framework.Util.dataDir(), "ScriptEngines/Phlox/cache");
 
         /// <summary>
         /// Where the states for each script in each item are stored. This is stored under the itemid /states/{itemid}.state
         /// </summary>
-        public const string STATE_SAVE_DIR = "./ScriptEngines/Phlox/states";
+        public static readonly string STATE_SAVE_DIR = System.IO.Path.Combine(OpenSim.Framework.Util.dataDir(), "ScriptEngines/Phlox/states");
 
         /// <summary>
         /// How many characters of an item or asset id are used to create subfolders for cached scripts

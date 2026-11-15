@@ -115,6 +115,13 @@ namespace Halcyon.Aperture {
 			var iniFound = ReadConfigurationFromINI(configSource);
 			var legacyFile = Path.Combine(EXECUTABLE_DIRECTORY, ApertureSettings.LEGACY_FILE_NAME);
 
+			// HALCYON__SECTION__KEY variables override the file (ADR 0016), so that the admin token and a WHIP password
+			// need not be in a file. Logged by name, never by value.
+			configSource.Merge(new EnvironmentConfigSource());
+			foreach (var name in EnvironmentConfigSource.NamesIn(Environment.GetEnvironmentVariables())) {
+				LOG.Info($"Configuration layer: environment variable {name}");
+			}
+
 			ApertureSettings settings;
 			if (iniFound) {
 				settings = ApertureSettings.FromIni(configSource);

@@ -80,15 +80,25 @@ namespace OpenSim.Framework.Configuration.Toml
             if (!needsCommit || String.IsNullOrEmpty(fileName))
                 return;
 
-            string directory = Path.GetDirectoryName(Path.GetFullPath(fileName));
-            if (!Directory.Exists(directory))
-                Directory.CreateDirectory(directory);
+            try
+            {
+                string directory = Path.GetDirectoryName(Path.GetFullPath(fileName));
+                if (!Directory.Exists(directory))
+                    Directory.CreateDirectory(directory);
 
-            // Out of place, in case of insufficient disk space.
-            string newFile = fileName + ".new";
-            TomlConfigSource.Write(source, newFile);
-            File.Move(newFile, fileName, true);
-            needsCommit = false;
+                // Out of place, in case of insufficient disk space.
+                string newFile = fileName + ".new";
+                TomlConfigSource.Write(source, newFile);
+                File.Move(newFile, fileName, true);
+                needsCommit = false;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // A read-only configuration, such as the /config mount of a container: the defaults for the settings the
+                // file does not mention apply for this run, and are not saved.
+                log4net.LogManager.GetLogger(typeof(TomlConfiguration)).InfoFormat(
+                    "[CONFIG]: {0} cannot be written ({1}); the defaults for the settings it lacks apply for this run", fileName, e.Message);
+            }
         }
 
         public void Close()

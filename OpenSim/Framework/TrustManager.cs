@@ -44,7 +44,10 @@ namespace OpenSim.Framework
     public class TrustManager
     {
         private static readonly ILog _log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-        private const string IP_TRUST_FILE = "trustednetworks.txt";
+        private const string IP_TRUST_FILE_NAME = "trustednetworks.txt";
+
+        // In the configuration directory (the working directory unless HALCYON_CONFIG_DIR says otherwise).
+        private static string IP_TRUST_FILE { get { return System.IO.Path.Combine(Util.configDir(), IP_TRUST_FILE_NAME); } }
 
         private object _lock = new object();
         private List<string> _goodIPMasks = new List<string>();
@@ -91,7 +94,20 @@ namespace OpenSim.Framework
         {
             if (!System.IO.File.Exists(IP_TRUST_FILE))
             {
-                this.CreateDefaultIPTrustFile();
+                try
+                {
+                    this.CreateDefaultIPTrustFile();
+                }
+                catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+                {
+                    // A read-only configuration directory, as in a container: the defaults apply, and a
+                    // trustednetworks.txt put there by the operator replaces them.
+                    _log.InfoFormat("[TRUSTMGR]: Cannot write {0} ({1}); using the default trusted networks", IP_TRUST_FILE, e.Message);
+                    _goodIPMasks.Clear();
+                    _goodIPMasks.AddRange(DEFAULT_TRUSTED_NETWORKS);
+                    _trustAll = false;
+                    return;
+                }
             }
 
             // Read the file and display it line by line.

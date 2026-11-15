@@ -279,7 +279,7 @@ namespace OpenSim.Framework
         /// <summary>
         /// Stores the default asset set (the library textures, sounds, animations and so on
         /// listed by AssetSets.xml) the first time a simulator starts against an asset server.
-        /// A marker file next to the XML records that it has been done.
+        /// A marker file next to the XML (in HALCYON_DATA_DIR when set) records that it has been done.
         /// </summary>
         public void LoadDefaultAssets(string assetSetsXml)
         {
@@ -289,7 +289,10 @@ namespace OpenSim.Framework
                 return;
             }
 
-            string marker = assetSetsXml + ".loaded";
+            // Next to the XML, or in HALCYON_DATA_DIR when that is set: the image's /app is read-only, /data is not.
+            string marker = String.Equals(Util.dataDir(), ".", StringComparison.Ordinal)
+                ? assetSetsXml + ".loaded"
+                : Path.Combine(Util.dataDir(), Path.GetFileName(assetSetsXml) + ".loaded");
             if (File.Exists(marker))
             {
                 m_log.Info("[ASSETS]: Default assets already loaded (marker file present)");

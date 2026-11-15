@@ -36,6 +36,7 @@ namespace OpenSim.Framework
 {
     /// <summary>
     /// Creates a file with this processes PID and status as the given pidfile or, if null, processname.pid
+    /// in the working directory (or in HALCYON_DATA_DIR when that is set)
     /// </summary>
     public class PIDFileManager
     {
@@ -55,7 +56,8 @@ namespace OpenSim.Framework
             PidFile = pidFile;
             if (string.IsNullOrWhiteSpace(pidFile))
             {
-                PidFile = $"{Path.GetFileName(thisProcess.MainModule.FileName)}.pid";
+                // In the working directory, or in HALCYON_DATA_DIR (the writable volume of a container; ADR 0028).
+                PidFile = Path.Combine(Util.dataDir(), $"{Path.GetFileName(thisProcess.MainModule.FileName)}.pid");
             }
 
             this.SetStatus(Status.Init);

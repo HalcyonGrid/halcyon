@@ -27,6 +27,7 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -49,7 +50,9 @@ namespace Halcyon.Aperture {
 
 			PidFile = pidFile;
 			if (string.IsNullOrWhiteSpace(pidFile)) {
-				PidFile = $"{Path.GetFileName(thisProcess.MainModule.FileName)}.pid";
+				// In the working directory, or in HALCYON_DATA_DIR (the writable volume of a container; ADR 0028).
+				var directory = Environment.GetEnvironmentVariable("HALCYON_DATA_DIR");
+				PidFile = Path.Combine(string.IsNullOrWhiteSpace(directory) ? "." : directory, $"{Path.GetFileName(thisProcess.MainModule.FileName)}.pid");
 			}
 
 			SetStatus(Status.Init);

@@ -64,7 +64,8 @@ namespace OpenSim
             string masterFileName = SettingWithOldName(startupConfig, "config_master", "inimaster", String.Empty);
             string masterfilePath = Path.Combine(Util.configDir(), masterFileName);
 
-            string configDirName = SettingWithOldName(startupConfig, "config_directory", "inidirectory", "config");
+            string configDirName = Path.Combine(Util.configDir(),
+                SettingWithOldName(startupConfig, "config_directory", "inidirectory", "config"));
 
             m_config = new OpenSimConfigSource();
             m_config.Source = new ConfigSource();

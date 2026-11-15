@@ -878,22 +878,36 @@ namespace OpenSim.Framework
 
         public static string assetsDir()
         {
-            return Path.Combine(configDir(), "assets");
+            return Path.Combine(".", "assets");
         }
 
         public static string inventoryDir()
         {
-            return Path.Combine(configDir(), "inventory");
+            return Path.Combine(".", "inventory");
         }
 
+        /// <summary>
+        /// Where the configuration files are read from: the working directory, or the directory in
+        /// HALCYON_CONFIG_DIR. The container images set it to /config, which is mounted read-only (ADR 0028).
+        /// </summary>
         public static string configDir()
         {
-            return ".";
+            return DirectoryFromEnvironment("HALCYON_CONFIG_DIR");
         }
 
+        /// <summary>
+        /// Where files the process writes go: the working directory, or the directory in HALCYON_DATA_DIR.
+        /// The container images set it to /data, the one writable volume.
+        /// </summary>
         public static string dataDir()
         {
-            return ".";
+            return DirectoryFromEnvironment("HALCYON_DATA_DIR");
+        }
+
+        private static string DirectoryFromEnvironment(string variable)
+        {
+            string value = Environment.GetEnvironmentVariable(variable);
+            return String.IsNullOrWhiteSpace(value) ? "." : value;
         }
 
         public static string logDir()
