@@ -42,6 +42,7 @@ mise run db:init -- --init --type core --host localhost --user root --password s
 | `-u`, `--user` | The MySQL account. Required. |
 | `-p`, `--password` | Its password. Default: none. |
 | `-s`, `--schema` | The database to create (`CREATE DATABASE IF NOT EXISTS`) and load. Default `halcyon` for `core` and `both`, `halcyon_rdb` for `rdb`. |
+| `--if-empty` | When the schema already has tables, do nothing and exit 0 instead of refusing. For a command that runs on every start, such as the container grids' `db-init` step. |
 | `-?`, `--help` | The list above. |
 
 Every spelling hc-database.exe accepted works: `--host=db`, `--host:db`, `--host db`, `-h db`, `-hdb`, `-host db`

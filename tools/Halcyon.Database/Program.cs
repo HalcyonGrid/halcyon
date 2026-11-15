@@ -108,6 +108,12 @@ namespace Halcyon.Database
                     return 1;
                 }
 
+                if (existing > 0 && options.IfEmpty)
+                {
+                    output.WriteLine("The database '{0}' already has {1} tables: left as it is.", schema, existing);
+                    return 0;
+                }
+
                 if (existing > 0)
                 {
                     error.WriteLine(

@@ -16,6 +16,13 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void IfEmptyIsAFlag()
+        {
+            Assert.That(CommandLineOptions.Parse(new[] { "--init", "--if-empty" }).IfEmpty, Is.True);
+            Assert.That(CommandLineOptions.Parse(new[] { "--init" }).IfEmpty, Is.False);
+        }
+
+        [Test]
         public void TheWindowsSetupGuideCommandLineWorks()
         {
             CommandLineOptions o = Parse("--init", "--type=core", "--host=localhost", "--schema=halcyon_grid", "--user=root", "--password=s3cret");

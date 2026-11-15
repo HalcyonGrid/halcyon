@@ -29,6 +29,7 @@ namespace Halcyon.Database
             new Spec { Name = "user", Short = "u", TakesValue = true, Description = "Specifies the database username" },
             new Spec { Name = "password", Short = "p", TakesValue = true, Description = "Specifies the database password (default: none)" },
             new Spec { Name = "schema", Short = "s", TakesValue = true, Description = "Specifies the name of the database schema (default: halcyon for core, halcyon_rdb for rdb)" },
+            new Spec { Name = "if-empty", TakesValue = false, Description = "Does nothing, successfully, when the schema already has tables (for a command that runs on every start)" },
             new Spec { Name = "help", Short = "?", TakesValue = false, Description = "Prints this help message" },
         };
 
@@ -40,6 +41,9 @@ namespace Halcyon.Database
         public string User { get; private set; }
         public string Password { get; private set; }
         public string Schema { get; private set; }
+
+        /// <summary>Succeed without doing anything when the schema already has tables, instead of refusing.</summary>
+        public bool IfEmpty { get; private set; }
 
         /// <summary>What was wrong with the command line, if anything. Parsing carries on so that every problem is reported.</summary>
         public List<string> Errors { get; } = new List<string>();
@@ -145,6 +149,7 @@ namespace Halcyon.Database
                 case "user": User = value; break;
                 case "password": Password = value; break;
                 case "schema": Schema = value; break;
+                case "if-empty": IfEmpty = true; break;
                 case "help": Help = true; break;
                 case "port":
                     if (int.TryParse(value, out int port) && port > 0 && port <= 65535)

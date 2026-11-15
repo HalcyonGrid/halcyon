@@ -186,6 +186,23 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void IfEmptyLeavesAnInitializedDatabaseAloneAndSucceeds()
+        {
+            string[] arguments = InitArguments("core", "tool_if_empty").Concat(new[] { "--if-empty" }).ToArray();
+
+            var first = RunTool(arguments);
+            Assert.That(first.ExitCode, Is.EqualTo(0), first.Output);
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM information_schema.tables WHERE table_schema = 'tool_if_empty'")[0], Is.Not.EqualTo("0"), "the first run initializes");
+            Execute("INSERT INTO InventoryMigrationStatus (user_id, status) VALUES ('0b9cbe35-2e1c-4a3d-8a69-5d3b2b9f7c11', 1)", "tool_if_empty");
+
+            var second = RunTool(arguments);
+
+            Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
+            Assert.That(second.Output, Does.Contain("left as it is"));
+            Assert.That(Query("SELECT CAST(user_id AS CHAR) FROM tool_if_empty.InventoryMigrationStatus"), Is.EqualTo(new[] { "0b9cbe35-2e1c-4a3d-8a69-5d3b2b9f7c11" }), "the data must survive");
+        }
+
+        [Test]
         public void AWrongPasswordIsReportedAndExitsOne()
         {
             var result = RunTool("--init", "--type=core", "--host=" + m_container.Hostname, "--port=" + Port, "--user=root", "--password=wrong");
