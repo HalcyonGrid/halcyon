@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Characterization of the configuration layer (ADR 0016). The same behaviours are pinned for nini-core
+    and for Halcyon.Configuration through a small adapter (Characterization/IConfigEngine.cs), so every
+    difference between them is a line in a test, not a surprise. Nini comes in through Halcyon.Framework
+    until it is removed; the Nini adapter and its tests are deleted with it (brief 07, stage 2).
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.Configuration.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>
