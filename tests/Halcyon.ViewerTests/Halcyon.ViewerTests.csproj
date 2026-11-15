@@ -41,6 +41,11 @@
     <None Include="../Chattel.IntegrationTests/Whip/**" Link="whip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The committed list of capability names the seed capability returns (CapabilityCanaryTests). -->
+  <ItemGroup>
+    <None Include="capability-names.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
