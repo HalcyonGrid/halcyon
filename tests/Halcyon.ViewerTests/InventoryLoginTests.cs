@@ -105,5 +105,45 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(secondLogin, Is.EqualTo(firstLogin), "the second login made no new folder");
             }
         }
+
+        [Test]
+        public async Task AnAccountWhoseRootWasMovedCanLogInAgainBecauseTheLoginRepairsIt()
+        {
+            ViewerAccount account = await World.CreateAccount();
+
+            // What a bad folder message did to the account of the issue: the root moved under one of its own folders, so no folder has a zero parent.
+            string rootId;
+            string objectsId;
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                rootId = Scalar(connection, "SELECT folderID FROM inventoryfolders WHERE agentID = @a AND parentFolderID = '00000000-0000-0000-0000-000000000000'", account);
+                objectsId = Scalar(connection, "SELECT folderID FROM inventoryfolders WHERE agentID = @a AND type = 6", account);
+                using (MySqlCommand command = new MySqlCommand("UPDATE inventoryfolders SET parentFolderID = @p WHERE folderID = @f", connection))
+                {
+                    command.Parameters.AddWithValue("@p", objectsId);
+                    command.Parameters.AddWithValue("@f", rootId);
+                    command.ExecuteNonQuery();
+                }
+            }
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Hashtable[] folders = Skeleton(viewer);
+                Assert.That(folders.Length, Is.EqualTo(21));
+                Assert.That((string)((Hashtable)((ArrayList)viewer.LoginResponse["inventory-root"])[0])["folder_id"], Is.EqualTo(rootId));
+                Hashtable root = folders.Single(f => (string)f["folder_id"] == rootId);
+                Assert.That((string)root["parent_id"], Is.EqualTo("00000000-0000-0000-0000-000000000000"));
+            }
+        }
+
+        private static string Scalar(MySqlConnection connection, string sql, ViewerAccount account)
+        {
+            using (MySqlCommand command = new MySqlCommand(sql, connection))
+            {
+                command.Parameters.AddWithValue("@a", account.Id.ToString());
+                return Convert.ToString(command.ExecuteScalar());
+            }
+        }
     }
 }

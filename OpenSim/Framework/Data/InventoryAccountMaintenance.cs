@@ -36,32 +36,158 @@ namespace OpenSim.Data
 {
     /// <summary>
     /// What the login does to an account's inventory before it reads the skeleton for the response (brief 27 items 2
-    /// and 4). It only ever adds: a folder the viewer needs and the account lacks, and the repair of a root that a
-    /// bad message damaged. It never renames, deletes or purges anything a user has, and each change is logged at
-    /// warning level with the agent.
+    /// and 4): a folder the viewer needs and the account lacks is added, and a root that a bad message damaged is
+    /// repaired. It never renames, deletes or purges anything a user has, and each change is logged at warning level
+    /// with the agent.
     /// </summary>
     public static class InventoryAccountMaintenance
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         /// <summary>
-        /// Brings the account's inventory to what the login can serve. Throws if the database cannot be read.
+        /// Brings the account's inventory to what the login can serve: repairs a damaged root, then adds the system
+        /// folders the account lacks. Throws if the database cannot be read. An account that is as it should be costs one query.
         /// </summary>
         public static void PrepareForLogin(IInventoryStorage storage, UUID agentId)
         {
-            EnsureSystemFolders(storage, agentId);
+            List<InventoryFolderBase> top = storage.GetTopLevelFolders(agentId);
+
+            if (top.Count(f => f.ParentID == UUID.Zero) != 1)
+            {
+                RepairRoot(storage, agentId);
+                top = storage.GetTopLevelFolders(agentId);
+            }
+
+            EnsureSystemFolders(storage, agentId, top);
+        }
+
+        /// <summary>
+        /// Repairs an account whose skeleton cannot be read because it has no folder with a zero parent, or more than one
+        /// (a message that moved the root, or gave a second folder no parent). It finds the account's root, a type-8 folder
+        /// (the one named "My Inventory" if that is not unique or not alone, the one with the most descendants), gives it a
+        /// zero parent, and moves every other zero-parent folder under it. An account with no type-8 folder gets a new root
+        /// and its zero-parent folders go under that; an account with no folders at all gets a new skeleton. Nothing is
+        /// deleted or renamed, and every change is logged at warning level. Does nothing for an account with exactly one
+        /// zero-parent folder.
+        /// </summary>
+        /// <returns>What it did, one line each; empty when the account needed nothing.</returns>
+        public static List<string> RepairRoot(IInventoryStorage storage, UUID agentId)
+        {
+            List<string> changes = new List<string>();
+            List<InventoryFolderBase> folders = storage.GetAllFolders(agentId);
+            List<InventoryFolderBase> zeroParent = folders.Where(f => f.ParentID == UUID.Zero).ToList();
+            if (zeroParent.Count == 1)
+                return changes;
+
+            if (folders.Count == 0)
+            {
+                // Nothing at all: an account that never had its inventory made. It cannot log in today, so this loses nothing.
+                foreach (InventoryFolderBase folder in InventorySkeleton.Create(agentId))
+                    storage.CreateFolder(folder);
+                Record(changes, "Agent {0} has no inventory folders: created a new inventory skeleton", agentId);
+                return changes;
+            }
+
+            InventoryFolderBase root = ChooseRoot(folders);
+            if (root == null)
+            {
+                root = InventorySkeleton.NewFolder(agentId, UUID.Zero, InventorySkeleton.RootName, InventorySkeleton.RootType);
+                storage.CreateFolder(root);
+                Record(changes, "Agent {0} has no root folder (type {1}): created a new root {2} \"{3}\"", agentId, InventorySkeleton.RootType, root.ID, root.Name);
+            }
+            else if (root.ParentID != UUID.Zero)
+            {
+                // First the root itself, so that a folder it was moved under can be moved under it without a loop.
+                storage.SetFolderParent(root.ID, UUID.Zero);
+                Record(changes, "Agent {0}: the root folder {1} \"{2}\" had parent {3}; gave it a zero parent", agentId, root.ID, root.Name, root.ParentID);
+            }
+
+            foreach (InventoryFolderBase other in zeroParent)
+            {
+                if (other.ID == root.ID)
+                    continue;
+                storage.SetFolderParent(other.ID, root.ID);
+                Record(changes, "Agent {0}: folder {1} \"{2}\" (type {3}) had a zero parent like the root; moved it under the root {4}", agentId, other.ID, other.Name, other.Type, root.ID);
+            }
+
+            return changes;
+        }
+
+        private static void Record(List<string> changes, string format, params object[] args)
+        {
+            string line = string.Format(format, args);
+            changes.Add(line);
+            m_log.Warn("[AGENT INVENTORY]: " + line);
+        }
+
+        /// <summary>
+        /// The account's root among all its folders: a type-8 folder; "My Inventory" by name if that narrows it, and of those
+        /// the one with the most descendants. Null when there is no type-8 folder.
+        /// </summary>
+        private static InventoryFolderBase ChooseRoot(List<InventoryFolderBase> folders)
+        {
+            List<InventoryFolderBase> candidates = folders.Where(f => f.Type == InventorySkeleton.RootType).ToList();
+            if (candidates.Count == 0)
+                return null;
+            if (candidates.Count == 1)
+                return candidates[0];
+
+            List<InventoryFolderBase> named = candidates.Where(f => f.Name == InventorySkeleton.RootName).ToList();
+            if (named.Count > 0)
+                candidates = named;
+            if (candidates.Count == 1)
+                return candidates[0];
+
+            Dictionary<UUID, List<UUID>> children = new Dictionary<UUID, List<UUID>>();
+            foreach (InventoryFolderBase folder in folders)
+            {
+                List<UUID> list;
+                if (!children.TryGetValue(folder.ParentID, out list))
+                    children[folder.ParentID] = list = new List<UUID>();
+                list.Add(folder.ID);
+            }
+
+            return candidates
+                .OrderByDescending(c => CountDescendants(c.ID, children))
+                .ThenBy(c => c.ID.ToString(), System.StringComparer.Ordinal)
+                .First();
+        }
+
+        /// <summary>Folders below this one, counting each once even if the data has a loop.</summary>
+        private static int CountDescendants(UUID folderId, Dictionary<UUID, List<UUID>> children)
+        {
+            HashSet<UUID> seen = new HashSet<UUID> { folderId };
+            Stack<UUID> pending = new Stack<UUID>();
+            pending.Push(folderId);
+            while (pending.Count > 0)
+            {
+                List<UUID> below;
+                if (!children.TryGetValue(pending.Pop(), out below))
+                    continue;
+                foreach (UUID child in below)
+                {
+                    if (seen.Add(child))
+                        pending.Push(child);
+                }
+            }
+            return seen.Count - 1;
         }
 
         /// <summary>
         /// Creates, directly under the account's root, each of <see cref="InventorySkeleton.ViewerFolders"/> that is
         /// not already there. One query reads the root and what is directly under it; an account that has them all
-        /// (every account after its first login) costs only that. An account with no single root is left alone here.
+        /// (every account after its first login) costs only that. An account with no single root is left alone here
+        /// (see <see cref="RepairRoot"/>).
         /// </summary>
         /// <returns>The folders created.</returns>
         public static List<InventoryFolderBase> EnsureSystemFolders(IInventoryStorage storage, UUID agentId)
         {
+            return EnsureSystemFolders(storage, agentId, storage.GetTopLevelFolders(agentId));
+        }
+
+        private static List<InventoryFolderBase> EnsureSystemFolders(IInventoryStorage storage, UUID agentId, List<InventoryFolderBase> top)
+        {
             List<InventoryFolderBase> created = new List<InventoryFolderBase>();
-            List<InventoryFolderBase> top = storage.GetTopLevelFolders(agentId);
             List<InventoryFolderBase> roots = top.Where(f => f.ParentID == UUID.Zero).ToList();
             if (roots.Count != 1)
                 return created;

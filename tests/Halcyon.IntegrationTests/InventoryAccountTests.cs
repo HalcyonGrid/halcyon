@@ -196,6 +196,225 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_storage.GetFolderAttributes(lookalike.ID).Type, Is.EqualTo((short)-1));
         }
 
+        // ---- a damaged root (item 4) ----
+
+        private List<InventoryFolderBase> NewAccount(out UUID owner)
+        {
+            owner = UUID.Random();
+            List<InventoryFolderBase> folders = InventorySkeleton.Create(owner);
+            foreach (InventoryFolderBase folder in folders)
+                m_storage.CreateFolder(folder);
+            return folders;
+        }
+
+        private static void SetParent(UUID folder, string parent)
+        {
+            Execute("UPDATE inventoryfolders SET parentFolderID = @p WHERE folderID = @f", ("@p", parent), ("@f", folder.ToString()));
+        }
+
+        private static void SetParent(UUID folder, UUID parent)
+        {
+            SetParent(folder, parent.ToString());
+        }
+
+        private static InventoryFolderBase Ordinary(MySqlInventoryStorage storage, UUID owner, UUID parent, string name)
+        {
+            InventoryFolderBase folder = InventorySkeleton.NewFolder(owner, parent, name, -1);
+            storage.CreateFolder(folder);
+            return folder;
+        }
+
+        private List<string> CaptureWarnings(Action action)
+        {
+            log4net.Repository.Hierarchy.Hierarchy hierarchy = (log4net.Repository.Hierarchy.Hierarchy)log4net.LogManager.GetRepository(typeof(InventoryAccountMaintenance).Assembly);
+            log4net.Appender.MemoryAppender appender = new log4net.Appender.MemoryAppender();
+            log4net.Core.Level before = hierarchy.Root.Level;
+            log4net.Config.BasicConfigurator.Configure(hierarchy, appender);
+            hierarchy.Root.Level = log4net.Core.Level.All;
+            try { action(); }
+            finally
+            {
+                hierarchy.Root.RemoveAppender(appender);
+                hierarchy.Root.Level = before;
+            }
+            return appender.GetEvents().Where(e => e.Level >= log4net.Core.Level.Warn).Select(e => e.RenderedMessage).ToList();
+        }
+
+        /// <summary>The login's whole preparation, as the login service calls it.</summary>
+        private List<string> Login(UUID owner)
+        {
+            List<string> warnings = CaptureWarnings(() => InventoryAccountMaintenance.PrepareForLogin(m_storage, owner));
+            Assert.That(warnings.All(w => w.Contains(owner.ToString())), Is.True, "every change is logged with the agent:\n" + string.Join("\n", warnings));
+            return warnings;
+        }
+
+        private void AssertReadableWithRoot(UUID owner, InventoryFolderBase expectedRoot, int expectedCount)
+        {
+            List<InventoryFolderBase> skeleton = m_storage.GetInventorySkeleton(owner);
+            Assert.That(skeleton[0].ID, Is.EqualTo(expectedRoot.ID), "the root");
+            Assert.That(skeleton.Count(f => f.ParentID == UUID.Zero), Is.EqualTo(1));
+            Assert.That(skeleton.Count, Is.EqualTo(expectedCount));
+        }
+
+        [Test]
+        public void ARootMovedUnderOneOfItsOwnFoldersIsGivenBackItsZeroParent()
+        {
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            InventoryFolderBase root = account[0];
+            InventoryFolderBase objects = account.Single(f => f.Type == 6);
+            InventoryFolderBase deeper = Ordinary(m_storage, owner, objects.ID, "deeper");
+            SetParent(root.ID, deeper.ID);
+            Assert.That(() => m_storage.GetInventorySkeleton(owner), Throws.TypeOf<InventoryStorageException>(), "the damage is real: no folder has a zero parent");
+
+            List<string> warnings = Login(owner);
+
+            Assert.That(warnings, Is.Not.Empty, "a change at warning level");
+            AssertReadableWithRoot(owner, root, 22);
+            Assert.That(m_storage.GetFolderAttributes(objects.ID).ParentID, Is.EqualTo(root.ID), "its folders are as they were");
+            Assert.That(m_storage.GetFolderAttributes(deeper.ID).ParentID, Is.EqualTo(objects.ID));
+            Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(22), "nothing was deleted or added");
+        }
+
+        [Test]
+        public void ARootMovedUnderAnotherAgentsFolderOrOneThatDoesNotExistIsRepaired()
+        {
+            UUID stranger = UUID.Random();
+            InventoryFolderBase theirRoot = InventorySkeleton.NewFolder(stranger, UUID.Zero, "Their root", 8);
+            m_storage.CreateFolder(theirRoot);
+
+            foreach (UUID newParent in new[] { theirRoot.ID, UUID.Random() })
+            {
+                List<InventoryFolderBase> account = NewAccount(out UUID owner);
+                SetParent(account[0].ID, newParent.ToString());
+
+                Login(owner);
+
+                AssertReadableWithRoot(owner, account[0], 21);
+            }
+            Assert.That(m_storage.GetAllFolders(stranger).Single().ParentID, Is.EqualTo(UUID.Zero), "the other agent's folder is left alone");
+        }
+
+        [Test]
+        public void ASecondFolderWithAZeroParentIsMovedUnderTheRoot()
+        {
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            InventoryFolderBase stray = Ordinary(m_storage, owner, UUID.Zero, "stray");
+            InventoryFolderBase strayChild = Ordinary(m_storage, owner, stray.ID, "stray child");
+            InventoryFolderBase otherStray = Ordinary(m_storage, owner, UUID.Zero, "another stray");
+
+            Login(owner);
+
+            AssertReadableWithRoot(owner, account[0], 21 + 3);
+            Assert.That(m_storage.GetFolderAttributes(stray.ID).ParentID, Is.EqualTo(account[0].ID));
+            Assert.That(m_storage.GetFolderAttributes(otherStray.ID).ParentID, Is.EqualTo(account[0].ID));
+            Assert.That(m_storage.GetFolderAttributes(strayChild.ID).ParentID, Is.EqualTo(stray.ID), "its contents come with it");
+        }
+
+        [Test]
+        public void ASingleZeroParentFolderIsLeftAloneEvenWhenItIsNotTheRoot()
+        {
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            InventoryFolderBase notecards = account.Single(f => f.Type == 7);
+            InventoryFolderBase stray = Ordinary(m_storage, owner, UUID.Zero, "stray");
+            SetParent(account[0].ID, notecards.ID);      // the root under its own folder, and a stray that now is the only zero parent
+
+            Login(owner);
+
+            // The stray was the only zero-parent folder, so nothing marks the account as damaged: it is left as it is.
+            // (The brief's trigger is no zero parent, or more than one.)
+            Assert.That(m_storage.GetFolderAttributes(account[0].ID).ParentID, Is.EqualTo(notecards.ID));
+            Assert.That(m_storage.GetFolderAttributes(stray.ID).ParentID, Is.EqualTo(UUID.Zero));
+        }
+
+        [Test]
+        public void ARootThatIsNotAZeroParentIsChosenWhenTwoFoldersHaveNoParent()
+        {
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            InventoryFolderBase objects = account.Single(f => f.Type == 6);
+            InventoryFolderBase stray1 = Ordinary(m_storage, owner, UUID.Zero, "stray 1");
+            InventoryFolderBase stray2 = Ordinary(m_storage, owner, UUID.Zero, "stray 2");
+            SetParent(account[0].ID, objects.ID);
+
+            Login(owner);
+
+            AssertReadableWithRoot(owner, account[0], 21 + 2);
+            Assert.That(m_storage.GetFolderAttributes(stray1.ID).ParentID, Is.EqualTo(account[0].ID));
+            Assert.That(m_storage.GetFolderAttributes(stray2.ID).ParentID, Is.EqualTo(account[0].ID));
+        }
+
+        [Test]
+        public void WithNoRootTypeAtAllANewRootIsMadeAndTheZeroParentFoldersGoUnderIt()
+        {
+            UUID owner = UUID.Random();
+            InventoryFolderBase a = Ordinary(m_storage, owner, UUID.Zero, "A");
+            InventoryFolderBase aChild = Ordinary(m_storage, owner, a.ID, "A child");
+            InventoryFolderBase b = Ordinary(m_storage, owner, UUID.Zero, "B");
+
+            Login(owner);
+
+            List<InventoryFolderBase> skeleton = m_storage.GetInventorySkeleton(owner);
+            InventoryFolderBase root = skeleton[0];
+            Assert.That(root.Type, Is.EqualTo((short)8));
+            Assert.That(root.Name, Is.EqualTo("My Inventory"));
+            Assert.That(m_storage.GetFolderAttributes(a.ID).ParentID, Is.EqualTo(root.ID));
+            Assert.That(m_storage.GetFolderAttributes(b.ID).ParentID, Is.EqualTo(root.ID));
+            Assert.That(m_storage.GetFolderAttributes(aChild.ID).ParentID, Is.EqualTo(a.ID));
+            Assert.That(skeleton.Count(f => f.ParentID == root.ID && InventorySkeleton.IsSystemFolderType(f.Type)), Is.EqualTo(6), "the six the viewer looks for, added after the repair");
+            Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(3 + 1 + 6));
+        }
+
+        [Test]
+        public void AnAccountWithNoFoldersAtAllIsGivenASkeleton()
+        {
+            UUID owner = UUID.Random();
+
+            Login(owner);
+
+            Assert.That(m_storage.GetInventorySkeleton(owner).Count, Is.EqualTo(21));
+        }
+
+        [Test]
+        public void SeveralFoldersOfTheRootTypeChooseTheOneNamedMyInventoryThenTheOneWithTheMostFolders()
+        {
+            // Named: "My Inventory" wins over a larger tree called something else.
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            InventoryFolderBase bigOther = InventorySkeleton.NewFolder(owner, account[0].ID, "Old inventory", 8);
+            m_storage.CreateFolder(bigOther);
+            for (int i = 0; i < 30; i++) Ordinary(m_storage, owner, bigOther.ID, "f" + i);
+            SetParent(account[0].ID, bigOther.ID);      // the real one under the other: a cycle-free "no zero parent" state
+            SetParent(bigOther.ID, account[0].ID);      // ... and that under the real one: now there is none
+
+            Login(owner);
+            Assert.That(m_storage.GetInventorySkeleton(owner)[0].ID, Is.EqualTo(account[0].ID), "named My Inventory");
+            Assert.That(m_storage.GetFolderAttributes(bigOther.ID).ParentID, Is.EqualTo(account[0].ID), "the other is an ordinary folder now, with its contents");
+
+            // Both named alike: the one with the most descendants.
+            UUID owner2 = UUID.Random();
+            InventoryFolderBase small = InventorySkeleton.NewFolder(owner2, account[0].ID, "My Inventory", 8);
+            InventoryFolderBase large = InventorySkeleton.NewFolder(owner2, account[0].ID, "My Inventory", 8);
+            m_storage.CreateFolder(small);
+            m_storage.CreateFolder(large);
+            Ordinary(m_storage, owner2, small.ID, "s1");
+            for (int i = 0; i < 5; i++) Ordinary(m_storage, owner2, large.ID, "l" + i);
+            SetParent(small.ID, "00000000-0000-0000-0000-0000000000aa");
+            SetParent(large.ID, "00000000-0000-0000-0000-0000000000bb");
+
+            Login(owner2);
+            Assert.That(m_storage.GetInventorySkeleton(owner2)[0].ID, Is.EqualTo(large.ID), "the one with the most descendants");
+        }
+
+        [Test]
+        public void AnAccountWithExactlyOneRootIsNotTouchedAndLogsNothing()
+        {
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            string before = Snapshot(m_storage.GetAllFolders(owner));
+
+            List<string> warnings = Login(owner);
+
+            Assert.That(warnings, Is.Empty);
+            Assert.That(Snapshot(m_storage.GetAllFolders(owner)), Is.EqualTo(before));
+        }
+
         [Test]
         public void ADatabaseThatCannotBeReadIsAnErrorNotAnAccountWithNoRoot()
         {
