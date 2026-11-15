@@ -72,6 +72,7 @@ using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes.Scripting;
 using OpenSim.Region.Physics.Manager;
 using System.Threading;
+using JoltScene = Halcyon.Physics.JoltScene;
 
 namespace OpenSim.Region.Framework.Scenes
 {       
@@ -2131,7 +2132,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         private void AddPhysicsShapeAndHookToEvents(bool physical, bool fromStorage)
         {
-            PhysicsScene.AddPrimShapeFlags flags = this.GeneratePhysicsAddPrimShapeFlags(physical, fromStorage);
+            JoltScene.AddPrimShapeFlags flags = this.GeneratePhysicsAddPrimShapeFlags(physical, fromStorage);
 
             PhysicsActor actor = m_parentGroup.Scene.PhysicsScene.AddPrimShape(
                 Name + m_uuid,
@@ -5150,14 +5151,14 @@ namespace OpenSim.Region.Framework.Scenes
             return bulkShapeData;
         }
 
-        internal PhysicsScene.AddPrimShapeFlags GeneratePhysicsAddPrimShapeFlags(bool allowPhysicalPrims, bool fromStorage)
+        internal JoltScene.AddPrimShapeFlags GeneratePhysicsAddPrimShapeFlags(bool allowPhysicalPrims, bool fromStorage)
         {
-            PhysicsScene.AddPrimShapeFlags flags = PhysicsScene.AddPrimShapeFlags.None;
-            if (allowPhysicalPrims && (GetEffectiveObjectFlags() & PrimFlags.Physics) != 0) flags |= PhysicsScene.AddPrimShapeFlags.Physical;
-            if (fromStorage) flags |= PhysicsScene.AddPrimShapeFlags.FromSceneStartup;
-            if ((GetEffectiveObjectFlags() & PrimFlags.Phantom) != 0) flags |= PhysicsScene.AddPrimShapeFlags.Phantom;
-            if (ParentGroup.AvatarsToExpect > 0) flags |= PhysicsScene.AddPrimShapeFlags.Interpolate;
-            if (ParentGroup.FromCrossing) flags |= PhysicsScene.AddPrimShapeFlags.FromCrossing;
+            JoltScene.AddPrimShapeFlags flags = JoltScene.AddPrimShapeFlags.None;
+            if (allowPhysicalPrims && (GetEffectiveObjectFlags() & PrimFlags.Physics) != 0) flags |= JoltScene.AddPrimShapeFlags.Physical;
+            if (fromStorage) flags |= JoltScene.AddPrimShapeFlags.FromSceneStartup;
+            if ((GetEffectiveObjectFlags() & PrimFlags.Phantom) != 0) flags |= JoltScene.AddPrimShapeFlags.Phantom;
+            if (ParentGroup.AvatarsToExpect > 0) flags |= JoltScene.AddPrimShapeFlags.Interpolate;
+            if (ParentGroup.FromCrossing) flags |= JoltScene.AddPrimShapeFlags.FromCrossing;
 
             return flags;
         }

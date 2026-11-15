@@ -44,7 +44,7 @@ namespace Halcyon.Physics.Tests
     {
         private const int RegionSize = 256;
 
-        private PhysicsScene m_scene;
+        private JoltScene m_scene;
 
         private static float Height(float x, float y)
         {

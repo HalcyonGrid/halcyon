@@ -132,7 +132,7 @@ namespace Halcyon.Physics.Tests
         public void AnAvatarStopsAtAWall()
         {
             // A wall whose near face is at x = 104.
-            AddBox(new Vector3(104.25f, 128f, Ground + 2f), new Vector3(0.5f, 10f, 4f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            AddBox(new Vector3(104.25f, 128f, Ground + 2f), new Vector3(0.5f, 10f, 4f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             PhysicsActor avatar = AddStandingAvatar(100f, 128f);
 
             avatar.Velocity = new Vector3(2f, 0f, 0f);
@@ -148,7 +148,7 @@ namespace Halcyon.Physics.Tests
         public void AnAvatarClimbsASmallStep()
         {
             // A step 20 cm high from x = 102 to 106.
-            AddBox(new Vector3(104f, 128f, Ground + 0.1f), new Vector3(4f, 10f, 0.2f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            AddBox(new Vector3(104f, 128f, Ground + 0.1f), new Vector3(4f, 10f, 0.2f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             PhysicsActor avatar = AddStandingAvatar(100f, 128f);
 
             avatar.Velocity = new Vector3(1f, 0f, 0f);
@@ -174,7 +174,7 @@ namespace Halcyon.Physics.Tests
             Vector3 up = new Vector3(-(float)Math.Sin(angle), 0f, (float)Math.Cos(angle));
             Vector3 centre = new Vector3(103f, 128f, Ground) + alongTop * (length / 2f) - up * (thickness / 2f);
 
-            AddBox(centre, new Vector3(length, 10f, thickness), PhysicsScene.AddPrimShapeFlags.FromSceneStartup, rotation: pitch);
+            AddBox(centre, new Vector3(length, 10f, thickness), JoltScene.AddPrimShapeFlags.FromSceneStartup, rotation: pitch);
         }
 
         [Test]
@@ -307,7 +307,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarWalkingIntoAPrimIsReportedToBoth()
         {
-            JoltPrim block = Named(AddBox(new Vector3(103f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup));
+            JoltPrim block = Named(AddBox(new Vector3(103f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup));
             CollisionLog blockLog = new CollisionLog(block);
             Subscribe(block);
 
@@ -353,7 +353,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AVolumeDetectPrimReportsAnAvatarPassingThroughAndDoesNotBlockIt()
         {
-            JoltPrim volume = Named(AddBox(new Vector3(103f, 128f, Ground + 1.5f), new Vector3(2f, 4f, 3f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup));
+            JoltPrim volume = Named(AddBox(new Vector3(103f, 128f, Ground + 1.5f), new Vector3(2f, 4f, 3f), JoltScene.AddPrimShapeFlags.FromSceneStartup));
             volume.SetVolumeDetect(true);
             CollisionLog volumeLog = new CollisionLog(volume);
             Subscribe(volume);
@@ -374,7 +374,7 @@ namespace Halcyon.Physics.Tests
         public void APhantomPrimDoesNotBlockAnAvatar()
         {
             // A physical phantom (PhysX's group for it), standing on the ground.
-            JoltPrim phantom = AddBox(new Vector3(103f, 128f, Ground + 1.5f), new Vector3(1f, 4f, 3f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim phantom = AddBox(new Vector3(103f, 128f, Ground + 1.5f), new Vector3(1f, 4f, 3f), JoltScene.AddPrimShapeFlags.Physical);
             phantom.SetPhantom(true);
             WaitFor(phantom);
 
@@ -391,7 +391,7 @@ namespace Halcyon.Physics.Tests
             PhysicsActor avatar = AddStandingAvatar(50f, 50f);
             CollisionLog avatarLog = new CollisionLog(avatar);
 
-            JoltPrim ball = AddDeadBox(new Vector3(50f, 50f, Ground + AvatarHeight + 1f), new Vector3(0.3f, 0.3f, 0.3f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim ball = AddDeadBox(new Vector3(50f, 50f, Ground + AvatarHeight + 1f), new Vector3(0.3f, 0.3f, 0.3f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog ballLog = new CollisionLog(ball);
             Subscribe(ball);
 
@@ -409,7 +409,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void RemovingAnAvatarEndsThePrimsTouches()
         {
-            JoltPrim block = Named(AddBox(new Vector3(103f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup));
+            JoltPrim block = Named(AddBox(new Vector3(103f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup));
             CollisionLog blockLog = new CollisionLog(block);
             Subscribe(block);
 

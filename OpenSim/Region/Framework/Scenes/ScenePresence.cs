@@ -40,6 +40,7 @@ using OpenSim.Region.Physics.Manager;
 using OpenSim.Region.Framework.Scenes.Serialization;
 using System.Threading.Tasks;
 using System.Linq;
+using Halcyon.Physics;
 
 namespace OpenSim.Region.Framework.Scenes
 {
@@ -4419,7 +4420,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
             DumpDebug("AddToPhysicalScene(clean)", "n/a"); 
 
-            PhysicsScene scene = m_scene.PhysicsScene;
+            JoltScene scene = m_scene.PhysicsScene;
 
             LibreMetaverse.Vector3 pVec =
                 new LibreMetaverse.Vector3(AbsolutePosition.X, AbsolutePosition.Y,

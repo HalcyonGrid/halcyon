@@ -82,7 +82,7 @@ namespace Halcyon.Physics.Commands
 
         public void Execute(JoltScene scene)
         {
-            bool isPhysical = (_flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0;
+            bool isPhysical = (_flags & JoltScene.AddPrimShapeFlags.Physical) != 0;
 
             if (_rootHasVdSet)
             {
@@ -109,7 +109,7 @@ namespace Halcyon.Physics.Commands
 
                         scene.MeshingStageImpl.QueueForMeshing(primName, shape.Pbs, shape.Size, Meshing.MeshingStage.SCULPT_MESH_LOD, 
                             isPhysical || _rootHasVdSet, shape.SerializedShapes, 
-                            (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
+                            (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == JoltScene.AddPrimShapeFlags.FromCrossing,
                                 delegate(PhysicsShape meshedShape)
                                 {
                                     _newPrimaryShape = meshedShape;
@@ -127,7 +127,7 @@ namespace Halcyon.Physics.Commands
                     {
                         scene.MeshingStageImpl.QueueForMeshing(primName, shape.Pbs, shape.Size, Meshing.MeshingStage.SCULPT_MESH_LOD, 
                             isPhysical || _rootHasVdSet, shape.SerializedShapes,
-                            (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
+                            (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == JoltScene.AddPrimShapeFlags.FromCrossing,
                                 delegate(PhysicsShape meshedShape)
                                 {
                                     _meshedShapes.Add(thisShape, meshedShape);
@@ -149,7 +149,7 @@ namespace Halcyon.Physics.Commands
                 bool first = true;
                 JoltPrim rootPrim = null;
 
-                CollisionGroupFlag collisionGroup = (_flags & PhysicsScene.AddPrimShapeFlags.Phantom) == 0 ? CollisionGroupFlag.Normal : CollisionGroupFlag.PhysicalPhantom;
+                CollisionGroupFlag collisionGroup = (_flags & JoltScene.AddPrimShapeFlags.Phantom) == 0 ? CollisionGroupFlag.Normal : CollisionGroupFlag.PhysicalPhantom;
                 foreach (BulkShapeData shape in _shapes)
                 {
                     if (first)
@@ -194,7 +194,7 @@ namespace Halcyon.Physics.Commands
                     rootPrim.SetVolumeDetectSync(_rootHasVdSet);
                 }
 
-                if ((_flags & PhysicsScene.AddPrimShapeFlags.StartSuspended) != 0)
+                if ((_flags & JoltScene.AddPrimShapeFlags.StartSuspended) != 0)
                 {
                     rootPrim.SuspendPhysicsSync(_primaryShapeData.ObjectReceivedOn);
                 }
@@ -203,7 +203,7 @@ namespace Halcyon.Physics.Commands
 
                 rootPrim.SetInitialVelocities(rootVelocity, rootAngularVelocity);
 
-                if ((_flags & PhysicsScene.AddPrimShapeFlags.Interpolate) != 0)
+                if ((_flags & JoltScene.AddPrimShapeFlags.Interpolate) != 0)
                 {
                     rootPrim.SuspendPhysicsSync(_primaryShapeData.ObjectReceivedOn);
                     rootPrim.ResumePhysicsSync(true);

@@ -102,7 +102,7 @@ namespace Halcyon.Physics.Tests
         /// </summary>
         private static readonly Material Dead = new Material(Material.WOOD.StaticFriction, Material.WOOD.DynamicFriction, 0f, Material.WOOD.Density);
 
-        private JoltPrim AddDeadBox(Vector3 position, Vector3 size, PhysicsScene.AddPrimShapeFlags flags)
+        private JoltPrim AddDeadBox(Vector3 position, Vector3 size, JoltScene.AddPrimShapeFlags flags)
         {
             return Named(AddBox(position, size, flags, Dead));
         }
@@ -134,8 +134,8 @@ namespace Halcyon.Physics.Tests
         public void CollisionStartContinueAndEndReachSubscribersOnceEachOnTheSimulationThread()
         {
             // A box lands on a table near its edge, slides off it and lands on the ground.
-            JoltPrim table = AddDeadBox(new Vector3(100f, 100f, Ground + 0.5f), new Vector3(4f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
-            JoltPrim box = AddDeadBox(new Vector3(101f, 100f, Ground + 1.01f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim table = AddDeadBox(new Vector3(100f, 100f, Ground + 0.5f), new Vector3(4f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim box = AddDeadBox(new Vector3(101f, 100f, Ground + 1.01f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
 
             CollisionLog boxLog = new CollisionLog(box);
             CollisionLog tableLog = new CollisionLog(table);
@@ -172,14 +172,14 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AVolumeDetectPrimReportsWhatPassesThroughAndDoesNotBlock()
         {
-            JoltPrim volume = Named(AddBox(new Vector3(80f, 80f, Ground + 3f), new Vector3(4f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup));
+            JoltPrim volume = Named(AddBox(new Vector3(80f, 80f, Ground + 3f), new Vector3(4f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup));
             volume.SetVolumeDetect(true);
             WaitFor(volume);
 
             CollisionLog volumeLog = new CollisionLog(volume);
             Subscribe(volume);
 
-            JoltPrim box = AddDeadBox(new Vector3(80f, 80f, Ground + 5f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim box = AddDeadBox(new Vector3(80f, 80f, Ground + 5f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog boxLog = new CollisionLog(box);
             Subscribe(box);
 
@@ -199,14 +199,14 @@ namespace Halcyon.Physics.Tests
         {
             // PhysX never paired two bodies when neither was dynamic; Jolt pairs a sensor with
             // kinematic bodies unless told otherwise.
-            JoltPrim volume = Named(AddBox(new Vector3(60f, 60f, Ground + 3f), new Vector3(4f, 4f, 4f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup));
+            JoltPrim volume = Named(AddBox(new Vector3(60f, 60f, Ground + 3f), new Vector3(4f, 4f, 4f), JoltScene.AddPrimShapeFlags.FromSceneStartup));
             volume.SetVolumeDetect(true);
             WaitFor(volume);
 
             CollisionLog volumeLog = new CollisionLog(volume);
             Subscribe(volume);
 
-            JoltPrim block = Named(AddBox(new Vector3(60f, 55f, Ground + 3f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.None));
+            JoltPrim block = Named(AddBox(new Vector3(60f, 55f, Ground + 3f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.None));
             for (int i = 1; i <= 20; i++)
             {
                 block.Position = new Vector3(60f, 55f + i * 0.5f, Ground + 3f);
@@ -219,8 +219,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void APhantomPrimPassesThroughPrimsWithoutEventsButLandsOnTheGround()
         {
-            JoltPrim table = AddDeadBox(new Vector3(40f, 40f, Ground + 2f), new Vector3(4f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
-            JoltPrim phantom = AddDeadBox(new Vector3(40f, 40f, Ground + 4f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim table = AddDeadBox(new Vector3(40f, 40f, Ground + 2f), new Vector3(4f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim phantom = AddDeadBox(new Vector3(40f, 40f, Ground + 4f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
             phantom.SetPhantom(true);
             WaitFor(phantom);
 
@@ -239,15 +239,15 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void ALinksetReportsItsRootAsTheOtherColliderAndItsChildHearsItsOwnTouches()
         {
-            JoltPrim root = AddDeadBox(new Vector3(70f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
-            JoltPrim child = AddDeadBox(new Vector3(74f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim root = AddDeadBox(new Vector3(70f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim child = AddDeadBox(new Vector3(74f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             child.LinkToNewParent(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
             WaitForLink(root, child);
 
             CollisionLog childLog = new CollisionLog(child);
             Subscribe(child);
 
-            JoltPrim box = AddDeadBox(new Vector3(74f, 120f, Ground + 2.51f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim box = AddDeadBox(new Vector3(74f, 120f, Ground + 2.51f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog boxLog = new CollisionLog(box);
             Subscribe(box);
 
@@ -261,8 +261,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void SubscribingWhileTouchingReportsTheTouchOnce()
         {
-            JoltPrim table = AddDeadBox(new Vector3(140f, 140f, Ground + 2f), new Vector3(4f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
-            JoltPrim box = AddDeadBox(new Vector3(140f, 140f, Ground + 2.51f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim table = AddDeadBox(new Vector3(140f, 140f, Ground + 2f), new Vector3(4f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim box = AddDeadBox(new Vector3(140f, 140f, Ground + 2.51f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog boxLog = new CollisionLog(box);
 
             Seconds(2f);
@@ -288,8 +288,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void RemovingWhatASleepingPrimRestsOnWakesItAndEndsTheTouch()
         {
-            JoltPrim table = AddDeadBox(new Vector3(160f, 60f, Ground + 0.5f), new Vector3(4f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
-            JoltPrim box = AddDeadBox(new Vector3(160f, 60f, Ground + 1.01f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim table = AddDeadBox(new Vector3(160f, 60f, Ground + 0.5f), new Vector3(4f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim box = AddDeadBox(new Vector3(160f, 60f, Ground + 1.01f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog boxLog = new CollisionLog(box);
             Subscribe(box);
 
@@ -311,7 +311,7 @@ namespace Halcyon.Physics.Tests
         {
             // Picked up while asleep (selected, which makes it kinematic, and moved), a prim's
             // contact with the ground is not found again when it wakes.
-            JoltPrim box = AddDeadBox(new Vector3(30f, 160f, Ground + 0.26f), new Vector3(0.5f, 0.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical);
+            JoltPrim box = AddDeadBox(new Vector3(30f, 160f, Ground + 0.26f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog boxLog = new CollisionLog(box);
             Subscribe(box);
 
@@ -347,7 +347,7 @@ namespace Halcyon.Physics.Tests
             Material surface = Material.GROUND;
             if (onRubber)
             {
-                AddBox(new Vector3(120f, 30f, Ground + 1f), new Vector3(20f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup, Material.RUBBER);
+                AddBox(new Vector3(120f, 30f, Ground + 1f), new Vector3(20f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup, Material.RUBBER);
                 surfaceZ = Ground + 1.25f;
                 surface = Material.RUBBER;
             }

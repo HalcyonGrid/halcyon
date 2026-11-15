@@ -144,10 +144,10 @@ namespace Halcyon.Physics
         }
 
         public static JoltActor CreateProperInitialActor(PhysicsShape meshedShape, JoltScene scene, LibreMetaverse.Vector3 pos, 
-            LibreMetaverse.Quaternion rotation, PhysicsScene.AddPrimShapeFlags flags, out bool kinematicStatic,
+            LibreMetaverse.Quaternion rotation, JoltScene.AddPrimShapeFlags flags, out bool kinematicStatic,
             Material material)
         {
-            bool isPhysical = (flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0;
+            bool isPhysical = (flags & JoltScene.AddPrimShapeFlags.Physical) != 0;
             kinematicStatic = false;
 
             JoltActor actor;
@@ -157,7 +157,7 @@ namespace Halcyon.Physics
             }
             else
             {
-                if ((flags & PhysicsScene.AddPrimShapeFlags.FromSceneStartup) != 0)
+                if ((flags & JoltScene.AddPrimShapeFlags.FromSceneStartup) != 0)
                 {
                     actor = JoltActorFactory.CreateRigidStatic(scene, meshedShape, pos, rotation, material);
                 }

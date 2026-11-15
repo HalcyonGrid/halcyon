@@ -44,7 +44,7 @@ namespace Halcyon.Physics.Tests
         {
             // A car on the ground, turned to face north: its local X is world +Y.
             Quaternion facingNorth = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)Math.PI / 2f);
-            JoltPrim car = AddBox(new Vector3(100f, 100f, Ground + 0.25f), new Vector3(3f, 1.5f, 0.5f), PhysicsScene.AddPrimShapeFlags.Physical, rotation: facingNorth);
+            JoltPrim car = AddBox(new Vector3(100f, 100f, Ground + 0.25f), new Vector3(3f, 1.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical, rotation: facingNorth);
             Seconds(0.5f);
 
             car.SetVehicleType(VehicleType.Car);

@@ -36,6 +36,7 @@ using OpenSim.Framework.Communications.Cache;
 using OpenSim.Region.Framework.Scenes.Types;
 using OpenSim.Region.Physics.Manager;
 using System.Threading;
+using Halcyon.Physics;
 
 namespace OpenSim.Region.Framework.Scenes
 {
@@ -94,7 +95,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         protected internal object m_syncRoot = new object();
 
-        protected internal PhysicsScene _PhyScene;
+        protected internal JoltScene _PhyScene;
 
         //        private Dictionary<uint, SceneObjectGroup> SceneObjectGroupsByLocalID = new Dictionary<uint, SceneObjectGroup>();
         //        private Dictionary<UUID, SceneObjectGroup> SceneObjectGroupsByFullID = new Dictionary<UUID, SceneObjectGroup>();
@@ -116,7 +117,7 @@ namespace OpenSim.Region.Framework.Scenes
             QuadTree.Subdivide();
         }
 
-        public PhysicsScene PhysicsScene
+        public JoltScene PhysicsScene
         {
             get { return _PhyScene; }
             set { _PhyScene = value; }

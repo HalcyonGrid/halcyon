@@ -47,8 +47,21 @@ namespace Halcyon.Physics
     /// Ported from the PhysX engine's PhysxScene with the threads, timing and command queue
     /// unchanged. Contacts are in JoltScene.Contacts.cs; avatars are <see cref="JoltCharacter"/>.
     /// </remarks>
-    public partial class JoltScene : PhysicsScene
+    public partial class JoltScene : IDisposable
     {
+        [Flags]
+        public enum AddPrimShapeFlags
+        {
+            None = 0,
+            Physical                    = (1 << 0),
+            FromSceneStartup            = (1 << 1),
+            Phantom                     = (1 << 2),
+            WantsCollisionNotification  = (1 << 3),
+            StartSuspended              = (1 << 4),
+            Interpolate                 = (1 << 5),
+            FromCrossing                = (1 << 6)
+        }
+
         public const int TIMESTEP = 15;
         public const float TIMESTEP_IN_SECONDS = TIMESTEP / 1000.0f;
         public const float DILATED_TIMESTEP_IN_SECONDS = TIMESTEP_IN_SECONDS * 2.0f;
@@ -148,7 +161,7 @@ namespace Halcyon.Physics
         private Dictionary<JoltCharacter, System.Numerics.Vector3> _characterTargets = new Dictionary<JoltCharacter, System.Numerics.Vector3>();
         private List<JoltCharacter> _movedCharacters = new List<JoltCharacter>();
 
-        public override float SimulationFPS
+        public float SimulationFPS
         {
             get
             {
@@ -156,7 +169,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override bool Simulating
+        public bool Simulating
         {
             get
             {
@@ -187,7 +200,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override int SimulationFrameTimeAvg
+        public int SimulationFrameTimeAvg
         {
             get 
             {
@@ -203,9 +216,9 @@ namespace Halcyon.Physics
             }
         }
 
-        public override OpenSim.Region.Interfaces.ITerrainChannel TerrainChannel { get; set; }
+        public OpenSim.Region.Interfaces.ITerrainChannel TerrainChannel { get; set; }
 
-        public override RegionSettings RegionSettings { get; set; }
+        public RegionSettings RegionSettings { get; set; }
 
         internal Debugging.ContactDebugManager ContactDebug { get; set; }
 
@@ -218,7 +231,7 @@ namespace Halcyon.Physics
         }
 
         IMesher _mesher;
-        public override IMesher Mesher 
+        public IMesher Mesher 
         {
             get
             {
@@ -322,7 +335,7 @@ namespace Halcyon.Physics
             return true;
         });
 
-        public override void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
+        public void Initialize(IMesher meshmerizer, Nini.Config.IConfigSource config, LibreMetaverse.UUID regionId)
         {
             _ = s_preloaded.Value;
 
@@ -435,7 +448,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public override float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
+        public float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
             PendingImpulses.Apply(_world.Bodies);
             ApplyKinematicTargets(timeStep);
@@ -515,7 +528,7 @@ namespace Halcyon.Physics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
+        public PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
             this.QueueCommand(cmd);
@@ -526,13 +539,13 @@ namespace Halcyon.Physics
             return cmd.FinalActor;
         }
 
-        public override void RemoveAvatar(PhysicsActor actor)
+        public void RemoveAvatar(PhysicsActor actor)
         {
             this.QueueCommand(new Commands.RemoveCharacterCmd((JoltCharacter)actor));
         }
 
 
-        public override void RemovePrim(PhysicsActor prim)
+        public void RemovePrim(PhysicsActor prim)
         {
             this.QueueCommand(new Commands.RemoveObjectCmd((JoltPrim)prim));
         }
@@ -546,7 +559,7 @@ namespace Halcyon.Physics
         /// <param name="size"></param>
         /// <param name="rotation"></param>
         /// <returns></returns>
-        public override PhysicsActor AddPrimShape(string primName, AddPrimShapeFlags flags, BulkShapeData shapeData)
+        public PhysicsActor AddPrimShape(string primName, AddPrimShapeFlags flags, BulkShapeData shapeData)
         {
             Commands.CreateObjectCmd createObj = new Commands.CreateObjectCmd(
                 null, primName, shapeData.Pbs, shapeData.Position, shapeData.Size, shapeData.Rotation, shapeData.Velocity, 
@@ -561,7 +574,7 @@ namespace Halcyon.Physics
             return createObj.FinalPrim;
         }
 
-        public override void BulkAddPrimShapes(ICollection<BulkShapeData> shapeData, AddPrimShapeFlags flags)
+        public void BulkAddPrimShapes(ICollection<BulkShapeData> shapeData, AddPrimShapeFlags flags)
         {
             Commands.BulkCreateObjectCmd createObjs = new Commands.BulkCreateObjectCmd(flags, shapeData);
             this.QueueCommand(createObjs);
@@ -571,12 +584,12 @@ namespace Halcyon.Physics
             createObjs.Dispose();
         }
 
-        public override void AddPhysicsActorTaint(PhysicsActor prim)
+        public void AddPhysicsActorTaint(PhysicsActor prim)
         {
             //throw new NotSupportedException("AddPhysicsActorTaint must be called with a taint type");
         }
 
-        public override void AddPhysicsActorTaint(PhysicsActor prim, TaintType taint)
+        public void AddPhysicsActorTaint(PhysicsActor prim, TaintType taint)
         {
             TaintHandler handler;
             if (_taintHandlers.TryGetValue(taint, out handler))
@@ -799,12 +812,12 @@ namespace Halcyon.Physics
         }
 
 
-        public override void GetResults()
+        public void GetResults()
         {
             
         }
 
-        public override void SetTerrain(float[] heightMap, int revision)
+        public void SetTerrain(float[] heightMap, int revision)
         {
             // The PhysX engine meshed the terrain on the meshing thread first. A Jolt height
             // field is built from the samples directly, quickly enough for the simulation thread.
@@ -815,7 +828,7 @@ namespace Halcyon.Physics
         /// Called by the loader before the scene loop is running
         /// </summary>
         /// <param name="heightMap"></param>
-        public override void SetStartupTerrain(float[] heightMap, int revision)
+        public void SetStartupTerrain(float[] heightMap, int revision)
         {
             m_log.Info("[Halcyon.Physics] Setting startup terrain");
             this.QueueCommand(new Commands.SetTerrainCmd(heightMap, revision));
@@ -839,12 +852,12 @@ namespace Halcyon.Physics
             this.WakeAllDynamics();
         }
 
-        public override void SetWaterLevel(float baseheight)
+        public void SetWaterLevel(float baseheight)
         {
             //NOP
         }
 
-        public override void Dispose()
+        public void Dispose()
         {
             _stop = true;
             TimingThread.Join();
@@ -871,12 +884,12 @@ namespace Halcyon.Physics
             _world.Dispose();
         }
 
-        public override Dictionary<uint, float> GetTopColliders()
+        public Dictionary<uint, float> GetTopColliders()
         {
             return new Dictionary<uint, float>();
         }
 
-        public override bool IsThreaded
+        public bool IsThreaded
         {
             get { return false; }
         }
@@ -985,7 +998,7 @@ namespace Halcyon.Physics
         }
 
 
-        public override IMaterial FindMaterialImpl(LibreMetaverse.Material materialEnum)
+        public IMaterial FindMaterialImpl(LibreMetaverse.Material materialEnum)
         {
             return Material.FindImpl(materialEnum);
         }
@@ -1151,7 +1164,7 @@ namespace Halcyon.Physics
             _movedKinematics.Clear();
         }
 
-        public override void DumpCollisionInfo()
+        public void DumpCollisionInfo()
         {
             ContactDebug.OnDataReady += new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
             ContactDebug.BeginCollectingContactData();
@@ -1179,7 +1192,7 @@ namespace Halcyon.Physics
             ContactDebug.OnDataReady -= new Debugging.ContactDebugManager.DataCallback(ContactDebug_OnDataReady);
         }
 
-        public override void SendPhysicsWindData(LibreMetaverse.Vector2[] sea, LibreMetaverse.Vector2[] gnd, LibreMetaverse.Vector2[] air,
+        public void SendPhysicsWindData(LibreMetaverse.Vector2[] sea, LibreMetaverse.Vector2[] gnd, LibreMetaverse.Vector2[] air,
                                                  float[] ranges, float[] maxheights)
         {
             QueueCommand(
@@ -1196,7 +1209,7 @@ namespace Halcyon.Physics
             ));
         }
 
-        public override List<ContactResult> RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction, float distance,
+        public List<ContactResult> RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction, float distance,
             int hitAmounts)
         {
             List<ContactResult> contactResults = new List<ContactResult>();
@@ -1210,7 +1223,7 @@ namespace Halcyon.Physics
             return contactResults;
         }
 
-        public override void RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction, float distance,
+        public void RayCastWorld(LibreMetaverse.Vector3 start, LibreMetaverse.Vector3 direction, float distance,
             int hitAmounts, Action<List<ContactResult>> result)
         {
             QueueCommand(

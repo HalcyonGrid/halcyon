@@ -152,7 +152,7 @@ namespace Halcyon.Physics.Tests
             Step((int)Math.Ceiling(seconds / JoltScene.TIMESTEP_IN_SECONDS));
         }
 
-        private JoltPrim AddBox(Vector3 position, Vector3 size, PhysicsScene.AddPrimShapeFlags flags, Material material = null, Quaternion? rotation = null)
+        private JoltPrim AddBox(Vector3 position, Vector3 size, JoltScene.AddPrimShapeFlags flags, Material material = null, Quaternion? rotation = null)
         {
             PrimitiveBaseShape pbs = PrimitiveBaseShape.CreateBox();
             pbs.Scale = size;
@@ -176,7 +176,7 @@ namespace Halcyon.Physics.Tests
 
         private JoltPrim AddPhysicalBox(Vector3 position, Vector3 size, Material material = null)
         {
-            return AddBox(position, size, PhysicsScene.AddPrimShapeFlags.Physical, material);
+            return AddBox(position, size, JoltScene.AddPrimShapeFlags.Physical, material);
         }
 
         /// <summary>
@@ -244,9 +244,9 @@ namespace Halcyon.Physics.Tests
             Assert.That(box.Velocity.Length(), Is.LessThan(0.01f));
         }
 
-        [TestCase(PhysicsScene.AddPrimShapeFlags.FromSceneStartup, TestName = "ANonPhysicalPrimBlocksOne_Static")]
-        [TestCase(PhysicsScene.AddPrimShapeFlags.None, TestName = "ANonPhysicalPrimBlocksOne_Kinematic")]
-        public void ANonPhysicalPrimStaysAndBlocksAPhysicalOne(PhysicsScene.AddPrimShapeFlags flags)
+        [TestCase(JoltScene.AddPrimShapeFlags.FromSceneStartup, TestName = "ANonPhysicalPrimBlocksOne_Static")]
+        [TestCase(JoltScene.AddPrimShapeFlags.None, TestName = "ANonPhysicalPrimBlocksOne_Kinematic")]
+        public void ANonPhysicalPrimStaysAndBlocksAPhysicalOne(JoltScene.AddPrimShapeFlags flags)
         {
             // Loaded at start-up, a non-physical prim is static; rezzed later, it is kinematic
             // until KinematicManager makes it static. Both must hold things up.
@@ -264,7 +264,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void MovingANonPhysicalPrim()
         {
-            JoltPrim block = AddBox(new Vector3(60f, 60f, Ground + 2f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim block = AddBox(new Vector3(60f, 60f, Ground + 2f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
 
             // Static to kinematic, as PhysX did, then moved.
             block.Position = new Vector3(70f, 60f, Ground + 2f);
@@ -281,8 +281,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void LinkAndUnlink()
         {
-            JoltPrim root = AddBox(new Vector3(50f, 50f, Ground + 3f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
-            JoltPrim child = AddBox(new Vector3(53f, 50f, Ground + 3f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim root = AddBox(new Vector3(50f, 50f, Ground + 3f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim child = AddBox(new Vector3(53f, 50f, Ground + 3f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
 
             child.LinkToNewParent(root, new Vector3(3f, 0f, 0f), Quaternion.Identity);
             WaitForLink(root, child);
@@ -334,7 +334,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AVolumeDetectPrimDoesNotBlock()
         {
-            JoltPrim sensor = AddBox(new Vector3(80f, 80f, Ground + 3f), new Vector3(4f, 4f, 0.5f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim sensor = AddBox(new Vector3(80f, 80f, Ground + 3f), new Vector3(4f, 4f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             sensor.SetVolumeDetect(true);
             WaitFor(sensor);
 
@@ -410,7 +410,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void RemovingAPrim()
         {
-            JoltPrim block = AddBox(new Vector3(20f, 20f, Ground + 2f), new Vector3(1f, 1f, 1f), PhysicsScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim block = AddBox(new Vector3(20f, 20f, Ground + 2f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             Assert.That(RayDown(20f, 20f)[0].CollisionActor, Is.SameAs(block));
 
             m_scene.RemovePrim(block);

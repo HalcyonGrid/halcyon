@@ -51,7 +51,7 @@ namespace Halcyon.Physics.Commands
         private LibreMetaverse.Vector3 _velocity;
         private LibreMetaverse.Vector3 _angularVelocity;
         private float _lod;
-        PhysicsScene.AddPrimShapeFlags _flags;
+        JoltScene.AddPrimShapeFlags _flags;
         private Material _material;
         private byte[] _serializedPhysicsProperties;
         private byte[] _serializedPhysicsShapes;
@@ -71,7 +71,7 @@ namespace Halcyon.Physics.Commands
 
         public CreateObjectCmd(JoltPrim parent, string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 position,
             LibreMetaverse.Vector3 size, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 angularVelocity,
-            float lod, PhysicsScene.AddPrimShapeFlags flags, Material material, byte[] serializedPhysicsProperties, byte[] serializedPhysicsShapes,
+            float lod, JoltScene.AddPrimShapeFlags flags, Material material, byte[] serializedPhysicsProperties, byte[] serializedPhysicsShapes,
             ulong interpolateTime)
         {
             _parent = parent;
@@ -98,9 +98,9 @@ namespace Halcyon.Physics.Commands
                 _hasVdSet = properties.VolumeDetectActive;
 
                 scene.MeshingStageImpl.QueueForMeshing(_primName, _pbs, _size, _lod, 
-                    (_flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0 || _hasVdSet, 
+                    (_flags & JoltScene.AddPrimShapeFlags.Physical) != 0 || _hasVdSet, 
                     _serializedPhysicsShapes,
-                    (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == PhysicsScene.AddPrimShapeFlags.FromCrossing,
+                    (_flags & JoltScene.AddPrimShapeFlags.FromCrossing) == JoltScene.AddPrimShapeFlags.FromCrossing,
                         delegate(PhysicsShape meshedShape)
                         {
                             Shape = meshedShape;
@@ -110,13 +110,13 @@ namespace Halcyon.Physics.Commands
             }
             else
             {
-                bool isPhysical = (_flags & PhysicsScene.AddPrimShapeFlags.Physical) != 0;
+                bool isPhysical = (_flags & JoltScene.AddPrimShapeFlags.Physical) != 0;
                 if (_hasVdSet)
                 {
                     isPhysical = false;
                 }
 
-                CollisionGroupFlag collisionGroup = (_flags & PhysicsScene.AddPrimShapeFlags.Phantom) == 0 ? CollisionGroupFlag.Normal : CollisionGroupFlag.PhysicalPhantom;
+                CollisionGroupFlag collisionGroup = (_flags & JoltScene.AddPrimShapeFlags.Phantom) == 0 ? CollisionGroupFlag.Normal : CollisionGroupFlag.PhysicalPhantom;
                 if (_parent == null)
                 {
                     bool kinematicStatic;
@@ -141,7 +141,7 @@ namespace Halcyon.Physics.Commands
                     FinalPrim.SetVolumeDetectSync(true);
                 }
 
-                if ((_flags & PhysicsScene.AddPrimShapeFlags.StartSuspended) != 0)
+                if ((_flags & JoltScene.AddPrimShapeFlags.StartSuspended) != 0)
                 {
                     FinalPrim.SuspendPhysicsSync(_interpolateTime);
                 }
@@ -150,7 +150,7 @@ namespace Halcyon.Physics.Commands
 
                 FinalPrim.SetInitialVelocities(_velocity, _angularVelocity);
 
-                if ((_flags & PhysicsScene.AddPrimShapeFlags.Interpolate) != 0)
+                if ((_flags & JoltScene.AddPrimShapeFlags.Interpolate) != 0)
                 {
                     FinalPrim.SuspendPhysicsSync(_interpolateTime);
                     FinalPrim.ResumePhysicsSync(true);

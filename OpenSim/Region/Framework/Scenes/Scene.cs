@@ -57,6 +57,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Reflection;
+using Halcyon.Physics;
 
 namespace OpenSim.Region.Framework.Scenes
 {
@@ -317,8 +318,8 @@ namespace OpenSim.Region.Framework.Scenes
             get { return m_sceneGraph; }
         }
 
-        // an instance to the physics plugin's Scene object.
-        public PhysicsScene PhysicsScene
+        // The region's physics (Jolt).
+        public JoltScene PhysicsScene
         {
             get { return m_sceneGraph.PhysicsScene; }
             set { m_sceneGraph.PhysicsScene = value; }
