@@ -882,11 +882,6 @@ namespace Halcyon.Physics
             }
         }
 
-        public bool Stopped
-        {
-            get { return false; }
-        }
-
         public LibreMetaverse.Vector3 Size
         {
             get
@@ -922,11 +917,6 @@ namespace Halcyon.Physics
         {
             set { _uuid = value; }
             get { return _uuid; }
-        }
-
-        public bool Grabbed
-        {
-            set { }
         }
 
         public bool Selected
@@ -1217,11 +1207,6 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.ChangeVolumeDetectCmd(this, volumeDetect));
         }
 
-        public LibreMetaverse.Vector3 GeometricCenter
-        {
-            get { return new LibreMetaverse.Vector3(); }
-        }
-
         public LibreMetaverse.Vector3 CenterOfMass
         {
             get 
@@ -1278,18 +1263,6 @@ namespace Halcyon.Physics
             }
         }
 
-        public float CollisionScore
-        {
-            get
-            {
-                return 0.0f;
-            }
-            set
-            {
-
-            }
-        }
-
         public LibreMetaverse.Vector3 Acceleration
         {
             get { return _acceleration; }
@@ -1343,85 +1316,6 @@ namespace Halcyon.Physics
             get
             {
                 return _isPhysical;
-            }
-        }
-
-        public bool Flying
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-
-            }
-        }
-
-        public bool SetAirBrakes
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-            }
-        }
-
-        public bool SetAlwaysRun
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-            }
-        }
-
-        public bool ThrottleUpdates
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-            }
-        }
-
-        public bool IsColliding
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-            }
-        }
-
-        public bool CollidingGround
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-            }
-        }
-
-        public bool CollidingObj
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-
             }
         }
 

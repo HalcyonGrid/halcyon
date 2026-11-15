@@ -446,11 +446,6 @@ namespace Halcyon.Physics
             }
         }
 
-        public bool Stopped
-        {
-            get { return false; }
-        }
-
         public LibreMetaverse.Vector3 Size
         {
             get
@@ -480,12 +475,6 @@ namespace Halcyon.Physics
             }
         }
 
-        public OpenSim.Framework.PrimitiveBaseShape Shape
-        {
-            set {  }
-            get { return null; }
-        }
-
         public override uint LocalID
         {
             set { _localId = value; }
@@ -502,42 +491,6 @@ namespace Halcyon.Physics
             {
 
             }
-        }
-
-        public bool Grabbed
-        {
-            set {  }
-        }
-
-        public bool Selected
-        {
-            set {  }
-            get { return false; }
-        }
-
-        public void CrossingFailure()
-        {
-
-        }
-
-        public void ForceAboveParcel(float height)
-        {
-
-        }
-
-        public void DelinkFromParent(LibreMetaverse.Vector3 newWorldPos, LibreMetaverse.Quaternion newWorldRot)
-        {
-
-        }
-
-        public LibreMetaverse.Vector3 GetLockedAngularMotion()
-        {
-            return LibreMetaverse.Vector3.Zero;
-        }
-
-        public void LockAngularMotion(LibreMetaverse.Vector3 axis)
-        {
-
         }
 
         public override LibreMetaverse.Vector3 Position
@@ -608,21 +561,6 @@ namespace Halcyon.Physics
             }
         }
 
-        public void SetVolumeDetect(bool param)
-        {
-
-        }
-
-        public LibreMetaverse.Vector3 GeometricCenter
-        {
-            get { return new LibreMetaverse.Vector3(); }
-        }
-
-        public LibreMetaverse.Vector3 CenterOfMass
-        {
-            get { return new LibreMetaverse.Vector3(); }
-        }
-
         public override LibreMetaverse.Vector3 Velocity
         {
             get
@@ -637,30 +575,6 @@ namespace Halcyon.Physics
                 }
 
                 _vTarget = value;
-            }
-        }
-
-        public LibreMetaverse.Vector3 Torque
-        {
-            get
-            {
-                return new LibreMetaverse.Vector3();
-            }
-            set
-            {
-
-            }
-        }
-
-        public float CollisionScore
-        {
-            get
-            {
-                return 0;
-            }
-            set
-            {
-
             }
         }
 
@@ -734,18 +648,6 @@ namespace Halcyon.Physics
             }
         }
 
-        public bool ThrottleUpdates
-        {
-            get
-            {
-                return false;
-            }
-            set
-            {
-
-            }
-        }
-
         public bool IsColliding
         {
             get
@@ -779,55 +681,6 @@ namespace Halcyon.Physics
             set
             {
 
-            }
-        }
-
-        public bool FloatOnWater
-        {
-            set {  }
-        }
-
-        public LibreMetaverse.Vector3 AngularVelocity
-        {
-            get
-            {
-                return new LibreMetaverse.Vector3();
-            }
-            set
-            {
-
-            }
-        }
-
-        public LibreMetaverse.Vector3 AngularVelocityTarget
-        {
-            get
-            {
-                return new LibreMetaverse.Vector3();
-            }
-            set
-            {
-
-            }
-        }
-
-        public float Buoyancy
-        {
-            get
-            {
-                return 0;
-            }
-            set
-            {
-
-            }
-        }
-
-        public IPhysicsProperties Properties
-        {
-            get
-            {
-                return null;
             }
         }
 
@@ -902,11 +755,6 @@ namespace Halcyon.Physics
         public void UnSubscribeEvents()
         {
 
-        }
-
-        public bool SubscribedEvents()
-        {
-            return false;
         }
 
         public void SyncWithPhysics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
@@ -1650,16 +1498,6 @@ namespace Halcyon.Physics
                     _vForces += Force * _rotation;
                     break;
             }
-        }
-
-        public void LinkToNewParent(PhysicsActor obj, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
-        {
-            throw new NotImplementedException();
-        }
-
-        public void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
-        {
-            throw new NotImplementedException();
         }
 
         public void Dispose()
