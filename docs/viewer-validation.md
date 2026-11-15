@@ -1,0 +1,101 @@
+# Viewer validation
+
+The human checklist for a release (ADR 0022 point 7). The headless viewer tests
+(`tests/Halcyon.ViewerTests`, `mise run test:integration`) exercise the protocol; they cannot
+render, so what a person sees and does is checked here before each release, with the target
+viewers: **Firestorm's OpenSim build** (every item) and **Cool VL Viewer** (every item that
+the viewer has), and **Kokua** if there is time (best effort).
+
+A feature brief adds its own items to the end of the matching section, in the same commit as
+the feature, and its headless test in `tests/Halcyon.ViewerTests`. A line here that no
+longer matches what the viewers do is a bug in this file: fix it.
+
+## How to run it
+
+1. `mise run images:build` and `mise run grid:up` start the Compose test grid and print the
+   grid URI (the login URI to enter in the viewer's grid manager), or point the viewer at a
+   grid you already run. See [containers.md](containers.md).
+2. Make two accounts on the user server's console (`create user First Last password 1000 1000 mail@example.com`),
+   so that chat, IM, give and group items have someone on the other end. A second
+   viewer (the other target) or the same viewer on another machine is the second client.
+3. Use a fresh viewer cache (or a new viewer profile) for the first pass: a warm cache hides
+   asset and inventory problems.
+4. Record the viewer name and version, the Halcyon commit and the date at the top of the
+   result, then tick each line below. A line that fails gets a GitHub issue before the release.
+
+## Checklist
+
+Each line is one thing to try and what "works" means.
+
+### Login and movement
+
+- [ ] **Log in.** The avatar appears, the progress bar finishes, no error dialog, the viewer
+      status bar shows the region name and the agent's position.
+- [ ] **Walk.** Arrow keys and click-to-walk move the avatar; the walk animation plays; the
+      other viewer sees it move.
+- [ ] **Fly.** Fly up and down, hover, land. Flying over the region edge is covered by
+      "cross regions".
+- [ ] **Sit.** Right-click a prim, Sit Here: the avatar sits, the sit animation plays; Stand Up.
+- [ ] **Teleport.** World map double-click inside the region, a landmark, Home, and a
+      teleport to another region on the test grid: arrival at the destination, nothing left behind.
+- [ ] **Cross regions.** Walk, then fly, over a region border: no fall through the ground, no
+      disconnect, objects on both sides appear, the avatar can go back.
+- [ ] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
+      in" error, the avatar returns where it logged out.
+
+### Inventory and appearance
+
+- [ ] **Open folders.** Expand every system folder (Animations, Body Parts, Clothing, Gestures,
+      Landmarks, Notecards, Objects, Scripts, Sounds, Textures, Trash) and the Library: contents
+      list, no endless "Fetching".
+- [ ] **Create.** New Folder, New Script, New Notecard, New Clothing: each appears and stays after
+      a relog.
+- [ ] **Wear and take off.** Wear a clothing item or body part, take it off; the avatar's look
+      changes and the other viewer sees the change.
+- [ ] **Attach and detach** an object (Wear on a body part): it appears on the avatar and for the other viewer.
+- [ ] **Give.** Drag an inventory item onto the other avatar: the other viewer gets the offer and
+      accepts it into its inventory; decline also works.
+- [ ] **Rename, move, delete, empty the Trash.**
+
+### Building and assets
+
+- [ ] **Rez and edit prims.** Build a box, a sphere, a cylinder; change size, rotation, position,
+      shape, texture, colour, glow, transparency; link two prims; unlink; Take and Rez from inventory.
+- [ ] **Rez and edit mesh.** Rez a mesh from inventory or a mesh upload; it renders at all
+      levels of detail, the physics shape works (an avatar can stand on it).
+- [ ] **Textures.** Textures on the avatar, on prims, in the inventory preview and the sky all
+      load; none stay grey or blurry.
+- [ ] **Upload a texture.** File > Upload > Image: the upload completes, the texture appears
+      in the Textures folder and can be applied to a prim.
+- [ ] **Upload a sound, an animation and a mesh** (the same menu): each appears in inventory.
+
+### Scripts
+
+- [ ] **Scripts run and chat.** Create a script that says "Hello" in chat on touch and a timer:
+      it compiles, runs, and both viewers hear it. Edit and save it in the viewer's editor, and see
+      the edit take effect.
+- [ ] **Script errors** show in the editor's error panel with the line number.
+
+### Communication
+
+- [ ] **Local chat** is heard by the second viewer, at say, whisper and shout range.
+- [ ] **IM** both ways; an IM sent while the other is offline arrives at its next login.
+- [ ] **Group chat:** create a group, invite the other avatar, hold a group chat, leave.
+
+### World
+
+- [ ] **Map and mini-map:** the world map shows the grid's regions and the avatar; clicking a
+      region teleports; the mini-map shows other avatars.
+- [ ] **Search:** the Search floater opens (what it shows depends on the grid's search service).
+- [ ] **About Land:** open it on the parcel: name, owner, access, media, sound and objects tabs
+      show data; change the parcel name and see it saved.
+- [ ] **Estate tools:** Region/Estate floater as an estate manager: terrain, access, covenant,
+      banned list; change a setting and see it saved.
+- [ ] **Release gate:** nothing in the viewer log (Develop > Consoles) repeating an error for
+      longer than the first minute after login.
+
+## Items added by briefs
+
+Each brief adds its lines below, under its own heading, in the commit that adds the feature.
+
+_None yet._
