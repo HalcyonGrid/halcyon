@@ -8,6 +8,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../../InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" />
+    <!--
+      Only for the test that the two HTTP stacks answer the health endpoints identically (ADR 0028).
+      Aperture compiles the health types in itself, so Halcyon.Framework's copies sit behind an alias.
+    -->
+    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" Aliases="framework" />
   </ItemGroup>
 
   <ItemGroup>

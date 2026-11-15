@@ -27,6 +27,7 @@
 
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -67,46 +68,117 @@ namespace Halcyon.IntegrationTests
             m_directories.Clear();
         }
 
-        [Test]
-        public async Task SimulatorRegistersWithTheGridServersAndServes()
+        private sealed class Grid
         {
-            GridEndpoints grid = new GridEndpoints
+            public GridEndpoints Endpoints;
+            public ChildProcess UserServer;
+            public ChildProcess GridServer;
+            public ChildProcess MessagingServer;
+        }
+
+        /// <summary>
+        /// Starts the user, grid and messaging servers. The grid server and the user server are asked
+        /// for things by the others as they start, so they come up in this order, each ready (its
+        /// /health/ready answering 200) before the next begins.
+        /// </summary>
+        private async Task<Grid> StartGridServers()
+        {
+            Grid grid = new Grid
             {
-                UserServerPort = ChildProcess.FreeTcpPort(),
-                GridServerPort = ChildProcess.FreeTcpPort(),
-                MessagingServerPort = ChildProcess.FreeTcpPort(),
+                Endpoints = new GridEndpoints
+                {
+                    UserServerPort = ChildProcess.FreeTcpPort(),
+                    GridServerPort = ChildProcess.FreeTcpPort(),
+                    MessagingServerPort = ChildProcess.FreeTcpPort(),
+                },
             };
 
-            // The grid server and the user server are asked for things by the others as they
-            // start, so they come up in this order, each answering HTTP before the next begins.
-            ChildProcess userServer = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid));
-            await userServer.WaitForHttp("http://127.0.0.1:" + grid.UserServerPort + "/", TimeSpan.FromSeconds(60));
+            grid.UserServer = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints));
+            await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
 
-            ChildProcess gridServer = StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid));
-            await gridServer.WaitForHttp("http://127.0.0.1:" + grid.GridServerPort + "/", TimeSpan.FromSeconds(60));
+            grid.GridServer = StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints));
+            await grid.GridServer.WaitForReady(grid.Endpoints.GridServerPort, TimeSpan.FromSeconds(60));
 
-            ChildProcess messagingServer = StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid));
-            await messagingServer.WaitForHttp("http://127.0.0.1:" + grid.MessagingServerPort + "/", TimeSpan.FromSeconds(60));
+            grid.MessagingServer = StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid.Endpoints));
+            await grid.MessagingServer.WaitForReady(grid.Endpoints.MessagingServerPort, TimeSpan.FromSeconds(60));
 
-            int simulatorPort = ChildProcess.FreeTcpPort();
-            Guid regionId = Guid.NewGuid();
-            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, ChildProcess.FreeUdpPort(), null, grid, regionId);
+            return grid;
+        }
+
+        private ChildProcess StartSimulator(Grid grid, int simulatorPort, Guid regionId)
+        {
+            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, ChildProcess.FreeUdpPort(), null, grid.Endpoints, regionId);
             m_directories.Add(runDirectory);
             ChildProcess simulator = new ChildProcess("Halcyon", runDirectory, "-background=true");
             m_processes.Add(simulator);
+            return simulator;
+        }
 
-            await simulator.WaitForHttp("http://127.0.0.1:" + simulatorPort + "/simstatus/", TimeSpan.FromSeconds(120));
+        private static string Logs(ChildProcess simulator, Grid grid)
+        {
+            return simulator.OutputTail() + "\n" + grid.UserServer.OutputTail() + "\n" + grid.GridServer.OutputTail() + "\n" + grid.MessagingServer.OutputTail();
+        }
 
-            // The region is created and registered after the HTTP server is up.
-            bool registered = await WaitUntil(() => RegionIsInGridDatabase(regionId), TimeSpan.FromSeconds(60), simulator);
+        [Test]
+        public async Task SimulatorRegistersWithTheGridServersAndServes()
+        {
+            Grid grid = await StartGridServers();
+            ChildProcess userServer = grid.UserServer;
+            ChildProcess gridServer = grid.GridServer;
+            ChildProcess messagingServer = grid.MessagingServer;
 
-            string logs = simulator.OutputTail() + "\n" + userServer.OutputTail() + "\n" + gridServer.OutputTail() + "\n" + messagingServer.OutputTail();
-            Assert.That(registered, Is.True, "The region never appeared in the grid server's regions table.\n" + logs);
+            int simulatorPort = ChildProcess.FreeTcpPort();
+            Guid regionId = Guid.NewGuid();
+            ChildProcess simulator = StartSimulator(grid, simulatorPort, regionId);
+
+            string health = "http://127.0.0.1:" + simulatorPort + "/health/";
+
+            // The HTTP server is up before the region exists: live answers, start-up and readiness do not
+            // until the region has been created and has registered with the grid server (and the grid
+            // database says so). Sampling start-up first and the database second means a healthy answer
+            // can only be followed by a registered region; it must never be the other way round.
+            await simulator.WaitForHttp(health + "live", TimeSpan.FromSeconds(120));
+            Assert.That(await ChildProcess.TryGetStatus(health + "live"), Is.EqualTo(200), "live is healthy as soon as HTTP answers");
+
+            bool sawUnhealthyBeforeRegistration = false;
+            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(120);
+            while (true)
+            {
+                int? startup = await ChildProcess.TryGetStatus(health + "startup");
+                int? ready = await ChildProcess.TryGetStatus(health + "ready");
+                bool registeredNow = RegionIsInGridDatabase(regionId);
+
+                Assert.That(await ChildProcess.TryGetStatus(health + "live"), Is.EqualTo(200), "live stays healthy while the region starts.\n" + Logs(simulator, grid));
+
+                if (startup == 200)
+                {
+                    Assert.That(registeredNow, Is.True, "start-up was healthy before the region was in the grid database.\n" + Logs(simulator, grid));
+                    break;
+                }
+
+                Assert.That(startup, Is.EqualTo(503), Logs(simulator, grid));
+                Assert.That(ready, Is.EqualTo(503), "ready must not be healthy before start-up is.\n" + Logs(simulator, grid));
+                sawUnhealthyBeforeRegistration |= !registeredNow;
+
+                Assert.That(simulator.HasExited, Is.False, "The simulator exited.\n" + Logs(simulator, grid));
+                Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "The simulator never became healthy.\n" + Logs(simulator, grid));
+                await Task.Delay(100);
+            }
+
+            Assert.That(sawUnhealthyBeforeRegistration, Is.True, "Start-up was already healthy the first time it was looked at, so the test saw nothing.\n" + Logs(simulator, grid));
+
+            await simulator.WaitForReady(simulatorPort, TimeSpan.FromSeconds(60));
+            foreach (string probe in new[] { "live", "startup", "ready" })
+                Assert.That(await ChildProcess.TryGetStatus(health + probe), Is.EqualTo(200), probe);
+
+            string logs = Logs(simulator, grid);
+            Assert.That(RegionIsInGridDatabase(regionId), Is.True, "The region never appeared in the grid server's regions table.\n" + logs);
 
             // A standalone simulator keeps its region in the same table, so also check that it went
             // through the grid server.
-            Assert.That(simulator.Output(), Does.Contain("successfully registered with grid at http://127.0.0.1:" + grid.GridServerPort), logs);
+            Assert.That(simulator.Output(), Does.Contain("successfully registered with grid at http://127.0.0.1:" + grid.Endpoints.GridServerPort), logs);
 
+            // The grid server calls this on regions, so it has to keep answering exactly as before.
             using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
             {
                 string status = await client.GetStringAsync("http://127.0.0.1:" + simulatorPort + "/simstatus/");
@@ -117,6 +189,77 @@ namespace Halcyon.IntegrationTests
             Assert.That(simulator.Output(), Does.Not.Contain("APPLICATION EXCEPTION DETECTED"), logs);
             foreach (ChildProcess server in new[] { userServer, gridServer, messagingServer })
                 Assert.That(server.HasExited, Is.False, server.Name + " exited.\n" + logs);
+        }
+
+        /// <summary>
+        /// SIGTERM is what docker stop and Kubernetes send. Each process must run its orderly shutdown
+        /// (the console's path), turn readiness unhealthy first, and exit 0.
+        /// </summary>
+        [Test]
+        public async Task EveryProcessStopsInAnOrderlyWayOnSigterm()
+        {
+            if (OperatingSystem.IsWindows())
+                Assert.Ignore("SIGTERM is not a Windows signal.");
+
+            Grid grid = await StartGridServers();
+            int simulatorPort = ChildProcess.FreeTcpPort();
+            Guid regionId = Guid.NewGuid();
+            ChildProcess simulator = StartSimulator(grid, simulatorPort, regionId);
+            await simulator.WaitForReady(simulatorPort, TimeSpan.FromSeconds(180));
+
+            // The simulator first, as a region goes before the services it talks to.
+            string simulatorReady = "http://127.0.0.1:" + simulatorPort + "/health/ready";
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            simulator.Signal(ChildProcess.SigTerm);
+
+            bool sawNotReady = false;
+            while (!simulator.HasExited && stopwatch.Elapsed < TimeSpan.FromSeconds(120))
+            {
+                sawNotReady |= await ChildProcess.TryGetStatus(simulatorReady) == 503;
+                await Task.Delay(50);
+            }
+
+            Assert.That(simulator.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "The simulator did not stop.\n" + simulator.OutputTail());
+            TimeSpan simulatorTime = stopwatch.Elapsed;
+
+            Assert.That(simulator.ExitCode, Is.EqualTo(0), simulator.OutputTail());
+            Assert.That(simulator.Output(), Does.Contain("SIGTERM received"), simulator.OutputTail());
+            Assert.That(simulator.Output(), Does.Contain("Shutdown processing on main thread complete"), simulator.OutputTail());
+            Assert.That(sawNotReady, Is.True, "/health/ready never answered 503 while the simulator was shutting down.\n" + simulator.OutputTail());
+            TestContext.Out.WriteLine("simulator (one empty region) took {0:0.0} s from SIGTERM to exit", simulatorTime.TotalSeconds);
+
+            // Then the servers, the way a stack is taken down: messaging, grid, user.
+            foreach (ChildProcess server in new[] { grid.MessagingServer, grid.GridServer, grid.UserServer })
+            {
+                stopwatch.Restart();
+                server.Signal(ChildProcess.SigTerm);
+
+                Assert.That(server.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, server.Name + " did not stop.\n" + server.OutputTail());
+                TimeSpan time = stopwatch.Elapsed;
+
+                Assert.That(server.ExitCode, Is.EqualTo(0), server.OutputTail());
+                Assert.That(server.Output(), Does.Contain("SIGTERM received"), server.OutputTail());
+                Assert.That(server.Output(), Does.Contain("Shutting down: readiness is now unhealthy"), server.OutputTail());
+                Assert.That(server.Output(), Does.Contain("Shutdown processing on main thread complete"), server.OutputTail());
+                Assert.That(server.Output().IndexOf("Shutting down: readiness is now unhealthy", StringComparison.Ordinal),
+                    Is.LessThan(server.Output().IndexOf("Shutdown processing on main thread complete", StringComparison.Ordinal)),
+                    "readiness must turn unhealthy before the shutdown runs");
+                TestContext.Out.WriteLine("{0} took {1:0.00} s from SIGTERM to exit", server.Name, time.TotalSeconds);
+            }
+        }
+
+        /// <summary>
+        /// With no terminal there is nobody to answer a prompt: a missing setting is reported, with the
+        /// file it was expected in, and the process exits 1 instead of waiting.
+        /// </summary>
+        [Test]
+        public void AMissingSettingEndsAServerWithoutPrompting()
+        {
+            ChildProcess userServer = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", "<Root>\n  <Config />\n</Root>\n");
+
+            Assert.That(userServer.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "The user server did not stop.\n" + userServer.OutputTail());
+            Assert.That(userServer.ExitCode, Is.EqualTo(1), userServer.OutputTail());
+            Assert.That(userServer.Output(), Does.Contain("is missing from").And.Contain("UserServer_Config.xml").And.Contain("no terminal"), userServer.OutputTail());
         }
 
         private ChildProcess StartGridServer(string project, string configFileName, string configuration)

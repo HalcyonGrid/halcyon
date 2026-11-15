@@ -54,6 +54,69 @@ namespace Halcyon.IntegrationTests
 
         public int ExitCode { get { return m_process.ExitCode; } }
 
+        public int Id { get { return m_process.Id; } }
+
+        [System.Runtime.InteropServices.DllImport("libc", SetLastError = true)]
+        private static extern int kill(int pid, int signal);
+
+        public const int SigTerm = 15;
+
+        /// <summary>Sends a signal to the process, as kill(2) does. Linux and macOS only.</summary>
+        public void Signal(int signal)
+        {
+            Assert.That(kill(m_process.Id, signal), Is.EqualTo(0), "kill(" + m_process.Id + ", " + signal + ") failed");
+        }
+
+        /// <summary>Waits for the process to exit; true if it did within the time.</summary>
+        public bool WaitForExit(TimeSpan timeout)
+        {
+            return m_process.WaitForExit((int)timeout.TotalMilliseconds);
+        }
+
+        /// <summary>The status of a GET of the URL, or null when nothing answered.</summary>
+        public static async Task<int?> TryGetStatus(string url)
+        {
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) })
+            {
+                try
+                {
+                    using (HttpResponseMessage response = await client.GetAsync(url))
+                        return (int)response.StatusCode;
+                }
+                catch (HttpRequestException)
+                {
+                    return null;
+                }
+                catch (TaskCanceledException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Polls until the process answers 200 on its readiness endpoint, or fails the test when it exits
+        /// first or the time runs out. Every Halcyon process answers /health/ready (ADR 0028).
+        /// </summary>
+        public async Task WaitForReady(int port, TimeSpan timeout)
+        {
+            string url = "http://127.0.0.1:" + port + "/health/ready";
+            DateTime deadline = DateTime.UtcNow + timeout;
+
+            while (DateTime.UtcNow < deadline)
+            {
+                if (m_process.HasExited)
+                    Assert.Fail(Name + " exited with code " + m_process.ExitCode + " during start-up.\n" + OutputTail());
+
+                if (await TryGetStatus(url) == 200)
+                    return;
+
+                await Task.Delay(250);
+            }
+
+            Assert.Fail(Name + " was not ready (" + url + ") in time.\n" + OutputTail());
+        }
+
         /// <param name="project">Project (and assembly) name, for example Halcyon.UserServer.</param>
         public ChildProcess(string project, string workingDirectory, params string[] arguments)
             : this(project, project, workingDirectory, arguments)
