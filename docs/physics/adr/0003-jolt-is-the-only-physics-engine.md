@@ -1,6 +1,6 @@
 # 0003. Jolt is the only physics engine; basic physics goes
 
-- Status: Accepted
+- Status: Accepted; the exception it left for `PhysicsScene`/`PhysicsActor` is closed by [physics/0004](0004-physics-abstractions-collapsed.md)
 - Date: 2026-11-13
 - Supersedes: the sentence in physics/0002 that keeps basic physics "for tests and for regions that want no physics", and the fallback role in physics/0001
 
