@@ -48,7 +48,6 @@ using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using Timer=System.Timers.Timer;
 using Nini.Config;
-using Amib.Threading;
 using System.Drawing;
 using LibreMetaverse.StructuredData;
 using System.Threading.Tasks;
@@ -265,7 +264,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// IS ON A SINGLE THREAD
         /// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         /// </summary>
-        private SmartThreadPool _attachmentPool = new SmartThreadPool(1 * 60 * 1000, 1);
+        private WorkPool _attachmentPool;
 
         /// <summary>
         /// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -273,36 +272,36 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// ARE ON A SINGLE THREAD
         /// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         /// </summary>
-        private SmartThreadPool _invWritePool = new SmartThreadPool(30 * 1000, 1);
+        private WorkPool _invWritePool;
 
 
         /// <summary>
         /// This is the synchronized processing pool. The majority of inbound messages are handled by these threads
         /// </summary>
-        private static SmartThreadPool s_PacketProcessPool = new SmartThreadPool(2 * 60 * 1000, 32);
+        private static WorkPool s_PacketProcessPool = new WorkPool("Packet Processing", 32, 2 * 60 * 1000);
 
         /// <summary>
         /// This is the asynchronous processing pool. This handles messages for which ordering is unimportant
         /// and which can take a long time to run to not block the client
         /// </summary>
-        private static SmartThreadPool s_AsyncProcessPool = new SmartThreadPool(2 * 60 * 1000, 32);
+        private static WorkPool s_AsyncProcessPool = new WorkPool("Async Packet Processing", 32, 2 * 60 * 1000);
 
         /// <summary>
         /// All the work items that this user has waiting to be completed
         /// </summary>
-        private Queue<WorkItemCallback> _queuedWorkItems = new Queue<WorkItemCallback>();
+        private Queue<Action> _queuedWorkItems = new Queue<Action>();
 
         /// <summary>
         /// Indicates whether this client is currently processing a packet and what that job is. If there is a current job 
         /// the incoming packets will be queued until the current job finishes. INT so we can use compxchg
         /// </summary>
-        private IWorkItemResult _currentJob;
+        private WorkItem _currentJob;
  
 
         /// <summary>
         /// This is the threadpool for HandleAvatarProperties. This limits MySQL requests from this operations and prevents connections exhaustion.
         /// </summary>
-        private static SmartThreadPool s_AvatarPropertiesPool = new SmartThreadPool(2 * 60 * 1000, 3);
+        private static WorkPool s_AvatarPropertiesPool = new WorkPool("Avatar Properties", 3, 2 * 60 * 1000);
 
 
         private bool _hasMadeRegionHandshake = false;
@@ -601,8 +600,8 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             EndPoint remoteEP, IScene scene, LLUDPServer udpServer, LLUDPClient udpClient, 
             UUID agentId, UUID sessionId, uint circuitCode)
         {
-            _attachmentPool.Name = "Attachment Ops " + agentId.ToString();
-            _invWritePool.Name = "Inventory Writes";
+            _attachmentPool = new WorkPool("Attachment Ops " + agentId.ToString(), 1, 1 * 60 * 1000);
+            _invWritePool = new WorkPool("Inventory Writes", 1, 30 * 1000);
 
             // Should be called first?
             RegisterInterfaces();
@@ -634,8 +633,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                                                                      m_primFullUpdatesPerPacket);
                 }
             }
-
-            s_AvatarPropertiesPool.Name = "Avatar Properties";
 
             RegisterLocalPacketHandlers();
             m_imageManager = new LLImageManager(this, m_assetCache,Scene.RequestModuleInterface<IJ2KDecoder>());
@@ -683,7 +680,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 //wait for the current job, drop all others.
                 if (_currentJob != null)
                 {
-                    SmartThreadPool.WaitAll(new IWaitableResult[] { _currentJob });
+                    _currentJob.Wait();
                 }
             }
 
@@ -841,7 +838,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             return result;
         }
 
-        private void JobFinished(IWorkItemResult wir)
+        private void JobFinished(WorkItem wir)
         {
             lock (_queuedWorkItems)
             {
@@ -857,9 +854,8 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 if (IsActive && _queuedWorkItems.Count > 0)
                 {
                     _currentJob =
-                        s_PacketProcessPool.QueueWorkItem(
+                        s_PacketProcessPool.Queue(
                             _queuedWorkItems.Dequeue(),
-                            null,
                             this.JobFinished
                         );
                 }
@@ -871,19 +867,12 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             }
         }
 
-        private void AsyncJobFinished(IWorkItemResult wir)
+        private void AsyncJobFinished(WorkItem wir)
         {
             if (wir.Exception != null)
             {
-                if (wir.Exception is Exception)
-                {
-                    Exception e = (Exception)wir.Exception;
-                    m_log.ErrorFormat("[CLIENT]: {0}: Async job threw an exception: {1}\n{2}", Name, e.Message, e.StackTrace);
-                }
-                else
-                {
-                    m_log.ErrorFormat("[CLIENT]: {0}: Async job threw an exception: {1}", Name, wir.Exception.ToString());
-                }
+                Exception e = wir.Exception;
+                m_log.ErrorFormat("[CLIENT]: {0}: Async job threw an exception: {1}\n{2}", Name, e.Message, e.StackTrace);
             }
         }
 
@@ -910,18 +899,15 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                             if (_currentJob == null)
                             {
                                 _currentJob =
-                                    s_PacketProcessPool.QueueWorkItem(
-                                        delegate(object obj)
+                                    s_PacketProcessPool.Queue(
+                                        delegate()
                                         {
                                             _lastJobType = packet.Type;
                                             _jobStartTime = DateTime.Now;
 
                                             //there is a local handler for this packet type
                                             processor.method(this, packet);
-
-                                            return null;
                                         },
-                                        null,
                                         this.JobFinished
                                     );
                             }
@@ -935,15 +921,13 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                                 }
 #endif
                                 _queuedWorkItems.Enqueue(
-                                    delegate(object obj)
+                                    delegate()
                                         {
                                             _lastJobType = packet.Type;
                                             _jobStartTime = DateTime.Now;
 
                                             //there is a local handler for this packet type
                                             processor.method(this, packet);
-
-                                            return null;
                                         }
                                 );
                             }
@@ -952,29 +936,23 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
                     case PacketHandlingDisposition.HandleAsync:
                     case PacketHandlingDisposition.HandleInhibited:
-                        s_AsyncProcessPool.QueueWorkItem(
-                            delegate(object obj)
+                        s_AsyncProcessPool.Queue(
+                            delegate()
                             {
                                 //there is a local handler for this packet type
                                 processor.method(this, packet);
-
-                                return null;
                             },
-                            null,
                             this.AsyncJobFinished
                         );
                         break;
 
                     case PacketHandlingDisposition.HandleInventoryWrite:
-                        _invWritePool.QueueWorkItem(
-                            delegate(object obj)
+                        _invWritePool.Queue(
+                            delegate()
                             {
                                 //there is a local handler for this packet type
                                 processor.method(this, packet);
-
-                                return null;
                             },
-                            null,
                             this.AsyncJobFinished
                         );
                         break;
@@ -994,16 +972,13 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 }
                 if (found)
                 {
-                    IWorkItemResult workItem =
-                        s_PacketProcessPool.QueueWorkItem(
-                            delegate(object obj)
+                    WorkItem workItem =
+                        s_PacketProcessPool.Queue(
+                            delegate()
                             {
                                 //there is a local handler for this packet type
                                 method(this, packet);
-
-                                return null;
                             },
-                            null,
                             this.JobFinished
                         );
 
@@ -7581,13 +7556,11 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             RequestAvatarProperties handlerRequestAvatarProperties = OnRequestAvatarProperties;
             if (handlerRequestAvatarProperties != null)
             {
-                s_AvatarPropertiesPool.QueueWorkItem(
-                    delegate(object obj)
+                s_AvatarPropertiesPool.Queue(
+                    delegate()
                     {
                         handlerRequestAvatarProperties(this, avatarProperties.AgentData.AvatarID); 
-                        return null;
                     },
-                    null,
                     this.AsyncJobFinished
                 );
             }
@@ -13239,12 +13212,12 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
         public void RunAttachmentOperation(Action action)
         {
-            _attachmentPool.QueueWorkItem(action);
+            _attachmentPool.Queue(action);
         }
 
         public void HandleWithInventoryWriteThread(Action toHandle)
         {
-            _invWritePool.QueueWorkItem(toHandle);
+            _invWritePool.Queue(toHandle);
         }
 
         public Task PauseUpdatesAndFlush()

@@ -75,8 +75,8 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
 {
     public class HttpRequestModule : IRegionModule, IHttpRequestModule
     {
-        private Amib.Threading.SmartThreadPool _threadPool;
-        private Amib.Threading.SmartThreadPool _slowPool;
+        private WorkPool _threadPool;
+        private WorkPool _slowPool;
         private readonly object m_httpListLock = new object();
         private const int HTTP_TIMEOUT = 60 * 1000;          // 60 seconds
         private const string m_name = "HttpScriptRequests";
@@ -97,6 +97,20 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
         /// returning null request IDs
         /// </summary>
         private const int MAX_SINGLE_OBJECT_QUEUE_SIZE = 10;
+
+        /// <summary>How long an idle worker thread above the minimum lives, in milliseconds.</summary>
+        private const int DEFAULT_POOL_IDLE_TIMEOUT = 60000;
+
+        /// <summary>
+        /// How much a script object's requests are trusted to be quick: it starts at Normal, drops a step each time
+        /// a request is slow and climbs back when they are fast. Lowest sends its requests to the slow pool.
+        /// </summary>
+        private enum ObjectPriority
+        {
+            Lowest,
+            BelowNormal,
+            Normal
+        }
 
         /// <summary>
         /// The maximum number of threads to use for normal priority requests
@@ -151,7 +165,7 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
         /// <summary>
         /// Priorities for HTTP calls coming from an object based on the history of its behavior
         /// </summary>
-        private Dictionary<UUID, TimestampedItem<Amib.Threading.WorkItemPriority>> m_objectPriorities;
+        private Dictionary<UUID, TimestampedItem<ObjectPriority>> m_objectPriorities;
 
         /// <summary>
         /// The last time in ticks that we maintained the priority list
@@ -180,14 +194,12 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
             m_pendingRequests = new Dictionary<UUID, HttpRequestObject>();
             m_completedRequests = new Queue<HttpRequestObject>();
             m_objectQueueSize = new Dictionary<UUID, short>();
-            m_objectPriorities = new Dictionary<UUID, TimestampedItem<Amib.Threading.WorkItemPriority>>();
+            m_objectPriorities = new Dictionary<UUID, TimestampedItem<ObjectPriority>>();
             m_lastPriorityMaintenance = Util.GetLongTickCount();
 
-            _threadPool = new Amib.Threading.SmartThreadPool(Amib.Threading.SmartThreadPool.DefaultIdleTimeout, MAX_NORMAL_THREADS, 2);
-            _threadPool.Name = "HttpRequestWorkerNormal";
+            _threadPool = new WorkPool("HttpRequestWorkerNormal", MAX_NORMAL_THREADS, DEFAULT_POOL_IDLE_TIMEOUT, 2);
 
-            _slowPool = new Amib.Threading.SmartThreadPool(Amib.Threading.SmartThreadPool.DefaultIdleTimeout, MAX_SLOW_THREADS, 0);
-            _slowPool.Name = "HttpRequestWorkerSlow";
+            _slowPool = new WorkPool("HttpRequestWorkerSlow", MAX_SLOW_THREADS, DEFAULT_POOL_IDLE_TIMEOUT, 0);
 
             ReadBlacklistFromConfig(config.Configs["HttpRequest"]);
 
@@ -366,7 +378,7 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
             htc.proxyurl = m_proxyurl;
             htc.proxyexcepts = m_proxyexcepts;
 
-            Amib.Threading.WorkItemPriority prio;
+            ObjectPriority prio;
             lock (m_httpListLock)
             {
                 //if there are already too many requests for this script running, reject this one
@@ -376,7 +388,7 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
                 }
 
                 prio = GetObjectPriority(sogId);
-                if (prio == Amib.Threading.WorkItemPriority.Lowest)
+                if (prio == ObjectPriority.Lowest)
                 {
                     if (m_numLowPriorityQueued < MAX_SLOW_REQUEST_QUEUE_SIZE)
                     {
@@ -393,13 +405,13 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
                 m_pendingRequests.Add(reqID, htc);
             }
 
-            if (prio > Amib.Threading.WorkItemPriority.Lowest)
+            if (prio > ObjectPriority.Lowest)
             {
-                _threadPool.QueueWorkItem(() => this.ProcessRequest(htc));
+                _threadPool.Queue(() => this.ProcessRequest(htc));
             }
             else
             {
-                _slowPool.QueueWorkItem(() => this.ProcessRequest(htc));
+                _slowPool.Queue(() => this.ProcessRequest(htc));
             }
 
             return reqID;
@@ -471,11 +483,11 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
         /// <param name="req"></param>
         private void AdjustObjectPriority(HttpRequestObject req)
         {
-            Amib.Threading.WorkItemPriority prio = GetObjectPriority(req.SogID);
+            ObjectPriority prio = GetObjectPriority(req.SogID);
 
             if (req.RequestDuration >= SLOW_SCRIPT_TIME)
             {
-                if (prio > Amib.Threading.WorkItemPriority.Lowest)
+                if (prio > ObjectPriority.Lowest)
                 {
                     prio--;
                     SetObjectPriority(req.SogID, prio);
@@ -483,7 +495,7 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
             }
             else if (req.RequestDuration < NORMAL_SCRIPT_TIME)
             {
-                if (prio < Amib.Threading.WorkItemPriority.Normal)
+                if (prio < ObjectPriority.Normal)
                 {
                     prio++;
                     SetObjectPriority(req.SogID, prio);
@@ -501,16 +513,16 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
 
         private void UpdatePriorityTimestamp(UUID sogId)
         {
-            TimestampedItem<Amib.Threading.WorkItemPriority> prio;
+            TimestampedItem<ObjectPriority> prio;
             if (m_objectPriorities.TryGetValue(sogId, out prio))
             {
                 prio.ResetTimestamp();
             }
         }
 
-        private void SetObjectPriority(UUID sogId, Amib.Threading.WorkItemPriority newPrio)
+        private void SetObjectPriority(UUID sogId, ObjectPriority newPrio)
         {
-            TimestampedItem<Amib.Threading.WorkItemPriority> prio;
+            TimestampedItem<ObjectPriority> prio;
             if (m_objectPriorities.TryGetValue(sogId, out prio))
             {
                 prio.Item = newPrio;
@@ -518,16 +530,16 @@ namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
             }
             else
             {
-                m_objectPriorities[sogId] = new TimestampedItem<Amib.Threading.WorkItemPriority>(newPrio);
+                m_objectPriorities[sogId] = new TimestampedItem<ObjectPriority>(newPrio);
             }
         }
 
-        private Amib.Threading.WorkItemPriority GetObjectPriority(UUID sogId)
+        private ObjectPriority GetObjectPriority(UUID sogId)
         {
-            TimestampedItem<Amib.Threading.WorkItemPriority> prio;
+            TimestampedItem<ObjectPriority> prio;
             if (! m_objectPriorities.TryGetValue(sogId, out prio))
             {
-                return Amib.Threading.WorkItemPriority.Normal;
+                return ObjectPriority.Normal;
             }
 
             return prio.Item;

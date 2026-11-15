@@ -30,7 +30,6 @@
     <PackageVersion Include="LitJson" Version="0.19.0" />
     <PackageVersion Include="XmlRpcCore" Version="3.2.0.2" />
     <PackageVersion Include="C5" Version="3.0.0" />
-    <PackageVersion Include="SmartThreadPool.dll" Version="2.3.0" />
     <PackageVersion Include="protobuf-net" Version="3.4.40" />
     <PackageVersion Include="MySqlConnector" Version="2.6.2" />
     <PackageVersion Include="MailKit" Version="5.0.0" />

@@ -36,9 +36,9 @@ using log4net;
 using System.Reflection;
 
 using LibreMetaverse;
+using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using System.IO;
-using Amib.Threading;
 
 namespace InWorldz.Phlox.Engine
 {
@@ -256,7 +256,7 @@ namespace InWorldz.Phlox.Engine
         /// <summary>
         /// Threadpool to service async calls
         /// </summary>
-        private SmartThreadPool _asyncCallPool;
+        private WorkPool _asyncCallPool;
 
         /// <summary>
         /// State data requests that were stalled by a syscall awaiting completion
@@ -277,16 +277,7 @@ namespace InWorldz.Phlox.Engine
         {
             TraceExecution = false;
 
-            STPStartInfo START_INFO = new STPStartInfo
-            {
-                WorkItemPriority = Amib.Threading.WorkItemPriority.Lowest,
-                MinWorkerThreads = 0,
-                MaxWorkerThreads = 6,
-                IdleTimeout = 60 * 1000
-            };
-
-            _asyncCallPool = new SmartThreadPool(START_INFO);
-            _asyncCallPool.Name = "Phlox Async";
+            _asyncCallPool = new WorkPool("Phlox Async", 6, 60 * 1000, 0);
 
             _workArrived = workArrived;
             _engine = engine;
@@ -311,7 +302,7 @@ namespace InWorldz.Phlox.Engine
         private void PerformAsyncCall(Halcyon.Phlox.Glue.SyscallShim.LongRunSyscallDelegate syscallDelegate)
         {
             //OpenSim.Framework.Util.FireAndForget(delegate(object obj) { syscallDelegate(); });
-            _asyncCallPool.QueueWorkItem(
+            _asyncCallPool.Queue(
                 delegate() 
                 {
                     try

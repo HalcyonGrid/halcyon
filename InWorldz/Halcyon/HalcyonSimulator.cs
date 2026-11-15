@@ -112,7 +112,7 @@ namespace OpenSim
                 }
             }
 
-            if (Util.FireAndForgetMethod == FireAndForgetMethod.SmartThreadPool)
+            if (Util.FireAndForgetMethod == FireAndForgetMethod.WorkPool)
             {
                 Util.InitThreadPool(Util.PoolSelection.Default, 20);
                 Util.InitThreadPool(Util.PoolSelection.LongIO, 16);

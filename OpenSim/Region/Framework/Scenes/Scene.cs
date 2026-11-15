@@ -78,8 +78,7 @@ namespace OpenSim.Region.Framework.Scenes
         public const float POSITIVE_OFFWORLD_Z = 10000.0f;
 
         private const int BACKUP_THREAD_TIMEOUT = 5 * 60 * 1000; //5 minutes and the thread can stop
-        private static Amib.Threading.SmartThreadPool _sBackupThreadPool
-            = new Amib.Threading.SmartThreadPool(BACKUP_THREAD_TIMEOUT, 4, 1);
+        private static WorkPool _sBackupThreadPool = new WorkPool("Scene Backup", 4, BACKUP_THREAD_TIMEOUT, 1);
 
         public delegate void SynchronizeSceneHandler(Scene scene);
         public SynchronizeSceneHandler SynchronizeScene = null;
@@ -1424,7 +1423,7 @@ namespace OpenSim.Region.Framework.Scenes
             if (!m_backingup)
             {
                 m_backingup = true;
-                _sBackupThreadPool.QueueWorkItem(new Action(BeginScheduledSceneBackup));
+                _sBackupThreadPool.Queue(BeginScheduledSceneBackup);
             }
             /*if (!m_backingup)
             {

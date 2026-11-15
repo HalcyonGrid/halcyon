@@ -55,7 +55,6 @@ using OpenSim.Region.Physics.Manager;
 using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
-using Amib.Threading;
 
 namespace OpenSim.Region.CoreModules.Capabilities
 {
@@ -167,7 +166,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             private IInventoryProviderSelector m_inventoryProviderSelector;
             private ICheckedInventoryStorage m_checkedStorageProvider;
 
-            private SmartThreadPool m_inventoryPool = new SmartThreadPool(60 * 1000, 2, 0);
+            private WorkPool m_inventoryPool;
 
             public InventoryCapsHandler(Scene scene, UUID agentID, Caps caps)
             {
@@ -181,7 +180,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 m_checkedStorageProvider = m_inventoryProviderSelector.GetCheckedProvider(m_Caps.AgentID);
                 m_libraryFolder = m_Scene.CommsManager.LibraryRoot;
 
-                m_inventoryPool.Name = "Inventory Caps " + agentID; 
+                m_inventoryPool = new WorkPool("Inventory Caps " + agentID, 2, 60 * 1000, 0);
             }
 
             /// <summary>
@@ -872,15 +871,16 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
             public void Close()
             {
-                m_inventoryPool.Shutdown(0);
+                m_inventoryPool.Shutdown();
             }
 
             private void AsyncFetchInventoryDescendents(IHttpServer server, string path, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
                 AsyncHttpRequest request = new AsyncHttpRequest(server, httpRequest, httpResponse, m_agentID, null, 0);
 
-                m_inventoryPool.QueueWorkItem((AsyncHttpRequest req) =>
+                m_inventoryPool.Queue(() =>
                     {
+                        AsyncHttpRequest req = request;
                         try
                         {
                             ulong age = Util.GetLongTickCount() - req.RequestTime;
@@ -908,10 +908,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                             respData["int_response_code"] = 500;
                             req.SendResponse(respData);
                         }
-                    },
-
-                    request
-                );
+                    });
             }
 
             private void SendFetchTimeout(AsyncHttpRequest pRequest, ulong age)

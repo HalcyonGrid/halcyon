@@ -42,7 +42,6 @@ using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using Amib.Threading;
 using System.IO.Compression;
 
 namespace OpenSim.Framework.Servers.HttpServer
@@ -72,7 +71,7 @@ namespace OpenSim.Framework.Servers.HttpServer
         protected const int c_ThreadIdleTimeout = 1000;
         protected const int c_ThreadPoolMaxSize = 64;
         protected const int c_ThreadPoolMinSize = 2;
-        protected SmartThreadPool m_Threads = new SmartThreadPool(c_ThreadIdleTimeout, c_ThreadPoolMaxSize, c_ThreadPoolMinSize);
+        protected WorkPool m_Threads = new WorkPool("HttpServer", c_ThreadPoolMaxSize, c_ThreadIdleTimeout, c_ThreadPoolMinSize);
 
         // SSL Support
         protected X509Certificate2 m_cert;
@@ -148,7 +147,6 @@ namespace OpenSim.Framework.Servers.HttpServer
 
         public BaseHttpServer(uint port, IPAddress ipaddr)
         {
-            m_Threads.Name = "HttpServer";
             m_port = port;
             m_isSecure = false;
 
@@ -331,7 +329,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                 if (m_httpListener.IsListening)
                     m_httpListener.BeginGetContext(new AsyncCallback(OnRequest), m_httpListener);
 
-                m_Threads.QueueWorkItem(HandleRequest, context);
+                m_Threads.Queue(() => HandleRequest(context));
             }
             catch (Exception e)
             {

@@ -26,7 +26,6 @@
     <PackageReference Include="protobuf-net" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
-    <PackageReference Include="SmartThreadPool.dll" />
     <PackageReference Include="XmlRpcCore" />
   </ItemGroup>
 

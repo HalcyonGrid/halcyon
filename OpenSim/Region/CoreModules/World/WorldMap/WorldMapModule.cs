@@ -43,7 +43,6 @@ using OpenSim.Region.Framework.Scenes;
 using Caps=OpenSim.Framework.Communications.Capabilities.Caps;
 using OSDArray=LibreMetaverse.StructuredData.OSDArray;
 using OSDMap=LibreMetaverse.StructuredData.OSDMap;
-using Amib.Threading;
 
 namespace OpenSim.Region.CoreModules.World.WorldMap
 {
@@ -64,28 +63,20 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
         private Dictionary<ulong, string> m_cachedRegionMapItemsAddress = new Dictionary<ulong, string>();
         private List<UUID> m_rootAgents = new List<UUID>();
 
-        private SmartThreadPool _blockRequestPool;
-        private SmartThreadPool _infoRequestPool;
+        private WorkPool _blockRequestPool;
+        private WorkPool _infoRequestPool;
 
-        private Dictionary<UUID, IWorkItemResult> _currentRequests = new Dictionary<UUID, IWorkItemResult>();
+        private Dictionary<UUID, WorkItem> _currentRequests = new Dictionary<UUID, WorkItem>();
 
         #region INonSharedRegionModule Members
         public virtual void Initialize(IConfigSource config)
         {
-            STPStartInfo reqPoolStartInfo = new STPStartInfo();
-            reqPoolStartInfo.MaxWorkerThreads = 2;
-            reqPoolStartInfo.IdleTimeout = 5 * 60 * 1000;
-            reqPoolStartInfo.ThreadPriority = ThreadPriority.Lowest;
-
-            STPStartInfo infoReqPoolStartInfo = new STPStartInfo();
-            reqPoolStartInfo.MaxWorkerThreads = 4;
-            reqPoolStartInfo.IdleTimeout = 5 * 60 * 1000;
-            reqPoolStartInfo.ThreadPriority = ThreadPriority.Lowest;
-
-            _blockRequestPool = new SmartThreadPool(reqPoolStartInfo);
-            _blockRequestPool.Name = "Map Block Requests";
-            _infoRequestPool = new SmartThreadPool(infoReqPoolStartInfo);
-            _infoRequestPool.Name = "Map Info Requests";
+            // These are the sizes the pools have always had in practice. The old code set up the info pool's
+            // start info and then configured the block pool's twice (2 threads, then 4), so the block pool
+            // got 4 threads and the lowest thread priority, and the info pool got SmartThreadPool's
+            // defaults: 25 threads, a 60 second idle timeout, normal priority.
+            _blockRequestPool = new WorkPool("Map Block Requests", 4, 5 * 60 * 1000, 0, ThreadPriority.Lowest);
+            _infoRequestPool = new WorkPool("Map Info Requests", 25, 60 * 1000, 0);
         }
 
         public virtual void AddRegion (Scene scene)
@@ -405,7 +396,7 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
 
             if (dorequest)
             {
-                _infoRequestPool.QueueWorkItem(
+                _infoRequestPool.Queue(
                         delegate()
                         {
                             OSDMap response = RequestMapItemsAsync(httpserver, id, flags, EstateID, godlike, itemtype, regionhandle);
@@ -577,13 +568,16 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
             return responseMap;
         }
 
-        private void RequestCompleted(IWorkItemResult workItem)
+        private void RequestCompleted(UUID userId, WorkItem workItem)
         {
+            if (workItem.Exception != null)
+            {
+                m_log.ErrorFormat("[WORLD MAP]: Map request for {0} threw an exception: {1}", userId, workItem.Exception);
+            }
+
             lock (_currentRequests)
             {
-                UUID userId = (UUID)workItem.State;
-
-                IWorkItemResult currentRequest;
+                WorkItem currentRequest;
                 if (_currentRequests.TryGetValue(userId, out currentRequest))
                 {
                     if (currentRequest == workItem)
@@ -603,7 +597,8 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
         /// <param name="maxY"></param>
         public virtual void RequestMapBlocks(IClientAPI remoteClient, int minX, int minY, int maxX, int maxY, uint flag)
         {
-            IWorkItemResult newItem = null;
+            WorkItem newItem = null;
+            UUID agentId = remoteClient.AgentId;
 
             if ((flag & 0x10000) != 0)  // user clicked on the map a tile that isn't visible
             {
@@ -612,14 +607,12 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
                     CancelCurrentRequestForUser(remoteClient);
 
                     newItem =
-                        _blockRequestPool.QueueWorkItem(
-                            delegate(object state)
+                        _blockRequestPool.Queue(
+                            delegate()
                             {
                                 RequestNonVisibleMapTile(remoteClient, minX, minY, maxX, maxY, flag);
-                                return null;
                             },
-                            remoteClient.AgentId,
-                            this.RequestCompleted
+                            finished => this.RequestCompleted(agentId, finished)
                         );
 
                     _currentRequests[remoteClient.AgentId] = newItem;
@@ -633,14 +626,12 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
                     CancelCurrentRequestForUser(remoteClient);
 
                     newItem =
-                        _blockRequestPool.QueueWorkItem(
-                            delegate(object state)
+                        _blockRequestPool.Queue(
+                            delegate()
                             {
                                 GetAndSendBlocks(remoteClient, minX, minY, maxX, maxY, flag);
-                                return null;
                             },
-                            remoteClient.AgentId,
-                            this.RequestCompleted
+                            finished => this.RequestCompleted(agentId, finished)
                         );
 
                     _currentRequests[remoteClient.AgentId] = newItem;
@@ -650,7 +641,7 @@ namespace OpenSim.Region.CoreModules.World.WorldMap
 
         private void CancelCurrentRequestForUser(IClientAPI remoteClient)
         {
-            IWorkItemResult foundResult;
+            WorkItem foundResult;
             if (_currentRequests.TryGetValue(remoteClient.AgentId, out foundResult))
             {
                 foundResult.Cancel();

@@ -33,7 +33,6 @@ using OpenSim.Region.Framework.Interfaces;
 using LibreMetaverse;
 using Nini.Config;
 using OpenSim.Region.ScriptEngine.Interfaces;
-using Amib.Threading;
 using OpenSim.Framework;
 using System.Collections.Generic;
 

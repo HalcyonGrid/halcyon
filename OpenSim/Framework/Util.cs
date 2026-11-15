@@ -47,7 +47,6 @@ using Nini.Config;
 using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using Amib.Threading;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -62,7 +61,7 @@ namespace OpenSim.Framework
         UnsafeQueueUserWorkItem,
         QueueUserWorkItem,
         BeginInvoke,
-        SmartThreadPool,
+        WorkPool,
         Thread,
     }
 
@@ -99,8 +98,8 @@ namespace OpenSim.Framework
         }
 
         /// <summary>Thread pool used for Util.FireAndForget if
-        /// FireAndForgetMethod.SmartThreadPool is used</summary>
-        private static SmartThreadPool[] m_ThreadPool = new SmartThreadPool[Enum.GetValues(typeof(PoolSelection)).Length];
+        /// FireAndForgetMethod.WorkPool is used</summary>
+        private static WorkPool[] m_ThreadPool = new WorkPool[Enum.GetValues(typeof(PoolSelection)).Length];
 
         
 
@@ -111,7 +110,7 @@ namespace OpenSim.Framework
         public static readonly Regex UUIDPattern
             = new Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
-        public static FireAndForgetMethod FireAndForgetMethod = FireAndForgetMethod.SmartThreadPool;
+        public static FireAndForgetMethod FireAndForgetMethod = FireAndForgetMethod.WorkPool;
 
         /// <summary>
         /// Linear interpolates B<->C using percent A
@@ -1632,9 +1631,9 @@ namespace OpenSim.Framework
             if (maxThreads < 2)
                 throw new ArgumentOutOfRangeException("maxThreads", "maxThreads must be greater than 2");
             if (m_ThreadPool[(int)which] != null)
-                throw new InvalidOperationException("SmartThreadPool is already initialized");
+                throw new InvalidOperationException("The thread pool is already initialized");
 
-            m_ThreadPool[(int)which] = new SmartThreadPool(5 * 60 * 1000, maxThreads, 2);
+            m_ThreadPool[(int)which] = new WorkPool("FireAndForget " + which, maxThreads, 5 * 60 * 1000, 2);
         }
 
         public static int FireAndForgetCount()
@@ -1649,8 +1648,8 @@ namespace OpenSim.Framework
                     int workerThreads, iocpThreads;
                     ThreadPool.GetAvailableThreads(out workerThreads, out iocpThreads);
                     return workerThreads;
-                case FireAndForgetMethod.SmartThreadPool:
-                    return m_ThreadPool[0].MaxThreads - m_ThreadPool[0].InUseThreads;
+                case FireAndForgetMethod.WorkPool:
+                    return m_ThreadPool[0].MaxThreads - m_ThreadPool[0].ActiveThreads;
                 case FireAndForgetMethod.Thread:
                     return MAX_SYSTEM_THREADS - System.Diagnostics.Process.GetCurrentProcess().Threads.Count;
                 default:
@@ -1660,8 +1659,7 @@ namespace OpenSim.Framework
 
         public static void FireAndForget(PoolSelection whichPool, System.Threading.WaitCallback callback, object obj)
         {
-            WorkItemCallback stpCallback = SmartThreadPoolCallback;
-            m_ThreadPool[(int)whichPool].QueueWorkItem(stpCallback, new object[] { callback, obj });
+            m_ThreadPool[(int)whichPool].Queue(() => RunFireAndForget(callback, obj));
         }
 
         public static void FireAndForget(PoolSelection whichPool, System.Threading.WaitCallback callback)
@@ -1683,7 +1681,7 @@ namespace OpenSim.Framework
                     // Delegate.BeginInvoke is not supported on modern .NET; the thread pool is its equivalent.
                     ThreadPool.QueueUserWorkItem(callback, obj);
                     break;
-                case FireAndForgetMethod.SmartThreadPool:
+                case FireAndForgetMethod.WorkPool:
                     FireAndForget(PoolSelection.Default, callback, obj);
                     break;
                 case FireAndForgetMethod.Thread:
@@ -1695,12 +1693,8 @@ namespace OpenSim.Framework
             }
         }
 
-        private static object SmartThreadPoolCallback(object o)
+        private static void RunFireAndForget(WaitCallback callback, object obj)
         {
-            object[] array = (object[])o;
-            WaitCallback callback = (WaitCallback)array[0];
-            object obj = array[1];
-
             try
             {
                 callback(obj);
@@ -1709,7 +1703,6 @@ namespace OpenSim.Framework
             {
                 m_log.ErrorFormat("[FIREANDFORGET] Call threw an exception {0}", e);
             }
-            return null;    // not used, effectively a void function, but must match WorkItemCallback
         }
 
         #endregion FireAndForget Threading Pattern
