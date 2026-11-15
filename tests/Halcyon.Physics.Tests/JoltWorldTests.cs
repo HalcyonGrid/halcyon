@@ -340,7 +340,12 @@ namespace Halcyon.Physics.Tests
             int contacts = 0;
             character.OnContactAdded += (CharacterVirtual c, in CharacterContact contact, ref CharacterContactSettings s) => contacts++;
 
-            ExtendedUpdateSettings update = new ExtendedUpdateSettings();
+            // The binding's defaults step up along +Y and stick to the floor along -Y; Z is up here.
+            ExtendedUpdateSettings update = new ExtendedUpdateSettings
+            {
+                StickToFloorStepDown = new Vector3(0f, 0f, -0.5f),
+                WalkStairsStepUp = new Vector3(0f, 0f, 0.4f),
+            };
             Vector3 walk = Vector3.Zero;
 
             for (int step = 0; step < 600; step++)
@@ -380,6 +385,24 @@ namespace Halcyon.Physics.Tests
             Assert.That(near, Has.Count.GreaterThan(0));
             Assert.That(near.TrueForAll(hit => hit.BodyID2 == box), Is.True, "only the box is within a metre of that point");
             Assert.That(far, Is.Empty);
+        }
+
+        [Test]
+        public void OverlapFindsTheTerrainAShapeIsBuriedIn()
+        {
+            // Jolt treats the terrain's triangles as back faces of a shape whose centre is under
+            // them; depenetration (of avatars and of prims) depends on finding them anyway.
+            foreach (float depth in new[] { -0.3f, 0f, 0.3f, 3f })
+            {
+                Vector3 where = new Vector3(150f, 70f, Height(150f, 70f) - depth);
+
+                List<CollideShapeResult> hits = new List<CollideShapeResult>();
+                m_world.Overlap(new SphereShape(0.5f), where, Quaternion.Identity, hits);
+
+                bool touchesTerrain = depth > -0.5f && depth < 0.5f;
+                Assert.That(hits.Exists(hit => m_world.IsTerrain(hit.BodyID2)), Is.EqualTo(touchesTerrain),
+                    "a 0.5 m sphere whose centre is " + depth + " m below the surface");
+            }
         }
 
         [Test]

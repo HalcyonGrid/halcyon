@@ -335,6 +335,12 @@ namespace Halcyon.Physics
         /// Everything overlapping a shape placed at a position and rotation. A body appears once
         /// per overlapping sub-shape.
         /// </summary>
+        /// <remarks>
+        /// Back faces count. Jolt takes a triangle (of the terrain or a mesh) to face away from a
+        /// shape whose centre is behind it, so ignoring back faces would miss the terrain under
+        /// anything buried more than halfway in it, which is what depenetration looks for.
+        /// PhysX's overlap test was geometric only.
+        /// </remarks>
         public void Overlap(Shape shape, Vector3 position, Quaternion rotation, ICollection<CollideShapeResult> results)
         {
             CollideShapeSettings settings = new CollideShapeSettings
@@ -343,7 +349,7 @@ namespace Halcyon.Physics
                 CollectFacesMode = CollectFacesMode.NoFaces,
                 CollisionTolerance = Foundation.DefaultCollisionTolerance,
                 PenetrationTolerance = Foundation.DefaultPenetrationTolerance,
-                BackFaceMode = BackFaceMode.IgnoreBackFaces,
+                BackFaceMode = BackFaceMode.CollideWithBackFaces,
             };
 
             Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);

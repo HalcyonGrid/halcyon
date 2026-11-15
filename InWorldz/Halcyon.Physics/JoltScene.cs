@@ -45,9 +45,7 @@ namespace Halcyon.Physics
     /// </summary>
     /// <remarks>
     /// Ported from the PhysX engine's PhysxScene with the threads, timing and command queue
-    /// unchanged. Code under <c>#if PORT_PENDING_CHARACTERS</c> is the PhysX engine's, kept in
-    /// place untranslated until avatars are ported (brief 01, phase 6); until then avatars are
-    /// refused. Contacts are in JoltScene.Contacts.cs.
+    /// unchanged. Contacts are in JoltScene.Contacts.cs; avatars are <see cref="JoltCharacter"/>.
     /// </remarks>
     internal partial class JoltScene : PhysicsScene
     {
@@ -102,12 +100,10 @@ namespace Halcyon.Physics
         /// </summary>
         private Dictionary<JoltPrim, DelayedCommandInfo> _delayedCommands = new Dictionary<JoltPrim, DelayedCommandInfo>();
 
-#if PORT_PENDING_CHARACTERS
         /// <summary>
         /// Holds the avatar/character actors in the scene
         /// </summary>
         private HashSet<JoltCharacter> _charActors = new HashSet<JoltCharacter>();
-#endif
 
         private volatile bool _stop = false;
         private bool _simulating = false;
@@ -135,12 +131,16 @@ namespace Halcyon.Physics
 
         private Queue<Commands.ICommand> _freedCommands = new Queue<Commands.ICommand>();
 
-        /// <summary>The prim (or, later, avatar) of each body, by the body's user data</summary>
+        /// <summary>The prim or avatar of each body, by the body's user data</summary>
         private Dictionary<ulong, PhysicsActor> _bodyOwners = new Dictionary<ulong, PhysicsActor>();
 
         private Dictionary<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>> _kinematicTargets =
             new Dictionary<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>>();
         private List<JoltPrim> _movedKinematics = new List<JoltPrim>();
+
+        /// <summary>Where each avatar's inner body is to be moved in the next step.</summary>
+        private Dictionary<JoltCharacter, System.Numerics.Vector3> _characterTargets = new Dictionary<JoltCharacter, System.Numerics.Vector3>();
+        private List<JoltCharacter> _movedCharacters = new List<JoltCharacter>();
 
         public override float SimulationFPS
         {
@@ -403,13 +403,11 @@ namespace Halcyon.Physics
             ProcessDynamicPrimChanges(timeStep, ticksSinceLastSimulate, frameNum);
             ProcessCollisionRepeats(timeStep, ticksSinceLastSimulate, frameNum);
 
-#if PORT_PENDING_CHARACTERS
             //run avatar dynamics at 1/2 simulation speed (30fps nominal)
             if (frameNum % 2 == 0)
             {
                 ProcessAvatarDynamics(timeStep, ticksSinceLastSimulate, frameNum);
             }
-#endif
 
             return 0.0f;
         }
@@ -472,7 +470,6 @@ namespace Halcyon.Physics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-#if PORT_PENDING_CHARACTERS
         public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
@@ -489,18 +486,6 @@ namespace Halcyon.Physics
             this.QueueCommand(new Commands.RemoveCharacterCmd((JoltCharacter)actor));
         }
 
-#else
-        public override PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
-        {
-            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
-        }
-
-        public override void RemoveAvatar(PhysicsActor actor)
-        {
-            throw new NotSupportedException("Avatars are not yet ported to Jolt (brief 01, phase 6)");
-        }
-
-#endif
 
         public override void RemovePrim(PhysicsActor prim)
         {
@@ -571,18 +556,15 @@ namespace Halcyon.Physics
         }
 
 
-#if PORT_PENDING_CHARACTERS
         private void ProcessAvatarDynamics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
-            _controllerManager.ComputeInteractions(TimeSpan.FromMilliseconds(ticksSinceLastSimulate));
-
+            // PhysX's controller manager computed controller-on-controller interactions here
+            // first. Jolt controllers meet each other's inner bodies during their own moves.
             foreach (JoltCharacter character in _charActors)
             {
                 character.SyncWithPhysics(timeStep, ticksSinceLastSimulate, frameNum);
             }
         }
-
-#endif
 
         private void ProcessDynamicPrimChanges(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
@@ -832,6 +814,11 @@ namespace Halcyon.Physics
                 actor.Dispose();
             }
 
+            foreach (JoltCharacter character in new List<JoltCharacter>(_charActors))
+            {
+                character.Dispose();
+            }
+
             _meshingStage.Stop();
 
             _meshingStage.Dispose();
@@ -933,7 +920,6 @@ namespace Halcyon.Physics
         }
 
 
-#if PORT_PENDING_CHARACTERS
         internal void AddCharacterSync(JoltCharacter newChar)
         {
             _charActors.Add(newChar);
@@ -942,9 +928,8 @@ namespace Halcyon.Physics
         internal void RemoveCharacterSync(JoltCharacter physxCharacter)
         {
             _charActors.Remove(physxCharacter);
+            _characterTargets.Remove(physxCharacter);
         }
-
-#endif
 
         internal void WakeAllDynamics()
         {
@@ -970,16 +955,6 @@ namespace Halcyon.Physics
             _collisionRepeatPrims.Remove(prim);
         }
 
-#if PORT_PENDING_CHARACTERS
-        public void ForEachCharacter(Action<JoltCharacter> eachCallback)
-        {
-            foreach (JoltCharacter character in _charActors)
-            {
-                eachCallback(character);
-            }
-        }
-#endif
-
         internal void DisableKinematicTransitionTracking(JoltPrim physxPrim)
         {
             _kinematicManager.KinematicRemoved(physxPrim);
@@ -997,6 +972,42 @@ namespace Halcyon.Physics
         internal void RegisterBody(JoltPrim prim)
         {
             _bodyOwners[prim.PartId] = prim;
+        }
+
+        /// <summary>
+        /// Records an avatar's inner body, so that a ray hit or a contact can be traced to it.
+        /// </summary>
+        internal void RegisterBody(JoltCharacter character)
+        {
+            _bodyOwners[character.BodyOwnerId] = character;
+        }
+
+        internal void UnregisterBody(JoltCharacter character)
+        {
+            _bodyOwners.Remove(character.BodyOwnerId);
+        }
+
+        private static int s_nextBodyOwnerId;
+
+        /// <summary>
+        /// A new key for a body's user data, which <see cref="ActorForBody"/> maps back to its
+        /// owner: a prim's <see cref="JoltPrim.PartId"/> or an avatar's inner body. Process-wide.
+        /// </summary>
+        internal static uint NewBodyOwnerId()
+        {
+            return (uint)Interlocked.Increment(ref s_nextBodyOwnerId);
+        }
+
+        /// <summary>
+        /// The clock, in milliseconds, of avatar movement: avatars integrate their motion over
+        /// the time since their last move, not over the simulation's step, as under PhysX. The
+        /// tests replace it to make that time the simulated time.
+        /// </summary>
+        internal Func<ulong> CharacterClock = Util.GetLongTickCount;
+
+        internal ulong CharacterTicks()
+        {
+            return CharacterClock();
         }
 
         /// <summary>
@@ -1020,8 +1031,30 @@ namespace Halcyon.Physics
             _kinematicTargets[prim] = new KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>(position, rotation);
         }
 
+        /// <summary>
+        /// Moves an avatar's inner body to its controller's position during the next step, as
+        /// PhysX moved the controller's kinematic actor. Simulation thread only.
+        /// </summary>
+        internal void SetKinematicTarget(JoltCharacter character, System.Numerics.Vector3 position)
+        {
+            _characterTargets[character] = position;
+        }
+
         private void ApplyKinematicTargets(float timeStep)
         {
+            if (_characterTargets.Count > 0)
+            {
+                foreach (KeyValuePair<JoltCharacter, System.Numerics.Vector3> target in _characterTargets)
+                {
+                    if (target.Key.Disposed) continue;
+
+                    _world.Bodies.MoveKinematic(target.Key.InnerBody, target.Value, System.Numerics.Quaternion.Identity, timeStep);
+                    _movedCharacters.Add(target.Key);
+                }
+
+                _characterTargets.Clear();
+            }
+
             if (_kinematicTargets.Count == 0) return;
 
             foreach (KeyValuePair<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>> target in _kinematicTargets)
@@ -1042,6 +1075,18 @@ namespace Halcyon.Physics
         /// </summary>
         private void StopMovedKinematics()
         {
+            if (_movedCharacters.Count > 0)
+            {
+                foreach (JoltCharacter character in _movedCharacters)
+                {
+                    if (character.Disposed) continue;
+
+                    _world.Bodies.SetLinearAndAngularVelocity(character.InnerBody, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
+                }
+
+                _movedCharacters.Clear();
+            }
+
             if (_movedKinematics.Count == 0) return;
 
             foreach (JoltPrim prim in _movedKinematics)

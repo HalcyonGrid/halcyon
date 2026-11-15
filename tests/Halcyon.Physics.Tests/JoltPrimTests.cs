@@ -51,6 +51,12 @@ namespace Halcyon.Physics.Tests
         private JoltScene m_scene;
         private uint m_frame = 1;
 
+        /// <summary>
+        /// The avatars' clock, in milliseconds: simulated time, advanced by <see cref="Step"/>,
+        /// so that avatar movement does not depend on the machine's speed either.
+        /// </summary>
+        private long m_clock = 1000000;
+
         [OneTimeSetUp]
         public void RegisterAssets()
         {
@@ -61,6 +67,7 @@ namespace Halcyon.Physics.Tests
         {
             m_scene = (JoltScene)new PhysicsPlugin().GetScene("test region");
             m_scene.Initialize(new Meshmerizer(), config, UUID.Random());
+            m_scene.CharacterClock = () => (ulong)Interlocked.Read(ref m_clock);
 
             float[] heights = new float[RegionSize * RegionSize];
             Array.Fill(heights, Ground);
@@ -130,6 +137,7 @@ namespace Halcyon.Physics.Tests
             {
                 for (int i = 0; i < frames; i++)
                 {
+                    Interlocked.Add(ref m_clock, JoltScene.TIMESTEP);
                     scene.Simulate(JoltScene.TIMESTEP_IN_SECONDS, JoltScene.TIMESTEP, m_frame++, false);
                 }
             });
@@ -140,7 +148,7 @@ namespace Halcyon.Physics.Tests
             Step((int)Math.Ceiling(seconds / JoltScene.TIMESTEP_IN_SECONDS));
         }
 
-        private JoltPrim AddBox(Vector3 position, Vector3 size, PhysicsScene.AddPrimShapeFlags flags, Material material = null)
+        private JoltPrim AddBox(Vector3 position, Vector3 size, PhysicsScene.AddPrimShapeFlags flags, Material material = null, Quaternion? rotation = null)
         {
             PrimitiveBaseShape pbs = PrimitiveBaseShape.CreateBox();
             pbs.Scale = size;
@@ -149,7 +157,7 @@ namespace Halcyon.Physics.Tests
             {
                 Pbs = pbs,
                 Position = position,
-                Rotation = Quaternion.Identity,
+                Rotation = rotation ?? Quaternion.Identity,
                 Size = size,
                 Material = material ?? Material.WOOD,
             };

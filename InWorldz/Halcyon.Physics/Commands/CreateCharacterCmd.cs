@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     internal class CreateCharacterCmd : CharacterCommand, IDisposable
     {
@@ -47,7 +47,7 @@ namespace InWorldz.PhysxPhysics.Commands
 
         public readonly ManualResetEventSlim FinshedEvent = new ManualResetEventSlim(false);
 
-        public PhysxCharacter FinalActor;
+        public JoltCharacter FinalActor;
 
         public CreateCharacterCmd(float height, float radius, LibreMetaverse.Vector3 pos,
             LibreMetaverse.Quaternion rot, bool flying, LibreMetaverse.Vector3 initialVelocity)
@@ -60,9 +60,9 @@ namespace InWorldz.PhysxPhysics.Commands
             _initialVelocity = initialVelocity;
         }
 
-        public override void Execute(PhysxScene scene)
+        public override void Execute(JoltScene scene)
         {
-            FinalActor = new PhysxCharacter(scene, _height, _radius, _position, _rotation, _flying, _initialVelocity);
+            FinalActor = new JoltCharacter(scene, _height, _radius, _position, _rotation, _flying, _initialVelocity);
             scene.AddCharacterSync(FinalActor);
             FinshedEvent.Set();
         }

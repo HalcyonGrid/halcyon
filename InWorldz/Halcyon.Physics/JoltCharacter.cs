@@ -1,21 +1,21 @@
 /*
  * Copyright (c) 2015, InWorldz Halcyon Developers
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
- * 
+ *
  *   * Redistributions of source code must retain the above copyright notice, this
  *     list of conditions and the following disclaimer.
- * 
+ *
  *   * Redistributions in binary form must reproduce the above copyright notice,
  *     this list of conditions and the following disclaimer in the documentation
  *     and/or other materials provided with the distribution.
- * 
+ *
  *   * Neither the name of halcyon nor the names of its
  *     contributors may be used to endorse or promote products derived from
  *     this software without specific prior written permission.
- * 
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
  * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
  * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
@@ -31,14 +31,38 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using JoltPhysicsSharp;
+using OpenSim.Framework;
 using OpenSim.Region.Physics.Manager;
-using log4net;
-using System.Reflection;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    class PhysxCharacter : PhysicsActor, IDisposable
+    /// <summary>
+    /// An avatar.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The PhysX engine moved a capsule character controller by the displacement it computed each
+    /// avatar frame, and learned what the capsule hit from the controller's hit reports. Here the
+    /// controller is a Jolt <see cref="CharacterVirtual"/>, moved by the same displacement (as a
+    /// velocity over the same time), and the hits are the contacts it reports during that move.
+    /// Everything this class computes itself (gravity, decaying and constant forces, the walk
+    /// ramp, air brakes, kicks, riding, collision reporting) is the PhysX engine's, unchanged.
+    /// </para>
+    /// <para>
+    /// A <see cref="CharacterVirtual"/> is not a body. The PhysX controller had a kinematic actor
+    /// that ray casts, volume-detect prims and physical prims saw; this one has the same, an inner
+    /// body (kinematic, in <see cref="JoltWorld.MovingLayer"/>, user data <see cref="BodyOwnerId"/>),
+    /// moved to the controller's position during the step after each move as PhysX moved its
+    /// actor. It is this class's own body rather than the one <see cref="CharacterVirtualSettings"/>
+    /// can make, which JoltPhysicsSharp 2.23 leaves in the world when the controller is disposed.
+    /// Contacts of the inner body come through the scene's contact callbacks
+    /// (<see cref="OnContactChangeSync"/>); contacts of the controller's own moves come from
+    /// <see cref="CharacterVirtual"/>'s callbacks, which run on the simulation thread inside
+    /// <see cref="CharacterVirtual.ExtendedUpdate"/>.
+    /// </para>
+    /// </remarks>
+    internal class JoltCharacter : PhysicsActor, IDisposable
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -56,7 +80,7 @@ namespace InWorldz.PhysxPhysics
 
         /// <summary>
         /// Maximum amount of time that is allowed to be passed to the velocity
-        /// and other computations. If more time than this has passed, the 
+        /// and other computations. If more time than this has passed, the
         /// movements of the avatar will be dilated to prevent explosions
         /// </summary>
         private const float MAX_TIMESTEP = 0.5f;
@@ -65,8 +89,34 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private const float MIN_TIMESTEP = 0.0156f;
 
-        private PhysxScene _scene;
-        private PhysX.CapsuleController _controller;
+        /// <summary>
+        /// The material the PhysX controller was given (the PhysX scene's default material), used
+        /// where a prim's contact with the avatar's inner body combines friction and restitution.
+        /// </summary>
+        internal static readonly Material MATERIAL = new Material(0.5f, 0.5f, 0.15f, CHARACTER_DENSITY);
+
+        /// <summary>
+        /// The key that stands for the terrain in the sets of what the avatar touched, where the
+        /// PhysX engine kept the terrain's shape.
+        /// </summary>
+        private static readonly object TerrainKey = new object();
+
+        /// <summary>
+        /// The PhysX controller's step offset, up and down: Jolt's stair walking and floor sticking
+        /// are its up and down passes. The binding's defaults are along Y, which is not up here.
+        /// </summary>
+        private static readonly ExtendedUpdateSettings UPDATE_SETTINGS = new ExtendedUpdateSettings
+        {
+            StickToFloorStepDown = new System.Numerics.Vector3(0f, 0f, -STEP_OFFSET),
+            WalkStairsStepUp = new System.Numerics.Vector3(0f, 0f, STEP_OFFSET),
+        };
+
+        private JoltScene _scene;
+        private CharacterVirtual _character;
+        private BodyID _innerBody;
+
+        /// <summary>The user data of the inner body: the key the scene maps back to this avatar.</summary>
+        internal readonly uint BodyOwnerId = JoltScene.NewBodyOwnerId();
 
         private LibreMetaverse.Vector3 _position;
         private LibreMetaverse.Quaternion _rotation;
@@ -112,10 +162,14 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private LibreMetaverse.Vector3 _acceleration;
 
+        /// <summary>
+        /// Displacement another avatar gave this one by walking into it, applied with this
+        /// avatar's next move.
+        /// </summary>
+        private LibreMetaverse.Vector3 _pushedBy;
 
         private volatile bool _colliding = false;
         private volatile bool _collidingGround = false;
-//        private volatile bool _collidingGroundMesh = false;
 
         /// <summary>
         /// Whether or not this character is frozen in place with its state intact.
@@ -123,13 +177,21 @@ namespace InWorldz.PhysxPhysics
         /// </summary>
         private bool _suspended = false;
 
-        uint _lastSync;
+        ulong _lastSync;
 
-        private UserControllerHitReportDelegator _hitReportDelegator;
+        /// <summary>
+        /// What the controller hit during the current move (the PhysX controller's hit reports).
+        /// Filled by <see cref="CharacterVirtual"/>'s callbacks, read after the move.
+        /// </summary>
+        private readonly List<CharacterContact> _hits = new List<CharacterContact>();
 
-        private HashSet<PhysX.Shape> _collisionsTwoFramesAgo = new HashSet<PhysX.Shape>();
-        private HashSet<PhysX.Shape> _collisionsLastFrame = new HashSet<PhysX.Shape>();
-        private Dictionary<PhysxPrim, int> _collidingPrims = new Dictionary<PhysxPrim, int>();
+        /// <summary>
+        /// What we touched in each of the last two frames: a prim part (where PhysX kept the
+        /// part's shape), another <see cref="JoltCharacter"/>, or <see cref="TerrainKey"/>.
+        /// </summary>
+        private HashSet<object> _collisionsTwoFramesAgo = new HashSet<object>();
+        private HashSet<object> _collisionsLastFrame = new HashSet<object>();
+        private Dictionary<JoltPrim, int> _collidingPrims = new Dictionary<JoltPrim, int>();
 
         private class ExternalReport
         {
@@ -138,16 +200,16 @@ namespace InWorldz.PhysxPhysics
         }
 
         /// <summary>
-        /// This keeps tract of shape collisions reported by PhysX directly that aren't the result
-        /// of character controller scans
+        /// This keeps tract of part collisions reported by the physics step directly that aren't the
+        /// result of character controller moves, by the part touched
         /// </summary>
-        private Dictionary<PhysX.Shape, ExternalReport> _externalCollisionReports = new Dictionary<PhysX.Shape, ExternalReport>();
+        private Dictionary<JoltPrim, ExternalReport> _externalCollisionReports = new Dictionary<JoltPrim, ExternalReport>();
 
         /// <summary>
-        /// This keeps tract of the owners of shapes we have collided with in case they are deleted
-        /// so that we can remove tracked shapes in the event that the prim gets deleted
+        /// This keeps tract of the root prims of parts we have collided with in case they are deleted
+        /// so that we can remove tracked parts in the event that the prim gets deleted
         /// </summary>
-        private Dictionary<PhysxPrim, HashSet<PhysX.Shape>> _externalCollisionPrims = new Dictionary<PhysxPrim, HashSet<PhysX.Shape>>();
+        private Dictionary<JoltPrim, HashSet<JoltPrim>> _externalCollisionPrims = new Dictionary<JoltPrim, HashSet<JoltPrim>>();
 
 
         private uint _localId;
@@ -157,19 +219,11 @@ namespace InWorldz.PhysxPhysics
 
         private bool _disposed = false;
 
-        private CharacterRideOnBehavior _rideOnBehavior = new CharacterRideOnBehavior();
+        private CharacterRideOnBehavior _rideOnBehavior;
 
         private LibreMetaverse.Vector4 _collisionPlane = new LibreMetaverse.Vector4(0f, 0f, 0f, 1f);
 
         private ulong _lastVelocityNonZero = 0;
-
-        private static readonly PhysX.ControllerFilters FILTERS
-            = new PhysX.ControllerFilters
-            {
-                ActiveGroups = (int)(CollisionGroupFlag.Character | CollisionGroupFlag.Ground | CollisionGroupFlag.Normal),
-                FilterFlags = PhysX.SceneQueryFilterFlag.Static | PhysX.SceneQueryFilterFlag.Dynamic | PhysX.SceneQueryFilterFlag.Prefilter,
-                FilterData = CollisionGroup.GetFilterData((uint)(PhysX.PairFlag.NotifyTouchFound | PhysX.PairFlag.NotifyTouchLost), 0, CollisionGroupFlag.Character)
-            };
 
         public override bool Disposed
         {
@@ -179,18 +233,26 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        
+        /// <summary>The inner body: what ray casts, volume-detect prims and physical prims meet.</summary>
+        internal BodyID InnerBody
+        {
+            get
+            {
+                return _innerBody;
+            }
+        }
 
-        public PhysxCharacter(PhysxScene scene, float height, float radius,
+        public JoltCharacter(JoltScene scene, float height, float radius,
             LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
             bool flying, LibreMetaverse.Vector3 initialVelocity)
         {
             _scene = scene;
+            _rideOnBehavior = new CharacterRideOnBehavior(scene);
 
             _radius = Math.Max(radius, 0.2f);
 
             /*
-             * The capsule is defined as a position, a vertical height, and a radius. The height is the distance between the 
+             * The capsule is defined as a position, a vertical height, and a radius. The height is the distance between the
              * two sphere centers at the end of the capsule. In other words:
              *
              *   p = pos (returned by controller)
@@ -204,7 +266,7 @@ namespace InWorldz.PhysxPhysics
              *   bottom capsule point = p.y - h*0.5 - r
              */
             _height = height;
-            
+
             _flying = flying;
 
             float volume = (float)(Math.PI * Math.Pow(_radius, 2) * this.CapsuleHeight);
@@ -212,58 +274,116 @@ namespace InWorldz.PhysxPhysics
 
             _position = position;
             _rotation = rotation;
-           
-            _hitReportDelegator = new UserControllerHitReportDelegator();
-            _hitReportDelegator.OnShapeHitCallback += this.OnShapeHit;
-            _hitReportDelegator.OnControllerHitCallback += this.OnControllerHit;
 
-            PhysX.CapsuleControllerDesc controllerDesc = new PhysX.CapsuleControllerDesc
-            {
-                Height = this.CapsuleHeight,
-                Radius = _radius,
-                StepOffset = STEP_OFFSET,
-                UpDirection = new PhysX.Math.Vector3(0.0f, 0.0f, 1.0f),
-                Position = PhysUtil.OmvVectorToPhysx(position),
-                Material = scene.DEFAULT_MATERIAL,
-                InteractionMode = PhysX.CCTInteractionMode.Include,
-                SlopeLimit = (float)Math.Cos(LibreMetaverse.Utils.DEG_TO_RAD * MAX_WALKABLE_SLOPE),
-                ContactOffset = CONTACT_OFFSET,
-                Callback = _hitReportDelegator,
-                BehaviorCallback = _rideOnBehavior
-            };
-
-            _controller = _scene.ControllerManager.CreateController<PhysX.CapsuleController>(controllerDesc);
-            _controller.Actor.UserData = this;
+            CreateController();
 
             DoZDepenetration();
 
-            _controller.ShapeFilterData = CollisionGroup.GetFilterData((uint)(PhysX.PairFlag.NotifyTouchFound | PhysX.PairFlag.NotifyTouchLost),
-                0, CollisionGroupFlag.Character);
-            
-            _lastSync = (uint)Environment.TickCount;
+            _lastSync = _scene.CharacterTicks();
 
             _vTarget = initialVelocity;
             _velocity = initialVelocity;
             if (_vTarget != LibreMetaverse.Vector3.Zero)
             {
                 //hack to continue at velocity until the controller picks up
-                _lastVelocityNonZero = OpenSim.Framework.Util.GetLongTickCount() - VELOCITY_RAMPUP_TIME;
+                _lastVelocityNonZero = _scene.CharacterTicks() - VELOCITY_RAMPUP_TIME;
             }
+        }
+
+        /// <summary>
+        /// Half the length of the capsule's cylinder. Jolt needs a capsule with a cylinder; an
+        /// avatar shorter than its own width (which PhysX would not have handled either) gets a
+        /// nearly spherical one.
+        /// </summary>
+        private float CylinderHalfHeight
+        {
+            get
+            {
+                return Math.Max(this.CapsuleHeight / 2.0f, 0.01f);
+            }
+        }
+
+        /// <summary>
+        /// Creates the controller for the current size at <see cref="_position"/>. Its supporting
+        /// volume is the bottom hemisphere: what touches the capsule there is what the PhysX
+        /// controller's downward pass found, and anything else is a side or the head.
+        /// </summary>
+        private void CreateController()
+        {
+            float halfHeight = this.CylinderHalfHeight;
+            Shape capsule = JoltWorld.CreateUprightCapsule(halfHeight, _radius);
+
+            CharacterVirtualSettings settings = new CharacterVirtualSettings
+            {
+                Up = System.Numerics.Vector3.UnitZ,
+                // The plane z = -halfHeight, in the capsule's frame
+                SupportingVolume = new System.Numerics.Plane(System.Numerics.Vector3.UnitZ, halfHeight),
+                MaxSlopeAngle = MAX_WALKABLE_SLOPE * LibreMetaverse.Utils.DEG_TO_RAD,
+                Shape = capsule,
+                CharacterPadding = CONTACT_OFFSET,
+                Mass = Math.Max(_mass, 1.0f),
+                // The PhysX controller pushed nothing by itself; KickOrRideOnPrim does.
+                MaxStrength = 0.0f,
+            };
+
+            _character = new CharacterVirtual(settings, PhysUtil.OmvVectorToJolt(_position), System.Numerics.Quaternion.Identity, BodyOwnerId, _scene.World.System);
+            _character.OnContactValidate += OnContactValidate;
+            _character.OnContactAdded += OnControllerContact;
+            _character.OnContactPersisted += OnControllerContact;
+
+            BodyCreationSettings inner = new BodyCreationSettings(capsule, PhysUtil.OmvVectorToJolt(_position), System.Numerics.Quaternion.Identity, MotionType.Kinematic, JoltWorld.MovingLayer);
+            inner.UserData = BodyOwnerId;
+            // A sleeping body would lose its contacts with volume-detect prims while the avatar stands in them.
+            inner.AllowSleeping = false;
+            _innerBody = _scene.World.Bodies.CreateAndAddBody(inner, Activation.Activate);
+
+            _scene.RegisterBody(this);
+        }
+
+        /// <summary>
+        /// Puts the inner body where the controller is: during the next step after a move, as
+        /// PhysX moved the controller's actor to its kinematic target; at once after a teleport.
+        /// </summary>
+        private void PlaceInnerBody(bool teleport)
+        {
+            System.Numerics.Vector3 position = _character.Position;
+
+            if (teleport)
+            {
+                _scene.World.Bodies.SetPosition(_innerBody, position, Activation.DontActivate);
+            }
+
+            _scene.SetKinematicTarget(this, position);
+        }
+
+        private void DestroyController()
+        {
+            _scene.ForgetContactsOf(this);
+
+            _character.OnContactValidate -= OnContactValidate;
+            _character.OnContactAdded -= OnControllerContact;
+            _character.OnContactPersisted -= OnControllerContact;
+
+            _scene.World.Bodies.RemoveAndDestroyBody(_innerBody);
+            _character.Dispose();
+            _character = null;
         }
 
         private void DoZDepenetration()
         {
-            PhysX.CapsuleGeometry capsule = new PhysX.CapsuleGeometry(_radius, this.CapsuleHeight / 2.0f);
-            float zdepen = CalculateDepenetrationZOffset(_position, capsule, _controller.Actor.Shapes.First());
+            Shape capsule = JoltWorld.CreateUprightCapsule(this.CylinderHalfHeight, _radius);
+            float zdepen = CalculateDepenetrationZOffset(_position, capsule);
 
             if (zdepen > 0.0f)
             {
-                _position.Z += zdepen;
-                _controller.Position = PhysUtil.OmvVectorToPhysx(_position);
+                _position = _position.WithZ(_position.Z + zdepen);
+                _character.Position = PhysUtil.OmvVectorToJolt(_position);
             }
+
+            PlaceInnerBody(true);
         }
 
-        private float CalculateDepenetrationZOffset(LibreMetaverse.Vector3 pos, PhysX.Geometry avaGeom, PhysX.Shape avaShape)
+        private float CalculateDepenetrationZOffset(LibreMetaverse.Vector3 pos, Shape avaGeom)
         {
             const int MAX_ITERATIONS = 8;
             const float PUSH_MULTIPLIER = 1.5F;
@@ -273,30 +393,23 @@ namespace InWorldz.PhysxPhysics
 
             bool foundOverlap = false;
 
-            //constant from looking at the rot returned from the live avatar,
-            //remember that capsules are always upright, and z rotations don't have an effect
-            //on their geometry
-            LibreMetaverse.Quaternion capsuleRot = new LibreMetaverse.Quaternion(0f, -0.7071069f, 0f, 0.7071067f);
+            List<CollideShapeResult> overlap = new List<CollideShapeResult>();
 
             for (int i = 0; i < MAX_ITERATIONS; i++)
             {
                 foundOverlap = false;
                 LibreMetaverse.Vector3 translatedPose = pos + offset;
-                PhysX.Shape[] overlap = _scene.SceneImpl.OverlapMultiple(avaGeom, PhysUtil.PositionToMatrix(translatedPose, capsuleRot));
 
-                if (overlap == null)
+                // The capsule is upright already (PhysX's needed a rotation to stand it up).
+                overlap.Clear();
+                _scene.World.Overlap(avaGeom, PhysUtil.OmvVectorToJolt(translatedPose), System.Numerics.Quaternion.Identity, overlap);
+
+                foreach (CollideShapeResult hit in overlap)
                 {
-                    foundOverlap = true;
-                }
-                else
-                {
-                    foreach (var shape in overlap)
+                    if (hit.BodyID2 != _innerBody && !BodyIsVolumeDetect(hit.BodyID2))
                     {
-                        if (shape != avaShape && !ShapeIsVolumeDetect(shape))
-                        {
-                            foundOverlap = true;
-                            break;
-                        }
+                        foundOverlap = true;
+                        break;
                     }
                 }
 
@@ -319,9 +432,10 @@ namespace InWorldz.PhysxPhysics
             return 0.0f;
         }
 
-        private bool ShapeIsVolumeDetect(PhysX.Shape shape)
+        private bool BodyIsVolumeDetect(BodyID body)
         {
-            return (shape.Flags & PhysX.ShapeFlag.TriggerShape) != 0;
+            JoltPrim prim = _scene.ActorForBody(body) as JoltPrim;
+            return prim != null && prim.IsVolumeDetect;
         }
 
         private float CapsuleHeight
@@ -346,12 +460,19 @@ namespace InWorldz.PhysxPhysics
             set
             {
                 _scene.QueueCommand(new Commands.GenericSyncCmd(
-                    (PhysxScene scene) =>
+                    (JoltScene scene) =>
                         {
+                            if (_disposed) return;
+
                             if (_height != value.Z)
                             {
                                 _height = value.Z;
-                                _controller.Height = this.CapsuleHeight;
+
+                                // PhysX changed the controller's height in place. A Jolt
+                                // controller's supporting volume is fixed when it is made, and
+                                // it depends on the height, so the controller is made again.
+                                DestroyController();
+                                CreateController();
                                 DoZDepenetration();
                             }
                         }
@@ -379,7 +500,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -396,7 +517,7 @@ namespace InWorldz.PhysxPhysics
 
         public override void CrossingFailure()
         {
-            
+
         }
 
         public override void ForceAboveParcel(float height)
@@ -406,7 +527,7 @@ namespace InWorldz.PhysxPhysics
 
         public override void DelinkFromParent(LibreMetaverse.Vector3 newWorldPos, LibreMetaverse.Quaternion newWorldRot)
         {
-            
+
         }
 
         public override LibreMetaverse.Vector3 GetLockedAngularMotion()
@@ -416,7 +537,7 @@ namespace InWorldz.PhysxPhysics
 
         public override void LockAngularMotion(LibreMetaverse.Vector3 axis)
         {
-            
+
         }
 
         public override LibreMetaverse.Vector3 Position
@@ -430,11 +551,13 @@ namespace InWorldz.PhysxPhysics
                 _position = value;
 
                 _scene.QueueCommand(
-                    new Commands.GenericSyncCmd((PhysxScene scene) =>
+                    new Commands.GenericSyncCmd((JoltScene scene) =>
                         {
+                            if (_disposed) return;
+
                             _position = value;
-                            _controller.Position = PhysUtil.OmvVectorToPhysx(value);
-                            DoZDepenetration();
+                            _character.Position = PhysUtil.OmvVectorToJolt(value);
+                            DoZDepenetration();     // places the inner body too
                             RequestPhysicsTerseUpdate();
                         }
                 ));
@@ -443,9 +566,9 @@ namespace InWorldz.PhysxPhysics
 
         public override float Mass
         {
-            get 
-            { 
-                return _mass; 
+            get
+            {
+                return _mass;
             }
         }
 
@@ -487,7 +610,7 @@ namespace InWorldz.PhysxPhysics
 
         public override void SetVolumeDetect(bool param)
         {
-            
+
         }
 
         public override LibreMetaverse.Vector3 GeometricCenter
@@ -510,7 +633,7 @@ namespace InWorldz.PhysxPhysics
             {
                 if (_vTarget == LibreMetaverse.Vector3.Zero && value != LibreMetaverse.Vector3.Zero)
                 {
-                    _lastVelocityNonZero = OpenSim.Framework.Util.GetLongTickCount() - 30; //dont begin stopped
+                    _lastVelocityNonZero = _scene.CharacterTicks() - 30; //dont begin stopped
                 }
 
                 _vTarget = value;
@@ -525,7 +648,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -537,7 +660,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -555,7 +678,7 @@ namespace InWorldz.PhysxPhysics
             set
             {
                 _rotation = value;
-                //m_log.DebugFormat("[PhysxCharacter] new rot={0}", value);
+                //m_log.DebugFormat("[JoltCharacter] new rot={0}", value);
             }
         }
 
@@ -619,7 +742,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -631,7 +754,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -643,7 +766,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -655,7 +778,7 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
@@ -696,11 +819,11 @@ namespace InWorldz.PhysxPhysics
             }
             set
             {
-                
+
             }
         }
 
-        public override IPhysicsProperties Properties 
+        public override IPhysicsProperties Properties
         {
             get
             {
@@ -728,7 +851,7 @@ namespace InWorldz.PhysxPhysics
 
         private LibreMetaverse.Vector3 ComputeVelocityRamp(LibreMetaverse.Vector3 baseTarget)
         {
-            ulong accelerationTime = OpenSim.Framework.Util.GetLongTickCount() - _lastVelocityNonZero;
+            ulong accelerationTime = _scene.CharacterTicks() - _lastVelocityNonZero;
             if (accelerationTime >= VELOCITY_RAMPUP_TIME) return baseTarget; //fully accelerated
 
             /*
@@ -768,17 +891,17 @@ namespace InWorldz.PhysxPhysics
 
         public override void AddAngularForce(LibreMetaverse.Vector3 force, ForceType ftype)
         {
-            
+
         }
 
         public override void SubscribeCollisionEvents(int ms)
         {
-            
+
         }
 
         public override void UnSubscribeEvents()
         {
-            
+
         }
 
         public override bool SubscribedEvents()
@@ -791,11 +914,11 @@ namespace InWorldz.PhysxPhysics
             if (_suspended)
             {
                 // character is in the middle of a crossing. we do not simulate
-                _lastSync = (uint)Environment.TickCount;
+                _lastSync = _scene.CharacterTicks();
                 return;
             }
 
-            float secondsSinceLastSync = Math.Min(((uint)Environment.TickCount - _lastSync) * 0.001f, MAX_TIMESTEP);
+            float secondsSinceLastSync = Math.Min((_scene.CharacterTicks() - _lastSync) * 0.001f, MAX_TIMESTEP);
             //m_log.DebugFormat("[CHAR]: secondsSinceLastSync: {0}", secondsSinceLastSync);
 
             //sometimes a single quantum doesnt show up here, and the calculation returns a zero
@@ -808,12 +931,12 @@ namespace InWorldz.PhysxPhysics
             DecayForces(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces.Z = 0;
+            cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 vCombined = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
-            if (vCombined == LibreMetaverse.Vector3.Zero) 
+            if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
             {
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero);
                 ReportCollisionsFromLastFrame(frameNum);
@@ -821,9 +944,9 @@ namespace InWorldz.PhysxPhysics
             }
 
             LibreMetaverse.Vector3 lastPosition = _position;
-            PhysX.ControllerFlag flags = _controller.Move(PhysUtil.OmvVectorToPhysx(vCombined), TimeSpan.FromSeconds(secondsSinceLastSync), 0.001f, FILTERS);
-            _position = PhysUtil.PhysxVectorToOmv(_controller.Position);
-            _lastSync = (uint)Environment.TickCount;
+            Move(vCombined, secondsSinceLastSync);
+            _position = PhysUtil.JoltVectorToOmv(_character.Position);
+            _lastSync = _scene.CharacterTicks();
 
             //take into account any movement not accounted for by the other calculations
             //this is due to collision
@@ -831,15 +954,22 @@ namespace InWorldz.PhysxPhysics
             //m_log.InfoFormat("vColl {0} {1} PosDiff: {2} Expected: {3}", vColl, flags, _position - lastPosition, vCombined);
             //m_log.DebugFormat("[CHAR]: vColl: {0}", vColl);
 
-            bool collidingDown = (flags & PhysX.ControllerFlag.Down) != 0;
+            // The PhysX controller's collision flags: down (it stands on something, walkable or
+            // not), or any collision at all.
+            GroundState groundState = _character.GroundState;
+            bool collidingDown = groundState == GroundState.OnGround || groundState == GroundState.OnSteepGround;
+            bool collided = _hits.Count > 0 || groundState != GroundState.InAir;
+
+            ProcessHits(vCombined, collidingDown);
+
             if (!collidingDown) _rideOnBehavior.AvatarNotStandingOnPrim();
 
             //negative z in vcoll while colliding down is due to gravity/ground collision, dont report it
             float gravityPushback = Math.Abs(_vGravity.Z) * secondsSinceLastSync;
-            if (collidingDown && vColl.Z > 0 && Math.Abs(vColl.Z - gravityPushback) < GRAVITY_PUSHBACK_DIFF_TOLERANCE) vColl.Z = 0;
+            if (collidingDown && vColl.Z > 0 && Math.Abs(vColl.Z - gravityPushback) < GRAVITY_PUSHBACK_DIFF_TOLERANCE) vColl = vColl.WithZ(0);
             //m_log.DebugFormat("[CHAR]: vColl: {0} gravityPushback {1} collidingDown:{2}", vColl, gravityPushback, collidingDown);
 
-            if (flags != 0)
+            if (collided)
             {
                 _colliding = true;
                 if (collidingDown)
@@ -848,8 +978,8 @@ namespace InWorldz.PhysxPhysics
                     _flying = false;
 
                     _vGravity = LibreMetaverse.Vector3.Zero;
-                    _vForces.Z = 0.0f;
-                    _vTarget.Z = 0.0f;
+                    _vForces = _vForces.WithZ(0.0f);
+                    _vTarget = _vTarget.WithZ(0.0f);
                 }
                 else
                 {
@@ -878,6 +1008,232 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
+        /// <summary>
+        /// The PhysX controller's Move: displaces the capsule, sliding along what it hits, climbing
+        /// steps and walkable slopes, and carried by a prim it rides on. What it hits is left in
+        /// <see cref="_hits"/>.
+        /// </summary>
+        private void Move(LibreMetaverse.Vector3 displacement, float seconds)
+        {
+            displacement += _pushedBy;
+            _pushedBy = LibreMetaverse.Vector3.Zero;
+
+            System.Numerics.Vector3 velocity = PhysUtil.OmvVectorToJolt(displacement) / seconds;
+
+            // PhysX carried a controller with what it stood on when the behaviour callback said
+            // so (CharacterRideOnBehavior). Jolt carries nothing by itself; the velocity of the
+            // ground under us is added instead. It is read again here because the step has
+            // moved things since the last move.
+            _character.UpdateGroundVelocity();
+            if (_character.GroundState == GroundState.OnGround)
+            {
+                if (_rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
+                {
+                    velocity += _character.GroundVelocity;
+                }
+
+                velocity = KeepSpeedUpWalkableSlope(velocity);
+            }
+
+            _hits.Clear();
+            _character.LinearVelocity = velocity;
+            _character.ExtendedUpdate(seconds, UPDATE_SETTINGS, JoltWorld.MovingLayer, _scene.World.System);
+
+            AddAvatarsTouched(PhysUtil.OmvVectorToJolt(displacement));
+            PlaceInnerBody(false);
+        }
+
+        /// <summary>
+        /// PHYSX DIFFERENCE: none, deliberately. PhysX's controller lifted itself by its step
+        /// offset, moved sideways, and came down again, so it climbed a walkable slope at its
+        /// full horizontal speed. A Jolt controller slides along the slope instead, which keeps
+        /// only cos(angle) of the speed (half at 45 degrees). Moving along the ground's plane at
+        /// the same horizontal speed restores it.
+        /// </summary>
+        private System.Numerics.Vector3 KeepSpeedUpWalkableSlope(System.Numerics.Vector3 velocity)
+        {
+            System.Numerics.Vector3 normal = _character.GroundNormal;
+            if (normal.Z <= 0f || normal.Z >= 0.9999f || _character.IsSlopeTooSteep(normal))
+            {
+                return velocity;
+            }
+
+            float rise = -(normal.X * velocity.X + normal.Y * velocity.Y) / normal.Z;
+            if (rise > 0f)
+            {
+                velocity.Z += rise;
+            }
+
+            return velocity;
+        }
+
+        /// <summary>
+        /// Another avatar that the controller ended a move against, without running into it
+        /// during the move, still counts as hit while walking. PhysX's controller stopped short
+        /// of others by its contact offset and reported them each move; a Jolt controller ends
+        /// at its padding from an avatar that was pushed away by our last move, and reports
+        /// nothing, so the touch would end and begin every other frame.
+        /// </summary>
+        private void AddAvatarsTouched(System.Numerics.Vector3 displacement)
+        {
+            if (displacement.X == 0f && displacement.Y == 0f) return;
+
+            foreach (CharacterContact contact in _character.GetActiveContacts())
+            {
+                if (contact.WasDiscarded) continue;
+
+                // The contact's own distance is not reliably the one at the end of the move, so
+                // the gap between the two upright capsules is measured.
+                JoltCharacter other = _scene.ActorForBody(contact.BodyB) as JoltCharacter;
+                if (other == null || other.Disposed || GapTo(other) > CONTACT_OFFSET + 0.005f) continue;
+
+                bool reported = false;
+                foreach (CharacterContact hit in _hits)
+                {
+                    if (hit.BodyB == contact.BodyB)
+                    {
+                        reported = true;
+                        break;
+                    }
+                }
+
+                if (!reported) _hits.Add(contact);
+            }
+        }
+
+        /// <summary>
+        /// The distance between this avatar's capsule and another's.
+        /// </summary>
+        private float GapTo(JoltCharacter other)
+        {
+            System.Numerics.Vector3 ours = _character.Position;
+            System.Numerics.Vector3 theirs = other._character.Position;
+
+            float horizontal = new System.Numerics.Vector2(ours.X - theirs.X, ours.Y - theirs.Y).Length();
+            float vertical = Math.Max(Math.Abs(ours.Z - theirs.Z) - (this.CylinderHalfHeight + other.CylinderHalfHeight), 0f);
+
+            return (float)Math.Sqrt(horizontal * horizontal + vertical * vertical) - _radius - other._radius;
+        }
+
+        /// <summary>
+        /// PhysX's controller filter: it collided with the groups Character, Ground and Normal
+        /// only, so not with phantom or volume-detect prims. Called during a move.
+        /// </summary>
+        private bool OnContactValidate(CharacterVirtual character, in CharacterContact contact)
+        {
+            if (contact.IsSensorB || contact.BodyB == _innerBody) return false;
+
+            JoltPrim prim = _scene.ActorForBody(contact.BodyB) as JoltPrim;
+            if (prim != null)
+            {
+                CollisionGroupFlag group = prim.ContactFilter.Group;
+                return group == CollisionGroupFlag.Normal;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The PhysX controller's hit reports. Called during a move, on the simulation thread.
+        /// </summary>
+        private void OnControllerContact(CharacterVirtual character, in CharacterContact contact, ref CharacterContactSettings settings)
+        {
+            // The PhysX controller was moved only by its own moves (and riding): a physical prim
+            // running into it did not push it. It pushed nothing either; KickOrRideOnPrim does.
+            settings.CanReceiveImpulses = false;
+            if (contact.MotionTypeB == MotionType.Dynamic)
+            {
+                settings.CanPushCharacter = false;
+            }
+
+            _hits.Add(contact);
+        }
+
+        /// <summary>
+        /// What the PhysX engine did for each hit report: records what was touched, kicks physical
+        /// prims, notes what we stand on, and pushes avatars we walk into.
+        /// </summary>
+        /// <param name="displacement">The move's displacement before collisions</param>
+        private void ProcessHits(LibreMetaverse.Vector3 displacement, bool collidingDown)
+        {
+            if (collidingDown)
+            {
+                UpdateCollisionPlane();
+            }
+
+            // PhysX split a move into an upward, a sideways and a downward sweep and reported
+            // each sweep's direction and length with its hits. A Jolt contact is vertical when its
+            // normal is (what we stand on or bump our head on); anything else was hit sideways.
+            LibreMetaverse.Vector3 side = displacement.WithZ(0);
+            float sideLength = side.Length();
+            LibreMetaverse.Vector3 sideDirection = sideLength > 0 ? side / sideLength : LibreMetaverse.Vector3.Zero;
+            float cosSlope = (float)Math.Cos(MAX_WALKABLE_SLOPE * LibreMetaverse.Utils.DEG_TO_RAD);
+
+            // One report per thing hit and per sweep direction, as PhysX's sweeps reported each
+            // shape once; Jolt may report a body more than once during a move (stairs, sticking).
+            HashSet<(object, int)> seen = new HashSet<(object, int)>();
+
+            foreach (CharacterContact hit in _hits)
+            {
+                LibreMetaverse.Vector3 normal = PhysUtil.JoltVectorToOmv(hit.ContactNormal);
+                int verticalDirection = normal.Z >= cosSlope ? -1 : (normal.Z <= -cosSlope ? 1 : 0);
+
+                if (_scene.World.IsTerrain(hit.BodyB))
+                {
+                    //ground
+                    _collisionsLastFrame.Add(TerrainKey);
+                    _rideOnBehavior.AvatarNotStandingOnPrim();
+                    continue;
+                }
+
+                PhysicsActor otherActor = _scene.ActorForBody(hit.BodyB);
+
+                JoltPrim otherPrim = otherActor as JoltPrim;
+                if (otherPrim != null)
+                {
+                    JoltPrim part = otherPrim.PartForSubShape(hit.SubShapeIDB.Value);
+                    _collisionsLastFrame.Add(part);
+
+                    if (!seen.Add((otherPrim, verticalDirection))) continue;
+
+                    if (otherPrim.IsPhysical &&
+                        otherPrim.PhysicsActorType == ActorType.Prim &&
+                        otherPrim.CollisionGrp != CollisionGroupFlag.PhysicalPhantom)
+                    {
+                        if (verticalDirection != 0)
+                        {
+                            KickOrRideOnPrim(otherPrim, PhysUtil.JoltVectorToOmv(hit.Position), new LibreMetaverse.Vector3(0f, 0f, verticalDirection), 0f);
+                        }
+                        else
+                        {
+                            KickOrRideOnPrim(otherPrim, PhysUtil.JoltVectorToOmv(hit.Position), sideDirection, sideLength);
+                        }
+                    }
+                    else if (verticalDirection != 0)
+                    {
+                        _rideOnBehavior.AvatarNotStandingOnPrim();
+                    }
+
+                    continue;
+                }
+
+                JoltCharacter otherChar = otherActor as JoltCharacter;
+                if (otherChar != null && seen.Add((otherChar, verticalDirection)))
+                {
+                    if (verticalDirection != 0)
+                    {
+                        OnControllerHit(otherChar, new LibreMetaverse.Vector3(0f, 0f, verticalDirection) * Math.Abs(displacement.Z));
+                    }
+                    else
+                    {
+                        OnControllerHit(otherChar, side);
+                    }
+                }
+            }
+
+            _hits.Clear();
+        }
+
         private void CheckAvatarNotBelowGround()
         {
             float groundHeight = _scene.TerrainChannel.CalculateHeightAt(_position.X, _position.Y);
@@ -888,40 +1244,46 @@ namespace InWorldz.PhysxPhysics
                 _vTarget = LibreMetaverse.Vector3.Zero;
 
                 //place the avatar a decimeter above the ground
-                _position.Z = groundHeight + (_height / 2.0f) + 0.1f;
-                _controller.Position = PhysUtil.OmvVectorToPhysx(_position);
+                _position = _position.WithZ(groundHeight + (_height / 2.0f) + 0.1f);
+                _character.Position = PhysUtil.OmvVectorToJolt(_position);
+                PlaceInnerBody(true);
             }
+        }
+
+        private static JoltPrim RootOf(JoltPrim part)
+        {
+            return part.IsChild && part.Parent != null ? part.Parent : part;
         }
 
         private void ReportCollisionsFromLastFrame(uint frameNum)
         {
-            IList<PhysX.Shape> shapesThatNeedDelete = DumpContinuingExternalCollisionsToLastFrame();
+            IList<JoltPrim> partsThatNeedDelete = DumpContinuingExternalCollisionsToLastFrame();
 
             //try to optimize the common case where the collision set hasnt changed
-            if (_collisionsLastFrame.Count == _collisionsTwoFramesAgo.Count && 
+            if (_collisionsLastFrame.Count == _collisionsTwoFramesAgo.Count &&
                 _collisionsLastFrame.SetEquals(_collisionsTwoFramesAgo) &&
-               ( shapesThatNeedDelete == null || shapesThatNeedDelete.Count == 0))
+               ( partsThatNeedDelete == null || partsThatNeedDelete.Count == 0))
             {
                 ReportContinuingCollisionList(frameNum, _collisionsLastFrame);
                 _collisionsLastFrame.Clear();
                 return;
             }
 
-            IEnumerable<PhysX.Shape> continuingCollisions = _collisionsLastFrame.Intersect(_collisionsTwoFramesAgo);
-            IEnumerable<PhysX.Shape> newCollisions = _collisionsLastFrame.Except(_collisionsTwoFramesAgo);
-            IEnumerable<PhysX.Shape> endedCollisions = _collisionsTwoFramesAgo.Except(_collisionsLastFrame);
+            IEnumerable<object> continuingCollisions = _collisionsLastFrame.Intersect(_collisionsTwoFramesAgo);
+            IEnumerable<object> newCollisions = _collisionsLastFrame.Except(_collisionsTwoFramesAgo);
+            IEnumerable<object> endedCollisions = _collisionsTwoFramesAgo.Except(_collisionsLastFrame);
 
             ReportNewCollisions(newCollisions);
-            ReportNewCollisions(shapesThatNeedDelete);
+            ReportNewCollisions(partsThatNeedDelete);
 
             ReportEndedCollisions(endedCollisions);
-            ReportEndedCollisions(shapesThatNeedDelete);
+            ReportEndedCollisions(partsThatNeedDelete);
 
-            if (shapesThatNeedDelete != null)
+            if (partsThatNeedDelete != null)
             {
-                foreach (PhysX.Shape shape in shapesThatNeedDelete)
+                foreach (JoltPrim part in partsThatNeedDelete)
                 {
-                    RemoveExternalCollidingPrimShape(shape, (PhysxPrim)shape.Actor.UserData);
+                    RemoveExternalCollidingPrimShape(part, RootOf(part));
                 }
             }
 
@@ -929,25 +1291,28 @@ namespace InWorldz.PhysxPhysics
 
             SendCollisionUpdate(new CollisionEventUpdate { Type = CollisionEventUpdateType.CharacterCollisionsChanged });
 
-            HashSet<PhysX.Shape> oldTwoFramesAgo = _collisionsTwoFramesAgo;
+            HashSet<object> oldTwoFramesAgo = _collisionsTwoFramesAgo;
             oldTwoFramesAgo.Clear();
 
             _collisionsTwoFramesAgo = _collisionsLastFrame;
             _collisionsLastFrame = oldTwoFramesAgo;
         }
 
-        private void ReportEndedCollisions(IEnumerable<PhysX.Shape> endedCollisions)
+        private void ReportEndedCollisions(IEnumerable<object> endedCollisions)
         {
             if (endedCollisions == null) return;
 
-            foreach (PhysX.Shape shape in endedCollisions)
+            foreach (object touched in endedCollisions)
             {
-                PhysxPrim primActor = shape.Actor.UserData as PhysxPrim;
-                if (primActor != null)
+                JoltPrim part = touched as JoltPrim;
+                if (part != null)
                 {
-                    if (primActor.Properties.WantsCollisionNotification || primActor.Properties.ChildrenWantCollisionNotification)
+                    JoltPrim primActor = RootOf(part);
+
+                    if (!primActor.Disposed &&
+                        (primActor.JoltProperties.WantsCollisionNotification || primActor.JoltProperties.ChildrenWantCollisionNotification))
                     {
-                        primActor.OnCharacterContactChangeSync(shape, this, CollisionEventUpdateType.CollisionEnded);
+                        primActor.OnCharacterContactChangeSync(part, this, CollisionEventUpdateType.CollisionEnded);
                     }
 
                     //send the collision update to the scene presence
@@ -975,7 +1340,7 @@ namespace InWorldz.PhysxPhysics
                 else
                 {
                     //terrain?
-                    if (shape.Actor.UserData is TerrainManager)
+                    if (touched == TerrainKey)
                     {
                         //send the collision update to the scene presence
                         SendCollisionUpdate(new CollisionEventUpdate
@@ -987,7 +1352,7 @@ namespace InWorldz.PhysxPhysics
                     else
                     {
                         //character?
-                        PhysxCharacter otherChar = shape.Actor.UserData as PhysxCharacter;
+                        JoltCharacter otherChar = touched as JoltCharacter;
                         if (otherChar != null)
                         {
                             //send the collision update to the scene presence
@@ -1002,18 +1367,21 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ReportNewCollisions(IEnumerable<PhysX.Shape> newCollisions)
+        private void ReportNewCollisions(IEnumerable<object> newCollisions)
         {
             if (newCollisions == null) return;
 
-            foreach (PhysX.Shape shape in newCollisions)
+            foreach (object touched in newCollisions)
             {
-                PhysxPrim primActor = shape.Actor.UserData as PhysxPrim;
-                if (primActor != null)
+                JoltPrim part = touched as JoltPrim;
+                if (part != null)
                 {
-                    if (primActor.Properties.WantsCollisionNotification || primActor.Properties.ChildrenWantCollisionNotification)
+                    JoltPrim primActor = RootOf(part);
+
+                    if (!primActor.Disposed &&
+                        (primActor.JoltProperties.WantsCollisionNotification || primActor.JoltProperties.ChildrenWantCollisionNotification))
                     {
-                        primActor.OnCharacterContactChangeSync(shape, this, CollisionEventUpdateType.CollisionBegan);
+                        primActor.OnCharacterContactChangeSync(part, this, CollisionEventUpdateType.CollisionBegan);
                     }
 
                     //send the collision update to the scene presence
@@ -1036,7 +1404,7 @@ namespace InWorldz.PhysxPhysics
                 }
                 else
                 {
-                    if (shape.Actor.UserData is TerrainManager)
+                    if (touched == TerrainKey)
                     {
                         //send the collision update to the scene presence
                         SendCollisionUpdate(new CollisionEventUpdate
@@ -1048,7 +1416,7 @@ namespace InWorldz.PhysxPhysics
                     else
                     {
                         //character?
-                        PhysxCharacter otherChar = shape.Actor.UserData as PhysxCharacter;
+                        JoltCharacter otherChar = touched as JoltCharacter;
                         if (otherChar != null)
                         {
                             //send the collision update to the scene presence
@@ -1064,15 +1432,17 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private void ReportContinuingCollisionList(uint frameNum, IEnumerable<PhysX.Shape> continuingCollisions)
+        private void ReportContinuingCollisionList(uint frameNum, IEnumerable<object> continuingCollisions)
         {
             if (frameNum % 3 == 0 || frameNum % 4 == 0)
             {
-                foreach (PhysX.Shape shape in continuingCollisions)
+                foreach (object touched in continuingCollisions)
                 {
-                    PhysxPrim primActor = shape.Actor.UserData as PhysxPrim;
-                    if (primActor != null)
+                    JoltPrim part = touched as JoltPrim;
+                    if (part != null)
                     {
+                        JoltPrim primActor = RootOf(part);
+
                         //send the collision update to the scene presence
                         SendCollisionUpdate(new CollisionEventUpdate
                         {
@@ -1083,8 +1453,7 @@ namespace InWorldz.PhysxPhysics
                     }
                     else
                     {
-                        TerrainManager terrainMgr = shape.Actor.UserData as TerrainManager;
-                        if (terrainMgr != null)
+                        if (touched == TerrainKey)
                         {
                             //send the ground collision update to the scene presence
                             SendCollisionUpdate(new CollisionEventUpdate
@@ -1095,7 +1464,7 @@ namespace InWorldz.PhysxPhysics
                         }
                         else
                         {
-                            PhysxCharacter otherChar = shape.Actor.UserData as PhysxCharacter;
+                            JoltCharacter otherChar = touched as JoltCharacter;
                             if (otherChar != null)
                             {
                                 //send the ground collision update to the scene presence
@@ -1112,26 +1481,26 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        private IList<PhysX.Shape> DumpContinuingExternalCollisionsToLastFrame()
+        private IList<JoltPrim> DumpContinuingExternalCollisionsToLastFrame()
         {
-            Lazy<List<PhysX.Shape>> needsDeleteShapes = new Lazy<List<PhysX.Shape>>();
-            foreach (var shapeReportKVP in _externalCollisionReports)
+            Lazy<List<JoltPrim>> needsDeleteParts = new Lazy<List<JoltPrim>>();
+            foreach (var partReportKVP in _externalCollisionReports)
             {
-                shapeReportKVP.Value.Reported = true;
+                partReportKVP.Value.Reported = true;
 
-                if (shapeReportKVP.Value.RemoveAfterReport)
+                if (partReportKVP.Value.RemoveAfterReport)
                 {
-                    needsDeleteShapes.Value.Add(shapeReportKVP.Key);
+                    needsDeleteParts.Value.Add(partReportKVP.Key);
                 }
                 else
                 {
-                    _collisionsLastFrame.Add(shapeReportKVP.Key);
+                    _collisionsLastFrame.Add(partReportKVP.Key);
                 }
             }
-            
-            if (needsDeleteShapes.IsValueCreated)
+
+            if (needsDeleteParts.IsValueCreated)
             {
-                return needsDeleteShapes.Value;
+                return needsDeleteParts.Value;
             }
             else
             {
@@ -1142,7 +1511,7 @@ namespace InWorldz.PhysxPhysics
         private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 vColl)
         {
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces.Z = 0;
+            cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
             _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp + vColl);
@@ -1179,8 +1548,7 @@ namespace InWorldz.PhysxPhysics
                         //user movement instantly cancels any x or y axis movement, but
                         //it does not cancel z axis movement while jumping. This allows the user to have
                         //a nice jump while walking
-                        _vForces.X = 0f;
-                        _vForces.Y = 0f;
+                        _vForces = _vForces.WithX(0f).WithY(0f);
                     }
                     else
                     {
@@ -1214,7 +1582,7 @@ namespace InWorldz.PhysxPhysics
         {
             if (_flying)
             {
-                _vGravity.Z = 0.0f;
+                _vGravity = _vGravity.WithZ(0.0f);
             }
             else
             {
@@ -1224,12 +1592,12 @@ namespace InWorldz.PhysxPhysics
                 //adding negative force to vGravity
                 if (_vForces.Z > 0.0f)
                 {
-                    _vForces.Z += (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync;
-                    if (_vForces.Z < 0.0f) _vForces.Z = 0.0f;
+                    _vForces = _vForces.WithZ(_vForces.Z + (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync);
+                    if (_vForces.Z < 0.0f) _vForces = _vForces.WithZ(0.0f);
                 }
                 else if (Math.Abs(_vGravity.Z) < TERMINAL_VELOCITY_GRAVITY)
                 {
-                    _vGravity.Z += (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync;
+                    _vGravity = _vGravity.WithZ(_vGravity.Z + (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync);
                 }
             }
         }
@@ -1299,10 +1667,9 @@ namespace InWorldz.PhysxPhysics
             if (!_disposed)
             {
                 InformCollidersOfRemoval();
-                _controller.InvalidateCache();
                 _scene.RemoveCharacterSync(this);
-                _controller.Dispose();
-                _hitReportDelegator.Dispose();
+                DestroyController();
+                _scene.UnregisterBody(this);
 
                 _disposed = true;
             }
@@ -1310,77 +1677,49 @@ namespace InWorldz.PhysxPhysics
 
         private void InformCollidersOfRemoval()
         {
-            foreach (var colliderKvp in _collidingPrims)
+            foreach (var colliderKvp in _collidingPrims.ToArray())
             {
                 colliderKvp.Key.ContactedCharacterDeleted(this);
             }
         }
 
-        private void OnShapeHit(PhysX.ControllerShapeHit hit)
-        {
-            PhysicsActor otherActor = hit.Shape.Actor.UserData as PhysicsActor;
-
-            UpdateCollisionPlane(hit);
-
-            if (otherActor != null)
-            {
-                _collisionsLastFrame.Add(hit.Shape);
-
-                if (otherActor.IsPhysical && 
-                    otherActor.PhysicsActorType == ActorType.Prim && 
-                    ((PhysxPrim)otherActor).CollisionGrp != CollisionGroupFlag.PhysicalPhantom)
-                {
-                    KickOrRideOnPrim(hit, otherActor);
-                }
-                else if (hit.Direction.Z != 0)
-                {
-                    _rideOnBehavior.AvatarNotStandingOnPrim();
-                }
-            }
-            else if (hit.Shape.Actor.UserData is TerrainManager)
-            {
-                //ground
-                _collisionsLastFrame.Add(hit.Shape);
-                _rideOnBehavior.AvatarNotStandingOnPrim();
-            }
-        }
-
-
-        static readonly TimeSpan MIN_TIMESTEP_TS = TimeSpan.FromSeconds(MIN_TIMESTEP);
         /// <summary>
-        /// Called by physx when this controller runs into another one
+        /// PhysX's controller-on-controller hit: the other avatar is pushed by the part of our
+        /// move that ran into it, and both record the touch.
         /// </summary>
-        /// <param name="hit"></param>
-        private void OnControllerHit(PhysX.ControllersHit hit)
+        private void OnControllerHit(JoltCharacter other, LibreMetaverse.Vector3 push)
         {
-            hit.Other.Move(hit.Direction * hit.Length, MIN_TIMESTEP_TS);
-            _collisionsLastFrame.Add(hit.Other.Actor.Shapes.First());
+            // PhysX moved the other controller there and then, inside this one's move. Here it
+            // moves with its own next move, at most one avatar frame (about 33 ms) later.
+            other._pushedBy += push;
+            _collisionsLastFrame.Add(other);
 
             //let the other controller know we collided with them
-            ((PhysxCharacter)hit.Other.Actor.UserData).HitByOtherCharacter(this, _controller.Actor.Shapes.First());
+            other.HitByOtherCharacter(this);
         }
 
         /// <summary>
-        /// Called by another PhysxCharacter when it collides with this one
+        /// Called by another JoltCharacter when it collides with this one
         /// </summary>
-        /// <param name="physxCharacter"></param>
-        /// <param name="shape"></param>
-        private void HitByOtherCharacter(PhysxCharacter physxCharacter, PhysX.Shape shape)
+        private void HitByOtherCharacter(JoltCharacter other)
         {
-            _collisionsLastFrame.Add(shape);
+            _collisionsLastFrame.Add(other);
         }
 
 
-        private void KickOrRideOnPrim(PhysX.ControllerShapeHit hit, PhysicsActor otherActor)
+        /// <param name="hitPosition">Where the controller touched the prim, in world coordinates</param>
+        /// <param name="direction">The direction of the sweep that hit: up, down or sideways</param>
+        /// <param name="length">The length of that sweep (sideways only)</param>
+        private void KickOrRideOnPrim(JoltPrim otherPrimActor, LibreMetaverse.Vector3 hitPosition, LibreMetaverse.Vector3 direction, float length)
         {
-            PhysxPrim otherPrimActor = (PhysxPrim)otherActor;
             //m_log.InfoFormat("dir: {0} {1} {2}", hit.Direction, hit.WorldNormal, hit.WorldPosition);
 
             float coeff;
-            if (hit.Direction.Z != 0)
+            if (direction.Z != 0)
             {
-                if (otherPrimActor.PhysxExtents.X > MIN_RIDEON_HALF_EXTENTS || otherPrimActor.PhysxExtents.Y > MIN_RIDEON_HALF_EXTENTS ||
-                    otherPrimActor.PhysxExtents.Z > MIN_RIDEON_HALF_EXTENTS)
+                LibreMetaverse.Vector3 extents = otherPrimActor.WorldExtents;
+                if (extents.X > MIN_RIDEON_HALF_EXTENTS || extents.Y > MIN_RIDEON_HALF_EXTENTS ||
+                    extents.Z > MIN_RIDEON_HALF_EXTENTS)
                 {
                     _rideOnBehavior.AvatarStandingOn(otherPrimActor);
                 }
@@ -1402,45 +1741,45 @@ namespace InWorldz.PhysxPhysics
                 {
                     //push the object out of the way at the appropriate rate
                     const float OTHER_PUSH_MULT = 100.0f;
-                    coeff = _mass * hit.Length * OTHER_PUSH_MULT;
+                    coeff = _mass * length * OTHER_PUSH_MULT;
                 }
             }
-
-            //LibreMetaverse.Vector3.Negate(PhysUtil.PhysxVectorToOmv(hit.WorldNormal))
 
             if (coeff != 0.0f)
             {
-                LibreMetaverse.Vector3 hitVector = PhysUtil.PhysxVectorToOmv(hit.WorldPosition);
-                if (hit.Direction.Z == 0)
+                LibreMetaverse.Vector3 hitVector = hitPosition;
+                if (direction.Z == 0)
                 {
                     //put the hit down the legs
-                    hitVector.Z -= _height / 3.0f;
+                    hitVector = hitVector.WithZ(hitVector.Z - _height / 3.0f);
                 }
 
-                otherActor.AddForceSync(PhysUtil.PhysxVectorToOmv(hit.Direction) * coeff, hitVector, ForceType.GlobalLinearImpulse);
+                // The PhysX engine passed the world position of the hit where the prim expects an
+                // offset in its own frame (PhysX's AddForceAtLocalPosition, as now); kept as it was.
+                otherPrimActor.AddForceSync(direction * coeff, hitVector, ForceType.GlobalLinearImpulse);
             }
         }
 
-        private void UpdateCollisionPlane(PhysX.ControllerShapeHit hit)
+        /// <summary>
+        /// The plane of what we stand on, as the PhysX engine took it from the downward sweep's hit.
+        /// </summary>
+        private void UpdateCollisionPlane()
         {
-            if (hit.Direction == -PhysX.Math.Vector3.UnitZ)
+            LibreMetaverse.Vector3 omvNorm = PhysUtil.JoltVectorToOmv(_character.GroundNormal);
+
+            //we're colliding down, the collision normal should never have a negative Z
+            if (omvNorm.Z < 0)
             {
-                var omvNorm = PhysUtil.PhysxVectorToOmv(hit.WorldNormal);
-
-                //we're colliding down, the collision normal should never have a negative Z
-                if (omvNorm.Z < 0)
-                {
-                    omvNorm = LibreMetaverse.Vector3.UnitZ;
-                }
-
-                LibreMetaverse.Vector4 collPlane = new LibreMetaverse.Vector4(omvNorm,
-                    LibreMetaverse.Vector3.Dot(PhysUtil.PhysxVectorToOmv(hit.WorldPosition), omvNorm)
-                );
-
-                //m_log.InfoFormat("ColPlane: WorldNormal: {0}, WorldPosition: {1}", hit.WorldNormal, hit.WorldPosition);
-
-                _collisionPlane = collPlane;
+                omvNorm = LibreMetaverse.Vector3.UnitZ;
             }
+
+            LibreMetaverse.Vector4 collPlane = new LibreMetaverse.Vector4(omvNorm,
+                LibreMetaverse.Vector3.Dot(PhysUtil.JoltVectorToOmv(_character.GroundPosition), omvNorm)
+            );
+
+            //m_log.InfoFormat("ColPlane: WorldNormal: {0}, WorldPosition: {1}", hit.WorldNormal, hit.WorldPosition);
+
+            _collisionPlane = collPlane;
         }
 
         public override void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation, out LibreMetaverse.Vector3 velocity,
@@ -1454,118 +1793,71 @@ namespace InWorldz.PhysxPhysics
         }
 
         /// <summary>
-        /// Called when a prim actor shape changes or an actor is deleted.
-        /// This invalidates the controller cache to prevent PhysX crashes
-        /// due to bugs
+        /// Called by the scene when a part of a prim began (change &gt; 0) or ended touching our
+        /// inner body in the physics step, rather than by the controller's moves (which keep it
+        /// apart from what it touches). That is a prim hitting the avatar, not the other way round.
+        /// The PhysX engine's OnContactChangeSync, for one part.
         /// </summary>
-        /// <param name="prim"></param>
-        internal void InvalidateControllerCacheIfContacting(PhysxPrim prim)
+        internal void OnContactChangeSync(int change, JoltPrim part, JoltPrim root)
         {
-            if (_collidingPrims.ContainsKey(prim))
+            if (change > 0)
             {
-                _controller.InvalidateCache();
+                AddExternalCollidingPrimShape(part, root);
+            }
+            else
+            {
+                SetToRemoveAfterReport(part, root);
             }
         }
 
-        /// <summary>
-        /// Called by physx collision handling when this character has changed contact with a prim and this change was
-        /// not triggered by the character controller (which keeps objects physically separated when reporting contacts)
-        /// 
-        /// This means that when this method is called it is the result of a prim hitting a character, not the other way around
-        /// </summary>
-        /// <param name="contactPairHeader">PhysX pair header</param>
-        /// <param name="pairs">PhysX contact pairs</param>
-        /// <param name="pairNumber">The index number where theis character appears in the pair</param>
-        internal void OnContactChangeSync(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs, int ourActorIndex)
-        {
-            if ((contactPairHeader.Flags & PhysX.ContactPairHeaderFlag.DeletedActor0) != 0 ||
-                (contactPairHeader.Flags & PhysX.ContactPairHeaderFlag.DeletedActor1) != 0)
-            {
-                return;
-            }
-
-            foreach (var pair in pairs)
-            {
-                PhysX.Shape shape0 = pair.Shapes[0];
-                PhysX.Shape shape1 = pair.Shapes[1];
-                if ((shape0 == null) || (shape1 == null))
-                    continue;
-
-                PhysX.Shape otherShape;
-                if (shape0.Actor != _controller.Actor)
-                {
-                    otherShape = shape0;
-                }
-                else
-                {
-                    otherShape = shape1;
-                }
-
-                //m_log.DebugFormat("[CHAR]: Collision: {0}", pair.Events);
-
-                PhysxPrim colPrim = otherShape.Actor.UserData as PhysxPrim;
-                if (colPrim != null)
-                {
-                    if ((pair.Events & PhysX.PairFlag.NotifyTouchFound) != 0)
-                    {
-                        AddExternalCollidingPrimShape(otherShape, colPrim);
-                    }
-                    else if ((pair.Events & PhysX.PairFlag.NotifyTouchLost) != 0)
-                    {
-                        SetToRemoveAfterReport(otherShape, colPrim);
-                    }
-                }
-            }
-        }
-
-        private void SetToRemoveAfterReport(PhysX.Shape otherShape, PhysxPrim colPrim)
+        private void SetToRemoveAfterReport(JoltPrim part, JoltPrim colPrim)
         {
             ExternalReport report;
-            if (_externalCollisionReports.TryGetValue(otherShape, out report))
+            if (_externalCollisionReports.TryGetValue(part, out report))
             {
                 if (report.Reported)
                 {
                     //this collision was reported already. remove it
-                    RemoveExternalCollidingPrimShape(otherShape, colPrim);
+                    RemoveExternalCollidingPrimShape(part, colPrim);
                 }
                 else
                 {
-                    //this collision hasn't been reported yet. make sure the 
+                    //this collision hasn't been reported yet. make sure the
                     //collision processor knows to remove it after it is reported
                     report.RemoveAfterReport = true;
                 }
             }
         }
 
-        private void RemoveExternalCollidingPrimShape(PhysX.Shape otherShape, PhysxPrim colPrim)
+        private void RemoveExternalCollidingPrimShape(JoltPrim part, JoltPrim colPrim)
         {
-            _externalCollisionReports.Remove(otherShape);
+            _externalCollisionReports.Remove(part);
 
-            HashSet<PhysX.Shape> primShapes;
-            if (_externalCollisionPrims.TryGetValue(colPrim, out primShapes))
+            HashSet<JoltPrim> primParts;
+            if (_externalCollisionPrims.TryGetValue(colPrim, out primParts))
             {
-                primShapes.Remove(otherShape);
-                if (primShapes.Count == 0)
+                primParts.Remove(part);
+                if (primParts.Count == 0)
                 {
                     _externalCollisionPrims.Remove(colPrim);
                     colPrim.OnDeleted -= colPrim_OnDeleted;
                 }
             }
         }
-        
-        private void AddExternalCollidingPrimShape(PhysX.Shape otherShape, PhysxPrim colPrim)
-        {
-            _externalCollisionReports[otherShape] = new ExternalReport { RemoveAfterReport = false, Reported = false };
 
-            HashSet<PhysX.Shape> primShapes;
-            if (!_externalCollisionPrims.TryGetValue(colPrim, out primShapes))
+        private void AddExternalCollidingPrimShape(JoltPrim part, JoltPrim colPrim)
+        {
+            _externalCollisionReports[part] = new ExternalReport { RemoveAfterReport = false, Reported = false };
+
+            HashSet<JoltPrim> primParts;
+            if (!_externalCollisionPrims.TryGetValue(colPrim, out primParts))
             {
-                primShapes = new HashSet<PhysX.Shape>();
-                _externalCollisionPrims.Add(colPrim, primShapes);
+                primParts = new HashSet<JoltPrim>();
+                _externalCollisionPrims.Add(colPrim, primParts);
                 colPrim.OnDeleted += colPrim_OnDeleted;
             }
 
-            primShapes.Add(otherShape);
+            primParts.Add(part);
         }
 
         /// <summary>
@@ -1573,24 +1865,25 @@ namespace InWorldz.PhysxPhysics
         /// a shape/state change and our collision data becomes invalid
         /// </summary>
         /// <param name="obj"></param>
-        void colPrim_OnDeleted(PhysxPrim obj)
+        void colPrim_OnDeleted(JoltPrim obj)
         {
-            HashSet<PhysX.Shape> shapes;
-            if (_externalCollisionPrims.TryGetValue(obj, out shapes))
+            HashSet<JoltPrim> parts;
+            if (_externalCollisionPrims.TryGetValue(obj, out parts))
             {
-                foreach (var shape in shapes)
+                foreach (var part in parts)
                 {
-                    _externalCollisionReports.Remove(shape);
+                    _externalCollisionReports.Remove(part);
                 }
 
                 _externalCollisionPrims.Remove(obj);
+                obj.OnDeleted -= colPrim_OnDeleted;
             }
         }
 
         public override void Suspend()
         {
             _scene.QueueCommand(new Commands.GenericSyncCmd(
-                (PhysxScene scene) =>
+                (JoltScene scene) =>
                 {
                     _suspended = true;
                 }
@@ -1600,7 +1893,7 @@ namespace InWorldz.PhysxPhysics
         public override void Resume(bool interpolate, AfterResumeCallback callback)
         {
             _scene.QueueCommand(new Commands.GenericSyncCmd(
-                (PhysxScene scene) =>
+                (JoltScene scene) =>
                 {
                     _suspended = false;
                     if (callback != null) callback();

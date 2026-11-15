@@ -1,21 +1,21 @@
 /*
  * Copyright (c) 2015, InWorldz Halcyon Developers
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
- * 
+ *
  *   * Redistributions of source code must retain the above copyright notice, this
  *     list of conditions and the following disclaimer.
- * 
+ *
  *   * Redistributions in binary form must reproduce the above copyright notice,
  *     this list of conditions and the following disclaimer in the documentation
  *     and/or other materials provided with the distribution.
- * 
+ *
  *   * Neither the name of halcyon nor the names of its
  *     contributors may be used to endorse or promote products derived from
  *     this software without specific prior written permission.
- * 
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
  * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
  * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
@@ -32,24 +32,37 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using JoltPhysicsSharp;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics
 {
-    class CharacterRideOnBehavior : PhysX.ControllerBehaviorCallback
+    /// <summary>
+    /// Decides whether an avatar is carried by the physical prim it stands on: only once it has
+    /// stood on that prim for a second. Under PhysX this was the controller's behaviour callback
+    /// (ride on the touched object, or not); <see cref="JoltCharacter"/> asks
+    /// <see cref="IsRideOnBody"/> before each move and adds the ground's velocity when it says so.
+    /// </summary>
+    class CharacterRideOnBehavior
     {
         /// <summary>
         /// The amount of time that a user must stay standing on top of an object before
         /// </summary>
         private const uint MIN_TIME_TO_STICK_TO_OBJECT = 1000;
 
-        private uint _timeBeganStandingOnPrim;
-        private PhysxPrim _standingOnPrim;
+        private readonly JoltScene _scene;
+        private ulong _timeBeganStandingOnPrim;
+        private JoltPrim _standingOnPrim;
 
-        public void AvatarStandingOn(PhysxPrim prim)
+        public CharacterRideOnBehavior(JoltScene scene)
+        {
+            _scene = scene;
+        }
+
+        public void AvatarStandingOn(JoltPrim prim)
         {
             if (_standingOnPrim != prim)
             {
-                _timeBeganStandingOnPrim = (uint)Environment.TickCount;
+                _timeBeganStandingOnPrim = _scene.CharacterTicks();
                 _standingOnPrim = prim;
             }
         }
@@ -60,7 +73,7 @@ namespace InWorldz.PhysxPhysics
             _timeBeganStandingOnPrim = 0;
         }
 
-        internal void AvatarKicked(PhysxPrim physxPrim)
+        internal void AvatarKicked(JoltPrim physxPrim)
         {
             if (_standingOnPrim == physxPrim)
             {
@@ -68,43 +81,29 @@ namespace InWorldz.PhysxPhysics
             }
         }
 
-        public override PhysX.ControllerBehaviorFlag GetBehaviorFlags(PhysX.Shape shape)
-        {
-            if (IsRideOnPrim(shape))
-            {
-                return PhysX.ControllerBehaviorFlag.CctCanRideOnObject;
-            }
-            else
-            {
-                return 0;
-            }
-        }
-
-        private bool IsRideOnPrim(PhysX.Shape shape)
+        /// <summary>
+        /// PhysX's GetBehaviorFlags for the shape the controller touched: whether to ride on it.
+        /// </summary>
+        public bool IsRideOnBody(BodyID body)
         {
             if (_standingOnPrim == null)
             {
                 return false;
             }
 
-            PhysxPrim shapePrim = shape.Actor.UserData as PhysxPrim;
+            JoltPrim shapePrim = _scene.ActorForBody(body) as JoltPrim;
 
             return IsRideOnPrim(shapePrim);
         }
 
-        public bool IsRideOnPrim(PhysxPrim shapePrim)
+        public bool IsRideOnPrim(JoltPrim shapePrim)
         {
-            if (shapePrim == _standingOnPrim && (uint)Environment.TickCount - _timeBeganStandingOnPrim > MIN_TIME_TO_STICK_TO_OBJECT)
+            if (shapePrim == _standingOnPrim && _scene.CharacterTicks() - _timeBeganStandingOnPrim > MIN_TIME_TO_STICK_TO_OBJECT)
             {
                 return true;
             }
 
             return false;
-        }
-
-        public override PhysX.ControllerBehaviorFlag GetBehaviorFlags(PhysX.Controller controller)
-        {
-            return 0;
         }
     }
 }

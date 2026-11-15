@@ -129,17 +129,20 @@ namespace Halcyon.Physics
         /// </summary>
         private struct ContactSide
         {
-            /// <summary>The body's owner: a root prim. Null for the terrain.</summary>
+            /// <summary>The body's owner: a root prim. Null for the terrain and avatars.</summary>
             public JoltPrim Root;
 
-            /// <summary>The part of <see cref="Root"/> touching. Null for the terrain.</summary>
+            /// <summary>The part of <see cref="Root"/> touching. Null for the terrain and avatars.</summary>
             public JoltPrim Part;
+
+            /// <summary>The avatar whose inner body this is. Null for the terrain and prims.</summary>
+            public JoltCharacter Character;
 
             public BodyID Body;
 
             public bool IsTerrain
             {
-                get { return Root == null; }
+                get { return Root == null && Character == null; }
             }
         }
 
@@ -181,6 +184,13 @@ namespace Halcyon.Physics
         /// <summary>Dormant contacts whose bodies have woken, waiting to be found again.</summary>
         private readonly List<TrackedContact> _dormantToVerify = new List<TrackedContact>();
 
+        /// <summary>
+        /// How many contacts each part of a prim has with each avatar's inner body. A part of
+        /// several hulls makes a contact per hull; PhysX made one per shape, and the avatar and
+        /// prim code expects one start and one end per part.
+        /// </summary>
+        private readonly Dictionary<(JoltCharacter, JoltPrim), int> _characterTouches = new Dictionary<(JoltCharacter, JoltPrim), int>();
+
         /// <summary>Read by the callbacks: whether persisted contacts are wanted for the contact debugger.</summary>
         private volatile bool _contactDebugCollecting;
 
@@ -220,9 +230,10 @@ namespace Halcyon.Physics
                 // PhysX never paired two bodies of which neither was dynamic (it had kinematic
                 // and static pairs switched off). Jolt does pair a sensor with a kinematic or a
                 // static body, so a volume-detect prim would otherwise report the non-physical
-                // prims moved through it.
-                // TODO phase 6: avatars' inner bodies are kinematic and must still meet sensors.
-                if (body1.MotionType != MotionType.Dynamic && body2.MotionType != MotionType.Dynamic)
+                // prims moved through it. An avatar's inner body is kinematic, but PhysX's
+                // controller actor met volume-detect prims, so it is exempt.
+                if (body1.MotionType != MotionType.Dynamic && body2.MotionType != MotionType.Dynamic &&
+                    !IsCharacterBody(body1) && !IsCharacterBody(body2))
                 {
                     return ValidateResult.RejectAllContactsForThisBodyPair;
                 }
@@ -387,8 +398,8 @@ namespace Halcyon.Physics
             JoltPrim root = owner as JoltPrim;
             if (root == null)
             {
-                // TODO phase 6: avatars
-                return false;
+                side.Character = owner as JoltCharacter;
+                return side.Character != null;
             }
 
             side.Root = root;
@@ -400,22 +411,42 @@ namespace Halcyon.Physics
         {
             if (_world.IsTerrain(body.ID))
             {
-                return new CollisionFilter(ContactNotify.None, ShapeCommand.None, CollisionGroupFlag.Ground);
+                return GroundFilter;
             }
 
             PhysicsActor owner;
-            JoltPrim prim;
-            if (_bodyOwners.TryGetValue(body.GetUserData(), out owner) && (prim = owner as JoltPrim) != null)
+            if (_bodyOwners.TryGetValue(body.GetUserData(), out owner))
             {
-                return prim.ContactFilter;
+                JoltPrim prim = owner as JoltPrim;
+                if (prim != null) return prim.ContactFilter;
+
+                if (owner is JoltCharacter) return CharacterFilter;
             }
 
             return new CollisionFilter(ContactNotify.None, ShapeCommand.None, CollisionGroupFlag.Normal);
         }
 
+        private static readonly CollisionFilter GroundFilter = new CollisionFilter(ContactNotify.None, ShapeCommand.None, CollisionGroupFlag.Ground);
+        private static readonly CollisionFilter CharacterFilter = new CollisionFilter(ContactNotify.None, ShapeCommand.None, CollisionGroupFlag.Character);
+
+        private bool IsCharacterBody(in Body body)
+        {
+            PhysicsActor owner;
+            return _bodyOwners.TryGetValue(body.GetUserData(), out owner) && owner is JoltCharacter;
+        }
+
         private static Material MaterialOf(in ContactSide side)
         {
+            if (side.Character != null) return JoltCharacter.MATERIAL;
+
             return side.IsTerrain ? Material.GROUND : side.Part.JoltProperties.MaterialImpl;
+        }
+
+        private static CollisionFilter FilterOf(in ContactSide side)
+        {
+            if (side.Character != null) return CharacterFilter;
+
+            return side.IsTerrain ? GroundFilter : side.Root.ContactFilter;
         }
 
         /// <summary>
@@ -433,8 +464,8 @@ namespace Halcyon.Physics
                 settings.CombinedRestitution = Material.CombineRestitution(material1, material2);
             }
 
-            CollisionFilter filter1 = side1.IsTerrain ? new CollisionFilter(ContactNotify.None, ShapeCommand.None, CollisionGroupFlag.Ground) : side1.Root.ContactFilter;
-            CollisionFilter filter2 = side2.IsTerrain ? new CollisionFilter(ContactNotify.None, ShapeCommand.None, CollisionGroupFlag.Ground) : side2.Root.ContactFilter;
+            CollisionFilter filter1 = FilterOf(side1);
+            CollisionFilter filter2 = FilterOf(side2);
 
             if (CollisionGroup.Decide(filter1, filter2) == ContactDecision.DoNotResolve)
             {
@@ -653,7 +684,8 @@ namespace Halcyon.Physics
 
         private bool IsAsleep(in ContactSide side)
         {
-            if (side.IsTerrain) return false;
+            // An avatar's inner body never sleeps.
+            if (side.IsTerrain || side.Character != null) return false;
 
             // Static and kinematic bodies are never "asleep" for this purpose: Jolt keeps no
             // contact between them and a static body, so a contact of theirs that ends is gone.
@@ -672,7 +704,11 @@ namespace Halcyon.Physics
         private static bool IsStillValid(in ContactSide side)
         {
             // The terrain is one ground to the prims, whichever body holds it.
-            return side.IsTerrain || side.Part.IsPartOfBody(side.Body);
+            if (side.IsTerrain) return true;
+
+            if (side.Character != null) return !side.Character.Disposed && side.Character.InnerBody == side.Body;
+
+            return side.Part.IsPartOfBody(side.Body);
         }
 
         private void IndexContact(in ContactSide side, ContactKey key)
@@ -741,7 +777,7 @@ namespace Halcyon.Physics
 
         private void WakeIfDynamic(in ContactSide side)
         {
-            if (side.IsTerrain || !side.Part.IsPartOfBody(side.Body)) return;
+            if (side.IsTerrain || side.Character != null || !side.Part.IsPartOfBody(side.Body)) return;
 
             if (_world.Bodies.GetMotionType(side.Body) == MotionType.Dynamic)
             {
@@ -757,8 +793,14 @@ namespace Halcyon.Physics
         /// ground (made physical, linked, reshaped) kept a ground count of two and never reported
         /// land_collision_end or a new land_collision_start again. The count is corrected here.
         /// </remarks>
-        private static void ForgetGroundContact(TrackedContact tracked)
+        private void ForgetGroundContact(TrackedContact tracked)
         {
+            if (tracked.Side1.Character != null || tracked.Side2.Character != null)
+            {
+                ForgetCharacterTouch(tracked);
+                return;
+            }
+
             if (tracked.IsTrigger) return;
 
             if (tracked.Side1.IsTerrain && !tracked.Side2.IsTerrain)
@@ -779,6 +821,12 @@ namespace Halcyon.Physics
         {
             ContactSide side1 = tracked.Side1;
             ContactSide side2 = tracked.Side2;
+
+            if (side1.Character != null || side2.Character != null)
+            {
+                DeliverCharacterContactChange(tracked, change);
+                return;
+            }
 
             if (tracked.IsTrigger)
             {
@@ -834,12 +882,116 @@ namespace Halcyon.Physics
             // PhysX's OnContact ran once for each actor; each one in debugging counted the pair.
             if (side1Debugging)
             {
-                ContactDebug.AnalyzeContactChange((object)side1.Root ?? TerrainDebugKey, (object)side2.Root ?? TerrainDebugKey, (int)pointCount);
+                ContactDebug.AnalyzeContactChange(DebugKeyOf(side1), DebugKeyOf(side2), (int)pointCount);
             }
 
             if (side2Debugging)
             {
-                ContactDebug.AnalyzeContactChange((object)side1.Root ?? TerrainDebugKey, (object)side2.Root ?? TerrainDebugKey, (int)pointCount);
+                ContactDebug.AnalyzeContactChange(DebugKeyOf(side1), DebugKeyOf(side2), (int)pointCount);
+            }
+        }
+
+        private static object DebugKeyOf(in ContactSide side)
+        {
+            return (object)side.Root ?? (object)side.Character ?? TerrainDebugKey;
+        }
+
+        /// <summary>
+        /// A contact between a prim and an avatar's inner body began or ended: PhysX's contact
+        /// between a prim and the controller's actor. The prim learns of it as a touch by the
+        /// avatar and the avatar as a prim running into it (trigger pairs: only the
+        /// volume-detect prim), once per part however many contacts the part has.
+        /// </summary>
+        private void DeliverCharacterContactChange(TrackedContact tracked, int change)
+        {
+            ContactSide ours = tracked.Side1.Character != null ? tracked.Side1 : tracked.Side2;
+            ContactSide other = tracked.Side1.Character != null ? tracked.Side2 : tracked.Side1;
+
+            // Inner bodies are kinematic: they meet neither the terrain nor each other.
+            if (other.Root == null) return;
+
+            if (!CountCharacterTouch(ours.Character, other.Part, change)) return;
+
+            if (tracked.IsTrigger)
+            {
+                if (other.Root.IsVolumeDetect)
+                {
+                    other.Root.OnTriggerChangeSync(change, other.Part, ours.Character);
+                }
+
+                return;
+            }
+
+            if (change > 0)
+            {
+                AnalyzeForContactDebug(tracked.Side1, tracked.Side2, 1);
+            }
+
+            if (!other.Root.ContactDebugActive)
+            {
+                other.Root.OnCharacterBodyContactChangeSync(change, other.Part, ours.Character);
+            }
+
+            ours.Character.OnContactChangeSync(change, other.Part, other.Root);
+        }
+
+        /// <summary>
+        /// Counts a contact between an avatar and a part. True when the part's first contact
+        /// begins or its last one ends.
+        /// </summary>
+        private bool CountCharacterTouch(JoltCharacter character, JoltPrim part, int change)
+        {
+            (JoltCharacter, JoltPrim) key = (character, part);
+
+            int count;
+            _characterTouches.TryGetValue(key, out count);
+
+            int updated = Math.Max(count + change, 0);
+            if (updated == 0)
+            {
+                _characterTouches.Remove(key);
+            }
+            else
+            {
+                _characterTouches[key] = updated;
+            }
+
+            return (count == 0 && updated > 0) || (count > 0 && updated == 0);
+        }
+
+        /// <summary>
+        /// Takes back, without an event, an avatar contact whose part or avatar left its body.
+        /// The prim and the avatar clear their own records of it (ClearTrackedTouches,
+        /// OnDeleted, ContactedCharacterDeleted), as under PhysX.
+        /// </summary>
+        private void ForgetCharacterTouch(TrackedContact tracked)
+        {
+            ContactSide ours = tracked.Side1.Character != null ? tracked.Side1 : tracked.Side2;
+            ContactSide other = tracked.Side1.Character != null ? tracked.Side2 : tracked.Side1;
+
+            if (other.Part != null)
+            {
+                CountCharacterTouch(ours.Character, other.Part, -1);
+            }
+        }
+
+        /// <summary>
+        /// Forgets the contacts of an avatar's inner body before it is destroyed. A prim
+        /// resting on the avatar is woken.
+        /// </summary>
+        internal void ForgetContactsOf(JoltCharacter character)
+        {
+            ForgetContactsOf(character.InnerBody);
+
+            List<(JoltCharacter, JoltPrim)> stale = new List<(JoltCharacter, JoltPrim)>();
+            foreach ((JoltCharacter, JoltPrim) key in _characterTouches.Keys)
+            {
+                if (key.Item1 == character) stale.Add(key);
+            }
+
+            foreach ((JoltCharacter, JoltPrim) key in stale)
+            {
+                _characterTouches.Remove(key);
             }
         }
 
@@ -872,7 +1024,14 @@ namespace Halcyon.Physics
                 ContactSide ours = ourSideIs1 ? tracked.Side1 : tracked.Side2;
                 ContactSide other = ourSideIs1 ? tracked.Side2 : tracked.Side1;
 
-                prim.ReplayContactSync(ours.Part, other.Root, other.IsTerrain, tracked.IsTrigger);
+                if (other.Character != null)
+                {
+                    prim.ReplayCharacterContactSync(ours.Part, other.Character, tracked.IsTrigger);
+                }
+                else
+                {
+                    prim.ReplayContactSync(ours.Part, other.Root, other.IsTerrain, tracked.IsTrigger);
+                }
             }
         }
 

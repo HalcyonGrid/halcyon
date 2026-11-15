@@ -33,40 +33,20 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics
+namespace Halcyon.Physics.Commands
 {
-    internal class UserControllerHitReportDelegator : PhysX.UserControllerHitReport
+    class RemoveCharacterCmd : CharacterCommand
     {
-        public delegate void OnControllerHitDelegate(PhysX.ControllersHit hit);
-        public delegate void OnObstacleHitDelegate(PhysX.ControllerObstacleHit hit);
-        public delegate void OnShapeHitDelegate(PhysX.ControllerShapeHit hit);
+        private JoltCharacter _character;
 
-        public OnControllerHitDelegate OnControllerHitCallback;
-        public OnObstacleHitDelegate OnObstacleHitCallback;     // not actually used anywhere
-        public OnShapeHitDelegate OnShapeHitCallback;
-
-        public override void OnControllerHit(PhysX.ControllersHit hit)
+        public RemoveCharacterCmd(JoltCharacter character)
         {
-            if (OnControllerHitCallback != null)
-            {
-                OnControllerHitCallback(hit);
-            }
+            _character = character;
         }
 
-        public override void OnObstacleHit(PhysX.ControllerObstacleHit hit)
+        public override void Execute(JoltScene scene)
         {
-            if (OnObstacleHitCallback != null)
-            {
-                OnObstacleHitCallback(hit);
-            }
-        }
-
-        public override void OnShapeHit(PhysX.ControllerShapeHit hit)
-        {
-            if (OnShapeHitCallback != null)
-            {
-                OnShapeHitCallback(hit);
-            }
+            _character.Dispose();
         }
     }
 }

@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InWorldz.PhysxPhysics.Commands
+namespace Halcyon.Physics.Commands
 {
     internal abstract class CharacterCommand : ICommand
     {
@@ -42,7 +42,7 @@ namespace InWorldz.PhysxPhysics.Commands
             return false;
         }
 
-        public PhysxPrim GetTargetPrim()
+        public JoltPrim GetTargetPrim()
         {
             return null;
         }
@@ -53,7 +53,7 @@ namespace InWorldz.PhysxPhysics.Commands
         }
 
 
-        public abstract void Execute(PhysxScene scene);
+        public abstract void Execute(JoltScene scene);
 
 
         public bool IsCullable

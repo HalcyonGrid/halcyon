@@ -153,13 +153,11 @@ namespace Halcyon.Physics
         /// </summary>
         private Shape _bodyShape;
 
-        private static int s_nextPartId;
-
         /// <summary>
         /// Identifies this prim's sub-shape in its object's compound shape, and its object's body
         /// (the body's user data is its root prim's id).
         /// </summary>
-        internal readonly uint PartId = (uint)Interlocked.Increment(ref s_nextPartId);
+        internal readonly uint PartId = JoltScene.NewBodyOwnerId();
 
         private uint _localId;
         private LibreMetaverse.UUID _uuid;
@@ -231,11 +229,9 @@ namespace Halcyon.Physics
         private int _groundTouchCounts = 0;
 
         /// <summary>
-        /// Keeps tract of the number of touch points for this prim to characters
+        /// Keeps tract of the parts of this object each character touches (PhysX kept the parts' shapes)
         /// </summary>
-#if PORT_PENDING_CHARACTERS
-        private Lazy<Dictionary<JoltCharacter, HashSet<PhysX.Shape>>> _avatarTouchCounts = new Lazy<Dictionary<JoltCharacter, HashSet<PhysX.Shape>>>();
-#endif
+        private Lazy<Dictionary<JoltCharacter, HashSet<JoltPrim>>> _avatarTouchCounts = new Lazy<Dictionary<JoltCharacter, HashSet<JoltPrim>>>();
 
         /// <summary>
         /// Keeps tract of the number of child prims that want collision notifications
@@ -716,10 +712,9 @@ namespace Halcyon.Physics
                 _touchCounts.Value.Clear();
             }
 
-#if PORT_PENDING_CHARACTERS
             if (_avatarTouchCounts.IsValueCreated)
             {
-                List<KeyValuePair<JoltCharacter, HashSet<PhysX.Shape>>> touches = new List<KeyValuePair<JoltCharacter, HashSet<PhysX.Shape>>>(_avatarTouchCounts.Value.Count);
+                List<KeyValuePair<JoltCharacter, HashSet<JoltPrim>>> touches = new List<KeyValuePair<JoltCharacter, HashSet<JoltPrim>>>(_avatarTouchCounts.Value.Count);
                 
                 //we need to make a copy because ProcessContactChange will modify the touchCounts collection
                 //which would break iteration
@@ -735,7 +730,6 @@ namespace Halcyon.Physics
 
                 _avatarTouchCounts.Value.Clear();
             }
-#endif
 
             foreach (var childPrim in _childShapes.Keys)
             {
@@ -754,13 +748,8 @@ namespace Halcyon.Physics
                     _touchCounts.Value.Clear();
                 }
 
-#if PORT_PENDING_CHARACTERS
-                _scene.ForEachCharacter((JoltCharacter character) =>
-                {
-                    character.InvalidateControllerCacheIfContacting(this);
-                }
-                );
-#endif
+                // PhysX invalidated the cache of every controller touching this prim here, to work
+                // around PhysX bugs; a Jolt controller finds its contacts afresh on every move.
 
                 //a replacement body has already been registered under our id
                 if (!_hasBody) _scene.UnregisterBody(this);
@@ -1663,7 +1652,6 @@ namespace Halcyon.Physics
                     CollisionLocation = currentLoc});
             }
 
-#if PORT_PENDING_CHARACTERS
             if (_avatarTouchCounts.IsValueCreated && _avatarTouchCounts.Value.Count > 0)
             {
                 List<uint> continuingList = new List<uint>(_avatarTouchCounts.Value.Count);
@@ -1678,7 +1666,6 @@ namespace Halcyon.Physics
                     SendCollisionUpdate(upd);
                 }
             }
-#endif
         }
 
         private LibreMetaverse.Vector3 DecomposeGroupPosition()
@@ -2632,13 +2619,8 @@ namespace Halcyon.Physics
             {
                 physxPrim.ClearTrackedTouches();
 
-#if PORT_PENDING_CHARACTERS
-                _scene.ForEachCharacter((JoltCharacter character) =>
-                {
-                    character.InvalidateControllerCacheIfContacting(this);
-                }
-                );
-#endif
+                // PhysX invalidated the cache of every controller touching this prim here, to work
+                // around PhysX bugs; a Jolt controller finds its contacts afresh on every move.
 
                 retShape = childShapes.ChildShape;
 
@@ -2916,10 +2898,43 @@ namespace Halcyon.Physics
             {
                 this.ProcessContactChange(change, this, otherRoot);
             }
-            else
+
+            // The terrain never meets a sensor, which is never dynamic.
+        }
+
+        /// <summary>
+        /// An avatar entered (change &gt; 0) or left this volume-detect object, touching the given
+        /// part of it. The PhysX engine's OnTrigger for a controller.
+        /// </summary>
+        internal void OnTriggerChangeSync(int change, JoltPrim part, JoltCharacter character)
+        {
+            this.ProcessCharacterContactChange(change, this, part, character);
+        }
+
+        /// <summary>
+        /// Counts an avatar's touch that existed before this prim asked for collision events
+        /// (see <see cref="ReplayContactSync"/>).
+        /// </summary>
+        internal void ReplayCharacterContactSync(JoltPrim part, JoltCharacter character, bool isTrigger)
+        {
+            if (_collisionGroup == CollisionGroupFlag.PhysicalPhantom) return;
+
+            if (isTrigger)
             {
-                // TODO phase 6: an avatar (ProcessCharacterContactChange); the terrain never
-                // meets a sensor, which is never dynamic.
+                if (!IsChild && IsVolumeDetect)
+                {
+                    HandleTrackedCharacterContactChange(1, this, part, character);
+                }
+
+                return;
+            }
+
+            if (IsChild && part != this) return;
+
+            // A part that asks for events itself counts its own touches.
+            if (part == this || !part._properties.WantsCollisionNotification)
+            {
+                HandleTrackedCharacterContactChange(1, part, part, character);
             }
         }
 
@@ -2997,12 +3012,10 @@ namespace Halcyon.Physics
 
             _groundTouchCounts = 0;
 
-#if PORT_PENDING_CHARACTERS
             if (_avatarTouchCounts.IsValueCreated)
             {
                 _avatarTouchCounts.Value.Clear();
             }
-#endif
         }
 
         /// <summary>
@@ -3081,16 +3094,12 @@ namespace Halcyon.Physics
             }
         }
 
-#if PORT_PENDING_CHARACTERS
-        // Phase 6: the scene's DeliverContactChange passes avatar contacts here; the PhysX
-        // shape that identified the touching part becomes the part (JoltPrim) itself.
-
         /// <summary>
-        /// This message is sent by the physx sdk when the character's capsule shape touches us
+        /// A part of ours began (change &gt; 0) or ended touching an avatar's inner body in the
+        /// physics step: the PhysX engine's HandleContactChangeWithCharacter, for one part (the
+        /// scene passes each part's first and last contact only). Called on the root.
         /// </summary>
-        /// <param name="contactPairHeader"></param>
-        /// <param name="pairs"></param>
-        private void HandleContactChangeWithCharacter(PhysX.ContactPairHeader contactPairHeader, PhysX.ContactPair[] pairs, int ourActorIndex)
+        internal void OnCharacterBodyContactChangeSync(int change, JoltPrim part, JoltCharacter other)
         {
             if (_collisionGroup == CollisionGroupFlag.PhysicalPhantom)
             {
@@ -3098,36 +3107,16 @@ namespace Halcyon.Physics
                 return;
             }
 
-            JoltCharacter other;
-            other = contactPairHeader.Actors[ourActorIndex == 0 ? 1 : 0].UserData as JoltCharacter;
-
-            if (other == null)
-            {
-                m_log.ErrorFormat("[InWorldz.Physx] {0} Contact change with JoltCharacter, but instance is null", this.SOPName);
-                return;
-            }
-
-            foreach (PhysX.ContactPair pair in pairs)
-            {
-                JoltPrim prim = null;
-                PhysX.Shape ourShape = null;
-
-                TryFindOurShape(pair, ref prim, ref ourShape);
-
-                if (prim != null && other != null)
-                {
-                    prim.ProcessCharacterContactChange((pair.Events & PhysX.PairFlag.NotifyTouchFound) != 0 ? 1 : -1, prim, ourShape, other);
-                }
-            }
+            part.ProcessCharacterContactChange(change, part, part, other);
         }
 
         /// <summary>
         /// This message is sent by the character controller when a character "touches" us by its movement
         /// </summary>
-        /// <param name="shape"></param>
+        /// <param name="part">The part of ours touched</param>
         /// <param name="character"></param>
         /// <param name="collisionEventUpdateType"></param>
-        internal void OnCharacterContactChangeSync(PhysX.Shape shape, JoltCharacter character, CollisionEventUpdateType collisionEventUpdateType)
+        internal void OnCharacterContactChangeSync(JoltPrim part, JoltCharacter character, CollisionEventUpdateType collisionEventUpdateType)
         {
             if (_collisionGroup == CollisionGroupFlag.PhysicalPhantom)
             {
@@ -3135,21 +3124,31 @@ namespace Halcyon.Physics
                 return;
             }
 
-            JoltPrim myPrim;
-            if (_shapeToPrimIndex.TryGetValue(shape, out myPrim))
+            if (IsOurPart(part))
             {
-                myPrim.ProcessCharacterContactChange(collisionEventUpdateType == CollisionEventUpdateType.CollisionBegan ? 1 : -1, myPrim, shape, character);
+                part.ProcessCharacterContactChange(collisionEventUpdateType == CollisionEventUpdateType.CollisionBegan ? 1 : -1, part, part, character);
             }
         }
 
         /// <summary>
+        /// Whether a part is this root prim or a child in its compound (PhysX's lookup of a shape
+        /// in _shapeToPrimIndex).
+        /// </summary>
+        private bool IsOurPart(JoltPrim part)
+        {
+            JoltPrim indexed;
+            return part == this || (_shapeToPrimIndex.TryGetValue(part.PartId, out indexed) && indexed == part);
+        }
+
+        /// <summary>
         /// Called when a change has been posted for touches between one of our prims and an avatar. We must track
-        /// these touches by shape because the collision detection is sometimes one sided in the case of an avatar
+        /// these touches by part because the collision detection is sometimes one sided in the case of an avatar
         /// touching a prim
         /// </summary>
         /// <param name="change"></param>
+        /// <param name="primShape">The part touched, which stands for PhysX's shape</param>
         /// <param name="other"></param>
-        private void ProcessCharacterContactChange(int change, JoltPrim ourPrim, PhysX.Shape primShape, JoltCharacter other)
+        private void ProcessCharacterContactChange(int change, JoltPrim ourPrim, JoltPrim primShape, JoltCharacter other)
         {
             if (IsChild && _properties.WantsCollisionNotification)
             {
@@ -3165,9 +3164,9 @@ namespace Halcyon.Physics
             }
         }
 
-        private void HandleTrackedCharacterContactChange(int change, JoltPrim ourPrim, PhysX.Shape primShape, JoltCharacter other)
+        private void HandleTrackedCharacterContactChange(int change, JoltPrim ourPrim, JoltPrim primShape, JoltCharacter other)
         {
-            HashSet<PhysX.Shape> collidingShapes;
+            HashSet<JoltPrim> collidingShapes;
             if (!_avatarTouchCounts.Value.TryGetValue(other, out collidingShapes))
             {
                 if (change < 0)
@@ -3177,7 +3176,7 @@ namespace Halcyon.Physics
                     return;
                 }
 
-                collidingShapes = new HashSet<PhysX.Shape>();
+                collidingShapes = new HashSet<JoltPrim>();
                 _avatarTouchCounts.Value[other] = collidingShapes;
             }
 
@@ -3223,26 +3222,23 @@ namespace Halcyon.Physics
         {
             if (_avatarTouchCounts.IsValueCreated)
             {
-                HashSet<PhysX.Shape> contactedShapeSet;
+                HashSet<JoltPrim> contactedShapeSet;
                 if (_avatarTouchCounts.Value.TryGetValue(physxCharacter, out contactedShapeSet))
                 {
                     //we need to make a copy here, because ProcessCharacterContactChange() can 
                     //result in _avatarTouchCounts being modified while we're iterating
-                    PhysX.Shape[] contactedShapes = contactedShapeSet.ToArray();
+                    JoltPrim[] contactedShapes = contactedShapeSet.ToArray();
 
                     foreach (var shape in contactedShapes)
                     {
-                        JoltPrim myPrim;
-                        if (_shapeToPrimIndex.TryGetValue(shape, out myPrim))
+                        if (IsOurPart(shape))
                         {
-                            myPrim.ProcessCharacterContactChange(-1, myPrim, shape, physxCharacter);
+                            shape.ProcessCharacterContactChange(-1, shape, shape, physxCharacter);
                         }
                     }
                 }
             }
         }
-
-#endif
 
         internal void WakeUp()
         {
