@@ -100,7 +100,8 @@ Contributors and coding agents should read [AGENTS.md](AGENTS.md).
 - Releases: <https://github.com/HalcyonGrid/halcyon/releases>
 - Wiki (configuration and installation; parts describe the pre-.NET 11 build):
   <https://github.com/HalcyonGrid/halcyon/wiki>
-- Licence: BSD 3-Clause, see [LICENSE](LICENSE). Phlox is
+- Licence: BSD 3-Clause, see [LICENSE](LICENSE); the libraries Halcyon ships and their licences are in
+  [ThirdPartyLicenses](ThirdPartyLicenses/README.md). Phlox is
   Apache-2.0, see `InWorldz/Halcyon.Phlox/LICENSE`; Chattel is MIT, see
   `InWorldz/Chattel/LICENSE`; the WHIP client is Apache-2.0, see
   `InWorldz/Halcyon.Whip.Client/LICENSE`.

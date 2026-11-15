@@ -54,7 +54,7 @@ jobs:
               -p:VersionPrefix="$HALCYON_VERSION" -o "publish/halcyon"
           done
           # Run-time data the servers read from their working directory.
-          cp -r bin/assets bin/inventory bin/data database publish/halcyon/
+          cp -r bin/assets bin/inventory bin/data database ThirdPartyLicenses publish/halcyon/
           cp bin/Halcyon.sample.toml LICENSE README.md publish/halcyon/
 
       - name: Archive

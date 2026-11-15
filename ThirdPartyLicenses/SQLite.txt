@@ -1,0 +1,10 @@
+SQLite, as built into the e_sqlite3 native library of SQLitePCLRaw and the SQLite package 3.53.4 (SourceGear, LLC), used by
+Microsoft.Data.Sqlite. The licence file of the package follows, unchanged.
+
+--------------------------------------------------------------------------------
+
+
+SQLite is Public Domain
+
+https://sqlite.org/copyright.html
+

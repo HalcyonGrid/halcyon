@@ -1,3 +1,13 @@
+The Apache License, Version 2.0, under which these libraries are used:
+
+  log4net 3.6.0         Copyright (c) 2004-2026 The Apache Software Foundation
+  protobuf-net 3.4.40   Copyright (c) Marc Gravell (protobuf-net and protobuf-net.Core)
+  SQLitePCLRaw 3.0.5    Copyright 2014-2026 SourceGear, LLC
+
+The text below is the licence, unchanged.
+
+--------------------------------------------------------------------------------
+
 Apache License
 Version 2.0, January 2004
 http://www.apache.org/licenses/
