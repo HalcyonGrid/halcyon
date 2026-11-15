@@ -61,8 +61,17 @@ description = "Build every container image, tagged :dev (docker buildx bake)"
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
 
 [tasks."grid:up"]
-description = "Start the Compose test grid and wait until every service is healthy"
-run = "docker compose -f deploy/compose/compose.yaml up --wait"
+description = "Start the Compose test grid, wait until every service is healthy, and print the grid URI for the viewer"
+run = [
+  "docker compose -f deploy/compose/compose.yaml up --wait",
+  '''
+  echo
+  echo "The grid is ready."
+  echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
+  echo "  No account yet? docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
+  echo "  (detach with Ctrl-P Ctrl-Q; see deploy/compose/README.md)"
+  '''
+]
 
 # Add -v to also delete the databases and assets: mise run grid:down -- -v
 [tasks."grid:down"]

@@ -17,7 +17,7 @@ mise run images:build      # docker buildx bake: the six images, tagged :dev (a 
 mise run grid:up           # docker compose up --wait
 ```
 
-`up --wait` returns only when every service is healthy, which is the test that the grid is ready: the databases are
+When it is ready it prints the grid URI to use in the viewer (`http://127.0.0.1:8002/` by default). `up --wait` returns only when every service is healthy, which is the test that the grid is ready: the databases are
 created, the three grid servers answer, Aperture is up and both regions have registered with the grid server. It took
 about a minute from nothing (MySQL initializes, the schemas are loaded, the default assets are stored) and about 35
 seconds on a second start, on the machine this was measured on.
