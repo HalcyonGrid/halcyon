@@ -61,10 +61,10 @@ description of a minimal setup.
 4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
 
 Textures and meshes are sent to viewers by [Aperture](docs/aperture/README.md), which runs beside the
-simulator on each region server host (`use_aperture_server = yes`, the default in the sample). Copy
+simulator on each region server host (`use_aperture_server = true`, as in the sample; it is off when the setting is absent). Copy
 `bin/aperture.sample.toml` to `aperture.toml`, set `AdminToken` to the simulator's `aperture_server_caps_token`
 and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the same way. Without it, set
-`use_aperture_server = no` and the simulator sends them itself.
+`use_aperture_server = false` and the simulator sends them itself.
 
 Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
 `inventory_plugin`, and so on) no longer select anything and are ignored with one warning each at start-up;

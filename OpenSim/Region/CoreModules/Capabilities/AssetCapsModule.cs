@@ -83,7 +83,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
             if (startupConfig == null)
                 return;
 
-            if (startupConfig.GetString("use_aperture_server", "no") == "yes")
+            // A boolean: true and false in a TOML file, yes and no in a file that is still INI, or on the command line.
+            if (startupConfig.GetBoolean("use_aperture_server", false))
             {
                 m_useAperture = true;
                 m_apPort = startupConfig.GetString("aperture_server_port", "8000");

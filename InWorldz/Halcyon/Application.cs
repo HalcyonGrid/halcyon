@@ -254,7 +254,7 @@ namespace OpenSim
                         m_crashLog.WriteLine(msg);
                     }
 
-                    File.Copy("Halcyon.ini", Path.Combine(m_crashDir, log + "_Halcyon.ini"), true);
+                    File.Copy(ApplicationBase.iniFilePath, Path.Combine(m_crashDir, log + "_" + Path.GetFileName(ApplicationBase.iniFilePath)), true);
                 }
                 catch (Exception e2)
                 {
