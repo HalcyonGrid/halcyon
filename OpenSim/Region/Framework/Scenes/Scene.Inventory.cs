@@ -1004,13 +1004,23 @@ namespace OpenSim.Region.Framework.Scenes
                                       UUID newFolderID, string newName)
         {
             InventoryItemBase item = CommsManager.LibraryRoot.FindItem(oldItemID);
+            bool fromLibrary = item != null;
 
             if (item == null)
             {
-                CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(oldAgentID);
+                // The packet names the agent to copy from, and item IDs are not secret (a worn attachment's goes to every viewer
+                // that sees it), so a source in another agent's inventory is never honoured: only the library and the caller's own.
+                if (oldAgentID != remoteClient.AgentId)
+                {
+                    m_log.WarnFormat("[AGENT INVENTORY]: Refused: agent {0} asked to copy item {1} out of the inventory of agent {2}.",
+                        remoteClient.AgentId, oldItemID, oldAgentID);
+                    return;
+                }
+
+                CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
                 if (userInfo == null)
                 {
-                    m_log.Error("[AGENT INVENTORY]: Failed to find user " + oldAgentID.ToString());
+                    m_log.Error("[AGENT INVENTORY]: Failed to find user " + remoteClient.AgentId.ToString());
                     return;
                 }
 
@@ -1042,7 +1052,7 @@ namespace OpenSim.Region.Framework.Scenes
                 newName = item.Name;
             }
 
-            if (remoteClient.AgentId == oldAgentID)
+            if (!fromLibrary)
             {
                 CreateNewInventoryItem(
                     remoteClient, newFolderID, newName, item.Flags, callbackID, item.AssetID, (AssetType)item.AssetType, item.Description, (sbyte)item.InvType,
@@ -1050,6 +1060,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
             else
             {
+                // A library item is owned by the library: the copy is made with the permissions of its next owner.
                 CreateNewInventoryItem(
                     remoteClient, newFolderID, newName, item.Flags, callbackID, item.AssetID, (AssetType)item.AssetType, item.Description, (sbyte)item.InvType,
                     item.NextPermissions, item.NextPermissions, item.EveryOnePermissions & item.NextPermissions, item.NextPermissions, item.GroupPermissions, Util.UnixTimeSinceEpoch(), item.CreatorId.ToString());
