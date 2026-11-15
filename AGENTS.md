@@ -29,6 +29,7 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon.Whip.Client | `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses. Imported with its history (ADR 0026); a separate NuGet package (Apache-2.0). `mise run pack` packs it with Chattel |
 | Halcyon.Aperture | `InWorldz/Halcyon.Aperture/` | Aperture, the separate process (executable `aperture`, one per region server host) that sends textures and meshes to viewers; the simulator drives it over HTTP (`AssetCapsModule`). Imported from f-stop with its history, ported from Nancy to ASP.NET Core (ADR 0027). Its protocol and differences from the retired C++ server are in `docs/aperture/api.md`; tests in `tests/Halcyon.Aperture.Tests/` (unit and in-process HTTP), plus `ApertureTests` in the integration tests. Tabs, as Chattel |
 | Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine, the prim mesher (`Meshing/Meshmerizer/`) and the managed convex decomposer. The only project that references JoltPhysicsSharp. Depends on Halcyon.Framework only; the region references it |
+| hc-database | `tools/Halcyon.Database/` | The tool that creates the grid databases from the schema dumps in `database/` (embedded as resources), with the command line of the old `hc-database.exe`. Published for `win-x64` and `linux-x64` in the release archives. Unit tests in `tests/Halcyon.Database.Tests/`, the tool against MySQL in `HalcyonDatabaseToolTests`; see [docs/database.md](docs/database.md) |
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
@@ -44,7 +45,7 @@ Sample: `bin/Halcyon.sample.toml`. `tests/Halcyon.Configuration.Tests` pins what
 Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged. Phlox's namespace is `Halcyon.Phlox`.
 The physics engine is `InWorldz/Halcyon.Physics/` (Jolt Physics, ADR physics/0002), ported
 from the PhysX plugin, which is gone. `bin/` holds run-time data (sample config, default assets,
-library inventory), not build output.
+library inventory), not build output; `database/` holds the MySQL schema dumps.
 
 ## Rules that are easy to break
 

@@ -41,8 +41,9 @@ mise run test
 
 ### Running a simulator
 
-A simulator needs MySQL with the Halcyon schema: `bin/halcyon-core-base.sql`
-in a core database and `bin/halcyon-rdb-base.sql` in a region database. Assets
+A simulator needs MySQL with the Halcyon schema: a core database and a region database, which
+`hc-database` creates (`mise run db:init -- --init --type core --host localhost --user root --password ...`,
+or `hc-database` from a release archive; [docs/database.md](docs/database.md)). Assets
 come from a [WHIP](https://github.com/HalcyonGrid/whip-server) server, or, for
 development, from local disk (leave `asset_server_url` unset and set
 `[Assets] LocalStoragePath`).
@@ -65,9 +66,10 @@ simulator on each region server host (`use_aperture_server = yes`, the default i
 and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the same way. Without it, set
 `use_aperture_server = no` and the simulator sends them itself.
 
-Settings that used to name DLLs to load (`storage_plugin`,
-`clientstack_plugin`, `inventory_plugin`, and so on) no longer load anything;
-see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
+Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
+`inventory_plugin`, and so on) no longer select anything and are ignored with one warning each at start-up;
+`storage_plugin` is kept and chooses `mysql` (the default) or `null`, and still takes the old DLL names.
+See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 
 ## Repository map
 
@@ -80,10 +82,11 @@ see [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
 | `InWorldz/Halcyon.Aperture/` | Aperture, the server that sends textures and meshes to viewers, one per region server host; imported with its history from f-stop and ported to ASP.NET Core (ADR 0027). See its [README](docs/aperture/README.md) |
 | `InWorldz/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](InWorldz/Halcyon.Phlox/README.md)) |
-| `tools/` | Phlox's command-line compiler and function-table generator |
+| `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), Phlox's command-line compiler and function-table generator |
 | `InWorldz/Halcyon/` | The simulator executable |
 | `OpenSim/Grid/` | The User, Grid and Messaging servers |
 | `bin/` | Run-time data: sample configuration, default assets, library inventory |
+| `database/` | The MySQL schema dumps `hc-database` embeds and loads |
 | `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
 | `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |

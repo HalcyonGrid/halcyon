@@ -30,7 +30,7 @@ A canary that fails and was not meant to is a bug in the change, not in the test
 | 4 | **Launch line**: `--inimaster=..\Halcyon.ini --inifile=Region.ini` (and the other spellings), master read first, the region file overriding it. The `.ini` files are read in the old format, with a deprecation warning, until converted (`docs/configuration-migration.md`); the switches are the old names of `-config_master` and `-config`, kept | `LaunchLineTests` |
 | 5 | **Economy**: `AvatarCurrency` and the `economy_transaction` and `economy_totals` tables (two rows per transfer, totals kept by the schema's trigger) | `EconomyTests` |
 | 6 | **The grid servers and their `*_Config.xml` files**, run from the same release | not tested here; the grid-mode boot test in `tests/Halcyon.IntegrationTests` starts all three |
-| 7 | **`hc-database --init --type=core …`** | the replacement tool's own tests (brief 05) |
+| 7 | **`hc-database --init --type=core …`**, with every spelling of its options (`--host=h`, `--host h`, `-h h`) | `tests/Halcyon.Database.Tests` and `HalcyonDatabaseToolTests` ([database.md](database.md)) |
 | 8 | **`aperture` and WHIP**, configured by `aperture.cfg`; `aperture.cfg` is still read for one release (ADR 0027) | `tests/Halcyon.Aperture.Tests`, `ApertureTests` |
 
 Where they live: the database, account and economy canaries are integration tests (Docker) in
@@ -57,7 +57,7 @@ Reading the toolkit's source to build them showed the following; none of it is a
   here and `varchar(80)` there; `prims.PassTouches` is `tinyint(1) NOT NULL DEFAULT 0` here and
   `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this repository's types.
 - **The toolkit keeps everything in one database (`mydata`); Halcyon's base schemas split it.** `land`,
-  `prims`, `primitems` and `regionsettings` are in the region database (`halcyon-rdb-base.sql`), the
+  `prims`, `primitems` and `regionsettings` are in the region database (`database/halcyon-rdb-base.sql`), the
   rest in the core database. The website joins `regions` to `land` in a single query, so a grid that
   runs it needs both schemas in the one database.
 - **The simulator has no "blocked" account.** The website blocks by setting `passwordSalt` to the email;

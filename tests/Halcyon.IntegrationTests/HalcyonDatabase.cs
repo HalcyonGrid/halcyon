@@ -28,6 +28,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using Halcyon.Database;
 using MySqlConnector;
 using NUnit.Framework;
 using Testcontainers.MySql;
@@ -37,9 +38,9 @@ using Testcontainers.MySql;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// One MySQL server for the whole test run, with the two Halcyon schemas loaded from the
-    /// same SQL files an operator would use: the core database (users, inventory, grid) and a
-    /// region database (prims, terrain, parcels, estates).
+    /// One MySQL server for the whole test run, with the two Halcyon schemas loaded by the code
+    /// hc-database uses, from the SQL files an operator's copy of the tool embeds: the core
+    /// database (users, inventory, grid) and a region database (prims, terrain, parcels, estates).
     ///
     /// Every run creates its own two databases, named with a random suffix, so a run always starts
     /// from the empty schema whatever an earlier run left behind and two runs can share a server.
@@ -98,8 +99,8 @@ namespace Halcyon.IntegrationTests
                 "Data Source={0};Port={1};User ID=root;Password=halcyon-test;Pooling=True;",
                 s_container.Hostname, s_container.GetMappedPublicPort(3306));
 
-            await LoadSchema(CoreDatabase, Path.Combine(RepositoryRoot, "bin", "halcyon-core-base.sql"));
-            await LoadSchema(RegionDatabase, Path.Combine(RepositoryRoot, "bin", "halcyon-rdb-base.sql"));
+            LoadSchema(CoreDatabase, SchemaKind.Core);
+            LoadSchema(RegionDatabase, SchemaKind.Region);
         }
 
         [OneTimeTearDown]
@@ -120,16 +121,15 @@ namespace Halcyon.IntegrationTests
             await s_container.DisposeAsync();
         }
 
-        private static async Task LoadSchema(string database, string sqlFile)
+        private static void LoadSchema(string database, SchemaKind kind)
         {
-            // The dumps define stored routines with DELIMITER, which only the mysql command
-            // line client understands, so they are run with the client inside the container.
-            string script = "CREATE DATABASE `" + database + "`;\nUSE `" + database + "`;\n" + await File.ReadAllTextAsync(sqlFile);
-
-            var result = await s_container.ExecScriptAsync(script);
-
-            if (result.ExitCode != 0)
-                throw new InvalidOperationException("Loading " + Path.GetFileName(sqlFile) + " failed: " + result.Stderr);
+            // The same code as `hc-database --init`; its own test (HalcyonDatabaseToolTests) runs the tool itself
+            // on a server with MySQL's default sql_mode, which this one does not have.
+            using (MySqlConnection connection = SchemaInstaller.Connect(s_container.Hostname, s_container.GetMappedPublicPort(3306), "root", "halcyon-test"))
+            {
+                SchemaInstaller.CreateSchema(connection, database);
+                SchemaInstaller.Load(connection, database, kind);
+            }
         }
 
         public static long CountTables(string database)

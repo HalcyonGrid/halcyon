@@ -1,5 +1,5 @@
 # What website-toolkit operator tooling reads and writes: schema, table, column, MySQL 8.4 COLUMN_TYPE.
-# Derived 2026-11-13 from bin/halcyon-core-base.sql and bin/halcyon-rdb-base.sql as MySQL 8.4 loads them.
+# Derived 2026-11-13 from database/halcyon-core-base.sql and database/halcyon-rdb-base.sql as MySQL 8.4 loads them.
 # The tables are the ones ADR 0017 lists plus estate_map and estate_settings, which the same
 # re-derivation from the website source found (see docs/compatibility.md).
 # Additive changes (new columns, new tables) pass; a missing column or a changed type fails.

@@ -47,14 +47,15 @@ jobs:
             InWorldz/Halcyon/Halcyon.csproj \
             OpenSim/Grid/UserServer/Halcyon.UserServer.csproj \
             OpenSim/Grid/GridServer/Halcyon.GridServer.csproj \
-            OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj
+            OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj \
+            tools/Halcyon.Database/Halcyon.Database.csproj
           do
             mise exec -- dotnet publish "$project" -c Release -r "${{ matrix.rid }}" --self-contained true \
               -p:VersionPrefix="$HALCYON_VERSION" -o "publish/halcyon"
           done
           # Run-time data the servers read from their working directory.
-          cp -r bin/assets bin/inventory bin/data publish/halcyon/
-          cp bin/Halcyon.sample.toml bin/halcyon-core-base.sql bin/halcyon-rdb-base.sql LICENSE README.md publish/halcyon/
+          cp -r bin/assets bin/inventory bin/data database publish/halcyon/
+          cp bin/Halcyon.sample.toml LICENSE README.md publish/halcyon/
 
       - name: Archive
         shell: bash

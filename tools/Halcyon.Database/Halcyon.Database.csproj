@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    hc-database: creates the Halcyon grid databases from the schema dumps in /database, which are
+    embedded in the tool. A .NET console tool (Windows and Linux) with the command line of the
+    Windows-only hc-database.exe it replaces. Published as "hc-database" in the release archives.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>hc-database</AssemblyName>
+    <RootNamespace>Halcyon.Database</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../database/halcyon-core-base.sql" LogicalName="halcyon-core-base.sql" />
+    <EmbeddedResource Include="../../database/halcyon-rdb-base.sql" LogicalName="halcyon-rdb-base.sql" />
+  </ItemGroup>
+
+</Project>

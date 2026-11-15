@@ -70,6 +70,12 @@ run = [
 description = "Convert old configuration files to TOML: mise run config:convert -- <file>..."
 run = "dotnet run --project InWorldz/Halcyon/Halcyon.csproj -- --convert-config"
 
+# Creates the grid databases from the schema embedded in tools/Halcyon.Database (docs/database.md):
+#   mise run db:init -- --init --type core --host localhost --user root --password secret
+[tasks."db:init"]
+description = "Initialize a Halcyon database: mise run db:init -- --init --type core|rdb --host H --user U --password P"
+run = "dotnet run --project tools/Halcyon.Database/Halcyon.Database.csproj --"
+
 [tasks.clean]
 description = "Remove build output"
 run = "dotnet clean Halcyon.slnx && rm -rf artifacts"
