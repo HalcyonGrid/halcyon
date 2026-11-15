@@ -134,7 +134,7 @@ namespace OpenSim.Grid.UserServer
 
         public OpenUser_Main()
         {
-            m_console = new LocalConsole("User");
+            m_console = ConsoleFactory.Create("User");
             MainConsole.Instance = m_console;
         }
 
@@ -189,9 +189,13 @@ namespace OpenSim.Grid.UserServer
             RegisterInterface<CommandConsole>(m_console);
             RegisterInterface<UserConfig>(Cfg);
 
-            IConfigSource defaultConfig = ConfigFiles.OpenWithLegacyFallback("Halcyon.toml");
+            IConfigSource defaultConfig = ConfigFiles.OpenWithLegacyFallback(Path.Combine(Util.configDir(), "Halcyon.toml"));
             if (defaultConfig == null)
-                throw new FileNotFoundException("Halcyon.toml (or the legacy Halcyon.ini) not found in " + Directory.GetCurrentDirectory());
+                throw new FileNotFoundException("Halcyon.toml (or the legacy Halcyon.ini) not found in " + Path.GetFullPath(Util.configDir()));
+
+            // HALCYON__SECTION__KEY variables override the file, as they do for the simulator (ADR 0016), so that
+            // the connection string need not be in a file.
+            defaultConfig.Merge(new EnvironmentConfigSource());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             IConfig jwtConfig = defaultConfig.Configs["JWT"];

@@ -73,7 +73,7 @@ namespace OpenSim.Grid.GridServer
 
         public GridServerBase()
         {
-            m_console = new LocalConsole("Grid");
+            m_console = ConsoleFactory.Create("Grid");
             MainConsole.Instance = m_console;
         }
 

@@ -755,6 +755,13 @@ namespace OpenSim.Framework.Console
             System.Console.Write("{0}", p);
             string cmdinput = System.Console.ReadLine();
 
+            if (cmdinput == null)
+            {
+                // Standard input has closed, as when someone who attached to a container with Ctrl-D leaves. There is no
+                // console to serve any more, but the process is not to stop: it carries on, as it does in background mode.
+                System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+            }
+
             if (isCommand)
             {
                 string[] cmd = Commands.Resolve(Parser.Parse(cmdinput));

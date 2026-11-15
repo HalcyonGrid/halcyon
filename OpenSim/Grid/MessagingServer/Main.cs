@@ -120,7 +120,7 @@ namespace OpenSim.Grid.MessagingServer
         public OpenMessage_Main()
         {
             m_registeredWithUserServer = Health.AddFlag("registered with the user server", HealthCheckKind.Startup);
-            m_console = new LocalConsole("Messaging");
+            m_console = ConsoleFactory.Create("Messaging");
             MainConsole.Instance = m_console;
         }
 
