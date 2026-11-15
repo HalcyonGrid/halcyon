@@ -5176,6 +5176,7 @@ namespace OpenSim.Region.Framework.Scenes
             BulkShapeData bulkShapeData = new BulkShapeData
             {
                 Part = this,
+                PartName = Name,
                 Pbs = m_shape,
                 Position = LocalPos,
                 Rotation = m_rotationOffset,

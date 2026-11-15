@@ -33,7 +33,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Framework.Scenes;
 using System.Threading;
 
 namespace Halcyon.Physics.Commands
@@ -96,10 +95,7 @@ namespace Halcyon.Physics.Commands
                 foreach (BulkShapeData shape in _shapes)
                 {
                     BulkShapeData thisShape = shape;
-                    SceneObjectPart thisPart = (SceneObjectPart)thisShape.Part;
-                    String primName = String.Empty;
-                    if (thisPart != null)
-                        primName = thisPart.Name;
+                    String primName = thisShape.PartName ?? String.Empty;
                     if (first)
                     {
                         _primaryShapeData = thisShape;

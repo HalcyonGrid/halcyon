@@ -2,8 +2,8 @@
 
   <!--
     A region: the scene graph, the region modules that attach features to it, the viewer
-    client stack, region persistence, the physics abstraction and meshing, and the
-    in-process and grid-mode communication back ends.
+    client stack, region persistence, and the in-process and grid-mode communication back
+    ends. Physics (Jolt) and meshing are in Halcyon.Physics, which this references.
   -->
   <PropertyGroup>
     <RootNamespace>OpenSim.Region</RootNamespace>
@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../InWorldz/Halcyon.Physics/Halcyon.Physics.csproj" />
   </ItemGroup>
 
   <ItemGroup>

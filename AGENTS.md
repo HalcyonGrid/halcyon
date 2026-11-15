@@ -22,13 +22,13 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Project | Path | Role |
 | --- | --- | --- |
 | Halcyon.Framework | `OpenSim/Framework/` | Shared by the simulator and the grid servers: core types, config, console, HTTP/XML-RPC, JWT, grid-level MySQL data access, inventory storage |
-| Halcyon.Region | `OpenSim/Region/` | A region: scene graph, region modules, viewer client stack, region persistence, physics abstraction, meshing |
+| Halcyon.Region | `OpenSim/Region/` | A region: scene graph, region modules, viewer client stack, region persistence. References Halcyon.Physics |
 | Halcyon.Scripting | `InWorldz/InWorldz.Phlox.Engine/` | Hosts the Phlox VM in a region; implements the LSL API |
 | Halcyon.Phlox | `InWorldz/Halcyon.Phlox/` | The LSL compiler and VM, imported with its history from the Phlox repository (ADR 0024, 0025). Depends on nothing in Halcyon. Read its [AGENTS.md](InWorldz/Halcyon.Phlox/AGENTS.md) before touching it; its generated parser comes from `grammar/Lsl.g4` via `mise run phlox:grammar` |
 | Chattel, Chattel-AssetTools | `InWorldz/Chattel/`, `InWorldz/Chattel-AssetTools/` | Asset storage and upstream pipeline (local disk, WHIP), and image decoding. Imported with its history (ADR 0026); a separate NuGet package with its own version and licence (MIT). Read its [AGENTS.md](InWorldz/Chattel/AGENTS.md) before touching it. Tests in `tests/ChattelTests/`, `tests/Chattel-AssetToolsTests/`, `tests/Chattel.IntegrationTests/` |
 | Halcyon.Whip.Client | `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses. Imported with its history (ADR 0026); a separate NuGet package (Apache-2.0). `mise run pack` packs it with Chattel |
 | Halcyon.Aperture | `InWorldz/Halcyon.Aperture/` | Aperture, the separate process (executable `aperture`, one per region server host) that sends textures and meshes to viewers; the simulator drives it over HTTP (`AssetCapsModule`). Imported from f-stop with its history, ported from Nancy to ASP.NET Core (ADR 0027). Its protocol and differences from the retired C++ server are in `docs/aperture/api.md`; tests in `tests/Halcyon.Aperture.Tests/` (unit and in-process HTTP), plus `ApertureTests` in the integration tests. Tabs, as Chattel |
-| Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine. The only project that references JoltPhysicsSharp |
+| Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine, the prim mesher (`Meshing/Meshmerizer/`) and the managed convex decomposer. The only project that references JoltPhysicsSharp. Depends on Halcyon.Framework only; the region references it |
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
