@@ -51,7 +51,7 @@ namespace Halcyon.Physics.Commands
 
         public void Execute(JoltScene scene)
         {
-            scene.RemovePrim(Object);
+            scene.RemovePrimSync(Object);
         }
 
         public bool AffectsMultiplePrims()

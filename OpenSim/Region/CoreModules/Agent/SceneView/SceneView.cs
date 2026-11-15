@@ -42,6 +42,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OpenSim.Region.Physics.Manager;
+using JoltCharacter = Halcyon.Physics.JoltCharacter;
 
 namespace OpenSim.Region.CoreModules.Agent.SceneView
 {
@@ -302,7 +303,7 @@ namespace OpenSim.Region.CoreModules.Agent.SceneView
             uint vParentID = 0;
             m_perfMonMS = Environment.TickCount;
             scenePresence.RecalcVisualPosition(out vPos, out vRot, out vParentID);    // vParentID is not used in terse updates.  o.O
-            PhysicsActor physActor = scenePresence.PhysicsActor;
+            JoltCharacter physActor = scenePresence.PhysicsActor;
             Vector3 accel = (physActor != null) ? physActor.Acceleration : Vector3.Zero;
 
             // m_log.InfoFormat("[SCENE PRESENCE]: SendTerseUpdateToClient sit at {0} vel {1} rot {2} ", pos.ToString(),vel.ToString(), rot.ToString()); 

@@ -62,6 +62,6 @@ namespace OpenSim.Region.Physics.Manager
         /// The region's own handle on the part (a SceneObjectPart); the engine does not read it.
         /// </summary>
         public object Part;
-        public PhysicsActor OutActor;
+        public Halcyon.Physics.JoltPrim OutActor;
     }
 }

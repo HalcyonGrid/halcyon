@@ -73,6 +73,7 @@ using OpenSim.Region.Framework.Scenes.Scripting;
 using OpenSim.Region.Physics.Manager;
 using System.Threading;
 using JoltScene = Halcyon.Physics.JoltScene;
+using JoltPrim = Halcyon.Physics.JoltPrim;
 
 namespace OpenSim.Region.Framework.Scenes
 {       
@@ -203,7 +204,7 @@ namespace OpenSim.Region.Framework.Scenes
         public int[] PayPrice = { PAY_HIDE, PAY_HIDE, PAY_HIDE, PAY_HIDE, PAY_HIDE };
 
         [XmlIgnore]
-        public PhysicsActor PhysActor = null;
+        public JoltPrim PhysActor = null;
 
         //Xantor 20080528 Sound stuff:
         //  Note: This isn't persisted in the database right now, as the fields for that aren't just there yet.
@@ -468,7 +469,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get
             {
-                PhysicsActor physActor = this.PhysActor;
+                JoltPrim physActor = this.PhysActor;
                 if (physActor != null)
                 {
                     return physActor.GetSerializedPhysicsProperties();
@@ -539,7 +540,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get
             {
-                PhysicsActor physActor = this.PhysActor;
+                JoltPrim physActor = this.PhysActor;
                 if (physActor != null)
                 {
                     return physActor.GetSerializedPhysicsShapes();
@@ -834,7 +835,7 @@ namespace OpenSim.Region.Framework.Scenes
             set 
             { 
                 m_name = value;
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.SOPName = value;
@@ -849,7 +850,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 m_material = (Material)value;
 
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.SetMaterial((Material)value, false);
@@ -1024,7 +1025,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (!physicsTriggered)
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     try
@@ -1068,7 +1069,7 @@ namespace OpenSim.Region.Framework.Scenes
                 //Rebuild the bounding box for the parent group
                 if(m_parentGroup != null) m_parentGroup.ClearBoundingBoxCache();
 
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.UpdateOffsetPosition(m_offsetPosition, m_rotationOffset);
@@ -1089,7 +1090,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null && IsRootPart())
                 {
                     return physActor.Rotation;
@@ -1104,7 +1105,7 @@ namespace OpenSim.Region.Framework.Scenes
                 //Rebuild the bounding box for the parent group
                 if (m_parentGroup != null) m_parentGroup.ClearBoundingBoxCache();
 
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.Rotation = value;
@@ -1135,7 +1136,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null && physActor.IsPhysical)
                 {
                     return physActor.Velocity;
@@ -1154,7 +1155,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 m_serializedVelocity = value; //used when this object is restored from XML 
 
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null && physActor.IsPhysical)
                 {
                     physActor.Velocity = value;
@@ -1189,7 +1190,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if ((physActor != null) && IsRootPart())
                 {
                     return physActor.AngularVelocityTarget;
@@ -1205,7 +1206,7 @@ namespace OpenSim.Region.Framework.Scenes
 
                 //NOTE: This will NOT set the physActor.AngularVelocity on deserialization restore
                 //because the physactor doesn't exist yet. 
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.AngularVelocity = value;
@@ -1228,7 +1229,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if ((physActor != null) && IsRootPart() && physActor.IsPhysical)
                 {
                     return physActor.AngularVelocity;
@@ -1256,7 +1257,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             get 
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     return physActor.Acceleration;
@@ -1275,7 +1276,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 m_description = value;
 
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.SOPDescription = value;
@@ -1388,7 +1389,7 @@ namespace OpenSim.Region.Framework.Scenes
                         StoreUndoState();
                         m_shape.Scale = value;
 
-                        PhysicsActor physActor = PhysActor;
+                        JoltPrim physActor = PhysActor;
                         if (physActor != null && m_parentGroup != null)
                         {
                             if (m_parentGroup.Scene != null)
@@ -2134,7 +2135,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             JoltScene.AddPrimShapeFlags flags = this.GeneratePhysicsAddPrimShapeFlags(physical, fromStorage);
 
-            PhysicsActor actor = m_parentGroup.Scene.PhysicsScene.AddPrimShape(
+            JoltPrim actor = m_parentGroup.Scene.PhysicsScene.AddPrimShape(
                 Name + m_uuid,
                 flags,
                 this.GenerateBulkShapeData());
@@ -2162,7 +2163,7 @@ namespace OpenSim.Region.Framework.Scenes
             PhysActor.Uuid = UUID;
         }
 
-        public void AttachToPhysicsShape(PhysicsActor shape, bool isChild)
+        public void AttachToPhysicsShape(JoltPrim shape, bool isChild)
         {
             PhysActor = shape;
             SetPhysActorRelationProperties();
@@ -2206,7 +2207,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         void PhysActor_OnPositionUpdate()
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 m_parentGroup.SetAbsolutePosition(physActor.Position, true);
@@ -2375,7 +2376,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             if (IsRootPart())
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     if (useDynamics)
@@ -2463,7 +2464,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public Vector3 GetGeometricCenter()
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 return new Vector3(physActor.CenterOfMass.X, physActor.CenterOfMass.Y, physActor.CenterOfMass.Z);
@@ -2477,7 +2478,7 @@ namespace OpenSim.Region.Framework.Scenes
         public float GetMass()
         {
             // If the prim has a physics actor, get its mass.
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 return physActor.Mass;
@@ -2497,7 +2498,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public LibreMetaverse.Vector3 GetForce()
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
                 return physActor.Force;
             else
@@ -2866,7 +2867,7 @@ namespace OpenSim.Region.Framework.Scenes
             SceneObjectPart handlingPart = null;
 
             //check this part first for the event, then if it doesnt exist here check the root
-            PhysicsActor myPhyActor = this.PhysActor;
+            JoltPrim myPhyActor = this.PhysActor;
             if ((this.ScriptEvents & eventType) != 0 && 
                 (IsAttachment || (myPhyActor != null && (this.IsRootPart() || !myPhyActor.Properties.PassCollisions))))
             {
@@ -2876,7 +2877,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 //can the root handle it?
                 SceneObjectPart parentPart = this.ParentGroup.RootPart;
-                PhysicsActor parentPhyActor = parentPart.PhysActor;
+                JoltPrim parentPhyActor = parentPart.PhysActor;
 
                 if ((parentPart.ScriptEvents & eventType) != 0 && parentPhyActor != null)
                 {
@@ -3194,7 +3195,7 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     m_shape.SculptData = texture.Data;
 
-                    PhysicsActor physActor = PhysActor;
+                    JoltPrim physActor = PhysActor;
                     if (physActor != null)
                     {
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.ChangedShape);
@@ -3532,7 +3533,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetBuoyancy(float fvalue)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.Buoyancy = fvalue;
@@ -3559,7 +3560,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetFloatOnWater(int floatYN)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 if (floatYN == 1)
@@ -3590,7 +3591,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetVehicleType(Physics.Manager.Vehicle.VehicleType type)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.SetVehicleType(type);
@@ -3599,7 +3600,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetVehicleFloatParam(Physics.Manager.Vehicle.FloatParams param, float value)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.SetVehicleFloatParam(param, value);
@@ -3608,7 +3609,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetVehicleVectorParam(Physics.Manager.Vehicle.VectorParams param, LibreMetaverse.Vector3 value)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.SetVehicleVectorParam(param, value);
@@ -3617,7 +3618,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetVehicleRotationParam(Physics.Manager.Vehicle.RotationParams param, Quaternion rotation)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.SetVehicleRotationParam(param, rotation);
@@ -3626,7 +3627,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void SetVehicleFlags(Physics.Manager.Vehicle.VehicleFlags vehicleFlags)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.SetVehicleFlags(vehicleFlags);
@@ -3635,7 +3636,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void RemoveVehicleFlags(Physics.Manager.Vehicle.VehicleFlags vehicleFlags)
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.RemoveVehicleFlags(vehicleFlags);
@@ -3806,11 +3807,11 @@ namespace OpenSim.Region.Framework.Scenes
         {
             this.SetParent(parent);
 
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 //does the parent have a physactor?
-                PhysicsActor parentPhysactor = parent.RootPart.PhysActor;
+                JoltPrim parentPhysactor = parent.RootPart.PhysActor;
 
                 if (parentPhysactor != null)
                 {
@@ -4680,7 +4681,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
                 else
                 {
-                    PhysicsActor physActor = PhysActor;
+                    JoltPrim physActor = PhysActor;
                     if (physActor != null)
                     {
                         Vector3 velIgnore;
@@ -4696,7 +4697,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             if ((changed & SceneObjectPartPhysicsSummary.ChangeFlags.IsVolumeDetectChanged) != 0)
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.SetVolumeDetect(targetSummary.IsVolumeDetect);
@@ -4714,7 +4715,7 @@ namespace OpenSim.Region.Framework.Scenes
 
                 if ((changed & SceneObjectPartPhysicsSummary.ChangeFlags.IsPhantomChanged) != 0)
                 {
-                    PhysicsActor physActor = PhysActor;
+                    JoltPrim physActor = PhysActor;
                     if (physActor != null)
                     {
                         //we're still using physics and are now phantom, so we need to update
@@ -4731,7 +4732,7 @@ namespace OpenSim.Region.Framework.Scenes
             ScheduleFullUpdate(PrimUpdateFlags.PrimFlags);
         }
 
-        private void RemoveFromPhysicalScene(PhysicsActor physActor)
+        private void RemoveFromPhysicalScene(JoltPrim physActor)
         {
             if (IsRootPart())
             {
@@ -4746,7 +4747,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         internal bool CheckForScriptCollisionEventsAndSubscribe()
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 if (
@@ -4770,7 +4771,7 @@ namespace OpenSim.Region.Framework.Scenes
                             {
                                 if (part != this)
                                 {
-                                    PhysicsActor partActor = part.PhysActor;
+                                    JoltPrim partActor = part.PhysActor;
 
                                     if (partActor != null)
                                     {
@@ -4834,7 +4835,7 @@ namespace OpenSim.Region.Framework.Scenes
             m_shape.PathTwist = shapeBlock.PathTwist;
             m_shape.PathTwistBegin = shapeBlock.PathTwistBegin;
 
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
                 physActor.Shape = m_shape;
@@ -4931,7 +4932,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (! CheckForScriptCollisionEventsAndSubscribe())
             {
-                PhysicsActor physActor = PhysActor;
+                JoltPrim physActor = PhysActor;
                 if (physActor != null)
                 {
                     physActor.UnSubscribeEvents();
@@ -5182,7 +5183,7 @@ namespace OpenSim.Region.Framework.Scenes
         public void GatherTerseUpdate(out LibreMetaverse.Vector3 position, out LibreMetaverse.Quaternion rotation,
             out LibreMetaverse.Vector3 velocity, out LibreMetaverse.Vector3 acceleration, out LibreMetaverse.Vector3 angularVelocity)
         {
-            PhysicsActor myActor = PhysActor;
+            JoltPrim myActor = PhysActor;
             if (myActor != null)
             {
                 myActor.GatherTerseUpdate(out position, out rotation, out velocity, out acceleration, out angularVelocity);
@@ -5199,7 +5200,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public void PhysicsShapeChanged()
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
 
             if (physActor != null)
             {
@@ -5209,7 +5210,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         public byte[] GetSerializedPhysicsProperties()
         {
-            PhysicsActor physActor = PhysActor;
+            JoltPrim physActor = PhysActor;
 
             if (physActor != null)
             {

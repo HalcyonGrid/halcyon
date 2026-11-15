@@ -326,7 +326,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <summary>
         /// Physical scene representation of this Avatar.
         /// </summary>
-        public PhysicsActor PhysicsActor { get; set; }
+        public JoltCharacter PhysicsActor { get; set; }
 
         public uint MovementFlag
         {
@@ -605,7 +605,7 @@ namespace OpenSim.Region.Framework.Scenes
             bool inTransit;
             EntityBase.PositionInfo posinfo;
             SceneObjectPart parent = null;
-            PhysicsActor physActor = null;
+            JoltCharacter physActor = null;
             Vector3 pos;
             Vector3 ppos;
             // Grab copies of self-referentially consistent data inside the lock.
@@ -1447,7 +1447,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             DumpDebug("RemoveFromPhysicalScene", "n/a");
             Velocity = Vector3.Zero; 
-            PhysicsActor pa = PhysicsActor;
+            JoltCharacter pa = PhysicsActor;
             if (pa != null)
             {
                 pa.OnRequestTerseUpdate -= SendTerseUpdateToAllClients;
@@ -1883,7 +1883,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
             }
 
-            PhysicsActor physActor = PhysicsActor;
+            JoltCharacter physActor = PhysicsActor;
 
             m_AgentControlFlags = flags;
             m_headrotation = agentData.HeadRotation;
@@ -2417,7 +2417,7 @@ namespace OpenSim.Region.Framework.Scenes
                         */
 
                         // if not phantom, adjust for the height of the prim to stand up on top of it
-                        PhysicsActor physActor = part.PhysActor;
+                        JoltPrim physActor = part.PhysActor;
                         if (physActor != null)
                         {
                             Vector3 bbox = part.BoundingBox.Size * part.RotationOffset;
@@ -3007,7 +3007,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 //We're moving
                 m_allowFalling = true;
-                PhysicsActor pa = PhysicsActor;
+                JoltCharacter pa = PhysicsActor;
                 if (pa != null && pa.IsColliding)
                 {
                     //And colliding. Can you guess what it is yet?
@@ -3132,7 +3132,7 @@ namespace OpenSim.Region.Framework.Scenes
             else
             {
                 //We're not moving.
-                PhysicsActor pa = PhysicsActor;
+                JoltCharacter pa = PhysicsActor;
                 if (pa != null && pa.IsColliding)
                 {
                     //But we are colliding.
@@ -3266,7 +3266,7 @@ namespace OpenSim.Region.Framework.Scenes
             direc = Vector3.Normalize(direc);
 
             direc *= 0.03f * 128f * m_speedModifier;
-            PhysicsActor pa = PhysicsActor;
+            JoltCharacter pa = PhysicsActor;
             if (pa != null)
             {
                 if (pa.Flying)
@@ -3491,7 +3491,7 @@ namespace OpenSim.Region.Framework.Scenes
             UUID avatarID = this.UUID;
             uint avatarLocalID = this.LocalId;
             byte[] textureEntry = m_appearance.Texture.GetBytes();
-            PhysicsActor physActor = this.PhysicsActor;
+            JoltCharacter physActor = this.PhysicsActor;
             Vector4 collisionPlane = physActor != null ? physActor.CollisionPlane : Vector4.UnitW;
 
             Vector3 vPos;
@@ -4240,7 +4240,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             cAgent.RemoteAgents = presInfo;
 
-            PhysicsActor pa = PhysicsActor;
+            JoltCharacter pa = PhysicsActor;
             if (pa != null)
             {
                 cAgent.ConstantForces = pa.ConstantForce;
@@ -4426,12 +4426,11 @@ namespace OpenSim.Region.Framework.Scenes
                 new LibreMetaverse.Vector3(AbsolutePosition.X, AbsolutePosition.Y,
                                     AbsolutePosition.Z);
             LibreMetaverse.Quaternion pRot = Rotation;
-            PhysicsActor pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
+            JoltCharacter pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
                                                 Velocity);
 
             PhysicsActor = pa;
-            scene.AddPhysicsActorTaint(pa);
 
             pa.OnRequestTerseUpdate += SendTerseUpdateToAllClients;
             pa.OnPositionUpdate += new PositionUpdate(m_physicsActor_OnPositionUpdate);
@@ -4598,7 +4597,7 @@ namespace OpenSim.Region.Framework.Scenes
             const float KILL_FORCE = 3000;
 
             SceneObjectPart parentPart = part.ParentGroup.RootPart;
-            PhysicsActor grpActor = parentPart.PhysActor;
+            JoltPrim grpActor = parentPart.PhysActor;
 
             if (grpActor != null)
             {
@@ -5001,7 +5000,7 @@ namespace OpenSim.Region.Framework.Scenes
         {
             m_scriptedcontrols[Script_item_UUID] = obj;
 
-            PhysicsActor physActor = part.ParentGroup.RootPart.PhysActor;
+            JoltPrim physActor = part.ParentGroup.RootPart.PhysActor;
             if (physActor != null)
             {
                 physActor.OnPhysicsRequestingCameraData -= physActor_OnPhysicsRequestingCameraData;
@@ -5015,7 +5014,7 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (part != null)
             {
-                PhysicsActor physActor = part.ParentGroup.RootPart.PhysActor;
+                JoltPrim physActor = part.ParentGroup.RootPart.PhysActor;
                 if (physActor != null)
                 {
                     physActor.OnPhysicsRequestingCameraData -= physActor_OnPhysicsRequestingCameraData;

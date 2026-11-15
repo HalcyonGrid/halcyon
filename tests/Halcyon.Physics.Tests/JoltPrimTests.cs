@@ -166,9 +166,9 @@ namespace Halcyon.Physics.Tests
             };
 
             // AddPrimShape waits for the simulation thread; fail rather than hang if it never answers.
-            System.Threading.Tasks.Task<PhysicsActor> add = System.Threading.Tasks.Task.Run(() => m_scene.AddPrimShape("box", flags, data));
+            System.Threading.Tasks.Task<JoltPrim> add = System.Threading.Tasks.Task.Run(() => m_scene.AddPrimShape("box", flags, data));
             Assert.That(add.Wait(10000), Is.True, "AddPrimShape did not finish");
-            PhysicsActor actor = add.Result;
+            JoltPrim actor = add.Result;
             Assert.That(actor, Is.InstanceOf<JoltPrim>());
             return (JoltPrim)actor;
         }
@@ -412,7 +412,7 @@ namespace Halcyon.Physics.Tests
             JoltPrim block = AddBox(new Vector3(20f, 20f, Ground + 2f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             Assert.That(RayDown(20f, 20f)[0].CollisionActor, Is.SameAs(block));
 
-            m_scene.RemovePrim(block);
+            m_scene.RemovePrimSync(block);
             Step(1);
 
             Assert.That(block.Disposed, Is.True);

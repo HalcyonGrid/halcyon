@@ -47,7 +47,7 @@ using JoltPhysicsSharp;
 
 namespace Halcyon.Physics
 {
-    internal partial class JoltPrim : PhysicsActor, IDisposable
+    public partial class JoltPrim : PhysicsActor, IDisposable
     {
         private static readonly ILog m_log
             = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -445,7 +445,7 @@ namespace Halcyon.Physics
         }
 
         private CollisionGroupFlag _collisionGroup;
-        public CollisionGroupFlag CollisionGrp
+        internal CollisionGroupFlag CollisionGrp
         {
             get
             {
@@ -545,7 +545,7 @@ namespace Halcyon.Physics
         public event Action<JoltPrim> OnDeleted;
 
 
-        public JoltPrim(JoltScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+        internal JoltPrim(JoltScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
             LibreMetaverse.Quaternion rotation, PhysicsShape myShape, JoltActor myActor,
             bool isPhysical, IPhysicsProperties properties, CollisionGroupFlag collisionGroup)
             : this(null, scene, baseShape, pos, rotation, myShape, myActor, isPhysical, properties, collisionGroup)
@@ -553,7 +553,7 @@ namespace Halcyon.Physics
             
         }
 
-        public JoltPrim(JoltPrim parent, JoltScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
+        internal JoltPrim(JoltPrim parent, JoltScene scene, PrimitiveBaseShape baseShape, LibreMetaverse.Vector3 pos,
             LibreMetaverse.Quaternion rotation, PhysicsShape myShape, JoltActor myActor,
             bool isPhysical, IPhysicsProperties properties, CollisionGroupFlag collisionGroup)
         {
@@ -3598,7 +3598,7 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.SuspendResumePhysicsCmd { Target = this, Type = Commands.SuspendResumePhysicsCmd.SRType.Resume, Interpolate = interpolate, Callback = callback });
         }
 
-        public void SetCollisionGroup(CollisionGroupFlag group)
+        internal void SetCollisionGroup(CollisionGroupFlag group)
         {
             // PhysX wrote the group into every shape's filter data; the contact callback reads
             // _collisionGroup (phase 5). Contacts already found keep their old answer until
@@ -3606,7 +3606,7 @@ namespace Halcyon.Physics
             if (HasActor) Bodies.InvalidateContactCache(_body);
         }
 
-        public void UpdateCollisionGroup(CollisionGroupFlag group)
+        internal void UpdateCollisionGroup(CollisionGroupFlag group)
         {
             _collisionGroup = group;
             SetCollisionGroup(group);

@@ -44,7 +44,7 @@ using OpenSim.Region.Physics.Manager;
 
 namespace Halcyon.Physics
 {
-    internal partial class JoltPrim
+    public partial class JoltPrim
     {
         private const float MIN_TAU = JoltScene.TIMESTEP_IN_SECONDS * 2.0f;
 

@@ -34,6 +34,7 @@ using log4net;
 using Nini.Config;
 
 using LibreMetaverse;
+using JoltPrim = Halcyon.Physics.JoltPrim;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers.HttpServer;
@@ -441,7 +442,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 UUID itemId = osdItemId.AsUUID();
                 SceneObjectPart item = m_Scene.GetSceneObjectPart(itemId);
-                PhysicsActor physActor;
+                JoltPrim physActor;
 
                 if (item != null)
                 {
@@ -494,7 +495,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 {
                     UUID itemId = osdItemId.AsUUID();
                     SceneObjectPart item = m_Scene.GetSceneObjectPart(itemId);
-                    PhysicsActor physActor;
+                    JoltPrim physActor;
 
                     if (item != null)
                     {

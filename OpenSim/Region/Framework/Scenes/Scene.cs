@@ -2522,7 +2522,7 @@ namespace OpenSim.Region.Framework.Scenes
                 group.RemoveScriptInstances();
             }
 
-            PhysicsActor physActor = group.RootPart.PhysActor;
+            JoltPrim physActor = group.RootPart.PhysActor;
 
             if (RemoveSceneObject(group, false, persist, fromCrossing))
             {
@@ -4870,7 +4870,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
 
             // Preserve flying status to viewer; must be set before SendLocalTeleport.
-            PhysicsActor pa = avatar.PhysicsActor;
+            JoltCharacter pa = avatar.PhysicsActor;
             if (pa != null && pa.Flying)
                 teleportFlags |= TeleportFlags.IsFlying;
             else

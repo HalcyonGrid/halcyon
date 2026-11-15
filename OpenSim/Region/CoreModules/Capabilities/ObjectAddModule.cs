@@ -335,8 +335,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
             rootpart.NextOwnerMask = next_owner_mask;
             rootpart.Material = (byte)material;
             
-            m_scene.PhysicsScene.AddPhysicsActorTaint(rootpart.PhysActor);
-            
             responsedata["int_response_code"] = 200; //501; //410; //404;
             responsedata["content_type"] = "text/plain";
             responsedata["str_response_string"] = String.Format("<llsd><map><key>local_id</key>{0}</map></llsd>",ConvertUintToBytes(obj.LocalId));

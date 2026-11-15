@@ -298,7 +298,7 @@ namespace Halcyon.Physics.Tests
             RunSync(scene => asleep = !scene.World.Bodies.IsActive(box.Body));
             Assert.That(asleep, Is.True, "the box should have gone to sleep on the table");
 
-            m_scene.RemovePrim(table);
+            m_scene.RemovePrimSync(table);
             Seconds(2f);
 
             Assert.That(PositionOf(box).Z, Is.EqualTo(Ground + 0.25f).Within(0.01f), "fell to the ground");

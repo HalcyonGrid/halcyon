@@ -107,7 +107,7 @@ namespace Halcyon.Physics.Commands
                     //recover by removing this shape and actor
                     try
                     {
-                        scene.RemovePrim(_actor);
+                        scene.RemovePrimSync(_actor);
                     }
                     catch (Exception e2)
                     {

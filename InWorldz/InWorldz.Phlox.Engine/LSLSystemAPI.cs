@@ -47,6 +47,8 @@ using LSL_Vector = LibreMetaverse.Vector3;
 using System.Reflection;
 using OpenSim.Region.ScriptEngine.Shared.Api;
 using OpenSim.Region.Interfaces;
+using JoltPrim = Halcyon.Physics.JoltPrim;
+using JoltCharacter = Halcyon.Physics.JoltCharacter;
 
 namespace InWorldz.Phlox.Engine
 {
@@ -1567,7 +1569,7 @@ namespace InWorldz.Phlox.Engine
             {
                 float locked = (value != 0) ? 0 : 1;
 
-                PhysicsActor physActor = m_host.PhysActor;
+                JoltPrim physActor = m_host.PhysActor;
                 if (physActor != null)
                 {
                     // Get current locked axis settings.
@@ -1615,7 +1617,7 @@ namespace InWorldz.Phlox.Engine
         {
             // For the rotation queries
             LibreMetaverse.Vector3 lockedaxis = LibreMetaverse.Vector3.Zero;
-            PhysicsActor physActor = m_host.PhysActor;
+            JoltPrim physActor = m_host.PhysActor;
             if (physActor != null)
                 lockedaxis = physActor.GetLockedAngularMotion();
             
@@ -1690,7 +1692,7 @@ namespace InWorldz.Phlox.Engine
             if ((scale.X < SceneObjectPart.MIN_PART_SCALE) || (scale.Y < SceneObjectPart.MIN_PART_SCALE) || (scale.Z < SceneObjectPart.MIN_PART_SCALE))
                 return;
 
-            PhysicsActor physActor = part.ParentGroup.RootPart.PhysActor;
+            JoltPrim physActor = part.ParentGroup.RootPart.PhysActor;
             if (physActor != null && physActor.IsPhysical)
             {
                 if (scale.X > World.m_maxPhys)
@@ -4339,7 +4341,7 @@ namespace InWorldz.Phlox.Engine
 
         public void PrimTargetOmega(SceneObjectPart part, LSL_Vector axis, double spinrate, double gain)
         {
-            PhysicsActor physActor = part.PhysActor;
+            JoltPrim physActor = part.PhysActor;
             if (physActor != null && physActor.IsPhysical)
             {
                 part.AngularVelocity = new Vector3((float)(axis.X * spinrate * gain), (float)(axis.Y * spinrate * gain), (float)(axis.Z * spinrate * gain));
@@ -6032,7 +6034,7 @@ namespace InWorldz.Phlox.Engine
                 {
                     if (pusheeav != null)
                     {
-                        PhysicsActor pa = pusheeav.PhysicsActor;
+                        JoltCharacter pa = pusheeav.PhysicsActor;
                         if (pa != null)
                         {
                             if (local != 0)
@@ -6057,7 +6059,7 @@ namespace InWorldz.Phlox.Engine
 
         public void llPassCollisions(int pass)
         {
-            PhysicsActor phyActor = m_host.PhysActor;
+            JoltPrim phyActor = m_host.PhysActor;
             if (phyActor != null)
             {
                 phyActor.Properties.PassCollisions = (pass == 0) ? false : true;
@@ -7217,7 +7219,7 @@ namespace InWorldz.Phlox.Engine
             // note: this may need some tweaking when walking downhill. you "fall down" for a brief instant
             // and don't collide when walking downhill, which instantly registers as in-air, briefly. should
             // there be some minimum non-collision threshold time before claiming the avatar is in-air?
-            PhysicsActor pa = agent.PhysicsActor;
+            JoltCharacter pa = agent.PhysicsActor;
             if ((flags & ScriptBaseClass.AGENT_WALKING) == 0 && 
                 (flags & ScriptBaseClass.AGENT_SITTING) == 0 &&
                 (flags & ScriptBaseClass.AGENT_CROUCHING) == 0 &&
@@ -12843,7 +12845,7 @@ namespace InWorldz.Phlox.Engine
                         {
                             // We don't have a mass without a PhysActor, so we need to come up something.
                             // For now fix the null reference crash and use same as child agent.
-                            PhysicsActor pa = avatar.PhysicsActor;
+                            JoltCharacter pa = avatar.PhysicsActor;
                             if (pa == null)
                                 return 0.01f;
                             return (float)pa.Mass;
@@ -14156,7 +14158,7 @@ namespace InWorldz.Phlox.Engine
                         ret.Add((float)(0.0f));
                         break;
                     case ScriptBaseClass.OBJECT_PHYSICS_COST:
-                        PhysicsActor physActor = m_host.PhysActor;
+                        JoltPrim physActor = m_host.PhysActor;
                         if (physActor != null)
                         {
                             ret.Add((float)physActor.TotalComplexity);
@@ -14293,7 +14295,7 @@ namespace InWorldz.Phlox.Engine
                                 ret.Add((float)(part.ParentGroup.StreamingCost));
                                 break;
                             case ScriptBaseClass.OBJECT_PHYSICS_COST:
-                                PhysicsActor physActor = part.ParentGroup.RootPart.PhysActor;
+                                JoltPrim physActor = part.ParentGroup.RootPart.PhysActor;
                                 if (physActor == null)
                                     ret.Add((float)(0.0f));
                                 else
@@ -15007,7 +15009,7 @@ namespace InWorldz.Phlox.Engine
 
         public LSL_List llGetPhysicsMaterial()
         {
-            PhysicsActor physActor = m_host.PhysActor;
+            JoltPrim physActor = m_host.PhysActor;
             if (physActor != null)
             {
                 List<object> results = new List<object>();
@@ -15027,7 +15029,7 @@ namespace InWorldz.Phlox.Engine
 
         public void llSetPhysicsMaterial(int mask, float gravityMultiplier, float restitution, float friction, float density)
         {
-            PhysicsActor physActor = m_host.PhysActor;
+            JoltPrim physActor = m_host.PhysActor;
             if (physActor != null)
             {
                 MaterialChanges changes = (MaterialChanges)mask;

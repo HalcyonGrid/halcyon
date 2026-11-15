@@ -528,7 +528,7 @@ namespace Halcyon.Physics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-        public PhysicsActor AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
+        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
         {
             Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
             this.QueueCommand(cmd);
@@ -539,15 +539,15 @@ namespace Halcyon.Physics
             return cmd.FinalActor;
         }
 
-        public void RemoveAvatar(PhysicsActor actor)
+        public void RemoveAvatar(JoltCharacter actor)
         {
-            this.QueueCommand(new Commands.RemoveCharacterCmd((JoltCharacter)actor));
+            this.QueueCommand(new Commands.RemoveCharacterCmd(actor));
         }
 
 
-        public void RemovePrim(PhysicsActor prim)
+        public void RemovePrim(JoltPrim prim)
         {
-            this.QueueCommand(new Commands.RemoveObjectCmd((JoltPrim)prim));
+            this.QueueCommand(new Commands.RemoveObjectCmd(prim));
         }
 
         /// <summary>
@@ -559,7 +559,7 @@ namespace Halcyon.Physics
         /// <param name="size"></param>
         /// <param name="rotation"></param>
         /// <returns></returns>
-        public PhysicsActor AddPrimShape(string primName, AddPrimShapeFlags flags, BulkShapeData shapeData)
+        public JoltPrim AddPrimShape(string primName, AddPrimShapeFlags flags, BulkShapeData shapeData)
         {
             Commands.CreateObjectCmd createObj = new Commands.CreateObjectCmd(
                 null, primName, shapeData.Pbs, shapeData.Position, shapeData.Size, shapeData.Rotation, shapeData.Velocity, 
@@ -584,17 +584,12 @@ namespace Halcyon.Physics
             createObjs.Dispose();
         }
 
-        public void AddPhysicsActorTaint(PhysicsActor prim)
-        {
-            //throw new NotSupportedException("AddPhysicsActorTaint must be called with a taint type");
-        }
-
-        public void AddPhysicsActorTaint(PhysicsActor prim, TaintType taint)
+        public void AddPhysicsActorTaint(JoltPrim prim, TaintType taint)
         {
             TaintHandler handler;
             if (_taintHandlers.TryGetValue(taint, out handler))
             {
-                handler((JoltPrim)prim, taint);
+                handler(prim, taint);
             }
         }
 
@@ -924,7 +919,7 @@ namespace Halcyon.Physics
             _kinematicManager.KinematicChanged(actor);
         }
 
-        internal void RemovePrim(JoltPrim prim)
+        internal void RemovePrimSync(JoltPrim prim)
         {
             _dynPrims.Remove(prim);
             _allPrims.Remove(prim);

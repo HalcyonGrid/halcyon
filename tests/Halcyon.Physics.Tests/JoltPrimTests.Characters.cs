@@ -50,28 +50,28 @@ namespace Halcyon.Physics.Tests
         /// </summary>
         private static readonly Material Heavy = new Material(Material.WOOD.StaticFriction, Material.WOOD.DynamicFriction, 0f, 1.0e6f);
 
-        private PhysicsActor AddAvatar(Vector3 position, bool flying = false)
+        private JoltCharacter AddAvatar(Vector3 position, bool flying = false)
         {
             // The simulator passes a size of (0, 0, height).
-            System.Threading.Tasks.Task<PhysicsActor> add = System.Threading.Tasks.Task.Run(
+            System.Threading.Tasks.Task<JoltCharacter> add = System.Threading.Tasks.Task.Run(
                 () => m_scene.AddAvatar("Test Avatar", position, Quaternion.Identity, new Vector3(0f, 0f, AvatarHeight), flying, Vector3.Zero));
             Assert.That(add.Wait(10000), Is.True, "AddAvatar did not finish");
 
-            PhysicsActor avatar = add.Result;
+            JoltCharacter avatar = add.Result;
             Assert.That(avatar, Is.InstanceOf<JoltCharacter>());
             avatar.LocalID = (uint)m_nextLocalId++;
             return avatar;
         }
 
         /// <summary>An avatar standing still on the ground at the given place, settled.</summary>
-        private PhysicsActor AddStandingAvatar(float x, float y)
+        private JoltCharacter AddStandingAvatar(float x, float y)
         {
-            PhysicsActor avatar = AddAvatar(new Vector3(x, y, Ground + StandingCentre + 0.5f));
+            JoltCharacter avatar = AddAvatar(new Vector3(x, y, Ground + StandingCentre + 0.5f));
             Seconds(1.5f);
             return avatar;
         }
 
-        private static Vector3 Where(PhysicsActor avatar)
+        private static Vector3 Where(JoltCharacter avatar)
         {
             return avatar.Position;
         }
@@ -79,7 +79,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarStandsOnTheTerrainAtItsHeight()
         {
-            PhysicsActor avatar = AddAvatar(new Vector3(128f, 128f, Ground + 3f));
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 128f, Ground + 3f));
             Seconds(3f);
 
             Vector3 position = Where(avatar);
@@ -96,7 +96,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarAddedInsideTheTerrainIsPushedOutOfIt()
         {
-            PhysicsActor avatar = AddAvatar(new Vector3(60f, 60f, Ground));
+            JoltCharacter avatar = AddAvatar(new Vector3(60f, 60f, Ground));
 
             Assert.That(Where(avatar).Z, Is.GreaterThanOrEqualTo(Ground + StandingCentre - 0.02f), "placed above the ground as it was added");
 
@@ -107,7 +107,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarWalksAtItsTargetVelocity()
         {
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
 
             avatar.Velocity = new Vector3(2f, 0f, 0f);
             Seconds(3f);
@@ -133,7 +133,7 @@ namespace Halcyon.Physics.Tests
         {
             // A wall whose near face is at x = 104.
             AddBox(new Vector3(104.25f, 128f, Ground + 2f), new Vector3(0.5f, 10f, 4f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
 
             avatar.Velocity = new Vector3(2f, 0f, 0f);
             Seconds(4f);
@@ -149,7 +149,7 @@ namespace Halcyon.Physics.Tests
         {
             // A step 20 cm high from x = 102 to 106.
             AddBox(new Vector3(104f, 128f, Ground + 0.1f), new Vector3(4f, 10f, 0.2f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
 
             avatar.Velocity = new Vector3(1f, 0f, 0f);
             Seconds(4f);
@@ -182,7 +182,7 @@ namespace Halcyon.Physics.Tests
         {
             // The walkable limit has always been 65 degrees.
             AddRamp(45f);
-            PhysicsActor avatar = AddStandingAvatar(101f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(101f, 128f);
 
             avatar.Velocity = new Vector3(1.5f, 0f, 0f);
             Seconds(4f);
@@ -196,7 +196,7 @@ namespace Halcyon.Physics.Tests
         public void AnAvatarDoesNotClimbASlopeSteeperThanTheLimit()
         {
             AddRamp(75f);
-            PhysicsActor avatar = AddStandingAvatar(101f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(101f, 128f);
 
             avatar.Velocity = new Vector3(1.5f, 0f, 0f);
             Seconds(4f);
@@ -209,7 +209,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AFlyingAvatarIgnoresGravity()
         {
-            PhysicsActor avatar = AddAvatar(new Vector3(128f, 90f, Ground + 10f), flying: true);
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 90f, Ground + 10f), flying: true);
             Seconds(3f);
 
             Assert.That(Where(avatar).Z, Is.EqualTo(Ground + 10f).Within(0.001f), "hovering");
@@ -231,7 +231,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarIsHitByRayCasts()
         {
-            PhysicsActor avatar = AddStandingAvatar(80f, 80f);
+            JoltCharacter avatar = AddStandingAvatar(80f, 80f);
 
             List<ContactResult> hits = m_scene.RayCastWorld(new Vector3(80f, 80f, Ground + 10f), new Vector3(0f, 0f, -1f), 20f, 4);
 
@@ -259,7 +259,7 @@ namespace Halcyon.Physics.Tests
             // carried an avatar on a physical prim (wider than 1.25 m) once it had stood there
             // for a second; until then the platform slides under it.
             JoltPrim platform = AddPhysicalBox(new Vector3(128f, 60f, Ground + 5f), new Vector3(6f, 6f, 0.5f), Heavy);
-            PhysicsActor avatar = AddAvatar(new Vector3(128f, 60f, Ground + 5.25f + StandingCentre + 0.3f));
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 60f, Ground + 5.25f + StandingCentre + 0.3f));
 
             float platformStartX = 0f;
             float avatarStartX = Where(avatar).X;
@@ -288,7 +288,7 @@ namespace Halcyon.Physics.Tests
         public void AnAvatarDoesNotRideAPrimSmallerThanTheLimit()
         {
             JoltPrim platform = AddPhysicalBox(new Vector3(128f, 30f, Ground + 5f), new Vector3(1f, 1f, 0.5f), Heavy);
-            PhysicsActor avatar = AddAvatar(new Vector3(128f, 30f, Ground + 5.25f + StandingCentre + 0.3f));
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 30f, Ground + 5.25f + StandingCentre + 0.3f));
 
             float avatarStartX = Where(avatar).X;
             for (int i = 0; i < 100; i++)
@@ -311,7 +311,7 @@ namespace Halcyon.Physics.Tests
             CollisionLog blockLog = new CollisionLog(block);
             Subscribe(block);
 
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             CollisionLog avatarLog = new CollisionLog(avatar);
 
             avatar.Velocity = new Vector3(1.5f, 0f, 0f);
@@ -341,7 +341,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarLandingReportsTheGround()
         {
-            PhysicsActor avatar = AddAvatar(new Vector3(30f, 30f, Ground + 3f));
+            JoltCharacter avatar = AddAvatar(new Vector3(30f, 30f, Ground + 3f));
             CollisionLog avatarLog = new CollisionLog(avatar);
             Seconds(2f);
 
@@ -358,7 +358,7 @@ namespace Halcyon.Physics.Tests
             CollisionLog volumeLog = new CollisionLog(volume);
             Subscribe(volume);
 
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             CollisionLog avatarLog = new CollisionLog(avatar);
 
             avatar.Velocity = new Vector3(2f, 0f, 0f);
@@ -378,7 +378,7 @@ namespace Halcyon.Physics.Tests
             phantom.SetPhantom(true);
             WaitFor(phantom);
 
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             avatar.Velocity = new Vector3(2f, 0f, 0f);
             Seconds(4f);
 
@@ -388,7 +388,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void APhysicalPrimFallingOnAnAvatarIsReportedToBoth()
         {
-            PhysicsActor avatar = AddStandingAvatar(50f, 50f);
+            JoltCharacter avatar = AddStandingAvatar(50f, 50f);
             CollisionLog avatarLog = new CollisionLog(avatar);
 
             JoltPrim ball = AddDeadBox(new Vector3(50f, 50f, Ground + AvatarHeight + 1f), new Vector3(0.3f, 0.3f, 0.3f), JoltScene.AddPrimShapeFlags.Physical);
@@ -414,7 +414,7 @@ namespace Halcyon.Physics.Tests
             Subscribe(block);
 
             // Walking into the block and still pushing against it.
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             avatar.Velocity = new Vector3(1.5f, 0f, 0f);
             Seconds(3f);
             Assert.That(blockLog.Count(CollisionEventUpdateType.CharacterCollisionBegan, avatar.LocalID), Is.EqualTo(1), blockLog.Describe());
@@ -434,7 +434,7 @@ namespace Halcyon.Physics.Tests
         public void AnAvatarWalkingIntoAPhysicalPrimPushesIt()
         {
             JoltPrim crate = AddPhysicalBox(new Vector3(102f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f));
-            PhysicsActor avatar = AddStandingAvatar(100f, 128f);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             float crateStartX = PositionOf(crate).X;
 
             avatar.Velocity = new Vector3(1.5f, 0f, 0f);
@@ -447,8 +447,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void TwoAvatarsCollideAndReportIt()
         {
-            PhysicsActor walker = AddStandingAvatar(100f, 128f);
-            PhysicsActor stander = AddStandingAvatar(102f, 128f);
+            JoltCharacter walker = AddStandingAvatar(100f, 128f);
+            JoltCharacter stander = AddStandingAvatar(102f, 128f);
             CollisionLog walkerLog = new CollisionLog(walker);
             CollisionLog standerLog = new CollisionLog(stander);
 

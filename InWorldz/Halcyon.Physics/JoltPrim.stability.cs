@@ -41,7 +41,7 @@ using OpenSim.Framework;
 
 namespace Halcyon.Physics
 {
-    internal partial class JoltPrim
+    public partial class JoltPrim
     {
         private const uint CONTACTS_STAY_DEAD_FRAMES = 320; //5 seconds
         private const uint CCD_STAY_DEAD_FRAMES = 320; //5 seconds
