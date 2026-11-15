@@ -35,7 +35,7 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// Starts the real simulator executable, standalone, against the MySQL container, with
-    /// assets on local disk or on the WHIP server and the basic physics engine, and waits for it
+    /// assets on local disk or on the WHIP server and the Jolt physics engine, and waits for it
     /// to answer HTTP. This is the test that notices when start-up wiring breaks.
     /// </summary>
     [TestFixture]
@@ -81,6 +81,7 @@ namespace Halcyon.IntegrationTests
             string output = m_simulator.Output();
             Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED"), m_simulator.OutputTail());
             Assert.That(output, Does.Contain("[LOADREGIONS]: Creating Region"), m_simulator.OutputTail());
+            Assert.That(output, Does.Contain("[Halcyon.Physics]: Creating Jolt scene"), "The region did not start on Jolt.\n" + m_simulator.OutputTail());
 
             if (assetsOnWhip)
                 Assert.That(output, Does.Not.Contain("[ASSETS]: No asset_server_url set"), "The simulator did not use the WHIP server.\n" + m_simulator.OutputTail());

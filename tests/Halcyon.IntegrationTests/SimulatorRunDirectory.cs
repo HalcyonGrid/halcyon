@@ -75,7 +75,7 @@ namespace Halcyon.IntegrationTests
             ini = SetKey(ini, "rdb_connection_template", HalcyonDatabase.RegionConnectionString);
             ini = SetKey(ini, "user_source", HalcyonDatabase.CoreConnectionString);
             ini = SetKey(ini, "http_listener_port", httpPort.ToString(), false);
-            ini = Regex.Replace(ini, @"^(\s*)physics\s*=.*$", "$1physics = basicphysics", RegexOptions.Multiline);
+            ini = Regex.Replace(ini, @"^(\s*)physics\s*=.*$", "$1physics = jolt", RegexOptions.Multiline);
 
             if (assetServerUrl != null)
             {

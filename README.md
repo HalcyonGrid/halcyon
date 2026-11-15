@@ -19,9 +19,9 @@ about what it is before depending on it.
 | --- | --- |
 | Build | .NET 11, SDK-style projects, eight assemblies. `mise run build` is clean on Linux. |
 | Tests | 91 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
-| Simulator | Starts standalone on Linux against MySQL, with assets on local disk and basic physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
+| Simulator | Starts standalone on Linux against MySQL, with assets on local disk and Jolt physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
 | Grid servers | Compile. Not yet started on .NET 11. |
-| Physics | **Basic physics only, for now.** PhysX could not run off Windows and is being replaced by Jolt Physics ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)); the engine is chosen and its foundation is in place and tested (`InWorldz/Halcyon.Physics`), but the plugin port is not done. |
+| Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `InWorldz/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the default; basic physics can still be selected until it is removed. |
 | Windows | Not built or tested on this branch yet. |
 
 The last release that runs in production is on `master` (.NET Framework 4.7.1,
@@ -55,8 +55,7 @@ description of a minimal setup.
    `Halcyon.ini`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
 2. Edit the connection strings (`storage_connection_string` for the region
    database; `estate_connection_string`, `core_connection_string` and
-   `user_source` for the core database), set `physics = basicphysics`, and
-   configure assets.
+   `user_source` for the core database), and configure assets.
 3. Put a region definition in `Regions/` (see `share/RegionLoading`).
 4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
 
