@@ -1,0 +1,186 @@
+# Container images
+
+Halcyon publishes one container image per service, so a grid can be run with Docker Compose (or, from the next
+stage of the work, Kubernetes) instead of from an archive or a package. The decisions are in
+[ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md). **Grid mode only**: there is no image for a
+standalone simulator, and no `.deb`, PPA or installer.
+
+To try them, start with the Compose test grid: [deploy/compose/README.md](../deploy/compose/README.md).
+
+## The images
+
+All six are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
+and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
+
+| Image | Runs | Default port | Reads from `/config` |
+| --- | --- | --- | --- |
+| `halcyon-simulator` | one region per process (`Halcyon.dll`) | 9000 TCP (HTTP) and UDP (viewers) | `Halcyon.toml`, `Regions/*.toml`, optionally `config/*.toml` |
+| `halcyon-userserver` | login and accounts | 8002 | `UserServer_Config.xml`, `Halcyon.toml` |
+| `halcyon-gridserver` | the region list | 8001 | `GridServer_Config.xml` |
+| `halcyon-messagingserver` | presence and instant messages | 8006 | `MessagingServer_Config.xml` |
+| `halcyon-aperture` | textures and meshes for viewers, one per region host | 8000 | `aperture.toml` |
+| `halcyon-tools` | `hc-database` (`halcyon-admin` joins it later); a one-shot command, not a server | none | none |
+
+Every image has the same base, so a node pulls it once:
+
+- **The base** is Microsoft's ASP.NET Core 11 runtime on Ubuntu, the **chiseled "extra"** variant
+  (`mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra`): no shell, package manager, curl or wget, and ICU and
+  time zone data included. It is ASP.NET Core and not the plain runtime because Aperture (and the admin API to come)
+  need it. The build stage is `dotnet/sdk:11.0.100-resolute`, the version in `mise.toml`. Both are pinned by digest in
+  the Dockerfile; to move them, look up the new tag on MCR and replace the digests.
+- **Native libraries load in it.** Jolt Physics, SkiaSharp and SQLite need only `libc`, `libm`, `libdl`, `libpthread`,
+  `libstdc++` and `libgcc_s`, which the image has, and a region boots and creates its Jolt scene in it. So the
+  chiseled variant is used and the full Ubuntu one is not needed.
+- **Framework-dependent, Release, `linux-x64`.** Only `linux/amd64` is built.
+- **Layout.** The application is in `/app` and the process runs as the non-root user `app` (UID and GID 1654). Private
+  configuration is mounted read-only at **`/config`**, there is one writable volume **`/data`**, and `/tmp`. The images
+  are meant to run with a **read-only root filesystem**; the survey below lists everything a process writes.
+- **Run-time data** the release archives carry beside the executables is in `/app` (`assets`, `inventory`, `data`
+  for the simulator, `inventory` for the user server), as are `Halcyon.sample.toml` and `aperture.sample.toml`.
+  Licences are in `/licenses`.
+- **Labels:** `org.opencontainers.image.source`, `version`, `revision`, `licenses`. **Tags:** the version and
+  `sha-<commit>`, never `latest`; `dev` for a local build.
+
+### Environment
+
+| Variable | In the image | What |
+| --- | --- | --- |
+| `HALCYON_CONFIG_DIR` | `/config` | Where configuration files are read from (default: the working directory). |
+| `HALCYON_DATA_DIR` | `/data` | Where files the process writes go (default: the working directory). |
+| `HALCYON_HEALTHCHECK_URL` | `http://127.0.0.1:<port>/health/ready` | What `--health-check` asks; set per image. |
+| `HALCYON__SECTION__KEY` | none | Overrides a setting of the simulator, the user server or Aperture ([configuration](configuration.md)); logged by name, never by value. |
+| `DOTNET_EnableDiagnostics` | `0` | Keeps the runtime from opening its diagnostics sockets in `/tmp`. |
+
+### Signals, shutdown and grace periods
+
+`docker stop` and Kubernetes send SIGTERM. Every Halcyon process handles SIGTERM and SIGINT with the orderly shutdown
+of the console's `shutdown` command (a simulator logs its agents out, persists and deregisters), turns `/health/ready`
+to 503 first, and exits **0**. The console's `shutdown` and the remote admin's shutdown exit 64, and `restart` exits 63;
+a supervisor that restarts on any exit (`restart: unless-stopped`, Kubernetes) restarts all of them.
+
+Measured on the Compose test grid: a region with no objects stops in about a second, and a grid server in about 20 ms.
+A region with many objects takes as long as it takes to persist them, so the Compose file gives regions 60 seconds
+(`HALCYON_REGION_GRACE`) and the other services 30; raise it for a big region. Kubernetes' default of 30 seconds is
+enough for an empty region and may not be for a full one.
+
+### Logging
+
+Each image replaces the executable's `<assembly>.dll.config` with a container log4net configuration
+([`deploy/docker/log4net.*.config`](../deploy/docker)): one console appender to standard output, no file appender, no
+colour, `timestamp level logger - message`, at `INFO`. Bare-metal installs keep their own `app.config` and log files.
+To see more, mount your own log4net file over `/app/<assembly>.dll.config`, or give the simulator `-logconfig=PATH`.
+
+## The health endpoints
+
+Every Halcyon process answers three endpoints on its existing HTTP listener, unauthenticated, `GET` and `HEAD`. They
+are a contract that probes and scripts rely on (ADR 0028):
+
+| Path | Healthy when |
+| --- | --- |
+| `/health/live` | the process is worth keeping: HTTP answers, and (simulator) every region's frame loop has finished a frame within `[Health] heartbeat_stall_seconds` (default 120) |
+| `/health/startup` | start-up has finished; **latches**: once 200, always 200. Simulator: every region it is configured for was created and registered with the grid server. Messaging server: it also registered with the user server. Aperture: it is listening. |
+| `/health/ready` | start-up has succeeded and the process is not shutting down |
+
+A healthy answer is `200` with exactly
+
+```json
+{"status":"Healthy"}
+```
+
+and an unhealthy one is `503` with
+
+```json
+{"status":"Unhealthy"}
+```
+
+both as `application/json`, and nothing else: no check names, secrets, host names or statistics. Which check is failing
+is in the log, as one warning per change of state. During shutdown readiness is 503 while liveness stays 200 until the
+process exits. **No probe looks at the database, another Halcyon service or WHIP**, so an outage restarts nothing;
+start-up order is the job of Compose's `depends_on` and Kubernetes' init containers. The messaging server and Aperture
+open their HTTP listener only after what they wait for (the user server; a WHIP server), so until then a probe gets
+"connection refused", not 503. The simulator's `/simstatus/` (the grid server calls it) is unchanged.
+
+Every image's `HEALTHCHECK` runs the executable's own probe, because the image has no shell or curl:
+
+```sh
+dotnet /app/Halcyon.dll --health-check [url]
+```
+
+It is handled first in `Main`, reads no configuration and writes no file, asks `HALCYON_HEALTHCHECK_URL` when no URL is
+given, times out after 3 seconds, uses no proxy and follows no redirects, accepts only `http` and `https` URLs without
+credentials, prints nothing, and exits 0 only on `200`. All five servers (the four above and Aperture) have it.
+`halcyon-tools` is a one-shot tool and has no health check. The `HEALTHCHECK` is `--interval=30s --timeout=5s
+--retries=3` with a start period of 30 minutes for the simulator (its first start stores the default assets) and 10
+minutes for the others; the Compose file overrides the interval to 5 seconds so that `up --wait` returns promptly.
+
+## Configuration in containers
+
+- **The simulator, the user server and Aperture** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
+  top, so connection strings, keys and tokens need not be in a file. The Compose grid uses the sample that ships in the
+  image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs.
+  Region definitions are `/config/Regions/*.toml`; a value that starts with `$` in them is read from that environment
+  variable, which is how a region advertises the public host.
+- **The user, grid and messaging servers** keep their XML files in this release (ADR 0018), read from `/config`:
+  `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml`. A value that starts with `$` in
+  them is read from the environment variable of that name, so the connection string and the grid keys can be in a
+  Secret (or the container's environment) and not in the file. **A file that holds a secret itself is a secret**: mount
+  it as a Compose secret or a Kubernetes Secret, not a plain bind mount or ConfigMap. This goes away when the grid
+  servers move to TOML (there is no brief for that yet).
+- **Trusted networks.** The servers decide who may call their internal routes from `trustednetworks.txt`. If it is not
+  in `/config` the built-in list applies (`127.0.0.1`, `192.168.`, `10.0.` and a few more), which does not cover Docker's
+  `172.16.0.0/12` default networks or most pod networks. Where the services talk across such a network, put the
+  prefixes (or `*`) in `/config/trustednetworks.txt`. The Compose grid avoids the question: its processes share one
+  network namespace and meet on `127.0.0.1`.
+
+## What a process writes (the read-only survey)
+
+The images run with a read-only root filesystem and a read-only `/config`. Everything below was found by running the grid
+that way (each of the first four crashed or failed the first time) and was moved under `/data`, made configurable, or
+made harmless:
+
+| What | Where it went |
+| --- | --- |
+| The PID/status file, `<executable>.pid`, which every process writes even without `-pidfile` | `/data` (`HALCYON_DATA_DIR`); `-pidfile=PATH` still names it |
+| `trustednetworks.txt`, written with defaults when missing | read from `/config`; when it cannot be written the defaults apply in memory |
+| `assets/AssetSets.xml.loaded`, the marker that the default assets were stored | `/data`; without the volume they are stored again at every start |
+| Phlox's script states and compile cache, `ScriptEngines/Phlox/` | `/data/ScriptEngines/Phlox/` (script states are state worth keeping: keep the volume) |
+| Settings a configuration file lacks, written back with their defaults (region TOML, grid server XML) | not written when the file is read-only; the defaults apply for the run |
+| The log files `Halcyon.log`, `UserServer.log` and so on | none: the container log4net configuration has no file appender |
+| Crash reports (`save_crashes`, `crash_dir`), off by default | set `crash_dir` under `/data` if you turn them on |
+| `terrain.raw` and other files the console commands write beside the process | `/data` (`dataDir()`); OAR and XML saves go where the command names |
+| Aperture's cache of assets it read | `[AssetsRead] CachePath`, `/data/aperture-cache` in the Compose grid |
+| The .NET runtime's diagnostics sockets | switched off (`DOTNET_EnableDiagnostics=0`); `/tmp` is writable anyway |
+
+Run a container with `--read-only --tmpfs /tmp`, mount `/config` read-only and `/data` as a volume. Something that is
+not in the table and writes elsewhere is a bug: report it.
+
+## Building locally
+
+```sh
+mise run images:build                      # all six, tagged :dev
+docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
+```
+
+`VERSION=1.2.3 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me docker buildx bake -f deploy/docker/docker-bake.hcl`
+tags the images `ghcr.io/me/halcyon-<name>:1.2.3` and `:sha-<commit>`. The build stage restores NuGet packages into a
+BuildKit cache mount, so a second build restores nothing. A cold build of all six took about a minute on the machine this
+was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
+
+Sizes of the `:dev` images, uncompressed: simulator 351 MB; user, grid and messaging servers 299 MB each; Aperture 254 MB;
+tools 252 MB. About 250 MB of each is the shared base.
+
+To run one by hand:
+
+```sh
+docker run --rm --read-only --tmpfs /tmp \
+  -v "$PWD/config:/config:ro" -v halcyon-data:/data \
+  -e HALCYON__STARTUP__CORE_CONNECTION_STRING='Server=db;Database=halcyon;User ID=halcyon;Password=...' \
+  ghcr.io/halcyongrid/halcyon-simulator:dev
+```
+
+## Other platforms
+
+`linux/arm64` is not built. What it would need: JoltPhysics.Native 1.1.0 and SkiaSharp's Linux native assets 3.119.4 both
+ship `linux-arm64` libraries at our versions, so the work is publishing with `-r linux-arm64`, adding
+`linux/arm64` to `platforms` in the bake file, and, above all, running the tests and the Compose grid on arm64 hardware:
+nothing here has been run there. The WHIP server of the test grid is C++ and builds from source on either.

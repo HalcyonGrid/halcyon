@@ -39,6 +39,20 @@ mise run test
 
 `mise tasks` lists everything else.
 
+### Running a whole grid in containers
+
+The quickest way to a grid you can log in to is the Compose test grid: MySQL, WHIP, the three grid servers, Aperture and
+two adjacent regions, from images built from this repository.
+
+```sh
+mise run images:build
+mise run grid:up        # returns when every service is healthy
+```
+
+[deploy/compose/README.md](deploy/compose/README.md) says how to make an account and log in with a viewer, and
+[docs/containers.md](docs/containers.md) describes the images, the health endpoints every process answers and how
+configuration works in a container. Grid mode only; every password in the test grid is a throwaway.
+
 ### Running a simulator
 
 A simulator needs MySQL with the Halcyon schema: a core database and a region database, which
@@ -85,6 +99,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), Phlox's command-line compiler and function-table generator |
 | `InWorldz/Halcyon/` | The simulator executable |
 | `OpenSim/Grid/` | The User, Grid and Messaging servers |
+| `deploy/` | Container images (`docker/`) and the Compose test grid (`compose/`); see [docs/containers.md](docs/containers.md) |
 | `bin/` | Run-time data: sample configuration, default assets, library inventory |
 | `database/` | The MySQL schema dumps `hc-database` embeds and loads |
 | `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
@@ -92,6 +107,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
 | `doc/` | The JWT setup notes and the remote admin and remote console specs, which go with those interfaces (ADR 0019) |
+| `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
 | `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
 | `docs/bot-lsl-functions/`, `docs/transit/` | The bot LSL function reference and examples; developer notes on teleports and region crossings |
 

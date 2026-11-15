@@ -12,6 +12,7 @@ mise install            # once
 mise run build          # dotnet build Halcyon.slnx
 mise run test           # unit tests, no containers
 mise run test:integration   # needs Docker
+mise run test:containers    # builds the images and the Compose test grid; needs Docker, takes minutes
 ```
 
 Use `mise exec -- dotnet ...` for anything else. Build output goes to
@@ -33,6 +34,7 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
+| Deploy | `deploy/` | `docker/` (the Dockerfile with one target per image, the bake file, the container log4net configs) and `compose/` (the Compose test grid and the configuration it mounts). Read [docs/containers.md](docs/containers.md) before changing either; `mise run test:containers` checks them (it needs Docker and takes minutes) |
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database; `tests/Halcyon.Simulator.Tests/` covers the executable's start-up (launch-line configuration) |
 
 Configuration is TOML (ADR 0016), read through `Halcyon.Configuration` (`OpenSim/Framework/HalcyonConfiguration/`):
@@ -92,6 +94,13 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     service or WHIP, so an outage restarts nothing. Checks and the contract are
     in `OpenSim/Framework/Health/`; `/simstatus/` is a different thing (the grid
     server calls it) and stays as it is.
+11. **A process writes only under `Util.dataDir()` and reads its configuration through
+    `Util.configDir()`.** The container images run with a read-only root filesystem and a
+    read-only `/config`; `HALCYON_DATA_DIR` and `HALCYON_CONFIG_DIR` point those two at the
+    mounts (ADR 0028). A new file the process creates (a state file, a cache, a marker, a
+    dump) goes under `Util.dataDir()`, and a new file it reads as configuration is read from
+    `Util.configDir()`. Writing a default back into a configuration file must not be fatal when
+    the file cannot be written. `docs/containers.md` lists what is written today.
 
 ## Canaries for operator tooling
 
