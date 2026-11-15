@@ -264,7 +264,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
 
                 UUID newFolderId = UUID.Random();
                 m_userInfo.CreateFolder(
-                    folderName, newFolderId, (short)AssetType.Folder, foundFolder.ID);
+                    folderName, newFolderId, (short)FolderType.None, foundFolder.ID);
                 foundFolder = foundFolder.GetChildFolder(newFolderId);
 
                 // Record that we have now created this folder

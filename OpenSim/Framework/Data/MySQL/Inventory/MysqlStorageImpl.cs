@@ -59,6 +59,8 @@ namespace Halcyon.Data.Inventory.MySQL
             InventoryFolderBase rootFolder = getUserRootFolder(owner);
             if (typeId == 8)    // by convention, this means root folder
                 return rootFolder;
+            if (rootFolder == null)
+                return null;    // no root, so nothing is "under the root"
 
             string query = "SELECT * FROM inventoryfolders WHERE agentID = ?agentId AND type = ?type and parentFolderId = ?parent;";
 
@@ -144,6 +146,8 @@ namespace Halcyon.Data.Inventory.MySQL
         public InventoryFolderBase findUserTopLevelFolderFor(UUID owner, UUID folderID)
         {
             InventoryFolderBase rootFolder = getUserRootFolder(owner);
+            if (rootFolder == null)
+                return null;
             if (folderID == rootFolder.ID)
                 return rootFolder;
 
@@ -356,7 +360,11 @@ namespace Halcyon.Data.Inventory.MySQL
                     {
                         List<InventoryFolderBase> items = new List<InventoryFolderBase>();
                         while (reader.Read())
-                            items.Add(readInventoryFolder(reader));
+                        {
+                            InventoryFolderBase read = readInventoryFolder(reader);
+                            if (read != null)
+                                items.Add(read);
+                        }
 
                         InventoryFolderBase rootFolder = null;
 
@@ -368,8 +376,10 @@ namespace Halcyon.Data.Inventory.MySQL
                         if (items.Count > 0)
                         {
                             rootFolder = items[0];
+                            rootFolder.Level = InventoryFolderBase.FolderLevel.Root;
                         }
-                        rootFolder.Level = InventoryFolderBase.FolderLevel.Root;
+
+                        // An account with no folder that has a zero parent has no root: null, not a NullReferenceException.
                         return rootFolder;
                     }
                 }

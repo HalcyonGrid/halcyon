@@ -42,9 +42,40 @@ namespace OpenSim.Data
     {
         private IInventoryStorage _storage;
 
+        /// <summary>
+        /// The rules every folder change is checked against (brief 27 item 3), or null for storage that is not a user's
+        /// inventory: the groups' notice storage has roots of its own, owned by a group, that are not an account's.
+        /// </summary>
+        private InventoryFolderRules _rules;
+
         public CheckedInventoryStorage(IInventoryStorage storage)
+            : this(storage, true)
+        {
+        }
+
+        /// <param name="storage">The storage to check</param>
+        /// <param name="enforceFolderRules">False only for the groups' storage, whose "root" folders are made here, owned by a group</param>
+        public CheckedInventoryStorage(IInventoryStorage storage, bool enforceFolderRules)
         {
             _storage = storage;
+            if (enforceFolderRules)
+                _rules = new InventoryFolderRules(storage);
+        }
+
+        /// <summary>Throws the exception that says why a rule refused a change.</summary>
+        private static void Refuse(UUID userId, string action, UUID folderId, InventoryFolderRule rule)
+        {
+            string message = String.Format("Not {0} folder {1} for user {2}: {3}", action, folderId, userId, InventoryFolderRules.Describe(rule));
+            switch (rule)
+            {
+                case InventoryFolderRule.FolderMissing:
+                    throw new InventoryObjectMissingException(message);
+                case InventoryFolderRule.FolderNotOwned:
+                case InventoryFolderRule.ParentNotOwned:
+                    throw new InventorySecurityException(message);
+                default:
+                    throw new InventoryRuleException(rule.ToString(), message);
+            }
         }
 
 
@@ -85,6 +116,13 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not creating folder {0} for user {1}. User does not own the folder", folder.ID, userId));
             }
 
+            if (_rules != null)
+            {
+                InventoryFolderRule? refused = _rules.CheckCreate(userId, folder);
+                if (refused.HasValue)
+                    Refuse(userId, "creating", folder.ID, refused.Value);
+            }
+
             _storage.CreateFolder(folder);
         }
 
@@ -95,14 +133,40 @@ namespace OpenSim.Data
                 throw new InventorySecurityException(String.Format("Not saving folder {0} for user {1}. User does not own the folder", folder.ID, userId));
             }
 
+            if (_rules != null)
+            {
+                InventoryFolderUpdate update = _rules.CheckUpdate(userId, folder);
+                if (update.Refused.HasValue)
+                    Refuse(userId, "saving", folder.ID, update.Refused.Value);
+
+                if (update.NameOnly)
+                {
+                    // The type or parent is refused (and logged): what is stored stays, and the name still changes.
+                    folder.Type = update.Current.Type;
+                    folder.ParentID = update.Current.ParentID;
+                }
+            }
+
             _storage.SaveFolder(folder);
         }
 
         public void MoveFolder(UUID userId, UUID folderId, UUID parentId)
         {
+            if (_rules != null)
+            {
+                InventoryFolderRule? refused = _rules.CheckMove(userId, folderId, parentId);
+                if (refused.HasValue)
+                    Refuse(userId, "moving", folderId, refused.Value);
+            }
+
             //retrieve both folders and verify the owners match
             InventoryFolderBase subjectFolder = _storage.GetFolderAttributes(folderId);
             InventoryFolderBase newParentFolder = _storage.GetFolderAttributes(parentId);
+
+            if (subjectFolder == null || newParentFolder == null)
+            {
+                throw new InventoryObjectMissingException(String.Format("Not moving folder {0} for user {1}. The folder or its destination could not be found", folderId, userId));
+            }
 
             if (subjectFolder.Owner != userId || newParentFolder.Owner != userId)
             {
@@ -114,8 +178,20 @@ namespace OpenSim.Data
 
         public UUID SendFolderToTrash(UUID userId, UUID folderId, UUID trashFolderHint)
         {
+            if (_rules != null)
+            {
+                InventoryFolderRule? refused = _rules.CheckRemove(userId, folderId);
+                if (refused.HasValue)
+                    Refuse(userId, "trashing", folderId, refused.Value);
+            }
+
             //verify this user owns the folder
             InventoryFolderBase subjectFolder = _storage.GetFolderAttributes(folderId);
+
+            if (subjectFolder == null)
+            {
+                throw new InventoryObjectMissingException(String.Format("Not trashing folder {0} for user {1}. The folder could not be found", folderId, userId));
+            }
 
             if (subjectFolder.Owner != userId)
             {
@@ -138,6 +214,13 @@ namespace OpenSim.Data
 
         public void PurgeFolderContents(UUID userId, UUID folderId)
         {
+            if (_rules != null)
+            {
+                InventoryFolderRule? refused = _rules.CheckPurgeContents(userId, folderId);
+                if (refused.HasValue)
+                    Refuse(userId, "purging the contents of", folderId, refused.Value);
+            }
+
             //verify this user owns the folder
             InventoryFolderBase subjectFolder = _storage.GetFolderAttributes(folderId);
 
@@ -151,6 +234,13 @@ namespace OpenSim.Data
 
         public void PurgeFolder(UUID userId, UUID folderId)
         {
+            if (_rules != null)
+            {
+                InventoryFolderRule? refused = _rules.CheckRemove(userId, folderId);
+                if (refused.HasValue)
+                    Refuse(userId, "purging", folderId, refused.Value);
+            }
+
             //verify this user owns the folder
             InventoryFolderBase subjectFolder = _storage.GetFolderAttributes(folderId);
 
@@ -177,6 +267,12 @@ namespace OpenSim.Data
                     if (folder.Owner != userId)
                     {
                         throw new InventorySecurityException(String.Format("Not purging folder {0} for user {1}. User does not own the folder", folder.ID, userId));
+                    }
+
+                    // One the rules refuse (the root, a system folder) is left out and logged; the rest are purged.
+                    if (_rules != null && _rules.CheckRemove(userId, id).HasValue)
+                    {
+                        continue;
                     }
 
                     folders.Add(folder);

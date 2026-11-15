@@ -142,7 +142,7 @@ namespace Halcyon.IntegrationTests
             while (DateTime.UtcNow < deadline)
             {
                 Guid? id = FindUser(first, last);
-                if (id.HasValue && InventoryFolderCount(id.Value) >= 15)
+                if (id.HasValue && InventoryFolderCount(id.Value) >= OpenSim.Data.InventorySkeleton.Create(LibreMetaverse.UUID.Zero).Count)
                     return id.Value;
 
                 await Task.Delay(200);

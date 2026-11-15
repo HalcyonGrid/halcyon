@@ -377,7 +377,7 @@ namespace OpenSim.Framework.Communications.Cache
         /// for this user then the request will be queued.
         /// 
         /// <param name="parentID"></param>
-        /// <returns></returns>
+        /// <returns>The folder, or null when the folder rules refused to create it</returns>
         public InventoryFolderBase CreateFolder(string folderName, UUID folderID, short folderType, UUID parentID)
         {
             InventoryFolderBase createdBaseFolder = new InventoryFolderBase();
@@ -389,7 +389,15 @@ namespace OpenSim.Framework.Communications.Cache
             createdBaseFolder.Version = 1;
 
             IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            inventorySelect.GetCheckedProvider(m_userProfile.ID).CreateFolder(UserProfile.ID, createdBaseFolder);
+            try
+            {
+                inventorySelect.GetCheckedProvider(m_userProfile.ID).CreateFolder(UserProfile.ID, createdBaseFolder);
+            }
+            catch (InventoryStorageException)
+            {
+                // The folder rules refused it (and logged why: InventoryFolderRules): nothing was created.
+                return null;
+            }
 
             return createdBaseFolder;
         }
@@ -411,8 +419,17 @@ namespace OpenSim.Framework.Communications.Cache
         /// <param name="parentID"></param>
         public bool UpdateFolder(InventoryFolderBase baseFolder)
         {
+            // Through the checked storage, so the folder rules apply: a type or parent that is refused is dropped
+            // and the name still changes.
             IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            inventorySelect.GetProvider(m_userProfile.ID).SaveFolder(baseFolder);
+            try
+            {
+                inventorySelect.GetCheckedProvider(m_userProfile.ID).SaveFolder(m_userProfile.ID, baseFolder);
+            }
+            catch (InventoryStorageException)
+            {
+                return false;
+            }
 
             return true;
         }
@@ -457,7 +474,7 @@ namespace OpenSim.Framework.Communications.Cache
             try
             {
                 IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                inventorySelect.GetProvider(m_userProfile.ID).PurgeFolderContents(folder);
+                inventorySelect.GetCheckedProvider(m_userProfile.ID).PurgeFolderContents(m_userProfile.ID, folder.ID);
 
                 return true;
             }
@@ -480,7 +497,7 @@ namespace OpenSim.Framework.Communications.Cache
             try
             {
                 IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                inventorySelect.GetProvider(m_userProfile.ID).PurgeFolder(folder);
+                inventorySelect.GetCheckedProvider(m_userProfile.ID).PurgeFolder(m_userProfile.ID, folder.ID);
 
                 return true;
             }

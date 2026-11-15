@@ -38,10 +38,19 @@ namespace OpenSim.Data.SimpleDB
     {
         private MySqlConnector.MySqlTransaction _transaction;
         private bool _committed = false;
+        private MySQLSimpleDB _conn;
 
         public MySQLTransaction(MySQLSimpleDB conn)
         {
+            _conn = conn;
             _transaction = conn.ConnectionImpl.BeginTransaction();
+            conn.ActiveTransaction = _transaction;
+        }
+
+        private void Finished()
+        {
+            if (_conn.ActiveTransaction == _transaction)
+                _conn.ActiveTransaction = null;
         }
 
         #region ITransaction Members
@@ -50,11 +59,13 @@ namespace OpenSim.Data.SimpleDB
         {
             _transaction.Commit();
             _committed = true;
+            Finished();
         }
 
         public void Rollback()
         {
             _transaction.Rollback();
+            Finished();
         }
 
         #endregion
@@ -68,6 +79,7 @@ namespace OpenSim.Data.SimpleDB
                 _transaction.Rollback();
             }
 
+            Finished();
             _transaction.Dispose();
         }
 

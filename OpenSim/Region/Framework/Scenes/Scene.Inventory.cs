@@ -34,6 +34,7 @@ using System.Timers;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using log4net;
+using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Region.Framework;
@@ -951,8 +952,21 @@ namespace OpenSim.Region.Framework.Scenes
                 recipientParentFolderId = rootFolder.ID;
             }
 
+            // A system folder (Clothing, Trash, the root...) arrives as an ordinary folder: the recipient has theirs, and the
+            // inventory rules allow one of each type under the root.
+            short copiedType = (folder.Type == (short)FolderType.Root || InventorySkeleton.IsSystemFolderType(folder.Type))
+                ? (short)FolderType.None
+                : folder.Type;
+
             UUID newFolderId = UUID.Random();
-            InventoryFolderBase copiedFolder = recipientUserInfo.CreateFolder(folder.Name, newFolderId, (short)folder.Type, recipientParentFolderId);
+            InventoryFolderBase copiedFolder = recipientUserInfo.CreateFolder(folder.Name, newFolderId, copiedType, recipientParentFolderId);
+            if (copiedFolder == null)
+            {
+                m_log.ErrorFormat(
+                    "[AGENT INVENTORY]: Not giving folder {0} to {1}: the recipient's inventory refused the new folder",
+                    folderId, recipientId);
+                return null;
+            }
 
             // Give all the subfolders
             List<InventoryFolderBase> newSubFolders = new List<InventoryFolderBase>();

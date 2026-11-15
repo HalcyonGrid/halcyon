@@ -42,11 +42,16 @@ namespace Halcyon.Data.Inventory.MySQL
     {
         private MySqlInventoryStorage _storage;
         private ICheckedInventoryStorage _checkedStorage;
+        private ICheckedInventoryStorage _groupsStorage;
 
         public InventoryProviderSelector(string coreConnString, MySqlInventoryStorage storage)
         {
             _storage = storage;
             _checkedStorage = new CheckedInventoryStorage(_storage);
+
+            // The groups' notice storage makes a root folder of its own, owned by the group and with no parent. That is what
+            // the folder rules (InventoryFolderRules) forbid for an account, so it does not go through them.
+            _groupsStorage = new CheckedInventoryStorage(_storage, false);
         }
 
         public IInventoryStorage GetProvider(UUID userId)
@@ -61,7 +66,7 @@ namespace Halcyon.Data.Inventory.MySQL
 
         public ICheckedInventoryStorage GetGroupsProvider()
         {
-            return _checkedStorage;
+            return _groupsStorage;
         }
     }
 }

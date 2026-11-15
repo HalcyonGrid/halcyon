@@ -67,6 +67,13 @@ namespace OpenSim.Data.SimpleDB
             }
         }
 
+        /// <summary>
+        /// The transaction begun by <see cref="BeginTransaction"/> and not yet finished. MySqlConnector (since 2.0) does not
+        /// attach it to the commands the connection makes, and refuses to run a command inside a transaction that it
+        /// is not attached to, so every command made here is given it.
+        /// </summary>
+        internal MySqlTransaction ActiveTransaction { get; set; }
+
         public MySQLSimpleDB(string connectionString)
         {
             _connectionString = connectionString;
@@ -107,6 +114,7 @@ namespace OpenSim.Data.SimpleDB
         {
             MySqlCommand cmd = _conn.CreateCommand();
             cmd.CommandTimeout = _commandTimeout;
+            cmd.Transaction = ActiveTransaction;
 
             return cmd;
         }

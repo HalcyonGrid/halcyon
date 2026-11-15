@@ -577,15 +577,17 @@ namespace OpenSim.Region.Framework.Scenes
 
             InventoryFolderBase folder = userProfile.GetFolderAttributes(folderID);
 
-            if (folder.Owner != remoteClient.AgentId)
+            if (folder == null || folder.Owner != remoteClient.AgentId)
             {
                 m_log.ErrorFormat(
-                        "[AGENT INVENTORY]: Not updating folder {0} for user {2}, user does not own the folder",
+                        "[AGENT INVENTORY]: Not updating folder {0} for user {1}, the folder does not exist or the user does not own it",
                         folderID, remoteClient.Name);
 
                 return;
             }
 
+            // The message carries a name, a type and a parent; the inventory rules (InventoryFolderRules, applied by
+            // the storage) refuse a type or parent that would damage the inventory and still let the name through.
             folder.Name = name;
             folder.Type = (short)type;
             folder.ParentID = parentID;
