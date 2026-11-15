@@ -82,8 +82,10 @@ namespace OpenSim.Data
             if (folders.Count == 0)
             {
                 // Nothing at all: an account that never had its inventory made. It cannot log in today, so this loses nothing.
-                foreach (InventoryFolderBase folder in InventorySkeleton.Create(agentId))
+                List<InventoryFolderBase> skeleton = InventorySkeleton.Create(agentId);
+                foreach (InventoryFolderBase folder in skeleton)
                     storage.CreateFolder(folder);
+                RequireStored(storage, agentId, skeleton[0]);
                 Record(changes, "Agent {0} has no inventory folders: created a new inventory skeleton", agentId);
                 return changes;
             }
@@ -93,6 +95,7 @@ namespace OpenSim.Data
             {
                 root = InventorySkeleton.NewFolder(agentId, UUID.Zero, InventorySkeleton.RootName, InventorySkeleton.RootType);
                 storage.CreateFolder(root);
+                RequireStored(storage, agentId, root);
                 Record(changes, "Agent {0} has no root folder (type {1}): created a new root {2} \"{3}\"", agentId, InventorySkeleton.RootType, root.ID, root.Name);
             }
             else if (root.ParentID != UUID.Zero)
@@ -113,6 +116,21 @@ namespace OpenSim.Data
             return changes;
         }
 
+        /// <summary>
+        /// The storage logs a failed write and carries on, so a create proves nothing: read the folder back before
+        /// anything is moved under it. Refusing the login is better than pointing folders at a row that does not exist.
+        /// </summary>
+        private static void RequireStored(IInventoryStorage storage, UUID agentId, InventoryFolderBase folder)
+        {
+            if (storage.GetFolderAttributes(folder.ID) == null)
+            {
+                string message = string.Format("The folder {0} \"{1}\" for agent {2} was not stored; the repair of the inventory root stops here and nothing was moved",
+                    folder.ID, folder.Name, agentId);
+                m_log.Error("[AGENT INVENTORY]: " + message);
+                throw new InventoryStorageException(message);
+            }
+        }
+
         private static void Record(List<string> changes, string format, params object[] args)
         {
             string line = string.Format(format, args);
@@ -121,14 +139,20 @@ namespace OpenSim.Data
         }
 
         /// <summary>
-        /// The account's root among all its folders: a type-8 folder; "My Inventory" by name if that narrows it, and of those
-        /// the one with the most descendants. Null when there is no type-8 folder.
+        /// The account's root among all its folders: a type-8 folder. One that already has a zero parent is preferred (the
+        /// root may have been renamed, and a nested type-8 folder named "My Inventory" must not displace it); among the
+        /// candidates "My Inventory" by name if that narrows it, and of those the one with the most descendants. Null when
+        /// there is no type-8 folder.
         /// </summary>
         private static InventoryFolderBase ChooseRoot(List<InventoryFolderBase> folders)
         {
             List<InventoryFolderBase> candidates = folders.Where(f => f.Type == InventorySkeleton.RootType).ToList();
             if (candidates.Count == 0)
                 return null;
+
+            List<InventoryFolderBase> detached = candidates.Where(f => f.ParentID == UUID.Zero).ToList();
+            if (detached.Count > 0)
+                candidates = detached;
             if (candidates.Count == 1)
                 return candidates[0];
 
@@ -176,8 +200,8 @@ namespace OpenSim.Data
         /// <summary>
         /// Creates, directly under the account's root, each of <see cref="InventorySkeleton.ViewerFolders"/> that is
         /// not already there. One query reads the root and what is directly under it; an account that has them all
-        /// (every account after its first login) costs only that. An account with no single root is left alone here
-        /// (see <see cref="RepairRoot"/>).
+        /// (every account after its first login) costs only that. An account with no single root, or whose one
+        /// zero-parent folder is not of the root's type, is left alone here (see <see cref="RepairRoot"/>).
         /// </summary>
         /// <returns>The folders created.</returns>
         public static List<InventoryFolderBase> EnsureSystemFolders(IInventoryStorage storage, UUID agentId)
@@ -193,6 +217,14 @@ namespace OpenSim.Data
                 return created;
 
             InventoryFolderBase root = roots[0];
+            if (root.Type != InventorySkeleton.RootType)
+            {
+                // The one zero-parent folder is a stray, not the root; the real root (if any) is somewhere below it or
+                // elsewhere. Adding folders here would write six into the wrong tree and tell the viewer it is the root.
+                m_log.WarnFormat("[AGENT INVENTORY]: The only folder of agent {0} with a zero parent, {1} \"{2}\", has type {3}, not {4}: added no system folders",
+                    agentId, root.ID, root.Name, root.Type, InventorySkeleton.RootType);
+                return created;
+            }
             HashSet<short> present = new HashSet<short>(top.Where(f => f.ParentID == root.ID).Select(f => f.Type));
 
             foreach (InventorySkeleton.SkeletonFolder wanted in InventorySkeleton.ViewerFolders)
@@ -202,6 +234,12 @@ namespace OpenSim.Data
 
                 InventoryFolderBase folder = InventorySkeleton.NewFolder(agentId, root.ID, wanted.Name, wanted.Type);
                 storage.CreateFolder(folder);
+                if (storage.GetFolderAttributes(folder.ID) == null)
+                {
+                    m_log.ErrorFormat("[AGENT INVENTORY]: The missing system folder \"{0}\" (type {1}) of agent {2} could not be created under the root {3}",
+                        folder.Name, folder.Type, agentId, root.ID);
+                    continue;
+                }
                 created.Add(folder);
                 m_log.WarnFormat("[AGENT INVENTORY]: Created the missing system folder \"{0}\" (type {1}, folder {2}) under the root {3} of agent {4}",
                     folder.Name, folder.Type, folder.ID, root.ID, agentId);

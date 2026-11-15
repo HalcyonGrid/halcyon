@@ -311,19 +311,97 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void ASingleZeroParentFolderIsLeftAloneEvenWhenItIsNotTheRoot()
+        public void ASingleZeroParentFolderThatIsNotTheRootIsLeftAloneAndNothingIsAddedUnderIt()
         {
             List<InventoryFolderBase> account = NewAccount(out UUID owner);
             InventoryFolderBase notecards = account.Single(f => f.Type == 7);
             InventoryFolderBase stray = Ordinary(m_storage, owner, UUID.Zero, "stray");
             SetParent(account[0].ID, notecards.ID);      // the root under its own folder, and a stray that now is the only zero parent
+            // The viewer's six are not there yet, so the login would add them: under the stray, a wrong tree.
+            foreach (InventoryFolderBase viewerFolder in account.Where(f => s_viewerTypes.Contains(f.Type)))
+                Execute("DELETE FROM inventoryfolders WHERE folderID = @f", ("@f", viewerFolder.ID.ToString()));
+            int before = m_storage.GetAllFolders(owner).Count;
+
+            List<string> warnings = Login(owner);
+
+            // The stray was the only zero-parent folder, so nothing marks the account as damaged: it is left as it is.
+            // (The brief's trigger is no zero parent, or more than one.) Folders are added only under a root of type 8.
+            Assert.That(m_storage.GetFolderAttributes(account[0].ID).ParentID, Is.EqualTo(notecards.ID));
+            Assert.That(m_storage.GetFolderAttributes(stray.ID).ParentID, Is.EqualTo(UUID.Zero));
+            Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(before), "nothing was created");
+            Assert.That(warnings.Count, Is.EqualTo(1), "one warning:\n" + string.Join("\n", warnings));
+            Assert.That(warnings[0], Does.Contain(stray.ID.ToString()));
+        }
+
+        [Test]
+        public void ARenamedRootIsKeptWhenANestedFolderOfTheRootTypeIsNamedMyInventory()
+        {
+            List<InventoryFolderBase> account = NewAccount(out UUID owner);
+            InventoryFolderBase root = account[0];
+            InventoryFolderBase objects = account.Single(f => f.Type == 6);
+            Execute("UPDATE inventoryfolders SET folderName = 'Inventory' WHERE folderID = @f", ("@f", root.ID.ToString()));
+            InventoryFolderBase nested = InventorySkeleton.NewFolder(owner, objects.ID, "My Inventory", 8);      // as old archive loads made
+            m_storage.CreateFolder(nested);
+            InventoryFolderBase stray = Ordinary(m_storage, owner, UUID.Zero, "stray");       // two zero parents: the repair runs
 
             Login(owner);
 
-            // The stray was the only zero-parent folder, so nothing marks the account as damaged: it is left as it is.
-            // (The brief's trigger is no zero parent, or more than one.)
-            Assert.That(m_storage.GetFolderAttributes(account[0].ID).ParentID, Is.EqualTo(notecards.ID));
-            Assert.That(m_storage.GetFolderAttributes(stray.ID).ParentID, Is.EqualTo(UUID.Zero));
+            AssertReadableWithRoot(owner, root, 21 + 2);
+            Assert.That(m_storage.GetFolderAttributes(nested.ID).ParentID, Is.EqualTo(objects.ID), "the nested folder is where it was");
+            Assert.That(m_storage.GetFolderAttributes(objects.ID).ParentID, Is.EqualTo(root.ID), "the real root still holds its folders");
+            Assert.That(m_storage.GetFolderAttributes(stray.ID).ParentID, Is.EqualTo(root.ID));
+        }
+
+        /// <summary>
+        /// Makes every folder insert for this agent fail in the database, which MySqlInventoryStorage logs and swallows,
+        /// as a dropped connection or a lock timeout does.
+        /// </summary>
+        private static IDisposable FolderInsertsFailFor(UUID owner)
+        {
+            string trigger = "fail_folder_insert_" + owner.ToString().Replace("-", "");
+            Execute("CREATE TRIGGER " + trigger + " BEFORE INSERT ON inventoryfolders FOR EACH ROW " +
+                "IF NEW.agentID = '" + owner + "' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'blocked by the test'; END IF");
+            return new Cleanup(() => Execute("DROP TRIGGER IF EXISTS " + trigger));
+        }
+
+        private sealed class Cleanup : IDisposable
+        {
+            private readonly Action m_action;
+            public Cleanup(Action action) { m_action = action; }
+            public void Dispose() { m_action(); }
+        }
+
+        [Test]
+        public void ARootThatCouldNotBeCreatedStopsTheRepairBeforeAnythingIsMovedUnderIt()
+        {
+            UUID owner = UUID.Random();
+            InventoryFolderBase a = Ordinary(m_storage, owner, UUID.Zero, "A");
+            InventoryFolderBase b = Ordinary(m_storage, owner, UUID.Zero, "B");
+
+            using (FolderInsertsFailFor(owner))
+            {
+                Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_storage, owner), Throws.TypeOf<InventoryStorageException>());
+            }
+
+            Assert.That(m_storage.GetFolderAttributes(a.ID).ParentID, Is.EqualTo(UUID.Zero), "nothing was moved");
+            Assert.That(m_storage.GetFolderAttributes(b.ID).ParentID, Is.EqualTo(UUID.Zero));
+            Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AFolderThatCouldNotBeCreatedIsNotReportedAsCreated()
+        {
+            UUID owner = UUID.Random();
+            StoreOldSkeleton(m_storage, owner);
+            List<InventoryFolderBase> created = null;
+            List<string> warnings;
+
+            using (FolderInsertsFailFor(owner))
+                warnings = CaptureWarnings(() => created = InventoryAccountMaintenance.EnsureSystemFolders(m_storage, owner));
+
+            Assert.That(created, Is.Empty);
+            Assert.That(warnings.Any(w => w.Contains("Created the missing system folder")), Is.False, string.Join("\n", warnings));
+            Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(15));
         }
 
         [Test]
