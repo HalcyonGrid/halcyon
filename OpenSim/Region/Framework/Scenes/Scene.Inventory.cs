@@ -2212,8 +2212,10 @@ namespace OpenSim.Region.Framework.Scenes
                 taskItem.Description = itemBase.Description;
                 taskItem.Type = itemBase.AssetType;
                 taskItem.InvType = itemBase.InvType;
-                taskItem.OwnerID = itemBase.Owner;
-                taskItem.CreatorID = itemBase.CreatorIdAsUuid;
+                // Who owns and made the new script is not the viewer's to say: it is owned as the prim's other items are
+                // (AddInventoryItem does the same) and made by the agent who asked for it.
+                taskItem.OwnerID = part.OwnerID;
+                taskItem.CreatorID = remoteClient.AgentId;
                 taskItem.BasePermissions = itemBase.BasePermissions;
                 taskItem.CurrentPermissions = itemBase.CurrentPermissions;
                 taskItem.EveryonePermissions = itemBase.EveryOnePermissions;
