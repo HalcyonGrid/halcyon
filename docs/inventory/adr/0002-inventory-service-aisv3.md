@@ -1,6 +1,6 @@
 # 0002. The inventory service: a grid process that serves AISv3 and the inventory fetch capabilities
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-15
 - Refines: ADR 0029 (the first service built under its rules), ADR 0027 (whose capability registration it copies); builds on inventory/0001 (MySQL is the only store)
 
@@ -293,7 +293,11 @@ refused the edit. Stored formats do not change (ADR 0022 point 6).
 - What the region's inventory abstractions become is open question 5: `IInventoryProviderSelector`, `IInventoryStorage` and
   `ICheckedInventoryStorage` each have one implementation (AGENTS.md rule 2).
 
-## Open questions for the owner
+## Owner's decisions (2026-11-15)
+
+The owner accepted this record and answered the questions below: 1 is (b), fix the rez as point 12 says and remove the asset check, landed before the service serves item updates; 2 to 5 as recommended; 6, the service is required; 7 stays open until the owner's viewer pass. The questions follow as they were put.
+
+## Open questions (answered, see above)
 
 1. **Object permission changes, and the rez after a transfer.** The asset check the region makes guards no permission. It covers
    the rez defect in point 12, and blocks resellers. (a) Refuse object permission changes through AIS. That is small, but Firestorm 7
