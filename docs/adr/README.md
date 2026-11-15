@@ -27,7 +27,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0009 | [mise manages the developer toolchain](0009-mise-for-developer-tooling.md) | Accepted | 2026-11-10 |
 | 0010 | [Dependencies come from NuGet, versions pinned centrally](0010-dependencies-from-nuget.md) | Accepted | 2026-11-10 |
 | 0011 | [Stay on LibreMetaverse 3 and adapt to its immutable structs](0011-libremetaverse-3-immutable-structs.md) | Accepted | 2026-11-11 |
-| 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted | 2026-11-11 |
+| 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted; physics seam amended by physics/0003 | 2026-11-11 |
 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Superseded by 0025 | 2026-11-11 |
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
@@ -51,7 +51,7 @@ Records from 0008 onward document the 2026 modernization.
 | Series | Covers | Records |
 | --- | --- | --- |
 | [phlox](../phlox/adr/README.md) | The LSL compiler and virtual machine (`InWorldz/Halcyon.Phlox`), imported with its own records. | 10 |
-| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 2 |
+| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 3 |
 | [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
 | [chattel](../chattel/adr/README.md) | The Chattel asset library (`InWorldz/Chattel`, `InWorldz/Chattel-AssetTools`), imported with its own records. | 12 |
 | [whip-client](../whip-client/adr/README.md) | The WHIP .NET client (`InWorldz/Halcyon.Whip.Client`), imported with its own records. | 8 |

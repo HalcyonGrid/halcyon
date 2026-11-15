@@ -1,6 +1,6 @@
 # 0012. No run-time plugin loading; eight assemblies; an abstraction needs two implementations
 
-- Status: Accepted
+- Status: Accepted; its example of a physics seam (PhysX, basic) is amended by physics/0003
 - Date: 2026-11-11
 
 ## Context

@@ -1,6 +1,6 @@
 # 0002. Jolt Physics replaces PhysX
 
-- Status: Accepted (engine chosen and proven by a spike; the port itself is in progress)
+- Status: Accepted (engine chosen and proven by a spike; the port itself is in progress); the decision to keep basic physics is superseded by [physics/0003](0003-jolt-is-the-only-physics-engine.md)
 - Date: 2026-11-12
 - Supersedes: physics/0001
 
