@@ -74,6 +74,16 @@ library inventory), not build output.
    (`Bitmap`, `Graphics`) is not available on Linux and must not come back.
 9. **Legacy files have mixed line endings and BOMs.** Preserve what a file
    has; do not reformat files you are not otherwise changing.
+10. **The health endpoints are a contract, and no probe looks outside its own
+    process.** Every Halcyon process answers `/health/live`, `/health/startup` and
+    `/health/ready` (GET and HEAD) with `{"status":"Healthy"}` and 200 or
+    `{"status":"Unhealthy"}` and 503, as `application/json`, and nothing else. The
+    paths and bodies are what operators' probes and Compose and Kubernetes files
+    script against (ADR 0028), so changing them is a breaking change. A check
+    reads state inside its own process: never the database, another Halcyon
+    service or WHIP, so an outage restarts nothing. Checks and the contract are
+    in `OpenSim/Framework/Health/`; `/simstatus/` is a different thing (the grid
+    server calls it) and stays as it is.
 
 ## Canaries for operator tooling
 
