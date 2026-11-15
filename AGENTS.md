@@ -121,7 +121,11 @@ it, goes in that project's own series, `docs/<project>/adr/` (today `phlox`,
 needs its first one). Every series is numbered without gaps. Cite a record
 from elsewhere as `ADR physics/0002`; a root record is just `ADR 0008`. Read
 the relevant record before changing something structural, and add a new one
-when you make a decision someone will later ask "why" about. Commit messages
+when you make a decision someone will later ask "why" about. Anything that
+proposes a new process, or moving a job out of the region process, is tested
+against ADR 0029 (what runs in the region process, and what may move out): a
+capability URL, grid or asset data and not scene data, and its rules for a new
+service. Commit messages
 say what changed and why; `git log` is the progress log.
 
 ## Do not

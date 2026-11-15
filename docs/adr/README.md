@@ -44,6 +44,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0026 | [Chattel and the WHIP client move into this repository; they stay published packages](0026-chattel-and-whip-client-move-here.md) | Implemented | 2026-11-12 |
 | 0027 | [Aperture comes into this repository as C#, from f-stop; the C++ server is retired](0027-aperture-in-csharp-from-f-stop.md) | Accepted | 2026-11-13 |
 | 0028 | [Container images, health endpoints and Kubernetes](0028-container-images-health-endpoints-and-kubernetes.md) | Accepted | 2026-11-14 |
+| 0029 | [What runs in the region process, and what may move out](0029-what-runs-in-the-region-process.md) | Accepted; point 8 (client stack stays whole) Proposed | 2026-11-15 |
 
 Records from 0008 onward document the 2026 modernization.
 
