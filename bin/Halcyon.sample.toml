@@ -470,8 +470,8 @@
     #welcome = http://192.168.147.100/welcome
 
     # helper uri: optional: if it exists if will be used to tell the client to
-    #  use this for all economy related things.
-    # currently unused
+    #  use this for all economy related things. Sent to viewers as
+    #  currency-base-uri in the SimulatorFeatures OpenSimExtras.
     #economy = http://192.168.147.100:9000/
 
     # web page of grid: optional: page providing further information about
@@ -593,6 +593,9 @@
     MapImageServerURI="http://192.168.147.100:9000/"
     # Server that hosts the pages used for the search server.
     SearchServerURI="http://192.168.147.100:9000/"
+    # Page the viewer's Destination Guide shows. Optional; sent to viewers as
+    #  destination-guide-url in the SimulatorFeatures OpenSimExtras.
+    #DestinationGuideURI="http://192.168.147.100/destinations"
     # Are mesh-based objects allowed on this region?
     #MeshEnabled=true
 

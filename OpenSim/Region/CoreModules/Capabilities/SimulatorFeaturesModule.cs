@@ -77,6 +77,13 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private int m_whisperdistance = 10;
         private int m_saydistance = 30;
         private int m_shoutdistance = 100;
+        private bool m_MeshUploadAllowed = false;
+        private bool m_RenderMaterialsEnabled = true;
+        private string m_GridName = String.Empty;
+        private string m_GridNick = String.Empty;
+        private string m_GridURL = String.Empty;
+        private string m_CurrencyBaseURI = String.Empty;
+        private string m_DestinationGuideURL = String.Empty;
         #region ISharedRegionModule Members
 
         public void Initialize(IConfigSource source)
@@ -99,6 +106,27 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 m_MaxMaterialsPerTransaction = config.GetInt("MaxMaterialsPerTransaction", m_MaxMaterialsPerTransaction);
                 m_DynamicPathfindingEnabled = config.GetBoolean("DynamicPathfindingEnabled", m_DynamicPathfindingEnabled);
                 m_ExportSupported = config.GetBoolean("ExportSupported", m_ExportSupported);
+                m_DestinationGuideURL = config.GetString("DestinationGuideURI", String.Empty).Trim();
+            }
+
+            // Mesh can be uploaded only where MeshUploadFlagModule registers the capability, which reads this same key.
+            config = source.Configs["Mesh"];
+            if (config != null)
+                m_MeshUploadAllowed = config.GetBoolean("AllowMeshUpload", m_MeshUploadAllowed);
+
+            // The materials capability is there only when RenderMaterialsModule runs, which it does unless switched off.
+            config = source.Configs["RenderMaterials"];
+            if (config != null)
+                m_RenderMaterialsEnabled = config.GetBoolean("Enabled", m_RenderMaterialsEnabled);
+
+            // What the grid calls itself and where its services are, for the viewer's OpenSimExtras.
+            config = source.Configs["GridInfo"];
+            if (config != null)
+            {
+                m_GridName = config.GetString("gridname", String.Empty).Trim();
+                m_GridNick = config.GetString("gridnick", String.Empty).Trim();
+                m_GridURL = config.GetString("login", String.Empty).Trim();
+                m_CurrencyBaseURI = config.GetString("economy", String.Empty).Trim();
             }
 
             // Now the chat params to be returned by the SimulatorFeatures response
@@ -160,11 +188,14 @@ namespace OpenSim.Region.CoreModules.Capabilities
             lock (m_features)
             {
                 m_features["MeshRezEnabled"] = m_MeshEnabled;
-                m_features["MeshUploadEnabled"] = m_MeshEnabled;
+                m_features["MeshUploadEnabled"] = m_MeshEnabled && m_MeshUploadAllowed;
                 m_features["MeshXferEnabled"] = m_MeshEnabled;
                 m_features["PhysicsMaterialsEnabled"] = m_PhysicsMaterialsEnabled;
-                m_features["RenderMaterialsCapability"] = m_RenderMaterialsCapability;
-                m_features["MaxMaterialsPerTransaction"] = m_MaxMaterialsPerTransaction;
+                if (m_RenderMaterialsEnabled)
+                {
+                    m_features["RenderMaterialsCapability"] = m_RenderMaterialsCapability;
+                    m_features["MaxMaterialsPerTransaction"] = m_MaxMaterialsPerTransaction;
+                }
                 m_features["DynamicPathfindingEnabled"] = m_DynamicPathfindingEnabled;
                 m_features["AvatarHoverHeightEnabled"] = true;
     
@@ -180,13 +211,23 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     opensimFeatures["map-server-url"] = OSD.FromString(m_MapImageServerURL);
                 if (!String.IsNullOrEmpty(m_SearchURL))
                     opensimFeatures["search-server-url"] = OSD.FromString(m_SearchURL);
+                if (!String.IsNullOrEmpty(m_DestinationGuideURL))
+                    opensimFeatures["destination-guide-url"] = OSD.FromString(m_DestinationGuideURL);
+                if (!String.IsNullOrEmpty(m_CurrencyBaseURI))
+                    opensimFeatures["currency-base-uri"] = OSD.FromString(m_CurrencyBaseURI);
+                if (!String.IsNullOrEmpty(m_GridName))
+                    opensimFeatures["GridName"] = OSD.FromString(m_GridName);
+                if (!String.IsNullOrEmpty(m_GridNick))
+                    opensimFeatures["GridNick"] = OSD.FromString(m_GridNick);
+                if (!String.IsNullOrEmpty(m_GridURL))
+                    opensimFeatures["GridURL"] = OSD.FromString(m_GridURL);
                 opensimFeatures["ExportSupported"] = m_ExportSupported;
                 opensimFeatures["whisper-range"] = m_whisperdistance;
                 opensimFeatures["say-range"] = m_saydistance;
                 opensimFeatures["shout-range"] = m_shoutdistance;
                 m_features["OpenSimExtras"] = opensimFeatures;
 
-                m_log.InfoFormat("[SimulatorFeatures]: mesh={0} physMat={1} exp={2} map='{3}' search='{4}'", m_MeshEnabled, m_PhysicsMaterialsEnabled, m_ExportSupported, m_MapImageServerURL, m_SearchURL);
+                m_log.InfoFormat("[SimulatorFeatures]: mesh={0} meshUpload={1} physMat={2} exp={3} map='{4}' search='{5}'", m_MeshEnabled, m_MeshEnabled && m_MeshUploadAllowed, m_PhysicsMaterialsEnabled, m_ExportSupported, m_MapImageServerURL, m_SearchURL);
             }
         }
 
@@ -221,8 +262,14 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public OSDMap GetFeatures()
         {
+            // A copy made key by key: new OSDMap(m_features) binds to a constructor that returns an empty map.
+            OSDMap copy = new OSDMap();
             lock (m_features)
-                return new OSDMap(m_features); 
+            {
+                foreach (System.Collections.Generic.KeyValuePair<string, OSD> feature in m_features)
+                    copy[feature.Key] = feature.Value;
+            }
+            return copy;
         }
 
         private Hashtable HandleSimulatorFeaturesRequest(Hashtable mDhttpMethod)

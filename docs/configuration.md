@@ -381,13 +381,14 @@ What the simulator tells viewers it supports (the `SimulatorFeatures` capability
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `MeshEnabled` | `true` | Mesh objects allowed. |
+| `MeshEnabled` | `true` | Mesh objects allowed. Mesh upload is announced only when `[Mesh] AllowMeshUpload` is also on, since that is what registers the upload capability. |
 | `PhysicsMaterialsEnabled` | `true` | Physics materials allowed (read with the same default as `MeshEnabled`). |
-| `RenderMaterialsCapability` | `1.0` | Version of the render materials capability. |
-| `MaxMaterialsPerTransaction` | `50` | Materials per update. |
+| `RenderMaterialsCapability` | `1.0` | Version of the render materials capability. Announced only while `[RenderMaterials] Enabled` is not `false`. |
+| `MaxMaterialsPerTransaction` | `50` | Materials per update. Announced with the key above. |
 | `DynamicPathfindingEnabled` | `false` | Advertise dynamic pathfinding. |
 | `ExportSupported` | `true` | Advertise export. |
-| `SearchServerURI` | none | The search server. |
+| `SearchServerURI` | none | The search server (`search-server-url` in the OpenSimExtras). |
+| `DestinationGuideURI` | none | The page of the viewer's Destination Guide (`destination-guide-url`). |
 | `MapImageServerURI` | none | The map image server. |
 | `SitTargetCompatibilityMode` | `SecondLife` | Sit-target offset calculation: `SecondLife` (as Second Life Server 18.11.09) or `Legacy` (as Halcyon used to). |
 
@@ -467,6 +468,8 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 | `gridnick` | `Halcyon` | Its short name. |
 | `gridmanagement` | `Halcyon` | The grid management name. |
 | `platform` | `1` when the software is Halcyon, otherwise none | The platform identifier. |
+| `login` | none | The login (user server) URI. Also sent in the SimulatorFeatures OpenSimExtras as `GridURL`, with `gridname` as `GridName` and `gridnick` as `GridNick`. |
+| `economy` | none | The economy helper URI. Also sent in the OpenSimExtras as `currency-base-uri`. |
 | `slurl_base` | `http://places.inworldz.com/` | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. |
 
 ## [Concierge]
