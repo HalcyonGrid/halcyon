@@ -417,6 +417,10 @@ namespace Halcyon.IntegrationTests
             Assert.That(Update(a, 8, Objects.ID).NameOnlyBecause, Is.EqualTo(InventoryFolderRule.RootTypeCreation));
             Assert.That(Update(ordinaryInRoot, 14, m_root.ID).NameOnlyBecause, Is.EqualTo(InventoryFolderRule.DuplicateSystemFolder));
             Assert.That(Update(a, 14, Objects.ID).NameOnly, Is.False, "a Trash-typed folder is allowed away from the root");
+            Assert.That(Update(b, 5, m_root.ID).NameOnlyBecause, Is.EqualTo(InventoryFolderRule.DuplicateSystemFolder),
+                "one update that re-types a folder to a system type and moves it under the root would make a second Clothing");
+            Assert.That(Update(b, 14, m_root.ID).NameOnlyBecause, Is.EqualTo(InventoryFolderRule.DuplicateSystemFolder));
+            Assert.That(Update(b, -1, m_root.ID).NameOnly, Is.False, "an ordinary folder moved to the root");
 
             InventoryFolderUpdate missing = new InventoryFolderRules(m_storage).CheckUpdate(m_agent, new InventoryFolderBase(UUID.Random(), "x", m_agent, -1, Objects.ID, 1));
             Assert.That(missing.Refused, Is.EqualTo(InventoryFolderRule.FolderMissing));

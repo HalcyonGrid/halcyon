@@ -189,10 +189,12 @@ namespace OpenSim.Data
             InventoryFolderBase folder = m_storage.GetFolderAttributes(folderId);
             if (folder == null)
                 return Refuse("move", agentId, folderId, null, InventoryFolderRule.FolderMissing);
-            return CheckMove(agentId, folder, newParentId);
+            return CheckMove(agentId, folder, newParentId, folder.Type);
         }
 
-        private InventoryFolderRule? CheckMove(UUID agentId, InventoryFolderBase folder, UUID newParentId)
+        /// <param name="typeAfter">The folder's type once the change is applied: a move that comes with a new type (an
+        /// update) must be judged as the folder it would make, or one update could do what two refused ones cannot.</param>
+        private InventoryFolderRule? CheckMove(UUID agentId, InventoryFolderBase folder, UUID newParentId, short typeAfter)
         {
             if (folder.Owner != agentId)
                 return Refuse("move", agentId, folder, InventoryFolderRule.FolderNotOwned);
@@ -212,7 +214,7 @@ namespace OpenSim.Data
                 return Refuse("move", agentId, folder, InventoryFolderRule.IntoOwnSubtree);
             if (IsSystemFolder(folder))
                 return Refuse("move", agentId, folder, InventoryFolderRule.SystemFolderMove);
-            if (IsSystemFolderType(folder.Type) && IsRoot(newParent) && HasChildOfType(newParent, folder.Type, folder.ID))
+            if (IsSystemFolderType(typeAfter) && IsRoot(newParent) && HasChildOfType(newParent, typeAfter, folder.ID))
                 return Refuse("move", agentId, folder, InventoryFolderRule.DuplicateSystemFolder);
 
             return null;
@@ -250,7 +252,7 @@ namespace OpenSim.Data
             }
 
             if (refusal == null && requested.ParentID != current.ParentID)
-                refusal = CheckMove(agentId, current, requested.ParentID);
+                refusal = CheckMove(agentId, current, requested.ParentID, requested.Type);
 
             return new InventoryFolderUpdate(current, null, refusal);
         }
