@@ -258,6 +258,18 @@ namespace OpenSim.Framework
                                  configOption.shouldIBeAsked(configOption.configurationKey)) ||
                                 configOption.shouldIBeAsked == null)
                             {
+                                if (!TerminalAvailability.HasTerminal)
+                                {
+                                    // Nobody can answer: say what is missing, and where, and stop (ADR 0028).
+                                    m_log.Fatal(String.Format(
+                                        "[CONFIG]: The setting \"{0}\" is missing from {1} and there is no terminal to ask for it. Add it to that file.",
+                                        configOption.configurationKey,
+                                        String.IsNullOrWhiteSpace(configurationFilename)
+                                            ? "the configuration for " + (String.IsNullOrWhiteSpace(configurationDescription) ? "this component" : configurationDescription)
+                                            : configurationFilename));
+                                    Environment.Exit(1);
+                                }
+
                                 if (!String.IsNullOrWhiteSpace(configurationDescription))
                                 {
                                     console_result =
