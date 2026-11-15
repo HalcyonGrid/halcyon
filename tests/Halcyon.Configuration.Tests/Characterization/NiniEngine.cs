@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Nini.Config;
+
 
 namespace Halcyon.Configuration.Tests.Characterization
 {
@@ -12,17 +12,17 @@ namespace Halcyon.Configuration.Tests.Characterization
 
         public IConfigDoc ParseIni(string text)
         {
-            return new Doc(new IniConfigSource(new StringReader(text)));
+            return new Doc(new Nini.Config.IniConfigSource(new StringReader(text)));
         }
 
         public IConfigDoc NewEmpty()
         {
-            return new Doc(new IniConfigSource());
+            return new Doc(new Nini.Config.IniConfigSource());
         }
 
         public IConfigDoc FromArguments(string[] args, params (string Section, string LongName, string ShortName)[] switches)
         {
-            ArgvConfigSource source = new ArgvConfigSource(args);
+            Nini.Config.ArgvConfigSource source = new Nini.Config.ArgvConfigSource(args);
             foreach (var s in switches)
             {
                 if (s.ShortName == null)
@@ -37,18 +37,18 @@ namespace Halcyon.Configuration.Tests.Characterization
 
         private sealed class Doc : IConfigDoc
         {
-            private readonly IConfigSource m_source;
+            private readonly Nini.Config.IConfigSource m_source;
 
-            public Doc(IConfigSource source) { m_source = source; }
+            public Doc(Nini.Config.IConfigSource source) { m_source = source; }
 
-            public IConfigSource Source { get { return m_source; } }
+            public Nini.Config.IConfigSource Source { get { return m_source; } }
 
             public IReadOnlyList<string> SectionNames
             {
                 get
                 {
                     List<string> names = new List<string>();
-                    foreach (IConfig c in m_source.Configs)
+                    foreach (Nini.Config.IConfig c in m_source.Configs)
                         names.Add(c.Name);
                     return names;
                 }
@@ -56,7 +56,7 @@ namespace Halcyon.Configuration.Tests.Characterization
 
             public IConfigSection Section(string name)
             {
-                IConfig c = m_source.Configs[name];
+                Nini.Config.IConfig c = m_source.Configs[name];
                 return c == null ? null : new Section(c);
             }
 
@@ -68,7 +68,7 @@ namespace Halcyon.Configuration.Tests.Characterization
 
             public string Save()
             {
-                IniConfigSource ini = m_source as IniConfigSource;
+                Nini.Config.IniConfigSource ini = m_source as Nini.Config.IniConfigSource;
                 if (ini == null)
                     throw new NotSupportedException();
                 return ini.ToString();
@@ -77,9 +77,9 @@ namespace Halcyon.Configuration.Tests.Characterization
 
         private sealed class Section : IConfigSection
         {
-            private readonly IConfig m_c;
+            private readonly Nini.Config.IConfig m_c;
 
-            public Section(IConfig c) { m_c = c; }
+            public Section(Nini.Config.IConfig c) { m_c = c; }
 
             public string Name { get { return m_c.Name; } }
             public string[] Keys { get { return m_c.GetKeys(); } }

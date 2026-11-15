@@ -7,6 +7,7 @@ namespace Halcyon.Configuration.Tests.Characterization
         public static IEnumerable<IConfigEngine> All()
         {
             yield return new NiniEngine();
+            yield return new LayerEngine();
         }
     }
 }

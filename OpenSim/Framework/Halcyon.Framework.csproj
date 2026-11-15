@@ -23,6 +23,7 @@
     <PackageReference Include="log4net" />
     <PackageReference Include="MySqlConnector" />
     <PackageReference Include="nini-core" />
+    <PackageReference Include="Tomlyn" />
     <PackageReference Include="protobuf-net" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />

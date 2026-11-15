@@ -36,10 +36,11 @@ namespace Halcyon.Configuration.Tests.Characterization
         [TestCase("0x10")]
         [TestCase("1e3")]
         [TestCase("1 000")]
-        public void GetIntOnMalformedTextThrowsFormatException(string text)
+        public void GetIntOnMalformedTextThrowsFormatExceptionWhenThereIsNoDefault(string text)
         {
             Assert.That(Outcome(() => With(text).GetInt("k")), Is.EqualTo("throws FormatException"));
-            Assert.That(Outcome(() => With(text).GetInt("k", 99)), Is.EqualTo("throws FormatException"), "a default does not help");
+            // Deliberate difference (ADR 0016): with a default supplied, Halcyon.Configuration warns in the log and returns it.
+            Assert.That(Outcome(() => With(text).GetInt("k", 99)), Is.EqualTo(IsNini ? "throws FormatException" : "Int32:99"));
         }
 
         [Test]
@@ -52,7 +53,7 @@ namespace Halcyon.Configuration.Tests.Characterization
         public void GetLongAcceptsWhatGetIntRejectsForSize()
         {
             Assert.That(Outcome(() => With("2147483648").GetLong("k")), Is.EqualTo("Int64:2147483648"));
-            Assert.That(Outcome(() => With("nope").GetLong("k", 5)), Is.EqualTo("throws FormatException"));
+            Assert.That(Outcome(() => With("nope").GetLong("k", 5)), Is.EqualTo(IsNini ? "throws FormatException" : "Int64:5"), "deliberate difference");
         }
 
         [TestCase("1.5", "Single:1.5")]
@@ -105,7 +106,7 @@ namespace Halcyon.Configuration.Tests.Characterization
         public void GetBooleanOnAnythingElseThrowsArgumentException(string text)
         {
             Assert.That(Outcome(() => With(text).GetBoolean("k")), Is.EqualTo("throws ArgumentException"));
-            Assert.That(Outcome(() => With(text).GetBoolean("k", true)), Is.EqualTo("throws ArgumentException"), "a default does not help");
+            Assert.That(Outcome(() => With(text).GetBoolean("k", true)), Is.EqualTo(IsNini ? "throws ArgumentException" : "Boolean:True"), "deliberate difference");
         }
 
         [Test]
@@ -154,7 +155,8 @@ namespace Halcyon.Configuration.Tests.Characterization
             s.Set("b", true);
             s.Set("f", 2.5f);
             Assert.That(s.GetInt("i"), Is.EqualTo(5));
-            Assert.That(s.Get("b"), Is.EqualTo("True"));
+            // Deliberate difference: a boolean is stored as its TOML text, "true", where Nini stored "True".
+            Assert.That(s.Get("b"), Is.EqualTo(IsNini ? "True" : "true"));
             Assert.That(s.GetBoolean("b"), Is.True);
             Assert.That(s.Get("f"), Is.EqualTo(2.5f.ToString()));
         }

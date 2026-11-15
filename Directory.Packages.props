@@ -27,6 +27,8 @@
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="log4net" Version="3.6.0" />
     <PackageVersion Include="nini-core" Version="0.9.2.16" />
+    <!-- TOML reader and writer for Halcyon.Configuration (ADR 0016). Released 2026-11-08, BSD-2-Clause, no dependencies on net8.0 and later. -->
+    <PackageVersion Include="Tomlyn" Version="2.11.1" />
     <PackageVersion Include="LitJson" Version="0.19.0" />
     <PackageVersion Include="XmlRpcCore" Version="3.2.0.2" />
     <PackageVersion Include="C5" Version="3.0.0" />

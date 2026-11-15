@@ -1,0 +1,248 @@
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Halcyon.Configuration.Tests
+{
+    [TestFixture]
+    public class TomlConfigSourceTests
+    {
+        private static IConfigSource Parse(string toml)
+        {
+            return TomlConfigSource.Parse(toml, "test.toml");
+        }
+
+        [Test]
+        public void TablesAreSectionsAndKeysAreKeysInFileOrder()
+        {
+            IConfigSource source = Parse("[Zed]\nb = 1\na = 2\n\n[Alpha]\nk = \"v\"\n");
+            Assert.That(source.Configs.Select(c => c.Name), Is.EqualTo(new[] { "Zed", "Alpha" }));
+            Assert.That(source.Configs["Zed"].GetKeys(), Is.EqualTo(new[] { "b", "a" }));
+        }
+
+        [Test]
+        public void NativeValuesAreReadAsCanonicalTextAndThroughTheTypedGetters()
+        {
+            IConfig c = Parse("[S]\ni = 42\nneg = -7\nf = 1.0\nf2 = 0.5\nb = true\ns = \"text\"\nbig = 3000000000\n").Configs["S"];
+
+            Assert.That(c.Get("i"), Is.EqualTo("42"));
+            Assert.That(c.GetInt("i"), Is.EqualTo(42));
+            Assert.That(c.GetInt("neg"), Is.EqualTo(-7));
+            Assert.That(c.Get("f"), Is.EqualTo("1.0"), "a float keeps its decimal point");
+            Assert.That(c.GetFloat("f"), Is.EqualTo(1.0f));
+            Assert.That(c.GetDouble("f2"), Is.EqualTo(0.5));
+            Assert.That(c.Get("b"), Is.EqualTo("true"));
+            Assert.That(c.GetBoolean("b"), Is.True);
+            Assert.That(c.GetString("s"), Is.EqualTo("text"));
+            Assert.That(c.GetLong("big"), Is.EqualTo(3000000000L));
+        }
+
+        [Test]
+        public void NumericTextInAStringIsAcceptedByTheNumericGetters()
+        {
+            // A website toolkit substitutes the placeholder in a template with a quoted number: http_listener_port = "9500".
+            IConfig c = Parse("[S]\nport = \"9500\"\nflag = \"true\"\nratio = \"0.25\"\n").Configs["S"];
+            Assert.That(c.GetInt("port"), Is.EqualTo(9500));
+            Assert.That(c.GetBoolean("flag"), Is.True);
+            Assert.That(c.GetFloat("ratio"), Is.EqualTo(0.25f));
+        }
+
+        [Test]
+        public void AnArrayIsReadAsItsElementsJoinedWithCommas()
+        {
+            IConfig c = Parse("[S]\nlist = [\"a\", \"b\", \"c\"]\nnums = [1, 2, 3]\nnone = []\n").Configs["S"];
+            Assert.That(c.GetString("list"), Is.EqualTo("a,b,c"));
+            Assert.That(c.GetString("nums"), Is.EqualTo("1,2,3"));
+            Assert.That(c.GetString("none"), Is.EqualTo(""));
+        }
+
+        [Test]
+        public void ADateIsReadAsIsoText()
+        {
+            IConfig c = Parse("[S]\nwhen = 2024-03-09T07:05:03Z\n").Configs["S"];
+            Assert.That(c.GetString("when"), Does.StartWith("2024-03-09T07:05:03"));
+        }
+
+        [Test]
+        public void LookupIgnoresCaseAndKeepsTheSpelling()
+        {
+            IConfigSource source = Parse("[Startup]\nGridMode = true\n");
+            IConfig c = source.Configs["startup"];
+            Assert.That(c, Is.Not.Null);
+            Assert.That(c.Name, Is.EqualTo("Startup"));
+            Assert.That(c.GetBoolean("GRIDMODE"), Is.True);
+            Assert.That(c.GetKeys(), Is.EqualTo(new[] { "GridMode" }));
+        }
+
+        [Test]
+        public void ASectionNameWithSpacesAndDotsIsOneSectionWhenQuoted()
+        {
+            IConfigSource source = Parse("[\"My Region.1\"]\nlocation = \"1000,1000\"\n");
+            Assert.That(source.Configs["My Region.1"].GetString("location"), Is.EqualTo("1000,1000"));
+        }
+
+        [Test]
+        public void AKeyNameWithSpacesAndDotsIsOneKeyWhenQuoted()
+        {
+            IConfig c = Parse("[S]\n\"my key.name\" = 1\n").Configs["S"];
+            Assert.That(c.GetInt("my key.name"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnEmptySectionExists()
+        {
+            IConfigSource source = Parse("[Empty]\n[Next]\nk = 1\n");
+            Assert.That(source.Configs["Empty"], Is.Not.Null);
+            Assert.That(source.Configs["Empty"].GetKeys(), Is.Empty);
+        }
+
+        [Test]
+        public void ABOMAndWindowsLineEndingsAreFine()
+        {
+            IConfigSource source = Parse("﻿[S]\r\nk = 1 # trailing\r\n");
+            Assert.That(source.Configs["S"].GetInt("k"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CommentsAndUnicodeAreFine()
+        {
+            IConfig c = Parse("# header\n[S] # about S\n# about k\nk = \"café ☃\" # why\n").Configs["S"];
+            Assert.That(c.GetString("k"), Is.EqualTo("café ☃"));
+        }
+
+        [Test]
+        public void ASyntaxErrorNamesTheFileTheLineAndTheColumn()
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse("[S]\nk = \n"));
+            Assert.That(e.Message, Does.Contain("test.toml"));
+            Assert.That(e.Message, Does.Contain("2"));
+        }
+
+        [Test]
+        public void ADuplicateKeyIsAnErrorBecauseTomlForbidsIt()
+        {
+            Assert.Throws<ConfigException>(() => Parse("[S]\nk = 1\nk = 2\n"));
+        }
+
+        [Test]
+        public void ADuplicateSectionIsAnErrorBecauseTomlForbidsIt()
+        {
+            Assert.Throws<ConfigException>(() => Parse("[S]\nk = 1\n[S]\nj = 2\n"));
+        }
+
+        [Test]
+        public void AKeyOutsideAnySectionIsRejectedWithAnExplanation()
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse("orphan = 1\n[S]\nk = 1\n"));
+            Assert.That(e.Message, Does.Contain("orphan").And.Contain("outside any [section]"));
+        }
+
+        [Test]
+        public void ANestedTableIsRejectedWithAnExplanation()
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse("[Region.Sub]\nk = 1\n"));
+            Assert.That(e.Message, Does.Contain("Region.Sub").And.Contain("quote"));
+        }
+
+        [Test]
+        public void ADottedKeyInASectionIsANestedTableAndRejected()
+        {
+            Assert.Throws<ConfigException>(() => Parse("[S]\na.b = 1\n"));
+        }
+
+        [Test]
+        public void AnArrayOfTablesIsRejected()
+        {
+            Assert.Throws<ConfigException>(() => Parse("[[S]]\nk = 1\n"));
+        }
+
+        [Test]
+        public void ReadsAFileAndRemembersWhereFrom()
+        {
+            string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, "toml-source-" + Guid.NewGuid().ToString("N") + ".toml");
+            File.WriteAllText(path, "[S]\nk = 7\n");
+            try
+            {
+                TomlConfigSource source = new TomlConfigSource(path);
+                Assert.That(source.Configs["S"].GetInt("k"), Is.EqualTo(7));
+                Assert.That(source.SavePath, Is.EqualTo(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void AMissingFileIsAFileNotFoundException()
+        {
+            Assert.Throws<FileNotFoundException>(() => new TomlConfigSource(Path.Combine(TestContext.CurrentContext.WorkDirectory, "no-such-Halcyon.toml")));
+        }
+
+        [Test]
+        public void SaveWritesTypedLiteralsOnlyWhereTheTextRoundTripsAndReadsBackTheSame()
+        {
+            ConfigSource source = new ConfigSource();
+            IConfig s = source.AddConfig("Startup");
+            s.Set("gridmode", "true");
+            s.Set("port", "9500");
+            s.Set("ratio", "0.5");
+            s.Set("octal", "0123");
+            s.Set("money", "1.50");
+            s.Set("yes", "yes");
+            s.Set("plus", "+5");
+            s.Set("name", "Test \"quoted\" \\ back");
+            s.Set("empty", "");
+            s.Set("list", "a,b");
+            source.AddConfig("Empty");
+            source.AddConfig("My Region.1").Set("my key.1", "x");
+
+            string toml = new TomlConfigSource().Also(t => t.Merge(source)).ToString();
+
+            Assert.That(toml, Does.Contain("gridmode = true"));
+            Assert.That(toml, Does.Contain("port = 9500"));
+            Assert.That(toml, Does.Contain("ratio = 0.5"));
+            Assert.That(toml, Does.Contain("octal = \"0123\""));
+            Assert.That(toml, Does.Contain("money = \"1.50\""));
+            Assert.That(toml, Does.Contain("yes = \"yes\""));
+            Assert.That(toml, Does.Contain("plus = \"+5\""));
+
+            IConfigSource back = TomlConfigSource.Parse(toml, "saved");
+            Assert.That(back.Configs.Select(c => c.Name), Is.EqualTo(source.Configs.Select(c => c.Name)));
+            foreach (IConfig original in source.Configs)
+            {
+                IConfig again = back.Configs[original.Name];
+                Assert.That(again.GetKeys(), Is.EqualTo(original.GetKeys()), original.Name);
+                Assert.That(again.GetValues(), Is.EqualTo(original.GetValues()), original.Name);
+            }
+        }
+
+        [Test]
+        public void SaveToAPathThenReadBack()
+        {
+            string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, "toml-save-" + Guid.NewGuid().ToString("N") + ".toml");
+            try
+            {
+                TomlConfigSource source = new TomlConfigSource();
+                source.AddConfig("S").Set("k", 5);
+                source.Save(path);
+                Assert.That(new TomlConfigSource(path).Configs["S"].GetInt("k"), Is.EqualTo(5));
+                Assert.That(File.ReadAllBytes(path).Take(3), Is.Not.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "no BOM");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    internal static class Extensions
+    {
+        public static T Also<T>(this T value, Action<T> action)
+        {
+            action(value);
+            return value;
+        }
+    }
+}
