@@ -98,4 +98,19 @@ Each line is one thing to try and what "works" means.
 
 Each brief adds its lines below, under its own heading, in the commit that adds the feature.
 
-_None yet._
+### Brief 27: Firestorm 7 login and inventory
+
+- [ ] **A new account shows the six system folders.** Make an account on the user server's console,
+      log in: under My Inventory there are Favorites, Current Outfit, My Outfits, Received Items,
+      Settings and Materials besides the original folders.
+- [ ] **An account from before this change shows them too.** Log in with an account that existed
+      before brief 27 (a copy of a production account, or one made by the website toolkit): the same
+      six folders are there after the first login, and the Halcyon log has one warning line "Created
+      the missing system folder" for each it lacked.
+- [ ] **Log in twice.** The second login creates nothing (no new "Created the missing system folder"
+      line) and the folders are the same as after the first.
+- [ ] **A folder survives.** Create a folder, rename it, move it into another folder, move it to the
+      Trash and empty the Trash, then log out and in: each change is kept. (Firestorm 7 creates
+      folders only once AISv3, brief 18, exists; until then, use Firestorm 6.6.15 or Cool VL Viewer.)
+- [ ] **System folders stay.** Try to drag the Trash, Clothing or Objects into another folder, and to
+      delete one: the viewer refuses or the folder is back at the next login.

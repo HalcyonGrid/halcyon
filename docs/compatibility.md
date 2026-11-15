@@ -74,3 +74,9 @@ Reading the toolkit's source to build them showed the following; none of it is a
   loaded" instead of a null-reference stack trace.
 - **The setup guide's backslash launch line (`--inimaster=..\Halcyon.ini`) works only on Windows.**
   On Linux write `../Halcyon.ini`.
+- **A login may now add folders to an account, and repairs a damaged root.** Before it reads the inventory
+  skeleton, the login creates any of Favorites, Current Outfit, My Outfits, Received Items, Settings and
+  Materials that the account lacks directly under its root, and an account with no root (no folder with a zero
+  parent) or two gets one chosen and the stray folders moved under it. Nothing is renamed or deleted, and every
+  change is logged at warning level with the agent (brief 27). New rows in `inventoryfolders` only, so the
+  website toolkit still reads the account.
