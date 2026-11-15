@@ -35,8 +35,8 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database; `tests/Halcyon.Simulator.Tests/` covers the executable's start-up (launch-line configuration) |
 
 Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged. Phlox's namespace is `Halcyon.Phlox`.
-`InWorldz/InWorldz.PhysxPhysics/` is not in the solution: it is the old PhysX plugin,
-being ported to Jolt Physics (ADR physics/0002). `bin/` holds run-time data (sample config, default assets,
+The physics engine is `InWorldz/Halcyon.Physics/` (Jolt Physics, ADR physics/0002), ported
+from the PhysX plugin, which is gone. `bin/` holds run-time data (sample config, default assets,
 library inventory), not build output.
 
 ## Rules that are easy to break
