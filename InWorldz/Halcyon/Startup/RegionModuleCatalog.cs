@@ -131,7 +131,6 @@ namespace OpenSim
             typeof(OpenSim.Region.CoreModules.Avatar.Profiles.AvatarProfilesModule),
             typeof(OpenSim.Region.CoreModules.Avatar.Search.AvatarSearchModule),
             typeof(OpenSim.Region.CoreModules.Avatar.Vegetation.VegetationModule),
-            typeof(OpenSim.Region.CoreModules.Capabilities.ObjectAddModule),
             typeof(OpenSim.Region.CoreModules.CloudModule),
             typeof(OpenSim.Region.CoreModules.Scripting.DynamicTexture.DynamicTextureModule),
             typeof(OpenSim.Region.CoreModules.Scripting.EmailModules.EmailModule),

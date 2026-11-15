@@ -193,32 +193,23 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     IRequestHandler requestHandler;
 
                     requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardTaskUpdatePath, ScriptTaskInventory);
-                    m_Caps.RegisterHandler("UpdateScriptTaskInventory", requestHandler);
                     m_Caps.RegisterHandler("UpdateScriptTask", requestHandler);
 
                     requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardUpdatePath, NoteCardAgentInventory);
                     m_Caps.RegisterHandler("UpdateNotecardAgentInventory", requestHandler);
-                    m_Caps.RegisterHandler("UpdateScriptAgentInventory", requestHandler);
                     m_Caps.RegisterHandler("UpdateScriptAgent", requestHandler);
 
                     requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + "/NewFileAgentInventory/", NewAgentInventoryRequest);
                     m_Caps.RegisterHandler("NewFileAgentInventory", requestHandler);
-                    //requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + "/NewFileAgentInventoryVariablePrice/", NewAgentInventoryRequestVariablePrice);
-                    //m_Caps.RegisterHandler("NewFileAgentInventoryVariablePrice", requestHandler);
 
                     requestHandler = new AsyncRequestHandler("POST", m_Caps.CapsBase + m_fetchInventoryPath, AsyncFetchInventoryDescendents);
-                    m_Caps.RegisterHandler("FetchInventoryDescendents", requestHandler);
-                    m_Caps.RegisterHandler("WebFetchInventoryDescendents", requestHandler); 
                     m_Caps.RegisterHandler("FetchInventoryDescendents2", requestHandler);
-                    m_Caps.RegisterHandler("FetchLibDescendents", requestHandler);
                     m_Caps.RegisterHandler("FetchLibDescendents2", requestHandler);
 
                     requestHandler = new RestStreamHandler("POST", "/CAPS/" + UUID.Random(), FetchInventoryRequest);
-                    m_Caps.RegisterHandler("FetchInventory", requestHandler);
                     m_Caps.RegisterHandler("FetchInventory2", requestHandler);
 
                     requestHandler = new RestStreamHandler("POST", "/CAPS/" + UUID.Random(), FetchLibraryRequest);
-                    m_Caps.RegisterHandler("FetchLib", requestHandler);
                     m_Caps.RegisterHandler("FetchLib2", requestHandler);
 
                     requestHandler = new RestStreamHandler("POST", "/CAPS/" + UUID.Random(), CopyInventoryFromNotecard);
