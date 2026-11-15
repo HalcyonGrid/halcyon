@@ -1,6 +1,6 @@
 # 0016. Configuration moves to TOML, read by a Halcyon-owned layer
 
-- Status: Accepted, refined by 0017 (points 5 and 7 are amended there; where this record and 0017 differ, 0017 governs). Design decided and the conversion approach proven by a spike; implementation is brief 07
+- Status: Implemented (brief 07; the configuration layer in c8be831c, the loader and nini-core's removal in 23e81379 and d50f41d3, the converter and samples in 988396cb). Accepted, refined by 0017 and 0018 (points 5 and 7 are amended there; where this record and 0017 differ, 0017 governs)
 - Date: 2026-11-12
 
 ## Context
