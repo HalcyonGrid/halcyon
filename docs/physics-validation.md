@@ -1,0 +1,212 @@
+# Physics validation in a viewer
+
+Halcyon's physics engine is now Jolt Physics (ADR physics/0002, physics/0003). Before this,
+every region's content was built and tuned against PhysX 3.2. The port kept Halcyon's own
+code: the command queue, the hover, move-to-target and look-at controllers, the avatar
+logic and the vehicle model. Only the engine calls underneath were translated. Unit tests
+check that a box rests, a ball bounces, an avatar climbs a step and a car drives. They cannot
+tell you whether any of it feels right. This list is for someone who knows how the grid's
+content should behave to go through in a viewer.
+
+Every check below says what to try, what PhysX did, what may differ, and what tunes it. A
+**setting** is in the `[Jolt]` section of `Halcyon.ini` (see `bin/Halcyon.sample.ini`; an old
+`[InWorldz.PhysxPhysics]` section is read when there is no `[Jolt]`). A **constant** is in the
+code under `InWorldz/Halcyon.Physics/` and needs a rebuild to change. Where nothing tunes a
+difference, it says so.
+
+## How to run it
+
+- Use Firestorm's OpenSim build (the target viewer, ADR 0022) on a region you can reset.
+- Bring real content from the grid: an OAR of a busy region, residents' vehicles, scripted
+  doors and elevators, a combat or ball game if the grid has one. Freebie scripts matter;
+  they are what residents run.
+- For each check, write down one of: **same**, **different but acceptable**, or
+  **regression**, with the object and what you saw. Refer to checks by number.
+- Watch the simulator log while you test. Lines starting `[Halcyon.Physics]` are the engine's.
+  An error naming `max_bodies`, `max_body_pairs` or `max_contact_constraints` means a table
+  is full (check 32).
+
+## Objects at rest
+
+1. **Small prims resting.** Rez 1 cm, 5 cm and 50 cm physical boxes on the ground, on a
+   table and on each other. They should come to rest flat, not floating, rolling or sinking
+   into what they sit on. Jolt rounds the edges of convex shapes; the port scales that
+   rounding with the prim (a tenth of its smallest half size, at most 5 cm), so even 1 cm
+   cubes should sit flat. Resting prims sink up to 2 mm into each other.
+   *Tune:* `penetration_slop` (default 0.002 m); constant `MAX_CONVEX_RADIUS` in
+   `PhysicsShape.cs`.
+2. **Stacks.** Build a stack of ten physical boxes, and a pyramid. Jolt's solver is
+   different, so stacks settle differently and jitter in different places. Look for stacks
+   that never settle or slowly walk apart.
+   *Tune:* `penetration_slop` (smaller sinks less, but makes big stacks jitter).
+3. **Coming to rest, and `moving_end`.** Drop a scripted physical object that reports
+   `moving_start`/`moving_end`. PhysX decided an object was asleep by its energy. Jolt
+   decides by speed: under 3 cm/s for half a second. Objects stop, and `moving_end` fires, at
+   a slightly different moment. A slow-rolling object may now stop earlier or later.
+   *Tune:* nothing (Jolt has one threshold for the whole region, set in `JoltWorld.cs`).
+4. **Buried objects.** Rez a physical object half inside the ground or inside a wall. Under
+   PhysX an object buried too deep was refused ("critical penetration"). Jolt can always work
+   out which way is out, so the object is pushed out like any other.
+   *Tune:* nothing.
+
+## Friction, bounce, spin and speed
+
+5. **Sliding.** Put physical boxes of each material (stone, metal, glass, wood, flesh,
+   plastic, rubber) on a tilted prim and on a slope of terrain. Jolt has one friction
+   coefficient where PhysX had separate static and dynamic ones. The port uses the dynamic
+   one, so objects start sliding a little earlier: every preset's static friction was 0.05 to
+   0.1 higher. Two materials together are averaged, as under PhysX.
+   *Tune:* the material presets in `Material.cs`; `llSetPhysicsMaterial` per object.
+6. **Bouncing.** Drop balls of each material from 2 m and 10 m. The combined bounciness is the
+   average of the two materials, as before, but bounce heights will differ somewhat. A bounce
+   is a real end and start of a collision (`collision_end`, then `collision_start`).
+   *Tune:* material presets, as above.
+7. **Spinning.** Use `llSetAngularVelocity`, `llApplyRotationalImpulse` and a spinning
+   physical object (a top, a wheel). The spin cap is 28 rad/s, as the PhysX engine set it.
+   Spin slows at the same damping (angular 0.05, linear 0.02).
+   *Tune:* constants `MAX_ANGULAR_VELOCITY`, `DEFAULT_ANGULAR_DAMPING`,
+   `DEFAULT_LINEAR_DAMPING` in `JoltActorFactory.cs`.
+8. **Very fast objects.** Push a physical object above 500 m/s (an `llApplyImpulse`
+   cannon). Jolt caps linear speed at 500 m/s. The PhysX engine set no cap.
+   *Tune:* nothing in the port; it would be `MaxLinearVelocity` in `JoltActorFactory.cs`.
+9. **Bullets and thrown objects.** Fire small fast physical bullets at thin walls and at the
+   ground, and throw objects hard. Continuous collision stops them going through. Jolt's
+   version follows straight-line motion only, so a small object that is both fast and spinning
+   can still pass through a thin wall where PhysX caught it.
+   *Tune:* `use_ccd` (default true; off lets small fast objects through the terrain).
+
+## Collision events, phantoms and volumes
+
+These should be unchanged. The port spent most of its effort on making Jolt report exactly
+what PhysX did.
+
+10. **Collision events.** A scripted object that reports `collision_start`, `collision`,
+    `collision_end` and the `land_collision_*` events. Drop it on a table, slide it off onto the
+    ground, pick it up. Each event should come once, at the right time, and no
+    `collision_end` should arrive while it rests. A linkset reports its root as the other party.
+    A child prim that has its own collision script hears its own touches.
+11. **Scripts that reset or change state while touching.** An object resting on something
+    resets its script, or changes state, and subscribes to collisions again. Under PhysX the
+    touch was then counted twice and `collision_end` never came. It now reports the existing
+    touch once and ends it properly. A changed behaviour, on purpose.
+12. **Re-rezzed or relinked while on the ground.** Make an object physical, link it, or
+    change its shape while it rests on the ground, then lift it. Under PhysX the
+    `land_collision_end` and the next `land_collision_start` never came after such a change.
+    They now do. A changed behaviour, on purpose.
+13. **Volume detect.** A volume-detect prim (a door trigger, a teleporter pad) reports
+    physical objects and avatars that pass through it, does not block them, and ignores
+    non-physical prims moved through it.
+14. **Phantom.** A physical phantom object passes through prims without events and still lands
+    on the ground.
+15. **`llCastRay`.** Cast rays at terrain, prims, meshes and avatars, with and without the
+    filtering flags. Hits on a linkset report the root prim, as before. The face index of a hit
+    is not reported (it was the PhysX triangle number; nothing in Halcyon used it).
+
+## Avatars
+
+16. **Walking and running.** Walk and run on flat ground, up and down stairs, and up slopes.
+    Speed, the 0.6 s ramp-up and running at double speed are as before. Stairs up to 45 cm
+    are climbed. Slopes up to 65 degrees are walked up at full speed. Avatars are held at the
+    foot of steeper ones. Look at the feel at the top and bottom of stairs, and on
+    uneven terrain.
+    *Tune:* constants `STEP_OFFSET` (0.45 m) and `MAX_WALKABLE_SLOPE` (65°) in
+    `JoltCharacter.cs`.
+17. **Walking into things.** Walk into walls, corners, small prims and doorways. The avatar
+    should stop at walls without jitter and fit through doors it fitted through before.
+    Walking into a physical object pushes it, as before. **Known, kept from PhysX:** the push
+    also spins the object hard, because the old code passes the force's point in the wrong
+    frame. Balls and crates spin when walked into. The fix is one line
+    (`KickOrRideOnPrim` in `JoltCharacter.cs`) and is the owner's call.
+18. **Avatars and avatars.** Walk into another avatar, and push one along. Each should be told
+    once, the walker should not pass through, and the pushed avatar moves on its own next frame
+    (up to about 33 ms later than under PhysX). Watch for stuttering when two avatars stand
+    touching.
+19. **Riding.** Stand on a large physical platform (more than 1.25 m across) that moves. After
+    about a second the avatar rides it. Small platforms, and non-physical (scripted) moving
+    prims, do not carry the avatar sideways. A rising non-physical elevator lifts it. That was
+    PhysX's behaviour too. Try a spinning platform: riding now follows its rotation through
+    Jolt's ground velocity, which has not been compared with PhysX.
+    *Tune:* constant `MIN_RIDEON_HALF_EXTENTS` in `JoltCharacter.cs` and
+    `CharacterRideOnBehavior.cs`.
+20. **Things falling on avatars.** Drop a physical object on an avatar. Both are told. The
+    avatar is not knocked over. Objects slide off an avatar's head (the capsule is rounded),
+    as under PhysX.
+21. **Flying, landing, sitting, changing height.** Fly, stop flying and land. Sit on and stand
+    up from objects. Change shape (avatar height). A height change rebuilds the avatar's
+    collision shape and keeps its touches without new events.
+22. **Logging in or teleporting into the ground.** An avatar placed inside the terrain or a
+    prim is pushed out.
+
+## Vehicles
+
+The vehicle model is Halcyon's and is unchanged, but it stands on the engine's contacts,
+friction and timing. Vehicles creators tuned by feel are where complaints are most likely.
+Only two cases are covered by tests (a car drives straight, a balloon hovers).
+
+23. **Each vehicle type.** Drive residents' cars, boats, planes, balloons and sleds: turn,
+    bank, climb, hover over water and land, take off and land, collide with walls. Compare
+    with how they handled before. Deflection, banking, vertical attraction, wind and mouselook
+    steering have no tests at all.
+24. **Parked vehicles.** Leave a vehicle on a slope and on flat ground. It should go to sleep
+    and stay put. If vehicles creep instead of settling, the rule that drops small forces on a
+    sleeping vehicle (`VehicleMotor.CanApply`) is wrong.
+25. **Hovering and floating objects.** `llSetHoverHeight`, `llMoveToTarget`, `llLookAt`,
+    `llRotLookAt` and buoyancy on non-vehicles: they should hold height and aim as before.
+26. **Asymmetric spinning linksets.** A physical linkset of uneven shape that spins (a
+    propeller, a lopsided wheel). Jolt may choose its principal axes differently from PhysX,
+    which changes which way some of the vehicle's angular code goes. Not checked.
+
+## Shapes
+
+27. **Meshes and sculpties.** Rez physical meshes and sculpties (vehicles, furniture,
+    creatures) and walk on non-physical ones (floors, stairs, terrain sculpties). Convex
+    decomposition is now the managed decomposer that was already in the tree. The Windows-only
+    HACD library is gone. Hulls differ, so some objects sit or collide slightly differently.
+    Hulls HACD left in an existing `hacd_hulls.cache.db3` are still used. Physics shapes stored
+    inside objects by PhysX cannot be read, so those prims are meshed again on first load.
+28. **Cut, hollow and twisted prims.** Physical prims with path cuts, hollows, twists and the
+    "prim" physics shape type. These now go through the managed decomposer too. Also check
+    open issue #138 (physics shape ignores slice) and #117 (shape type lost on restart).
+
+## Terrain
+
+29. **Region edges and crossings.** Walk, drive and roll a ball across every region edge, and
+    stand within a metre of each. The terrain now runs 2 m past every edge, as PhysX's terrain
+    mesh did; nothing should fall through there.
+30. **Terrain edits.** Raise, lower and smooth terrain under resting objects and avatars, and
+    load a RAW terrain. Objects resting on changed terrain should wake and settle on the new
+    surface. Check open issue #89 (bumps after loading a raw terrain).
+31. **Terrain in general.** Terrain is a height field where PhysX used a triangle mesh. Objects
+    should snag less on triangle edges. Otherwise the surface is the same.
+
+## Load
+
+32. **A busy region.** Load the largest OAR available and leave physical objects, avatars and
+    vehicles running. Watch the simulator's physics frame rate and the log. If a table is full,
+    Jolt drops contacts rather than slowing down: objects fall through each other, and the log
+    names the setting to raise.
+    *Tune:* `max_bodies` (default 131072; every prim that is not phantom counts),
+    `max_body_pairs` (131072), `max_contact_constraints` (65536).
+
+## Should not have changed
+
+33. A quick check that these are as before: gravity (`gravity`, default -9.8), units, mass from
+    density (`llGetMass` on boxes of each material), the script API, `llSetStatus` axis locks
+    (open issue #39), and collision filtering between physical, phantom and volume-detect
+    objects.
+
+## Known, kept from PhysX on purpose
+
+Each of these is old behaviour that the port kept because changing it would change content.
+You may meet them while testing. Each is the owner's call:
+
+- The avatar's push spins what it pushes (check 17).
+- Commands sent to a prim while it is being linked (a position, a material, a collision
+  subscription) are lost. A script that links and immediately configures the child may see
+  this.
+- `PhysUtil.Rot2Euler` computes a wrong Z angle whenever X or Y is non-zero. Only the vehicle
+  code uses it, and the vehicles were tuned with it.
+- The axis lock is applied after each step, so one frame of rotation about a locked axis gets
+  through.
+- Setting the position of a free physical object does nothing unless it is selected (being
+  edited).

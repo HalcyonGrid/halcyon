@@ -7,5 +7,5 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | # | Decision | Status | Decided |
 | --- | --- | --- | --- |
 | 0001 | [PhysX is the physics engine; BasicPhysics is the fallback](0001-physx-physics-engine.md) | Superseded by physics/0002 as to the engine (2026-11-12) and by physics/0003 as to the fallback (2026-11-13). | before 2015-09-11 (exact date not recorded); fallback role recorded 2015-09-28 |
-| 0002 | [Jolt Physics replaces PhysX](0002-jolt-physics-replaces-physx.md) | Accepted (engine chosen and proven by a spike; the port itself is in progress); keeping basic physics superseded by physics/0003 | 2026-11-12 |
+| 0002 | [Jolt Physics replaces PhysX](0002-jolt-physics-replaces-physx.md) | Accepted (engine chosen and proven by a spike; the port finished on 2026-11-14, see `docs/physics-validation.md`); keeping basic physics superseded by physics/0003 | 2026-11-12 |
 | 0003 | [Jolt is the only physics engine; basic physics goes](0003-jolt-is-the-only-physics-engine.md) | Accepted | 2026-11-13 |
