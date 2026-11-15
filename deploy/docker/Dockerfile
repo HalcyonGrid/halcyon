@@ -1,0 +1,148 @@
+# syntax=docker/dockerfile:1.7
+
+# The Halcyon container images (ADR 0028): one multi-stage Dockerfile, one target per image,
+# built together by docker-bake.hcl. Context: the repository root.
+#
+#   docker buildx bake -f deploy/docker/docker-bake.hcl
+#
+# Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
+# halcyon-aperture, halcyon-tools. Grid mode only; standalone has no image.
+
+# The SDK matches mise.toml (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
+# time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
+# docs/containers.md says how to update them.
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:65f3c7c6a25a239ab3e6719f2896147e7b68242ff2d8818dd70498bde6ef8bea
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649
+
+
+FROM ${SDK_IMAGE} AS build
+# The version of the build ("1.2.3"); empty keeps the one in Directory.Build.props.
+ARG VERSION=
+WORKDIR /src
+COPY . .
+# Framework-dependent, Release, linux-x64. The NuGet cache is a BuildKit cache mount, so a rebuild restores nothing.
+RUN --mount=type=cache,target=/root/.nuget/packages \
+    set -eu; \
+    version_arg=""; \
+    if [ -n "${VERSION}" ]; then version_arg="-p:VersionPrefix=${VERSION}"; fi; \
+    for project in \
+        simulator:InWorldz/Halcyon/Halcyon.csproj \
+        userserver:OpenSim/Grid/UserServer/Halcyon.UserServer.csproj \
+        gridserver:OpenSim/Grid/GridServer/Halcyon.GridServer.csproj \
+        messagingserver:OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj \
+        aperture:InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj \
+        tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
+    do \
+        dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \
+            -p:UseAppHost=false ${version_arg} -o "/out/${project%%:*}"; \
+    done
+# The directories the images mount or write to, owned by the image's user (the chiseled runtime has no shell to make them).
+RUN mkdir -p /rootfs/config /rootfs/data /rootfs/tmp && chmod 1777 /rootfs/tmp
+
+
+# The base of every runtime image: the same layers in all six, so a node pulls them once.
+FROM ${RUNTIME_IMAGE} AS runtime
+ARG VERSION=
+ARG REVISION=
+ARG SOURCE=https://github.com/HalcyonGrid/halcyon
+LABEL org.opencontainers.image.source="${SOURCE}" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.licenses="BSD-3-Clause" \
+      org.opencontainers.image.vendor="Halcyon" \
+      org.opencontainers.image.base.name="mcr.microsoft.com/dotnet/aspnet"
+# /config: private configuration, mounted read-only. /data: the one writable volume. /tmp.
+# The application is in /app and the process runs as "app" (UID and GID 1654). Run with a read-only root filesystem.
+COPY --from=build --chown=1654:1654 /rootfs/config /config
+COPY --from=build --chown=1654:1654 /rootfs/data /data
+COPY --from=build --chown=1654:1654 /rootfs/tmp /tmp
+COPY LICENSE /licenses/Halcyon-LICENSE.txt
+COPY ThirdPartyLicenses /licenses/ThirdPartyLicenses
+ENV HALCYON_CONFIG_DIR=/config \
+    HALCYON_DATA_DIR=/data \
+    DOTNET_EnableDiagnostics=0
+WORKDIR /app
+USER 1654:1654
+VOLUME ["/data"]
+
+
+# ---- the simulator: one region per process --------------------------------------------------------
+
+FROM runtime AS halcyon-simulator
+COPY --from=build --chown=1654:1654 /out/simulator/ /app/
+# Run-time data it reads from its working directory (what the release archives carry beside it).
+COPY --chown=1654:1654 bin/assets /app/assets
+COPY --chown=1654:1654 bin/inventory /app/inventory
+COPY --chown=1654:1654 bin/data /app/data
+COPY --chown=1654:1654 bin/Halcyon.sample.toml /app/Halcyon.sample.toml
+COPY --chown=1654:1654 deploy/docker/log4net.halcyon.config /app/Halcyon.dll.config
+# Region HTTP (http_listener_port) and the viewers' UDP port (internal_ip_port), by default.
+EXPOSE 9000/tcp 9000/udp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:9000/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30m \
+    CMD ["dotnet", "/app/Halcyon.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.dll"]
+CMD ["-background=true"]
+
+
+# ---- the user server: login, accounts ---------------------------------------------------------------
+
+FROM runtime AS halcyon-userserver
+COPY --from=build --chown=1654:1654 /out/userserver/ /app/
+COPY --chown=1654:1654 bin/inventory /app/inventory
+COPY --chown=1654:1654 deploy/docker/log4net.halcyon.config /app/Halcyon.UserServer.dll.config
+EXPOSE 8002/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8002/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/Halcyon.UserServer.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.UserServer.dll"]
+CMD ["-background=true"]
+
+
+# ---- the grid server: the region list ---------------------------------------------------------------
+
+FROM runtime AS halcyon-gridserver
+COPY --from=build --chown=1654:1654 /out/gridserver/ /app/
+COPY --chown=1654:1654 deploy/docker/log4net.halcyon.config /app/Halcyon.GridServer.dll.config
+EXPOSE 8001/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8001/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/Halcyon.GridServer.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.GridServer.dll"]
+CMD ["-background=true"]
+
+
+# ---- the messaging server: presence and instant messages ---------------------------------------------
+
+FROM runtime AS halcyon-messagingserver
+COPY --from=build --chown=1654:1654 /out/messagingserver/ /app/
+COPY --chown=1654:1654 deploy/docker/log4net.halcyon.config /app/Halcyon.MessagingServer.dll.config
+EXPOSE 8006/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8006/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/Halcyon.MessagingServer.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.MessagingServer.dll"]
+CMD ["-background=true"]
+
+
+# ---- Aperture: textures and meshes for viewers, one per region host -----------------------------------
+
+FROM runtime AS halcyon-aperture
+COPY --from=build --chown=1654:1654 /out/aperture/ /app/
+COPY --chown=1654:1654 bin/aperture.sample.toml /app/aperture.sample.toml
+COPY --chown=1654:1654 deploy/docker/log4net.aperture.config /app/aperture.dll.config
+EXPOSE 8000/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8000/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/aperture.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/aperture.dll"]
+# Aperture reads /config/aperture.toml.
+CMD ["-config=/config/aperture.toml"]
+
+
+# ---- the tools: hc-database (brief 12 adds halcyon-admin) -----------------------------------------------
+# A one-shot command line tool, not a server: no health endpoint, so no HEALTHCHECK.
+
+FROM runtime AS halcyon-tools
+COPY --from=build --chown=1654:1654 /out/tools/ /app/
+ENTRYPOINT ["dotnet", "/app/hc-database.dll"]
