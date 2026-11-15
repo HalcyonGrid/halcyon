@@ -15242,22 +15242,26 @@ namespace InWorldz.Phlox.Engine
             return str;
         }
 
+        // The text llJsonGetValue and llJsonSetValue give back for a value: JSON_TRUE, JSON_FALSE and JSON_NULL
+        // for those three, the bare text of a number or string, and compact JSON for an array or object.
         private string OSDToJsonStringValue(OSD specVal)
         {
-            string ret;
             switch (specVal.Type)
             {
                 case OSDType.Boolean:
-                    ret = specVal.AsBoolean() ? ScriptBaseClass.JSON_TRUE : ScriptBaseClass.JSON_FALSE;
-                    break;
+                    return specVal.AsBoolean() ? ScriptBaseClass.JSON_TRUE : ScriptBaseClass.JSON_FALSE;
+                case OSDType.Integer:
+                    return specVal.AsInteger().ToString(System.Globalization.CultureInfo.InvariantCulture);
                 case OSDType.Real:
-                    ret = specVal.AsReal().ToString("0.0#####");
-                    break;
+                    return specVal.AsReal().ToString("0.0#####", System.Globalization.CultureInfo.InvariantCulture);
+                case OSDType.String:
+                    return specVal.AsString();
+                case OSDType.Array:
+                case OSDType.Map:
+                    return LslJson.Serialize(specVal);
                 default:
-                    ret = specVal.ToString();
-                    break;
+                    return ScriptBaseClass.JSON_NULL;
             }
-            return ret;
         }
 
         public string llJsonGetValue(string json, LSL_List specifiers)
@@ -15265,12 +15269,11 @@ namespace InWorldz.Phlox.Engine
             json = StripBOM(json);
             try
             {
-                OSD o = LitJsonOSD.DeserializeJson(json);
+                OSD o = LslJson.Parse(json);
+                if (o == null) return ScriptBaseClass.JSON_INVALID;
                 OSD specVal = JsonGetSpecific(o, specifiers, 0);
                 if (specVal == null) return ScriptBaseClass.JSON_INVALID;
-                string ret = OSDToJsonStringValue(specVal);
-                if (String.IsNullOrEmpty(ret)) return ScriptBaseClass.JSON_NULL;
-                return ret;
+                return OSDToJsonStringValue(specVal);
             }
             catch (Exception)
             {
@@ -15286,10 +15289,9 @@ namespace InWorldz.Phlox.Engine
                 // Special case an empty string as meaning empty list
                 if (String.IsNullOrEmpty(text))
                     return new LSL_List();
-                LitJson.JsonData json = DetectJson(text);
-                if (json == null)
-                    json = new LitJson.JsonData(text);  // interpret non-json as a string
-                OSD o = LitJsonOSD.DeserializeJson(json);
+                OSD o = DetectJson(text);
+                if (o == null)
+                    o = LslJson.StringValue(text);  // interpret non-json as a string
                 return JsonNode2List(o);
             }
             catch (Exception)
@@ -15326,7 +15328,7 @@ namespace InWorldz.Phlox.Engine
                 List<object> resp = new List<object>();
                 OSDArray ar = node as OSDArray;
                 foreach (OSD o in ar)
-                    resp.Add(JsonNode2ListElement(o, false));
+                    resp.Add(JsonNode2ListElement(o));
 
                 return new LSL_List(resp);
             }
@@ -15338,7 +15340,7 @@ namespace InWorldz.Phlox.Engine
                 foreach (KeyValuePair<string, OSD> o in ar)
                 {
                     resp.Add(o.Key.ToString());
-                    resp.Add(JsonNode2ListElement(o.Value, false));
+                    resp.Add(JsonNode2ListElement(o.Value));
                 }
                 return new LSL_List(resp);
             }
@@ -15346,67 +15348,25 @@ namespace InWorldz.Phlox.Engine
             throw new Exception(ScriptBaseClass.JSON_INVALID);
         }
 
-        // This function returns the stringified version of a JSON array/object element
-        private object JsonNode2ListElement(OSD node, bool nested)
+        // The list element for a member of a JSON array or object: scalars become LSL values, and a nested
+        // array or object becomes its JSON text.
+        private object JsonNode2ListElement(OSD node)
         {
-            if (node.Type == OSDType.Integer)
+            switch (node.Type)
             {
-                return node.AsInteger();
-            }
-            else if (node.Type == OSDType.Boolean)
-            {
-                if (nested)
-                    return (node.AsBoolean() ? "true" : "false");
-                else
-                    return (node.AsBoolean() ? ScriptBaseClass.JSON_TRUE : ScriptBaseClass.JSON_FALSE);
-            }
-            else if (node.Type == OSDType.Real)
-            {
-                if (nested)
-                    return ((float)node.AsReal()).ToString("0.0#####");
-                else
+                case OSDType.Integer:
+                    return node.AsInteger();
+                case OSDType.Boolean:
+                    return node.AsBoolean() ? ScriptBaseClass.JSON_TRUE : ScriptBaseClass.JSON_FALSE;
+                case OSDType.Real:
                     return (float)node.AsReal();
-            }
-            else if (node.Type == OSDType.UUID)
-            {
-                return node.AsString();
-            }
-            else if (node.Type == OSDType.String)
-            {
-                if (nested)
-                    return "\""+node.AsString()+"\"";
-                else
+                case OSDType.String:
                     return node.AsString();
-            }
-            else if (node.Type == OSDType.Unknown)
-            {
-                if (nested)
-                    return "null";
-                else
+                case OSDType.Unknown:
                     return ScriptBaseClass.JSON_NULL;
-            }
-            else if (node.Type == OSDType.Array)
-            {
-                string resp = String.Empty;
-                OSDArray ar = node as OSDArray;
-                foreach (OSD o in ar)
-                {
-                    if (!String.IsNullOrEmpty(resp)) resp += ",";
-                    resp += JsonNode2ListElement(o, true);
-                }
-
-                return "[" + resp + "]";
-            }
-            else if (node.Type == OSDType.Map)
-            {
-                string resp = String.Empty;
-                OSDMap ar = node as OSDMap;
-                foreach (KeyValuePair<string, OSD> o in ar)
-                {
-                    if (!String.IsNullOrEmpty(resp)) resp += ",";
-                    resp += "\""+o.Key.ToString() + "\":" + JsonNode2ListElement(o.Value, true).ToString();
-                }
-                return "{" + resp + "}";
+                case OSDType.Array:
+                case OSDType.Map:
+                    return LslJson.Serialize(node);
             }
 
             throw new Exception(ScriptBaseClass.JSON_INVALID);
@@ -15423,7 +15383,7 @@ namespace InWorldz.Phlox.Engine
                     {
                         array.Add(ListToJson(o));
                     }
-                    return LitJsonOSD.SerializeJsonString(array);
+                    return LslJson.Serialize(array);
                 }
                 else if (type == ScriptBaseClass.JSON_OBJECT)
                 {
@@ -15434,22 +15394,23 @@ namespace InWorldz.Phlox.Engine
                             return ScriptBaseClass.JSON_INVALID;
                         if (i + 1 >= values.Data.Length)
                             return ScriptBaseClass.JSON_INVALID;
-                        map.Add((string)values.Data[i], ListToJson(values.Data[i + 1]));
+                        map[(string)values.Data[i]] = ListToJson(values.Data[i + 1]); // a repeated key: the last value wins, as when reading
                     }
-                    return LitJsonOSD.SerializeJsonString(map);
+                    return LslJson.Serialize(map);
                 }
                 return ScriptBaseClass.JSON_INVALID;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return ex.Message;
+                return ScriptBaseClass.JSON_INVALID;
             }
         }
 
         double FloatAsDouble(float val)
         {
-            // force accurate to 6 digits only, but double form
-            return ((double)(int)(((float)val * 100000.0) + 0.5)) / 100000.0;
+            // the float's own shortest digits (0.1f is 0.1, not 0.10000000149), to the 6 decimals LSL shows
+            double shortest = double.Parse(val.ToString("R", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
+            return Math.Round(shortest, 6, MidpointRounding.AwayFromZero);
         }
 
         private bool IsJsonFramed(string str, char start, char end)
@@ -15457,71 +15418,26 @@ namespace InWorldz.Phlox.Engine
             return ((str.Length >= 2) && (str[0] == start) && (str[str.Length - 1] == end));
         }
 
-        // This function returns null for JSON_INVALID cases.
-        private LitJson.JsonData DetectJson(string orig)
+        // Reads text that is JSON, or one of the JSON_TRUE/JSON_FALSE/JSON_NULL constants; returns null for JSON_INVALID cases.
+        private OSD DetectJson(string orig)
         {
-            string trimmed = orig.Trim();
+            if (orig == ScriptBaseClass.JSON_FALSE)
+                return OSD.FromBoolean(false);
+
+            if (orig == ScriptBaseClass.JSON_TRUE)
+                return OSD.FromBoolean(true);
+
+            if (orig == ScriptBaseClass.JSON_NULL)
+                return new OSD();
 
             try
             {
-                if (trimmed == String.Empty)
-                    return null;
-
-                if (IsJsonFramed(trimmed, '[', ']'))
-                    return LitJson.JsonMapper.ToObject(trimmed);
-
-                if (IsJsonFramed(trimmed, '{', '}'))
-                    return LitJson.JsonMapper.ToObject(trimmed);
-
-                if (trimmed == ScriptBaseClass.JSON_FALSE)
-                    return new LitJson.JsonData(false);
-
-                if (trimmed == ScriptBaseClass.JSON_TRUE)
-                    return new LitJson.JsonData(true);
-
-                if (IsJsonFramed(trimmed, '"', '"'))
-                    return new LitJson.JsonData(trimmed.Substring(1, trimmed.Length - 2));
-
-                // If none of the above, it must be numeric.
-                if (trimmed.All(c => "0123456789".Contains(c)))
-                {
-                    long lval = Convert.ToInt64(trimmed);
-                    int ival = (int)lval;
-                    return (lval == (long)ival) ? new LitJson.JsonData(ival) : new LitJson.JsonData(lval);
-                }
-
-                if (trimmed.All(c => "-0123456789.eE+".Contains(c)))
-                {
-                    bool isDouble = true;
-                    double val;
-                    try {
-                        val = Convert.ToDouble(trimmed);
-                    }
-                    catch (Exception)
-                    {
-                        isDouble = false;
-                        val = 0.0;
-                    }
-                    if (isDouble)
-                    {
-                        return new LitJson.JsonData(val);
-                    }
-                }
-
-                if (trimmed == "true")
-                    return new LitJson.JsonData(true);
-                if (trimmed == "false")
-                    return new LitJson.JsonData(false);
-                if (trimmed == "null")
-                    return new LitJson.JsonData(null);
+                return LslJson.Parse(orig); // null for empty text
             }
-            catch (LitJson.JsonException)
+            catch (LslJsonException)
             {
-                // Invalid JSON passed to this function (return null)
+                return null; // JSON strings must be quoted (LL testcase expects JSON_INVALID)
             }
-
-            // JSON strings must be quoted (LL testcase expects JSON_INVALID)
-            return null;    // treated as JSON_INVALID
         }
 
         private OSD ListToJson(object o)
@@ -15548,18 +15464,21 @@ namespace InWorldz.Phlox.Engine
                 if (str == ScriptBaseClass.JSON_TRUE)
                     return OSD.FromBoolean(true);
 
-                LitJson.JsonData json;
                 if (IsJsonFramed(str, '[', ']') || IsJsonFramed(str, '{', '}'))
+                    return LslJson.Parse(str);
+
+                if (IsJsonFramed(str, '"', '"'))
                 {
-                    json = LitJson.JsonMapper.ToObject(str);
+                    try
+                    {
+                        return LslJson.Parse(str); // a quoted JSON string: its value, unescaped
+                    }
+                    catch (LslJsonException)
+                    {
+                        // not a valid JSON string: it is just text that happens to contain quotes
+                    }
                 }
-                else
-                {
-                    if (IsJsonFramed(str, '"', '"'))
-                        str = str.Substring(1, str.Length - 2);
-                    json = new LitJson.JsonData(str);
-                }
-                return LitJsonOSD.DeserializeJson(json);
+                return LslJson.StringValue(str);
             }
 
             throw new Exception(ScriptBaseClass.JSON_INVALID);
@@ -15599,14 +15518,9 @@ namespace InWorldz.Phlox.Engine
             str = StripBOM(str);
             try
             {
-                LitJson.JsonData json = LitJson.JsonMapper.ToObject(str);
-                LitJson.JsonType jtype = json.GetJsonType();
-
-                OSD o;
-                if (jtype == LitJson.JsonType.None)
-                    o = new OSDArray();
-                else
-                    o= LitJsonOSD.DeserializeJson(str);
+                // empty or blank text starts a new object if the first specifier is a key, else a new array
+                OSD o = LslJson.Parse(str)
+                    ?? (specifiers.Length > 0 && specifiers.Data[0] is string ? new OSDMap() : (OSD)new OSDArray());
                 JsonSetSpecific(null, o, specifiers, 0, value);
                 return OSDToJsonStringValue(o);
             }
@@ -15721,8 +15635,7 @@ namespace InWorldz.Phlox.Engine
 
             if (spec == null)
             {
-                LitJson.JsonData json = DetectJson(val);
-                return (json == null) ? OSD.FromString(val) : LitJsonOSD.DeserializeJson(json);
+                return DetectJson(val) ?? OSD.FromString(val);
             }
 
             if (spec is int)
@@ -15743,11 +15656,10 @@ namespace InWorldz.Phlox.Engine
         public string llJsonValueType(string str, LSL_List specifiers)
         {
             str = StripBOM(str);
-            LitJson.JsonData json = DetectJson(str);
-            if (json == null)
+            OSD o = DetectJson(str);
+            if (o == null)
                 return ScriptBaseClass.JSON_INVALID;
 
-            OSD o = LitJsonOSD.DeserializeJson(json);
             OSD specVal = JsonGetSpecific(o, specifiers, 0);
             if (specVal == null)
                 return ScriptBaseClass.JSON_INVALID;
