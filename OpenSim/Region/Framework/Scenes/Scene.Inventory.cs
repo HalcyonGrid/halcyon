@@ -1935,7 +1935,15 @@ namespace OpenSim.Region.Framework.Scenes
             UUID newFolderID = UUID.Random();
 
             InventoryFolderBase rootFolder = profile.FindFolderForType((int)FolderType.Root);
-            profile.CreateFolder(category, newFolderID, (short)AssetType.Unknown, rootFolder.ID);
+            if (rootFolder == null || profile.CreateFolder(category, newFolderID, (short)AssetType.Unknown, rootFolder.ID) == null)
+            {
+                // No root to put it under, or the folder rules refused the folder (and logged why): nowhere to put the items.
+                m_log.ErrorFormat(
+                    "[PRIM INVENTORY]: Could not create the folder '{0}' for avatar {1} to hold the items given",
+                    category, AgentID);
+                reason = "user";    // as for an avatar whose inventory cannot be reached: IW_DELIVER_USER
+                return UUID.Zero;
+            }
 
             foreach (UUID itemID in items)
             {

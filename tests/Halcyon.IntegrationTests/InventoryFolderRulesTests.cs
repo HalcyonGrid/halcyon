@@ -38,6 +38,7 @@ using NUnit.Framework;
 using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
+using OpenSim.Framework.Communications.Cache;
 using OpenSim.Region.Framework.Scenes;
 using Halcyon.Data.Inventory.MySQL;
 
@@ -194,6 +195,66 @@ namespace Halcyon.IntegrationTests
             m_scene.HandlePurgeInventoryDescendents(m_client, m_root.ID);
             LetAPurgeFinish();
             Assert.That(m_storage.GetInventorySkeleton(m_agent).Count, Is.EqualTo(21));
+        }
+
+        // ---- callers of a refused or impossible request (review of brief 27) ----
+
+        [Test]
+        public void APurgeOfAFolderThatDoesNotExistOrHangsUnderOneThatDoesNotIsRefusedWithoutAnException()
+        {
+            InventoryFolderBase orphan = NewFolder(UUID.Random(), "orphan");      // its parent is not in the database
+
+            List<string> warnings = CaptureWarnings(() =>
+            {
+                m_scene.HandlePurgeInventoryFolder(m_client, UUID.Random());
+                m_scene.HandlePurgeInventoryDescendents(m_client, UUID.Random());
+                m_scene.HandlePurgeInventoryFolder(m_client, orphan.ID);
+                m_scene.HandlePurgeInventoryDescendents(m_client, orphan.ID);
+                LetAPurgeFinish();
+            });
+
+            Assert.That(warnings.Where(w => w.Contains("threw an exception")), Is.Empty, string.Join("\n", warnings));
+            Assert.That(Stored(orphan.ID), Is.Not.Null, "the orphan was not purged");
+            Assert.That(m_storage.GetAllFolders(m_agent).Count, Is.EqualTo(22), "the skeleton and the orphan");
+        }
+
+        [Test]
+        public void GivingAFolderWhenTheRulesRefuseToCreateItFailsInsteadOfMovingItemsIntoNothing()
+        {
+            // The agent's root is cached by the region, then gone from the database: the create names a parent that is not there.
+            UUID stranger = UUID.Random();
+            foreach (InventoryFolderBase folder in InventorySkeleton.Create(stranger))
+                m_storage.CreateFolder(folder);
+            ((UserProfileManager)m_scene.CommsManager.UserService).PreloadUserCache(
+                new UserProfileData { ID = stranger, FirstName = "No", SurName = "Root" + stranger.ToString().Substring(0, 8) });
+            Assert.That(m_scene.CommsManager.UserService.GetUserDetails(stranger).FindFolderForType((int)FolderType.Root), Is.Not.Null);
+            InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE agentID = @a", ("@a", stranger.ToString()));
+
+            string reason = null;
+            UUID folder2 = UUID.Random();
+            Assert.That(() => folder2 = m_scene.MoveTaskInventoryItems(stranger, "gift", null, new List<UUID>(), out reason), Throws.Nothing);
+
+            Assert.That(folder2, Is.EqualTo(UUID.Zero));
+            Assert.That(reason, Is.EqualTo("user"));
+        }
+
+        [Test]
+        public void TheArchiveLoaderStopsWhenTheRulesRefuseAFolder()
+        {
+            CachedUserInfo user = m_scene.CommsManager.UserService.GetUserDetails(m_agent);
+            OpenSim.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest request =
+                new OpenSim.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest(user, "/", (System.IO.Stream)null, m_scene.CommsManager);
+            // A destination that is not in the agent's inventory: the first folder cannot be created.
+            InventoryFolderImpl nowhere = new InventoryFolderImpl { ID = UUID.Random(), Owner = m_agent, Name = "nowhere" };
+            Dictionary<string, InventoryFolderImpl> created = new Dictionary<string, InventoryFolderImpl>();
+            List<InventoryNodeBase> loaded = new List<InventoryNodeBase>();
+
+            InventoryFolderImpl result = null;
+            Assert.That(() => result = request.ReplicateArchivePathToUserInventory("inventory/A__1/B__2/", true, nowhere, created, loaded), Throws.Nothing);
+
+            Assert.That(result, Is.Null);
+            Assert.That(loaded, Is.Empty);
+            Assert.That(m_storage.GetAllFolders(m_agent).Count, Is.EqualTo(21), "nothing was created");
         }
 
         // ---- no zero parent ----

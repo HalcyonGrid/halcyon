@@ -193,7 +193,10 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
         /// Track the inventory nodes created.  This is distinct from the folders created since for a particular folder
         /// chain, only the root node needs to be recorded
         /// </param>
-        /// <returns>The last user inventory folder created or found for the archive path</returns>
+        /// <returns>
+        /// The last user inventory folder created or found for the archive path; null when the folder rules refused to
+        /// create a folder on the way (logged), in which case nothing below it is created
+        /// </returns>
         public InventoryFolderImpl ReplicateArchivePathToUserInventory(
             string fsPath, 
             bool isDir, 
@@ -263,8 +266,14 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
                 string folderName = rawDirsToCreate[i].Remove(identicalNameIdentifierIndex);
 
                 UUID newFolderId = UUID.Random();
-                m_userInfo.CreateFolder(
-                    folderName, newFolderId, (short)FolderType.None, foundFolder.ID);
+                if (m_userInfo.CreateFolder(
+                    folderName, newFolderId, (short)FolderType.None, foundFolder.ID) == null)
+                {
+                    m_log.ErrorFormat(
+                        "[INVENTORY ARCHIVER]: The folder {0} could not be created under {1}; loading stops at this path",
+                        folderName, foundFolder.ID);
+                    return null;
+                }
                 foundFolder = foundFolder.GetChildFolder(newFolderId);
 
                 // Record that we have now created this folder

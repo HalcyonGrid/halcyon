@@ -668,6 +668,14 @@ namespace OpenSim.Region.Framework.Scenes
                 //make sure the user owns the source folder
                 InventoryFolderBase folder = userProfile.GetFolderAttributes(folderID);
 
+                if (folder == null)
+                {
+                    m_log.ErrorFormat(
+                        "[AGENT INVENTORY]: Not purging descendents of {0} for user {1}, the folder does not exist",
+                        folderID, remoteClient.Name);
+                    return;
+                }
+
                 if (folder.Owner != remoteClient.AgentId)
                 {
                     m_log.ErrorFormat(
@@ -719,6 +727,14 @@ namespace OpenSim.Region.Framework.Scenes
                 //make sure the user owns the source folder
                 InventoryFolderBase folder = userProfile.GetFolderAttributes(folderID);
 
+                if (folder == null)
+                {
+                    m_log.ErrorFormat(
+                        "[AGENT INVENTORY]: Not purging folder of {0} for user {1}, the folder does not exist",
+                        folderID, remoteClient.Name);
+                    return;
+                }
+
                 if (folder.Owner != remoteClient.AgentId)
                 {
                     m_log.ErrorFormat(
@@ -764,6 +780,11 @@ namespace OpenSim.Region.Framework.Scenes
             }
 
             InventoryFolderBase parent = userProfile.GetFolderAttributes(folder.ParentID);
+            if (parent == null)
+            {
+                // A folder under one that does not exist never reached the trash or lost and found.
+                return false;
+            }
             return CheckFolderHeirarchyIsAppropriateForPurge(parent, userProfile);
         }
 
