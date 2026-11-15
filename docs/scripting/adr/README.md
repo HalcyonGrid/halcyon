@@ -1,0 +1,9 @@
+# Scripting: architecture decision records
+
+The behaviour of the LSL API that scripts see (`InWorldz/InWorldz.Phlox.Engine`, the Halcyon.Scripting assembly). The compiler and virtual machine have their own series, [phlox](../../phlox/adr/README.md). Decisions that bind Halcyon as a whole are in the root series, [docs/adr](../../adr/README.md); the rules for writing a record are in [ADR 0000](../../adr/0000-record-architecture-decisions.md).
+
+Numbers are local to this series, which has no gaps. Cite a record from anywhere else as `ADR scripting/NNNN`.
+
+| # | Decision | Status | Decided |
+| --- | --- | --- | --- |
+| 0001 | [System.Text.Json replaces LitJson for the LSL JSON functions, and the odd results go with it](0001-system-text-json-for-lsl-json.md) | Accepted | 2026-11-14 |

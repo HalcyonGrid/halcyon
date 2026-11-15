@@ -58,6 +58,7 @@ Records from 0008 onward document the 2026 modernization.
 | [whip-client](../whip-client/adr/README.md) | The WHIP .NET client (`InWorldz/Halcyon.Whip.Client`), imported with its own records. | 8 |
 | [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement). | 1 |
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
+| [scripting](../scripting/adr/README.md) | The LSL API that scripts see (`InWorldz/InWorldz.Phlox.Engine`): behaviour of its functions. | 1 |
 
 ## Records that changed number
 
