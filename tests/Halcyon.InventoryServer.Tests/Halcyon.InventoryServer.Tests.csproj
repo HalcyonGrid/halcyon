@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The inventory service's own tests (ADR inventory/0002): unit tests of its settings and registrations, and in-process
+    HTTP tests of both ports (Kestrel on free ports, real sockets) over a substitute for the checked inventory storage.
+    The service against MySQL and a real simulator is in tests/Halcyon.ViewerTests.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.InventoryServer.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,37 @@
+# Configuration for the inventory service (Halcyon.InventoryServer, ADR inventory/0002): the grid process that serves
+# the viewer's inventory capabilities from the inventory database. One copy is enough for a grid.
+# Copy this file to inventoryserver.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory)
+# or pass -config=PATH, and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for
+# example HALCYON__INVENTORYSERVER__TOKEN, which is where secrets belong in a container.
+# The file is TOML: text goes in "quotes", numbers do not, and a # starts a comment.
+# Everything that is commented out shows the default.
+
+[InventoryServer]
+    # What IP address to bind both ports to. "*" means every address.
+    #listen_address = "*"
+
+    # The port viewers reach: it serves only capability URLs. This is the one port to publish, and what every
+    # region's [InventoryService] public_url points at (through a proxy, if there is one).
+    #viewer_port = 8004
+
+    # The port the regions reach: the control routes (which carry the token) and the health endpoints
+    # (/health/live, /health/startup, /health/ready). Do not publish it.
+    #internal_port = 8005
+
+    # The token every region sends to register and remove capabilities; it must match [InventoryService] token in
+    # each region's Halcyon.toml. Required. Anyone who knows it can register a capability for any agent.
+    token = ""
+
+    # How long, in seconds, a registered capability lives after the region last renewed it. Regions renew every
+    # 60 seconds, so this bounds how long a crashed region's capabilities keep working.
+    #lease_seconds = 180
+
+    # The MySQL connection string of the inventory database: the regions' [Inventory] inventory_connection_string,
+    # or their core_connection_string when inventory has no database of its own. Required.
+    inventory_connection_string = ""
+
+[Library]
+    # The library every user sees, from the same files the simulator and the user server read, so that the three
+    # agree on its folder and item IDs. Relative to the working directory.
+    #LibrariesXMLFile = "./inventory/Libraries.xml"
+    #LibraryName = "Library"
