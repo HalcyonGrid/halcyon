@@ -68,3 +68,25 @@ jobs:
           name: integration-test-results
           path: TestResults
           retention-days: 5
+
+  containers:
+    name: Container images and the Compose test grid
+    # Needs Docker with Compose v2 and Linux containers: the Linux runners have both. Builds the images (a few
+    # minutes: the test grid's WHIP server compiles from source), brings the grid up, checks it, takes it down.
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Container tests
+        run: mise run test:containers -- --logger "trx;LogFileName=containers.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-test-results
+          path: TestResults
+          retention-days: 5

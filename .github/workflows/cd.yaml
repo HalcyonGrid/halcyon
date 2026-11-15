@@ -5,6 +5,10 @@ name: CD
 # release for a human to review and publish.
 #
 # The version comes from the tag and overrides VersionPrefix in Directory.Build.props.
+#
+# The "images" job builds the container images (deploy/docker, ADR 0028) with that version and pushes them to
+# GitHub's container registry, tagged with the version and sha-<commit> (never "latest"). It is written, not
+# triggered: nothing runs until a version tag is pushed, which is a close-out step.
 
 on:
   push:
@@ -75,3 +79,32 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Halcyon ${HALCYON_VERSION}"
           gh release upload "$GITHUB_REF_NAME" halcyon-"${HALCYON_VERSION}"-"${{ matrix.rid }}".* --clobber
+
+  images:
+    name: Publish container images
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        shell: bash
+        env:
+          GITHUB_OWNER: ${{ github.repository_owner }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" \
+          REVISION="${GITHUB_SHA}" \
+          REGISTRY="ghcr.io/${GITHUB_OWNER,,}" \
+            docker buildx bake -f deploy/docker/docker-bake.hcl --push
