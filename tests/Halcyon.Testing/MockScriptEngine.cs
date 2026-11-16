@@ -121,9 +121,12 @@ namespace InWorldz.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>What the functions that finish asynchronously handed back to their scripts, in order: item, value, delay.</summary>
+        public System.Collections.Generic.List<(UUID Item, object Value, int Delay)> SysReturns { get; } = new System.Collections.Generic.List<(UUID, object, int)>();
+
         public void SysReturn(UUID itemId, object returnVal, int delay)
         {
-            throw new System.NotImplementedException();
+            SysReturns.Add((itemId, returnVal, delay));
         }
 
         public void UpdateTouchData(uint localID, DetectParams[] det)

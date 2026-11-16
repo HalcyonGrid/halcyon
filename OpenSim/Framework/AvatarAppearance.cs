@@ -708,6 +708,18 @@ namespace OpenSim.Framework
         /// </returns>
         public bool SetAttachment(int attachpoint, bool append, UUID item, UUID asset)
         {
+            return SetAttachment(new AvatarAttachment(attachpoint, item, asset), append);
+        }
+
+        /// <summary>
+        /// Set an attachment with everything it records (a bot outfit's attachment also has a source and a name). Same
+        /// rules as <see cref="SetAttachment(int, bool, UUID, UUID)"/>.
+        /// </summary>
+        public bool SetAttachment(AvatarAttachment attachment, bool append)
+        {
+            int attachpoint = attachment.AttachPoint;
+            UUID item = attachment.ItemID;
+
             //            m_log.DebugFormat(
             //                "[AVATAR APPEARANCE]: Setting attachment at {0} with item ID {1}, asset ID {2}",
             //                 attachpoint, item, asset);
@@ -730,9 +742,9 @@ namespace OpenSim.Framework
             }
 
             if (append)
-                AppendAttachment(new AvatarAttachment(attachpoint, item, asset));
+                AppendAttachment(attachment);
             else
-                ReplaceAttachment(new AvatarAttachment(attachpoint, item, asset));
+                ReplaceAttachment(attachment);
 
             return true;
         }   

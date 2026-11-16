@@ -293,6 +293,37 @@ namespace OpenSim.Region.Framework.Interfaces
         bool ChangeBotOutfit(UUID botID, string outfitName, UUID attemptingUser, out string reason);
 
         /// <summary>
+        /// Adds an item of a prim's inventory to a saved outfit, without copying it anywhere (botOutfitAdd). The caller has
+        /// already checked what only it can: that the item is in its own prim, is the prim owner's and may be copied. The
+        /// asset must be an object (the attachment is rezzed from it, at <paramref name="attachPoint"/>, 0 meaning the
+        /// object's own default) or a wearable (it replaces the outfit's wearable of its type). Adding an item whose name
+        /// the outfit already has as an attachment replaces that attachment.
+        /// </summary>
+        /// <param name="ownerID">The owner of the outfit and of the prim</param>
+        /// <param name="outfitName">The saved outfit, which must exist</param>
+        /// <param name="itemID">The item's id in the prim's inventory</param>
+        /// <param name="itemName">The item's name, which botOutfitRemove matches</param>
+        /// <param name="assetID">The item's asset</param>
+        /// <param name="attachPoint">Where to attach an object; ignored for a wearable</param>
+        /// <param name="reason">Why it failed, or null</param>
+        BotOutfitResult AddOutfitItem(UUID ownerID, string outfitName, UUID itemID, string itemName, UUID assetID, int attachPoint, out string reason);
+
+        /// <summary>
+        /// Removes the attachment named <paramref name="itemName"/> from a saved outfit (botOutfitRemove). Wearables have
+        /// no name in an outfit and can only be replaced.
+        /// </summary>
+        BotOutfitResult RemoveOutfitItem(UUID ownerID, string outfitName, string itemName, out string reason);
+
+        /// <summary>
+        /// Saves what a live bot is wearing now as a new (or replaced) outfit of the user (botOutfitSaveAs). Attachments
+        /// still being rezzed on the bot are not in it.
+        /// </summary>
+        /// <param name="botID">The bot</param>
+        /// <param name="newOutfitName">The name to save it as</param>
+        /// <param name="attemptingUser">The user attempting this operation; the outfit becomes theirs</param>
+        BotOutfitResult SaveBotOutfitAs(UUID botID, string newOutfitName, UUID attemptingUser, out string reason);
+
+        /// <summary>
         /// Gets all bot outfits owned by the user
         /// </summary>
         /// <param name="userID">The user to check for</param>
@@ -469,5 +500,18 @@ namespace OpenSim.Region.Framework.Interfaces
         Success,
         UserNotFound,
         BotNotFound,
+    }
+
+    /// <summary>
+    /// The result of a change to a saved outfit. The values are those of the LSL constants BOT_SUCCESS, BOT_NOT_FOUND
+    /// and BOT_ERROR, which the functions return as they are.
+    /// </summary>
+    public enum BotOutfitResult
+    {
+        Success = 0,
+        /// <summary>No such outfit, bot or attachment</summary>
+        NotFound = -1,
+        /// <summary>Refused or failed; the reason says why</summary>
+        Error = -3,
     }
 }

@@ -8,7 +8,8 @@ namespace InWorldz.Testing
 {
     /// <summary>
     /// A communications manager with a user service that knows nobody, so code that looks up
-    /// user names (the region archiver's user list, for one) runs without a user server.
+    /// user names (the region archiver's user list, for one) runs without a user server, and an avatar service that keeps
+    /// bot outfits in memory.
     /// </summary>
     public class TestCommunicationsManager : CommunicationsManager
     {
@@ -17,7 +18,11 @@ namespace InWorldz.Testing
             : base(serversInfo, httpServer, assetCache, libraryRootFolder)
         {
             m_userService = new EmptyUserProfileManager(this);
+            m_avatarService = Outfits;
         }
+
+        /// <summary>The avatar service: bot outfits kept in memory.</summary>
+        public MemoryAvatarService Outfits { get; } = new MemoryAvatarService();
 
         private class EmptyUserProfileManager : UserProfileManager
         {

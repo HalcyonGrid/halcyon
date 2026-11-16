@@ -560,5 +560,8 @@ namespace Halcyon.Phlox.Glue
         int llScaleByFactor(float scaling_factor);
         void llScriptProfiler(int flags);
         int llGetSPMaxMemory();
+        void botOutfitAdd(string outfitName, string itemName, int attachPoint);//Returns int via async return
+        void botOutfitRemove(string outfitName, string itemName);//Returns int via async return
+        void botOutfitSaveAs(string botID, string newOutfitName);//Returns int via async return
     }
 }

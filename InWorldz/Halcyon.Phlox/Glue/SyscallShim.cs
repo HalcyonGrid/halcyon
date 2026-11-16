@@ -598,6 +598,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llScaleByFactor,       //533
 				Shim_llScriptProfiler,      //534
 				Shim_llGetSPMaxMemory,      //535
+				Shim_botOutfitAdd,          //536
+				Shim_botOutfitRemove,       //537
+				Shim_botOutfitSaveAs,       //538
         };
 
         public void SetScriptEventFlags()
@@ -5726,6 +5729,49 @@ namespace Halcyon.Phlox.Glue
             int ret = self._systemAPI.llGetSPMaxMemory();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_botOutfitAdd(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.botOutfitAdd(p0, p1, p2);
+            });
+        }
+
+        static private void Shim_botOutfitRemove(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.botOutfitRemove(p0, p1);
+            });
+        }
+
+        static private void Shim_botOutfitSaveAs(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.botOutfitSaveAs(p0, p1);
+            });
         }
     }
 }

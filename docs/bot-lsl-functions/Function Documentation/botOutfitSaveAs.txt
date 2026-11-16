@@ -1,0 +1,20 @@
+Function: integer botOutfitSaveAs(key botID, string newOutfitName);
+
+Saves what a bot is wearing now as a saved outfit of the script owner, under a new name (or over an outfit of that name). botSetOutfit saves the owner's appearance; this saves the bot's, including attachments added from a prim by botOutfitAdd. To copy one saved outfit to another name, apply it to a bot with botChangeOutfit and save the bot.
+
+botID - the bot, which the script owner must have permission to command.
+newOutfitName - the name to save it under.
+
+Returns BOT_SUCCESS, BOT_NOT_FOUND (no such bot, or not one the owner may command) or BOT_ERROR (not a key, an empty name, or the owner already has the most outfits allowed). The reason is said on the debug channel.
+
+An owner may have 40 saved outfits (the setting MaximumNumberOfBotOutfits in [BotSettings] changes it). Saving over an outfit of the same name does not count as a new one. botSetOutfit has the same limit.
+
+Attachments the bot is still being given are not in the saved outfit, so wait until the bot has them all before saving.
+
+Example: bot Outfit From Prim.lsl
+
+See Also:
+	botOutfitAdd,
+	botOutfitRemove,
+	botSetOutfit,
+	botChangeOutfit
