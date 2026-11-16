@@ -92,7 +92,10 @@ namespace OpenSim.Region.Framework.Scenes
 
             // The export bit keeps the rule the rez always had: kept where the part's everyone mask has it, cleared elsewhere.
             uint export = result.Everyone & Export;
-            uint baseCut = (itemBase & ~Export) | export;
+            // The base is also cut by the item's current mask: a copy bought or taken from someone else's object folds the contents'
+            // next-owner restrictions into current but not into base (GetNewItemPermissions), and an owner-mask edit is capped by the base.
+            // Cutting here only narrows, and also covers the items already stored; changing GetNewItemPermissions would not.
+            uint baseCut = (itemBase & itemCurrent & ~Export) | export;
             uint currentCut = (itemCurrent & ~Export) | export;
 
             result.Base &= baseCut;
