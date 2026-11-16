@@ -1,0 +1,41 @@
+# Replayed by LslParityTests. One case per line: the case as the Second Life harness reads it (suite parity),
+# a tab, the expected answer as harness tokens joined by |, a tab, the level of that answer.
+# Tokens: s: string (percent-encoded), i: integer, f: float; a list argument sits between [ and ].
+# Levels: Measured (run in Second Life), Documented (the wiki or C99), Recalled (an issue's report), Known.
+# Source: sl-checks/requests/24-parity/gen.py in the handoff folder; nothing here is Measured yet (register row
+# 'Hex float casts (#64), llList2ListStrided on short lists (#113)').
+str-0-0|llList2ListStrided|i:0|i:-1|i:0|[|]		Known
+str-0-1|llList2ListStrided|i:0|i:-1|i:1|[|]		Known
+str-0-2|llList2ListStrided|i:0|i:-1|i:2|[|]		Known
+str-0-3|llList2ListStrided|i:0|i:-1|i:3|[|]		Known
+str-0-4|llList2ListStrided|i:0|i:-1|i:4|[|]		Known
+str-1-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|]	i:1	Recalled
+str-1-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|]	i:1	Recalled
+str-1-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|]	i:1	Recalled
+str-1-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|]	i:1	Recalled
+str-1-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|]	i:1	Recalled
+str-2-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|]	i:1|i:2	Known
+str-2-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|]	i:1|i:2	Known
+str-2-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|]	i:1	Known
+str-2-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|]	i:1	Known
+str-2-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|]	i:1	Known
+str-3-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|i:3|]	i:1|i:2|i:3	Known
+str-3-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|i:3|]	i:1|i:2|i:3	Known
+str-3-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|i:3|]	i:1|i:3	Known
+str-3-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|i:3|]	i:1	Known
+str-3-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|i:3|]	i:1	Known
+str-4-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Known
+str-4-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Known
+str-4-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|i:3|i:4|]	i:1|i:3	Known
+str-4-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|i:3|i:4|]	i:1|i:4	Known
+str-4-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|i:3|i:4|]	i:1	Known
+str-eq-01|llList2ListStrided|i:1|i:1|i:1|[|i:1|i:2|i:3|]	i:2	Documented
+str-eq-02|llList2ListStrided|i:1|i:1|i:2|[|i:1|i:2|i:3|]		Documented
+str-eq-03|llList2ListStrided|i:2|i:2|i:2|[|i:1|i:2|i:3|]	i:3	Documented
+str-eq-04|llList2ListStrided|i:0|i:0|i:3|[|i:1|i:2|i:3|]	i:1	Documented
+str-eq-05|llList2ListStrided|i:-1|i:-1|i:1|[|i:1|i:2|i:3|]	i:3	Documented
+str-eq-06|llList2ListStrided|i:0|i:0|i:1|[|i:1|]	i:1	Documented
+str-eq-07|llList2ListStrided|i:0|i:0|i:5|[|i:1|]	i:1	Documented
+str-eq-08|llList2ListStrided|i:3|i:3|i:3|[|i:1|i:2|i:3|i:4|]	i:4	Documented
+str-eq-09|llList2ListStrided|i:0|i:0|i:1|[|]		Documented
+str-eq-10|llList2ListStrided|i:5|i:5|i:1|[|i:1|i:2|i:3|]		Documented
