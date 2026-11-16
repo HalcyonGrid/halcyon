@@ -1176,7 +1176,7 @@ namespace OpenSim.Data.MySQL
         public override PasswordStats GetPasswordStats()
         {
             // Blocked first (the website's two markers), then the Argon2id accounts (hash equals marker), the rest are legacy.
-            const string blocked = "(`passwordHash` = 'NoPass' OR (`passwordSalt` <> '' AND `passwordSalt` = IFNULL(`email`, '')))";
+            const string blocked = "(`passwordHash` = 'NoPass' OR (`passwordSalt` <> '' AND BINARY `passwordSalt` = BINARY IFNULL(`email`, '')))";
             const string argon = "(`passwordHash2` IS NOT NULL AND `passwordMarker` IS NOT NULL AND `passwordHash` = `passwordMarker`)";
 
             try

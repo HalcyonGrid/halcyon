@@ -290,6 +290,35 @@ namespace Halcyon.IntegrationTests
             Assert.That(login.LogIn(account.First, account.Last, "$1$NoPass"), Is.False);
         }
 
+        [Test]
+        public void ABlockedAccountCannotUseAWebLoginKeyEither()
+        {
+            Account account = Register();
+            UserProfileData profile = s_users.GetUserByUUID(account.Id);
+            profile.WebLoginKey = UUID.Random();
+            TestLoginService login = Login();
+
+            Assert.That(login.AuthenticateUser(profile, profile.WebLoginKey), Is.True);
+
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", account);
+            profile = s_users.GetUserByUUID(account.Id);
+            profile.WebLoginKey = UUID.Random();
+            Assert.That(login.AuthenticateUser(profile, profile.WebLoginKey), Is.False);
+        }
+
+        [Test]
+        public void StatsDoNotCountADifferentlyCasedSaltAsBlocked()
+        {
+            PasswordStats before = s_users.GetPasswordStats();
+            Account account = Register();
+            Sql("UPDATE users SET passwordSalt = UPPER(email) WHERE UUID = @id", account);
+
+            PasswordStats after = s_users.GetPasswordStats();
+
+            Assert.That(after.Blocked - before.Blocked, Is.EqualTo(0), "the verifier compares exactly, so such an account is not blocked");
+            Assert.That(after.LegacyOnly - before.LegacyOnly, Is.EqualTo(1));
+        }
+
         // ---- pass the hash ----
 
         [Test]

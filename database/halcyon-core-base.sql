@@ -1066,7 +1066,7 @@ CREATE TABLE `schema_version` (
   PRIMARY KEY (`series`,`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 1, 'users-argon2id', NOW());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 1, 'users-argon2id', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

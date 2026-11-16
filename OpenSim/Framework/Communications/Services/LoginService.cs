@@ -517,6 +517,10 @@ namespace OpenSim.Framework.Communications.Services
                     string passwd = (string)requestData["passwd"];
                     GoodLogin = AuthenticateUser(userProfile, passwd, out outcome);
                 }
+                else
+                {
+                    SpendTheTimeOfACheck();   // a request with no password answers as slowly as one with a wrong one
+                }
                 if (!GoodLogin && (requestData.Contains("web_login_key")))
                 {
                     try
@@ -802,6 +806,10 @@ namespace OpenSim.Framework.Communications.Services
         {
             bool passwordSuccess = false;
             m_log.InfoFormat("[LOGIN]: Authenticating {0} {1} ({2})", profile.FirstName, profile.SurName, profile.ID);
+
+            // An account the website blocked stays blocked whatever key it holds.
+            if (PasswordVerifier.IsBlocked(profile))
+                return false;
 
             // Match web login key unless it's the default weblogin key UUID.Zero
             passwordSuccess = ((profile.WebLoginKey == webloginkey) && profile.WebLoginKey != UUID.Zero);

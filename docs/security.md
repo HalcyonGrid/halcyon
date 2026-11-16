@@ -59,7 +59,7 @@ stays on MD5 until you decide otherwise (`legacy_password_hashes`, below).
 A website toolkit registers accounts with an **empty** salt. The oldest accounts of the original software stored `md5(password)`
 with no salt either. The two cannot be told apart, so for an account with an empty salt and an old hash the server also accepts
 the stored hash itself as the login secret (the original software's behaviour). **Until that account's owner logs in once,
-whoever can read the `users` table can log in as them without cracking anything.** For an account with a non-empty salt that
+whoever can read the `users` table can log in as them without cracking anything.** That login also stores Argon2id over the hash it was given, so the owner's own password stops working until it is reset: one read of the table is enough for a lasting takeover of every such account that has not logged in yet. For an account with a non-empty salt that
 clause does not exist, and neither does it for any account after its first login. The remedy is the same as for the rest of
 the migration: encourage a login, and set `legacy_password_hashes = "deny"` once most active people have done so; an inactive
 account is then refused until its password is reset. (An earlier version of Halcyon accepted the stored hash of *every*
@@ -76,7 +76,7 @@ The `[Security]` section of `Halcyon.toml`, read by the user server (where a gri
 | `argon2_iterations` | `2` | Passes over that memory, 1 to 64. |
 | `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
 | `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
-| `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset. Accounts that already have an Argon2id hash are not affected. |
+| `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
 
 The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
 To spend more, raise `argon2_memory_kib` or `argon2_iterations` (for example 65536 and 3 is about 470 ms); restart the user
@@ -86,7 +86,7 @@ else has to be done and nothing breaks if you lower them again (a stronger store
 a login waits when every slot is busy.
 
 A login for a name that does not exist, and for a blocked account, does the same work as a real one, so the time a login takes
-does not say whether a name is in use.
+does not say whether a name is in use. (A wrong password for an account that has only the old hash, a malformed `$1$` value, and a request with no password also cost one Argon2id check. A login with the right password for such an account does not wait for one before the upgrade; that is the only difference, and it requires knowing the password.)
 
 ## Seeing where the migration stands
 
@@ -106,6 +106,8 @@ plain port off the internet. Halcyon does not throttle viewer logins; the proxy 
 Websites that **write** password hashes keep working: registration (a new row with the old formula) and a password reset (a new
 hash and salt) are honoured at the next login, and a reset replaces whatever Argon2id hash the account had. Blocking and
 unblocking an account with `passwordSalt = email`, and the `NoPass` marker, work before and after an account is upgraded.
+
+With `legacy_password_hashes = "deny"` a website's reset or registration cannot log anyone in, because what it writes is a legacy hash: the person is refused until an operator sets the password with `reset user password` (or the account API, later). Under `"deny"`, and also with the default, a reset by the website of an account that was already upgraded puts it back to the old hash, to be upgraded again at the next login.
 
 Websites that **verify** a password themselves with the old formula stop working for an account that has been upgraded:
 its `passwordHash` is a random placeholder. That is on purpose: the old hash is exactly what is being retired. A site that

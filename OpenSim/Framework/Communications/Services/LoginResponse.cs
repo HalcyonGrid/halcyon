@@ -244,7 +244,7 @@ namespace OpenSim.Framework.Communications.Services
         {
             return
                 (GenerateFailureResponse("key",
-                                         "Your password must be reset before you can log in. Please use the password reset on the grid's website, or ask the grid owner.",
+                                         "Your password must be reset by the grid's operator before you can log in. Please contact the grid owner.",
                                          "false"));
         }
 

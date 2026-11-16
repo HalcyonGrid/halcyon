@@ -106,7 +106,8 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
 
 12. **Passwords go through `Halcyon.Security`, and nothing writes the MD5 formula.** Accounts are stored as Argon2id
     (`users.passwordHash2`) with a random placeholder in `passwordHash` (ADR 0021, [docs/security.md](docs/security.md)). A
-    login is checked by `UserProfileManager.AuthenticatePassword` (the one call site of `PasswordVerifier`); passwords are set by
+    login is checked by `UserProfileManager.AuthenticatePassword` (the one place that reads storage, verifies and writes the
+    upgrade; `LoginService` has a verify-only fallback for test doubles with no storage); passwords are set by
     `AddUser` and `ResetUserPassword`. Never log, throw or return a password, login secret, hash, salt or placeholder, and never
     accept a stored hash as a credential. `UpdateUserProfile` does not write the password columns.
 

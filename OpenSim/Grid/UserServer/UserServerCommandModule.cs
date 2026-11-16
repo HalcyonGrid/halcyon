@@ -178,10 +178,6 @@ namespace OpenSim.Grid.UserServer
             }
         }
 
-        /// <summary>
-        /// Create a new user
-        /// </summary>
-        /// <param name="cmdparams">string array with parameters: firstname, lastname, password, locationX, locationY, email</param>
         /// <summary>The line `show password-stats` prints: the state of the migration to Argon2id (ADR 0021).</summary>
         public static string DescribePasswordStats(UserProfileManager users)
         {
@@ -189,6 +185,10 @@ namespace OpenSim.Grid.UserServer
             return stats == null ? "The password statistics could not be read from the user database." : stats.ToString() + ".";
         }
 
+        /// <summary>
+        /// Create a new user
+        /// </summary>
+        /// <param name="cmdparams">string array with parameters: firstname, lastname, password, locationX, locationY, email</param>
         protected void CreateUser(string[] cmdparams)
         {
             string firstName;

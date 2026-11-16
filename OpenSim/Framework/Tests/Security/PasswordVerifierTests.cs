@@ -408,6 +408,42 @@ namespace OpenSim.Framework.Tests.Security
         }
 
         [Test]
+        public void EveryFailedCheckCostsOneArgon2idComputation()
+        {
+            // So the time of a failed login does not say whether the name exists or which state the account is in.
+            PasswordVerifier verifier = Verifier();
+            UserProfileData legacy = Legacy();
+            UserProfileData upgraded = Upgraded(verifier);
+            verifier.CheckUnknownAccount();    // makes the dummy hash
+
+            void Costs(string what, UserProfileData profile, string supplied)
+            {
+                long before = verifier.Hasher.Computations;
+                Assert.That(verifier.Check(profile, supplied).Accepted, Is.False, what);
+                Assert.That(verifier.Hasher.Computations - before, Is.EqualTo(1), what);
+            }
+
+            Costs("wrong password, legacy account", legacy, "wrong");
+            Costs("wrong password, upgraded account", upgraded, "wrong");
+            Costs("malformed viewer form, legacy account", legacy, "$1$zz");
+            Costs("malformed viewer form, upgraded account", upgraded, "$1$zz");
+        }
+
+        [Test]
+        public void IsBlockedIsTheTwoWebsiteMarkers()
+        {
+            UserProfileData profile = Legacy();
+            Assert.That(PasswordVerifier.IsBlocked(profile), Is.False);
+            profile.PasswordSalt = profile.Email;
+            Assert.That(PasswordVerifier.IsBlocked(profile), Is.True);
+            profile.PasswordSalt = profile.Email.ToUpperInvariant();
+            Assert.That(PasswordVerifier.IsBlocked(profile), Is.False, "compared exactly, as the stats query does");
+            profile.PasswordSalt = "";
+            profile.PasswordHash = "NoPass";
+            Assert.That(PasswordVerifier.IsBlocked(profile), Is.True);
+        }
+
+        [Test]
         public void ANullProfileOrHashIsRejected()
         {
             Assert.That(Verifier().Check(null, Password).Accepted, Is.False);

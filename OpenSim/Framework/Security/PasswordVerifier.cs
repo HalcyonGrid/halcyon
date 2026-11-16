@@ -112,6 +112,13 @@ namespace Halcyon.Security
             placeholder = NewPlaceholder();
         }
 
+        /// <summary>The website toolkit's two markers for an account that cannot log in: <c>NoPass</c>, and a non-empty salt equal to the email.</summary>
+        public static bool IsBlocked(UserProfileData profile)
+        {
+            return profile.PasswordHash == NoPassMarker
+                || (!string.IsNullOrEmpty(profile.PasswordSalt) && string.Equals(profile.PasswordSalt, profile.Email, StringComparison.Ordinal));
+        }
+
         /// <summary>Checks what a client sent (a password in plain text, or <c>$1$</c> and the md5 of it) against the account.</summary>
         public PasswordCheck Check(UserProfileData profile, string supplied)
         {
@@ -120,13 +127,12 @@ namespace Halcyon.Security
 
             // (a) Blocked accounts. The website blocks an account by setting the salt to its email, which stopped a login only
             // because the hash then stopped matching; an upgraded account is not checked against the salt, so it is stated here.
-            if (profile.PasswordHash == NoPassMarker)
-                return Spend(PasswordOutcome.Blocked);
-            if (!string.IsNullOrEmpty(profile.PasswordSalt) && string.Equals(profile.PasswordSalt, profile.Email, StringComparison.Ordinal))
+            if (IsBlocked(profile))
                 return Spend(PasswordOutcome.Blocked);
 
+            // A malformed secret costs the same as a wrong one: otherwise "$1$zz" would time which names exist.
             if (!LoginSecret.TryFrom(supplied, out string secret))
-                return PasswordCheck.Of(PasswordOutcome.Rejected);
+                return Spend(PasswordOutcome.Rejected);
 
             // (b) Argon2id.
             if (!string.IsNullOrEmpty(profile.PasswordHash2) && !string.IsNullOrEmpty(profile.PasswordMarker)
@@ -146,8 +152,9 @@ namespace Halcyon.Security
             }
 
             // (c) The legacy hash.
+            // A wrong password for a legacy account costs an Argon2id verification too, as it does for an upgraded one and for an unknown name.
             if (!LegacyMatches(profile, secret))
-                return PasswordCheck.Of(PasswordOutcome.Rejected);
+                return Spend(PasswordOutcome.Rejected);
 
             // With legacy hashes denied the password is still checked, but only to decide what to say: "reset your password" is shown to
             // someone who knows the old one, and a wrong password gets the same answer as for any other account.

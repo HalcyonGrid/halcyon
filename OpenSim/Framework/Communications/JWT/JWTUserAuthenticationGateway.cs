@@ -67,18 +67,21 @@ namespace OpenSim.Framework.Communications.JWT
             UserProfileData profile = _userService.GetUserProfile(firstname, lastname, true);
             if (profile == null)
             {
-                throw new AuthenticationException(AuthenticationFailureCause.UserNameNotFound);
-            }
-
-            if (profile.GodLevel < minLevel)
-            {
-                throw new AuthenticationException(AuthenticationFailureCause.WrongUserLevel);
+                // The same work and the same answer as a wrong password, so the response does not say which names exist (ADR 0021).
+                _userService.AuthenticateUnknownAccount();
+                throw new AuthenticationException(AuthenticationFailureCause.InvalidPassword);
             }
 
             // Through the one verifier (ADR 0021): an account that has logged in since the upgrade no longer has the MD5 formula to compare.
             if (!_userService.AuthenticatePassword(profile, password, out _))
             {
                 throw new AuthenticationException(AuthenticationFailureCause.InvalidPassword);
+            }
+
+            // After the password: the level of an account is not told to someone who does not know it.
+            if (profile.GodLevel < minLevel)
+            {
+                throw new AuthenticationException(AuthenticationFailureCause.WrongUserLevel);
             }
 
             payloadOptions.UserId = profile.ID.ToString();
