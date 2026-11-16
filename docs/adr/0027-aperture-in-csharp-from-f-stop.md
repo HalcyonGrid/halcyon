@@ -27,7 +27,7 @@ The owner does not want a C++ toolchain in this repository. Halcyon already cont
 6. **An old `aperture.cfg` still starts it, for one transition release.** If Aperture's own configuration is absent and an `aperture.cfg` is beside it, it reads `http_listen_port`, `caps_token`, `whip_url`, `cache_size` and `debug` from it, warns once, and ignores the Cloud Files keys with a warning naming them. The upgrade guide (ADR 0018) says how to move to the new file.
 7. **It stays a separate process**, one per region server host as now, and is shipped in the Halcyon release for Windows and Linux. It is versioned with Halcyon and is not a NuGet package.
 8. **`ViewerAsset` is served by Aperture.** It gets a route for the capability's parameter scheme and the asset types the target viewers fetch through it (ADR 0022). It never serves scripts, notecards or anything else whose access needs an inventory permission check. The simulator only registers the URL. Brief 14 item 6 is changed to match.
-9. Not decided here: removing the simulator's own `GetTexture` and `GetMesh` handlers (`use_aperture_server = no`), and making Aperture mandatory. Both wait until Aperture has served real viewers. Project-local decisions about Aperture, if any arise, start the series `docs/aperture/adr/` at 0001.
+9. Decided on 2026-11-16, see the amendment below: Aperture is mandatory and the simulator's own `GetTexture` and `GetMesh` handlers are removed. Project-local decisions about Aperture, if any arise, start the series `docs/aperture/adr/` at 0001.
 
 ## Consequences
 
@@ -44,3 +44,11 @@ The owner does not want a C++ toolchain in this repository. Halcyon already cont
 - NancyFx/Nancy: archived, last push 2021-01-24, last release 2.0.0 (2019-04-27).
 - `docs/issue-triage.md`, issue 103, owner's note of 2026-11-13.
 - Related: 0012, 0016, 0017, 0018, 0022, 0026; assets/0001.
+
+## Amendment (2026-11-16, the owner): Aperture is mandatory
+
+Point 9 said that removing the simulator's own `GetTexture` and `GetMesh` handlers, and making Aperture mandatory, waited until Aperture had served real viewers. The owner has decided both.
+
+- **The simulator serves no textures or meshes.** `GetMeshHandler` in `AssetCapsModule`, which answered a `GetMesh` request with the whole asset base64-encoded, is removed, and so is the fallback to it when Aperture could not be reached (the simulator's `GetTexture` handler had gone earlier). The region only hands viewers Aperture's capability URL, for `GetTexture`, `GetMesh` and `ViewerAsset`, and drives Aperture over the control routes of point 3. The UDP texture and asset paths are not touched by this record; handoff brief 19 retires them message by message.
+- **The `[Startup] use_aperture_server` switch is removed.** Aperture is always used. The region refuses to start, with a message that names the setting, when `aperture_server_caps_token` is not set: the token is the one setting Aperture itself will not run without, and the address needs no setting of its own (it is the region's host name and `aperture_server_port`, default 8000). A configuration that still has `use_aperture_server` starts, with one warning that the key is ignored, for one release (`ObsoleteSettings`).
+- **What it removes** is the setting `use_aperture_server = false`: a grid that ran without Aperture now runs one, one per region server host (`docs/aperture/README.md`). That is a breaking change, listed in `docs/compatibility.md` (ADR 0018 allows it). It also ends the race between the asset server, the region and Aperture that issue 103 ("random textures missing") reported, since only one server is left to serve an asset.
