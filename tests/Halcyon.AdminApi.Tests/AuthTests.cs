@@ -902,6 +902,7 @@ namespace Halcyon.AdminApi.Tests
                     Assert.That(all, Does.Not.Contain(secret.Substring(secret.Length - 16)), "not even a part");
             }
             Assert.That(all, Does.Not.Contain("Nobody Here"), "a name that is not an account is not logged");
+            Assert.That(all, Does.Not.Contain("Grid Owner").And.Not.Contain("Grid").And.Not.Contain("Owner"), "nor is the name of one that is (its id is)");
         }
     }
 }

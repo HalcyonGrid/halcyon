@@ -239,7 +239,7 @@ namespace Halcyon.AdminApi.Auth
             if (account.Profile == null)
             {
                 if (account.Known != null)
-                    m_log.InfoFormat("[ADMIN API]: Refused a login as {0} from {1}: {2}.", account.Known, address, account.Reason);
+                    m_log.InfoFormat("[ADMIN API]: Refused a login as account {0} from {1}: {2}.", account.Known, address, account.Reason);
                 else
                     m_log.InfoFormat("[ADMIN API]: Refused a login from {0}: no such account.", address);
 
@@ -282,7 +282,7 @@ namespace Halcyon.AdminApi.Auth
                 m_log.InfoFormat("[ADMIN API]: A login of {0} from {1} was refused: the account's permissions changed while the token was being issued; it should log in again.", userId, address);
                 return new Outcome { Raced = true };
             }
-            m_log.InfoFormat("[ADMIN API]: {0} logged in from {1} (token {2}; {3}).", profile.Name, address, issued.Principal.TokenId,
+            m_log.InfoFormat("[ADMIN API]: Account {0} logged in from {1} (token {2}; {3}).", userId, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };
         }
@@ -306,21 +306,21 @@ namespace Halcyon.AdminApi.Auth
                 case PasswordOutcome.Accepted:
                     break;
                 case PasswordOutcome.Blocked:
-                    return new Checked(null, profile.Name, "the account is blocked");
+                    return new Checked(null, profile.ID.ToString(), "the account is blocked");
                 case PasswordOutcome.LegacyDenied:
-                    return new Checked(null, profile.Name, "the account has only a legacy password hash and legacy_password_hashes is deny");
+                    return new Checked(null, profile.ID.ToString(), "the account has only a legacy password hash and legacy_password_hashes is deny");
                 default:
-                    return new Checked(null, profile.Name, "wrong password");
+                    return new Checked(null, profile.ID.ToString(), "wrong password");
             }
 
             // The verifier refuses the blocked markers already; stated again so this path cannot lose it.
             if (PasswordVerifier.IsBlocked(profile))
-                return new Checked(null, profile.Name, "the account is blocked");
+                return new Checked(null, profile.ID.ToString(), "the account is blocked");
 
             if (profile.GodLevel < m_settings.AdminMinGodLevel)
-                return new Checked(null, profile.Name, "god level " + profile.GodLevel + " is below admin_min_god_level " + m_settings.AdminMinGodLevel);
+                return new Checked(null, profile.ID.ToString(), "god level " + profile.GodLevel + " is below admin_min_god_level " + m_settings.AdminMinGodLevel);
 
-            return new Checked(profile, profile.Name, null);
+            return new Checked(profile, profile.ID.ToString(), null);
         }
     }
 }
