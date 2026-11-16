@@ -38,7 +38,6 @@ x-simulator-environment: &simulator-environment
   HALCYON__STARTUP__STORAGE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__STANDALONE__USER_SOURCE: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};
-  HALCYON__GROUPS__NATIVEPROVIDERCONNSTRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
   HALCYON__PROFILE__PROFILECONNSTRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
   HALCYON__NETWORK__HOSTNAME: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
   HALCYON__NETWORK__GRID_SEND_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}

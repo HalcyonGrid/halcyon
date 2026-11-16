@@ -54,7 +54,6 @@ x-dev-simulator-environment: &dev-simulator-environment
   HALCYON__STARTUP__STORAGE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__STANDALONE__USER_SOURCE: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};
-  HALCYON__GROUPS__NATIVEPROVIDERCONNSTRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
   HALCYON__PROFILE__PROFILECONNSTRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
   HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@127.0.0.1:32700
 

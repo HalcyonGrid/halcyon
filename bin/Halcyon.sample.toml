@@ -584,21 +584,21 @@
     # EconomyBaseAccount = 
 
 [Groups]
+    # Groups work with no setting here at all: they store their data in the core database
+    # ([Startup] core_connection_string). The region does not start if that database cannot be
+    # opened and groups are enabled. Set Enabled = false to run without groups.
     Enabled = true
+    Module = "FlexiGroups"
 
-    # This is the current groups stub in Region.CoreModules.Avatar.Groups
-    #Module  = Default
+    # Everything below is optional; each line shows the default.
+    # Where group data lives: "Native" (the core database) or "XmlRpc" (an external service).
+    #Provider = "Native"
+    #NativeProviderDBType = "MySQL"
+    # Leave unset to use the core database. Set it only to keep group data in another MySQL database.
+    #NativeProviderConnString = ""
 
-    # The XmlRpcGroups implementation can be used against the publicly available
-    #  service that I have made available for testing.  Your group data is not
-    #  guaranteed safe or available if you use this service, but it's available
-    #  now and seems to work.
-    # The PHP code for the service is available for you to deploy to your
-    #  own server.
-    Module  = "FlexiGroups"
-    Provider = "Native"
-    NativeProviderDBType = "MySQL"
-    NativeProviderConnString = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=5;"
+    # "Default" runs a stub with one fake group, for tests; never use it on a grid.
+    #Module = "Default"
 
     # This makes the XmlRpcGroups modules very chatty on the console.
     XmlRpcDebugEnabled     = false
