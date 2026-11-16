@@ -99,8 +99,12 @@ namespace OpenSim.Grid.UserServer
         {
             m_console = console;
             m_console.Commands.AddCommand("userserver", false, "create user",
-                    "create user [<first> [<last> [<pass> [<x> <y> [<email>]]]]]",
+                    "create user [<first> [<last> [<pass> [<x> <y> [<email> [<uuid>]]]]]]",
                     "Create a new user account", RunCommand);
+
+            m_console.Commands.AddCommand("userserver", false, "ensure user",
+                    "ensure user <first> <last> <pass> <x> <y> <email> [<uuid>]",
+                    "Create the user account if no account has that name; leave an existing one as it is (for start-up command files)", RunCommand);
 
             m_console.Commands.AddCommand("userserver", false, "reset user password",
                     "reset user password [<first> [<last> [<new password>]]]",
@@ -155,6 +159,16 @@ namespace OpenSim.Grid.UserServer
         }
 
         /// <summary>
+        /// "ensure user": the same as "create user", but an account that already exists is not an error. It lets a
+        /// start-up command file make a known account on every start (the Compose grids' test account).
+        /// </summary>
+        protected void do_ensure(string[] args)
+        {
+            if (args.Length > 0 && args[0] == "user")
+                CreateUser(args, existingIsFine: true);
+        }
+
+        /// <summary>
         /// Execute switch for some of the reset commands
         /// </summary>
         /// <param name="args"></param>
@@ -188,8 +202,9 @@ namespace OpenSim.Grid.UserServer
         /// <summary>
         /// Create a new user
         /// </summary>
-        /// <param name="cmdparams">string array with parameters: firstname, lastname, password, locationX, locationY, email</param>
-        protected void CreateUser(string[] cmdparams)
+        /// <param name="cmdparams">string array with parameters: firstname, lastname, password, locationX, locationY, email, and optionally the UUID the account is to have</param>
+        /// <param name="existingIsFine">An account of that name is logged at information level, not as an error</param>
+        protected void CreateUser(string[] cmdparams, bool existingIsFine = false)
         {
             string firstName;
             string lastName;
@@ -222,9 +237,22 @@ namespace OpenSim.Grid.UserServer
                 email = MainConsole.Instance.CmdPrompt("Email", String.Empty);
             else email = cmdparams[6];
 
+            UUID setUuid = UUID.Zero;
+            if (cmdparams.Length >= 8 && !UUID.TryParse(cmdparams[7], out setUuid))
+            {
+                m_log.ErrorFormat("[USERS]: '{0}' is not a UUID; the account was not created", cmdparams[7]);
+                return;
+            }
+
             if (null == m_userDataBaseService.GetUserProfile(firstName, lastName))
             {
-                m_lastCreatedUser = m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY);
+                m_lastCreatedUser = setUuid == UUID.Zero
+                    ? m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY)
+                    : m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY, setUuid);
+            }
+            else if (existingIsFine)
+            {
+                m_log.InfoFormat("[USERS]: The user {0} {1} already exists; left as it is", firstName, lastName);
             }
             else
             {
@@ -342,6 +370,10 @@ namespace OpenSim.Grid.UserServer
             {
                 case "create":
                     do_create(cmdparams);
+                    break;
+
+                case "ensure":
+                    do_ensure(cmdparams);
                     break;
 
                 case "reset":

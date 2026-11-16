@@ -311,6 +311,47 @@ namespace OpenSim.Framework.Servers
         }
 
         /// <summary>
+        /// Runs a file of console commands, one per line, as if they had been typed. A file that does not exist is
+        /// not an error: the commands are optional.
+        /// </summary>
+        /// <param name="fileName"></param>
+        protected void RunCommandScript(string fileName)
+        {
+            if (File.Exists(fileName))
+            {
+                m_log.Info("[COMMANDFILE]: Running " + fileName);
+
+                using (StreamReader readFile = File.OpenText(fileName))
+                {
+                    string currentCommand;
+                    while ((currentCommand = readFile.ReadLine()) != null)
+                    {
+                        if (!String.IsNullOrEmpty(currentCommand))
+                        {
+                            // Only the command's name is logged: a line such as "ensure user" carries a password.
+                            string[] words = currentCommand.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+                            m_log.Info("[COMMANDFILE]: Running '" + String.Join(' ', words, 0, Math.Min(2, words.Length)) + "'");
+                            m_console.RunCommand(ExpandEnvironment(currentCommand));
+                        }
+                    }
+                }
+            }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex s_environmentReference =
+            new System.Text.RegularExpressions.Regex(@"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// Replaces each ${NAME} in a command line with the environment variable of that name, so a command file need not
+        /// hold a secret. A name that is not set is left as written.
+        /// </summary>
+        public static string ExpandEnvironment(string commandLine)
+        {
+            return s_environmentReference.Replace(commandLine, match =>
+                Environment.GetEnvironmentVariable(match.Groups[1].Value) ?? match.Value);
+        }
+
+        /// <summary>
         /// Performs initialization of the scene, such as loading configuration from disk.
         /// </summary>
         public virtual void Startup()

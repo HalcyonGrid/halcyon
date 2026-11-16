@@ -160,10 +160,17 @@ services:
     environment:
       <<: *grid-environment
       TERM: dumb
+      # The test account both grids come with: Test User, at a fixed UUID (the seeded world of brief 32 is owned by it),
+      # with the password in HALCYON_TEST_PASSWORD. The command file runs once the server's console is up, before it
+      # reports it has started, so `up --wait` returns with the account in place; "ensure user" makes the account only
+      # when no account has that name, so a restart changes nothing (docs/containers.md).
+      HALCYON_TEST_PASSWORD: ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}
+      HALCYON__USERSERVER__STARTUP_CONSOLE_COMMANDS_FILE: /config/startup_commands.txt
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ./config/grid/UserServer_Config.xml:/config/UserServer_Config.xml:ro
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/userserver-startup-commands.txt:/config/startup_commands.txt:ro
     healthcheck:
       interval: 5s
     stop_grace_period: 30s
