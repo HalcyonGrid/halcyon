@@ -521,9 +521,11 @@
     # Base URL to a map display and teleport link provider.
     # This gets automatically appended with the region name and the X, Y, and Z
     # integer values of the location of interest, separated by "/" like a path.
-    # EG: http://places.inworldz.com/IDI/128/128/4096
+    # EG: http://places.example.org/MyRegion/128/128/22
     # MUST end with a forward slash.
-    #slurl_base = "http://places.inworldz.com/"
+    # Unset by default: the link in an inventory offer is then the location alone
+    # (MyRegion/128/128/22), with no host.
+    #slurl_base = "http://places.example.org/"
 
 [Economy]
     # Money Unit fee to upload textures, animations etc

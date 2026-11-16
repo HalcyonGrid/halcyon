@@ -102,7 +102,7 @@ namespace OpenSim.Framework.Communications.Services
                         _info[k] = gridCfg.GetString(k);
                     }
 
-                    Util.LocationURLPrefix = gridCfg.GetString("slurl_base", "http://places.inworldz.com/");
+                    Util.LocationURLPrefix = gridCfg.GetString("slurl_base", String.Empty);
                 }
                 else if (null != netCfg)
                 {
