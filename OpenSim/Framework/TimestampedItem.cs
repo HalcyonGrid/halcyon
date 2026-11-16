@@ -42,6 +42,7 @@ namespace OpenSim.Framework
     {
         private ulong _timeStamp;
         private T _item;
+        private readonly Func<ulong> _clock = Util.GetLongTickCount;
 
         public T Item
         {
@@ -60,7 +61,7 @@ namespace OpenSim.Framework
         {
             get
             {
-                ulong diff = Util.GetLongTickCount() - _timeStamp;
+                ulong diff = _clock() - _timeStamp;
                 return (int) diff / 1000;
             }
         }
@@ -69,19 +70,27 @@ namespace OpenSim.Framework
         {
             get
             {
-                ulong diff = Util.GetLongTickCount() - _timeStamp;
+                ulong diff = _clock() - _timeStamp;
                 return diff;
             }
         }
 
         public void ResetTimestamp()
         {
-            _timeStamp = Util.GetLongTickCount();
+            _timeStamp = _clock();
         }
 
         public TimestampedItem(T item)
         {
             _item = item;
+            ResetTimestamp();
+        }
+
+        /// <summary>An item aged by a clock of the caller's, in milliseconds (a test's fake clock).</summary>
+        public TimestampedItem(T item, Func<ulong> clock)
+        {
+            _item = item;
+            _clock = clock ?? Util.GetLongTickCount;
             ResetTimestamp();
         }
     }

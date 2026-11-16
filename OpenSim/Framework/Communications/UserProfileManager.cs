@@ -47,7 +47,8 @@ namespace OpenSim.Framework.Communications
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private bool m_isUserServer = false;
+        /// <summary>What this manager may remember of what it reads (said by whoever created it; see UserDataCaching).</summary>
+        private readonly UserDataCaching m_caching;
 
         protected CommunicationsManager m_commsManager;
 
@@ -72,7 +73,7 @@ namespace OpenSim.Framework.Communications
         /// <summary>
         /// LRU cache for UserAgentData
         /// </summary>
-        private LRUCache<UUID, TimestampedItem<UserAgentData>> m_agentDataByUUID    //not used/cached in User servers
+        private LRUCache<UUID, TimestampedItem<UserAgentData>> m_agentDataByUUID    //never filled when the manager is the user server's (UserDataCaching.CacheAgents)
             = new LRUCache<UUID, TimestampedItem<UserAgentData>>(MAX_CACHE_SIZE);
 
         ///////////// Caches for UserProfileData //////////////
@@ -131,11 +132,21 @@ namespace OpenSim.Framework.Communications
         /// </summary>
         /// <param name="commsManager"></param>
         public UserProfileManager(CommunicationsManager commsManager)
+            : this(commsManager, UserDataCaching.Region)
+        {
+        }
+
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="commsManager"></param>
+        /// <param name="caching">What may be remembered: <see cref="UserDataCaching.Region"/> for a region, the user
+        /// server's own for the user server. Nothing here guesses it from the process.</param>
+        public UserProfileManager(CommunicationsManager commsManager, UserDataCaching caching)
         {
             m_commsManager = commsManager;
+            m_caching = caching ?? throw new ArgumentNullException(nameof(caching));
             m_userInfoByUUID.OnItemPurged += _cachedUserInfo_OnItemPurged;
-
-            m_isUserServer = System.Diagnostics.Process.GetCurrentProcess().ProcessName.Contains("OpenSim.Grid.UserServer");
         }
 
         /// <summary>
@@ -175,9 +186,9 @@ namespace OpenSim.Framework.Communications
                     return m_tempDataByUUID[uuid];
 
                 TimestampedItem<UserProfileData> item;
-                if (m_userDataByUUID.TryGetValue(uuid, out item))
+                if (m_caching.ProfileSeconds > 0 && m_userDataByUUID.TryGetValue(uuid, out item))
                 {
-                    if (ignoreTimeout || (item.ElapsedSeconds < CACHE_ITEM_EXPIRY))
+                    if (ignoreTimeout || (item.ElapsedSeconds < m_caching.ProfileSeconds))
                         return item.Item;
 
                     // Else cache expired, or forcing a refresh.
@@ -213,6 +224,18 @@ namespace OpenSim.Framework.Communications
 
                 if (removeIfFound)
                     m_userByName.Remove(dictName);
+                else if (m_caching.IsUserServer)
+                {
+                    // The name index has no clock of its own: it is only as good as the profile it points at. A name whose
+                    // profile has aged out (or now carries another name) is not known, so the lookup reads storage.
+                    TimestampedItem<UserProfileData> item;
+                    if (!m_userDataByUUID.TryGetValue(uuid, out item)
+                        || item.ElapsedSeconds >= m_caching.ProfileSeconds
+                        || DictName(item.Item.Name) != dictName)
+                    {
+                        return UUID.Zero;
+                    }
+                }
             }
 
             return uuid;
@@ -251,13 +274,16 @@ namespace OpenSim.Framework.Communications
 
         private void ReplaceUserData(UserProfileData profile)
         {
+            if (m_caching.ProfileSeconds <= 0)
+                return;     // nothing is kept: the next read goes to storage
+
             lock (m_userDataLock)
             {
                 if (m_userDataByUUID.Contains(profile.ID))
                     m_userDataByUUID.Remove(profile.ID);
                 RemoveName(profile.Name);
                 m_userByName.Add(DictName(profile.Name), profile.ID);
-                m_userDataByUUID.Add(profile.ID, new TimestampedItem<UserProfileData>(profile));
+                m_userDataByUUID.Add(profile.ID, new TimestampedItem<UserProfileData>(profile, m_caching.Clock));
             }
         }
 
@@ -459,7 +485,8 @@ namespace OpenSim.Framework.Communications
                 }
 
                 TimestampedItem<UserProfileData> item;
-                if (m_userDataByUUID.TryGetValue(uuid, out item))
+                if (m_userDataByUUID.TryGetValue(uuid, out item)
+                    && (!m_caching.IsUserServer || item.ElapsedSeconds < m_caching.ProfileSeconds))
                 {
                     firstName = item.Item.FirstName;
                     lastName = item.Item.SurName;
@@ -520,7 +547,7 @@ namespace OpenSim.Framework.Communications
 
         private void RemoveAgentData(UUID uuid)
         {
-            if (!m_isUserServer)
+            if (m_caching.CacheAgents)
             {
                 lock (m_agentDataByUUID)
                 {
@@ -535,7 +562,7 @@ namespace OpenSim.Framework.Communications
 
         private void ReplaceAgentData(UserAgentData agent)
         {
-            if (!m_isUserServer)
+            if (m_caching.CacheAgents)
             {
                 lock (m_agentDataByUUID)
                 {
@@ -544,7 +571,7 @@ namespace OpenSim.Framework.Communications
                     {
                         m_agentDataByUUID.Remove(agent.ProfileID);
                     }
-                    m_agentDataByUUID.Add(agent.ProfileID, new TimestampedItem<UserAgentData>(agent));
+                    m_agentDataByUUID.Add(agent.ProfileID, new TimestampedItem<UserAgentData>(agent, m_caching.Clock));
                 }
             }
         }
@@ -556,7 +583,7 @@ namespace OpenSim.Framework.Communications
         /// <returns>Agent profiles</returns>
         public UserAgentData GetUserAgent(UUID uuid, bool forceRefresh)
         {
-            if ((!m_isUserServer) && (!forceRefresh))   // don't do this if User or forced
+            if (m_caching.CacheAgents && (!forceRefresh))   // don't do this if the user server's or forced
             {
                 lock (m_agentDataByUUID)
                 {
@@ -982,7 +1009,7 @@ namespace OpenSim.Framework.Communications
             agent.LoginTime = Util.UnixTimeSinceEpoch();
             agent.LogoutTime = 0;
 
-            // if (m_isUserServer)
+            // if (m_caching.IsUserServer)
             //     m_log.WarnFormat("[USER CACHE]: Creating new agent data for {0} SSID={1} at {2} {3}", agent.ProfileID, agent.SecureSessionID, Util.RegionHandleToLocationString(agent.Handle), agent.Position); 
 
             profile.CurrentAgent = agent;
@@ -1048,7 +1075,7 @@ namespace OpenSim.Framework.Communications
         /// <returns>Successful?</returns>
         public bool CommitAgent(ref UserProfileData profile)
         {
-            // if (m_isUserServer) m_log.WarnFormat("[USER CACHE]: CommitAgent: {0} SSID={1} at {2} {3}", profile.ID, profile.CurrentAgent.SecureSessionID, Util.RegionHandleToLocationString(profile.CurrentAgent.Handle), profile.CurrentAgent.Position);
+            // if (m_caching.IsUserServer) m_log.WarnFormat("[USER CACHE]: CommitAgent: {0} SSID={1} at {2} {3}", profile.ID, profile.CurrentAgent.SecureSessionID, Util.RegionHandleToLocationString(profile.CurrentAgent.Handle), profile.CurrentAgent.Position);
 
             // TODO: how is this function different from setUserProfile?  -> Add AddUserAgent() here and commit both tables "users" and "agents"
             // TODO: what is the logic should be?
@@ -1353,7 +1380,7 @@ namespace OpenSim.Framework.Communications
         /// </returns>
         public virtual bool AddUserAgent(UserAgentData agent)
         {
-            if (!m_isUserServer)
+            if (m_caching.CacheAgents)
             {
                 lock (m_agentDataByUUID)
                 {
@@ -1366,7 +1393,7 @@ namespace OpenSim.Framework.Communications
                     // Must also add the updated record to the cache, inside the lock, or risk
                     // a race condition with other threads refreshing the cache from the database 
                     // before plugin.AddNewUserAgent below has finished committing the change.
-                    m_agentDataByUUID.Add(uuid, new TimestampedItem<UserAgentData>(agent));
+                    m_agentDataByUUID.Add(uuid, new TimestampedItem<UserAgentData>(agent, m_caching.Clock));
                 }
             }
 

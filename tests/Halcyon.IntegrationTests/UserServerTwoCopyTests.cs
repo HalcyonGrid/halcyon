@@ -159,6 +159,62 @@ namespace Halcyon.IntegrationTests
             Assert.That(GodLevelAsB(account.Id), Is.EqualTo("150"), "the level after another writer changed it; profile_cache_seconds is 0");
         }
 
+        /// <summary>
+        /// Counts the SQL statements the user server makes for the calls a login and a region make, from MySQL's general log, and
+        /// writes the statements out. Not part of a normal run (it needs the privilege to switch the general log on and it is a
+        /// measurement, not a test): run it with <c>--filter Name=CountTheStatementsOfALoginAndASessionCheck</c>. Brief 35
+        /// stage 1 asked for the numbers so that the owner can decide whether profile_cache_seconds should default above 0.
+        /// </summary>
+        [Test, Explicit("a measurement")]
+        public async Task CountTheStatementsOfALoginAndASessionCheck()
+        {
+            var account = await NewAccount();
+
+            Sql("SET GLOBAL log_output = 'TABLE'");
+            Sql("SET GLOBAL general_log = 'ON'");
+            try
+            {
+                Measure("login, first on this copy (cold)", () => LogIn(m_urlA, account.First, account.Last));
+                Measure("login, second on this copy (warm)", () => LogIn(m_urlA, account.First, account.Last));
+                UUID session = StoredSession(account.Id);
+                Measure("check_auth_session, current session", () => Verify(m_urlA, account.Id, session));
+                Measure("check_auth_session, current session again", () => Verify(m_urlA, account.Id, session));
+                Measure("get_user_by_uuid", () => GodLevelAsB(account.Id));
+            }
+            finally
+            {
+                Sql("SET GLOBAL general_log = 'OFF'");
+            }
+        }
+
+        private static void Measure(string what, Action action)
+        {
+            Sql("TRUNCATE TABLE mysql.general_log");
+            action();
+            System.Threading.Thread.Sleep(500);
+
+            var statements = new System.Collections.Generic.List<string>();
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(
+                    "SELECT CONVERT(argument USING utf8mb4) FROM mysql.general_log WHERE command_type IN ('Query','Execute') ORDER BY event_time", connection))
+                using (MySqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        string text = reader.GetString(0);
+                        if (!text.Contains("general_log") && !text.StartsWith("SET NAMES"))
+                            statements.Add(text.Length > 150 ? text.Substring(0, 150) : text);
+                    }
+                }
+            }
+
+            TestContext.Out.WriteLine("== " + what + ": " + statements.Count + " statements");
+            foreach (string statement in statements)
+                TestContext.Out.WriteLine("   " + statement.Replace('\n', ' '));
+        }
+
         private string GodLevelAsB(UUID user)
         {
             Hashtable data = new Hashtable { { "avatar_uuid", user.ToString() } };

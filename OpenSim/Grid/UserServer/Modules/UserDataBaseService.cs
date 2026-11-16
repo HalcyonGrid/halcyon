@@ -44,8 +44,13 @@ namespace OpenSim.Grid.UserServer.Modules
     {
         protected IGridServiceCore m_core;
 
-        public UserDataBaseService(CommunicationsManager commsManager)
-            : base(commsManager)
+        /// <summary>
+        /// The user server's user data sits directly on the database: no agent (session) cache and a profile cache of
+        /// <paramref name="caching"/>'s lifetime, none by default (<c>[UserServer] profile_cache_seconds</c>), so that
+        /// every copy of the user server answers from what is stored.
+        /// </summary>
+        public UserDataBaseService(CommunicationsManager commsManager, UserDataCaching caching)
+            : base(commsManager, caching)
         {
         }
 
