@@ -186,6 +186,32 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Throttle_AReadOfACounterWithoutAnExpiryDoesNotKeepItForever()
+        {
+            // A counter that lost its expiry (an older version, or a write cut short) must not lock a name out for good
+            // when the caller only reads it at the limit (review M3).
+            string key = "name:" + Guid.NewGuid().ToString("N");
+            await Inspect.StringSetAsync("halcyon:throttle:" + key, 50);
+
+            Assert.That(await Store.GetThrottleAsync(key), Is.EqualTo(0), "a counter with no window is not trusted");
+            TimeSpan? ttl = await Inspect.KeyTimeToLiveAsync("halcyon:throttle:" + key);
+            bool exists = await Inspect.KeyExistsAsync("halcyon:throttle:" + key);
+            Assert.That(!exists || ttl != null, Is.True, "gone, or given an expiry");
+        }
+
+        [Test]
+        public async Task Throttle_TheFirstIncrementCreatesTheCounterWithItsExpiry()
+        {
+            string key = "address:" + Guid.NewGuid().ToString("N");
+
+            ThrottleCount count = await Store.IncrementThrottleAsync(key, TimeSpan.FromMinutes(15));
+
+            Assert.That(count.Count, Is.EqualTo(1));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:throttle:" + key), Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromMinutes(15)));
+            Assert.That(count.RetryAfter, Is.GreaterThan(TimeSpan.FromMinutes(14)).And.LessThanOrEqualTo(TimeSpan.FromMinutes(15)));
+        }
+
+        [Test]
         public async Task Settings_OpenTheRespStoreFromTheConnection()
         {
             AdminApiSettings settings = new AdminApiSettings { Enabled = true, TokenStore = "resp", RespConnection = m_connection };

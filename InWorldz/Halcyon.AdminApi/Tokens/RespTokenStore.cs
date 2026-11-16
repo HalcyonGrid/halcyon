@@ -392,16 +392,19 @@ namespace Halcyon.AdminApi.Tokens
             TokenRules.CheckThrottle(key, window);
             return Guard(async () =>
             {
+                // One transaction (review M3): the counter is created with its window as expiry (SET 0 PX NX) and counted in the
+                // same step, so no failure between two calls can leave it without one.
                 RedisKey redisKey = ThrottleKey(key);
-                IBatch batch = m_db.CreateBatch();
-                Task<long> counted = batch.StringIncrementAsync(redisKey);
-                Task<TimeSpan?> left = batch.KeyTimeToLiveAsync(redisKey);
-                batch.Execute();
+                ITransaction transaction = m_db.CreateTransaction();
+                _ = transaction.StringSetAsync(redisKey, 0, window, When.NotExists);
+                Task<long> counted = transaction.StringIncrementAsync(redisKey);
+                Task<TimeSpan?> left = transaction.KeyTimeToLiveAsync(redisKey);
+                if (!await transaction.ExecuteAsync())
+                    throw new RedisException("The throttle transaction did not run.");
                 long count = await counted;
                 TimeSpan? ttl = await left;
 
-                // Not atomic with the increment, but self-healing: whichever attempt finds the counter without an expiry
-                // gives it one, so a counter can never lock anyone out for good.
+                // A counter written without an expiry by something else (an older version) is given one here.
                 if (ttl == null)
                 {
                     await m_db.KeyExpireAsync(redisKey, window);
@@ -417,9 +420,25 @@ namespace Halcyon.AdminApi.Tokens
             TokenRules.CheckThrottle(key, null);
             return Guard(async () =>
             {
-                RedisValue value = await m_db.StringGetAsync(ThrottleKey(key));
+                RedisKey redisKey = ThrottleKey(key);
+                IBatch batch = m_db.CreateBatch();
+                Task<RedisValue> read = batch.StringGetAsync(redisKey);
+                Task<TimeSpan?> left = batch.KeyTimeToLiveAsync(redisKey);
+                batch.Execute();
+                RedisValue value = await read;
+                TimeSpan? ttl = await left;
+                if (value.IsNull)
+                    return 0L;
+
+                // A counter with no window would refuse for ever: it is dropped, not trusted (review M3).
+                if (ttl == null)
+                {
+                    await m_db.KeyDeleteAsync(redisKey);
+                    return 0L;
+                }
+
                 long count;
-                return !value.IsNull && value.TryParse(out count) ? count : 0L;
+                return value.TryParse(out count) ? count : 0L;
             });
         }
 
