@@ -141,6 +141,8 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount account = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
+                // Let the avatar settle in the region: a script's chat reaches only an agent that has completed its movement.
+                await Task.Delay(3000);
                 Primitive box = await RezBox(viewer, account);
 
                 // What a viewer sees of the prim before: nothing in it, and a serial that says so.
