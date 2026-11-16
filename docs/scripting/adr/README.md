@@ -7,4 +7,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | # | Decision | Status | Decided |
 | --- | --- | --- | --- |
 | 0001 | [System.Text.Json replaces LitJson for the LSL JSON functions, and the odd results go with it](0001-system-text-json-for-lsl-json.md) | Accepted | 2026-11-14 |
-| 0002 | [`iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable](0002-authenticated-encryption-for-iwstringcodec-aes.md) | Proposed | 2026-11-16 |
+| 0002 | [`iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable](0002-authenticated-encryption-for-iwstringcodec-aes.md) | Accepted 2026-11-16 | 2026-11-16 |

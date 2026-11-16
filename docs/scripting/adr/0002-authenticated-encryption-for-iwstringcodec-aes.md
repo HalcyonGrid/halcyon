@@ -1,6 +1,6 @@
 # 0002. `iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable
 
-- Status: Proposed (design only, for the owner's review; nothing is implemented)
+- Status: Accepted 2026-11-16 with the owner's answers below (the design is accepted; nothing is implemented yet)
 - Date: 2026-11-16
 - Issue: HalcyonGrid/halcyon#105 ("Insecure AES in iwStringCodec")
 - Relies on: root 0018 (breaking changes are allowed in this release, announced and documented)
@@ -104,7 +104,26 @@ All in `tests/Halcyon.Scripting.Tests`, through the `iwStringCodec` API surface 
 6. **Errors**: each mistake of point 5 gives an `LSLError` and `""`, and the script is not stopped (several of them stop it today, so those tests are red before the change).
 7. **Review**: a fresh-context security review of the diff before it is merged, as the triage row asks.
 
-## Questions for the owner
+## Owner's answers (2026-11-16)
+
+The owner accepted the recommendation and answered the questions below as follows. Where an answer was short, the reading taken is
+stated, and the implementation follows it until the owner corrects it.
+
+1. **Play it safe.** Existing encrypt calls change to version 2, and the per-call opt-in `"mode", "cbc"` is added (documented as
+   insecure, off by default, no region setting) so that outside software that still decrypts CBC output has a way through. The owner
+   knows of no such software.
+2. The old decryption stays for this major release (as recommended).
+3. UTF-8 plaintext.
+4. `HAL2:` is the prefix.
+5. The optional `"context"` parameter is added.
+6. A stronger `aes-key`: later, a separate change; not in this one.
+7. The notice when the old decryption is used goes **only to the owner of the script** (rate-limited, in the form of the other
+   script warnings that reach an owner), not to the region log. Reading taken: "only to owners" means the object's owner; the
+   region log stays quiet.
+8. No dedicated functions.
+9. Yes: the upgrade notes say to upgrade all regions before scripts rely on version 2.
+
+## Questions for the owner (as asked)
 
 1. Do you accept that existing encrypt calls change to version 2 (point 2)? Do you know of web services or other software that decrypt `iwStringCodec` output and would need the old CBC output for a while? If so, I would add a per-call opt-in (`"mode", "cbc"`, documented as insecure) rather than a region setting.
 2. How long does the old decryption stay: this major release (recommended), or for good?
