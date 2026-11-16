@@ -229,7 +229,7 @@ from its configuration, and by the user and grid servers **from the environment 
 and so on), so that a `Halcyon.toml` shared with a simulator does not start a second listener on the same address. Every
 process that enables it needs its own `listen` address. When it is enabled, a problem in this section stops start-up with
 the reason in the log. Every process that serves it answers, without a credential, `GET /v1/health` (`{"status":"up"}`, or
-503 and `down` while it shuts down), `GET /v1/capabilities` (the route groups it serves) and `GET /v1/openapi.json` (the
+503 and `down` while it shuts down or cannot reach its token store), `GET /v1/capabilities` (the route groups it serves) and `GET /v1/openapi.json` (the
 OpenAPI document of its routes); every error is `{"error": "code", "message": "..."}`. The container health endpoints
 (`/health/live` and the others, ADR 0028) stay on the process's main HTTP listener and are not part of this API.
 
@@ -240,7 +240,7 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `tls_certificate` | none | A PEM certificate file (with its chain). Set, the listener speaks only HTTPS. Relative to the configuration directory. |
 | `tls_key` | none | Its private key, an unencrypted PEM file. Leave it out when the key is in the certificate's file. |
 | `allowed_origins` | none | The web origins (`https://host[:port]`) whose pages may call the API from a browser (CORS); a list, or one string with commas. `*` is refused. None: no cross-origin calls. Takes over from `[Network] ConsoleAllowedOrigin` when the remote console goes. |
-| `token_store` | `memory` | Where tokens are kept: `memory` (this process only; they vanish on restart) or `resp` (a Valkey, Garnet or Redis server, which every process of a grid that serves the API must share). |
+| `token_store` | `memory` | Where tokens are kept: `memory` (this process only; they vanish on restart) or `resp` (a Valkey, Garnet or Redis server, which every process of a grid that serves the API must share). Each server's default configuration works: the store needs no scripting and no modules. With `resp`, a server that cannot be reached at start-up stops start-up; one that goes away later makes every admin request fail (fail closed) until it is back, and does not affect viewers or regions. |
 | `resp_connection` | none | The RESP server, as StackExchange.Redis writes it (`valkey:6379`, or `valkey:6379,password=...`). One that carries a password is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`, never from a file of settings. Required when `token_store = "resp"`. |
 | `resp_connection_file` | none | Instead of `resp_connection`: a file whose content is the connection (a mounted Kubernetes or Compose secret). Relative to the configuration directory. |
 | `admin_min_god_level` | `250` | The lowest god level that may log in to the API with a password (1 to 255). |

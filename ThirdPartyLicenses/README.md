@@ -29,6 +29,7 @@ When a package is added, removed or upgraded to a different licence, update this
 | BouncyCastle.Cryptography | 2.7.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MailKit, MimeKit.Core | 5.0.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | Microsoft.AspNetCore.OpenApi, Microsoft.OpenApi | 11.0.0, 3.11.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
+| StackExchange.Redis, RESPite | 3.4.35 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MessagePack, ZLogger, Utf8StringInterpolation, OggVorbisEncoder, Pfim | various | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | Microsoft.Data.Sqlite, Microsoft.Extensions.*, System.* and the .NET runtime in self-contained builds | 10.0.13, 11.0.0 and others | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt), [dotnet-notices.txt](dotnet-notices.txt) |
 | LitJson | 0.19.0 | Unlicense (public domain), so no notice is required | (removed with the JWT code, ADR 0019) |

@@ -12,6 +12,12 @@ MailKit 5.0.0 and MimeKit.Core 5.0.0
 Microsoft.AspNetCore.OpenApi 11.0.0 and Microsoft.OpenApi 3.11.0 (the admin API's OpenAPI document, ADR 0019)
   Copyright (c) Microsoft Corporation
 
+StackExchange.Redis 3.4.35 (the admin API's RESP token store, ADR 0019)
+  Copyright (c) 2014 - 2026 Stack Exchange, Inc.
+
+RESPite 3.4.35 (StackExchange.Redis's protocol layer)
+  Copyright (c) 2025 - 2026 Marc Gravell
+
 MessagePack 3.1.12 (and MessagePack.Annotations)
   Copyright (c) Yoshifumi Kawai and contributors
 
@@ -28,7 +34,7 @@ Utf8StringInterpolation 1.3.1 and ZLogger 2.5.10
   Copyright (c) Cysharp, Inc.
 
 Microsoft.Data.Sqlite 11.0.0, Microsoft.Extensions.* 10.0.13, Microsoft.Bcl.AsyncInterfaces 10.0.13, Microsoft.NET.StringTools 17.11.4,
-System.Configuration.ConfigurationManager 4.5.0, System.IO.Hashing 8.0.0, System.Threading.RateLimiting 10.0.13 and the other System.* packages
+System.Configuration.ConfigurationManager 4.5.0, System.IO.Hashing 8.0.0 and 10.0.13, System.Threading.RateLimiting 10.0.13 and the other System.* packages
   Copyright (c) Microsoft Corporation
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
