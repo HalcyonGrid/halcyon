@@ -200,18 +200,38 @@ namespace OpenSim.Region.FrameworkTests
                 PartPermissionMasks part = Part((uint)random.Next(), (uint)random.Next(), (uint)random.Next(), (uint)random.Next(), (uint)random.Next());
                 uint itemBase = (uint)random.Next(), itemCurrent = (uint)random.Next(), itemEveryone = (uint)random.Next(), itemNext = (uint)random.Next();
                 bool slam = random.Next(2) == 0;
+                bool coalesced = random.Next(2) == 0;
 
-                PartPermissionMasks r = FirstRezPermissions.Apply(part, itemBase, itemCurrent, slam, itemEveryone, itemNext);
+                PartPermissionMasks r = FirstRezPermissions.Apply(part, itemBase, itemCurrent, slam, itemEveryone, itemNext, coalesced);
 
                 // Base and owner: never more than the asset had, nor (export aside) than the item has.
                 Assert.That(r.Base & ~part.Base, Is.EqualTo(0u), "base raised over the asset's");
                 Assert.That(r.Owner & ~part.Owner, Is.EqualTo(0u), "owner raised over the asset's");
                 Assert.That(r.Base & ~E & ~itemBase, Is.EqualTo(0u), "base raised over the item's");
+                Assert.That(r.Base & ~E & ~itemCurrent, Is.EqualTo(0u), "base raised over the item's current (owner) mask");
                 Assert.That(r.Owner & ~E & ~itemCurrent, Is.EqualTo(0u), "owner raised over the item's");
-                // Everyone: never more than the item's current; and never more than what it started from (the asset's, or the slam's).
+
+                // Everyone: never more than the item's current; and never more than what it started from: the part's own, or
+                // under the slam the item's (a slam sets it from the viewer's edit and then cuts it; it is not bounded by the
+                // part's own, except for an object of a coalesced item, which is bounded by both).
                 Assert.That(r.Everyone & ~E & ~itemCurrent, Is.EqualTo(0u), "everyone raised over the item's current");
-                uint start = slam ? itemEveryone : part.Everyone;
-                Assert.That(r.Everyone & ~start, Is.EqualTo(0u), "everyone raised");
+                uint everyoneStart = slam ? itemEveryone : part.Everyone;
+                Assert.That(r.Everyone & ~everyoneStart, Is.EqualTo(0u), "everyone raised");
+                if (coalesced)
+                    Assert.That(r.Everyone & ~part.Everyone, Is.EqualTo(0u), "a coalesced object's everyone raised over its own");
+
+                // Next owner: the part's own, or under the slam the item's (the viewer's edit); nothing else ever puts a bit in it.
+                // An object of a coalesced item is bounded by its own and by the item's, with or without the slam.
+                uint nextStart = slam ? itemNext : part.Next;
+                Assert.That(r.Next & ~nextStart, Is.EqualTo(0u), "next owner raised");
+                if (coalesced)
+                {
+                    Assert.That(r.Next & ~part.Next, Is.EqualTo(0u), "a coalesced object's next owner raised over its own");
+                    Assert.That(r.Next & ~itemNext, Is.EqualTo(0u), "a coalesced object's next owner raised over the item's");
+                }
+                else if (!slam)
+                    Assert.That(r.Next, Is.EqualTo(part.Next), "without a slam a single object's next-owner mask is as the asset has it");
+
                 Assert.That(r.Group, Is.EqualTo(slam ? 0u : part.Group));
             }
         }

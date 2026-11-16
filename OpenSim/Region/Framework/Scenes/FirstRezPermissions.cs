@@ -47,7 +47,9 @@ namespace OpenSim.Region.Framework.Scenes
     ///
     /// Every step intersects with what the part has, except the slam, which sets the next-owner and everyone masks from the
     /// item as it always has (the viewer asked for it when the item's permissions were edited) and is then cut like the
-    /// rest; so no base, owner or everyone permission is ever raised.
+    /// rest; so no base or owner permission is ever raised, and everyone is raised only by the slam, to what the item says.
+    /// The next-owner mask is never cut by the item and is raised only by the slam (the recipient's own choice, limited by the
+    /// item's base when they made it); for an object of a coalesced item it is intersected, never replaced.
     /// </summary>
     public static class FirstRezPermissions
     {
