@@ -195,9 +195,18 @@ namespace OpenSim.Grid.UserServer.Modules
             if (requestData.Contains("owner") && requestData.Contains("outfitName"))
             {
                 AvatarAppearance appearance = new AvatarAppearance(requestData);
-                m_userDataBaseService.AddOrUpdateBotOutfit(new UUID((string)requestData["owner"]), (string)requestData["outfitName"], appearance);
+                BotOutfitStoreResult stored = m_userDataBaseService.AddOrUpdateBotOutfit(new UUID((string)requestData["owner"]), (string)requestData["outfitName"], appearance);
                 responseData = new Hashtable();
-                responseData["returnString"] = "TRUE";
+                if (stored == BotOutfitStoreResult.Stored)
+                {
+                    responseData["returnString"] = "TRUE";
+                }
+                else
+                {
+                    responseData["returnString"] = "FALSE";
+                    responseData["error_type"] = "store_failed";
+                    responseData["error_desc"] = "The bot outfit could not be stored";
+                }
             }
             else
             {

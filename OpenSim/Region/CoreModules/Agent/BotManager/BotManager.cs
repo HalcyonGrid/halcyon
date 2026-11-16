@@ -765,7 +765,45 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 return named;
             }).ToList());
 
-            m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(userID, outfitName, outfit);
+            return StoreOutfit(userID, outfitName, outfit, out reason);
+        }
+
+        /// <summary>
+        /// Stores an outfit and says whether it was stored: a script is told BOT_SUCCESS only for what is in the store, not
+        /// for a write the store refused (a name its columns cannot hold, a user server that could not be reached).
+        /// </summary>
+        private bool StoreOutfit(UUID ownerID, string outfitName, AvatarAppearance outfit, out string reason)
+        {
+            // The name columns are varchar(255) in a three-byte utf8 table. A name that does not fit is refused or, with the
+            // loose sql_mode the schema dumps load under, cut, which stores a name nothing will ever match again (botOutfitRemove,
+            // botCreateBot): so it is refused here, whatever the database is set to.
+            foreach (string name in new[] { outfitName }.Concat(outfit.GetAttachments().Select(a => a.Name ?? String.Empty)))
+            {
+                if (!NameCanBeStored(name))
+                {
+                    reason = "The name '" + (name.Length > 40 ? name.Substring(0, 40) + "..." : name) + "' cannot be stored: at most 255 characters, none outside the basic multilingual plane (no emoji).";
+                    return false;
+                }
+            }
+
+            BotOutfitStoreResult result;
+            try
+            {
+                result = m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+            }
+            catch (Exception e)
+            {
+                m_log.Warn("[BOTS]: Storing bot outfit '" + outfitName + "' failed: " + e.Message);
+                result = BotOutfitStoreResult.Failed;
+            }
+
+            if (result != BotOutfitStoreResult.Stored)
+            {
+                reason = "The outfit '" + outfitName + "' could not be stored.";
+                return false;
+            }
+
+            reason = null;
             return true;
         }
 
@@ -791,6 +829,12 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
 
             return true;
+        }
+
+        /// <summary>Whether the name columns (varchar(255), three-byte utf8) hold the name as it is.</summary>
+        private static bool NameCanBeStored(string name)
+        {
+            return name.Length <= 255 && !name.Any(Char.IsSurrogate);
         }
 
         /// <summary>The attachment points a bot can wear: 1 to 30 and 39 to the last (not the HUDs, 31 to 38), or 0 for the object's own.</summary>
@@ -879,7 +923,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     outfit.SetWearable(wearable);
                 }
 
-                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+                if (!StoreOutfit(ownerID, outfitName, outfit, out reason))
+                    return BotOutfitResult.Error;
             }
 
             reason = null;
@@ -1013,7 +1058,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
                 outfit.Owner = ownerID;
                 outfit.SetAttachments(kept);
-                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+                if (!StoreOutfit(ownerID, outfitName, outfit, out reason))
+                    return BotOutfitResult.Error;
             }
 
             reason = null;
@@ -1042,7 +1088,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             AvatarAppearance outfit = OutfitFromLiveAppearance(sp.Appearance, bot.AgentID, attemptingUser);
             lock (m_outfitEditLock)
             {
-                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(attemptingUser, newOutfitName, outfit);
+                if (!StoreOutfit(attemptingUser, newOutfitName, outfit, out reason))
+                    return BotOutfitResult.Error;
             }
 
             reason = null;

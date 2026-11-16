@@ -682,6 +682,74 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         [Test]
+        public void AddingAnItemTheStoreRefusesIsAnErrorWithAReasonAndTheOutfitIsAsItWas()
+        {
+            SaveOutfit("Guard");
+            Add("Guard", "Wings", ObjectAsset("Wings"), 6, out _);
+            m_comms.Outfits.FailNextWrites = 1;
+
+            var result = Add("Guard", "Halo", ObjectAsset("Halo"), 7, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("Guard").And.Contain("could not be stored"));
+            Assert.That(Attachments("Guard").Select(a => a.Name), Is.EqualTo(new[] { "Wings" }));
+        }
+
+        [Test]
+        public void RemovingAnItemTheStoreCannotRewriteIsAnErrorNotSuccess()
+        {
+            SaveOutfit("Guard");
+            Add("Guard", "Wings", ObjectAsset("Wings"), 6, out _);
+            m_comms.Outfits.FailNextWrites = 1;
+
+            var result = m_manager.RemoveOutfitItem(m_owner, "Guard", "Wings", out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("could not be stored"));
+            Assert.That(Attachments("Guard"), Has.Count.EqualTo(1));
+        }
+
+        [TestCase("Wings \U0001F98B")]
+        [TestCase("Wings\U00010000")]
+        public void AnItemNameTheNameColumnCannotHoldIsRefusedNotCutAndNotStored(string name)
+        {
+            // a viewer lets an item be named with an emoji; the table is three-byte utf8, which refuses it or, loosely, cuts it
+            SaveOutfit("Guard");
+            int writes = m_comms.Outfits.Writes;
+
+            var result = Add("Guard", name, ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("cannot be stored"));
+            Assert.That(m_comms.Outfits.Writes, Is.EqualTo(writes));
+        }
+
+        [Test]
+        public void AnItemNameOfMoreThan255CharactersIsRefusedAndOneOf255IsStored()
+        {
+            SaveOutfit("Guard");
+
+            var tooLong = Add("Guard", new string('x', 256), ObjectAsset("Wings"), 6, out string reason);
+            var longest = Add("Guard", new string('y', 255), ObjectAsset("Wings"), 6, out string longestReason);
+
+            Assert.That(tooLong, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("255"));
+            Assert.That(longest, Is.EqualTo(BotOutfitResult.Success), longestReason);
+        }
+
+        [Test]
+        public void AStoreThatThrowsIsAnErrorToo()
+        {
+            SaveOutfit("Guard");
+            m_comms.Outfits.ThrowOnNextWrite = true;
+
+            var result = Add("Guard", "Wings", ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("could not be stored"));
+        }
+
+        [Test]
         public void RemovingWhatIsNotThereIsNotFoundAndWritesNothing()
         {
             SaveOutfit("Guard", new AvatarAttachment(2, UUID.Random(), UUID.Random()));

@@ -40,15 +40,34 @@ namespace InWorldz.Testing
         {
         }
 
-        public void AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance)
+        /// <summary>Writes that are refused, as a store that fails would (the next ones, then it works again).</summary>
+        public int FailNextWrites { get; set; }
+
+        /// <summary>The next write throws, as a store that cannot be reached can.</summary>
+        public bool ThrowOnNextWrite { get; set; }
+
+        public BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance)
         {
             lock (m_outfits)
             {
+                if (ThrowOnNextWrite)
+                {
+                    ThrowOnNextWrite = false;
+                    throw new System.InvalidOperationException("the store cannot be reached");
+                }
+
+                if (FailNextWrites > 0)
+                {
+                    FailNextWrites--;
+                    return BotOutfitStoreResult.Failed;
+                }
+
                 Dictionary<string, AvatarAppearance> byName;
                 if (!m_outfits.TryGetValue(userID, out byName))
                     m_outfits[userID] = byName = new Dictionary<string, AvatarAppearance>();
                 byName[outfitName] = Copy(appearance, userID);
                 Writes++;
+                return BotOutfitStoreResult.Stored;
             }
         }
 

@@ -815,7 +815,7 @@ namespace OpenSim.Region.Communications.OGS1
             }
         }
 
-        public virtual void AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance)
+        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance)
         {
             try
             {
@@ -835,7 +835,7 @@ namespace OpenSim.Region.Communications.OGS1
                     {
                         if ((string)respData["returnString"] == "TRUE")
                         {
-
+                            return BotOutfitStoreResult.Stored;
                         }
                         else
                         {
@@ -856,8 +856,9 @@ namespace OpenSim.Region.Communications.OGS1
             {
                 m_log.Warn("[OGS1 USER SERVICES]: Error when trying to add bot outfit: " +
                            e.Message);
-                // Return Empty list (no friends)
             }
+
+            return BotOutfitStoreResult.Failed;
         }
 
         public virtual void RemoveBotOutfit(UUID userID, string outfitName)

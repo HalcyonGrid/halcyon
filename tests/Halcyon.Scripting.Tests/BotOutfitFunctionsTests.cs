@@ -123,6 +123,19 @@ namespace InWorldz.Phlox.Engine.Tests
         }
 
         [Test]
+        public void AWriteTheStoreRefusesIsBotErrorNotSuccess()
+        {
+            AddObject();
+            comms.Outfits.FailNextWrites = 1;
+
+            int result = api.BotOutfitAddCore("Guard", "Wings", 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(ScriptBaseClass.BOT_ERROR), "nothing was stored: the script must not be told it was");
+            Assert.That(reason, Does.Contain("could not be stored"));
+            Assert.That(Attachments(sop.OwnerID), Is.Empty);
+        }
+
+        [Test]
         public void ANoCopyItemIsRefused()
         {
             AddObject("Sealed", permissions: 0x7FFFFFFF & ~(uint)PermissionMask.Copy);

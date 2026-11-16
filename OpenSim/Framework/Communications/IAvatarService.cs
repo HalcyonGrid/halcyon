@@ -59,7 +59,8 @@ namespace OpenSim.Framework.Communications
         /// <param name="userID"></param>
         /// <param name="outfitName"></param>
         /// <param name="appearance"></param>
-        void AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance);
+        /// <returns>Whether it was stored: the outfit and all its attachments, or nothing.</returns>
+        BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance);
 
         /// <summary>
         /// Removes a bot outfit from the database
