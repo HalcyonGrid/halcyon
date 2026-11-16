@@ -247,6 +247,26 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `session_idle_minutes` | `60` | A login's token lapses after this long unused. |
 | `session_absolute_hours` | `12` | A login's token lapses this long after it was issued, used or not. |
 
+### The RESP server for `token_store = "resp"`
+
+The server holds, besides the tokens, each user's **not-valid-before marker**: the record of a revoke-all, which has no expiry.
+If the server loses that key, every token it revoked is valid again. So:
+
+- **It must not evict keys.** Set `maxmemory-policy noeviction` (the default of Valkey and Redis when `maxmemory` is set by
+  you, not by a managed service), or set no `maxmemory`. A full server then refuses writes, which the API reports as unavailable
+  (fail closed), instead of quietly dropping a marker. At start-up the API reads the policy (`CONFIG GET`, on a short connection
+  of its own) and logs a warning when it is any other; a server that refuses `CONFIG`, as managed ones often do, is not checked.
+  Garnet has no eviction of this kind.
+- **Keep what it writes across a restart.** A restart from a snapshot older than a revoke-all forgets the revocation. Use the
+  append-only file (`appendonly yes`, `appendfsync everysec`) on Valkey and Redis, or `--aof` on Garnet; the API logs a note when
+  the server says it keeps none. If the whole store is lost every token is lost with it, which is safe: everyone logs in again.
+- **Protect it.** Anyone who can write to the server can write a principal document for a token of their own: give it a
+  password or an ACL user (in `resp_connection`, from the environment or a file), keep it on a private network, and use TLS
+  (`ssl=true` in the connection) when it is not on the same host.
+- Every time a token is judged by (its issue, its cap, its last use, a revocation) is the server's clock (`TIME`), so the
+  processes' own clocks do not matter to the tokens; the API warns at start-up when this process's clock is more than a minute
+  off the server's. If the server's own clock steps back past a revoke-all, logins are refused (born revoked) until it catches up.
+
 ## [Chat]
 
 | Key | Default | What it does |

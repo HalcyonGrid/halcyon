@@ -58,3 +58,17 @@ markers use the RESP server's clock (`TIME`), so processes whose clocks differ a
 millisecond after that clock, so a token issued in the same millisecond is refused too. The sliding lifetime and a
 token's last use are written back at most once a minute (a sixtieth of the idle timeout), not on every request.
 Validated against Valkey 9.1 and Garnet 2.2.12 in their default configurations.
+
+## Implementation note (2026-11-16, after the review of stage 2)
+
+A fresh-context review of the store found five things, fixed before stage 3 built on it. **The marker only moves forward**: a
+revoke-all compares and sets it with `WATCH` (a transaction condition, no scripting; Valkey and Garnet both take it), so two
+revocations at once, or one after the server's clock stepped back, cannot write an older marker over a newer one. **A login
+fixes its issue time before it reads the account**: the store's clock (`NowAsync`) is read first and becomes the token's issue
+time (`NewPrincipal.HydratedAt`), so a permission change that writes the marker while the account is being read refuses the
+token. **Every time is the server's**: validation reads `TIME` in the same pipeline as its `MGET`, and the sliding expiry is an
+absolute `PEXPIREAT` on that clock, so the processes' own clocks no longer touch a token's cap or its refresh (the note above
+said they agreed only on issue times and markers). **A throttle counter is created with its expiry in one transaction**, and a
+counter found without one is dropped. **The server must not lose a marker**: it must not evict keys (`maxmemory-policy
+noeviction`) and should keep an append-only file; the API warns at start-up when the server says otherwise, and
+`docs/configuration.md` says so.

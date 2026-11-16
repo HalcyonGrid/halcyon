@@ -248,6 +248,55 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Connect_WarnsWhenTheServerMayEvictMarkers()
+        {
+            // Review M5: an evicted not-valid-before marker un-revokes tokens, so a server that evicts keys is worth a warning.
+            using ConnectionMultiplexer admin = await ConnectionMultiplexer.ConnectAsync(m_connection + ",allowAdmin=true");
+            IServer server = admin.GetServer(admin.GetEndPoints().Single());
+            string before = null;
+            try
+            {
+                before = (await server.ConfigGetAsync("maxmemory-policy")).Select(p => p.Value).FirstOrDefault();
+                if (before != null)
+                    await server.ConfigSetAsync("maxmemory-policy", "allkeys-lru");
+            }
+            catch (RedisException)
+            {
+                before = null;
+            }
+
+            if (before == null)
+            {
+                // Garnet has no maxmemory-policy; the store then says nothing, which the next test covers.
+                Assert.Ignore(m_image + " has no maxmemory-policy a client can read or set.");
+                return;
+            }
+
+            try
+            {
+                using LogCapture log = new LogCapture();
+                using (RespTokenStore.Connect(m_connection + Timeouts))
+                {
+                }
+                Assert.That(log.Lines, Has.Some.Contains("maxmemory-policy").And.Contains("allkeys-lru"));
+            }
+            finally
+            {
+                await server.ConfigSetAsync("maxmemory-policy", before);
+            }
+        }
+
+        [Test]
+        public void Connect_SaysNothingAboutEvictionOnAServerThatDoesNotEvict()
+        {
+            using LogCapture log = new LogCapture();
+            using (RespTokenStore.Connect(m_connection + Timeouts))
+            {
+            }
+            Assert.That(log.Lines, Has.None.Contains("maxmemory-policy"));
+        }
+
+        [Test]
         public async Task Settings_OpenTheRespStoreFromTheConnection()
         {
             AdminApiSettings settings = new AdminApiSettings { Enabled = true, TokenStore = "resp", RespConnection = m_connection };

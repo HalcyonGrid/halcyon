@@ -153,6 +153,8 @@ namespace Halcyon.AdminApi.Tokens
                     + "It needs strings, sorted sets, MULTI/EXEC and TIME, which Valkey, Garnet and Redis all have by default.");
             }
 
+            WarnIfKeysCanBeLost(options);
+
             // The store judges every token by the server's clock, so a process whose own clock is off is still right; but its
             // log times will not match the store's, which is worth knowing when reading them.
             TimeSpan skew = store.m_localClock.GetUtcNow() - serverNow;
@@ -162,6 +164,62 @@ namespace Halcyon.AdminApi.Tokens
 
             m_log.InfoFormat("[ADMIN API]: Token store: the RESP server at {0}.", servers);
             return store;
+        }
+
+        /// <summary>
+        /// Review M5: a not-valid-before marker has no expiry and is read, not written, by every request, so a server that
+        /// evicts keys under memory pressure (any <c>maxmemory-policy</c> but <c>noeviction</c>, and the <c>volatile-*</c>
+        /// ones only spare it by luck) can drop it and bring revoked tokens back. Warns when the server says it may; says
+        /// nothing when it will not say (managed servers often refuse <c>CONFIG</c>), and never stops start-up.
+        /// </summary>
+        private static void WarnIfKeysCanBeLost(ConfigurationOptions options)
+        {
+            string policy;
+            string appendOnly;
+            try
+            {
+                // CONFIG is an admin command: a short connection of its own, so the store's connection never has admin mode.
+                ConfigurationOptions admin = options.Clone();
+                admin.AllowAdmin = true;
+                admin.AbortOnConnectFail = true;
+                admin.ClientName = "halcyon-admin-api-check";
+                using ConnectionMultiplexer connection = ConnectionMultiplexer.Connect(admin);
+                IServer server = connection.GetServer(connection.GetEndPoints().First());
+                policy = ConfigValue(server, "maxmemory-policy");
+                appendOnly = ConfigValue(server, "appendonly");
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                return;
+            }
+
+            if (policy != null && !String.Equals(policy, "noeviction", StringComparison.OrdinalIgnoreCase))
+            {
+                m_log.WarnFormat("[ADMIN API]: The RESP token store's maxmemory-policy is {0}: under memory pressure it can evict a user's "
+                    + "not-valid-before marker and so bring revoked tokens back. Set maxmemory-policy noeviction on that server (docs/configuration.md).",
+                    policy);
+            }
+
+            if (appendOnly != null && String.Equals(appendOnly, "no", StringComparison.OrdinalIgnoreCase))
+            {
+                m_log.InfoFormat("[ADMIN API]: The RESP token store does not keep an append-only file: a restart from an older snapshot "
+                    + "forgets revocations made since it. appendonly yes (appendfsync everysec) keeps them (docs/configuration.md).");
+            }
+        }
+
+        /// <summary>One <c>CONFIG GET</c> value, or null when the server refuses or does not know the parameter.</summary>
+        private static string ConfigValue(IServer server, string parameter)
+        {
+            try
+            {
+                KeyValuePair<string, string>[] pairs = server.ConfigGet(parameter);
+                string value = pairs.Where(p => String.Equals(p.Key, parameter, StringComparison.OrdinalIgnoreCase)).Select(p => p.Value).FirstOrDefault();
+                return String.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                return null;
+            }
         }
 
         private static string Format(System.Net.EndPoint endpoint)
