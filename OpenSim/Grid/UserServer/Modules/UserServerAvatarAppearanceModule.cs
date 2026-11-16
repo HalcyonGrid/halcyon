@@ -195,11 +195,23 @@ namespace OpenSim.Grid.UserServer.Modules
             if (requestData.Contains("owner") && requestData.Contains("outfitName"))
             {
                 AvatarAppearance appearance = new AvatarAppearance(requestData);
-                BotOutfitStoreResult stored = m_userDataBaseService.AddOrUpdateBotOutfit(new UUID((string)requestData["owner"]), (string)requestData["outfitName"], appearance);
+                // The limit is the region's setting, held here: where the count and the write are one step. A region that does
+                // not send one (an older version) has none.
+                int maxOutfits = Int32.MaxValue;
+                if (requestData.Contains("maxOutfits") && !Int32.TryParse((string)requestData["maxOutfits"], out maxOutfits))
+                    maxOutfits = Int32.MaxValue;
+
+                BotOutfitStoreResult stored = m_userDataBaseService.AddOrUpdateBotOutfit(new UUID((string)requestData["owner"]), (string)requestData["outfitName"], appearance, maxOutfits);
                 responseData = new Hashtable();
                 if (stored == BotOutfitStoreResult.Stored)
                 {
                     responseData["returnString"] = "TRUE";
+                }
+                else if (stored == BotOutfitStoreResult.LimitReached)
+                {
+                    responseData["returnString"] = "FALSE";
+                    responseData["error_type"] = "outfit_limit";
+                    responseData["error_desc"] = "The owner already has the most bot outfits allowed";
                 }
                 else
                 {

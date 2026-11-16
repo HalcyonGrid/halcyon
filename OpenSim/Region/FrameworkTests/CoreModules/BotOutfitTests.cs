@@ -816,6 +816,29 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         [Test]
+        public void TheLimitIsNotPassedWhenTheOutfitsCannotBeListed()
+        {
+            SaveOutfit("One");
+            m_comms.Outfits.ListingFails = true;
+
+            Assert.That(m_manager.CheckOutfitLimit(m_owner, "Two", out string reason), Is.False, "the store could not answer: it is not a yes");
+            Assert.That(reason, Does.Contain("could not be listed"));
+        }
+
+        [Test]
+        public void AStoreThatRefusesForTheLimitIsAnErrorThatSaysSo()
+        {
+            // the early check is only a convenience; the store holds the limit, and its answer is what the script is told
+            SaveOutfit("Guard");
+            m_comms.Outfits.NextWriteAnswers = BotOutfitStoreResult.LimitReached;
+
+            var result = Add("Guard", "Wings", ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("most bot outfits allowed").And.Contain("40"));
+        }
+
+        [Test]
         public void ACaseVariantOfAnExistingNameReplacesItAsTheDatabaseDoesSoItAddsNone()
         {
             m_manager = Manager(settings => settings.Set("MaximumNumberOfBotOutfits", 1));

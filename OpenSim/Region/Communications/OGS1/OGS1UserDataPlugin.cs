@@ -815,13 +815,14 @@ namespace OpenSim.Region.Communications.OGS1
             }
         }
 
-        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance)
+        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance, int maxOutfits)
         {
             try
             {
                 Hashtable param = appearance.ToHashTable();
                 param["owner"] = userID.ToString();
                 param["outfitName"] = outfitName;
+                param["maxOutfits"] = maxOutfits.ToString();
 
                 IList parameters = new ArrayList();
                 parameters.Add(param);
@@ -836,6 +837,10 @@ namespace OpenSim.Region.Communications.OGS1
                         if ((string)respData["returnString"] == "TRUE")
                         {
                             return BotOutfitStoreResult.Stored;
+                        }
+                        else if (respData.Contains("error_type") && (string)respData["error_type"] == "outfit_limit")
+                        {
+                            return BotOutfitStoreResult.LimitReached;
                         }
                         else
                         {
@@ -908,7 +913,8 @@ namespace OpenSim.Region.Communications.OGS1
 
         public virtual List<string> GetBotOutfitsByOwner(UUID userID)
         {
-            List<string> response = new List<string>();
+            // null when the user server could not say: an empty list is "this owner has none", which is something else
+            List<string> response = null;
             try
             {
                 Hashtable param = new Hashtable();
@@ -929,6 +935,7 @@ namespace OpenSim.Region.Communications.OGS1
                     {
                         if ((string)respData["returnString"] == "TRUE")
                         {
+                            response = new List<string>();
                             foreach (object key in respData.Keys)
                                 if (key.ToString() != "returnString")
                                     response.Add(respData[key].ToString());

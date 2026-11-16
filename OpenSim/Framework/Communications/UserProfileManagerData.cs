@@ -558,7 +558,7 @@ namespace OpenSim.Framework.Communications
             }
         }
 
-        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance)
+        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance, int maxOutfits)
         {
             // m_log.DebugFormat("[USERSTORAGE]: AddOrUpdateBotOutfit plugin request for {0}", uuid);
             // Stored only when there is a plugin to store it and every plugin did.
@@ -569,7 +569,7 @@ namespace OpenSim.Framework.Communications
                 BotOutfitStoreResult stored;
                 try
                 {
-                    stored = plugin.AddOrUpdateBotOutfit(uuid, outfitName, appearance);
+                    stored = plugin.AddOrUpdateBotOutfit(uuid, outfitName, appearance, maxOutfits);
                 }
                 catch (Exception e)
                 {

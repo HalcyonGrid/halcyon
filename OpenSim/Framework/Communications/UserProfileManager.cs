@@ -1448,9 +1448,9 @@ namespace OpenSim.Framework.Communications
             m_storage.UpdateUserAppearance(uuid, appearance);
         }
 
-        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance)
+        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance, int maxOutfits)
         {
-            return m_storage.AddOrUpdateBotOutfit(uuid, outfitName, appearance);
+            return m_storage.AddOrUpdateBotOutfit(uuid, outfitName, appearance, maxOutfits);
         }
 
         public virtual void RemoveBotOutfit(UUID uuid, string outfitName)

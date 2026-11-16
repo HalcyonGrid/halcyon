@@ -65,7 +65,7 @@ namespace Halcyon.IntegrationTests
         {
             UUID owner = UUID.Random();
 
-            BotOutfitStoreResult result = s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 1.7f, Worn("Wings")));
+            BotOutfitStoreResult result = s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 1.7f, Worn("Wings")), int.MaxValue);
 
             Assert.That(result, Is.EqualTo(BotOutfitStoreResult.Stored));
             Assert.That(s_users.GetBotOutfit(owner, "Guard").GetAttachments().Single().Name, Is.EqualTo("Wings"));
@@ -76,7 +76,7 @@ namespace Halcyon.IntegrationTests
         {
             UUID owner = UUID.Random();
 
-            BotOutfitStoreResult result = s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 1.7f, Worn(TooLong)));
+            BotOutfitStoreResult result = s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 1.7f, Worn(TooLong)), int.MaxValue);
 
             Assert.That(result, Is.EqualTo(BotOutfitStoreResult.Failed), "botOutfitAdd must not say BOT_SUCCESS for this");
             Assert.That(s_users.GetBotOutfit(owner, "Guard"), Is.Null, "not even the appearance row of an outfit whose attachments were refused");
@@ -87,9 +87,9 @@ namespace Halcyon.IntegrationTests
         public void AFailureOfTheAttachmentRowsLeavesTheOutfitThatWasThereAsItWas()
         {
             UUID owner = UUID.Random();
-            s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 1.7f, Worn("Wings"), Worn("Halo", 7)));
+            s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 1.7f, Worn("Wings"), Worn("Halo", 7)), int.MaxValue);
 
-            BotOutfitStoreResult result = s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 2.5f, Worn("Cape", 8), Worn(TooLong, 9)));
+            BotOutfitStoreResult result = s_users.AddOrUpdateBotOutfit(owner, "Guard", OutfitOf(owner, 2.5f, Worn("Cape", 8), Worn(TooLong, 9)), int.MaxValue);
 
             Assert.That(result, Is.EqualTo(BotOutfitStoreResult.Failed));
             AvatarAppearance read = s_users.GetBotOutfit(owner, "Guard");

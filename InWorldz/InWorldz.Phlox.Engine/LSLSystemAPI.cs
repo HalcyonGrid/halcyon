@@ -17862,7 +17862,7 @@ namespace InWorldz.Phlox.Engine
                     IBotManager manager = World.RequestModuleInterface<IBotManager>();
                     if (manager != null)
                     {
-                        List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID);
+                        List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID) ?? new List<string>();
                         int count=0;
                         foreach(string outfit in itms)
                         {
@@ -17897,7 +17897,7 @@ namespace InWorldz.Phlox.Engine
                 IBotManager manager = World.RequestModuleInterface<IBotManager>();
                 if (manager != null)
                 {
-                    List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID);
+                    List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID) ?? new List<string>();
                     retVal = new LSL_List(itms.ConvertAll<object>((s) => s));
                 }
             }

@@ -228,7 +228,7 @@ namespace OpenSim.Data
 
         void UpdateUserAppearance(UUID user, AvatarAppearance appearance);
 
-        BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance);
+        BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance, int maxOutfits);
 
         void RemoveBotOutfit(UUID userID, string outfitName);
 

@@ -789,12 +789,19 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             BotOutfitStoreResult result;
             try
             {
-                result = m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+                // the limit goes with the write: the store counts and writes as one step, which no check made here can be
+                result = m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit, m_maxOutfitsPerOwner);
             }
             catch (Exception e)
             {
                 m_log.Warn("[BOTS]: Storing bot outfit '" + outfitName + "' failed: " + e.Message);
                 result = BotOutfitStoreResult.Failed;
+            }
+
+            if (result == BotOutfitStoreResult.LimitReached)
+            {
+                reason = OutfitLimitReason(null);
+                return false;
             }
 
             if (result != BotOutfitStoreResult.Stored)
@@ -808,27 +815,39 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         }
 
         /// <summary>
-        /// Whether the user may save an outfit by this name: saving over one they have, whatever the case of the name (the
-        /// database does not tell them apart), adds none; a new name is refused when they already have the most the
-        /// setting <c>[BotSettings] MaximumNumberOfBotOutfits</c> allows (default 40).
+        /// Whether the user may save an outfit by this name: saving over one they have adds none; a new name is refused when
+        /// they already have the most the setting <c>[BotSettings] MaximumNumberOfBotOutfits</c> allows (default 40), and so
+        /// is any name when the outfits cannot be listed. This is the early answer, so that a script is refused before the
+        /// work of a save is done; the limit itself is held by the store, in the write (<see cref="StoreOutfit"/>), where
+        /// the count and the write are one step, so scripts that run together cannot overshoot it.
         /// </summary>
         public bool CheckOutfitLimit(UUID userID, string outfitName, out string reason)
         {
             reason = null;
             List<string> existing = m_scene.CommsManager.AvatarService.GetBotOutfitsByOwner(userID);
             if (existing == null)
-                return true;//the store could not say; it will refuse the save itself if it cannot take it
+            {
+                // a limit that cannot be checked is not passed
+                reason = "Your bot outfits could not be listed, so the limit on them could not be checked.";
+                return false;
+            }
 
             if (existing.Any(name => String.Equals(name, outfitName, StringComparison.OrdinalIgnoreCase)))
                 return true;
 
             if (existing.Count >= m_maxOutfitsPerOwner)
             {
-                reason = "You already have " + existing.Count + " bot outfits, the most allowed is " + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
+                reason = OutfitLimitReason(existing.Count);
                 return false;
             }
 
             return true;
+        }
+
+        private string OutfitLimitReason(int? have)
+        {
+            return "You already have " + (have.HasValue ? have.Value + " bot outfits, the most allowed is " : "the most bot outfits allowed, ")
+                + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
         }
 
         /// <summary>Whether the name columns (varchar(255), three-byte utf8) hold the name as it is.</summary>
