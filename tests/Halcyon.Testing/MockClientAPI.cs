@@ -110,10 +110,8 @@ namespace InWorldz.Testing
             get { return "User"; }
         }
 
-        public IScene Scene
-        {
-            get { return null; }
-        }
+        /// <summary>The scene the client is in; null unless a test sets it.</summary>
+        public IScene Scene { get; set; }
 
         public int NextAnimationSequenceNumber
         {
@@ -663,9 +661,18 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>The instant messages sent to this client.</summary>
+        public List<GridInstantMessage> InstantMessages { get; } = new List<GridInstantMessage>();
+
         public void SendInstantMessage(GridInstantMessage im)
         {
-            
+            InstantMessages.Add(im);
+        }
+
+        /// <summary>Raises OnInstantMessage as if the viewer had sent the message.</summary>
+        public void RaiseInstantMessage(GridInstantMessage im)
+        {
+            OnInstantMessage?.Invoke(this, im);
         }
 
         public void SendGenericMessage(string method, List<string> message)
@@ -806,9 +813,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>The items sent to this client as created or updated.</summary>
+        public List<InventoryItemBase> InventoryItemUpdates { get; } = new List<InventoryItemBase>();
+
         public void SendInventoryItemCreateUpdate(InventoryItemBase Item, uint callbackId)
         {
-            
+            InventoryItemUpdates.Add(Item);
         }
 
         public void SendRemoveInventoryItem(LibreMetaverse.UUID itemID)
@@ -890,9 +900,12 @@ namespace InWorldz.Testing
             /* no op */
         }
 
+        /// <summary>The alert messages sent to this client.</summary>
+        public List<string> Alerts { get; } = new List<string>();
+
         public void SendAgentAlertMessage(string message, bool modal)
         {
-            
+            Alerts.Add(message);
         }
 
         public void SendLoadURL(string objectname, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, bool groupOwned, string message, string url)
