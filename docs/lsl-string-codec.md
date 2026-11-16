@@ -14,7 +14,7 @@ string plain = iwStringCodec(sealed, "aes", 0, ["key", KEY, "context", "purse"])
 if (plain == "") { /* tampered, wrong key or context, or not a ciphertext: do not use it */ }
 ```
 
-- Encrypting gives **AES-256-GCM**, which hides the text and also **detects any change**: a ciphertext that someone edited, cut, extended or made with another key or `"context"` decrypts to `""`.
+- Encrypting gives **AES-256-GCM**, which hides the text and also **detects any change**: a ciphertext that someone edited, cut, extended or made with another key or `"context"` decrypts to `""` **unless the call passes a `"vector"`**. A call with a `"vector"` still reads the old, unauthenticated format (below), and an edited text whose `HAL2:` marker was removed or changed is read as that format: for a length of a whole number of 16-byte blocks about 1 in 256 such texts has valid-looking padding and comes back as random text, not `""`. A text that keeps its `HAL2:` marker always gives `""` when changed. Scripts that no longer need the old format should drop `"vector"` from their calls.
 - The result starts with `HAL2:` and is different every time, because every message gets its own random 24-byte value. You do not choose an IV.
 - The text is encrypted as **UTF-8**.
 - `""` means failure. A successful decryption of a non-empty ciphertext is never `""`, because an empty text encrypts to `""` (empty in, empty out). Test with `if (plain == "")`.

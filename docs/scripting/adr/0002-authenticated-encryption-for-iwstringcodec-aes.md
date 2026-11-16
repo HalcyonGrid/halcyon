@@ -149,6 +149,8 @@ The design above was implemented as written. Where the record was silent the cod
 - **`aes-key`**: a password with an unpaired surrogate is a call mistake (it stopped the script before; `Pbkdf2` refuses to encode it) rather than being written with U+FFFD.
 - **The notice** goes through `ScriptShoutError`, the way the other script warnings reach an owner (the debug channel, sent to the object's owner only), at most once an hour per script (per `LSLSystemAPI` instance, so a script reset starts the hour over). It names the script and what to do and shows no key, vector, text or ciphertext.
 
+- **A call with a `"vector"` does not get the integrity guarantee for text that lacks the marker.** An edited ciphertext decrypts to `""` unless the call passes a `"vector"`: then text without the `HAL2:` marker (a marker that was removed or changed, other than a reserved `HAL<digits>:` one) is read as the old, unauthenticated format, and for a length of a whole number of 16-byte blocks about 1 in 256 such texts has valid-looking padding and is returned as random text instead of `""` (measured by the reviewer: 92 of 20,000). A text that keeps its `HAL2:` marker always gives `""` when changed, with or without a vector. This is the "Consequences" point above stated for the people who read `docs/lsl-string-codec.md`, which now says it in its "In short" list.
+
 The test plan was followed in its order. Item 7, the fresh-context review, is the one thing left.
 
 ## Evidence
