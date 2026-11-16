@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace InWorldz.Phlox.Engine.Tests
 {
     /// <summary>
-    /// iwStringCodec "aes" as ADR scripting/0002 defines it: AES-256-GCM with a per-message key, "HAL2:" prefix, UTF-8 plaintext.
+    /// iwStringCodec "aes" as ADR scripting/0002 defines it: AES-256-GCM with a per-message key, ":HAL2" suffix as the version marker, UTF-8 plaintext.
     /// Known answers come from Fixtures/iwstringcodec-aes-v2.txt (computed by an independent Python implementation).
     /// Data that fails returns "" and says nothing; a mistake in the call returns "" and says so on the debug channel;
     /// neither stops the script (an exception out of iwStringCodec would).
@@ -39,6 +39,15 @@ namespace InWorldz.Phlox.Engine.Tests
         public void SetUp()
         {
             h.ClearMessages();
+        }
+
+        // The version 2 text is the body in the output codec, then the literal ASCII ":HAL2" (ADR scripting/0002, amendment).
+        private const string Marker = ":HAL2";
+        private static string Seal(string body) => body + Marker;
+        private static string Body(string text)
+        {
+            Assert.That(text, Does.EndWith(Marker).Using(StringComparison.Ordinal));
+            return text.Substring(0, text.Length - Marker.Length);
         }
 
         private string Encrypt(string text, params string[] extra) =>
@@ -94,10 +103,21 @@ namespace InWorldz.Phlox.Engine.Tests
             {
                 // base64 and base4096 texts come from the fixture (the script's own implementations), the others from the codec
                 string body = codec == "base64" ? c[7] : codec == "base4096" ? c[8] : h.Encode(sealedBytes, codec);
-                string text = "HAL2:" + body;
+                string text = Seal(body);
                 Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", codec, "context", c[4]), Is.EqualTo(expected), codec);
             }
             AssertSilent();
+        }
+
+        [Test]
+        public void TheWorkedExampleOfTheDocumentIsTheFixtureLine()
+        {
+            string doc = System.IO.File.ReadAllText(System.IO.Path.Combine(IwStringCodecFixtureFile.RepositoryRoot(), "docs/lsl-string-codec.md"), Encoding.UTF8);
+            string[] c = IwStringCodecFixtureFile.Lines(Fixture).First(l => l.Columns[1] == "worked-example").Columns;
+            Assert.That(doc, Does.Contain("| the text | `" + c[7] + ":HAL2` |"));
+            Assert.That(doc, Does.Contain("`" + c[6] + "`"));
+            Assert.That(h.Call(Encoding.UTF8.GetString(Convert.FromHexString(c[5])), "aes", 0, "key", c[2], "output codec", "base64"), Is.EqualTo(""), "no marker, no vector");
+            Assert.That(h.Call(c[7] + ":HAL2", "aes", 0, "key", c[2], "output codec", "base64"), Is.EqualTo("Hello, world! Same plaintext."));
         }
 
         [TestCaseSource(nameof(KnownAnswerLines))]
@@ -113,7 +133,7 @@ namespace InWorldz.Phlox.Engine.Tests
         [TestCaseSource(nameof(KnownAnswerLines))]
         public void TheKnownAnswerIsRefusedUnderAnotherContext(string[] c)
         {
-            string text = "HAL2:" + c[7];
+            string text = Seal(c[7]);
             Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", "base64", "context", c[4] + "x"), Is.EqualTo(""));
             if (c[4].Length > 0)
                 Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", "base64"), Is.EqualTo(""));
@@ -124,10 +144,10 @@ namespace InWorldz.Phlox.Engine.Tests
         public void OutputStartsWithThePrefixAndCarriesFortyBytesMore()
         {
             // the compatibility statement: 5 characters 16 -> 45 bytes, 100 characters 208 -> 140
-            Assert.That(Convert.FromBase64String(Encrypt(Pangram(5), "output codec", "base64").Substring(5)), Has.Length.EqualTo(45));
-            Assert.That(Convert.FromBase64String(Encrypt(Pangram(100), "output codec", "base64").Substring(5)), Has.Length.EqualTo(140));
-            Assert.That(Encrypt("x"), Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
-            Assert.That(Encrypt("x", "output codec", "base16"), Does.StartWith("HAL2:").Using(StringComparison.Ordinal).And.Length.EqualTo(5 + 2 * 41));
+            Assert.That(Convert.FromBase64String(Body(Encrypt(Pangram(5), "output codec", "base64"))), Has.Length.EqualTo(45));
+            Assert.That(Convert.FromBase64String(Body(Encrypt(Pangram(100), "output codec", "base64"))), Has.Length.EqualTo(140));
+            Assert.That(Encrypt("x"), Does.EndWith(":HAL2").Using(StringComparison.Ordinal));
+            Assert.That(Encrypt("x", "output codec", "base16"), Does.EndWith(":HAL2").Using(StringComparison.Ordinal).And.Length.EqualTo(5 + 2 * 41));
         }
 
         // ---- round trips -----------------------------------------------------------------------------------------------
@@ -156,7 +176,7 @@ namespace InWorldz.Phlox.Engine.Tests
                         var p = new List<string> { "key", key, "key codec", keyCodec, "output codec", codec };
                         if (context != null) { p.Add("context"); p.Add(context); }
                         string sealedText = h.Call(text, "aes", 1, p.ToArray());
-                        Assert.That(sealedText, Does.StartWith("HAL2:").Using(StringComparison.Ordinal), codec);
+                        Assert.That(sealedText, Does.EndWith(":HAL2").Using(StringComparison.Ordinal), codec);
                         Assert.That(h.Call(sealedText, "aes", 0, p.ToArray()), Is.EqualTo(text), keyCodec + " " + codec + " " + context);
                     }
             AssertSilent();
@@ -169,9 +189,9 @@ namespace InWorldz.Phlox.Engine.Tests
             foreach (string ic in new[] { "base16", "base64", "base64-safe", "base4096" })
             {
                 string sealedText = Encrypt(h.Encode(bytes, ic), "input codec", ic);
-                Assert.That(sealedText, Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+                Assert.That(sealedText, Does.EndWith(":HAL2").Using(StringComparison.Ordinal));
                 Assert.That(Decrypt(sealedText), Is.EqualTo(Encoding.UTF8.GetString(bytes)), ic);
-                // the input codec does not apply to a version 2 text, which carries its own prefix
+                // the input codec does not apply to a version 2 text, which carries its own marker
                 Assert.That(Decrypt(sealedText, "input codec", ic), Is.EqualTo(Encoding.UTF8.GetString(bytes)), ic);
             }
             AssertSilent();
@@ -190,7 +210,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void TheVectorIsValidatedButNotUsed()
         {
             string withVector = Encrypt("hello", "vector", Vector);
-            Assert.That(withVector, Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+            Assert.That(withVector, Does.EndWith(":HAL2").Using(StringComparison.Ordinal));
             Assert.That(Decrypt(withVector), Is.EqualTo("hello"), "no vector to decrypt");
             Assert.That(Decrypt(withVector, "vector", "b0b1b2b3-b4b5-b6b7-b8b9-babbbcbdbebf"), Is.EqualTo("hello"), "another vector, as a UUID");
             AssertSilent();
@@ -238,16 +258,16 @@ namespace InWorldz.Phlox.Engine.Tests
         [Test]
         public void EveryBitOfNonceCiphertextAndTagIsAuthenticated()
         {
-            byte[] sealedBytes = h.Decode(Encrypt("hi there", "output codec", "base64").Substring(5), "base64");
+            byte[] sealedBytes = h.Decode(Body(Encrypt("hi there", "output codec", "base64")), "base64");
             Assert.That(sealedBytes, Has.Length.EqualTo(24 + 8 + 16));
             foreach (string codec in Codecs)
             {
-                Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes, codec), "output codec", codec), Is.EqualTo("hi there"), codec);
+                Assert.That(Decrypt(Seal(h.Encode(sealedBytes, codec)), "output codec", codec), Is.EqualTo("hi there"), codec);
                 for (int bit = 0; bit < sealedBytes.Length * 8; bit++)
                 {
                     byte[] copy = (byte[])sealedBytes.Clone();
                     copy[bit / 8] ^= (byte)(1 << (bit % 8));
-                    Assert.That(Decrypt("HAL2:" + h.Encode(copy, codec), "output codec", codec), Is.EqualTo(""), codec + " bit " + bit);
+                    Assert.That(Decrypt(Seal(h.Encode(copy, codec)), "output codec", codec), Is.EqualTo(""), codec + " bit " + bit);
                 }
             }
             AssertSilent();
@@ -256,14 +276,14 @@ namespace InWorldz.Phlox.Engine.Tests
         [Test]
         public void TruncationAndExtensionAreRefused()
         {
-            byte[] sealedBytes = h.Decode(Encrypt("hi there", "output codec", "base64").Substring(5), "base64");
+            byte[] sealedBytes = h.Decode(Body(Encrypt("hi there", "output codec", "base64")), "base64");
             foreach (string codec in Codecs)
             {
                 for (int length = 0; length < sealedBytes.Length; length++)
-                    Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes.Take(length).ToArray(), codec), "output codec", codec), Is.EqualTo(""), codec + " length " + length);
+                    Assert.That(Decrypt(Seal(h.Encode(sealedBytes.Take(length).ToArray(), codec)), "output codec", codec), Is.EqualTo(""), codec + " length " + length);
                 foreach (byte extra in new byte[] { 0, 1, 255 })
-                    Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes.Append(extra).ToArray(), codec), "output codec", codec), Is.EqualTo(""), codec);
-                Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes.Concat(sealedBytes).ToArray(), codec), "output codec", codec), Is.EqualTo(""), codec);
+                    Assert.That(Decrypt(Seal(h.Encode(sealedBytes.Append(extra).ToArray(), codec)), "output codec", codec), Is.EqualTo(""), codec);
+                Assert.That(Decrypt(Seal(h.Encode(sealedBytes.Concat(sealedBytes).ToArray(), codec)), "output codec", codec), Is.EqualTo(""), codec);
             }
             AssertSilent();
         }
@@ -271,34 +291,34 @@ namespace InWorldz.Phlox.Engine.Tests
         [Test]
         public void TheTextOfACiphertextHasOneSpelling()
         {
-            string sealedText = Encrypt("hi there", "output codec", "base16").Substring(5);
-            Assert.That(Decrypt("HAL2:" + sealedText, "output codec", "base16"), Is.EqualTo("hi there"));
+            string sealedText = Body(Encrypt("hi there", "output codec", "base16"));
+            Assert.That(Decrypt(Seal(sealedText), "output codec", "base16"), Is.EqualTo("hi there"));
             // the writer writes lower case, so that is the one spelling: a changed letter case is not a second valid text for
             // the same ciphertext (a script that keeps the texts it has seen, as replay protection, would be fooled)
             Assert.That(sealedText, Is.EqualTo(sealedText.ToLowerInvariant()), "what the writer writes");
-            Assert.That(Decrypt("HAL2:" + sealedText.ToUpperInvariant(), "output codec", "base16"), Is.EqualTo(""), "upper case");
+            Assert.That(Decrypt(Seal(sealedText.ToUpperInvariant()), "output codec", "base16"), Is.EqualTo(""), "upper case");
             int letter = sealedText.IndexOfAny("abcdef".ToCharArray());
             Assert.That(letter, Is.GreaterThanOrEqualTo(0));
-            Assert.That(Decrypt("HAL2:" + sealedText.Substring(0, letter) + char.ToUpperInvariant(sealedText[letter]) + sealedText.Substring(letter + 1), "output codec", "base16"), Is.EqualTo(""), "one letter in upper case");
-            string asUuid = Encrypt("hi there", "output codec", "uuid").Substring(5);
-            Assert.That(Decrypt("HAL2:" + asUuid, "output codec", "uuid"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt(Seal(sealedText.Substring(0, letter) + char.ToUpperInvariant(sealedText[letter]) + sealedText.Substring(letter + 1)), "output codec", "base16"), Is.EqualTo(""), "one letter in upper case");
+            string asUuid = Body(Encrypt("hi there", "output codec", "uuid"));
+            Assert.That(Decrypt(Seal(asUuid), "output codec", "uuid"), Is.EqualTo("hi there"));
             Assert.That(asUuid, Is.EqualTo(asUuid.ToLowerInvariant()), "what the writer writes");
-            Assert.That(Decrypt("HAL2:" + asUuid.ToUpperInvariant(), "output codec", "uuid"), Is.EqualTo(""), "uuid in upper case");
-            Assert.That(Decrypt("HAL2:" + sealedText + "0", "output codec", "base16"), Is.EqualTo(""), "a trailing digit the decoder would drop");
-            Assert.That(Decrypt("HAL2:" + sealedText + "00", "output codec", "base16"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:" + sealedText + "\n", "output codec", "base16"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:" + sealedText.Substring(0, 10) + "-" + sealedText.Substring(10), "output codec", "uuid"), Is.EqualTo(""), "dashes");
+            Assert.That(Decrypt(Seal(asUuid.ToUpperInvariant()), "output codec", "uuid"), Is.EqualTo(""), "uuid in upper case");
+            Assert.That(Decrypt(Seal(sealedText + "0"), "output codec", "base16"), Is.EqualTo(""), "a trailing digit the decoder would drop");
+            Assert.That(Decrypt(Seal(sealedText + "00"), "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt(Seal(sealedText + "\n"), "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt(Seal(sealedText.Substring(0, 10) + "-" + sealedText.Substring(10)), "output codec", "uuid"), Is.EqualTo(""), "dashes");
 
-            string b64 = Encrypt("hi there", "output codec", "base64").Substring(5);
-            Assert.That(Decrypt("HAL2:" + b64, "output codec", "base64"), Is.EqualTo("hi there"));
-            Assert.That(Decrypt("HAL2:" + b64.Substring(0, 8) + "\r\n" + b64.Substring(8), "output codec", "base64"), Is.EqualTo(""), "line breaks");
-            Assert.That(Decrypt("HAL2:" + b64 + " ", "output codec", "base64"), Is.EqualTo(""));
+            string b64 = Body(Encrypt("hi there", "output codec", "base64"));
+            Assert.That(Decrypt(Seal(b64), "output codec", "base64"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt(Seal(b64.Substring(0, 8) + "\r\n" + b64.Substring(8)), "output codec", "base64"), Is.EqualTo(""), "line breaks");
+            Assert.That(Decrypt(Seal(b64 + " "), "output codec", "base64"), Is.EqualTo(""));
 
-            string b4k = Encrypt("hi there", "output codec", "base4096").Substring(5);
-            Assert.That(Decrypt("HAL2:" + b4k, "output codec", "base4096"), Is.EqualTo("hi there"));
-            Assert.That(Decrypt("HAL2:" + b4k + "x", "output codec", "base4096"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:" + b4k + b4k.Substring(0, 3), "output codec", "base4096"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:" + b4k.Substring(0, b4k.Length - 1), "output codec", "base4096"), Is.EqualTo(""));
+            string b4k = Body(Encrypt("hi there", "output codec", "base4096"));
+            Assert.That(Decrypt(Seal(b4k), "output codec", "base4096"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt(Seal(b4k + "x"), "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt(Seal(b4k + b4k.Substring(0, 3)), "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt(Seal(b4k.Substring(0, b4k.Length - 1)), "output codec", "base4096"), Is.EqualTo(""));
             AssertSilent();
         }
 
@@ -328,31 +348,82 @@ namespace InWorldz.Phlox.Engine.Tests
             string b4k = Encrypt("hi there");
             Assert.That(Decrypt(b4k, "output codec", "base64"), Is.EqualTo(""));
             Assert.That(Decrypt(b4k, "output codec", "base16"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:!!!!", "output codec", "base64"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:zz", "output codec", "base16"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:\uD800\uD800", "output codec", "base64"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:\uD800", "output codec", "base4096"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:" + new string('☃', 100), "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt("!!!!:HAL2", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("zz:HAL2", "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt("\uD800\uD800:HAL2", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("\uD800:HAL2", "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt(Seal(new string('☃', 100)), "output codec", "base4096"), Is.EqualTo(""));
             AssertSilent();
         }
 
         [Test]
         public void AnEmptyBodyAndTextThatIsNotACiphertextAreRefused()
         {
-            Assert.That(Decrypt("HAL2:"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt(":HAL2"), Is.EqualTo(""));
+            Assert.That(Decrypt(":HAL2", "output codec", "base64"), Is.EqualTo(""));
             Assert.That(Decrypt("hello"), Is.EqualTo(""));
             Assert.That(Decrypt("hello world, not a ciphertext", "output codec", "base64"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:HAL2:"), Is.EqualTo(""));
+            Assert.That(Decrypt(":HAL2:HAL2"), Is.EqualTo(""));
             AssertSilent();
         }
 
         [Test]
-        public void ADifferentPrefixOrNoneIsRefusedWithoutAVector()
+        public void ADifferentSuffixOrNoneIsRefusedWithoutAVector()
         {
-            string body = Encrypt("hi there", "output codec", "base64").Substring(5);
-            foreach (string prefix in new[] { "HAL3:", "hal2:", "Hal2:", "HAL1:", "HAL22:", "HAL2", "HAL2;", "HAL:", " HAL2:", "", "HAL0:" })
-                Assert.That(Decrypt(prefix + body, "output codec", "base64"), Is.EqualTo(""), "'" + prefix + "'");
+            string body = Body(Encrypt("hi there", "output codec", "base64"));
+            foreach (string suffix in new[] { ":HAL3", ":hal2", ":Hal2", ":HAL1", ":HAL22", ":HAL02", ":HAL", "HAL2", ";HAL2", ":HAL2 ", ":HAL2\n", " :HAL2", ":HAL2:", "", ":HAL0", ":HAL9999999999" })
+                Assert.That(Decrypt(body + suffix, "output codec", "base64"), Is.EqualTo(""), "'" + suffix + "'");
+            // the marker at the front, where an earlier draft of this format had it, is not a marker
+            Assert.That(Decrypt("HAL2:" + body, "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + body + ":HAL2", "output codec", "base64"), Is.EqualTo(""), "the whole of it is not a body");
+            AssertSilent();
+        }
+
+        [Test]
+        public void AMarkInTheMiddleIsPartOfTheBodyAndTheBodyMustBeValid()
+        {
+            string text = Encrypt("hi there", "output codec", "base64");
+            Assert.That(Decrypt(text, "output codec", "base64"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt(text.Substring(0, 6) + ":HAL2" + text.Substring(6), "output codec", "base64"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void ACombiningMarkAtTheStartOfTheBodyDoesNotHideTheMarker()
+        {
+            // The base4096 alphabet has combining marks, which attach to the character before them: right behind a marker at the
+            // front, a culture-sensitive comparison could stop seeing it. At the back, nothing follows the marker.
+            byte[] plain = Encoding.UTF8.GetBytes("a mark first");
+            byte[] key = Convert.FromHexString(Key32);
+            string body = null;
+            for (int first = 0; first < 4096 && body == null; first++)
+            {
+                byte[] candidate = new byte[24];
+                candidate[0] = (byte)(first >> 4);
+                candidate[1] = (byte)((first & 0xF) << 4);
+                byte[] sealedBytes = IwAesV2.Encrypt(plain, key, Array.Empty<byte>(), candidate);
+                string text = h.Encode(sealedBytes, "base4096");
+                var category = char.GetUnicodeCategory(text[0]);
+                bool isMark = category == System.Globalization.UnicodeCategory.NonSpacingMark || category == System.Globalization.UnicodeCategory.SpacingCombiningMark || category == System.Globalization.UnicodeCategory.EnclosingMark;
+                // a mark that really does disturb a culture-sensitive test for a marker in front of it
+                if (isMark && !("HAL2:" + text).StartsWith("HAL2:", StringComparison.CurrentCulture))
+                    body = text;
+            }
+            Assert.That(body, Is.Not.Null, "some base4096 character is a combining mark that a culture-sensitive StartsWith(\"HAL2:\") would not see behind the colon");
+            Assert.That(Decrypt(Seal(body), "output codec", "base4096"), Is.EqualTo("a mark first"));
+            foreach (string culture in new[] { "en-US", "tr-TR", "ja-JP", "de-DE" })
+            {
+                var before = System.Globalization.CultureInfo.CurrentCulture;
+                try
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(culture);
+                    Assert.That(Decrypt(Seal(body), "output codec", "base4096"), Is.EqualTo("a mark first"), culture);
+                }
+                finally
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = before;
+                }
+            }
             AssertSilent();
         }
 
@@ -371,7 +442,7 @@ namespace InWorldz.Phlox.Engine.Tests
 
                 string key = h.Encode(Convert.FromHexString(Key32), "uuid");
                 string sealedText = h.Call("balance=100", "aes", 1, "KEY", key, "KEY CODEC", "UUID", "OUTPUT CODEC", "UUID", "CONTEXT", "purse");
-                Assert.That(sealedText, Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+                Assert.That(sealedText, Does.EndWith(":HAL2").Using(StringComparison.Ordinal));
                 Assert.That(h.Call(sealedText, "aes", 0, "KEY", key, "KEY CODEC", "UUID", "OUTPUT CODEC", "UUID", "CONTEXT", "purse"), Is.EqualTo("balance=100"));
 
                 // the same text in the codecs, the input codec and the old format's mode, all by upper-case names
@@ -504,9 +575,9 @@ namespace InWorldz.Phlox.Engine.Tests
         {
             // inputs that make the codecs' own decoders throw
             foreach (string codec in new[] { "base16", "uuid", "base64", "base64-safe", "base4096" })
-                foreach (string junk in new[] { "x", "zz", "%", "\uD800", "====", "\u0000", new string('☃', 7), "HAL2:" + new string('~', 9) })
+                foreach (string junk in new[] { "x", "zz", "%", "\uD800", "====", "\u0000", new string('☃', 7), new string('~', 9) + ":HAL2" })
                 {
-                    Assert.DoesNotThrow(() => h.Call("HAL2:" + junk, "aes", 0, "key", Key32, "output codec", codec), codec + junk);
+                    Assert.DoesNotThrow(() => h.Call(Seal(junk), "aes", 0, "key", Key32, "output codec", codec), codec + junk);
                     Assert.DoesNotThrow(() => h.Call(junk, "aes", 0, "key", Key32, "output codec", codec, "vector", Vector), codec + junk);
                     Assert.DoesNotThrow(() => h.Call(junk, "aes", 1, "key", Key32, "input codec", codec), codec + junk);
                 }

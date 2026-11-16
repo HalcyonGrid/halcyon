@@ -1,9 +1,9 @@
 # iwStringCodec "aes", version 2 ciphertext (ADR scripting/0002): known answers computed by
 # make-iwstringcodec-aes-v2.py with the Python `cryptography` package, version 46.0.5, Python 3.14.4.
-# Regenerate only when the format changes on purpose (that is a new version, HAL3:).
+# Regenerate only when the format changes on purpose (that is a new version, :HAL3).
 #
 # v2  id  key(hex)  nonce(hex)  context  plaintext(UTF-8 hex)  sealed(hex)  base64  base4096
-#   sealed is nonce || ciphertext || tag; base64 and base4096 are sealed in those codecs (the text after the HAL2: prefix).
+#   sealed is nonce || ciphertext || tag; base64 and base4096 are sealed in those codecs (the text before the :HAL2 suffix).
 #   base4096 is written by the script's own implementation of the codec's definition (see base4096() there), escaped as below.
 #   context is written as in IwStringCodecFixtureFile (ASCII, \uXXXX for everything else).
 v2	worked-example	000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f	404142434445464748494a4b4c4d4e4f5051525354555657		48656c6c6f2c20776f726c64212053616d6520706c61696e746578742e	404142434445464748494a4b4c4d4e4f5051525354555657f296d1d6ce03f61cecbb8ccec91f4b4b286cb3d820c62ee9bcbe6450e1fbd770455c6ea16f52365c0fbca91f99	QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZX8pbR1s4D9hzsu4zOyR9LSyhss9ggxi7pvL5kUOH713BFXG6hb1I2XA+8qR+Z	\u4c34\u1d32\u4cf4\u4d35\u4db4\u7d38\u4e74\uad3b\u4f34\ue53e\u4ff5\ue171\u5cb5\u3d74\u5d75\u6d77\ue8b9\u6f71\ue5bc\uec33\ue9b1\ucfbc\ubef8\ucf3e\uce71\ue93b\u4ef2\u8dbc\ubcfd\u8cb0\ucdb2\uefb9\ubf3b\uedb4\u5c3e\u1ffb\ue5f7\ue135\u5f36\ueeb1\u6ff5\u2cf6\u5f30\ueafc\uae71\uea79

@@ -174,19 +174,47 @@ namespace InWorldz.Phlox.Engine.Tests
         }
 
         [Test]
-        public void ADifferentPrefixOrNoneWithAVectorFindsNothing()
+        public void ADifferentSuffixOrNoneWithAVectorFindsNothing()
         {
-            // what the old path makes of a version 2 body; reserved version prefixes never get that far. A version 2 body is
+            // what the old path makes of a version 2 body; reserved version suffixes never get that far. A version 2 body is
             // 24 + length + 16 bytes of UTF-8, which is a whole number of blocks (and then old-format as far as anyone can
             // tell, valid padding about once in 256 under a random N) when the length is 8 mod 16. "hi there!" is 9 bytes:
             // 49 bytes, never valid CBC, so this test cannot pass or fail by chance.
-            string body = h.Call("hi there!", "aes", 1, "key", Key32, "output codec", "base64").Substring(5);
+            string text = h.Call("hi there!", "aes", 1, "key", Key32, "output codec", "base64");
+            Assert.That(text, Does.EndWith(":HAL2").Using(StringComparison.Ordinal));
+            string body = text.Substring(0, text.Length - 5);
             Assert.That(Convert.FromBase64String(body).Length % 16, Is.Not.EqualTo(0));
-            foreach (string prefix in new[] { "HAL3:", "HAL1:", "HAL22:", "hal2:", "Hal2:", "", "HAL2" })
-                Assert.That(h.Call(prefix + body, "aes", 0, "key", Key32, "output codec", "base64", "vector", Vector), Is.EqualTo(""), "'" + prefix + "'");
+            foreach (string suffix in new[] { ":HAL3", ":HAL1", ":HAL22", ":hal2", ":Hal2", "", "HAL2" })
+                Assert.That(h.Call(body + suffix, "aes", 0, "key", Key32, "output codec", "base64", "vector", Vector), Is.EqualTo(""), "'" + suffix + "'");
             // and a body that is a whole number of blocks, which is old-format as far as anyone can tell: it is read, and fails on its padding
             Assert.That(h.Call(Convert.ToBase64String(new byte[32]), "aes", 0, "key", Key32, "output codec", "base64", "vector", Vector), Is.EqualTo(""));
             Assert.That(h.DebugMessages, Is.Empty);
+        }
+
+        [Test]
+        public void NoOldFormatOutputContainsAColonSoNoneEndsInTheVersionMarker()
+        {
+            // The marker ":HAL2" needs a colon, which is in none of the alphabets the old encoders write (base16, uuid, base64,
+            // base64-safe, base4096), so old text cannot be mistaken for version 2: the recorded ciphertexts, ...
+            foreach (var (number, c) in IwStringCodecFixtureFile.Lines(Fixture))
+                if (c[0] == "aes")
+                    Assert.That(c[9], Does.Not.Contain(":"), "fixture line " + number);
+            // ... and every encoder over a lot of bytes: all lengths to 70, all single-byte values, and random buffers
+            var random = new Random(20261116);
+            var buffers = new List<byte[]>();
+            for (int length = 0; length <= 70; length++)
+                buffers.Add(Enumerable.Range(0, length).Select(i => (byte)random.Next(256)).ToArray());
+            for (int value = 0; value < 256; value++)
+                buffers.Add(new[] { (byte)value, (byte)value, (byte)value });
+            for (int i = 0; i < 300; i++)
+                buffers.Add(Enumerable.Range(0, 1 + random.Next(300)).Select(_ => (byte)random.Next(256)).ToArray());
+            foreach (string codec in new[] { "base16", "uuid", "base64", "base64-safe", "base4096" })
+                foreach (byte[] buffer in buffers)
+                    Assert.That(h.Encode(buffer, codec), Does.Not.Contain(":"), codec);
+            // the same through the old format's own writer
+            foreach (string codec in new[] { "base16", "uuid", "base64", "base64-safe", "base4096" })
+                for (int length = 1; length <= 40; length++)
+                    Assert.That(h.Call(new string('x', length), "aes", 1, "key", Key32, "vector", Vector, "mode", "cbc", "output codec", codec), Does.Not.Contain(":"), codec);
         }
 
         [Test]
@@ -278,7 +306,7 @@ namespace InWorldz.Phlox.Engine.Tests
             h.Call(h.Call("x", "aes", 1, "key", c[4], "key codec", c[5]), "aes", 0, "key", c[4], "key codec", c[5]);
             h.Call(c[2], "aes", 1, Params(c, true).Append("mode").Append("cbc").ToArray());
             h.Call("not a ciphertext", "aes", 0, "key", c[4], "vector", c[6]);
-            h.Call("HAL3:abc", "aes", 0, "key", c[4], "vector", c[6]);
+            h.Call("abc:HAL3", "aes", 0, "key", c[4], "vector", c[6]);
             Assert.That(h.DebugMessages, Is.Empty);
         }
     }

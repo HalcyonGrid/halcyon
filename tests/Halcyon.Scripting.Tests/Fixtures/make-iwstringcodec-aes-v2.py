@@ -7,7 +7,7 @@
 The construction, from the ADR: K is the key (16, 24 or 32 bytes); N is 24 bytes; HKDF-SHA256(IKM=K, salt=N,
 info="Halcyon iwStringCodec aes v2", length=44) gives the message key (first 32 bytes) and the GCM nonce
 (last 12); the sealed bytes are N || ciphertext || 16-byte tag, AES-256-GCM with the UTF-8 context as
-associated data. The text form is "HAL2:" + codec(sealed bytes).
+associated data. The text form is codec(sealed bytes) + ":HAL2" (the version marker is a suffix; amendment of 2026-11-16).
 """
 import base64
 import importlib.metadata
@@ -88,10 +88,10 @@ CASES = [
 print("# iwStringCodec \"aes\", version 2 ciphertext (ADR scripting/0002): known answers computed by")
 print("# make-iwstringcodec-aes-v2.py with the Python `cryptography` package, version %s, Python %s." % (
     importlib.metadata.version("cryptography"), ".".join(map(str, sys.version_info[:3]))))
-print("# Regenerate only when the format changes on purpose (that is a new version, HAL3:).")
+print("# Regenerate only when the format changes on purpose (that is a new version, :HAL3).")
 print("#")
 print("# v2  id  key(hex)  nonce(hex)  context  plaintext(UTF-8 hex)  sealed(hex)  base64  base4096")
-print("#   sealed is nonce || ciphertext || tag; base64 and base4096 are sealed in those codecs (the text after the HAL2: prefix).")
+print("#   sealed is nonce || ciphertext || tag; base64 and base4096 are sealed in those codecs (the text before the :HAL2 suffix).")
 print("#   base4096 is written by the script's own implementation of the codec's definition (see base4096() there), escaped as below.")
 print("#   context is written as in IwStringCodecFixtureFile (ASCII, \\uXXXX for everything else).")
 for case_id, key, nonce, context, plaintext in CASES:

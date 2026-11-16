@@ -107,7 +107,7 @@ namespace InWorldz.Phlox.Engine.Tests
             Assert.That(h.Call(c[2], "aes-key", 1, p.ToArray()), Is.EqualTo(c[6]));
         }
 
-        // With a vector, unprefixed text is read as the old format. (Red for 69 lines before the rewrite: see the class comment.)
+        // With a vector, text without the version 2 marker is read as the old format. (Red for 69 lines before the rewrite: see the class comment.)
         [TestCaseSource(nameof(AesLines))]
         public void DecryptReturnsTheOriginalPlaintext(string[] columns)
         {

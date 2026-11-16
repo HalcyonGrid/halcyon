@@ -1,6 +1,6 @@
 # 0002. `iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable
 
-- Status: Implemented 2026-11-16 (commits 37f36456, 04fffee4, 5865a9f2 and the documentation commit after them; accepted the same day with the owner's answers below). The fresh-context security review of test plan item 7 has not been done yet
+- Status: Implemented 2026-11-16 (commits 37f36456, 04fffee4, 5865a9f2 and the documentation commit after them; accepted the same day with the owner's answers below). **Amended 2026-11-16 by the owner: the version marker is the suffix `:HAL2`, not the prefix `HAL2:`** (see "Amendment 1" below, which supersedes every mention of the prefix in the text above it). The fresh-context security review of test plan item 7 was done the same day; its findings and what was done about them are under "Review of the implementation"
 - Date: 2026-11-16
 - Issue: HalcyonGrid/halcyon#105 ("Insecure AES in iwStringCodec")
 - Relies on: root 0018 (breaking changes are allowed in this release, announced and documented)
@@ -141,7 +141,7 @@ The design above was implemented as written. Where the record was silent the cod
 
 - **Where.** `InWorldz/InWorldz.Phlox.Engine/IwAesV2.cs` (the version 2 construction, with the one internal overload that takes `N`), `IwAesCbc.cs` (the old format), `LSLSystemAPI.IwStringCodecAes` and the `CodecUtil` helpers in `LSLSystemAPI.cs`. No Phlox table or glue changed (the function is the same, so `halStringCodec` of brief 23 needs nothing). The tests are `IwStringCodecAesV1Tests`, `IwStringCodecAesV2Tests` and `IwStringCodecAesLegacyTests` in `tests/Halcyon.Scripting.Tests`, with fixtures `iwstringcodec-aes-v1.txt` (recorded from the unmodified code first, commit 37f36456) and `iwstringcodec-aes-v2.txt` (computed by `make-iwstringcodec-aes-v2.py` with Python `cryptography` 46.0.5).
 - **One spelling.** A version 2 body is accepted only in the exact text the codec writes for its bytes, letter for letter (so `base16` and `uuid` in lower case only, as the codec writes them; an earlier version of this change accepted either case, which gave one ciphertext two valid texts, fixed after the review). The old decoders drop a trailing odd digit, skip whitespace, ignore dashes and read base4096 loosely, so without this an authenticated message could be extended or reshaped in its encoding. The old-format path keeps the old decoders' leniency.
-- **Reserved prefixes.** Text that starts with `HAL`, digits and a colon, other than `HAL2:`, gives `""` and never reaches the old path, even when the call passes a vector (no old ciphertext has a colon). `hal2:`, `Hal2:` and the like are not prefixes: they are unprefixed text, read as the old format if there is a vector and failing there.
+- **Reserved prefixes.** (Superseded by Amendment 1: the same rule now applies to a suffix.) Text that starts with `HAL`, digits and a colon, other than `HAL2:`, gives `""` and never reaches the old path, even when the call passes a vector (no old ciphertext has a colon). `hal2:`, `Hal2:` and the like are not prefixes: they are unprefixed text, read as the old format if there is a vector and failing there.
 - **`"vector"` is optional** for version 2, both ways; given, it must be 32 hexadecimal characters after the dashes. `"input codec"` is ignored when decrypting a `HAL2:` text (it applies to old-format ciphertext, as before).
 - **Empty plaintext.** An `"input codec"` that reads `str` to zero bytes encrypts to `""`, so `""` is still never a successful result.
 - **A key** is decoded as before (the old decoders' leniency kept, so existing keys work) and must then be 16, 24 or 32 bytes.
@@ -151,7 +151,37 @@ The design above was implemented as written. Where the record was silent the cod
 
 - **A call with a `"vector"` does not get the integrity guarantee for text that lacks the marker.** An edited ciphertext decrypts to `""` unless the call passes a `"vector"`: then text without the `HAL2:` marker (a marker that was removed or changed, other than a reserved `HAL<digits>:` one) is read as the old, unauthenticated format, and for a length of a whole number of 16-byte blocks about 1 in 256 such texts has valid-looking padding and is returned as random text instead of `""` (measured by the reviewer: 92 of 20,000). A text that keeps its `HAL2:` marker always gives `""` when changed, with or without a vector. This is the "Consequences" point above stated for the people who read `docs/lsl-string-codec.md`, which now says it in its "In short" list.
 
-The test plan was followed in its order. Item 7, the fresh-context review, is the one thing left.
+The test plan was followed in its order. Item 7, the fresh-context review, was done afterwards; see "Review of the implementation".
+
+## Amendment 1 (owner, 2026-11-16): the version marker is a suffix, `:HAL2`
+
+**Decision of the owner.** The marker that tells a version 2 text from an old one moves from the front of the text to the back. This supersedes the prefix `HAL2:` of Decision point 1 and the owner's answer 4 above, and everything else in this record that says "prefix" or `HAL2:` (the Decision, the compatibility statement, the test plan wording, the implementation notes) is to be read with the suffix.
+
+**Why.** The `base4096` alphabet (U+1C30 to U+EFFF) contains combining marks, which attach to the character before them. With the marker in front, a body that starts with a mark attaches that mark to the `:` of `HAL2:`, and a culture-sensitive comparison no longer sees the marker: on this branch's runtime (.NET 11 with ICU), `("HAL2:" + "\u1DC0" + "abc").StartsWith("HAL2:")` is `false` with the default culture-sensitive comparison and `true` with `StringComparison.Ordinal` (the same for U+0301; measured). Halcyon's own check was already ordinal and never failed on this, but outside implementers, and any later code that forgets the argument, would have a text that fails for the bodies that begin with such a mark, depending on the random bytes. Marks only attach backwards, so a trailing marker cannot be disturbed: nothing follows it.
+
+**What changed.**
+
+- The version 2 text is `codec(N || C || T) + ":HAL2"`: the body in the chosen output codec, then the literal ASCII `:HAL2`. The bytes, the construction, the known answers in `iwstringcodec-aes-v2.txt` and the strict-spelling rule for the body do not change; only where the marker sits.
+- "Is this version 2 text" is an ordinal `EndsWith(":HAL2")`. The body is what comes before it.
+- The reserved range is the suffix `:HAL` followed by ASCII digits, other than `:HAL2` (`:HAL3`, `:HAL1`, `:HAL02`, `:HAL22`...). It returns `""` and never reaches the old path, with a `"vector"` too. A text that begins with `HAL2:` is no marker; it is unmarked text (read as the old format only with a `"vector"`, where it fails).
+- The decryption of unmarked text with a `"vector"` is as before: the old format.
+- `docs/lsl-string-codec.md` (the format, the worked example and the Python for outside implementers), `docs/compatibility.md`, the fixture header and the script docstring say the suffix. The compatibility statement above reads: "Output now **ends with** `:HAL2`...".
+- The notice to the owner says the result "ends in :HAL2".
+
+**Check that no old output can end in `:HAL2` by accident.** The old encoders write only these characters: `base16` 0-9 a-f; `uuid` 0-9 a-f and `-`; `base64` A-Z a-z 0-9 `+` `/` `=`; `base64-safe` A-Z a-z 0-9 `-` `_` `=`; `base4096` U+1C30 to U+EFFF and `=` (the encoder builds each character from three UTF-8 bytes `E?`, `8?` to `B?`, `B?`, so none is ASCII). The colon (U+003A) is in none of them, so no old output contains one, let alone ends in `:HAL2`. Found, not only argued: `IwStringCodecAesLegacyTests.NoOldFormatOutputContainsAColonSoNoneEndsInTheVersionMarker` checks every recorded old ciphertext (the 101 fixture lines of `iwstringcodec-aes-v1.txt`) and every encoder over buffers of every length to 70, all 256 repeated single-byte values and 300 random buffers, and the old format's own writer (`"mode", "cbc"`) in every codec: none has a colon. The one way a colon can appear next to old ciphertext is a script that appends text itself (for example `ciphertext + ":HAL2"`), which is not output of this function. The prefix form existed only on the unmerged branch, so no data was written with it and nothing needs migrating from it.
+
+## Review of the implementation (fresh-context Sonnet, 2026-11-16) and its follow-up
+
+The review (test plan item 7; written up in the handoff status log) approved the construction and the data-failure rules and made six findings, all small. What was done:
+
+1. `aes-key` with an `"input codec"` parameter threw the codec's decoder into the script. Fixed: `aes-key` takes a password, so no input codec applies to it; the parameter is ignored (as it was for a password that happened to be valid in the codec) and a codec that does not exist is still a mistake in the call. Test: `AnInputCodecMeansNothingToAesKeyAndNeverStopsTheScript`.
+2. A test failed one run in about 220 (the old path accepts valid-looking padding for about 1 in 256 whole-block texts). Fixed by using a length that is never whole blocks, with the comment corrected.
+3. "One spelling" accepted `base16` and `uuid` in either case. Fixed: the writer writes lower case and the reader accepts only that (code comment, `docs/lsl-string-codec.md` and the implementation note corrected). Test: `TheTextOfACiphertextHasOneSpelling`.
+4. Culture-sensitive `ToLower()` and `EndsWith` in the new code (a `tr-TR` region lowercased `"UUID"` to a name with a dotless i). Fixed: `ToLowerInvariant()` for every codec and parameter name in `iwStringCodec` and `CodecUtil` (the older calls too, since the same path uses them), and an ordinal `EndsWith` in `DecodeBase4k`. Tests: `ACulturalSettingOfTheRegionDoesNotChangeWhatNamesMean`, `Base4096PaddingIsReadAsTheCharacterEqualsSignAndNothingCultureDependent`.
+5. Coverage: base4096 had no known answer that the code under test did not write. The Python script now writes its own implementation of the base4096 definition into the fixture (an independent implementation of the codec as `EncodeBase4k` defines it; there is no independent source for the codec, and the script says so). The bit-flip, truncation and extension tests run in base64, base64-safe, base16, uuid and base4096.
+6. The "In short" list of `docs/lsl-string-codec.md` promised `""` for any edited ciphertext. It now says: unless the call passes a `"vector"`, and what happens then (see the last implementation note).
+
+Not changed, and left to the owner: finding 7 of the review (keys are decoded with the old decoders' leniency, so a key with a stray trailing hex digit is silently shorter; a stricter key check would break old scripts with sloppy keys).
 
 ## Evidence
 

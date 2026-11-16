@@ -9,7 +9,7 @@ namespace InWorldz.Phlox.Engine
     /// N is 24 random bytes. HKDF-SHA256 with the script's key as input keying material, N as salt and
     /// the ASCII info string below turns them into 44 bytes: a 32-byte message key and a 12-byte nonce.
     /// C and T are AES-256-GCM of the plaintext under those, with the UTF-8 "context" as associated data
-    /// and a 16-byte tag. Only System.Security.Cryptography is used. Text, codecs and the "HAL2:" prefix
+    /// and a 16-byte tag. Only System.Security.Cryptography is used. Text, codecs and the ":HAL2" suffix
     /// are the caller's business (LSLSystemAPI.iwStringCodec); this class never throws on bad ciphertext.
     /// </summary>
     internal static class IwAesV2

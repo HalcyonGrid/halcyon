@@ -16126,14 +16126,17 @@ namespace InWorldz.Phlox.Engine
                 return true;
             }
 
-            //"HAL", digits and a colon: the prefix of a ciphertext version. No old ciphertext has one, since a colon is in
-            //none of the codecs' alphabets.
-            public static bool IsVersionPrefix(string str)
+            //A colon, "HAL" and ASCII digits at the end: the suffix that marks a ciphertext version (":HAL2" is version 2).
+            //No old ciphertext has one, since a colon is in none of the codecs' alphabets. Ordinal, from the end: the marker is
+            //at the back because the base4096 alphabet has combining marks, which attach to the character before them, and
+            //nothing follows the marker.
+            public static bool IsVersionSuffix(string str)
             {
-                if (!str.StartsWith("HAL", StringComparison.Ordinal)) return false;
-                int i = 3;
-                while (i < str.Length && str[i] >= '0' && str[i] <= '9') i++;
-                return i > 3 && i < str.Length && str[i] == ':';
+                int end = str.Length;
+                int i = end;
+                while (i > 0 && str[i - 1] >= '0' && str[i - 1] <= '9') i--;
+                if (i == end || i < 4) return false;
+                return String.CompareOrdinal(str, i - 4, ":HAL", 0, 4) == 0;
             }
 
             //
@@ -16775,11 +16778,11 @@ namespace InWorldz.Phlox.Engine
             return String.Empty;
         }
 
-        private const string AesV2Prefix = "HAL2:";
+        private const string AesV2Suffix = ":HAL2";
 
         /// <summary>
         /// iwStringCodec "aes" (ADR scripting/0002, docs/lsl-string-codec.md). Encrypting gives
-        /// "HAL2:" + codec(N || C || T), AES-256-GCM (IwAesV2). Decrypting reads that. Data that fails (tampered, wrong
+        /// codec(N || C || T) + ":HAL2", AES-256-GCM (IwAesV2). Decrypting reads that. Data that fails (tampered, wrong
         /// key or context, the wrong codec, not a ciphertext) returns "" and says nothing, because the input is often
         /// somebody else's; a mistake in the call (no key, a key of the wrong length, an unknown codec, a malformed
         /// vector) is an LSLError on the debug channel and "". Neither stops the script.
@@ -16879,11 +16882,11 @@ namespace InWorldz.Phlox.Engine
                 return CodecUtil.Encode(IwAesCbc.Encrypt(cbcPlain, keyBytes, Convert.FromHexString(vector)), outputCodec);
             }
 
-            if (operation == OP_DECODE && !str.StartsWith(AesV2Prefix, StringComparison.Ordinal))
+            if (operation == OP_DECODE && !str.EndsWith(AesV2Suffix, StringComparison.Ordinal))
             {
-                // HAL3: and the like are later versions, which this one cannot read; no old ciphertext has a ':'. Without
+                // ":HAL3" and the like are later versions, which this one cannot read; no old ciphertext has a ':'. Without
                 // a vector the old format is not read at all.
-                if (CodecUtil.IsVersionPrefix(str) || vector.Length == 0)
+                if (CodecUtil.IsVersionSuffix(str) || vector.Length == 0)
                     return String.Empty;
 
                 byte[] oldBytes = CodecUtil.TryDecode(str, inputCodec ?? outputCodec);
@@ -16913,12 +16916,12 @@ namespace InWorldz.Phlox.Engine
                     plain = Encoding.UTF8.GetBytes(str);
                 }
                 if (plain.Length == 0) return String.Empty;
-                return AesV2Prefix + CodecUtil.Encode(IwAesV2.Encrypt(plain, keyBytes, contextBytes), outputCodec);
+                return CodecUtil.Encode(IwAesV2.Encrypt(plain, keyBytes, contextBytes), outputCodec) + AesV2Suffix;
             }
             else if (operation == OP_DECODE)
             {
                 // the input codec reads old-format ciphertext only; a version 2 body is in the output codec
-                byte[] sealedBytes = CodecUtil.DecodeStrict(str.Substring(AesV2Prefix.Length), outputCodec);
+                byte[] sealedBytes = CodecUtil.DecodeStrict(str.Substring(0, str.Length - AesV2Suffix.Length), outputCodec);
                 byte[] plain;
                 if (sealedBytes == null || !IwAesV2.TryDecrypt(sealedBytes, keyBytes, contextBytes, out plain) || plain.Length == 0)
                     return String.Empty;
@@ -16945,7 +16948,7 @@ namespace InWorldz.Phlox.Engine
                 return;
             m_aesOldDecryptNoticeAt = now;
             ScriptShoutError("Script '" + llGetScriptName() + "' decrypted old-format AES-CBC text with iwStringCodec. That format is not authenticated and will "
-                + "stop being read in a later release: decrypt it once, encrypt it again (the result is HAL2: text), then remove the \"vector\" parameter.");
+                + "stop being read in a later release: decrypt it once, encrypt it again (the result ends in :HAL2), then remove the \"vector\" parameter.");
         }
 
         public LSL_List llCastRay(Vector3 start, Vector3 end, LSL_List options)
