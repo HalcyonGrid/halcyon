@@ -111,7 +111,7 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
       line) and the folders are the same as after the first.
 - [ ] **A folder survives.** Create a folder, rename it, move it into another folder, move it to the
       Trash and empty the Trash, then log out and in: each change is kept. (Firestorm 7 creates
-      folders only once AISv3, brief 18, exists; until then, use Firestorm 6.6.15 or Cool VL Viewer.)
+      folders through AISv3, served by the inventory service: see brief 18 below.)
 - [ ] **System folders stay.** Try to drag the Trash, Clothing or Objects into another folder, and to
       delete one: the viewer refuses or the folder is back at the next login.
 
@@ -120,6 +120,9 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
 - [ ] **Inventory is served by the inventory service.** With `Halcyon.InventoryServer` running and `[InventoryService]` set in
       the region, log in and open every system folder and the Library: contents list as before. The viewer's log shows the
       inventory capabilities' URLs on the service's port (8004), not the region's.
+- [ ] **On the Compose test grid.** `mise run grid:up`, log in from a viewer on the same machine: the inventory capabilities'
+      URLs in the viewer log start `http://127.0.0.1:8004/CAPS/INV/` (the service's viewer port, published by the grid), and
+      the inventory opens. (`mise run test:containers` checks the same with a script.)
 - [ ] **Without the service.** Stop `Halcyon.InventoryServer`: folders already open stay; folders not yet fetched stay empty
       ("Fetching") until it is back, and within a minute of its return they fill (the region renews its registrations every
       60 seconds).
