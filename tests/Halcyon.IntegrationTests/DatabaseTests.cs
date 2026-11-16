@@ -28,6 +28,7 @@
 using LibreMetaverse;
 using NUnit.Framework;
 using System.Collections.Generic;
+using System.Linq;
 using OpenSim.Data.SimpleDB;
 using OpenSim.Data.MySQL;
 using OpenSim.Framework;
@@ -94,6 +95,46 @@ namespace Halcyon.IntegrationTests
             Assert.That(byName.ID, Is.EqualTo(profile.ID));
             Assert.That(byId.SurName, Is.EqualTo(profile.SurName));
             Assert.That(byId.HomeLocation, Is.EqualTo(profile.HomeLocation));
+        }
+
+        [Test]
+        public void ABotOutfitKeepsWhereEachAttachmentComesFromAndItsName()
+        {
+            // Brief 23 item 6: botattachments has a source (the owner's inventory, or the asset of a prim's item) and a name.
+            MySQLUserData users = new MySQLUserData();
+            users.Initialize(HalcyonDatabase.CoreConnectionString);
+            UUID owner = UUID.Random();
+            UUID primItem = UUID.Random(), primAsset = UUID.Random(), inventoryItem = UUID.Random();
+
+            var outfit = new AvatarAppearance(owner);
+            outfit.SetAttachments(new List<AvatarAttachment>
+            {
+                new AvatarAttachment(2, inventoryItem, UUID.Random()),
+                new AvatarAttachment(6, primItem, primAsset) { Source = AvatarAttachment.SourcePrimAsset, Name = "Wings, large" },
+            });
+            users.AddOrUpdateBotOutfit(owner, "Guard", outfit);
+
+            AvatarAppearance read = users.GetBotOutfit(owner, "Guard");
+
+            Assert.That(read, Is.Not.Null);
+            var attachments = read.GetAttachments().OrderBy(a => a.AttachPoint).ToList();
+            Assert.That(attachments, Has.Count.EqualTo(2));
+            Assert.That(attachments[0].ItemID, Is.EqualTo(inventoryItem));
+            Assert.That(attachments[0].Source, Is.EqualTo(AvatarAttachment.SourceOwnerInventory));
+            Assert.That(attachments[0].Name, Is.EqualTo(string.Empty));
+            Assert.That(attachments[1].ItemID, Is.EqualTo(primItem));
+            Assert.That(attachments[1].AssetID, Is.EqualTo(primAsset));
+            Assert.That(attachments[1].Source, Is.EqualTo(AvatarAttachment.SourcePrimAsset));
+            Assert.That(attachments[1].Name, Is.EqualTo("Wings, large"));
+
+            // saving again replaces the rows, and removing the outfit removes them
+            outfit.SetAttachments(new List<AvatarAttachment> { new AvatarAttachment(6, primItem, primAsset) { Source = AvatarAttachment.SourcePrimAsset, Name = "Wings" } });
+            users.AddOrUpdateBotOutfit(owner, "Guard", outfit);
+            Assert.That(users.GetBotOutfit(owner, "Guard").GetAttachments().Single().Name, Is.EqualTo("Wings"));
+
+            users.RemoveBotOutfit(owner, "Guard");
+            Assert.That(users.GetBotOutfit(owner, "Guard"), Is.Null);
+            Assert.That(users.GetBotAttachments(owner, "Guard"), Is.Empty);
         }
     }
 }

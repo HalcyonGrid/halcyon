@@ -443,6 +443,13 @@ namespace OpenSim.Framework
             if (!String.IsNullOrEmpty(attachments))
                 h["attachments"] = attachments;
 
+            // Where an attachment of a bot outfit comes from and its name (brief 23 item 6) do not fit the comma list above
+            // (a name may hold a comma). They travel as JSON in a key of their own, only when some attachment has one, so
+            // the form every other appearance has is unchanged and a region that does not know the key ignores it.
+            string extended = GetExtendedAttachmentsString();
+            if (extended != null)
+                h["attachments_ex"] = extended;
+
             return h;
         }
 
@@ -499,7 +506,11 @@ namespace OpenSim.Framework
             SetWearable(new AvatarWearable(AvatarWearable.TATTOO, new UUID((string)h["tattoo_item"]), new UUID((string)h["tattoo_asset"])));
             SetWearable(new AvatarWearable(AvatarWearable.PHYSICS, new UUID((string)h["physics_item"]), new UUID((string)h["physics_asset"])));
 
-            if (h.ContainsKey("attachments"))
+            if (h.ContainsKey("attachments_ex"))
+            {
+                SetExtendedAttachmentsString(h["attachments_ex"].ToString());
+            }
+            else if (h.ContainsKey("attachments"))
             {
                 SetAttachmentsString(h["attachments"].ToString());
             }
@@ -869,6 +880,32 @@ namespace OpenSim.Framework
 
                 AvatarAttachment attachment = new AvatarAttachment(attachpoint, item, sogId);
                 attachments.Add(attachment);
+            }
+
+            SetAttachments(attachments);
+        }
+
+        /// <summary>The attachments as JSON, or null when none has a source or a name beyond the plain form.</summary>
+        string GetExtendedAttachmentsString()
+        {
+            List<AvatarAttachment> attachments = GetAttachments();
+            if (!attachments.Exists(a => a.Source != AvatarAttachment.SourceOwnerInventory || !String.IsNullOrEmpty(a.Name)))
+                return null;
+
+            OSDArray list = new OSDArray(attachments.Count);
+            foreach (AvatarAttachment attachment in attachments)
+                list.Add(attachment.Pack());
+            return OSDParser.SerializeJsonString(list, true);
+        }
+
+        void SetExtendedAttachmentsString(string data)
+        {
+            List<AvatarAttachment> attachments = new List<AvatarAttachment>();
+            OSDArray list = OSDParser.DeserializeJson(data) as OSDArray;
+            if (list != null)
+            {
+                foreach (OSD entry in list)
+                    attachments.Add(new AvatarAttachment((OSDMap)entry));
             }
 
             SetAttachments(attachments);
