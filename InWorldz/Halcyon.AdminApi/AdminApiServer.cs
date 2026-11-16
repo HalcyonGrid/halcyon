@@ -1,0 +1,308 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the owner nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+using Halcyon.Configuration;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Halcyon.AdminApi
+{
+    /// <summary>
+    /// The admin API's listener (ADR 0019, 0031): Kestrel on its own address, optionally HTTPS, serving <c>/v1</c> and
+    /// the route groups the hosting process passes in. Built as Aperture and the inventory service build theirs: a slim
+    /// <see cref="WebApplication"/>, log4net instead of the framework's logging.
+    ///
+    /// Every answer is JSON. A status without a body gets the <see cref="ApiError"/> shape; an exception gets a 500 with a
+    /// fixed message, and its text goes only to the log. Nothing here logs a header, a query string or a body.
+    /// </summary>
+    public sealed class AdminApiServer : IAsyncDisposable, IDisposable
+    {
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>The largest request body any route takes.</summary>
+        public const long MaxRequestBodyBytes = 1024 * 1024;
+
+        private readonly WebApplication m_app;
+        private readonly ListenEndpoint m_endpoint;
+        private readonly X509Certificate2 m_certificate;
+        private bool m_disposed;
+
+        /// <param name="settings">The <c>[AdminApi]</c> section; its <see cref="AdminApiSettings.Problems"/> must be empty.</param>
+        /// <param name="groups">The route groups this process serves.</param>
+        /// <exception cref="ConfigException">The settings have a problem, or the TLS certificate cannot be loaded.</exception>
+        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups)
+        {
+            if (settings == null)
+                throw new ArgumentNullException(nameof(settings));
+
+            string[] problems = settings.Problems().ToArray();
+            if (problems.Length > 0)
+                throw new ConfigException("The admin API cannot start: " + String.Join(" ", problems));
+
+            List<AdminApiRouteGroup> groupList = (groups ?? Enumerable.Empty<AdminApiRouteGroup>()).ToList();
+            string duplicate = groupList.GroupBy(g => g.Name).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
+            if (duplicate != null)
+                throw new ArgumentException("The route group \"" + duplicate + "\" is given twice.", nameof(groups));
+
+            RouteGroups = groupList.Select(g => g.Name).ToArray();
+            m_endpoint = settings.Endpoint;
+            X509Certificate2 certificate = settings.TlsEnabled ? LoadCertificate(settings) : null;
+            m_certificate = certificate;
+
+            WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+            {
+                ContentRootPath = AppContext.BaseDirectory,
+            });
+
+            // The API logs through log4net, and only what it chooses to: the framework's logging could write headers.
+            builder.Logging.ClearProviders();
+
+            builder.WebHost.ConfigureKestrel(kestrel =>
+            {
+                kestrel.AddServerHeader = false;
+                kestrel.Limits.MaxRequestBodySize = MaxRequestBodyBytes;
+                ListenOn(kestrel, m_endpoint, certificate);
+            });
+
+            builder.Services.ConfigureHttpJsonOptions(json =>
+            {
+                // A request with a field the route does not know is refused rather than half-read.
+                json.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+            });
+
+            IReadOnlyList<string> origins = settings.NormalizedOrigins;
+            if (origins.Count > 0)
+            {
+                builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy
+                    .WithOrigins(origins.ToArray())
+                    .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Delete)
+                    .WithHeaders("Authorization", "Content-Type", "Last-Event-ID")));
+            }
+
+            m_app = builder.Build();
+
+            m_app.Use(async (context, next) =>
+            {
+                context.Response.OnStarting(() =>
+                {
+                    // Answers may carry a token once (login, service tokens): no cache, proxy or browser may keep one.
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.Headers.XContentTypeOptions = "nosniff";
+                    return Task.CompletedTask;
+                });
+
+                try
+                {
+                    await next();
+                }
+                catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                {
+                    // The caller hung up.
+                }
+                catch (Microsoft.AspNetCore.Http.BadHttpRequestException e)
+                {
+                    // A body that is not JSON, too large, or of the wrong type: the framework's own refusal, with its status.
+                    if (!context.Response.HasStarted)
+                        await WriteError(context, e.StatusCode);
+                }
+                catch (Exception e)
+                {
+                    // The path only: never the query string, a header or the body, which may hold a credential.
+                    m_log.ErrorFormat("[ADMIN API]: Unhandled error on {0} {1}: {2}", context.Request.Method, context.Request.Path, e);
+                    if (!context.Response.HasStarted)
+                        await WriteError(context, StatusCodes.Status500InternalServerError);
+                }
+            });
+
+            m_app.UseStatusCodePages(context => WriteError(context.HttpContext, context.HttpContext.Response.StatusCode));
+            m_app.UseRouting();
+            if (origins.Count > 0)
+                m_app.UseCors();
+
+            foreach (AdminApiRouteGroup group in groupList)
+                group.Map(m_app.MapGroup("/v1/" + group.Name));
+
+            if (!settings.TlsEnabled && !m_endpoint.IsLoopback)
+            {
+                m_log.WarnFormat("[ADMIN API]: Listening on {0} without TLS: passwords and tokens cross the network in the clear "
+                    + "unless a proxy in front terminates TLS. Set [AdminApi] tls_certificate, or keep the listener on loopback.", m_endpoint);
+            }
+        }
+
+        /// <summary>The route groups this process serves, in the order given.</summary>
+        public IReadOnlyList<string> RouteGroups { get; }
+
+        /// <summary>The base addresses the server listens on, once started.</summary>
+        public IReadOnlyCollection<string> Addresses
+        {
+            get { return m_app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// The server for a process's configuration, or null when <c>[AdminApi] enabled</c> is false (the default). Logs each
+        /// problem and throws when the API is enabled but cannot start.
+        /// </summary>
+        /// <exception cref="ConfigException">Enabled, and the settings have a problem.</exception>
+        public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups)
+        {
+            AdminApiSettings settings = AdminApiSettings.FromConfig(source);
+            if (!settings.Enabled)
+            {
+                m_log.Info("[ADMIN API]: Off ([AdminApi] enabled is false).");
+                return null;
+            }
+
+            string[] problems = settings.Problems().ToArray();
+            if (problems.Length > 0)
+            {
+                foreach (string problem in problems)
+                    m_log.Fatal("[ADMIN API]: " + problem);
+                throw new ConfigException("The admin API is enabled but cannot start: " + String.Join(" ", problems));
+            }
+
+            return new AdminApiServer(settings, groups);
+        }
+
+        private static X509Certificate2 LoadCertificate(AdminApiSettings settings)
+        {
+            string certificatePath = AdminApiSettings.ResolvePath(settings.TlsCertificate);
+            string keyPath = String.IsNullOrWhiteSpace(settings.TlsKey) ? null : AdminApiSettings.ResolvePath(settings.TlsKey);
+
+            X509Certificate2 pem;
+            try
+            {
+                pem = X509Certificate2.CreateFromPemFile(certificatePath, keyPath);
+            }
+            catch (Exception e) when (e is CryptographicException || e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
+            {
+                // The exception's type only: its message could quote the file.
+                throw new ConfigException("[AdminApi] tls_certificate " + certificatePath + (keyPath == null ? "" : " with tls_key " + keyPath)
+                    + " is not a PEM certificate with an unencrypted private key (" + e.GetType().Name + ").");
+            }
+
+            using (pem)
+            {
+                if (!pem.HasPrivateKey)
+                    throw new ConfigException("[AdminApi] tls_certificate " + certificatePath + " has no private key; name the key file in tls_key.");
+
+                // Windows' TLS cannot use the ephemeral key a PEM file gives; a PKCS#12 round trip makes one it can, on every platform.
+                return X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null);
+            }
+        }
+
+        private static void ListenOn(KestrelServerOptions kestrel, ListenEndpoint endpoint, X509Certificate2 certificate)
+        {
+            Action<ListenOptions> configure = listen =>
+            {
+                if (certificate != null)
+                    listen.UseHttps(new HttpsConnectionAdapterOptions { ServerCertificate = certificate });
+            };
+
+            if (endpoint.IsAnyHost)
+            {
+                kestrel.ListenAnyIP(endpoint.Port, configure);
+                return;
+            }
+
+            IPAddress address;
+            if (String.Equals(endpoint.Host, "localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                address = IPAddress.Loopback;
+            }
+            else if (!IPAddress.TryParse(endpoint.Host, out address))
+            {
+                address = Dns.GetHostAddresses(endpoint.Host).FirstOrDefault()
+                    ?? throw new ConfigException("[AdminApi] listen: cannot resolve the host \"" + endpoint.Host + "\".");
+            }
+
+            kestrel.Listen(address, endpoint.Port, configure);
+        }
+
+        private static Task WriteError(HttpContext context, int status)
+        {
+            context.Response.StatusCode = status;
+            return context.Response.WriteAsJsonAsync(ApiError.ForStatus(status));
+        }
+
+        /// <exception cref="ConfigException">The address cannot be listened on (in use, or not this machine's).</exception>
+        public void Start()
+        {
+            if (m_disposed)
+                return;
+
+            try
+            {
+                m_app.StartAsync().GetAwaiter().GetResult();
+            }
+            catch (IOException e)
+            {
+                throw new ConfigException("The admin API cannot listen on " + m_endpoint + " (" + e.Message + "). Every process that hosts "
+                    + "the API needs its own [AdminApi] listen address (HALCYON__ADMINAPI__LISTEN).", e);
+            }
+
+            m_log.InfoFormat("[ADMIN API]: Listening on {0}; route groups: {1}.", String.Join(", ", Addresses),
+                RouteGroups.Count == 0 ? "none" : String.Join(", ", RouteGroups));
+        }
+
+        public void Stop()
+        {
+            if (!m_disposed)
+                m_app.StopAsync().GetAwaiter().GetResult();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (m_disposed)
+                return;
+
+            m_disposed = true;
+            await m_app.DisposeAsync();
+            m_certificate?.Dispose();
+        }
+
+        public void Dispose()
+        {
+            DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+}

@@ -38,6 +38,11 @@
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Admin API">
+    <!-- OpenAPI document generation for the admin API (ADR 0019, 0031). 11.0.0 released 2026-11-10, with the shared framework it matches. -->
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Physics">
     <!-- Brings JoltPhysics.Native, which carries the native library for each platform. -->
     <PackageVersion Include="JoltPhysicsSharp" Version="2.23.0" />
