@@ -82,15 +82,22 @@ nobody). The findings that shape this record:
      region must answer: groups, mute lists, profiles, picks, classifieds, search, land, estates, the ledger, the abuse report
      handler (a thin relay to the grid services process). These are regions, which ADR 0032 exempts; their shared state is already
      MySQL, and a module reads the core database and not a connection string the operator has to invent.
-   - **In one new process, the grid services process** (working name `Halcyon.GridServices`; the owner names it), for the HTTP-facing,
-     grid-wide features: offline messages, the economy helper URLs, the grid's pages and status, world map tiles, abuse report
-     storage, and later the self-registration page. It is **one** process with a module per feature, each switched on or off by
-     settings, and not one process per feature: ADR 0029 point 4 asks for a process of its own for a new grid-side service, not
-     endpoints in the user or grid server, and a small grid should run one extra process, not five. It follows ADR 0029 point 5 (a
-     versioned wire format that is a contract from its first release, a contract test, the health endpoints and image of ADR 0028,
-     TOML configuration, a Compose entry in the same change, regions registering with a shared token, no lock held across a network
-     call, a timeout on every call) and ADR 0032 (any copy answers any call, state in MySQL, jobs that run once say how, caches
-     carry a bound that holds across copies, SIGTERM drains). One copy is enough for a small grid.
+   - **In grid-side services, one process per responsibility** (owner's decision, 2026-11-16: the single-responsibility principle,
+     for ease of maintenance). The HTTP-facing, grid-wide features each get a process of their own: offline messages; the economy
+     helper URLs; the grid's pages and status; world map tiles; abuse report storage; and later the self-registration page. The
+     names are the owner's (working names `Halcyon.OfflineMessages`, `Halcyon.GridPages` and so on; there is no `Halcyon.GridServices`
+     umbrella). This follows what the grid already does (a process each for the user server, the grid server, the messaging
+     server, the inventory service and Aperture) and ADR 0029 point 4 (a new grid-side service gets a process of its own), and it
+     lets each one scale, deploy and fail on its own under ADR 0032. To keep a process cheap to add and to keep them alike, a small
+     shared library (working name `Halcyon.ServiceHost`) carries what every one of them repeats: the ADR 0028 health endpoints and
+     the SIGTERM drain, TOML and environment configuration, the shared store connection of ADR 0032 (brief 34), the region token,
+     logging without secrets, and the contract-test scaffolding. The first brief writes that library with the first service. A small
+     operator is not asked to run them one by one: the Compose files, `grid init` (brief 12) and the images start the usual set
+     together, and a grid turns a feature off by not starting its process. Each service follows ADR 0029 point 5 (a versioned wire
+     format that is a contract from its first release, a contract test, TOML configuration, a Compose entry in the same change,
+     regions registering with a shared token, no lock held across a network call, a timeout on every call) and ADR 0032 (any copy
+     answers any call, state in MySQL or the shared store, jobs that run once say how, caches carry a bound that holds across
+     copies). One copy of each is enough for a small grid.
    - **In the admin API** (`/v1`, ADR 0019), for what an operator does: accounts, estates, regions, events, economy grants,
      announcements, abuse reports. The API's route groups are served by the process that owns the data, as ADR 0020 says. The command
      line (`halcyon-admin`) is its client.
