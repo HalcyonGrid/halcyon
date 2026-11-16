@@ -183,10 +183,39 @@ namespace Halcyon.IntegrationTests
             Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
             Execute("ALTER TABLE users DROP COLUMN passwordHash2, DROP COLUMN passwordScheme, DROP COLUMN passwordMarker", schema);
             Execute("ALTER TABLE offlines MODIFY COLUMN binaryBucket varchar(45) NOT NULL", schema);
+            Execute("DROP TABLE adminapi_pending_revocations", schema);
             Execute("DROP TABLE schema_version", schema);
         }
 
-        private static readonly string[] s_bothUpgrades = { "core 1", "core 2" };
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3" };
+
+        private static readonly string[] s_pendingRevocationColumns = { "notBefore bigint", "recorded datetime", "userId char(36)" };
+
+        private List<string> PendingRevocationColumns(string schema)
+        {
+            return Query("SELECT CONCAT(column_name, ' ', data_type, IF(character_maximum_length IS NULL, '', CONCAT('(', character_maximum_length, ')'))) FROM information_schema.columns "
+                + "WHERE table_schema = '" + schema + "' AND table_name = 'adminapi_pending_revocations' ORDER BY column_name");
+        }
+
+        [Test]
+        public void UpgradeCreatesThePendingRevocationsTableAndTouchesNothingElse()
+        {
+            // Core upgrade 3 (review F4 of brief 10 stage 3): one additive table; a second run, and a run over a table that is
+            // already there with a row in it, keep the row.
+            MakeAnOldDatabase("tool_old_pending");
+            Assert.That(PendingRevocationColumns("tool_old_pending"), Is.Empty);
+
+            var result = RunTool(UpgradeArguments("core", "tool_old_pending"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 3: adminapi-pending-revocations"));
+            Assert.That(PendingRevocationColumns("tool_old_pending"), Is.EqualTo(s_pendingRevocationColumns));
+
+            Execute("INSERT INTO adminapi_pending_revocations (userId, notBefore, recorded) VALUES ('0b9cbe35-2e1c-4a3d-8a69-5d3b2b9f7c11', 1, UTC_TIMESTAMP())", "tool_old_pending");
+            Execute("DELETE FROM schema_version WHERE version = 3", "tool_old_pending");
+            Assert.That(RunTool(UpgradeArguments("core", "tool_old_pending")).ExitCode, Is.EqualTo(0));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_pending.adminapi_pending_revocations"), Is.EqualTo(new[] { "1" }), "safe to run again");
+        }
 
         private List<string> UsersPasswordColumns(string schema)
         {
@@ -201,6 +230,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(UsersPasswordColumns("tool_fresh_upgrade"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_fresh_upgrade.schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
             Assert.That(ColumnType("tool_fresh_upgrade", "offlines", "binaryBucket"), Is.EqualTo("text"));
+            Assert.That(PendingRevocationColumns("tool_fresh_upgrade"), Is.EqualTo(s_pendingRevocationColumns), "core upgrade 3 is in the base dump");
 
             var result = RunTool(UpgradeArguments("core", "tool_fresh_upgrade"));
 
@@ -224,7 +254,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
-                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text" }));
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 adminapi-pending-revocations" }));
         }
 
         [Test]
@@ -253,7 +283,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "2" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "3" }));
         }
 
         [Test]

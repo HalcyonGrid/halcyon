@@ -203,7 +203,7 @@ namespace OpenSim.Grid.UserServer
                     Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 },
                 () => !Health.IsShuttingDown);
-            Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig);
+            Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
 
 

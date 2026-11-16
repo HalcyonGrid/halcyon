@@ -83,6 +83,7 @@ to upgrade. `--upgrade` on a database with no tables is refused: that is what `-
 | --- | --- |
 | `core` 1, `users-argon2id` | `users.passwordHash2 varchar(255)`, `users.passwordScheme tinyint`, `users.passwordMarker char(32)`, all nullable: the Argon2id password storage ([ADR 0021](adr/0021-argon2id-password-storage.md), [security.md](security.md)). The login server will not start on a database without them. |
 | `core` 2, `offline-bucket-text` | `offlines.binaryBucket` from `varchar(45)` (or the `varchar(80)` of the website toolkit's own schema, or a hand-made `varchar(128)`) to `text NOT NULL`: an offline message's bucket is base64 text, and a group notice's is 56 characters or more, so it was refused (strict mode) or cut (otherwise). Changes no row and no other column; `osgroupnotice.BinaryBucket` was already `text`. |
+| `core` 3, `adminapi-pending-revocations` | A new table, `adminapi_pending_revocations` (`userId`, `notBefore`, `recorded`): admin API token revocations that could not reach the token store when a permission changed, kept until the store answers, so a restart does not lose them ([admin-api.md](admin-api.md)). Nothing existing is touched; a grid that does not host the admin API never writes to it. |
 
 A change to a table is therefore three things in one commit: the base dump, a new numbered script, and a row in this table.
 Run it with an account that may `ALTER` tables (the administrative one, not the limited one that runs Halcyon).

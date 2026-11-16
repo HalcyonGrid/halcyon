@@ -263,6 +263,16 @@ namespace Halcyon.AdminApi.Tokens
         /// The not-valid-before marker that revokes everything issued until <paramref name="now"/>: one millisecond later, so a
         /// token issued in the same millisecond as the revocation is refused too. A login after that is valid.
         /// </summary>
+        /// <summary>The furthest ahead of the store's clock a revocation time recorded by a process may be (<see cref="ITokenStore.RevokeAllAtAsync"/>).</summary>
+        public static readonly TimeSpan MaxRevokeAhead = TimeSpan.FromMinutes(1);
+
+        /// <summary>Throws <see cref="ArgumentException"/> when <paramref name="at"/> is too far ahead of <paramref name="storeNow"/>.</summary>
+        internal static void CheckRevokeTime(DateTimeOffset at, DateTimeOffset storeNow)
+        {
+            if (at > storeNow + MaxRevokeAhead)
+                throw new ArgumentException("A revocation time is more than " + (int)MaxRevokeAhead.TotalSeconds + " seconds ahead of the store's clock.", nameof(at));
+        }
+
         internal static long NotBeforeFor(DateTimeOffset now)
         {
             return now.ToUnixTimeMilliseconds() + 1;

@@ -28,6 +28,19 @@ reset by an operator) Halcyon **revokes every token of that account**, service t
 once; the next login reads the new permissions. A website that blocks an account by writing the `users` table directly is not
 seen by Halcyon: revoke that account's tokens as well (`POST /v1/tokens/revoke-all?user=`).
 
+**If the token store is away when a permission changes**, the revocation is not lost. The change is already made, so the process
+that made it records *when* (its own clock) in the core database (table `adminapi_pending_revocations`, core upgrade 3 in
+[database.md](database.md); a process with no core database keeps it in memory only, and says so in the log), and writes the
+marker as soon as the store answers: it retries every five seconds and once at start-up, so restarting that process in
+between loses nothing. The marker is written with the time of the **change**, not the time of the retry, so a login made
+after the change but before the retry stays valid, and an older time never lowers a marker already ahead. While the store is
+down **no token can be validated at all** (validation reads the token from the store, and every request that needs one gets
+`503`), so nothing is accepted with its old permissions in the meantime; the gap that remains is from the store coming back
+until the retry lands (seconds), when a token issued before the change is still judged by its old permissions. It relies on
+this process's clock agreeing with the store's: the store warns at start-up when they are more than a minute apart, and a
+recorded time more than a minute ahead of the store's clock is replaced by the store's own time. The log says, loudly,
+when this happens. Each hook call waits at most two seconds for the store; a store that is reachable but not answering is treated as away.
+
 **Refusals say nothing.** Every refused token, whether malformed, unknown, revoked or expired, and a request without one, gets
 the same `401` with `WWW-Authenticate: Bearer` and the same body. Every failed login, whether the name does not exist, the
 password is wrong, the account is blocked or its god level is too low, gets the same `401 invalid_credentials`, no sooner than a

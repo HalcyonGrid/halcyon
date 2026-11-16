@@ -197,6 +197,21 @@ namespace Halcyon.AdminApi.Tokens
             }
         }
 
+        public Task<DateTimeOffset> RevokeAllAtAsync(Guid userId, DateTimeOffset at)
+        {
+            lock (m_lock)
+            {
+                ThrowIfDisposed();
+                TokenRules.CheckRevokeTime(at, Now);
+                long marker = TokenRules.NotBeforeFor(TokenRules.Truncate(at));
+                long existing;
+                if (m_notBefore.TryGetValue(userId, out existing) && existing > marker)
+                    marker = existing;
+                m_notBefore[userId] = marker;
+                return Task.FromResult(DateTimeOffset.FromUnixTimeMilliseconds(marker));
+            }
+        }
+
         public Task<TokenSummary> FindAsync(string tokenId)
         {
             lock (m_lock)

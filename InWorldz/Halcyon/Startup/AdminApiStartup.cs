@@ -48,7 +48,8 @@ namespace OpenSim
         {
             m_security = openSim.ConfigSource.Source.Configs["Security"];
             m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim, m_security), () => !openSim.Health.IsShuttingDown);
-            AdminApiHosting.Attach(m_server, m_security);
+            AdminApiHosting.Attach(m_server, m_security,
+                openSim.ConfigurationSettings.Standalone ? openSim.ConfigurationSettings.StandaloneUserSource : openSim.ConfigurationSettings.CoreConnectionString);
         }
 
         /// <summary>

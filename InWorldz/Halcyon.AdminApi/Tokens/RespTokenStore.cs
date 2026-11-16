@@ -421,6 +421,21 @@ namespace Halcyon.AdminApi.Tokens
 
         public Task<DateTimeOffset> RevokeAllAsync(Guid userId)
         {
+            return RevokeAllCore(userId, null);
+        }
+
+        public async Task<DateTimeOffset> RevokeAllAtAsync(Guid userId, DateTimeOffset at)
+        {
+            at = TokenRules.Truncate(at);
+
+            // Outside the guard: a time this far ahead is the caller's clock being wrong, not the store failing.
+            TokenRules.CheckRevokeTime(at, await Guard(ServerNow));
+            return await RevokeAllCore(userId, at);
+        }
+
+        /// <param name="at">The time to revoke up to; null: the store's clock now.</param>
+        private Task<DateTimeOffset> RevokeAllCore(Guid userId, DateTimeOffset? at)
+        {
             return Guard(async () =>
             {
                 // The marker only ever moves forward: two revocations at once, or one after the server's clock stepped back,
@@ -429,7 +444,7 @@ namespace Halcyon.AdminApi.Tokens
                 RedisKey key = NotBeforeKey(userId);
                 for (int attempt = 0; attempt < MaxMarkerAttempts; attempt++)
                 {
-                    long wanted = TokenRules.NotBeforeFor(await ServerNow());
+                    long wanted = TokenRules.NotBeforeFor(at ?? await ServerNow());
                     RedisValue existing = await m_db.StringGetAsync(key);
                     long current;
                     if (!existing.IsNull && existing.TryParse(out current) && current >= wanted)

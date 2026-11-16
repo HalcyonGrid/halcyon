@@ -146,7 +146,28 @@ namespace Halcyon.AdminApi.Tests
 
         public Task<bool> RevokeAsync(string tokenId) { ThrowIfDown(); return m_inner.RevokeAsync(tokenId); }
 
-        public Task<DateTimeOffset> RevokeAllAsync(Guid userId) { ThrowIfDown(); return m_inner.RevokeAllAsync(userId); }
+        /// <summary>While set, a revocation never answers (a store that is reachable but hung); <see cref="ReleaseRevocations"/> lets them through.</summary>
+        public bool HangRevocations { get; set; }
+
+        private readonly TaskCompletionSource m_release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ReleaseRevocations() { m_release.TrySetResult(); }
+
+        public async Task<DateTimeOffset> RevokeAllAsync(Guid userId)
+        {
+            ThrowIfDown();
+            if (HangRevocations)
+                await m_release.Task;
+            return await m_inner.RevokeAllAsync(userId);
+        }
+
+        public async Task<DateTimeOffset> RevokeAllAtAsync(Guid userId, DateTimeOffset at)
+        {
+            ThrowIfDown();
+            if (HangRevocations)
+                await m_release.Task;
+            return await m_inner.RevokeAllAtAsync(userId, at);
+        }
 
         public Task<TokenSummary> FindAsync(string tokenId) { ThrowIfDown(); return m_inner.FindAsync(tokenId); }
 
