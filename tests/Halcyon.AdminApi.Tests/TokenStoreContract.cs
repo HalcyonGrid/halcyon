@@ -409,15 +409,18 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await Store.ValidateAsync(after.Token)).IsValid, Is.False);
         }
 
-        [Test]
-        public async Task RevokeAll_ConcurrentCallsNeverLowerTheMarker()
+        [TestCase(24)]
+        [TestCase(64)]
+        [TestCase(200)]
+        public async Task RevokeAll_ManyConcurrentCallsAllSucceedAndTheMarkerNeverGoesBack(int callers)
         {
-            // Two writers of the marker at once (an administrator's revoke-all and the permission-change hook): whichever
-            // lands last must not write an older marker over a newer one (review M1).
+            // Review F6: contention between callers must not make a call give up and report the store as down (it used to, past
+            // about 30 callers). That the marker never goes back is held by the deterministic RESP test
+            // (RevokeAll_AMarkerWrittenBetweenTheReadAndTheWriteIsNotLowered): a race of this kind is too rarely lost to be a test.
             Guid user = Guid.NewGuid();
-            for (int round = 0; round < 5; round++)
+            for (int round = 0; round < 3; round++)
             {
-                DateTimeOffset[] markers = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Run(() => Store.RevokeAllAsync(user))));
+                DateTimeOffset[] markers = await Task.WhenAll(Enumerable.Range(0, callers).Select(i => Task.Run(() => Store.RevokeAllAsync(user))));
                 DateTimeOffset highest = markers.Max();
 
                 // A token issued just before the highest marker any call returned must be refused: the marker in force is at least that.
@@ -428,6 +431,66 @@ namespace Halcyon.AdminApi.Tests
                 IssuedToken token = await Store.CreateAsync(Login(user, hydratedAt: justBefore));
                 Assert.That((await Store.ValidateAsync(token.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked), "round " + round);
                 Assert.That(await Store.RevokeAllAsync(user), Is.GreaterThanOrEqualTo(highest), "round " + round);
+            }
+        }
+
+        // ---- revoking up to a recorded time (review F4) ----
+
+        [Test]
+        public async Task RevokeAllAt_RefusesWhatWasIssuedBeforeThatTimeAndKeepsALoginMadeAfterIt()
+        {
+            // A change was made at `at`, the store was away, a login was made after it, and only now is the revocation applied.
+            Guid user = Guid.NewGuid();
+            IssuedToken before = await Store.CreateAsync(Login(user));
+            await Task.Delay(30);
+            DateTimeOffset at = await Store.NowAsync();
+            await Task.Delay(30);
+            IssuedToken after = await Store.CreateAsync(Login(user));
+
+            DateTimeOffset marker = await Store.RevokeAllAtAsync(user, at);
+
+            Assert.That(marker, Is.EqualTo(at + TimeSpan.FromMilliseconds(1)));
+            Assert.That((await Store.ValidateAsync(before.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked));
+            Assert.That((await Store.ValidateAsync(after.Token)).IsValid, Is.True, "issued after the change: not revoked by the late write");
+        }
+
+        [Test]
+        public async Task RevokeAllAt_NeverLowersAMarkerAlreadyAhead()
+        {
+            Guid user = Guid.NewGuid();
+            DateTimeOffset ahead = await Store.RevokeAllAsync(user);
+
+            DateTimeOffset marker = await Store.RevokeAllAtAsync(user, ahead - TimeSpan.FromHours(1));
+
+            Assert.That(marker, Is.EqualTo(ahead), "the marker in force is returned");
+            Assert.That(await Store.RevokeAllAsync(user), Is.GreaterThanOrEqualTo(ahead));
+            IssuedToken token = await Store.CreateAsync(Login(user, hydratedAt: ahead - TimeSpan.FromMilliseconds(5)));
+            Assert.That((await Store.ValidateAsync(token.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked), "the later marker still refuses");
+        }
+
+        [Test]
+        public async Task RevokeAllAt_RefusesATimeFurtherAheadThanTheClocksCanDifferAndWritesNothing()
+        {
+            // A process whose clock is far ahead would write a marker that refuses tokens not yet issued.
+            Guid user = Guid.NewGuid();
+            DateTimeOffset now = await Store.NowAsync();
+
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.RevokeAllAtAsync(user, now + TimeSpan.FromHours(1)));
+
+            IssuedToken token = await Store.CreateAsync(Login(user));
+            Assert.That((await Store.ValidateAsync(token.Token)).IsValid, Is.True, "no marker was written");
+        }
+
+        [Test]
+        public async Task RevokeAllAt_WithTheStoreDownFailsClosed()
+        {
+            (ITokenStore store, Func<Task> takeDown) = await OpenStoreToTakeDown();
+            using (store)
+            {
+                DateTimeOffset at = await store.NowAsync();
+                await takeDown();
+
+                await Assert.ThrowsAsync<TokenStoreUnavailableException>(() => store.RevokeAllAtAsync(Guid.NewGuid(), at));
             }
         }
 

@@ -199,11 +199,11 @@ namespace OpenSim.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, new[]
                 {
-                    Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings)),
+                    Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
                     Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 },
                 () => !Health.IsShuttingDown);
-            Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig);
+            Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
 
 
@@ -247,6 +247,7 @@ namespace OpenSim.Grid.UserServer
             // admin API, if enabled, hands over its shared token store (below).
             m_securityConfig = defaultConfig.Configs["Security"];
             Halcyon.Security.LoginThrottle.ConfigureViewer(m_securityConfig, null);
+            Halcyon.Security.LoginGate.Configure(m_securityConfig);
             IConfig jwtConfig = defaultConfig.Configs["JWT"];
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;

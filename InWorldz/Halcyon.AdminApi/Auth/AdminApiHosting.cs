@@ -16,11 +16,16 @@ namespace Halcyon.AdminApi.Auth
         /// Hands the server's token store to the rest of the process: the permission-change hook revokes through it, and the
         /// viewer login's throttle (if on) counts in it, so every process sharing the store counts together.
         /// </summary>
-        public static void Attach(AdminApiServer server, IConfig security)
+        /// <param name="coreConnection">The core database's connection string: a revocation the store cannot take (it is away) is
+        /// recorded there, so a restart does not lose it (review F4). Null or empty: kept in memory only.</param>
+        public static void Attach(AdminApiServer server, IConfig security, string coreConnection = null)
         {
             if (server == null)
                 return;
-            PrincipalInvalidation.Current = new TokenStorePrincipalInvalidator(server.TokenStore);
+            IPendingRevocations durable = String.IsNullOrWhiteSpace(coreConnection) ? null : new MySQLPendingRevocations(coreConnection);
+            TokenStorePrincipalInvalidator invalidator = new TokenStorePrincipalInvalidator(server.TokenStore, durable);
+            PrincipalInvalidation.Current = invalidator;
+            invalidator.Start();
             if (LoginThrottle.ViewerThrottleEnabled(security))
                 LoginThrottle.ConfigureViewer(security, new TokenStoreThrottleCounters(server.TokenStore));
         }
@@ -28,7 +33,9 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>Undoes <see cref="Attach"/> before the server and its store go away.</summary>
         public static void Detach(IConfig security)
         {
+            IPrincipalInvalidator current = PrincipalInvalidation.Current;
             PrincipalInvalidation.Current = null;
+            (current as IDisposable)?.Dispose();
             LoginThrottle.ConfigureViewer(security, null);
         }
 

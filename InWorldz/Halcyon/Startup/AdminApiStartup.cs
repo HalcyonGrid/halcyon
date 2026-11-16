@@ -47,8 +47,9 @@ namespace OpenSim
         public void Initialize(OpenSimBase openSim)
         {
             m_security = openSim.ConfigSource.Source.Configs["Security"];
-            m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim), () => !openSim.Health.IsShuttingDown);
-            AdminApiHosting.Attach(m_server, m_security);
+            m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim, m_security), () => !openSim.Health.IsShuttingDown);
+            AdminApiHosting.Attach(m_server, m_security,
+                openSim.ConfigurationSettings.Standalone ? openSim.ConfigurationSettings.StandaloneUserSource : openSim.ConfigurationSettings.CoreConnectionString);
         }
 
         /// <summary>
@@ -56,14 +57,14 @@ namespace OpenSim
         /// this process's (in a grid they are the user server's, which serves <c>auth</c>, and a token from it works here when
         /// both share a RESP store).
         /// </summary>
-        private static IEnumerable<AdminApiRouteGroup> RouteGroups(OpenSimBase openSim)
+        private static IEnumerable<AdminApiRouteGroup> RouteGroups(OpenSimBase openSim, Halcyon.Configuration.IConfig security)
         {
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>();
             if (openSim.ConfigurationSettings.Standalone && openSim.CommunicationsManager?.UserAdminService is UserProfileManager users)
             {
                 AdminApiSettings settings = AdminApiSettings.FromConfig(openSim.ConfigSource.Source);
                 AdminAccounts accounts = AdminAccounts.From(users, AdminApiHosting.EstateRolesFrom(openSim.ConfigurationSettings.StandaloneUserSource));
-                groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings)));
+                groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings, security)));
             }
             groups.Add(TokenRoutes.Group());
             return groups;

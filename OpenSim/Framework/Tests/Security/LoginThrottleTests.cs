@@ -24,13 +24,15 @@ namespace OpenSim.Framework.Tests.Security
 
         private static readonly IPAddress Home = IPAddress.Parse("192.0.2.10");
 
-        private static LoginThrottle Throttle(ManualClock clock, int perName = 3, int perAddress = 10)
+        private static readonly IPAddress Elsewhere = IPAddress.Parse("198.51.100.1");
+
+        private static LoginThrottle Throttle(ManualClock clock, int perPair = 3, int perAddress = 10)
         {
-            return new LoginThrottle(new MemoryThrottleCounters(clock), new ThrottleLimits(perName, perAddress, TimeSpan.FromMinutes(15)), "test");
+            return new LoginThrottle(new MemoryThrottleCounters(clock), new ThrottleLimits(perPair, perAddress, TimeSpan.FromMinutes(15)), "test");
         }
 
         [Test]
-        public async Task ANameIsRefusedAfterItsLimitUntilTheWindowLapses()
+        public async Task AnAddressIsRefusedAtANameAfterItsLimitUntilTheWindowLapses()
         {
             ManualClock clock = new ManualClock();
             LoginThrottle throttle = Throttle(clock);
@@ -48,56 +50,160 @@ namespace OpenSim.Framework.Tests.Security
         }
 
         [Test]
+        public async Task AnAttackersAttemptsAtANameNeverRefuseAnotherAddress()
+        {
+            // Review F1: the owner's address has its own count, whatever the rest of the world did to the name.
+            LoginThrottle throttle = Throttle(new ManualClock(), perPair: 2, perAddress: 1000);
+
+            for (int i = 0; i < 50; i++)
+            {
+                IPAddress attacker = IPAddress.Parse("203.0.113." + (i + 1));
+                for (int guess = 0; guess < 5; guess++)
+                {
+                    await throttle.AttemptAsync("Test Admin", attacker);
+                    await throttle.FailedAsync("Test Admin", attacker);
+                }
+            }
+
+            Assert.That((await throttle.AttemptAsync("Test Admin", Home)).Allowed, Is.True, "the owner's address");
+            Assert.That((await throttle.AttemptAsync("Test Admin", IPAddress.Parse("203.0.113.1"))).Allowed, Is.False, "an attacker's own");
+        }
+
+        [Test]
         public async Task SpellingsOfOneNameShareACounter()
         {
             // Review L3: "Admin", "admin " and "ADMIN  user" are the same account to the user table.
             LoginThrottle throttle = Throttle(new ManualClock());
 
             await throttle.AttemptAsync("Test Admin", Home);
-            await throttle.AttemptAsync("  test   ADMIN ", IPAddress.Parse("198.51.100.1"));
-            await throttle.AttemptAsync("TEST admin", IPAddress.Parse("198.51.100.2"));
+            await throttle.AttemptAsync("  test   ADMIN ", Home);
+            await throttle.AttemptAsync("TEST admin", Home);
 
-            Assert.That((await throttle.AttemptAsync("test admin", IPAddress.Parse("198.51.100.3"))).Allowed, Is.False);
+            Assert.That((await throttle.AttemptAsync("test admin", Home)).Allowed, Is.False);
             Assert.That(LoginThrottle.CanonicalName("  Test \t  Admin "), Is.EqualTo("test admin"));
         }
 
         [Test]
-        public async Task ASuccessForgetsTheNameAndCostsTheAddressNothing()
+        public async Task SpellingsThatResolveToOneAccountShareACounterWhateverTheyLookLike()
         {
-            LoginThrottle throttle = Throttle(new ManualClock(), perName: 2, perAddress: 2);
+            // Review F3: the user table compares names by its collation (accent and case insensitive), so the throttle counts
+            // by the account the name resolves to, not by the spelling.
+            LoginThrottle throttle = Throttle(new ManualClock());
+            Guid account = Guid.NewGuid();
+
+            Assert.That(LoginSubject.For(account, "Grid Owner"), Is.EqualTo(LoginSubject.For(account, "Gr\u00ecd \u00d6wner")));
+            Assert.That(LoginSubject.For(account, "Grid Owner"), Is.Not.EqualTo(LoginSubject.For(Guid.NewGuid(), "Grid Owner")));
+            Assert.That(LoginSubject.For(null, "Nobody Here"), Is.EqualTo(LoginSubject.For(null, "  nobody   HERE ")), "an unknown name: its normalised spelling");
+
+            foreach (string spelling in new[] { "Grid Owner", "Gr\u00edd \u00d3wner", "GRID OWNER" })
+                Assert.That((await throttle.AttemptAsync(LoginSubject.For(account, spelling), Home)).Allowed, Is.True, spelling);
+
+            Assert.That((await throttle.AttemptAsync(LoginSubject.For(account, "gr\u00ecd \u00f6wner"), Home)).Allowed, Is.False, "the fourth spelling is the fourth attempt");
+        }
+
+        [Test]
+        public async Task TheAccountKeyHoldsOnlyAHash()
+        {
+            LoginThrottle throttle = Throttle(new ManualClock());
+            Guid account = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+            Assert.That(throttle.PairKey(LoginSubject.For(account, "Grid Owner"), Home), Does.Match("^test:pair:[0-9a-f]{32}:192\\.0\\.2\\.10$"));
+            Assert.That(throttle.NameKey(LoginSubject.For(account, "Grid Owner")), Does.Not.Contain("1111").And.Not.Contain("owner"));
+            await Task.CompletedTask;
+        }
+
+        [Test]
+        public async Task ASuccessForgetsThePairAndCostsTheAddressNothing()
+        {
+            LoginThrottle throttle = Throttle(new ManualClock(), perPair: 2, perAddress: 2);
 
             await throttle.AttemptAsync("Test Admin", Home);
             await throttle.AttemptAsync("Test Admin", Home);
-            await throttle.SucceededAsync("Test Admin");
-            Assert.That((await throttle.AttemptAsync("Test Admin", Home)).Allowed, Is.True, "the name starts again");
+            await throttle.SucceededAsync("Test Admin", Home);
+            Assert.That((await throttle.AttemptAsync("Test Admin", Home)).Allowed, Is.True, "the pair starts again");
 
             // A reverse proxy: every viewer comes from one address, and logging in many times locks nobody out.
             for (int i = 0; i < 50; i++)
             {
                 Assert.That((await throttle.AttemptAsync("Resident " + i, Home)).Allowed, Is.True, "success " + i);
-                await throttle.SucceededAsync("Resident " + i);
+                await throttle.SucceededAsync("Resident " + i, Home);
             }
 
-            await throttle.FailedAsync(Home);
-            await throttle.FailedAsync(Home);
+            await throttle.FailedAsync("Someone Else", Home);
+            await throttle.FailedAsync("Someone Else", Home);
             Assert.That((await throttle.AttemptAsync("Someone Else", Home)).Allowed, Is.False, "the address has had its two failures");
             Assert.That((await throttle.AttemptAsync("Someone Else", IPAddress.Parse("198.51.100.4"))).Allowed, Is.True);
+        }
+
+        [Test]
+        public async Task ASuccessDoesNotForgetWhatOthersFailedAtTheName()
+        {
+            // The name's failures from other addresses are theirs, not the owner's to wipe (and not a reason to refuse anyone).
+            LoginThrottle throttle = Throttle(new ManualClock(), perPair: 100);
+            for (int i = 0; i < 8; i++)
+                await throttle.FailedAsync("Test Admin", Elsewhere);
+
+            await throttle.SucceededAsync("Test Admin", Home);
+
+            TimeSpan slowing = await throttle.FailedAsync("Test Admin", Home);
+            Assert.That(slowing, Is.GreaterThan(TimeSpan.Zero), "the ninth failure from anywhere is still slowed");
         }
 
         [Test]
         public async Task AnAddressOverItsLimitAddsNoCounterForAName()
         {
             // Review L3: an address spraying names makes at most its limit of name counters in a window.
-            LoginThrottle throttle = new LoginThrottle(new MemoryThrottleCounters(new ManualClock()), new ThrottleLimits(1, 2, TimeSpan.FromMinutes(15)), "test");
+            MemoryThrottleCounters counters = new MemoryThrottleCounters(new ManualClock());
+            LoginThrottle throttle = new LoginThrottle(counters, new ThrottleLimits(1, 2, TimeSpan.FromMinutes(15)), "test");
 
             await throttle.AttemptAsync("One Name", Home);
-            await throttle.FailedAsync(Home);
+            await throttle.FailedAsync("One Name", Home);
             await throttle.AttemptAsync("Two Name", Home);
-            await throttle.FailedAsync(Home);
+            await throttle.FailedAsync("Two Name", Home);
             Assert.That((await throttle.AttemptAsync("Three Name", Home)).Allowed, Is.False);
 
-            // Had the refused attempt counted against "Three Name", this would be its second attempt and refused.
+            Assert.That(await counters.GetAsync(throttle.PairKey("Three Name", Home)), Is.EqualTo(0), "the refused attempt made no counter");
             Assert.That((await throttle.AttemptAsync("Three Name", IPAddress.Parse("198.51.100.9"))).Allowed, Is.True);
+        }
+
+        [Test]
+        public void TheDelayOfAFailedLoginGrowsWithTheNamesFailuresAndIsBounded()
+        {
+            ThrottleLimits limits = new ThrottleLimits(10, 30, TimeSpan.FromMinutes(15))
+            {
+                DelayAfterNameFailures = 2,
+                DelayStep = TimeSpan.FromMilliseconds(100),
+                DelayMax = TimeSpan.FromMilliseconds(450),
+            };
+
+            Assert.That(limits.DelayFor(0), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(limits.DelayFor(2), Is.EqualTo(TimeSpan.Zero), "a few typos are free");
+            Assert.That(limits.DelayFor(3), Is.EqualTo(TimeSpan.FromMilliseconds(100)));
+            Assert.That(limits.DelayFor(5), Is.EqualTo(TimeSpan.FromMilliseconds(300)));
+            Assert.That(limits.DelayFor(100000), Is.EqualTo(TimeSpan.FromMilliseconds(450)), "bounded");
+            Assert.That(limits.DelayFor(long.MaxValue), Is.EqualTo(TimeSpan.FromMilliseconds(450)), "bounded, without overflow");
+            Assert.That((limits with { DelayMax = TimeSpan.Zero }).DelayFor(1000), Is.EqualTo(TimeSpan.Zero), "a zero maximum switches it off");
+            Assert.That(ThrottleLimits.AdminApi.DelayMax, Is.LessThanOrEqualTo(TimeSpan.FromSeconds(5)), "the default is a few seconds at most");
+        }
+
+        [Test]
+        public async Task FailedAsyncReturnsTheDelayFromTheNamesFailuresOfEveryAddress()
+        {
+            ThrottleLimits limits = new ThrottleLimits(10, 1000, TimeSpan.FromMinutes(15))
+            {
+                DelayAfterNameFailures = 3,
+                DelayStep = TimeSpan.FromMilliseconds(100),
+                DelayMax = TimeSpan.FromSeconds(1),
+            };
+            LoginThrottle throttle = new LoginThrottle(new MemoryThrottleCounters(new ManualClock()), limits, "test");
+
+            // Four addresses, one failure each, then more: the delay follows the name's total.
+            Assert.That(await throttle.FailedAsync("Test Admin", IPAddress.Parse("203.0.113.1")), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(await throttle.FailedAsync("Test Admin", IPAddress.Parse("203.0.113.2")), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(await throttle.FailedAsync("Test Admin", IPAddress.Parse("203.0.113.3")), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(await throttle.FailedAsync("Test Admin", IPAddress.Parse("203.0.113.4")), Is.EqualTo(TimeSpan.FromMilliseconds(100)));
+            Assert.That(await throttle.FailedAsync("test  ADMIN", IPAddress.Parse("203.0.113.5")), Is.EqualTo(TimeSpan.FromMilliseconds(200)), "another spelling, the same name");
+            Assert.That(await throttle.FailedAsync("Other Name", IPAddress.Parse("203.0.113.5")), Is.EqualTo(TimeSpan.Zero), "another name");
         }
 
         [Test]
@@ -116,6 +222,7 @@ namespace OpenSim.Framework.Tests.Security
             LoginThrottle throttle = Throttle(new ManualClock());
             Assert.That(throttle.NameKey("Grid Owner"), Does.Match("^test:name:[0-9a-f]{32}$"), "a hash, not the name");
             Assert.That(throttle.NameKey("Test Admin").Length, Is.LessThan(64));
+            Assert.That(throttle.PairKey("Grid Owner", Home), Does.Match("^test:pair:[0-9a-f]{32}:192\\.0\\.2\\.10$"), "a hash and the address, not the name");
         }
 
         [Test]
@@ -130,6 +237,77 @@ namespace OpenSim.Framework.Tests.Security
             (long count, TimeSpan _) = await counters.IncrementAsync("new", TimeSpan.FromMinutes(1));
             Assert.That(count, Is.EqualTo(1));
             Assert.That((await counters.IncrementAsync("k0", TimeSpan.FromMinutes(1))).Count, Is.EqualTo(1), "swept, so it starts again");
+        }
+
+        private static IConfig Security(params (string Key, object Value)[] values)
+        {
+            IConfigSource source = new ConfigSource();
+            IConfig config = source.AddConfig("Security");
+            foreach ((string key, object value) in values)
+                config.Set(key, value);
+            return config;
+        }
+
+        [Test]
+        public void TheLimitsAreSecuritySettingsAndTheirDefaultsAreTheOldConstants()
+        {
+            // Review F2: no [Security] section, or none of the keys, gives what was built in.
+            Assert.That(ThrottleLimits.ForViewer(null), Is.EqualTo(ThrottleLimits.Viewer));
+            Assert.That(ThrottleLimits.ForAdmin(null), Is.EqualTo(ThrottleLimits.AdminApi));
+            Assert.That(ThrottleLimits.ForViewer(Security()), Is.EqualTo(ThrottleLimits.Viewer));
+            Assert.That(ThrottleLimits.ForAdmin(Security()), Is.EqualTo(ThrottleLimits.AdminApi));
+            Assert.That((ThrottleLimits.Viewer.PerNameAndAddress, ThrottleLimits.Viewer.PerAddress, ThrottleLimits.Viewer.Window), Is.EqualTo((20, 120, TimeSpan.FromMinutes(15))));
+            Assert.That((ThrottleLimits.AdminApi.PerNameAndAddress, ThrottleLimits.AdminApi.PerAddress, ThrottleLimits.AdminApi.Window), Is.EqualTo((10, 30, TimeSpan.FromMinutes(15))));
+        }
+
+        [Test]
+        public void TheLimitsAreReadFromTheSecuritySection()
+        {
+            IConfig security = Security(
+                ("throttle_viewer_name_failures", 40), ("throttle_viewer_address_failures", 1000),
+                ("throttle_admin_name_failures", 7), ("throttle_admin_address_failures", 70),
+                ("throttle_window_minutes", 5), ("throttle_slowing_max_seconds", 2));
+
+            ThrottleLimits viewer = ThrottleLimits.ForViewer(security);
+            ThrottleLimits admin = ThrottleLimits.ForAdmin(security);
+
+            Assert.That((viewer.PerNameAndAddress, viewer.PerAddress, viewer.Window, viewer.DelayMax), Is.EqualTo((40, 1000, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(2))));
+            Assert.That((admin.PerNameAndAddress, admin.PerAddress, admin.Window, admin.DelayMax), Is.EqualTo((7, 70, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(2))));
+            Assert.That(ThrottleLimits.ForViewer(Security(("throttle_slowing_max_seconds", 0))).DelayMax, Is.EqualTo(TimeSpan.Zero), "0 switches the slowing off");
+        }
+
+        [Test]
+        public void ALimitThatCannotWorkIsRefusedWithTheKeyNamed()
+        {
+            foreach ((string key, object value) in new (string, object)[]
+            {
+                ("throttle_viewer_name_failures", 0), ("throttle_viewer_address_failures", -1), ("throttle_admin_name_failures", 0),
+                ("throttle_admin_address_failures", 1000001), ("throttle_window_minutes", 0), ("throttle_window_minutes", 1441),
+                ("throttle_slowing_max_seconds", -1), ("throttle_slowing_max_seconds", 31),
+            })
+            {
+                Func<IConfig, ThrottleLimits> read = key.Contains("viewer") ? ThrottleLimits.ForViewer : ThrottleLimits.ForAdmin;
+                ArgumentException e = Assert.Throws<ArgumentException>(() => read(Security((key, value))), key + " = " + value);
+                Assert.That(e.Message, Does.Contain(key));
+            }
+        }
+
+        [Test]
+        public void TheViewerThrottleUsesTheConfiguredLimits()
+        {
+            LoginThrottle before = LoginThrottle.Viewer;
+            try
+            {
+                LoginThrottle.ConfigureViewer(Security(("throttle_viewer_name_failures", 3), ("throttle_window_minutes", 2)), null);
+                Assert.That(LoginThrottle.Viewer.Limits.PerNameAndAddress, Is.EqualTo(3));
+                Assert.That(LoginThrottle.Viewer.Limits.Window, Is.EqualTo(TimeSpan.FromMinutes(2)));
+            }
+            finally
+            {
+                LoginThrottle.ConfigureViewer(null, null);
+                if (before == null)
+                    LoginThrottle.ConfigureViewer(Off(), null);
+            }
         }
 
         private static IConfig Off()

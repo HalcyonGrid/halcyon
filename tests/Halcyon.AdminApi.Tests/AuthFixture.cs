@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
@@ -56,6 +57,18 @@ namespace Halcyon.AdminApi.Tests
             profile.PasswordSalt = profile.Email;
         }
 
+        /// <summary>How the user table compares a name (utf8_general_ci): case and accents do not matter.</summary>
+        private static bool SameName(string a, string b)
+        {
+            return String.Equals(Fold(a), Fold(b), StringComparison.Ordinal);
+        }
+
+        private static string Fold(string text)
+        {
+            string decomposed = (text ?? String.Empty).Normalize(System.Text.NormalizationForm.FormD);
+            return new String(decomposed.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant();
+        }
+
         private UserProfileData Copy(UserProfileData profile)
         {
             if (profile == null)
@@ -78,8 +91,7 @@ namespace Halcyon.AdminApi.Tests
         public AdminAccounts Accounts()
         {
             return new AdminAccounts(
-                (first, last) => Copy(m_byId.Values.FirstOrDefault(p =>
-                    String.Equals(p.FirstName, first, StringComparison.OrdinalIgnoreCase) && String.Equals(p.SurName, last, StringComparison.OrdinalIgnoreCase))),
+                (first, last) => Copy(m_byId.Values.FirstOrDefault(p => SameName(p.FirstName, first) && SameName(p.SurName, last))),
                 id => Copy(m_byId.TryGetValue(id, out UserProfileData p) ? p : null),
                 (profile, password) => Verifier.Check(profile, password).Outcome,
                 () => Verifier.CheckUnknownAccount(),
@@ -125,8 +137,14 @@ namespace Halcyon.AdminApi.Tests
             return issued;
         }
 
+        /// <summary>How many tokens were looked up so far.</summary>
+        public int ValidateCalls => Volatile.Read(ref m_validateCalls);
+
+        private int m_validateCalls;
+
         public Task<TokenCheck> ValidateAsync(string token)
         {
+            Interlocked.Increment(ref m_validateCalls);
             ThrowIfDown();
             if (token != null && Refuse.TryGetValue(token, out TokenRefusal refusal))
                 return Task.FromResult(TokenCheck.Refused(refusal));
@@ -135,7 +153,28 @@ namespace Halcyon.AdminApi.Tests
 
         public Task<bool> RevokeAsync(string tokenId) { ThrowIfDown(); return m_inner.RevokeAsync(tokenId); }
 
-        public Task<DateTimeOffset> RevokeAllAsync(Guid userId) { ThrowIfDown(); return m_inner.RevokeAllAsync(userId); }
+        /// <summary>While set, a revocation never answers (a store that is reachable but hung); <see cref="ReleaseRevocations"/> lets them through.</summary>
+        public bool HangRevocations { get; set; }
+
+        private readonly TaskCompletionSource m_release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ReleaseRevocations() { m_release.TrySetResult(); }
+
+        public async Task<DateTimeOffset> RevokeAllAsync(Guid userId)
+        {
+            ThrowIfDown();
+            if (HangRevocations)
+                await m_release.Task;
+            return await m_inner.RevokeAllAsync(userId);
+        }
+
+        public async Task<DateTimeOffset> RevokeAllAtAsync(Guid userId, DateTimeOffset at)
+        {
+            ThrowIfDown();
+            if (HangRevocations)
+                await m_release.Task;
+            return await m_inner.RevokeAllAtAsync(userId, at);
+        }
 
         public Task<TokenSummary> FindAsync(string tokenId) { ThrowIfDown(); return m_inner.FindAsync(tokenId); }
 
@@ -167,13 +206,23 @@ namespace Halcyon.AdminApi.Tests
             AdminApiSettings settings = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" };
             configure?.Invoke(settings);
             Login = new AdminLogin(Accounts.Accounts(), settings) { FailureFloor = TimeSpan.FromMilliseconds(250) };
-            if (limits != null)
-                Login.Limits = limits;
+            Login.Limits = limits ?? NoSlowing(ThrottleLimits.AdminApi);
 
             Api = new ApiServerFixture(s =>
             {
                 configure?.Invoke(s);
             }, new[] { AuthRoutes.Group(Login), TokenRoutes.Group() }, tokenStore: Store);
+        }
+
+        /// <summary>The limits without the slowing of failed logins, so a test with many failures does not wait for it.</summary>
+        public static ThrottleLimits NoSlowing(ThrottleLimits limits)
+        {
+            return limits with { DelayMax = TimeSpan.Zero };
+        }
+
+        public static ThrottleLimits NoSlowing(int perNameAndAddress, int perAddress)
+        {
+            return NoSlowing(new ThrottleLimits(perNameAndAddress, perAddress, TimeSpan.FromMinutes(15)));
         }
 
         public TestAccounts Accounts { get; }

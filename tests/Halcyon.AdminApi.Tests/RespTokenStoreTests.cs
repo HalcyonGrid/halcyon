@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -242,6 +243,50 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(marker.ToUnixTimeMilliseconds(), Is.EqualTo(ahead), "the marker in force is returned");
             Assert.That((long)await Inspect.StringGetAsync("halcyon:notbefore:" + user.ToString("D")), Is.EqualTo(ahead));
+        }
+
+        [Test]
+        public async Task RevokeAll_AMarkerWrittenBetweenTheReadAndTheWriteIsNotLowered()
+        {
+            // Review F7: the property the old concurrent test claimed to hold and did not (it passed against a plain SET). Another
+            // writer lands a later marker after this call has read the clock and the marker and before it writes: the write must
+            // notice, and the marker in force must stay the later one.
+            RespTokenStore store = (RespTokenStore)Store;
+            Guid user = Guid.NewGuid();
+            string key = "halcyon:notbefore:" + user.ToString("D");
+            long ahead = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+            int raced = 0;
+            store.BetweenMarkerReadAndWrite = async () =>
+            {
+                if (Interlocked.Increment(ref raced) == 1)
+                    await Inspect.StringSetAsync(key, ahead);
+            };
+
+            DateTimeOffset marker = await store.RevokeAllAsync(user);
+
+            Assert.That(raced, Is.GreaterThanOrEqualTo(1), "the race was staged");
+            Assert.That(marker.ToUnixTimeMilliseconds(), Is.EqualTo(ahead), "the later marker is the one in force");
+            Assert.That((long)await Inspect.StringGetAsync(key), Is.EqualTo(ahead), "and it was not overwritten");
+        }
+
+        [Test]
+        public async Task RevokeAllAt_AMarkerWrittenBetweenTheReadAndTheWriteIsNotLoweredEither()
+        {
+            RespTokenStore store = (RespTokenStore)Store;
+            Guid user = Guid.NewGuid();
+            string key = "halcyon:notbefore:" + user.ToString("D");
+            long ahead = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeMilliseconds();
+            int raced = 0;
+            store.BetweenMarkerReadAndWrite = async () =>
+            {
+                if (Interlocked.Increment(ref raced) == 1)
+                    await Inspect.StringSetAsync(key, ahead);
+            };
+
+            DateTimeOffset marker = await store.RevokeAllAtAsync(user, DateTimeOffset.UtcNow - TimeSpan.FromSeconds(5));
+
+            Assert.That(marker.ToUnixTimeMilliseconds(), Is.EqualTo(ahead));
+            Assert.That((long)await Inspect.StringGetAsync(key), Is.EqualTo(ahead));
         }
 
         [Test]

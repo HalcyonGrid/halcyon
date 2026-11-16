@@ -9,8 +9,11 @@ platform and the examples come with later stages of the work.
 ## Concepts
 
 **A token** is 64 characters (base64url) that a client sends in every request as `Authorization: Bearer <token>`, and
-**only** there: a request with a token in its URL is refused (`400`, `token_in_query`), and a valid token found in a URL is
-revoked, because URLs end up in proxy and browser logs. A token is shown once, in the answer that issues it; nothing keeps it
+**only** there: a request with a token in its URL, in the query string or in a path segment (`DELETE /v1/tokens/<the token>`
+when the identifier was meant), is refused (`400`, `token_in_query`), and a valid token found in a URL is revoked, because URLs
+end up in proxy and browser logs. At most four token-shaped values of one URL are looked up (and revoked if valid); the rest
+are refused with it, so a URL stuffed with tokens costs the server four lookups, not hundreds. The log names a revoked token by
+its identifier and the request's method, never its path. A token is shown once, in the answer that issues it; nothing keeps it
 (the store keys a hash of it) and no answer, log line or listing ever shows it again. A token's **identifier** (32 hex
 characters) is what listings show and what `DELETE /v1/tokens/{id}` takes; it is not a credential.
 
@@ -28,15 +31,70 @@ reset by an operator) Halcyon **revokes every token of that account**, service t
 once; the next login reads the new permissions. A website that blocks an account by writing the `users` table directly is not
 seen by Halcyon: revoke that account's tokens as well (`POST /v1/tokens/revoke-all?user=`).
 
+**If the token store is away when a permission changes**, the revocation is not lost. The change is already made, so the process
+that made it records *when* (its own clock) in the core database (table `adminapi_pending_revocations`, core upgrade 4 in
+[database.md](database.md); a process with no core database keeps it in memory only, and says so in the log), and writes the
+marker as soon as the store answers: it retries every five seconds and once at start-up, so restarting that process in
+between loses nothing. The marker is written with the time of the **change**, not the time of the retry, so a login made
+after the change but before the retry stays valid, and an older time never lowers a marker already ahead. While the store is
+down **no token can be validated at all** (validation reads the token from the store, and every request that needs one gets
+`503`), so nothing is accepted with its old permissions in the meantime; the gap that remains is from the store coming back
+until the retry lands (seconds), when a token issued before the change is still judged by its old permissions. It relies on
+this process's clock agreeing with the store's: the store warns at start-up when they are more than a minute apart, and a
+recorded time more than a minute ahead of the store's clock is replaced by the store's own time. The log says, loudly,
+when this happens. Each hook call waits at most two seconds for the store; a store that is reachable but not answering is treated as away.
+
 **Refusals say nothing.** Every refused token, whether malformed, unknown, revoked or expired, and a request without one, gets
 the same `401` with `WWW-Authenticate: Bearer` and the same body. Every failed login, whether the name does not exist, the
 password is wrong, the account is blocked or its god level is too low, gets the same `401 invalid_credentials`, no sooner than a
-second after it was sent. A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
+second after it was sent; **so does every other way a login can fail**: a body it cannot use (`400`), a throttled caller (`429`) and a token store that is down (`503`), each held to the same second (once, not added to the wait of a refused password). A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
 every request that needs a token is refused with `503 unavailable` (fail closed); viewers and regions are not affected.
 
-**Logins are throttled**, before the password is looked at: 10 attempts per account name and 30 failures per address in 15
-minutes, then `429` with `Retry-After`, whatever the password. A successful login forgets the name's count and costs its
-address nothing. See [security.md](security.md#throttled-logins), which also covers viewer logins.
+**Logins are throttled**, and in a way that a stranger cannot use to lock an account out (avatar names are public).
+Before the password is looked at, an address that has failed 10 times in 15 minutes to log in as one name, or 30 times
+whatever the name, gets `429` with `Retry-After`, whatever the password: that stops guessing from one address and nobody
+else. A successful login forgets that address's count for that name. Separately, the failures against a name **from
+anywhere** only *slow* the answer to a failed login (nothing for the first five, then a quarter of a second more for each,
+up to three seconds): a correct password is never refused or held back because of what other people did to the name. So an
+attacker's failures lock the attacker's address out of that name and nobody else's; the owner, at another address, logs in
+as usual. See [security.md](security.md#throttled-logins) for the design, the viewer login (which works the same way) and what
+it does not stop: **guessing spread over many addresses is slowed by the delay and by the cost of checking an Argon2id
+password, not stopped**, so an administrator's password must be long and not guessable.
+
+A process also bounds how many logins it checks at once (`login_max_pending`, shared with the viewer login): past it a login gets
+`503 unavailable` with `Retry-After: 1` at once, without counting as a failure ([security.md](security.md#bounding-logins-checked-at-once)).
+
+The limits are `[Security]` settings (`throttle_admin_name_failures` 10, `throttle_admin_address_failures` 30,
+`throttle_window_minutes` 15 and `throttle_slowing_max_seconds` 3; see [configuration.md](configuration.md)), read by the process
+that serves the login. **If the API is behind a reverse proxy or a load balancer**, the address Halcyon sees is the proxy's,
+for everyone, and it does not read forwarded headers (so a client cannot choose the address it is counted under): everyone
+then shares one address and one (name, address) pair, so anyone who can reach the login can lock the administrator's
+name out for the window. Until the real client address is read from a configured proxy (handoff brief 35 stage 2), put the
+login behind a proxy that rate-limits per client and raise the two limits, or reach the login directly (from the
+administrators' network). A service token is not affected by any of this.
+
+## Things to know when changing what runs here
+
+**Synchronous store calls.** Two places call the token store without being able to await: the permission-change hooks
+(`PrincipalInvalidation.User`, which runs on whatever thread changed the permission: a region's packet thread for an estate
+manager change, the user server's handler for a god-level change or a password reset) and the viewer login's throttle. Each call
+waits at most **two seconds** (`BoundedWait`) and treats a store that has not answered as away (the hook records the revocation
+and retries, above; the viewer login goes ahead unthrottled). They are not re-architected into awaited calls on purpose: the
+code they sit in is synchronous. Also, with an admin API token store in the process, `UserProfileManager.UpdateUserProfile` reads
+the account's stored god level before every update (one extra `SELECT` on each login, logoff and agent commit of a user server with
+the API on), to tell a god-level change from any other; a process without the API pays nothing.
+
+**For the routes that come next (handoff brief 11 and the console routes).**
+- A **service token carries its creator's user id**, with god level 0 and no estate roles. A route that decides by `UserId` (own
+  estate, "me") must also check the principal's **kind** (`context.Principal().Kind`), or the website's service token will act
+  with the administrator's identity. Decide by scope first; use the user id only for what a login (kind `User`) is allowed to
+  mean by it.
+- **Audit lines name the administrator**, not the service: a service token's `UserId` is the person who made it. Log the token's
+  identifier as well (`TokenId`, never the token) so a line can say which token acted.
+- Estate **owner** changes are not hooked (`estate_settings.EstateOwner` is written when a region starts), which is harmless
+  while estate roles grant no scope; a route that starts to grant by estate role must hook them first.
+- `POST /v1/tokens/revoke-all?user=` writes a marker with no expiry for any id a `tokens:admin` holder names, so such a caller can
+  make the store keep one small key per id; they can do worse than that already.
 
 ## Scopes
 
@@ -81,7 +139,7 @@ Neither needs a token, nor does `GET /v1/health`.
 
 | Route | Needs | What it does |
 | --- | --- | --- |
-| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}` |
+| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}`. If the account's permissions changed while the token was being issued (an operator changed its god level at that moment), the token would be born revoked, so nothing is issued: `503` with `Retry-After: 1`, and logging in again reads the new permissions |
 | `POST /v1/auth/logout` | a token | Revokes the token the request carries |
 | `GET /v1/auth/whoami` | a token | What the token holds: `tokenId`, `kind`, `userId`, `userName`, `scopes`, `godLevel`, `estateRoles`, `issuedAt`, `expiresAt`, `idleTimeoutSeconds`, `label`, `origin` |
 | `POST /v1/tokens` `{"label": "...", "scopes": [...], "expiresAt": "2027-01-01T00:00:00Z"}` | `tokens:admin` | Makes a service token (`201`, the token shown this once). `expiresAt` at least a minute and at most ten years ahead, or left out |

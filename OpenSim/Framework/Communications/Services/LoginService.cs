@@ -32,6 +32,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web;
 using System.Net;
 using log4net;
@@ -319,25 +320,49 @@ namespace OpenSim.Framework.Communications.Services
                         "[LOGIN]: XMLRPC Client is {0} {1} on {2} {3}, start location is {4}",
                             clientChannel, clientVersion, clientPlatform, clientPlatformVer, startLocationRequest);
 
-                    // Throttled before the password is looked at, so the answer says nothing about the account.
-                    LoginThrottle throttle = Throttle;
-                    ThrottleDecision throttled = ThrottleAttempt(throttle, firstname + " " + lastname, IPaddr);
-                    if (!throttled.Allowed)
+                    // A slot while the login is counted and its password checked (review F10): past the bound a login is refused at once
+                    // rather than holding this thread blocked on the hasher. Given back before any wait for a failure's delay.
+                    IDisposable slot = Gate.TryEnter();
+                    if (slot == null)
                     {
-                        m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
-                        return logResponse.CreateTooManyAttemptsResponse(throttled.RetryAfter);
+                        m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: {1} logins are already being checked.", IPstr, Gate.Capacity);
+                        return logResponse.CreateServerBusyResponse();
                     }
 
-                    if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, out userProfile, out PasswordOutcome passwordOutcome))
+                    // Throttled before the password is looked at, so the answer says nothing about the account.
+                    // The throttle counts by the account the name resolves to (the user table's idea of a name: accents and case do not
+                    // matter), found once and used again by the authentication below.
+                    LoginThrottle throttle = Throttle;
+                    Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
+                    ThrottleDecision throttled;
+                    bool authenticated;
+                    PasswordOutcome passwordOutcome;
+                    try
                     {
-                        ThrottleFailed(throttle, IPaddr);
+                        throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, firstname + " " + lastname), IPaddr);
+                        if (!throttled.Allowed)
+                        {
+                            m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
+                            return logResponse.CreateTooManyAttemptsResponse(throttled.RetryAfter);
+                        }
+
+                        authenticated = TryAuthenticateXmlRpcLogin(request, firstname, lastname, account, out userProfile, out passwordOutcome);
+                    }
+                    finally
+                    {
+                        slot.Dispose();
+                    }
+
+                    if (!authenticated)
+                    {
+                        ThrottleFailed(throttle, throttled.Subject, IPaddr);
                         if (passwordOutcome == PasswordOutcome.LegacyDenied)
                             return logResponse.CreatePasswordResetRequiredResponse();
 
                         return logResponse.CreateLoginFailedResponse();
                     }
 
-                    ThrottleSucceeded(throttle, firstname + " " + lastname);
+                    ThrottleSucceeded(throttle, throttled.Subject, IPaddr);
                 }
                 else
                 {
@@ -499,6 +524,21 @@ namespace OpenSim.Framework.Communications.Services
         private bool m_throttleSet;
 
         /// <summary>
+        /// The longest one call to the throttle's counters is waited for (review F12): the login runs on its request thread, and a
+        /// counter store that is reachable but not answering must not hold it for the client library's own timeout. Past it the
+        /// call counts as failed and the login goes ahead unthrottled, as when the store is down.
+        /// </summary>
+        public TimeSpan ThrottleTimeout { get; set; } = TimeSpan.FromSeconds(2);
+        private LoginGate m_gate;
+
+        /// <summary>Bounds the logins being checked at once (<c>[Security] login_max_pending</c>): the process's (<see cref="LoginGate.Shared"/>) unless one was set here.</summary>
+        public LoginGate Gate
+        {
+            get { return m_gate ?? LoginGate.Shared; }
+            set { m_gate = value; }
+        }
+
+        /// <summary>
         /// The viewer login's throttle (<c>[Security] throttle_viewer_logins</c>): the process's (<see cref="LoginThrottle.Viewer"/>)
         /// unless one was set here; null for none.
         /// </summary>
@@ -516,13 +556,13 @@ namespace OpenSim.Framework.Communications.Services
         /// Counts a viewer login attempt. Fails open: viewer logins do not depend on the admin API's store (ADR 0019 point 5), so a
         /// store that cannot be reached lets the attempt through, with a warning that names no account.
         /// </summary>
-        private static ThrottleDecision ThrottleAttempt(LoginThrottle throttle, string name, IPAddress address)
+        private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address)
         {
             if (throttle == null)
                 return ThrottleDecision.Allow;
             try
             {
-                return throttle.AttemptAsync(name, address).GetAwaiter().GetResult();
+                return BoundedWait.Run(throttle.AttemptAsync(() => Task.FromResult(subject()), address), ThrottleTimeout);
             }
             catch (Exception e)
             {
@@ -531,13 +571,16 @@ namespace OpenSim.Framework.Communications.Services
             }
         }
 
-        private static void ThrottleFailed(LoginThrottle throttle, IPAddress address)
+        /// <summary>Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held).</summary>
+        private void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address)
         {
             if (throttle == null)
                 return;
             try
             {
-                throttle.FailedAsync(address).GetAwaiter().GetResult();
+                TimeSpan slowing = BoundedWait.Run(throttle.FailedAsync(subject, address), ThrottleTimeout);
+                if (slowing > TimeSpan.Zero)
+                    System.Threading.Thread.Sleep(slowing);
             }
             catch (Exception e)
             {
@@ -545,13 +588,13 @@ namespace OpenSim.Framework.Communications.Services
             }
         }
 
-        private static void ThrottleSucceeded(LoginThrottle throttle, string name)
+        private void ThrottleSucceeded(LoginThrottle throttle, LoginSubject subject, IPAddress address)
         {
             if (throttle == null)
                 return;
             try
             {
-                throttle.SucceededAsync(name).GetAwaiter().GetResult();
+                BoundedWait.Run(throttle.SucceededAsync(subject, address), ThrottleTimeout);
             }
             catch (Exception e)
             {
@@ -575,12 +618,20 @@ namespace OpenSim.Framework.Communications.Services
         protected virtual bool TryAuthenticateXmlRpcLogin(
             XmlRpcRequest request, string firstname, string lastname, out UserProfileData userProfile, out PasswordOutcome outcome)
         {
+            return TryAuthenticateXmlRpcLogin(request, firstname, lastname, new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname)),
+                out userProfile, out outcome);
+        }
+
+        /// <summary>As above, with the account looked up (or to be looked up, once) by the caller, who may already have needed it.</summary>
+        protected bool TryAuthenticateXmlRpcLogin(
+            XmlRpcRequest request, string firstname, string lastname, Lazy<UserProfileData> account, out UserProfileData userProfile, out PasswordOutcome outcome)
+        {
             Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             bool GoodLogin = false;
             outcome = PasswordOutcome.Rejected;
 
-            userProfile = GetTheUser(firstname, lastname);
+            userProfile = account.Value;
             if (userProfile == null)
             {
                 m_log.Info("[LOGIN END]: XMLRPC Could not find a profile for " + firstname + " " + lastname);

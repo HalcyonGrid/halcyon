@@ -132,6 +132,13 @@ namespace Halcyon.AdminApi.Auth
         private readonly AdminAccounts m_accounts;
         private readonly AdminApiSettings m_settings;
 
+        /// <param name="security">The <c>[Security]</c> section, for the throttle's limits (<see cref="ThrottleLimits.ForAdmin"/>); null: the defaults.</param>
+        public AdminLogin(AdminAccounts accounts, AdminApiSettings settings, Halcyon.Configuration.IConfig security)
+            : this(accounts, settings)
+        {
+            Limits = ThrottleLimits.ForAdmin(security);
+        }
+
         public AdminLogin(AdminAccounts accounts, AdminApiSettings settings)
         {
             m_accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
@@ -143,6 +150,25 @@ namespace Halcyon.AdminApi.Auth
 
         public ThrottleLimits Limits { get; set; } = ThrottleLimits.AdminApi;
 
+        /// <summary>
+        /// Bounds the logins checking a password at once (review F10): past it a login is refused at once, <see cref="Outcome.Busy"/>.
+        /// The process's gate, which the viewer login shares, unless a test sets one.
+        /// </summary>
+        public LoginGate Gate { get; set; } = null;
+
+        private LoginGate CurrentGate
+        {
+            get { return Gate ?? LoginGate.Shared; }
+        }
+
+        /// <summary>Waits until <see cref="FailureFloor"/> has passed since <paramref name="started"/>; no wait when it already has.</summary>
+        public async Task HoldToFloorAsync(Stopwatch started)
+        {
+            TimeSpan left = FailureFloor - started.Elapsed;
+            if (left > TimeSpan.Zero)
+                await Task.Delay(left);
+        }
+
         /// <summary>What a login came to. <see cref="Issued"/> is set on success; otherwise <see cref="Throttled"/> says whether it was counted out.</summary>
         public sealed class Outcome
         {
@@ -150,11 +176,17 @@ namespace Halcyon.AdminApi.Auth
 
             public bool Throttled { get; init; }
 
+            /// <summary>Too many logins were being checked at once (review F10): refused at once, not counted as a failure; try again.</summary>
+            public bool Busy { get; init; }
+
+            /// <summary>The password was right, but a permission change of the account landed while the token was being issued, so the token was born revoked: nothing was issued, and the login should be tried again.</summary>
+            public bool Raced { get; init; }
+
             public TimeSpan RetryAfter { get; init; }
 
             public override string ToString()
             {
-                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : "Outcome(refused)";
+                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Busy ? "Outcome(busy)" : Raced ? "Outcome(raced)" : "Outcome(refused)";
             }
         }
 
@@ -164,27 +196,56 @@ namespace Halcyon.AdminApi.Auth
             Stopwatch started = Stopwatch.StartNew();
             string address = from == null ? "an unknown address" : from.ToString();
 
-            LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
-            ThrottleDecision decision = await throttle.AttemptAsync(name, from);
-            if (!decision.Allowed)
+            // A slot, held while the login is counted and its password checked, and given back before any wait: past the bound a login is
+            // refused at once instead of holding a thread blocked on the hasher (review F10).
+            IDisposable slot = CurrentGate.TryEnter();
+            if (slot == null)
             {
-                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: too many attempts for that name or from that address.", address);
-                return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
+                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: {1} logins are already being checked.", address, CurrentGate.Capacity);
+                return new Outcome { Busy = true };
             }
 
-            // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
-            DateTimeOffset hydratedAt = await store.NowAsync();
+            // The account the name resolves to (the user table's idea of a name: accents and case do not matter) is what the
+            // throttle counts; looked up once, after the address has passed its own check, and used again by the check below.
+            string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            UserProfileData found = null;
+            LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
+            ThrottleDecision decision;
+            DateTimeOffset hydratedAt;
+            Checked account;
+            try
+            {
+                decision = await throttle.AttemptAsync(async () =>
+                {
+                    found = await Task.Run(() => parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null);
+                    return LoginSubject.For(found?.ID.Guid, name);
+                }, from);
+                if (!decision.Allowed)
+                {
+                    m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: too many attempts for that name or from that address.", address);
+                    return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
+                }
 
-            Checked account = await Task.Run(() => Check(name, password));
+                // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
+                hydratedAt = await store.NowAsync();
+
+                account = await Task.Run(() => Check(found, password));
+            }
+            finally
+            {
+                slot.Dispose();
+            }
+
             if (account.Profile == null)
             {
                 if (account.Known != null)
-                    m_log.InfoFormat("[ADMIN API]: Refused a login as {0} from {1}: {2}.", account.Known, address, account.Reason);
+                    m_log.InfoFormat("[ADMIN API]: Refused a login as account {0} from {1}: {2}.", account.Known, address, account.Reason);
                 else
                     m_log.InfoFormat("[ADMIN API]: Refused a login from {0}: no such account.", address);
 
-                await throttle.FailedAsync(from);
-                TimeSpan left = FailureFloor - started.Elapsed;
+                // Held back for the floor, and longer as the name's failures from everywhere pile up (never for a success).
+                TimeSpan slowing = await throttle.FailedAsync(decision.Subject, from);
+                TimeSpan left = TimeSpan.FromTicks(Math.Max((FailureFloor - started.Elapsed).Ticks, slowing.Ticks));
                 if (left > TimeSpan.Zero)
                     await Task.Delay(left);
                 return new Outcome();
@@ -210,8 +271,18 @@ namespace Halcyon.AdminApi.Auth
                 HydratedAt = hydratedAt,
             });
 
-            await throttle.SucceededAsync(name);
-            m_log.InfoFormat("[ADMIN API]: {0} logged in from {1} (token {2}; {3}).", profile.Name, address, issued.Principal.TokenId,
+            await throttle.SucceededAsync(decision.Subject, from);
+
+            // Review F9: the issue time is the hydration time, so a permission change that landed since the floor was read has
+            // already revoked this token. Say so now (the caller is told to log in again, which reads the new permissions) rather
+            // than hand out a token that is refused at its first use.
+            if (!(await store.ValidateAsync(issued.Token)).IsValid)
+            {
+                await store.RevokeAsync(issued.Principal.TokenId);
+                m_log.InfoFormat("[ADMIN API]: A login of {0} from {1} was refused: the account's permissions changed while the token was being issued; it should log in again.", userId, address);
+                return new Outcome { Raced = true };
+            }
+            m_log.InfoFormat("[ADMIN API]: Account {0} logged in from {1} (token {2}; {3}).", userId, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };
         }
@@ -219,10 +290,8 @@ namespace Halcyon.AdminApi.Auth
         private readonly record struct Checked(UserProfileData Profile, string Known, string Reason);
 
         /// <summary>The account if the login may go ahead; otherwise why not. Blocks while the password hash waits for a slot (ADR 0021 point 8).</summary>
-        private Checked Check(string name, string password)
+        private Checked Check(UserProfileData found, string password)
         {
-            string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-            UserProfileData found = parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null;
             UserProfileData profile = found == null ? null : m_accounts.ReadFresh(found.ID);
             if (profile == null)
             {
@@ -237,21 +306,21 @@ namespace Halcyon.AdminApi.Auth
                 case PasswordOutcome.Accepted:
                     break;
                 case PasswordOutcome.Blocked:
-                    return new Checked(null, profile.Name, "the account is blocked");
+                    return new Checked(null, profile.ID.ToString(), "the account is blocked");
                 case PasswordOutcome.LegacyDenied:
-                    return new Checked(null, profile.Name, "the account has only a legacy password hash and legacy_password_hashes is deny");
+                    return new Checked(null, profile.ID.ToString(), "the account has only a legacy password hash and legacy_password_hashes is deny");
                 default:
-                    return new Checked(null, profile.Name, "wrong password");
+                    return new Checked(null, profile.ID.ToString(), "wrong password");
             }
 
             // The verifier refuses the blocked markers already; stated again so this path cannot lose it.
             if (PasswordVerifier.IsBlocked(profile))
-                return new Checked(null, profile.Name, "the account is blocked");
+                return new Checked(null, profile.ID.ToString(), "the account is blocked");
 
             if (profile.GodLevel < m_settings.AdminMinGodLevel)
-                return new Checked(null, profile.Name, "god level " + profile.GodLevel + " is below admin_min_god_level " + m_settings.AdminMinGodLevel);
+                return new Checked(null, profile.ID.ToString(), "god level " + profile.GodLevel + " is below admin_min_god_level " + m_settings.AdminMinGodLevel);
 
-            return new Checked(profile, profile.Name, null);
+            return new Checked(profile, profile.ID.ToString(), null);
         }
     }
 }
