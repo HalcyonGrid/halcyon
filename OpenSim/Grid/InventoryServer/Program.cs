@@ -104,8 +104,10 @@ namespace Halcyon.InventoryServer
             // same folder and item IDs in all three (ADR inventory/0002 point 7).
             LibraryRootFolder library = new LibraryRootFolder(settings.LibrariesXmlFile, settings.LibraryName);
 
+            WornAttachments worn = new WornAttachments(settings.EffectiveCoreConnectionString);
+
             using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
-            using (InventoryServer server = new InventoryServer(settings, storage, library))
+            using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems))
             using (new ShutdownSignals(signal =>
             {
                 m_log.InfoFormat("[INVENTORY SERVER]: {0} received, stopping", signal);

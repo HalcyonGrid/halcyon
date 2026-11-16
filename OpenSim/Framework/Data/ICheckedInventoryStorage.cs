@@ -50,6 +50,22 @@ namespace OpenSim.Data
         List<InventoryFolderBase> GetInventorySkeleton(UUID userId);
 
         /// <summary>
+        /// Returns every folder of the user, in one query, whatever its parent. Throws on a database failure.
+        /// </summary>
+        List<InventoryFolderBase> GetAllFolders(UUID userId);
+
+        /// <summary>
+        /// Returns the user's items in the given folders; an item another agent owns is left out. Throws on a database
+        /// failure.
+        /// </summary>
+        List<InventoryItemBase> GetItemsInFolders(UUID userId, IEnumerable<UUID> folderIds);
+
+        /// <summary>
+        /// Returns the user's items whose folder does not exist. Throws on a database failure.
+        /// </summary>
+        List<InventoryItemBase> GetOrphanItems(UUID userId);
+
+        /// <summary>
         /// Returns a full copy of the requested folder including items and sub folder ids
         /// </summary>
         /// <param name="folderId">The ID of the folder to retrieve</param>

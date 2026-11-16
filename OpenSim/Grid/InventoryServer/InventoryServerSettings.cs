@@ -43,6 +43,7 @@ namespace Halcyon.InventoryServer
         public const int DefaultViewerPort = 8004;
         public const int DefaultInternalPort = 8005;
         public const int DefaultLeaseSeconds = 180;
+        public const int DefaultAisMaxObjects = 20000;
 
         /// <summary>An IP address or host name to listen on, or "*" for every address.</summary>
         public string ListenAddress { get; set; } = "*";
@@ -61,6 +62,21 @@ namespace Halcyon.InventoryServer
 
         /// <summary>The MySQL connection string of the inventory database (the core database, unless inventory has its own).</summary>
         public string InventoryConnectionString { get; set; } = String.Empty;
+
+        /// <summary>
+        /// The MySQL connection string of the core database, where the regions store each avatar's attachments: the inventory
+        /// service reads it to refuse a permission change on a worn item. Empty means the inventory connection string.
+        /// </summary>
+        public string CoreConnectionString { get; set; } = String.Empty;
+
+        /// <summary>The most folders, items and links one AISv3 fetch answers; more is 403, and the viewer asks again with less depth.</summary>
+        public int AisMaxObjects { get; set; } = DefaultAisMaxObjects;
+
+        /// <summary>The core database's connection string, or the inventory one when it is not set.</summary>
+        public string EffectiveCoreConnectionString
+        {
+            get { return String.IsNullOrWhiteSpace(CoreConnectionString) ? InventoryConnectionString : CoreConnectionString; }
+        }
 
         /// <summary>The library description, relative to the working directory, as the simulator and the user server read it.</summary>
         public string LibrariesXmlFile { get; set; } = "./inventory/Libraries.xml";
@@ -81,6 +97,8 @@ namespace Halcyon.InventoryServer
                 settings.Token = server.GetString("token", settings.Token);
                 settings.Lease = TimeSpan.FromSeconds(server.GetInt("lease_seconds", DefaultLeaseSeconds));
                 settings.InventoryConnectionString = server.GetString("inventory_connection_string", settings.InventoryConnectionString);
+                settings.CoreConnectionString = server.GetString("core_connection_string", settings.CoreConnectionString);
+                settings.AisMaxObjects = server.GetInt("ais_max_objects", settings.AisMaxObjects);
             }
 
             IConfig library = source.Configs[LibrarySection];
@@ -106,6 +124,8 @@ namespace Halcyon.InventoryServer
                 yield return "[InventoryServer] internal_port " + InternalPort + " is not a port.";
             if (ViewerPort == InternalPort && ViewerPort != 0)
                 yield return "[InventoryServer] viewer_port and internal_port are both " + ViewerPort + ": the control routes must not be on the port viewers reach.";
+            if (AisMaxObjects < 1)
+                yield return "[InventoryServer] ais_max_objects must be at least 1.";
             if (Lease <= TimeSpan.Zero)
                 yield return "[InventoryServer] lease_seconds must be more than 0.";
         }

@@ -84,6 +84,16 @@ namespace Halcyon.Data.Inventory.MySQL
             return _impl.getAllFolders(userId);
         }
 
+        public List<InventoryItemBase> GetItemsInFolders(IEnumerable<UUID> folderIds)
+        {
+            return _impl.getItemsInFoldersOrThrow(folderIds);
+        }
+
+        public List<InventoryItemBase> GetOrphanItems(UUID userId)
+        {
+            return _impl.getOrphanItems(userId);
+        }
+
         public void SetFolderParent(UUID folderId, UUID parentId)
         {
             _impl.setFolderParent(folderId, parentId);

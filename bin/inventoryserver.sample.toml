@@ -30,6 +30,15 @@
     # or their core_connection_string when inventory has no database of its own. Required.
     inventory_connection_string = ""
 
+    # The MySQL connection string of the core database, where regions store each avatar's attachments; AISv3 reads it
+    # to refuse a permission change on a worn item. Empty means inventory_connection_string (the usual grid, where
+    # inventory lives in the core database).
+    #core_connection_string = ""
+
+    # The most folders, items and links one AISv3 fetch answers. A bigger fetch is answered 403, and the viewer asks
+    # again with less depth.
+    #ais_max_objects = 20000
+
 [Library]
     # The library every user sees, from the same files the simulator and the user server read, so that the three
     # agree on its folder and item IDs. Relative to the working directory.

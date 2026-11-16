@@ -327,6 +327,69 @@ namespace Halcyon.Data.Inventory.MySQL
             }
         }
 
+        /// <summary>
+        /// The items in the given folders, a few hundred folders per query. Throws on a database failure (see
+        /// <see cref="getRootAndTopLevelFolders"/>): the inventory service answers 503 rather than an empty folder.
+        /// </summary>
+        public List<InventoryItemBase> getItemsInFoldersOrThrow(IEnumerable<UUID> folderIds)
+        {
+            List<InventoryItemBase> items = new List<InventoryItemBase>();
+            List<UUID> all = new List<UUID>(folderIds);
+            const int batch = 500;
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                for (int start = 0; start < all.Count; start += batch)
+                {
+                    Dictionary<string, object> parms = new Dictionary<string, object>();
+                    List<string> names = new List<string>();
+                    for (int i = start; i < Math.Min(all.Count, start + batch); i++)
+                    {
+                        string name = "?f" + (i - start);
+                        names.Add(name);
+                        parms.Add(name, all[i].ToString());
+                    }
+
+                    string query = "SELECT * FROM inventoryitems WHERE parentFolderID IN (" + String.Join(",", names) + ")";
+                    using (IDataReader reader = conn.QueryAndUseReader(query, parms))
+                    {
+                        while (reader.Read())
+                        {
+                            InventoryItemBase item = readInventoryItem(reader);
+                            if (item != null)
+                                items.Add(item);
+                        }
+                    }
+                }
+            }
+            return items;
+        }
+
+        /// <summary>
+        /// The user's items whose folder does not exist, one query. Throws on a database failure (see
+        /// <see cref="getRootAndTopLevelFolders"/>).
+        /// </summary>
+        public List<InventoryItemBase> getOrphanItems(UUID user)
+        {
+            string query =
+                "SELECT i.* FROM inventoryitems i LEFT JOIN inventoryfolders f ON f.folderID = i.parentFolderID " +
+                "WHERE i.avatarID = ?uuid AND f.folderID IS NULL";
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?uuid", user.ToString());
+
+            List<InventoryItemBase> items = new List<InventoryItemBase>();
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            using (IDataReader reader = conn.QueryAndUseReader(query, parms))
+            {
+                while (reader.Read())
+                {
+                    InventoryItemBase item = readInventoryItem(reader);
+                    if (item != null)
+                        items.Add(item);
+                }
+            }
+            return items;
+        }
+
         /// <summary>Sets a folder's parent and nothing else. No rules: the login's repair of a damaged root.</summary>
         public void setFolderParent(UUID folderId, UUID parentId)
         {

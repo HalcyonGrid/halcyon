@@ -63,6 +63,15 @@ namespace OpenSim.Data
         List<InventoryFolderBase> GetAllFolders(UUID userId);
 
         /// <summary>
+        /// Returns the items in the given folders, in as few queries as the store allows. Throws on a database failure.
+        /// Used by the inventory service's AISv3 fetch of a folder tree.
+        /// </summary>
+        List<InventoryItemBase> GetItemsInFolders(IEnumerable<UUID> folderIds);
+        /// <summary>
+        /// Returns the user's items whose folder does not exist (AISv3 <c>/orphans</c>). Throws on a database failure.
+        /// </summary>
+        List<InventoryItemBase> GetOrphanItems(UUID userId);
+        /// <summary>
         /// Sets a folder's parent with no rules applied, a zero parent included, and no version change. For the
         /// repair of a damaged root at login only (<see cref="InventoryAccountMaintenance"/>); everything a viewer asks
         /// for goes through <see cref="MoveFolder"/> and <see cref="InventoryFolderRules"/>.

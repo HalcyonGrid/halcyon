@@ -68,7 +68,9 @@ namespace Halcyon.InventoryServer
 
         /// <param name="storage">The inventory storage, checked: every read and write is as the capability's agent.</param>
         /// <param name="library">The library inventory, or null for none.</param>
-        public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<DateTime> clock = null)
+        /// <param name="wornItems">The item IDs an agent's stored attachment list names (<see cref="WornAttachments"/>), or null for none.</param>
+        public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<DateTime> clock = null,
+            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -77,9 +79,10 @@ namespace Halcyon.InventoryServer
 
             Registry = new CapabilityRegistry(settings.Lease, clock);
             FetchCapabilities fetch = new FetchCapabilities(storage, library);
+            AisService ais = new AisService(storage, library, wornItems, settings.AisMaxObjects);
 
             m_viewer = Build(settings.ListenAddress, settings.ViewerPort);
-            ViewerEndpoints.Map(m_viewer, Registry, fetch);
+            ViewerEndpoints.Map(m_viewer, Registry, fetch, ais);
 
             m_internal = Build(settings.ListenAddress, settings.InternalPort);
             HealthEndpoints.Map(m_internal, Health);

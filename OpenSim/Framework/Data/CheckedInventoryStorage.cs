@@ -85,6 +85,21 @@ namespace OpenSim.Data
             return _storage.GetInventorySkeleton(userId);
         }
 
+        public List<InventoryFolderBase> GetAllFolders(UUID userId)
+        {
+            return _storage.GetAllFolders(userId);
+        }
+
+        public List<InventoryItemBase> GetItemsInFolders(UUID userId, IEnumerable<UUID> folderIds)
+        {
+            return _storage.GetItemsInFolders(folderIds).Where(item => item.Owner == userId).ToList();
+        }
+
+        public List<InventoryItemBase> GetOrphanItems(UUID userId)
+        {
+            return _storage.GetOrphanItems(userId);
+        }
+
         public InventoryFolderBase GetFolder(UUID userId, UUID folderId)
         {
             InventoryFolderBase folder = _storage.GetFolder(folderId);
@@ -316,6 +331,14 @@ namespace OpenSim.Data
             if (item.Owner != userId)
             {
                 throw new InventorySecurityException(String.Format("Not creating item {0} for user {1}. User does not own the item", item.ID, userId));
+            }
+
+            // Nobody puts an item in another agent's folder (brief 29's finding). A folder that does not exist is left as
+            // it was: callers that create into a folder they could not find keep working as before.
+            InventoryFolderBase folder = item.Folder == UUID.Zero ? null : _storage.GetFolderAttributes(item.Folder);
+            if (folder != null && folder.Owner != userId)
+            {
+                throw new InventorySecurityException(String.Format("Not creating item {0} for user {1} in folder {2}. User does not own the folder", item.ID, userId, item.Folder));
             }
 
             return _storage.CreateItem(item);

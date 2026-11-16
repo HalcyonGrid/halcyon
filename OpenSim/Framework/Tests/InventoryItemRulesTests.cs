@@ -1,0 +1,170 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the owner nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using LibreMetaverse;
+using NUnit.Framework;
+using OpenSim.Data;
+
+namespace OpenSim.Framework.Tests
+{
+    /// <summary>The item-update rules (ADR inventory/0002 point 3): fields, masks limited by base, the slam, the worn refusal.</summary>
+    [TestFixture]
+    public class InventoryItemRulesTests
+    {
+        private static readonly UUID Agent = UUID.Random();
+
+        private static InventoryItemBase Stored(InventoryType invType = InventoryType.Object, uint basePerms = 0x7FFFFFFF)
+        {
+            return new InventoryItemBase(UUID.Random(), Agent)
+            {
+                Name = "thing", Description = "d", AssetID = UUID.Random(), AssetType = (int)AssetType.Object, InvType = (int)invType,
+                Folder = UUID.Random(), CreatorId = UUID.Random().ToString(), BasePermissions = basePerms, CurrentPermissions = basePerms,
+                NextPermissions = basePerms, EveryOnePermissions = 0, GroupPermissions = 0, CreationDate = 1234, Flags = 0,
+            };
+        }
+
+        [Test]
+        public void OnlyTheFieldsAViewerMayChangeAreApplied()
+        {
+            InventoryItemBase stored = Stored();
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.Name = "new";
+            requested.Description = "new d";
+            requested.AssetID = UUID.Random();
+            requested.AssetType = (int)AssetType.Texture;
+            requested.Folder = UUID.Random();
+            requested.Owner = UUID.Random();
+            requested.CreatorId = UUID.Random().ToString();
+            requested.BasePermissions = 0;
+            requested.CurrentPermissions = 0;
+            requested.SalePrice = 5;
+            requested.SaleType = 2;
+
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, requested, false);
+
+            Assert.That(update.Refused, Is.Null);
+            InventoryItemBase item = update.Item;
+            Assert.That(item.Name, Is.EqualTo("new"));
+            Assert.That(item.Description, Is.EqualTo("new d"));
+            Assert.That(item.SalePrice, Is.EqualTo(5));
+            Assert.That(item.SaleType, Is.EqualTo((byte)2));
+            Assert.That(item.AssetID, Is.EqualTo(stored.AssetID));
+            Assert.That(item.AssetType, Is.EqualTo(stored.AssetType));
+            Assert.That(item.Folder, Is.EqualTo(stored.Folder));
+            Assert.That(item.Owner, Is.EqualTo(Agent));
+            Assert.That(item.CreatorId, Is.EqualTo(stored.CreatorId));
+            Assert.That(item.BasePermissions, Is.EqualTo(stored.BasePermissions));
+            Assert.That(item.CurrentPermissions, Is.EqualTo(stored.CurrentPermissions));
+            Assert.That(stored.Name, Is.EqualTo("thing"), "the stored item is not changed");
+        }
+
+        [Test]
+        public void MasksAreLimitedByBaseAndZeroMeansNone()
+        {
+            uint basePerms = (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move);
+            InventoryItemBase stored = Stored(InventoryType.Notecard, basePerms);
+            stored.EveryOnePermissions = (uint)PermissionMask.Copy;
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.EveryOnePermissions = 0;
+            requested.GroupPermissions = 0x7FFFFFFF;
+            requested.NextPermissions = 0x7FFFFFFF;
+
+            InventoryItemBase item = InventoryItemRules.CheckUpdate(Agent, stored, requested, false).Item;
+            Assert.That(item.EveryOnePermissions, Is.EqualTo(0u));
+            Assert.That(item.GroupPermissions, Is.EqualTo(basePerms));
+            Assert.That(item.NextPermissions, Is.EqualTo(basePerms));
+            Assert.That(item.CurrentPermissions & InventoryItemRules.SlamBit, Is.EqualTo(0u), "a notecard is not slammed");
+        }
+
+        [Test]
+        public void AnObjectsPermissionChangeSetsTheSlamBitAndFlag()
+        {
+            InventoryItemBase stored = Stored();
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
+            requested.Flags = 0;
+
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, requested, false);
+            Assert.That(update.PermissionsChanged, Is.True);
+            Assert.That(update.Item.CurrentPermissions & InventoryItemRules.SlamBit, Is.Not.EqualTo(0u));
+            Assert.That(update.Item.Flags & (uint)InventoryItemFlags.ObjectSlamPerm, Is.Not.EqualTo(0u));
+
+            InventoryItemBase rename = (InventoryItemBase)stored.Clone();
+            rename.Name = "only the name";
+            InventoryItemUpdate renamed = InventoryItemRules.CheckUpdate(Agent, stored, rename, false);
+            Assert.That(renamed.PermissionsChanged, Is.False);
+            Assert.That(renamed.Item.CurrentPermissions, Is.EqualTo(stored.CurrentPermissions));
+        }
+
+        [Test]
+        public void AWornItemsPermissionsDoNotChangeButItsNameDoes()
+        {
+            InventoryItemBase stored = Stored();
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.EveryOnePermissions = (uint)PermissionMask.Copy;
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, requested, true).Refused, Is.EqualTo(InventoryItemRule.WornPermissions));
+
+            InventoryItemBase rename = (InventoryItemBase)stored.Clone();
+            rename.Name = "worn";
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, true).Item.Name, Is.EqualTo("worn"));
+        }
+
+        [Test]
+        public void AnotherAgentsItemIsRefusedAndACreationDateOfZeroIsNow()
+        {
+            InventoryItemBase stored = Stored();
+            Assert.That(InventoryItemRules.CheckUpdate(UUID.Random(), stored, stored, false).Refused, Is.EqualTo(InventoryItemRule.ItemNotOwned));
+
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.CreationDate = 0;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, requested, false).Item.CreationDate, Is.GreaterThan(1234));
+        }
+
+        [Test]
+        public void NoMaskIsEverRaisedAboveBase()
+        {
+            Random random = new Random(18);
+            for (int i = 0; i < 5000; i++)
+            {
+                uint basePerms = (uint)random.Next() | (random.Next(2) == 0 ? 0u : 0x80000000u);
+                InventoryItemBase stored = Stored(InventoryType.Object, basePerms);
+                InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+                requested.EveryOnePermissions = (uint)random.Next() | 0x80000000u;
+                requested.GroupPermissions = (uint)random.Next();
+                requested.NextPermissions = (uint)random.Next();
+
+                InventoryItemBase item = InventoryItemRules.CheckUpdate(Agent, stored, requested, false).Item;
+                Assert.That(item.EveryOnePermissions & ~basePerms, Is.EqualTo(0u));
+                Assert.That(item.GroupPermissions & ~basePerms, Is.EqualTo(0u));
+                Assert.That(item.NextPermissions & ~basePerms, Is.EqualTo(0u));
+                Assert.That(item.BasePermissions, Is.EqualTo(basePerms));
+            }
+        }
+    }
+}

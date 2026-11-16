@@ -1,0 +1,631 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the owner nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using NUnit.Framework;
+using OpenSim.Data;
+using OpenSim.Framework;
+
+namespace Halcyon.InventoryServer.Tests
+{
+    /// <summary>
+    /// AISv3 (<see cref="AisService"/>) over the real checked storage and folder rules, on an in-memory store with the
+    /// MySQL store's version rules: what each request the target viewers make answers, and that every write goes through
+    /// the rules.
+    /// </summary>
+    [TestFixture]
+    public class AisTests
+    {
+        private MemoryInventoryStorage m_store;
+        private AisService m_ais;
+        private HashSet<UUID> m_worn;
+        private InventoryFolderImpl m_library;
+
+        private readonly UUID m_agent = UUID.Random();
+        private readonly UUID m_session = UUID.Random();
+        private InventoryFolderBase m_root, m_clothing, m_objects, m_trash, m_cof, m_outfits, m_lost;
+        private InventoryFolderBase m_a, m_b, m_c;
+        private InventoryItemBase m_shirt, m_box;
+
+        private InventoryFolderImpl m_libClothing, m_libSub;
+        private InventoryItemBase m_libItem, m_libSubItem;
+
+        private InventoryFolderBase Folder(string name, short type, InventoryFolderBase parent)
+        {
+            InventoryFolderBase folder = new InventoryFolderBase(UUID.Random(), name, m_agent, type, parent == null ? UUID.Zero : parent.ID, 1);
+            m_store.Seed(folder);
+            return folder;
+        }
+
+        private InventoryItemBase Item(string name, InventoryFolderBase folder, AssetType type, InventoryType invType, uint basePerms = 0x7FFFFFFF)
+        {
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
+            {
+                Name = name, Description = "", AssetType = (int)type, InvType = (int)invType, Folder = folder.ID, CreatorId = m_agent.ToString(),
+                AssetID = UUID.Random(), BasePermissions = basePerms, CurrentPermissions = basePerms, NextPermissions = basePerms,
+                EveryOnePermissions = 0, GroupPermissions = 0, CreationDate = 1000,
+            };
+            m_store.Seed(item);
+            return item;
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            m_store = new MemoryInventoryStorage();
+            m_root = Folder("My Inventory", (short)FolderType.Root, null);
+            m_clothing = Folder("Clothing", (short)FolderType.Clothing, m_root);
+            m_objects = Folder("Objects", (short)FolderType.Object, m_root);
+            m_trash = Folder("Trash", (short)FolderType.Trash, m_root);
+            m_cof = Folder("Current Outfit", (short)FolderType.CurrentOutfit, m_root);
+            m_outfits = Folder("My Outfits", (short)FolderType.MyOutfits, m_root);
+            m_lost = Folder("Lost And Found", (short)FolderType.LostAndFound, m_root);
+            m_a = Folder("A", -1, m_objects);
+            m_b = Folder("B", -1, m_a);
+            m_c = Folder("C", -1, m_b);
+            m_shirt = Item("shirt", m_clothing, AssetType.Clothing, InventoryType.Wearable);
+            m_box = Item("box", m_c, AssetType.Object, InventoryType.Object);
+
+            UUID libraryOwner = UUID.Random();
+            m_library = new InventoryFolderImpl { ID = UUID.Random(), Name = "Library", Owner = libraryOwner, ParentID = UUID.Zero, Type = (short)FolderType.Root, Version = 1 };
+            m_libClothing = m_library.CreateChildFolder(UUID.Random(), "Clothing", (ushort)FolderType.Clothing);
+            m_libClothing.Owner = libraryOwner;
+            m_libSub = m_libClothing.CreateChildFolder(UUID.Random(), "Outfit", (ushort)FolderType.Outfit);
+            m_libSub.Owner = libraryOwner;
+            m_libItem = new InventoryItemBase(UUID.Random(), libraryOwner)
+            {
+                Name = "library shirt", Description = "", AssetType = (int)AssetType.Clothing, InvType = (int)InventoryType.Wearable, Folder = m_libClothing.ID,
+                CreatorId = libraryOwner.ToString(), AssetID = UUID.Random(), BasePermissions = 0x7FFFFFFF, CurrentPermissions = 0x7FFFFFFF,
+                NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Move), EveryOnePermissions = 0x7FFFFFFF, Flags = 4,
+            };
+            m_libClothing.Items.Add(m_libItem);
+            m_libSubItem = new InventoryItemBase(UUID.Random(), libraryOwner)
+            {
+                Name = "library pants", Description = "", AssetType = (int)AssetType.Clothing, InvType = (int)InventoryType.Wearable, Folder = m_libSub.ID,
+                CreatorId = libraryOwner.ToString(), AssetID = UUID.Random(), BasePermissions = 0x7FFFFFFF, CurrentPermissions = 0x7FFFFFFF,
+                NextPermissions = 0x7FFFFFFF, EveryOnePermissions = 0,
+            };
+            m_libSub.Items.Add(m_libSubItem);
+
+            m_worn = new HashSet<UUID>();
+            m_ais = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => agent == m_agent ? m_worn : new HashSet<UUID>(), 1000);
+        }
+
+        private AisResult Ais(string method, string path, OSD body = null, string query = null, bool library = false, UUID? agent = null, string destination = null)
+        {
+            Dictionary<string, string> q = new Dictionary<string, string>();
+            if (query != null)
+            {
+                foreach (string pair in query.Split('&'))
+                {
+                    int eq = pair.IndexOf('=');
+                    q[pair.Substring(0, eq)] = pair.Substring(eq + 1);
+                }
+            }
+            return m_ais.Handle(new AisRequest
+            {
+                Method = method, AgentId = agent ?? m_agent, SecureSessionId = m_session, Library = library,
+                Path = path.Split('/', StringSplitOptions.RemoveEmptyEntries), Query = q, Body = body, Destination = destination,
+            });
+        }
+
+        private static OSDMap Map(AisResult result) { return (OSDMap)result.Body; }
+        private static OSDMap Embedded(OSDMap map) { return (OSDMap)map["_embedded"]; }
+
+        private static void AssertOk(AisResult result)
+        {
+            Assert.That(result.Status, Is.EqualTo(200), OSDParser.SerializeLLSDXmlString(result.Body));
+        }
+
+        private static OSDMap Link(UUID target, AssetType type, string name = "link")
+        {
+            return new OSDMap { ["linked_id"] = OSD.FromUUID(target), ["type"] = OSD.FromInteger((int)type), ["inv_type"] = OSD.FromInteger((int)InventoryType.Wearable), ["name"] = OSD.FromString(name), ["desc"] = OSD.FromString("") };
+        }
+
+        // ---- fetches ----
+
+        [Test]
+        public void AFetchToADepthEmbedsTheContentsOfEachFolderUpToThatDepthAndNoFurther()
+        {
+            AisResult result = Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=1");
+            AssertOk(result);
+
+            OSDMap objects = Map(result);
+            Assert.That(objects["category_id"].AsUUID(), Is.EqualTo(m_objects.ID));
+            Assert.That(objects["version"].AsInteger(), Is.EqualTo(1));
+            Assert.That(objects["agent_id"].AsUUID(), Is.EqualTo(m_agent));
+            OSDMap a = (OSDMap)((OSDMap)Embedded(objects)["categories"])[m_a.ID.ToString()];
+            Assert.That(Embedded(a).ContainsKey("categories") && Embedded(a).ContainsKey("items") && Embedded(a).ContainsKey("links"), Is.True,
+                "a folder within the depth has all three, so the viewer trusts its version");
+            OSDMap b = (OSDMap)((OSDMap)Embedded(a)["categories"])[m_b.ID.ToString()];
+            Assert.That(b.ContainsKey("_embedded"), Is.False, "one level further: the folder alone");
+        }
+
+        [Test]
+        public void AFullDepthFetchOfTheRootReachesTheDeepestItem()
+        {
+            AisResult result = Ais("GET", "category/root/children", query: "depth=50");
+            AssertOk(result);
+
+            OSDMap c = (OSDMap)((OSDMap)Embedded((OSDMap)((OSDMap)Embedded((OSDMap)((OSDMap)Embedded((OSDMap)((OSDMap)Embedded(Map(result))["categories"])[m_objects.ID.ToString()])["categories"])[m_a.ID.ToString()])["categories"])[m_b.ID.ToString()])["categories"])[m_c.ID.ToString()];
+            OSDMap box = (OSDMap)((OSDMap)Embedded(c)["items"])[m_box.ID.ToString()];
+            Assert.That(box["asset_id"].AsUUID(), Is.EqualTo(m_box.AssetID));
+            Assert.That(box["type"].AsInteger(), Is.EqualTo((int)AssetType.Object));
+            Assert.That(((OSDMap)box["permissions"])["owner_id"].AsUUID(), Is.EqualTo(m_agent));
+        }
+
+        [Test]
+        public void ADepthOfZeroIsTheFolderAndItsChildren()
+        {
+            OSDMap root = Map(Ais("GET", "category/" + m_root.ID + "/children"));
+            OSDMap categories = (OSDMap)Embedded(root)["categories"];
+            Assert.That(categories.Count, Is.EqualTo(6));
+            Assert.That(((OSDMap)categories[m_objects.ID.ToString()]).ContainsKey("_embedded"), Is.False);
+        }
+
+        [Test]
+        public void AFetchTooBigIs403AndALowerDepthIsAnswered()
+        {
+            m_ais = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => m_worn, 5);
+            Assert.That(Ais("GET", "category/root/children", query: "depth=50").Status, Is.EqualTo(403));
+            Assert.That(Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=0").Status, Is.EqualTo(200));
+        }
+
+        [Test]
+        public void AFetchOfASubsetEmbedsOnlyTheChildrenNamed()
+        {
+            OSDMap root = Map(Ais("GET", "category/" + m_root.ID + "/children", query: "depth=0&children=" + m_clothing.ID + "," + m_trash.ID));
+            Assert.That(((OSDMap)Embedded(root)["categories"]).Keys, Is.EquivalentTo(new[] { m_clothing.ID.ToString(), m_trash.ID.ToString() }));
+        }
+
+        [Test]
+        public void AnotherAgentsFolderOrItemIsNotFound()
+        {
+            UUID stranger = UUID.Random();
+            Assert.That(Ais("GET", "category/" + m_root.ID + "/children", agent: stranger).Status, Is.EqualTo(404));
+            Assert.That(Ais("GET", "item/" + m_shirt.ID, agent: stranger).Status, Is.EqualTo(404));
+            Assert.That(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("mine") }, agent: stranger).Status, Is.EqualTo(404));
+            Assert.That(Ais("DELETE", "item/" + m_shirt.ID, agent: stranger).Status, Is.EqualTo(410));
+            Assert.That(m_store.HasItem(m_shirt.ID), Is.True);
+            Assert.That(Ais("DELETE", "category/" + m_a.ID, agent: stranger).Status, Is.EqualTo(410));
+            Assert.That(m_store.HasFolder(m_a.ID), Is.True);
+        }
+
+        [Test]
+        public void FetchItemAnswersTheItemAtTheTopLevel()
+        {
+            OSDMap item = Map(Ais("GET", "item/" + m_shirt.ID));
+            Assert.That(item["item_id"].AsUUID(), Is.EqualTo(m_shirt.ID));
+            Assert.That(item["parent_id"].AsUUID(), Is.EqualTo(m_clothing.ID));
+            Assert.That(Ais("GET", "item/" + UUID.Random()).Status, Is.EqualTo(404));
+        }
+
+        [Test]
+        public void TheLibraryIsReadThroughTheLibraryCapabilityAndCannotBeChanged()
+        {
+            OSDMap root = Map(Ais("GET", "category/root/children", query: "depth=50", library: true));
+            Assert.That(root["category_id"].AsUUID(), Is.EqualTo(m_library.ID));
+            OSDMap clothing = (OSDMap)((OSDMap)Embedded(root)["categories"])[m_libClothing.ID.ToString()];
+            Assert.That(((OSDMap)Embedded(clothing)["items"]).ContainsKey(m_libItem.ID.ToString()), Is.True);
+            Assert.That(Map(Ais("GET", "item/" + m_libItem.ID, library: true))["name"].AsString(), Is.EqualTo("library shirt"));
+
+            Assert.That(Ais("DELETE", "category/" + m_libClothing.ID, library: true).Status, Is.EqualTo(403));
+            Assert.That(Ais("PATCH", "item/" + m_libItem.ID, new OSDMap(), library: true).Status, Is.EqualTo(403));
+            Assert.That(Ais("GET", "category/" + m_libClothing.ID + "/children").Status, Is.EqualTo(404), "not in the inventory capability");
+        }
+
+        // ---- folder writes ----
+
+        [Test]
+        public void CreatingAFolderAssignsItsIdAndReportsTheParentsNewVersion()
+        {
+            OSDMap body = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("New Folder"), ["type_default"] = OSD.FromInteger(-1), ["category_id"] = OSD.FromUUID(UUID.Zero) } } };
+            AisResult result = Ais("POST", "category/" + m_objects.ID, body, "tid=" + UUID.Random());
+            AssertOk(result);
+
+            OSDMap map = Map(result);
+            UUID created = ((OSDArray)map["_created_categories"])[0].AsUUID();
+            Assert.That(created, Is.Not.EqualTo(UUID.Zero));
+            Assert.That(m_store.Folder(created).ParentID, Is.EqualTo(m_objects.ID));
+            Assert.That(((OSDMap)map["_updated_category_versions"])[m_objects.ID.ToString()].AsInteger(), Is.EqualTo(2));
+            Assert.That(m_store.VersionOf(m_objects.ID), Is.EqualTo(2));
+
+            OSDMap category = (OSDMap)((OSDMap)Embedded(map)["categories"])[created.ToString()];
+            Assert.That(category["name"].AsString(), Is.EqualTo("New Folder"));
+            Assert.That(category["version"].AsInteger(), Is.EqualTo(1));
+            Assert.That(Embedded(category).Count, Is.EqualTo(3), "an empty folder the viewer can count");
+        }
+
+        [Test]
+        public void TheFolderRulesRefuseACreateThroughAis()
+        {
+            OSDMap secondCof = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("Current Outfit"), ["type_default"] = OSD.FromInteger((int)FolderType.CurrentOutfit) } } };
+            Assert.That(Ais("POST", "category/" + m_root.ID, secondCof).Status, Is.EqualTo(403));
+            OSDMap aRoot = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("x"), ["type_default"] = OSD.FromInteger(8) } } };
+            Assert.That(Ais("POST", "category/" + m_objects.ID, aRoot).Status, Is.EqualTo(403));
+            Assert.That(m_store.FoldersIn(m_root.ID).Count, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void AFolderCreatedThenRenamedKeepsItsIdAndRaisesItsVersion()
+        {
+            OSDMap body = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("New Folder"), ["type_default"] = OSD.FromInteger(-1) } } };
+            UUID created = ((OSDArray)Map(Ais("POST", "category/" + m_objects.ID, body))["_created_categories"])[0].AsUUID();
+
+            AisResult renamed = Ais("PATCH", "category/" + created, new OSDMap { ["name"] = OSD.FromString("Renamed"), ["type"] = OSD.FromInteger(-1), ["parent_id"] = OSD.FromUUID(m_objects.ID) });
+            AssertOk(renamed);
+            Assert.That(Map(renamed)["name"].AsString(), Is.EqualTo("Renamed"));
+            Assert.That(((OSDMap)Map(renamed)["_updated_category_versions"])[created.ToString()].AsInteger(), Is.EqualTo(2));
+            Assert.That(m_store.Folder(created).Name, Is.EqualTo("Renamed"));
+        }
+
+        [Test]
+        public void AnUpdateWhoseTypeOrParentIsRefusedAppliesTheNameAndAnswersTheFolderAsStored()
+        {
+            AisResult retype = Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("A2"), ["type_default"] = OSD.FromInteger((int)FolderType.CurrentOutfit), ["parent_id"] = OSD.FromUUID(m_root.ID) });
+            AssertOk(retype);
+            Assert.That(Map(retype)["name"].AsString(), Is.EqualTo("A2"));
+            Assert.That(Map(retype)["type_default"].AsInteger(), Is.EqualTo(-1), "not a second current outfit folder");
+            Assert.That(Map(retype)["parent_id"].AsUUID(), Is.EqualTo(m_objects.ID));
+
+            AisResult intoSubtree = Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["parent_id"] = OSD.FromUUID(m_c.ID) });
+            AssertOk(intoSubtree);
+            Assert.That(m_store.Folder(m_a.ID).ParentID, Is.EqualTo(m_objects.ID));
+        }
+
+        [Test]
+        public void APatchWithAnotherParentMovesTheFolderAndRaisesBothParents()
+        {
+            AisResult moved = Ais("PATCH", "category/" + m_c.ID, new OSDMap { ["parent_id"] = OSD.FromUUID(m_a.ID) });
+            AssertOk(moved);
+            OSDMap versions = (OSDMap)Map(moved)["_updated_category_versions"];
+            Assert.That(versions.Keys, Is.EquivalentTo(new[] { m_c.ID.ToString(), m_a.ID.ToString(), m_b.ID.ToString() }));
+            Assert.That(m_store.Folder(m_c.ID).ParentID, Is.EqualTo(m_a.ID));
+        }
+
+        [Test]
+        public void RemovingAFolderListsWhatWentAndASecondRemoveIsGone()
+        {
+            AisResult removed = Ais("DELETE", "category/" + m_a.ID);
+            AssertOk(removed);
+            Assert.That(((OSDArray)Map(removed)["_categories_removed"]).Select(o => o.AsUUID()), Is.EquivalentTo(new[] { m_a.ID, m_b.ID, m_c.ID }));
+            Assert.That(((OSDArray)Map(removed)["_category_items_removed"]).Select(o => o.AsUUID()), Is.EquivalentTo(new[] { m_box.ID }));
+            Assert.That(((OSDMap)Map(removed)["_updated_category_versions"])[m_objects.ID.ToString()].AsInteger(), Is.EqualTo(2));
+            Assert.That(m_store.HasItem(m_box.ID), Is.False);
+
+            Assert.That(Ais("DELETE", "category/" + m_a.ID).Status, Is.EqualTo(410));
+        }
+
+        [Test]
+        public void TheRootAndSystemFoldersCannotBeRemoved()
+        {
+            Assert.That(Ais("DELETE", "category/" + m_root.ID).Status, Is.EqualTo(403));
+            Assert.That(Ais("DELETE", "category/" + m_cof.ID).Status, Is.EqualTo(403));
+            Assert.That(Ais("DELETE", "category/" + m_root.ID + "/children").Status, Is.EqualTo(403));
+            Assert.That(m_store.HasFolder(m_cof.ID), Is.True);
+        }
+
+        [Test]
+        public void PurgingTheTrashEmptiesItAndRaisesItsVersion()
+        {
+            InventoryFolderBase old = Folder("old", -1, m_trash);
+            InventoryItemBase junk = Item("junk", old, AssetType.Notecard, InventoryType.Notecard);
+
+            AisResult purged = Ais("DELETE", "category/trash/children");
+            AssertOk(purged);
+            Assert.That(((OSDArray)Map(purged)["_categories_removed"]).Select(o => o.AsUUID()), Is.EquivalentTo(new[] { old.ID }));
+            Assert.That(((OSDArray)Map(purged)["_category_items_removed"]).Select(o => o.AsUUID()), Is.EquivalentTo(new[] { junk.ID }));
+            Assert.That(((OSDMap)Map(purged)["_updated_category_versions"])[m_trash.ID.ToString()].AsInteger(), Is.EqualTo(2));
+            Assert.That(m_store.HasFolder(m_trash.ID), Is.True);
+            Assert.That(m_store.HasFolder(old.ID), Is.False);
+        }
+
+        // ---- links and the current outfit ----
+
+        [Test]
+        public void WearingCreatesALinkInTheCurrentOutfitWithItsTargetAndRaisesItsVersion()
+        {
+            OSDMap body = new OSDMap { ["links"] = new OSDArray { Link(m_shirt.ID, AssetType.Link, "shirt") } };
+            AisResult result = Ais("POST", "category/" + m_cof.ID, body);
+            AssertOk(result);
+
+            UUID link = ((OSDArray)Map(result)["_created_items"])[0].AsUUID();
+            OSDMap linkMap = (OSDMap)((OSDMap)Embedded(Map(result))["links"])[link.ToString()];
+            Assert.That(linkMap["linked_id"].AsUUID(), Is.EqualTo(m_shirt.ID));
+            Assert.That(((OSDMap)Embedded(linkMap)["item"])["item_id"].AsUUID(), Is.EqualTo(m_shirt.ID));
+            Assert.That(((OSDMap)Map(result)["_updated_category_versions"])[m_cof.ID.ToString()].AsInteger(), Is.EqualTo(2));
+
+            OSDMap cof = Map(Ais("GET", "category/current/links"));
+            Assert.That(cof["category_id"].AsUUID(), Is.EqualTo(m_cof.ID));
+            Assert.That(cof["version"].AsInteger(), Is.EqualTo(2));
+            Assert.That(((OSDMap)Embedded(cof)["links"]).ContainsKey(link.ToString()), Is.True);
+            Assert.That(m_store.Item(link).AssetType, Is.EqualTo((int)AssetType.Link));
+            Assert.That(m_store.Item(link).CreatorId, Is.EqualTo(m_agent.ToString()));
+        }
+
+        [Test]
+        public void AFolderLinkInTheCurrentOutfitReplacesTheOneThere()
+        {
+            Ais("POST", "category/" + m_cof.ID, new OSDMap { ["links"] = new OSDArray { Link(m_a.ID, AssetType.LinkFolder) } });
+            AisResult second = Ais("POST", "category/" + m_cof.ID, new OSDMap { ["links"] = new OSDArray { Link(m_b.ID, AssetType.LinkFolder) } });
+            AssertOk(second);
+
+            Assert.That(((OSDArray)Map(second)["_category_items_removed"]).Count, Is.EqualTo(1));
+            List<InventoryItemBase> links = m_store.ItemsIn(m_cof.ID);
+            Assert.That(links.Select(l => l.AssetID), Is.EquivalentTo(new[] { m_b.ID }));
+        }
+
+        [Test]
+        public void SlammingTheCurrentOutfitReplacesItsLinksAndKeepsOtherFolders()
+        {
+            Ais("POST", "category/" + m_cof.ID, new OSDMap { ["links"] = new OSDArray { Link(m_shirt.ID, AssetType.Link) } });
+            InventoryItemBase pants = Item("pants", m_clothing, AssetType.Clothing, InventoryType.Wearable);
+
+            AisResult slam = Ais("PUT", "category/" + m_cof.ID + "/links", new OSDMap { ["links"] = new OSDArray { Link(pants.ID, AssetType.Link), Link(m_box.ID, AssetType.Link) } });
+            AssertOk(slam);
+            Assert.That(m_store.ItemsIn(m_cof.ID).Select(l => l.AssetID), Is.EquivalentTo(new[] { pants.ID, m_box.ID }));
+            Assert.That(((OSDArray)Map(slam)["_category_items_removed"]).Count, Is.EqualTo(1));
+            Assert.That(((OSDArray)Map(slam)["_created_items"]).Count, Is.EqualTo(2));
+            Assert.That(m_store.HasItem(m_shirt.ID), Is.True, "the shirt itself stays");
+        }
+
+        [Test]
+        public void SavingAnOutfitLeavesTheOtherOutfitsAlone()
+        {
+            // #153: saving an outfit damaged the others. Each save is a new folder under My Outfits and links in it.
+            UUID first = SaveOutfit("First", m_shirt.ID);
+            UUID second = SaveOutfit("Second", m_box.ID);
+
+            Assert.That(m_store.ItemsIn(first).Select(l => l.AssetID), Is.EquivalentTo(new[] { m_shirt.ID }));
+            Assert.That(m_store.ItemsIn(second).Select(l => l.AssetID), Is.EquivalentTo(new[] { m_box.ID }));
+            Assert.That(m_store.FoldersIn(m_outfits.ID).Select(f => f.Name), Is.EquivalentTo(new[] { "First", "Second" }));
+            Assert.That(m_store.Folder(m_root.ID).ParentID, Is.EqualTo(UUID.Zero));
+            Assert.That(m_store.FoldersIn(m_root.ID).Count, Is.EqualTo(6));
+        }
+
+        private UUID SaveOutfit(string name, UUID item)
+        {
+            OSDMap folder = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString(name), ["type_default"] = OSD.FromInteger((int)FolderType.Outfit) } } };
+            UUID created = ((OSDArray)Map(Ais("POST", "category/" + m_outfits.ID, folder))["_created_categories"])[0].AsUUID();
+            AssertOk(Ais("POST", "category/" + created, new OSDMap { ["links"] = new OSDArray { Link(item, AssetType.Link) } }));
+            return created;
+        }
+
+        [Test]
+        public void TakingOffRemovesTheLinkAndASecondRemoveIsGone()
+        {
+            UUID link = ((OSDArray)Map(Ais("POST", "category/" + m_cof.ID, new OSDMap { ["links"] = new OSDArray { Link(m_shirt.ID, AssetType.Link) } }))["_created_items"])[0].AsUUID();
+
+            AisResult removed = Ais("DELETE", "item/" + link);
+            AssertOk(removed);
+            Assert.That(((OSDArray)Map(removed)["_removed_items"])[0].AsUUID(), Is.EqualTo(link));
+            Assert.That(((OSDMap)Map(removed)["_updated_category_versions"])[m_cof.ID.ToString()].AsInteger(), Is.EqualTo(3));
+            Assert.That(Ais("DELETE", "item/" + link).Status, Is.EqualTo(410));
+        }
+
+        [Test]
+        public void ALinkWhoseTypeIsNotALinkIsRefusedAndNoItemsAreCreated()
+        {
+            Assert.That(Ais("POST", "category/" + m_cof.ID, new OSDMap { ["links"] = new OSDArray { Link(m_shirt.ID, AssetType.Clothing) } }).Status, Is.EqualTo(400));
+            OSDMap item = new OSDMap { ["items"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("forged"), ["asset_id"] = OSD.FromUUID(UUID.Random()) } } };
+            Assert.That(Ais("POST", "category/" + m_objects.ID, item).Status, Is.EqualTo(400));
+            Assert.That(m_store.ItemsIn(m_objects.ID), Is.Empty);
+        }
+
+        // ---- item updates ----
+
+        [Test]
+        public void AnItemUpdateAppliesTheViewersFieldsLimitedByBaseAndKeepsTheRest()
+        {
+            uint basePerms = (uint)(PermissionMask.Copy | PermissionMask.Move | PermissionMask.Transfer);
+            InventoryItemBase item = Item("note", m_objects, AssetType.Notecard, InventoryType.Notecard, basePerms);
+            item.EveryOnePermissions = (uint)PermissionMask.Copy;
+            m_store.Seed(item);
+
+            OSDMap body = new OSDMap
+            {
+                ["name"] = OSD.FromString("renamed"),
+                ["desc"] = OSD.FromString("words"),
+                ["asset_id"] = OSD.FromUUID(UUID.Random()),
+                ["type"] = OSD.FromString("object"),
+                ["permissions"] = new OSDMap
+                {
+                    ["everyone_mask"] = OSD.FromInteger(0),
+                    ["next_owner_mask"] = OSD.FromInteger(unchecked((int)0x7FFFFFFF)),
+                    ["base_mask"] = OSD.FromInteger(unchecked((int)0x7FFFFFFF)),
+                },
+                ["sale_info"] = new OSDMap { ["sale_price"] = OSD.FromInteger(10), ["sale_type"] = OSD.FromString("copy") },
+            };
+            AisResult result = Ais("PATCH", "item/" + item.ID, body);
+            AssertOk(result);
+
+            InventoryItemBase stored = m_store.Item(item.ID);
+            Assert.That(stored.Name, Is.EqualTo("renamed"));
+            Assert.That(stored.Description, Is.EqualTo("words"));
+            Assert.That(stored.AssetID, Is.EqualTo(item.AssetID), "the asset changes only with an upload");
+            Assert.That(stored.AssetType, Is.EqualTo((int)AssetType.Notecard));
+            Assert.That(stored.BasePermissions, Is.EqualTo(basePerms));
+            Assert.That(stored.NextPermissions, Is.EqualTo(basePerms), "limited by base");
+            Assert.That(stored.EveryOnePermissions, Is.EqualTo(0u), "a zero mask means none");
+            Assert.That(stored.SalePrice, Is.EqualTo(10));
+            Assert.That(stored.SaleType, Is.EqualTo((byte)SaleType.Copy));
+            Assert.That(((OSDMap)Map(result)["_updated_category_versions"])[m_objects.ID.ToString()].AsInteger(), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ChangingAnObjectsPermissionsSetsTheSlamAndAWornObjectsAreRefused()
+        {
+            OSDMap next = new OSDMap { ["permissions"] = new OSDMap { ["next_owner_mask"] = OSD.FromInteger((int)(PermissionMask.Move | PermissionMask.Transfer)) } };
+
+            m_worn.Add(m_box.ID);
+            AisResult refused = Ais("PATCH", "item/" + m_box.ID, next);
+            Assert.That(refused.Status, Is.EqualTo(403));
+            Assert.That(Map(refused)["item_id"].AsUUID(), Is.EqualTo(m_box.ID), "the item as stored comes back");
+            Assert.That(Map(refused)["message"].AsString(), Is.EqualTo(InventoryItemRules.WornPermissionsMessage));
+            Assert.That(m_store.Item(m_box.ID).NextPermissions, Is.EqualTo(0x7FFFFFFFu));
+
+            AssertOk(Ais("PATCH", "item/" + m_box.ID, new OSDMap { ["name"] = OSD.FromString("worn box") }));
+            Assert.That(m_store.Item(m_box.ID).Name, Is.EqualTo("worn box"), "a worn item can still be renamed");
+
+            m_worn.Clear();
+            AssertOk(Ais("PATCH", "item/" + m_box.ID, next));
+            InventoryItemBase stored = m_store.Item(m_box.ID);
+            Assert.That(stored.NextPermissions, Is.EqualTo((uint)(PermissionMask.Move | PermissionMask.Transfer)));
+            Assert.That(stored.CurrentPermissions & InventoryItemRules.SlamBit, Is.Not.EqualTo(0u));
+            Assert.That(stored.Flags & (uint)InventoryItemFlags.ObjectSlamPerm, Is.Not.EqualTo(0u));
+        }
+
+        [Test]
+        public void AnUpdateWithAHashIdSetsTheAssetTheRegionStoredForTheUpload()
+        {
+            UUID transaction = UUID.Random();
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(transaction), ["flags"] = OSD.FromBinary(new byte[] { 0, 0, 0, 4 }) }));
+            InventoryItemBase stored = m_store.Item(m_shirt.ID);
+            Assert.That(stored.AssetID, Is.EqualTo(UUID.Combine(transaction, m_session)));
+            Assert.That(stored.Flags, Is.EqualTo(4u), "flags as the four bytes viewers send");
+        }
+
+        [Test]
+        public void AnUpdateWithAHashIdOfAnItemThatCannotBeModifiedIsRefused()
+        {
+            InventoryItemBase noMod = Item("no mod", m_clothing, AssetType.Clothing, InventoryType.Wearable, (uint)(PermissionMask.Copy | PermissionMask.Move | PermissionMask.Transfer));
+            Assert.That(Ais("PATCH", "item/" + noMod.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(UUID.Random()) }).Status, Is.EqualTo(403));
+            Assert.That(m_store.Item(noMod.ID).AssetID, Is.EqualTo(noMod.AssetID));
+        }
+
+        [Test]
+        public void AnItemUpdateWithAnotherParentMovesItAndRaisesBothFolders()
+        {
+            AisResult moved = Ais("PATCH", "item/" + m_box.ID, new OSDMap { ["parent_id"] = OSD.FromUUID(m_objects.ID) });
+            AssertOk(moved);
+            Assert.That(m_store.Item(m_box.ID).Folder, Is.EqualTo(m_objects.ID));
+            Assert.That(((OSDMap)Map(moved)["_updated_category_versions"]).Keys, Is.EquivalentTo(new[] { m_objects.ID.ToString(), m_c.ID.ToString() }));
+
+            InventoryFolderBase strangers = new InventoryFolderBase(UUID.Random(), "theirs", UUID.Random(), -1, UUID.Random(), 1);
+            m_store.Seed(strangers);
+            Assert.That(Ais("PATCH", "item/" + m_box.ID, new OSDMap { ["parent_id"] = OSD.FromUUID(strangers.ID) }).Status, Is.EqualTo(404));
+            Assert.That(m_store.ItemsIn(strangers.ID), Is.Empty);
+        }
+
+        // ---- the library copy, orphans, failures ----
+
+        [Test]
+        public void CopyingALibraryFolderMakesTheAgentsOwnCopiesWithTheNextOwnersPermissions()
+        {
+            AisResult copied = Ais("COPY", "category/" + m_libClothing.ID, query: "tid=" + UUID.Random(), library: true, destination: m_clothing.ID.ToString());
+            AssertOk(copied);
+
+            OSDMap top = Map(copied);
+            UUID copy = top["category_id"].AsUUID();
+            Assert.That(top["parent_id"].AsUUID(), Is.EqualTo(m_clothing.ID));
+            Assert.That(((OSDArray)top["_created_categories"]).Count, Is.EqualTo(2), "the folder and its subfolder");
+            Assert.That(((OSDArray)top["_created_items"]).Count, Is.EqualTo(2));
+
+            InventoryFolderBase stored = m_store.Folder(copy);
+            Assert.That(stored.Owner, Is.EqualTo(m_agent));
+            Assert.That(stored.Type, Is.EqualTo((short)FolderType.None), "a system type is copied as an ordinary folder");
+            InventoryItemBase shirt = m_store.ItemsIn(copy).Single();
+            Assert.That(shirt.Owner, Is.EqualTo(m_agent));
+            Assert.That(shirt.AssetID, Is.EqualTo(m_libItem.AssetID));
+            Assert.That(shirt.BasePermissions, Is.EqualTo(m_libItem.NextPermissions));
+            Assert.That(shirt.CurrentPermissions, Is.EqualTo(m_libItem.NextPermissions));
+            Assert.That(shirt.EveryOnePermissions, Is.EqualTo(m_libItem.NextPermissions));
+            InventoryFolderBase outfit = m_store.FoldersIn(copy).Single();
+            Assert.That(outfit.Type, Is.EqualTo((short)FolderType.Outfit), "an outfit stays an outfit");
+        }
+
+        [Test]
+        public void CopyingALibraryFolderWithDepthZeroLeavesItsSubfoldersOut()
+        {
+            AisResult copied = Ais("COPY", "category/" + m_libClothing.ID, query: "tid=" + UUID.Random() + ",depth=0", library: true, destination: m_clothing.ID.ToString());
+            AssertOk(copied);
+            UUID copy = Map(copied)["category_id"].AsUUID();
+            Assert.That(m_store.FoldersIn(copy), Is.Empty);
+            Assert.That(m_store.ItemsIn(copy).Count, Is.EqualTo(1));
+
+            Assert.That(Ais("COPY", "category/" + m_libClothing.ID, library: true, destination: UUID.Random().ToString()).Status, Is.EqualTo(404));
+            Assert.That(Ais("COPY", "category/" + m_libClothing.ID, library: true).Status, Is.EqualTo(400));
+        }
+
+        [Test]
+        public void OrphansAreReportedWithNoParentSoTheViewerMovesThemToLostAndFound()
+        {
+            InventoryItemBase orphan = new InventoryItemBase(UUID.Random(), m_agent) { Name = "lost", Folder = UUID.Random(), CreatorId = m_agent.ToString(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard };
+            m_store.Seed(orphan);
+
+            OSDMap items = (OSDMap)Embedded(Map(Ais("GET", "orphans")))["items"];
+            Assert.That(items.Keys, Is.EquivalentTo(new[] { orphan.ID.ToString() }));
+            Assert.That(((OSDMap)items[orphan.ID.ToString()])["parent_id"].AsUUID(), Is.EqualTo(UUID.Zero));
+        }
+
+        [Test]
+        public void AWriteTheStoreDidNotCompleteIs503()
+        {
+            m_store.FailWrites = true;
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("x") } } }).Status, Is.EqualTo(503));
+            Assert.That(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("x") }).Status, Is.EqualTo(503));
+            Assert.That(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("x") }).Status, Is.EqualTo(503));
+            Assert.That(Ais("DELETE", "item/" + m_shirt.ID).Status, Is.EqualTo(503));
+            Assert.That(Ais("DELETE", "category/" + m_a.ID).Status, Is.EqualTo(503));
+            Assert.That(Ais("DELETE", "category/" + m_trash.ID + "/children").Status, Is.EqualTo(503));
+        }
+
+        [Test]
+        public void AStoreThatCannotBeReadThrowsForTheEndpointToAnswer503()
+        {
+            m_store.FailReads = true;
+            Assert.Throws<InvalidOperationException>(() => Ais("GET", "category/root/children"));
+        }
+
+        [Test]
+        public void TheCheckedStorageRefusesAnItemInAnotherAgentsFolder()
+        {
+            // Brief 29's finding: an item of one's own could be put in another agent's folder by naming it.
+            InventoryFolderBase theirs = new InventoryFolderBase(UUID.Random(), "theirs", UUID.Random(), -1, UUID.Random(), 1);
+            m_store.Seed(theirs);
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent) { Name = "grief", Folder = theirs.ID, CreatorId = m_agent.ToString() };
+
+            Assert.Throws<InventorySecurityException>(() => new CheckedInventoryStorage(m_store).CreateItem(m_agent, item));
+            Assert.That(m_store.HasItem(item.ID), Is.False);
+
+            item.Folder = m_objects.ID;
+            Assert.That(new CheckedInventoryStorage(m_store).CreateItem(m_agent, item).ContainsKey(m_objects.ID), Is.True);
+        }
+
+        [Test]
+        public void RequestsNoTargetViewerMakesAreNotServed()
+        {
+            Assert.That(Ais("GET", "category/" + m_root.ID + "/categories").Status, Is.EqualTo(404));
+            Assert.That(Ais("COPY", "category/" + m_a.ID, destination: m_objects.ID.ToString()).Status, Is.EqualTo(405));
+            Assert.That(Ais("GET", "something").Status, Is.EqualTo(404));
+        }
+    }
+}

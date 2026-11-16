@@ -42,9 +42,8 @@ namespace Halcyon.InventoryServer
     /// point 2). The capability ID is the secret; it maps to the agent every request acts as. An unknown or expired one is
     /// 404.
     ///
-    /// Served today: the four fetch capabilities moved from the region. <c>InventoryAPIv3</c> and <c>LibraryAPIv3</c> are
-    /// the next to be mapped here (<see cref="AisPath"/>, <see cref="LibraryAisPath"/>); until they are, the region does not
-    /// hand their URLs out (InventoryServiceModule.Capabilities).
+    /// Served: the four fetch capabilities moved from the region, and AISv3 under <see cref="AisPath"/> and
+    /// <see cref="LibraryAisPath"/> (<see cref="AisEndpoints"/>).
     /// </summary>
     public static class ViewerEndpoints
     {
@@ -57,10 +56,10 @@ namespace Halcyon.InventoryServer
         public const string FetchInventory2 = "FetchInventory2";
         public const string FetchLib2 = "FetchLib2";
 
-        /// <summary>Where AISv3 will be served for a capability: <c>/CAPS/INV/{cap}/InventoryAPIv3/...</c>. Not mapped yet.</summary>
+        /// <summary>Where AISv3 is served for a capability: <c>/CAPS/INV/{cap}/InventoryAPIv3/...</c>.</summary>
         public const string AisPath = "InventoryAPIv3";
 
-        /// <summary>Where the library's AISv3 will be served: <c>/CAPS/INV/{cap}/LibraryAPIv3/...</c>. Not mapped yet.</summary>
+        /// <summary>Where the library's AISv3 is served: <c>/CAPS/INV/{cap}/LibraryAPIv3/...</c>.</summary>
         public const string LibraryAisPath = "LibraryAPIv3";
 
         /// <summary>How long a fetch waits for one of its capability's two slots before it is answered 504, as in the region.</summary>
@@ -68,9 +67,10 @@ namespace Halcyon.InventoryServer
 
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
 
-        public static void Map(IEndpointRouteBuilder app, CapabilityRegistry registry, FetchCapabilities fetch)
+        public static void Map(IEndpointRouteBuilder app, CapabilityRegistry registry, FetchCapabilities fetch, AisService ais)
         {
             RouteGroupBuilder group = app.MapGroup(BasePath + "/{cap}");
+            AisEndpoints.Map(group, registry, ais);
 
             Func<CapabilityGrant, string, byte[]> descendents = (grant, body) => fetch.FetchInventoryDescendentsRequest(body, grant.AgentId, grant.Failures);
             MapFetch(group, FetchInventoryDescendents2, registry, descendents);
