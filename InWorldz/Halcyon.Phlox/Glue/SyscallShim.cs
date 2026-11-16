@@ -593,6 +593,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetAnimationOverride,//528
 				Shim_llSetAnimationOverride,//529
 				Shim_llResetAnimationOverride,//530
+				Shim_llGetMaxScaleFactor,   //531
+				Shim_llGetMinScaleFactor,   //532
+				Shim_llScaleByFactor,       //533
         };
 
         public void SetScriptEventFlags()
@@ -5686,5 +5689,27 @@ namespace Halcyon.Phlox.Glue
 
             self._systemAPI.llResetAnimationOverride(p0);
 	    }
+
+        static private void Shim_llGetMaxScaleFactor(SyscallShim self)
+        {
+            float ret = self._systemAPI.llGetMaxScaleFactor();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetMinScaleFactor(SyscallShim self)
+        {
+            float ret = self._systemAPI.llGetMinScaleFactor();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llScaleByFactor(SyscallShim self)
+        {
+            float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int ret = self._systemAPI.llScaleByFactor(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
     }
 }

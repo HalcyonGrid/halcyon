@@ -555,5 +555,8 @@ namespace Halcyon.Phlox.Glue
         string llGetAnimationOverride(string anim_state);
         void llSetAnimationOverride(string anim_state, string anim);
         void llResetAnimationOverride(string anim_state);
+        float llGetMaxScaleFactor();
+        float llGetMinScaleFactor();
+        int llScaleByFactor(float scaling_factor);
     }
 }

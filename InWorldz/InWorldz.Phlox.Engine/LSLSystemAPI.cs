@@ -1723,6 +1723,97 @@ namespace InWorldz.Phlox.Engine
             return new LSL_Vector(m_host.Scale.X, m_host.Scale.Y, m_host.Scale.Z);
         }
 
+        /// <summary>
+        /// The factors llScaleByFactor accepts for this linkset: every dimension of every part, multiplied by the
+        /// factor, must stay within [SceneObjectPart.MIN_PART_SCALE, Scene.m_maxNonphys] (Halcyon's own limits from the
+        /// configuration, not Second Life's). Halcyon has no link-distance limit, so no other rule narrows the range.
+        /// A physical linkset cannot be scaled (the LSL wiki: "the linkset is physical"), so both limits are 1.0.
+        /// Returns false when nothing can be scaled.
+        /// </summary>
+        private bool TryGetScaleFactorRange(out float min, out float max)
+        {
+            min = 1.0f;
+            max = 1.0f;
+
+            SceneObjectGroup group = m_host.ParentGroup;
+            if (group == null || group.IsDeleted)
+                return false;
+
+            JoltPrim rootActor = group.RootPart.PhysActor;
+            if (rootActor != null && rootActor.IsPhysical)
+                return false;
+
+            float lo = 0.0f;
+            float hi = float.MaxValue;
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                Vector3 size = part.Scale;
+                foreach (float dimension in new[] { size.X, size.Y, size.Z })
+                {
+                    if (dimension <= 0.0f)
+                        return false;
+                    lo = Math.Max(lo, SceneObjectPart.MIN_PART_SCALE / dimension);
+                    hi = Math.Min(hi, World.m_maxNonphys / dimension);
+                }
+            }
+
+            if (lo > hi)
+                return false;   // a part already outside the limits: nothing consistent to offer
+
+            min = lo;
+            max = hi;
+            return true;
+        }
+
+        public float llGetMaxScaleFactor()
+        {
+            float min, max;
+            TryGetScaleFactorRange(out min, out max);
+            return max;
+        }
+
+        public float llGetMinScaleFactor()
+        {
+            float min, max;
+            TryGetScaleFactorRange(out min, out max);
+            return min;
+        }
+
+        public int llScaleByFactor(float scaling_factor)
+        {
+            // zero, negative and not-a-number are refused (the wiki's own equivalent code does the same)
+            if (!(scaling_factor > 0.0f) || float.IsInfinity(scaling_factor))
+                return 0;
+
+            float min, max;
+            if (!TryGetScaleFactorRange(out min, out max))
+                return 0;
+            if (scaling_factor < min || scaling_factor > max)
+                return 0;   // nothing is changed unless every part stays within the limits
+
+            SceneObjectGroup group = m_host.ParentGroup;
+            SceneObjectPart root = group.RootPart;
+
+            // Every part's size scales, and every child's offset from the root: the size-to-position ratios stay.
+            // The root does not move. Resize keeps the part's own update scheduling and CHANGED_SCALE.
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                Vector3 size = part.Scale;
+                float limit = World.m_maxNonphys;
+                part.Resize(new Vector3(
+                    Util.Clip(size.X * scaling_factor, SceneObjectPart.MIN_PART_SCALE, limit),
+                    Util.Clip(size.Y * scaling_factor, SceneObjectPart.MIN_PART_SCALE, limit),
+                    Util.Clip(size.Z * scaling_factor, SceneObjectPart.MIN_PART_SCALE, limit)));
+
+                if (part != root)
+                    part.UpdateOffSet(part.OffsetPosition * scaling_factor);
+            }
+
+            group.HasGroupChanged = true;
+            group.ScheduleGroupForTerseUpdate();
+            return 1;
+        }
+
         public void llSetClickAction(int action)
         {
             m_host.ClickAction = (byte)action;
