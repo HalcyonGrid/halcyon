@@ -118,6 +118,8 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     `AddUser` and `ResetUserPassword`. Never log, throw or return a password, login secret, hash, salt or placeholder, and never
     accept a stored hash as a credential. `UpdateUserProfile` does not write the password columns.
 
+13. **Grid-side services scale horizontally** (ADR 0032). Every service other than a region simulator must run as several instances behind a load balancer with no affinity, and the grid behaves the same. So: no state only one instance may hold, shared state in the database, a singleton job says how it is shared, a cache has a stated staleness bound that holds across instances, URLs handed to viewers come from a configured public address, SIGTERM drains (rule 10's readiness first). A brief that adds or changes a service states its position in one line: `scaling: stateless`, `scaling: shared-state` or `scaling: per-instance with fan-out`. [docs/scaling.md](docs/scaling.md) is the audit of where each service stands.
+
 ## Canaries for operator tooling
 
 The website toolkit most grids use reads and writes the database, serves region

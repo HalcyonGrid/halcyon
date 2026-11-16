@@ -48,6 +48,14 @@ In standalone mode (`gridmode = false`, the default) there are no grid servers: 
 `CommunicationsOGS1`, which is the XML-RPC client side of the rows above. Both implementations exist today (AGENTS.md,
 rule 2).
 
+## Scaling
+
+The principle (ADR 0032, the owner's decision of 2026-11-16): **every grid-side service other than a region simulator runs as several instances of the same service behind a load balancer, and the grid behaves the same.** A region is exempt, because one process owns one region.
+
+What that asks of a service, in short: any instance answers any request, so no state lives in one instance only; shared state is in MySQL (or the shared store of ADR 0019); a job that must run once says how instances share it; a cache has a stated bound on how stale a viewer can see it, one that holds across instances; the URLs a viewer is handed come from a configured public address; SIGTERM turns readiness to 503, drains and exits 0 (ADR 0028), and the health endpoints are what a balancer polls. A service that is inherently per-instance (Aperture) either has its owner send every control call to every instance and send it again on a schedule and when an instance appears, or is routed by a consistent hash of the capability ID.
+
+Where each process stands is in [scaling.md](scaling.md), which has, for every non-region process, the state it holds, what breaks with two copies behind a round-robin balancer, and the work to fix it. A balancer is not part of the minimum grid: the default Compose grid runs one copy of everything, and the overlays that run two copies behind a balancer are [containers.md](containers.md)'s subject. Every brief that adds or changes a service says `scaling: stateless`, `scaling: shared-state` or `scaling: per-instance with fan-out`.
+
 ## The assemblies and which way they depend
 
 Arrows read "references". Nothing references upward.
