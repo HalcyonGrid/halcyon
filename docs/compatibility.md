@@ -24,7 +24,7 @@ A canary that fails and was not meant to is a bug in the change, not in the test
 
 | # | Dependency | Canary |
 | --- | --- | --- |
-| 1 | **Database schema**, read and written directly: 22 tables, listed with every column's type in `SchemaContract.tsv`. Additive changes pass; a missing column or changed type fails. Added so far: `users.passwordHash2`, `passwordScheme`, `passwordMarker` and a `schema_version` table; a database made by an older version is brought up with `hc-database --upgrade` ([database.md](database.md)) | `SchemaContractTests` |
+| 1 | **Database schema**, read and written directly: 22 tables, listed with every column's type in `SchemaContract.tsv`. Additive changes pass; a missing column or changed type fails. Added so far: `users.passwordHash2`, `passwordScheme`, `passwordMarker` and a `schema_version` table; changed so far: `offlines.binaryBucket` from `varchar(45)` to `text` (a widening, 2026-11-16, core upgrade 2: a group notice's offline bucket does not fit in 45 characters); a database made by an older version is brought up with `hc-database --upgrade` ([database.md](database.md)) | `SchemaContractTests` |
 | 2 | **Accounts**: a `users` row with `passwordHash = md5(md5(password) + ":" + passwordSalt)` (lowercase hex; the website always uses an empty salt), its `agents`, `userpreferences` and 18 starting `inventoryfolders`; a password reset is an update of hash and salt; `passwordHash = 'NoPass'` is a disabled account; the website blocks an account by setting `passwordSalt = email`; a registered or reset account is upgraded to Argon2id at its first login and its reset takes effect at once ([security.md](security.md)) | `WebsiteAccountTests` (unchanged since before the Argon2id work), `PasswordStorageTests` |
 | 3 | **Region definitions over HTTP**: `region_info_source = "webserver"`, `regionload_webserver_url`, and the `<Regions><Root><Config sim_UUID=… />` document; attributes the simulator does not know are ignored | `RegionLoaderWebServerTests` |
 | 4 | **Launch line**: `--inimaster=..\Halcyon.ini --inifile=Region.ini` (and the other spellings), master read first, the region file overriding it. The `.ini` files are read in the old format, with a deprecation warning, until converted (`docs/configuration-migration.md`); the switches are the old names of `-config_master` and `-config`, kept | `LaunchLineTests` |
@@ -55,9 +55,12 @@ Reading the toolkit's source to build them showed the following; none of it is a
   The website also writes `agents`, `osagent`, `osgroupmembership`, `osgrouprolemembership` and
   `offlines`, not only the four tables ADR 0017 names.
 - **Three columns are not identical to the toolkit's `the toolkit's schema dump`**, although ADR 0017 says they are:
-  `land.LandFlags` is `int unsigned` here and `int` there; `offlines.binaryBucket` is `varchar(45)`
-  here and `varchar(80)` there; `prims.PassTouches` is `tinyint(1) NOT NULL DEFAULT 0` here and
-  `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this repository's types.
+  `land.LandFlags` is `int unsigned` here and `int` there; `offlines.binaryBucket` was `varchar(45)`
+  here and `varchar(80)` there (it is now `text` here, since core upgrade 2, and a database the toolkit's own
+  `the toolkit's schema dump` made keeps `varchar(80)` until `hc-database --upgrade --type core` runs on it; the toolkit's offline page
+  stores the bucket as base64 text and reads it back as text, so it needs no change); `prims.PassTouches` is
+  `tinyint(1) NOT NULL DEFAULT 0` here and `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this
+  repository's types.
 - **The toolkit keeps everything in one database (`mydata`); Halcyon's base schemas split it.** `land`,
   `prims`, `primitems` and `regionsettings` are in the region database (`database/halcyon-rdb-base.sql`), the
   rest in the core database. The website joins `regions` to `land` in a single query, so a grid that
