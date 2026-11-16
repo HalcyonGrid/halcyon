@@ -628,6 +628,7 @@
 #[BotSettings]
 #    MaximumNumberOfBots = 40                              # most bots a region may have
 #    MaxLandImpactAllowedByBotOutfitAttachments = 5000     # land impact a bot's attachments may total
+#    MaximumNumberOfBotOutfitAttachments = 38              # most attachments one saved bot outfit may hold
 #    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
 
 [Jolt]

@@ -490,7 +490,8 @@ What the simulator tells viewers it supports (the `SimulatorFeatures` capability
 | Key | Default | What it does |
 | --- | --- | --- |
 | `MaximumNumberOfBots` | `40` | Most bots a region may have. |
-| `MaxLandImpactAllowedByBotOutfitAttachments` | `5000` | Land impact a bot's attachments may total. |
+| `MaxLandImpactAllowedByBotOutfitAttachments` | `5000` | Land impact a bot's attachments may total. It bounds the whole outfit, not one object: `botSetOutfit` refuses an avatar whose attachments together reach it, `botOutfitAdd` refuses an object that would take the outfit's total to it, and a bot is not made, or changed to an outfit, whose attachments together reach it. |
+| `MaximumNumberOfBotOutfitAttachments` | `38` | Most attachments a saved outfit may hold, and a bot may wear (38 is what an avatar can wear). `botOutfitAdd` refuses a new attachment at the limit (replacing one of the same name adds none), and a bot is not made, or changed to an outfit, that holds more. |
 | `MaximumNumberOfBotOutfits` | `40` | Most saved bot outfits one owner may have. Saving an outfit under a new name (`botSetOutfit`, `botOutfitSaveAs`) is refused at the limit and says so on the debug channel; saving over an outfit that exists, and `botOutfitAdd` to one, are not limited. A grid that already has owners over the limit keeps their outfits and lets them overwrite them, but not add more. |
 
 ## [InWorldz.Thoosa]

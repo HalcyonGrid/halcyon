@@ -5,7 +5,9 @@ using System.Text;
 using Halcyon.Configuration;
 using InWorldz.Testing;
 using LibreMetaverse;
+using NSubstitute;
 using NUnit.Framework;
+using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.Agent.BotManager;
 using OpenSim.Region.Framework.Interfaces;
@@ -27,11 +29,17 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         private TestCommunicationsManager m_comms;
         private BotManager m_manager;
         private UUID m_owner;
+        private Dictionary<UUID, InventoryItemBase> m_inventory;
 
         [SetUp]
         public void SetUp()
         {
             m_scene = SceneHelper.CreateFullScene(9205, 1000, 1000);
+            // the owner's inventory, which an attachment of an outfit that is not from a prim is read from: empty
+            m_inventory = new Dictionary<UUID, InventoryItemBase>();
+            var storage = Substitute.For<IInventoryStorage>();
+            storage.GetItem(Arg.Any<UUID>(), Arg.Any<UUID>()).Returns(call => m_inventory.TryGetValue(call.ArgAt<UUID>(0), out var item) ? item : null);
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(storage));
             m_comms = (TestCommunicationsManager)m_scene.CommsManager;
             m_owner = UUID.Random();
             m_manager = Manager(null);
@@ -261,6 +269,149 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
 
             Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
             Assert.That(reason, Does.Contain("land impact"));
+        }
+
+        // The limits of a whole outfit (finding 2 of the review): one object under the limit says nothing about fifty.
+
+        private AssetBase NoCopyObjectAsset()
+        {
+            return ObjectAsset("Sealed", part =>
+            {
+                uint mask = (uint)(PermissionMask.All & ~PermissionMask.Copy);
+                part.BaseMask = mask;
+                part.OwnerMask = mask;
+                part.NextOwnerMask = mask;
+            });
+        }
+
+        private static AvatarAttachment PrimRow(AssetBase asset, string name, int point = 6)
+        {
+            return new AvatarAttachment(point, UUID.Random(), asset.FullID) { Source = AvatarAttachment.SourcePrimAsset, Name = name };
+        }
+
+        /// <summary>An appearance for a bot as botCreateBot makes it: the outfit read from the store and remapped to the bot's item ids.</summary>
+        private AvatarAppearance WornBy(UUID bot, string outfit)
+        {
+            AvatarAppearance appearance = m_comms.Outfits.GetBotOutfit(m_owner, outfit);
+            BotManager.RemapWornItems(bot, appearance);
+            return appearance;
+        }
+
+        private ILandObject Parcel()
+        {
+            var parcel = new OpenSim.Region.CoreModules.World.Land.LandObject(m_owner, false, m_scene);
+            parcel.setSimulatorObjectMaxOverride(_ => 100000);
+            return parcel;
+        }
+
+        [Test]
+        public void AnOutfitCannotHoldMoreAttachmentsThanTheSettingAllows()
+        {
+            m_manager = Manager(settings => settings.Set("MaximumNumberOfBotOutfitAttachments", 2));
+            SaveOutfit("Guard");
+            Add("Guard", "Wings", ObjectAsset("Wings"), 6, out _);
+            Add("Guard", "Halo", ObjectAsset("Halo"), 7, out _);
+            int writes = m_comms.Outfits.Writes;
+
+            var third = Add("Guard", "Cape", ObjectAsset("Cape"), 8, out string reason);
+            var replace = Add("Guard", "Halo", ObjectAsset("Halo"), 7, out string replaceReason);
+
+            Assert.That(third, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("2").And.Contain("attachments"));
+            Assert.That(replace, Is.EqualTo(BotOutfitResult.Success), "replacing an attachment of the same name adds none: " + replaceReason);
+            Assert.That(m_comms.Outfits.Writes, Is.EqualTo(writes + 1), "the refusal wrote nothing");
+            Assert.That(Attachments("Guard").Select(a => a.Name), Is.EquivalentTo(new[] { "Wings", "Halo" }));
+        }
+
+        [Test]
+        public void TheAttachmentCountDefaultsToWhatAnAvatarCanWear()
+        {
+            SaveOutfit("Guard", Enumerable.Range(0, 38).Select(i => new AvatarAttachment(1 + i % 30, UUID.Random(), UUID.Random()) { Name = "Item " + i }).ToArray());
+
+            var result = Add("Guard", "One more", ObjectAsset(), 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("38"));
+        }
+
+        [Test]
+        public void TheLandImpactOfAnOutfitIsTheTotalOfItsAttachmentsNotTheLargestOne()
+        {
+            // one of these objects weighs 2; with a limit of 3 an object alone is under it (it must be below), two together are not
+            m_manager = Manager(settings => settings.Set("MaxLandImpactAllowedByBotOutfitAttachments", 3));
+            SaveOutfit("Guard");
+            var first = Add("Guard", "Wings", ObjectAsset("Wings"), 6, out string firstReason);
+            int writes = m_comms.Outfits.Writes;
+
+            var second = Add("Guard", "Halo", ObjectAsset("Halo"), 7, out string reason);
+
+            Assert.That(first, Is.EqualTo(BotOutfitResult.Success), firstReason);
+            Assert.That(second, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("land impact").And.Contain("outfit"));
+            Assert.That(m_comms.Outfits.Writes, Is.EqualTo(writes));
+        }
+
+        [Test]
+        public void ReplacingAnAttachmentCountsTheNewOneNotTheOldOneToo()
+        {
+            m_manager = Manager(settings => settings.Set("MaxLandImpactAllowedByBotOutfitAttachments", 3));
+            SaveOutfit("Guard");
+            Add("Guard", "Wings", ObjectAsset("Wings"), 6, out _);
+
+            var again = Add("Guard", "Wings", ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(again, Is.EqualTo(BotOutfitResult.Success), reason);
+        }
+
+        [Test]
+        public void AnOutfitAlreadyStoredOverTheCountIsRefusedWhenABotWearsIt()
+        {
+            // what AddOutfitItem refuses a row for it cannot be tricked into by a row written another way
+            m_manager = Manager(settings => settings.Set("MaximumNumberOfBotOutfitAttachments", 2));
+            SaveOutfit("Guard", PrimRow(ObjectAsset("A"), "A"), PrimRow(ObjectAsset("B"), "B"), PrimRow(ObjectAsset("C"), "C"));
+            UUID bot = UUID.Random();
+
+            bool ok = m_manager.CheckAttachmentCount(bot, WornBy(bot, "Guard"), Parcel(), m_owner, out string reason);
+
+            Assert.That(ok, Is.False);
+            Assert.That(reason, Does.Contain("attachments"));
+        }
+
+        [Test]
+        public void AnOutfitAlreadyStoredOverTheLandImpactIsRefusedWhenABotWearsIt()
+        {
+            m_manager = Manager(settings => settings.Set("MaxLandImpactAllowedByBotOutfitAttachments", 3));
+            SaveOutfit("Guard", PrimRow(ObjectAsset("A"), "A"), PrimRow(ObjectAsset("B"), "B"));
+            UUID bot = UUID.Random();
+
+            bool ok = m_manager.CheckAttachmentCount(bot, WornBy(bot, "Guard"), Parcel(), m_owner, out string reason);
+
+            Assert.That(ok, Is.False);
+            Assert.That(reason, Does.Contain("land impact"));
+        }
+
+        [Test]
+        public void AStoredPrimAttachmentThatCannotBeCopiedFailsTheCheckInsteadOfBeingLeftOut()
+        {
+            SaveOutfit("Guard", PrimRow(ObjectAsset("A"), "A"), PrimRow(NoCopyObjectAsset(), "Sealed"));
+            UUID bot = UUID.Random();
+
+            bool ok = m_manager.CheckAttachmentCount(bot, WornBy(bot, "Guard"), Parcel(), m_owner, out string reason);
+
+            Assert.That(ok, Is.False);
+            Assert.That(reason, Does.Contain("Sealed").And.Contain("copied"));
+        }
+
+        [Test]
+        public void AnOutfitWithinTheLimitsPassesTheCheck()
+        {
+            SaveOutfit("Guard", PrimRow(ObjectAsset("A"), "A"), PrimRow(ObjectAsset("B"), "B", 7));
+            UUID bot = UUID.Random();
+
+            bool ok = m_manager.CheckAttachmentCount(bot, WornBy(bot, "Guard"), Parcel(), m_owner, out string reason);
+
+            Assert.That(ok, Is.True, reason);
+            Assert.That(reason, Is.Null);
         }
 
         [Test]

@@ -8,6 +8,8 @@ attachPoint - where to attach an object (ATTACH_*, 1 to 30 and 39 and up: a bot 
 
 Returns BOT_SUCCESS, BOT_NOT_FOUND (no such item in this prim, or no such outfit) or BOT_ERROR (the item is not acceptable, or the attach point is not one a bot can wear). The reason is said on the debug channel, as the other bot functions do.
 
+An outfit holds at most MaximumNumberOfBotOutfitAttachments attachments (38 unless the [BotSettings] setting says otherwise) and their land impact together must stay below MaxLandImpactAllowedByBotOutfitAttachments (5000); botOutfitAdd returns BOT_ERROR, with the reason on the debug channel, for an object that would take the outfit over either. Replacing an attachment of the same name adds none.
+
 An object is attached by name, so adding an item that has the same name as an attachment already in the outfit replaces that attachment, and different items may share an attach point.
 
 The checks are made when the item is added and not again. The outfit keeps working if the item is deleted from the prim, the prim is deleted or the object is given away; botOutfitRemove (or botRemoveOutfit) is how it leaves the outfit.

@@ -56,6 +56,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         private int m_maxNumberOfBots = 40;
         private int m_maxLandImpactAllowedByOutfitAttachments = 5000;
         private int m_maxOutfitsPerOwner = 40;
+        private int m_maxAttachmentsPerOutfit = 38;
         private readonly object m_outfitEditLock = new object();
 
         #endregion
@@ -73,6 +74,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 m_maxNumberOfBots = conf.GetInt("MaximumNumberOfBots", m_maxNumberOfBots);
                 m_maxLandImpactAllowedByOutfitAttachments = conf.GetInt("MaxLandImpactAllowedByBotOutfitAttachments", m_maxLandImpactAllowedByOutfitAttachments);
                 m_maxOutfitsPerOwner = conf.GetInt("MaximumNumberOfBotOutfits", m_maxOutfitsPerOwner);
+                m_maxAttachmentsPerOutfit = conf.GetInt("MaximumNumberOfBotOutfitAttachments", m_maxAttachmentsPerOutfit);
             }
         }
 
@@ -363,10 +365,24 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             return provider.GetItem(origItemID, UUID.Zero);
         }
 
+        /// <summary>
+        /// Whether a bot may wear what the appearance holds, here: no more attachments than
+        /// <c>MaximumNumberOfBotOutfitAttachments</c> (default 38, what an avatar can wear), a total land impact below
+        /// <c>MaxLandImpactAllowedByBotOutfitAttachments</c> (what botSetOutfit requires of an avatar's own), the parcel's and
+        /// region's room for it, and, for an attachment rezzed from a stored asset, an object that may be copied. Whatever
+        /// wrote the outfit, it is held to the limits <see cref="AddOutfitItem"/> holds an added item to.
+        /// </summary>
         public bool CheckAttachmentCount(UUID botID, AvatarAppearance appearance, ILandObject parcel, UUID originalOwner, out string reason)
         {
+            List<AvatarAttachment> attachments = appearance.GetAttachments();
+            if (attachments.Count > m_maxAttachmentsPerOutfit)
+            {
+                reason = "The outfit has " + attachments.Count + " attachments, the most a bot may wear is " + m_maxAttachmentsPerOutfit + ".";
+                return false;
+            }
+
             int landImpact = 0;
-            foreach (AvatarAttachment attachment in appearance.GetAttachments())
+            foreach (AvatarAttachment attachment in attachments)
             {
                 // get original itemID
                 UUID origItemID = attachment.ItemID ^ botID;
@@ -377,13 +393,29 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 if (item == null)
                     continue;//the item is gone from the owner's inventory
 
-                SceneObjectGroup grp = m_scene.GetObjectFromItem(item);
+                SceneObjectGroup grp = LoadAttachmentObject(item);
                 if (grp != null)
                 {
                     if ((grp.GetEffectivePermissions(true) & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
+                    {
+                        if (attachment.Source == AvatarAttachment.SourcePrimAsset)
+                        {
+                            // Nothing but botOutfitAdd writes these rows, and it refuses a no-copy object: this one got here
+                            // another way, and is not worn. (An attachment from the owner's inventory is still left out here and
+                            // refused, with a message to the owner, when it is rezzed: the item's own permissions say no.)
+                            reason = "'" + (attachment.Name ?? String.Empty) + "' cannot be copied, so a bot cannot wear it.";
+                            return false;
+                        }
                         continue;//No copy objects cannot be attached
+                    }
                     landImpact += grp.LandImpact;
                 }
+            }
+
+            if (landImpact >= m_maxLandImpactAllowedByOutfitAttachments)
+            {
+                reason = "The attachments have a land impact of " + landImpact + " together, more than a bot outfit's attachments may have (" + m_maxLandImpactAllowedByOutfitAttachments + ").";
+                return false;
             }
 
             if (!m_scene.CheckLandImpact(parcel, landImpact, out reason))
@@ -395,6 +427,19 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
             reason = null;
             return true;
+        }
+
+        /// <summary>The object an attachment's item holds, or null when it cannot be read as one (a missing or damaged asset).</summary>
+        private SceneObjectGroup LoadAttachmentObject(InventoryItemBase item)
+        {
+            try
+            {
+                return m_scene.GetObjectFromItem(item);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         public void InitialAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
@@ -701,9 +746,10 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             // What is added is checked before the outfit is read, so a refusal never touches it.
             AvatarAttachment attachment = null;
             AvatarWearable wearable = null;
+            int newLandImpact = 0;
             if (asset.Type == (sbyte)AssetType.Object)
             {
-                if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out reason))
+                if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out newLandImpact, out reason))
                     return BotOutfitResult.Error;
                 attachment = new AvatarAttachment(attachPoint, itemID, assetID) { Source = AvatarAttachment.SourcePrimAsset, Name = itemName };
             }
@@ -738,6 +784,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     List<AvatarAttachment> attachments = outfit.GetAttachments()
                         .Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal))   // the same item again replaces it
                         .ToList();
+                    if (!CheckOutfitTotals(ownerID, attachments, newLandImpact, itemName, out reason))
+                        return BotOutfitResult.Error;
                     attachments.Add(attachment);
                     outfit.SetAttachments(attachments);
                 }
@@ -758,18 +806,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         /// (a bot would otherwise wear a new copy of a no-copy object every time it is made), and may not weigh more than
         /// the outfit limit (<c>MaxLandImpactAllowedByBotOutfitAttachments</c>). Nothing is kept of the object but its asset.
         /// </summary>
-        private bool CheckObjectForOutfit(AssetBase asset, UUID itemID, string itemName, UUID ownerID, out string reason)
+        private bool CheckObjectForOutfit(AssetBase asset, UUID itemID, string itemName, UUID ownerID, out int landImpact, out string reason)
         {
-            SceneObjectGroup group;
-            try
-            {
-                var transient = new InventoryItemBase(itemID, ownerID) { AssetID = asset.FullID, Name = itemName, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object };
-                group = m_scene.GetObjectFromItem(transient);
-            }
-            catch (Exception)
-            {
-                group = null;
-            }
+            landImpact = 0;
+            var transient = new InventoryItemBase(itemID, ownerID) { AssetID = asset.FullID, Name = itemName, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object };
+            SceneObjectGroup group = LoadAttachmentObject(transient);
 
             if (group == null)
             {
@@ -786,6 +827,49 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             if (group.LandImpact >= m_maxLandImpactAllowedByOutfitAttachments)
             {
                 reason = "'" + itemName + "' has a land impact of " + group.LandImpact + ", more than a bot outfit's attachments may have.";
+                return false;
+            }
+
+            landImpact = group.LandImpact;
+            reason = null;
+            return true;
+        }
+
+        /// <summary>
+        /// What an outfit may hold in all, checked when an object is added to what it already has (the objects were checked
+        /// one by one before): the number of attachments, and the land impact of the whole outfit, the sum of the objects
+        /// already in it and the new one. Each object already stored is read to measure it (at most the setting's count of
+        /// them); one that is gone or damaged weighs nothing, as it is not worn.
+        /// </summary>
+        private bool CheckOutfitTotals(UUID ownerID, List<AvatarAttachment> kept, int newLandImpact, string itemName, out string reason)
+        {
+            if (kept.Count + 1 > m_maxAttachmentsPerOutfit)
+            {
+                reason = "The outfit already has " + kept.Count + " attachments, the most a bot may wear is " + m_maxAttachmentsPerOutfit + ". Remove one first (botOutfitRemove).";
+                return false;
+            }
+
+            int total = newLandImpact;
+            try
+            {
+                foreach (AvatarAttachment existing in kept)
+                {
+                    InventoryItemBase item = GetAttachmentItem(existing, existing.ItemID, ownerID);
+                    SceneObjectGroup group = item == null ? null : LoadAttachmentObject(item);
+                    if (group != null)
+                        total += group.LandImpact;
+                }
+            }
+            catch (Exception e)
+            {
+                // an item that cannot be read cannot be counted, and a limit that cannot be checked is not passed
+                reason = "The outfit's attachments could not be measured (" + e.Message + ").";
+                return false;
+            }
+
+            if (total >= m_maxLandImpactAllowedByOutfitAttachments)
+            {
+                reason = "With '" + itemName + "' the outfit's attachments would have a land impact of " + total + " together, more than a bot outfit's attachments may have (" + m_maxLandImpactAllowedByOutfitAttachments + ").";
                 return false;
             }
 
