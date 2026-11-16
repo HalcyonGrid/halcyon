@@ -43,6 +43,19 @@ Detach with **Ctrl-P Ctrl-Q**. (Ctrl-C would stop the server; Ctrl-D closes its 
 In the viewer (Firestorm, OpenSim version), add a grid with the login URI **`http://127.0.0.1:8002/`**, then log in as
 the account you made. A viewer on the same machine reaches the regions at `127.0.0.1`.
 
+### An account from before the system folders (brief 27)
+
+A grid whose accounts were made before brief 27 has accounts without the six system folders (Favorites, Current Outfit, My
+Outfits, Received Items, Settings, Materials); the login adds them. To get such an account on this grid, make one on the
+console as above (say `Old Account`), then delete its six folders in the database before it ever logs in:
+
+```sh
+docker compose -f deploy/compose/compose.yaml exec -T -e MYSQL_PWD=halcyon-test-root mysql mysql -uroot halcyon -e \
+  "DELETE f FROM inventoryfolders f JOIN users u ON u.UUID = f.agentID WHERE u.username = 'Old' AND u.lastname = 'Account' AND f.type IN (23,46,48,50,56,57)"
+```
+
+The first login then logs one warning per folder it created ("Created the missing system folder"), in the user server's log.
+
 ## What is published
 
 On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
