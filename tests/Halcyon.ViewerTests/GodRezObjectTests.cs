@@ -32,7 +32,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
 
         private static int s_channel = 1000;
-        private static readonly Vector3 DistinctScale = new Vector3(0.31f, 0.52f, 0.73f);
+        internal static readonly Vector3 DistinctScale = new Vector3(0.31f, 0.52f, 0.73f);
         private const string RezzedName = "God-like rez";
 
         private ChildProcess m_off, m_on;
@@ -97,7 +97,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>A box the avatar rezzes, names and takes into inventory: its asset is an object in the asset store.</summary>
-        private static async Task<UUID> MakeAnObjectAsset(ViewerAccount maker)
+        internal static async Task<UUID> MakeAnObjectAsset(ViewerAccount maker)
         {
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, maker))
             {
@@ -136,7 +136,7 @@ namespace Halcyon.IntegrationTests.Viewer
             return string.IsNullOrEmpty(asset) ? UUID.Zero : new UUID(asset);
         }
 
-        private static string Scalar(string sql, ViewerAccount account)
+        internal static string Scalar(string sql, ViewerAccount account)
         {
             using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
             {
@@ -149,7 +149,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        private static async Task<Primitive> RezBox(ViewerSession viewer, ViewerAccount account)
+        internal static async Task<Primitive> RezBox(ViewerSession viewer, ViewerAccount account)
         {
             List<Primitive> seen = new List<Primitive>();
             EventHandler<PrimEventArgs> handler = (s, e) =>
@@ -177,7 +177,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>An avatar in a region, with what it has heard and every object it has been told about.</summary>
-        private sealed class Visitor : IAsyncDisposable
+        internal sealed class Visitor : IAsyncDisposable
         {
             public ViewerAccount Account { get; private set; }
             public ViewerSession Viewer { get; private set; }
@@ -188,7 +188,7 @@ namespace Halcyon.IntegrationTests.Viewer
             public static async Task<Visitor> Enter(ViewerAccount account, string region)
             {
                 Visitor visitor = new Visitor { Account = account };
-                visitor.Viewer = await ViewerSession.LogIn(World, account, "uri:" + region + "&128&128&30");
+                visitor.Viewer = await ViewerSession.LogIn(World, account, region == null ? "last" : "uri:" + region + "&128&128&30");
                 visitor.Viewer.Client.Self.ChatFromSimulator += (s, e) => { lock (visitor.Heard) visitor.Heard.Add(e.Message); };
                 visitor.Viewer.Client.Objects.ObjectUpdate += (s, e) => { lock (visitor.Objects) visitor.Objects[e.Prim.ID] = e.Prim; };
                 visitor.Viewer.Client.Objects.ObjectProperties += (s, e) => { lock (visitor.Properties) visitor.Properties[e.Properties.ObjectID] = e.Properties; };
@@ -198,6 +198,9 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             public bool HasHeard(string message) { lock (Heard) return Heard.Contains(message); }
+
+            /// <summary>The first thing heard that starts with the text, or null.</summary>
+            public string HeardStartingWith(string start) { lock (Heard) return Heard.FirstOrDefault(m => m.StartsWith(start, StringComparison.Ordinal)); }
 
             public async Task Say(string message, int channel)
             {
@@ -222,7 +225,16 @@ namespace Halcyon.IntegrationTests.Viewer
             "        llSay(0, \"done\");\n    }\n}\n";
 
         /// <summary>Rezzes a box owned by the visitor, puts the listener script in it and waits for the script to say it is ready.</summary>
-        private async Task<Primitive> PrimWithTheScript(Visitor owner, int channel)
+        private Task<Primitive> PrimWithTheScript(Visitor owner, int channel)
+        {
+            return InstallScript(owner, ListenerScript.Replace("ASSET", m_asset.ToString()).Replace("CHANNEL", channel.ToString()));
+        }
+
+        /// <summary>
+        /// Rezzes a box owned by the visitor, makes a script in it with the text, as the viewer's editor saves one, and waits for
+        /// the script to say "ready" (so its state_entry has to).
+        /// </summary>
+        internal static async Task<Primitive> InstallScript(Visitor owner, string scriptText)
         {
             Primitive box = await RezBox(owner.Viewer, owner.Account);
 
@@ -257,7 +269,7 @@ namespace Halcyon.IntegrationTests.Viewer
             Uri uploadUrl = new Uri(((OSDMap)uploader.Body)["uploader"].AsString());
 
             using (HttpResponseMessage response = await s_http.PostAsync(uploadUrl,
-                new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(ListenerScript.Replace("ASSET", m_asset.ToString()).Replace("CHANNEL", channel.ToString())))))
+                new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(scriptText))))
             {
                 string result = await response.Content.ReadAsStringAsync();
                 Assert.That(result, Does.Not.Contain("errors"), "the script did not compile: " + result);
@@ -268,7 +280,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>An object that appeared: what the viewer was told of it, and its properties (the owner is there).</summary>
-        private sealed class Rezzed
+        internal sealed class Rezzed
         {
             public Primitive Prim;
             public Primitive.ObjectProperties Properties;
