@@ -67,6 +67,10 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
             // How passwords are stored and checked in this process (standalone mode checks them here; ADR 0021).
             Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(openSim.ConfigSource.Source.Configs["Security"]));
 
+            // Standalone viewer logins are throttled here (throttle_viewer_logins, default on); AdminApiStartup moves the counters
+            // to the admin API's token store when it has one.
+            Halcyon.Security.LoginThrottle.ConfigureViewer(openSim.ConfigSource.Source.Configs["Security"], null);
+
             InitializeCommsManager(openSim);
             if (m_commsManager != null)
             {

@@ -83,6 +83,7 @@ namespace OpenSim.Grid.UserServer
         protected JWTAuthenticator m_jwtAuthenticator;
 
         protected Halcyon.AdminApi.AdminApiServer m_adminApi;
+        private IConfig m_securityConfig;
 
         private bool m_useJwt;
 
@@ -219,6 +220,11 @@ namespace OpenSim.Grid.UserServer
 
             // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
             Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));
+
+            // Viewer logins are throttled by name and address (throttle_viewer_logins, default on), in this process until the
+            // admin API, if enabled, hands over its shared token store (below).
+            m_securityConfig = defaultConfig.Configs["Security"];
+            Halcyon.Security.LoginThrottle.ConfigureViewer(m_securityConfig, null);
             IConfig jwtConfig = defaultConfig.Configs["JWT"];
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;

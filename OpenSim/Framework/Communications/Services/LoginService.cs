@@ -319,6 +319,15 @@ namespace OpenSim.Framework.Communications.Services
                         "[LOGIN]: XMLRPC Client is {0} {1} on {2} {3}, start location is {4}",
                             clientChannel, clientVersion, clientPlatform, clientPlatformVer, startLocationRequest);
 
+                    // Throttled before the password is looked at, so the answer says nothing about the account.
+                    LoginThrottle throttle = Throttle;
+                    ThrottleDecision throttled = ThrottleAttempt(throttle, firstname + " " + lastname, IPaddr);
+                    if (!throttled.Allowed)
+                    {
+                        m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
+                        return logResponse.CreateTooManyAttemptsResponse(throttled.RetryAfter);
+                    }
+
                     if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, out userProfile, out PasswordOutcome passwordOutcome))
                     {
                         if (passwordOutcome == PasswordOutcome.LegacyDenied)
@@ -326,6 +335,8 @@ namespace OpenSim.Framework.Communications.Services
 
                         return logResponse.CreateLoginFailedResponse();
                     }
+
+                    ThrottleSucceeded(throttle, firstname + " " + lastname);
                 }
                 else
                 {
@@ -480,6 +491,56 @@ namespace OpenSim.Framework.Communications.Services
                         _loginsProcessing.Remove(loginUsername);
                     }
                 }
+            }
+        }
+
+        private LoginThrottle m_throttle;
+        private bool m_throttleSet;
+
+        /// <summary>
+        /// The viewer login's throttle (<c>[Security] throttle_viewer_logins</c>): the process's (<see cref="LoginThrottle.Viewer"/>)
+        /// unless one was set here; null for none.
+        /// </summary>
+        public LoginThrottle Throttle
+        {
+            get { return m_throttleSet ? m_throttle : LoginThrottle.Viewer; }
+            set
+            {
+                m_throttle = value;
+                m_throttleSet = true;
+            }
+        }
+
+        /// <summary>
+        /// Counts a viewer login attempt. Fails open: viewer logins do not depend on the admin API's store (ADR 0019 point 5), so a
+        /// store that cannot be reached lets the attempt through, with a warning that names no account.
+        /// </summary>
+        private static ThrottleDecision ThrottleAttempt(LoginThrottle throttle, string name, IPAddress address)
+        {
+            if (throttle == null)
+                return ThrottleDecision.Allow;
+            try
+            {
+                return throttle.AttemptAsync(name, address).GetAwaiter().GetResult();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); the attempt goes ahead unthrottled.", e.GetType().Name);
+                return ThrottleDecision.Allow;
+            }
+        }
+
+        private static void ThrottleSucceeded(LoginThrottle throttle, string name)
+        {
+            if (throttle == null)
+                return;
+            try
+            {
+                throttle.SucceededAsync(name).GetAwaiter().GetResult();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot forget a name's attempts ({0}).", e.GetType().Name);
             }
         }
 
