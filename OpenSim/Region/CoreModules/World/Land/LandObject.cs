@@ -215,6 +215,24 @@ namespace OpenSim.Region.CoreModules.World.Land
                     getSimulatorMaxPrimCount(this), regionFlags);
         }
 
+        /// <summary>
+        /// The teleport routing a parcel has after an update that may set its landing point (HalcyonGrid/halcyon#70).
+        /// A viewer resends the whole parcel with every edit, so a landing point that differs from the one the parcel had is a
+        /// new one; when that is set and the routing was and still is Anywhere, which would make the point do nothing, the
+        /// routing becomes Landing Point. The parcel's owner can set it back to Anywhere afterwards, and it stays so.
+        /// This differs from Second Life, which leaves the routing alone.
+        /// </summary>
+        public static byte RoutingAfterUpdate(byte oldRouting, Vector3 oldLandingPoint, byte requestedRouting, Vector3 requestedLandingPoint)
+        {
+            if (oldRouting == OpenSim.Region.Framework.Scenes.LandingType.Anywhere && requestedRouting == OpenSim.Region.Framework.Scenes.LandingType.Anywhere
+                && requestedLandingPoint != Vector3.Zero && requestedLandingPoint != oldLandingPoint)
+            {
+                return OpenSim.Region.Framework.Scenes.LandingType.LandingPoint;
+            }
+
+            return requestedRouting;
+        }
+
         public void updateLandProperties(LandUpdateArgs args, IClientAPI remote_client)
         {
             //Needs later group support
@@ -310,7 +328,7 @@ namespace OpenSim.Region.CoreModules.World.Land
 
             if (m_scene.Permissions.CanEditParcel(remote_client.AgentId, this, GroupPowers.SetLandingPoint))
             {
-                newData.LandingType = args.LandingType;
+                newData.LandingType = RoutingAfterUpdate(landData.LandingType, landData.UserLocation, args.LandingType, args.UserLocation);
                 newData.UserLocation = args.UserLocation;
                 newData.UserLookAt = args.UserLookAt;
             }
