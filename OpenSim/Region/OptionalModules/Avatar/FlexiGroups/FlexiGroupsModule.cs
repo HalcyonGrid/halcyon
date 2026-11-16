@@ -427,7 +427,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             try
             {
-                ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<IInventoryProviderSelector>().GetGroupsProvider();
+                ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetGroupsProvider();
                 InventoryFolderBase rootFolder = FindCreateGroupStorage(storage, groupId);
                 if (rootFolder != null)
                 {
@@ -453,7 +453,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             InventoryItemBase item;
             try
             {
-                ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<IInventoryProviderSelector>().GetGroupsProvider();
+                ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetGroupsProvider();
                 item = storage.GetItem(groupId, itemId, UUID.Zero);
                 // owner field is the group, let's restore the owner ID we stored in the group field
                 item.Owner = item.GroupID;
@@ -488,7 +488,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             try
             {
-                ICheckedInventoryStorage provider = ProviderRegistry.Instance.Get<IInventoryProviderSelector>().GetGroupsProvider();
+                ICheckedInventoryStorage provider = ProviderRegistry.Instance.Get<InventoryProviders>().GetGroupsProvider();
                 return provider.GetItem(ownerId, itemId, UUID.Zero);
             }
             catch (InventoryStorageException)

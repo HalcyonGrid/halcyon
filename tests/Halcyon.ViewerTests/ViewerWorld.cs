@@ -38,9 +38,12 @@ namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
     /// One grid for the whole run of the viewer tests: MySQL and WHIP (the set-up fixtures in the namespace above),
-    /// the user, grid and messaging servers, Aperture, and a simulator with one region at 1000,1000, everything
+    /// the user, grid and messaging servers, Aperture, the inventory service, and a simulator with one region at 1000,1000, everything
     /// started the way an operator would. Starting it takes about a minute, so the tests share it and make an
     /// account each (<see cref="CreateAccount"/>) instead of a world each.
+    ///
+    /// The inventory service serves the inventory capabilities the region hands out (ADR inventory/0002), against the same
+    /// MySQL database.
     ///
     /// The simulator and Aperture share the WHIP server, so an asset put there with <see cref="Assets"/> is what a
     /// viewer fetches through GetTexture and GetMesh.
@@ -49,16 +52,25 @@ namespace Halcyon.IntegrationTests.Viewer
     public class ViewerWorld
     {
         private const string ApertureToken = "viewer-tests-token";
+        public const string InventoryToken = "viewer-tests-inventory-token";
 
         /// <summary>The world the tests run in. Set once the whole run starts; null outside a run.</summary>
         public static ViewerWorld Current { get; private set; }
 
         private TestGrid m_grid;
         private ChildProcess m_aperture;
+        private ChildProcess m_inventory;
         private int m_nextAccount;
 
         public ChildProcess Simulator { get; private set; }
         public ChildProcess Aperture { get { return m_aperture; } }
+        public ChildProcess InventoryServer { get { return m_inventory; } }
+
+        /// <summary>The inventory service's viewer port, as the region gives it to viewers.</summary>
+        public string InventoryPublicUrl { get; private set; }
+
+        /// <summary>The inventory service's internal port: control routes and health.</summary>
+        public string InventoryControlUrl { get; private set; }
         public int SimulatorPort { get; private set; }
         public Guid RegionId { get; private set; }
 
@@ -96,6 +108,26 @@ namespace Halcyon.IntegrationTests.Viewer
             m_aperture = m_grid.Own(new ChildProcess("Halcyon.Aperture", "aperture", apertureDirectory, new[] { "-config=" + configPath }));
             await m_aperture.WaitForHttp("http://127.0.0.1:" + aperturePort + "/CAPS/HTT/TEST", TimeSpan.FromSeconds(60));
 
+            // The inventory service, from its sample (bin/inventoryserver.sample.toml), run where the library files are.
+            int inventoryViewerPort = ChildProcess.FreeTcpPort();
+            int inventoryInternalPort = ChildProcess.FreeTcpPort();
+            string inventoryDirectory = m_grid.NewDirectory("inventory-viewer-");
+            TestGrid.CopyDirectory(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory"), Path.Combine(inventoryDirectory, "inventory"));
+            string inventoryText = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventoryserver.sample.toml"));
+            inventoryText = Replace(inventoryText, "#listen_address = \"*\"", "listen_address = \"127.0.0.1\"", "inventoryserver.sample.toml");
+            inventoryText = Replace(inventoryText, "#viewer_port = 8004", "viewer_port = " + inventoryViewerPort, "inventoryserver.sample.toml");
+            inventoryText = Replace(inventoryText, "#internal_port = 8005", "internal_port = " + inventoryInternalPort, "inventoryserver.sample.toml");
+            inventoryText = Replace(inventoryText, "token = \"\"", "token = \"" + InventoryToken + "\"", "inventoryserver.sample.toml");
+            inventoryText = Replace(inventoryText, "inventory_connection_string = \"\"",
+                "inventory_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"", "inventoryserver.sample.toml");
+            string inventoryConfig = Path.Combine(inventoryDirectory, "inventoryserver.toml");
+            File.WriteAllText(inventoryConfig, inventoryText);
+
+            m_inventory = m_grid.Own(new ChildProcess("Halcyon.InventoryServer", inventoryDirectory, "-config=" + inventoryConfig));
+            await m_inventory.WaitForReady(inventoryInternalPort, TimeSpan.FromSeconds(60));
+            InventoryPublicUrl = "http://127.0.0.1:" + inventoryViewerPort;
+            InventoryControlUrl = "http://127.0.0.1:" + inventoryInternalPort;
+
             SimulatorPort = ChildProcess.FreeTcpPort();
             RegionId = Guid.NewGuid();
             Simulator = m_grid.StartSimulator(SimulatorPort, RegionId, WhipServer.Url, config =>
@@ -104,6 +136,11 @@ namespace Halcyon.IntegrationTests.Viewer
                 startup.Set("use_aperture_server", true);
                 startup.Set("aperture_server_port", aperturePort);
                 startup.Set("aperture_server_caps_token", ApertureToken);
+
+                IConfig inventory = config.Configs["InventoryService"] ?? config.AddConfig("InventoryService");
+                inventory.Set("public_url", InventoryPublicUrl);
+                inventory.Set("control_urls", InventoryControlUrl);
+                inventory.Set("token", InventoryToken);
             });
             await Simulator.WaitForReady(SimulatorPort, TimeSpan.FromSeconds(180));
         }
@@ -119,7 +156,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The ends of the logs of every process, for a failure message.</summary>
         public string Logs()
         {
-            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail();
+            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail();
         }
 
         /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>
@@ -150,9 +187,9 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        private static string Replace(string text, string from, string to)
+        private static string Replace(string text, string from, string to, string file = "aperture.sample.toml")
         {
-            Assert.That(text, Does.Contain(from), "aperture.sample.toml no longer has the line this fixture edits: " + from);
+            Assert.That(text, Does.Contain(from), file + " no longer has the line this fixture edits: " + from);
             return text.Replace(from, to);
         }
     }

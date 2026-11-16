@@ -42,7 +42,7 @@ namespace Halcyon.Data.Inventory.MySQL
     public class MySqlInventoryPlugin : IInventoryStoragePlugin
     {
         private MySqlInventoryStorage _storage;
-        private InventoryProviderSelector _storageSelector;
+        private InventoryProviders _storageSelector;
 
         #region IInventoryStoragePlugin Members
 
@@ -51,8 +51,8 @@ namespace Halcyon.Data.Inventory.MySQL
             _storage = new MySqlInventoryStorage(settings.InventorySource);
 
             // ProviderRegistry.Instance.RegisterInterface<IInventoryStoragePlugin>(this);
-            _storageSelector = new InventoryProviderSelector(settings.CoreConnectionString, _storage);
-            ProviderRegistry.Instance.RegisterInterface<IInventoryProviderSelector>(_storageSelector);
+            _storageSelector = new InventoryProviders(_storage);
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(_storageSelector);
         }
 
         public IInventoryStorage GetStorage()

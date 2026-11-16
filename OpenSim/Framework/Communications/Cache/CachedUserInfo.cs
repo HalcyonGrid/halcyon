@@ -303,16 +303,16 @@ namespace OpenSim.Framework.Communications.Cache
 
         public InventoryFolderBase GetFolderAttributes(UUID folderId)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            InventoryFolderBase folderInfo = inventorySelect.GetProvider(m_userProfile.ID).GetFolderAttributes(folderId);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            InventoryFolderBase folderInfo = inventorySelect.GetProvider().GetFolderAttributes(folderId);
 
             return folderInfo;
         }
 
         public InventoryFolderBase GetFolderAttributesChecked(UUID folderId)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            InventoryFolderBase folderInfo = inventorySelect.GetCheckedProvider(m_userProfile.ID).GetFolderAttributes(m_userProfile.ID, folderId);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            InventoryFolderBase folderInfo = inventorySelect.GetCheckedProvider().GetFolderAttributes(m_userProfile.ID, folderId);
 
             return folderInfo;
         }
@@ -321,8 +321,8 @@ namespace OpenSim.Framework.Communications.Cache
         {
             try
             {
-                IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                InventoryItemBase itemInfo = inventorySelect.GetCheckedProvider(m_userProfile.ID).GetItem(m_userProfile.ID, itemId, UUID.Zero);
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                InventoryItemBase itemInfo = inventorySelect.GetCheckedProvider().GetItem(m_userProfile.ID, itemId, UUID.Zero);
 
                 return itemInfo;
             }
@@ -390,10 +390,10 @@ namespace OpenSim.Framework.Communications.Cache
             createdBaseFolder.Type = (short)folderType;
             createdBaseFolder.Version = 1;
 
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
             try
             {
-                inventorySelect.GetCheckedProvider(m_userProfile.ID).CreateFolder(UserProfile.ID, createdBaseFolder);
+                inventorySelect.GetCheckedProvider().CreateFolder(UserProfile.ID, createdBaseFolder);
             }
             catch (InventoryStorageException)
             {
@@ -423,10 +423,10 @@ namespace OpenSim.Framework.Communications.Cache
         {
             // Through the checked storage, so the folder rules apply: a type or parent that is refused is dropped
             // and the name still changes.
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
             try
             {
-                inventorySelect.GetCheckedProvider(m_userProfile.ID).SaveFolder(m_userProfile.ID, baseFolder);
+                inventorySelect.GetCheckedProvider().SaveFolder(m_userProfile.ID, baseFolder);
             }
             catch (InventoryStorageException)
             {
@@ -453,8 +453,8 @@ namespace OpenSim.Framework.Communications.Cache
         {
             try
             {
-                IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                inventorySelect.GetCheckedProvider(m_userProfile.ID).MoveFolder(m_userProfile.ID, folderID, parentID);
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                inventorySelect.GetCheckedProvider().MoveFolder(m_userProfile.ID, folderID, parentID);
                 return true;
             }
             catch (InventoryStorageException)
@@ -475,8 +475,8 @@ namespace OpenSim.Framework.Communications.Cache
         {
             try
             {
-                IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                inventorySelect.GetCheckedProvider(m_userProfile.ID).PurgeFolderContents(m_userProfile.ID, folder.ID);
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                inventorySelect.GetCheckedProvider().PurgeFolderContents(m_userProfile.ID, folder.ID);
 
                 return true;
             }
@@ -498,8 +498,8 @@ namespace OpenSim.Framework.Communications.Cache
         {
             try
             {
-                IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                inventorySelect.GetCheckedProvider(m_userProfile.ID).PurgeFolder(m_userProfile.ID, folder.ID);
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                inventorySelect.GetCheckedProvider().PurgeFolder(m_userProfile.ID, folder.ID);
 
                 return true;
             }
@@ -532,8 +532,8 @@ namespace OpenSim.Framework.Communications.Cache
                 }
             }
 
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            selector.GetCheckedProvider(m_userProfile.ID).CreateItem(m_userProfile.ID, item);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            selector.GetCheckedProvider().CreateItem(m_userProfile.ID, item);
 
             
 
@@ -573,8 +573,8 @@ namespace OpenSim.Framework.Communications.Cache
         /// <param name="itemInfo"></param>
         public void UpdateItem(InventoryItemBase item)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            selector.GetProvider(item.Owner).SaveItem(item);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            selector.GetProvider().SaveItem(item);
         }
 
         /// <summary>
@@ -590,8 +590,8 @@ namespace OpenSim.Framework.Communications.Cache
         /// </returns>
         public bool DeleteItem(InventoryItemBase item)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage provider = selector.GetProvider(item.Owner);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage provider = selector.GetProvider();
             provider.PurgeItem(item);
 
             return true;
@@ -607,8 +607,8 @@ namespace OpenSim.Framework.Communications.Cache
         /// <returns>true if the request was queued or successfully processed, false otherwise</returns>
         public bool SendInventoryDecendents(IClientAPI client, UUID folderID, bool fetchFolders, bool fetchItems)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            InventoryFolderBase folder = selector.GetCheckedProvider(client.AgentId).GetFolder(client.AgentId, folderID);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            InventoryFolderBase folder = selector.GetCheckedProvider().GetFolder(client.AgentId, folderID);
 
             List<InventoryFolderBase> subFolders = new List<InventoryFolderBase>();
             List<InventoryItemBase> items = new List<InventoryItemBase>();
@@ -634,8 +634,8 @@ namespace OpenSim.Framework.Communications.Cache
         /// <returns>null if no appropriate folder exists</returns>
         public InventoryFolderBase FindFolderForType(int type)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage provider = inventorySelect.GetProvider(m_userProfile.ID);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage provider = inventorySelect.GetProvider();
 
             UUID cachedId;
             bool cached;
@@ -702,8 +702,8 @@ namespace OpenSim.Framework.Communications.Cache
         // Searches the parentage tree for an ancestor folder with a matching type (e.g. Trash)
         public InventoryFolderBase FindTopLevelFolderFor(UUID folderID)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage provider = inventorySelect.GetProvider(m_userProfile.ID);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage provider = inventorySelect.GetProvider();
             InventoryFolderBase folder;
             try
             {
@@ -726,8 +726,8 @@ namespace OpenSim.Framework.Communications.Cache
         {
             try
             {
-                IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                InventoryItemBase itemInfo = inventorySelect.GetCheckedProvider(m_userProfile.ID).GetItem(m_userProfile.ID, itemId, UUID.Zero);
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                InventoryItemBase itemInfo = inventorySelect.GetCheckedProvider().GetItem(m_userProfile.ID, itemId, UUID.Zero);
                 if (itemInfo != null)
                 {
                     ItemReceive(itemInfo, null);
@@ -748,36 +748,36 @@ namespace OpenSim.Framework.Communications.Cache
 
         public void MoveItemToTrash(InventoryItemBase item, InventoryFolderBase trashFolder)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            inventorySelect.GetProvider(item.Owner).SendItemToTrash(item, trashFolder.ID);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            inventorySelect.GetProvider().SendItemToTrash(item, trashFolder.ID);
         }
 
         public void CheckedDeleteItem(UUID userId, UUID inventoryID)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider(userId);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
             provider.PurgeItem(userId, inventoryID);
         }
 
         public InventoryFolderBase GetFolder(UUID folderId)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider(m_userProfile.ID);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
 
             return provider.GetFolder(m_userProfile.ID, folderId);
         }
 
         public void MoveItem(UUID itemId, UUID folderID)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider(m_userProfile.ID);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
             provider.MoveItem(m_userProfile.ID, itemId, folderID);
         }
 
         public void ModifyAndMoveItem(InventoryItemBase item, UUID folderID)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider(m_userProfile.ID);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
             provider.ModifyAndMoveItem(m_userProfile.ID, item, folderID);
         }
     }

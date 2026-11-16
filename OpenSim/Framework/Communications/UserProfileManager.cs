@@ -1182,8 +1182,8 @@ namespace OpenSim.Framework.Communications
 
         private void CreateInventorySkel(UserProfileData userProf)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage storage = inventorySelect.GetProvider(userProf.ID);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage storage = inventorySelect.GetProvider();
 
             // The root first, then what hangs off it: the one definition of the skeleton (InventorySkeleton).
             foreach (InventoryFolderBase folder in InventorySkeleton.Create(userProf.ID))

@@ -284,8 +284,8 @@ namespace OpenSim.Region.CoreModules.World.Archiver
 
         private void CollectCreatedAssetIdsFromUserInventory(UUID creatorId, C5.HashSet<UUID> retAssets)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage provider = selector.GetProvider(creatorId);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage provider = selector.GetProvider();
 
             List<InventoryFolderBase> skel = provider.GetInventorySkeleton(creatorId);
             foreach (InventoryFolderBase folder in skel)

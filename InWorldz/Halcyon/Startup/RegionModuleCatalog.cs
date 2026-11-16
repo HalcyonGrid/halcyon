@@ -71,6 +71,7 @@ namespace OpenSim
             new RegionModuleEntry("OpenSim.Region.CoreModules.Capabilities.EventQueueGetModule", typeof(OpenSim.Region.CoreModules.Capabilities.EventQueueGetModule)),
             new RegionModuleEntry("GroupCapsModule", typeof(OpenSim.Region.CoreModules.Capabilities.GroupCapsModule)),
             new RegionModuleEntry("OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule", typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule)),
+            new RegionModuleEntry("OpenSim.Region.CoreModules.Capabilities.InventoryServiceModule", typeof(OpenSim.Region.CoreModules.Capabilities.InventoryServiceModule)),
             new RegionModuleEntry("OpenSim.Region.CoreModules.Capabilities.MeshUploadFlagModule", typeof(OpenSim.Region.CoreModules.Capabilities.MeshUploadFlagModule)),
             new RegionModuleEntry("RegionConsoleModule", typeof(OpenSim.Region.CoreModules.Capabilities.RegionConsoleModule)),
             new RegionModuleEntry("RenderMaterialsModule", typeof(OpenSim.Region.CoreModules.Capabilities.RenderMaterialsModule)),

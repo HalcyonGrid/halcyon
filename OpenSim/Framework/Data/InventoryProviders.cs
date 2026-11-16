@@ -28,23 +28,25 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using OpenSim.Data;
-using LibreMetaverse;
-using OpenSim.Framework;
-
-namespace Halcyon.Data.Inventory.MySQL
+namespace OpenSim.Data
 {
-    public class InventoryProviderSelector : IInventoryProviderSelector
+    /// <summary>
+    /// The inventory storage of this process, in the three forms its callers use: the storage itself, the storage
+    /// checked against the caller's ownership and the folder rules (<see cref="CheckedInventoryStorage"/>,
+    /// <see cref="InventoryFolderRules"/>), and the checked storage without the folder rules, for the groups' notice
+    /// attachments. Registered in <c>ProviderRegistry</c> by <c>MySqlInventoryPlugin</c>.
+    ///
+    /// This was <c>IInventoryProviderSelector</c>, whose choice of storage per user served the migration to Cassandra, gone
+    /// since 2018. One implementation was left, so the interface and the per-user argument went (ADR inventory/0002, open
+    /// question 5; AGENTS.md rule 2).
+    /// </summary>
+    public sealed class InventoryProviders
     {
-        private MySqlInventoryStorage _storage;
-        private ICheckedInventoryStorage _checkedStorage;
-        private ICheckedInventoryStorage _groupsStorage;
+        private readonly IInventoryStorage _storage;
+        private readonly ICheckedInventoryStorage _checkedStorage;
+        private readonly ICheckedInventoryStorage _groupsStorage;
 
-        public InventoryProviderSelector(string coreConnString, MySqlInventoryStorage storage)
+        public InventoryProviders(IInventoryStorage storage)
         {
             _storage = storage;
             _checkedStorage = new CheckedInventoryStorage(_storage);
@@ -54,16 +56,19 @@ namespace Halcyon.Data.Inventory.MySQL
             _groupsStorage = new CheckedInventoryStorage(_storage, false);
         }
 
-        public IInventoryStorage GetProvider(UUID userId)
+        /// <summary>The storage with no checks.</summary>
+        public IInventoryStorage GetProvider()
         {
             return _storage;
         }
 
-        public ICheckedInventoryStorage GetCheckedProvider(UUID userId)
+        /// <summary>The storage checked against the caller's ownership and the folder rules.</summary>
+        public ICheckedInventoryStorage GetCheckedProvider()
         {
             return _checkedStorage;
         }
 
+        /// <summary>The checked storage for the groups' notice attachments, without the folder rules.</summary>
         public ICheckedInventoryStorage GetGroupsProvider()
         {
             return _groupsStorage;

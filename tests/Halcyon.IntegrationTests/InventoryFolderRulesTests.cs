@@ -56,7 +56,7 @@ namespace Halcyon.IntegrationTests
         private const ushort ScenePort = 9311;
 
         private MySqlInventoryStorage m_storage;
-        private InventoryProviderSelector m_selector;
+        private InventoryProviders m_selector;
         private Scene m_scene;
 
         private UUID m_agent;
@@ -71,8 +71,8 @@ namespace Halcyon.IntegrationTests
             try { Util.InitThreadPool(Util.PoolSelection.LongIO, 4); }
             catch (InvalidOperationException) { /* already started by an earlier fixture */ }
             m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
-            m_selector = new InventoryProviderSelector(HalcyonDatabase.CoreConnectionString, m_storage);
-            ProviderRegistry.Instance.RegisterInterface<IInventoryProviderSelector>(m_selector);
+            m_selector = new InventoryProviders(m_storage);
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(m_selector);
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
         }
 
@@ -185,7 +185,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheRootIsNeverRemovedOrPurged()
         {
-            ICheckedInventoryStorage storage = m_selector.GetCheckedProvider(m_agent);
+            ICheckedInventoryStorage storage = m_selector.GetCheckedProvider();
 
             Assert.That(() => storage.PurgeFolder(m_agent, m_root.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("RootRemoval"));
             Assert.That(() => storage.PurgeFolderContents(m_agent, m_root.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("RootRemoval"));
@@ -362,7 +362,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ASystemFolderIsNotRemovedOrTrashed()
         {
-            ICheckedInventoryStorage storage = m_selector.GetCheckedProvider(m_agent);
+            ICheckedInventoryStorage storage = m_selector.GetCheckedProvider();
 
             Assert.That(() => storage.PurgeFolder(m_agent, Notecards.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("SystemFolderRemoval"));
             Assert.That(() => storage.SendFolderToTrash(m_agent, Notecards.ID, Trash.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("SystemFolderRemoval"));
@@ -496,7 +496,7 @@ namespace Halcyon.IntegrationTests
             notecards.Type = -1;
             notecards.ParentID = Objects.ID;
 
-            m_selector.GetCheckedProvider(m_agent).SaveFolder(m_agent, notecards);
+            m_selector.GetCheckedProvider().SaveFolder(m_agent, notecards);
 
             Assert.That(notecards.Type, Is.EqualTo((short)7));
             Assert.That(notecards.ParentID, Is.EqualTo(m_root.ID));
@@ -546,7 +546,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Stored(groupRoot.ID), Is.Not.Null);
 
             InventoryFolderBase second = new InventoryFolderBase { ID = UUID.Random(), Owner = m_agent, Type = 8, ParentID = UUID.Zero, Name = "Second root" };
-            Assert.That(() => m_selector.GetCheckedProvider(m_agent).CreateFolder(m_agent, second), Throws.TypeOf<InventoryRuleException>());
+            Assert.That(() => m_selector.GetCheckedProvider().CreateFolder(m_agent, second), Throws.TypeOf<InventoryRuleException>());
             Assert.That(Stored(second.ID), Is.Null);
         }
     }

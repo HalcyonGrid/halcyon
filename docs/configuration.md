@@ -178,6 +178,19 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 | `inventory_connection_string` | `legacy_inventory_source` | MySQL connection string for inventory. |
 | `legacy_inventory_source` | the `core_connection_string` | Where inventory lives when `inventory_connection_string` is not set. |
 
+## [InventoryService]
+
+The inventory service (`Halcyon.InventoryServer`, ADR inventory/0002) serves the viewer's inventory capabilities; the region
+hands viewers its URLs and registers each agent's capability with it. The service is required: a region without all three keys
+offers no inventory capabilities and logs a warning at start-up. The service's own file, `inventoryserver.toml`, is described in
+`bin/inventoryserver.sample.toml`; the protocol in [inventory/api.md](inventory/api.md).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `public_url` | none | The service's viewer port as viewers reach it, for example `http://inventory.example.org:8004`. |
+| `control_urls` | none | The internal port of each copy of the service (a TOML array, or text with commas), for example `["http://10.0.0.5:8005"]`. |
+| `token` | none | The token sent with every control call; must equal the service's `[InventoryServer] token`. |
+
 ## [Health]
 
 The health endpoints (ADR 0028).

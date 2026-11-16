@@ -34,6 +34,7 @@
     <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->

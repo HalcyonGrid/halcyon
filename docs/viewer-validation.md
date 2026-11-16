@@ -114,3 +114,12 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
       folders only once AISv3, brief 18, exists; until then, use Firestorm 6.6.15 or Cool VL Viewer.)
 - [ ] **System folders stay.** Try to drag the Trash, Clothing or Objects into another folder, and to
       delete one: the viewer refuses or the folder is back at the next login.
+
+### Brief 18: the inventory service
+
+- [ ] **Inventory is served by the inventory service.** With `Halcyon.InventoryServer` running and `[InventoryService]` set in
+      the region, log in and open every system folder and the Library: contents list as before. The viewer's log shows the
+      inventory capabilities' URLs on the service's port (8004), not the region's.
+- [ ] **Without the service.** Stop `Halcyon.InventoryServer`: folders already open stay; folders not yet fetched stay empty
+      ("Fetching") until it is back, and within a minute of its return they fill (the region renews its registrations every
+      60 seconds).

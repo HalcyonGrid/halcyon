@@ -1134,8 +1134,8 @@ namespace OpenSim.Framework.Communications.Services
         /// </param>
         protected void AddActiveGestures(LoginResponse response, UserProfileData theUser)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage inventory = inventorySelect.GetProvider(theUser.ID);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage inventory = inventorySelect.GetProvider();
 
             List<InventoryItemBase> gestures = null;
             try
@@ -1169,8 +1169,8 @@ namespace OpenSim.Framework.Communications.Services
         /// <exception cref='System.Exception'>This will be thrown if there is a problem with the inventory service</exception>
         protected InventoryData GetInventorySkeleton(UUID userID)
         {
-            IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            IInventoryStorage inventory = inventorySelect.GetProvider(userID);
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            IInventoryStorage inventory = inventorySelect.GetProvider();
 
             // Before the skeleton is read for the response: add the system folders the account lacks (and, since the
             // account may have lost its root, repair it). Firestorm 6.6.16 and later cannot create them itself.

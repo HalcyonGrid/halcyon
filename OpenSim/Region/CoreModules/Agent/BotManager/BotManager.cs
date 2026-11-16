@@ -331,8 +331,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 if (origItemID == UUID.Zero)
                     continue;
 
-                IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                var provider = inventorySelect.GetProvider(originalOwner);
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                var provider = inventorySelect.GetProvider();
                 InventoryItemBase item = provider.GetItem(origItemID, UUID.Zero);
 
                 SceneObjectGroup grp = m_scene.GetObjectFromItem(item);
@@ -371,8 +371,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 // Are we already attached?
                 if (sp.Appearance.GetAttachmentForItem(origItemID) == null)
                 {
-                    IInventoryProviderSelector inventorySelect = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-                    var provider = inventorySelect.GetProvider(originalOwner);
+                    InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                    var provider = inventorySelect.GetProvider();
                     InventoryItemBase item = provider.GetItem(origItemID, UUID.Zero);
                     if ((item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
                     {

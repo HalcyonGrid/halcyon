@@ -256,8 +256,8 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheFolderForATypeIsReadFreshAndARootStandInIsNotCached()
         {
-            ProviderRegistry.Instance.RegisterInterface<IInventoryProviderSelector>(
-                new InventoryProviderSelector(HalcyonDatabase.CoreConnectionString, m_storage));
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(
+                new InventoryProviders(m_storage));
             CachedUserInfo user = new CachedUserInfo(null, new UserProfileData { ID = m_agent }, new List<FriendListItem>());
             const short marketplace = 53; // no skeleton folder has this type
 

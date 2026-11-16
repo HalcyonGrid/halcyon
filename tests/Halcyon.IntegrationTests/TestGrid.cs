@@ -296,7 +296,7 @@ namespace Halcyon.IntegrationTests
             return System.Security.SecurityElement.Escape(value);
         }
 
-        private static void CopyDirectory(string source, string destination)
+        public static void CopyDirectory(string source, string destination)
         {
             Directory.CreateDirectory(destination);
 

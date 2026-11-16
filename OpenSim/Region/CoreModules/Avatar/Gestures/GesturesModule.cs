@@ -64,16 +64,16 @@ namespace OpenSim.Region.CoreModules.Avatar.Gestures
         
         public virtual void ActivateGestures(IClientAPI client, List<UUID> gestureIds)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider(client.AgentId);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
 
             provider.ActivateGestures(client.AgentId, gestureIds);
         }
 
         public virtual void DeactivateGesture(IClientAPI client, List<UUID> gestureIds)
         {
-            IInventoryProviderSelector selector = ProviderRegistry.Instance.Get<IInventoryProviderSelector>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider(client.AgentId);
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
 
             provider.DeactivateGestures(client.AgentId, gestureIds);
         }        

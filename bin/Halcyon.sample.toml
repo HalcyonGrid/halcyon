@@ -214,6 +214,17 @@
     #  Defaults to the value of Startup/core_connection_string
     #inventory_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
 
+# The inventory service (Halcyon.InventoryServer, bin/inventoryserver.sample.toml) serves the viewer's inventory
+#  capabilities. It is required: uncomment this section and set all three, or the region offers none of them,
+#  viewers fetch inventory over UDP and Firestorm 7 cannot create folders.
+#[InventoryService]
+    # Its viewer port as viewers reach it.
+    #public_url = "http://127.0.0.1:8004"
+    # The internal port of every copy of the service.
+    #control_urls = ["http://127.0.0.1:8005"]
+    # Must match [InventoryServer] token in inventoryserver.toml. Anyone who knows it can register a capability for any agent.
+    #token = ""
+
 [StandAlone]
     # StandAlone is often used for simple test setups with one region.
     # Provide information to a standalone boot.
