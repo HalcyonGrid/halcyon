@@ -68,8 +68,8 @@ Reading the toolkit's source to build them showed the following; none of it is a
 - **`NoPass` could be used as a credential.** The login code also accepts a password whose `$1$` form
   equals the stored hash, so a hand-built client sending `$1$NoPass` entered a disabled account. Fixed
   in both login services, and the wider clause (the stored hash accepted as a credential for any account) is gone
-  with the Argon2id work (ADR 0021), except for an account with an empty salt that has not logged in since
-  ([security.md](security.md)).
+  with the Argon2id work (ADR 0021, amended). That includes the oldest accounts' bare `md5(password)` form, which cannot be told
+  from the website's empty-salt hash; such an account needs a reset ([security.md](security.md)).
 - **A password reset by the website could take minutes to reach the login.** The user manager kept the
   account in a cache for five minutes and `forceRefresh` did not bypass it for the profile, so the password
   columns the login saw could be five minutes old. The login now reads the password columns from the

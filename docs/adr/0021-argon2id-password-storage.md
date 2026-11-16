@@ -1,6 +1,6 @@
 # 0021. Passwords are stored with Argon2id, upgraded on login
 
-- Status: Accepted (decided; the library and parameters proven by a spike; implementation is handoff brief 13)
+- Status: Accepted (decided; the library and parameters proven by a spike; implemented by handoff brief 13; point 6 amended 2026-11-15, see below)
 - Date: 2026-11-12
 - Refines: 0019 and 0020 (their login and account code uses the verifier defined here; 0020's deferral of a stronger hash is lifted)
 
@@ -44,3 +44,13 @@ Constraints from ADR 0018: website toolkits register accounts by inserting a `us
 - Spike, 2026-11-12 (throwaway console program, net11.0, BouncyCastle.Cryptography 2.7.0): the RFC 9106 section 5.3 Argon2id test vector reproduces exactly; hashing a viewer-style secret costs about 102 ms at 19 MiB and 2 iterations, 130 ms at 45 MiB and 1, 474 ms at 64 MiB and 3 (one thread, development machine).
 - Package checks, 2026-11-12: BouncyCastle.Cryptography 2.7.0 (2026-07-30; bcgit/bc-csharp pushed 2026-10-30); Geralt 4.5.0 (2026-10-31); NSec 26.4.0 (2026-04-30); Konscious 1.3.1 (2024-06); Isopoh 2.0.0 (2023-08).
 - Related: 0018, 0019, 0020, handoff brief 13.
+
+## Amendment (2026-11-15, the owner, after the implementation)
+
+Point 6 allowed the unsalted legacy form `md5(password)` when `passwordSalt` is empty. Building it showed that the form cannot be told from what
+a website toolkit writes: the toolkit registers every account with an empty salt, as `md5(md5(password) + ":")`. For all of those accounts the
+clause accepted the stored hash as the credential until the owner's first login, and a login that way stored Argon2id over the hash, locking the
+owner out. **The owner decided that no site is to be left with that hole: the unsalted form is no longer verified.** The only legacy form is
+`md5(secret + ":" + salt)`, with an empty salt as the toolkit writes it. An account that really stores a bare `md5(password)` is refused until an
+operator resets its password (`reset user password`). Point 6's other rules stand: no stored value is a credential, comparisons are constant-time.
+Toolkit authors should write a non-empty salt from now on (the upgrade guide, handoff brief 09 part 2, supplies the change); the verifier accepts either.

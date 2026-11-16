@@ -54,16 +54,16 @@ placeholder in `passwordHash` and an empty `passwordSalt`. **Nothing in Halcyon 
 **Migration is by login and never in bulk**, because only someone who logs in reveals the secret. An account that never logs in
 stays on MD5 until you decide otherwise (`legacy_password_hashes`, below).
 
-### Something to know about accounts a website registered
+### Accounts the original software stored as a bare `md5(password)`
 
-A website toolkit registers accounts with an **empty** salt. The oldest accounts of the original software stored `md5(password)`
-with no salt either. The two cannot be told apart, so for an account with an empty salt and an old hash the server also accepts
-the stored hash itself as the login secret (the original software's behaviour). **Until that account's owner logs in once,
-whoever can read the `users` table can log in as them without cracking anything.** That login also stores Argon2id over the hash it was given, so the owner's own password stops working until it is reset: one read of the table is enough for a lasting takeover of every such account that has not logged in yet. For an account with a non-empty salt that
-clause does not exist, and neither does it for any account after its first login. The remedy is the same as for the rest of
-the migration: encourage a login, and set `legacy_password_hashes = "deny"` once most active people have done so; an inactive
-account is then refused until its password is reset. (An earlier version of Halcyon accepted the stored hash of *every*
-account as a credential, `NoPass` included; that is gone.)
+The original software's oldest accounts stored `md5(password)` itself, with no salt, and accepted the stored hash as the login
+secret. Halcyon **does not**: the only legacy form it checks is `md5(secret + ":" + salt)`, which is what a website toolkit writes
+(with an empty salt) and what a salted account has. Accepting the bare form would make the stored hash a credential, for
+every website account too, because the two cannot be told apart. So **no stored value is ever a credential**: someone who reads the
+`users` table cannot log in with what they read, whatever state the account is in.
+
+The price falls on an account that really does store a bare `md5(password)`, if a grid has one: its owner is refused, even with the
+right password, until an operator runs `reset user password` for them. Nothing is written to such an account by a failed login.
 
 ## Settings
 

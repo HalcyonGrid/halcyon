@@ -12,7 +12,7 @@ namespace Halcyon.Security
         /// <summary>Accounts that still have only the legacy MD5 hash and are not blocked: they upgrade at their next login.</summary>
         public long LegacyOnly { get; set; }
 
-        /// <summary>Of <see cref="LegacyOnly"/>, those with an empty salt: every account a website toolkit registered, and the oldest accounts.</summary>
+        /// <summary>Of <see cref="LegacyOnly"/>, those with an empty salt: the accounts a website toolkit registered (it writes an empty salt today); a toolkit that salts moves its accounts out of this count.</summary>
         public long UnsaltedLegacy { get; set; }
 
         /// <summary>Accounts that cannot log in: <c>passwordHash</c> is <c>NoPass</c>, or the salt is the email.</summary>
