@@ -382,71 +382,6 @@ namespace OpenSim.Region.Framework.Scenes
             return presence.Appearance.GetAttachpoint(itemID) != 0;
         }
 
-        bool MatchInventoryRootPartStoredOwner(InventoryItemBase item, int index, UUID who)
-        {
-            AssetBase rezAsset = CommsManager.AssetCache.GetAsset(item.AssetID, AssetRequestInfo.InternalRequest());
-
-            if (rezAsset == null)
-                return true;    // there's no serialized data so assume that it's ok to change perms
-            if (rezAsset.Type != (sbyte)LibreMetaverse.AssetType.Object)
-                return true;    // there's no serialized data so assume that it's ok to change perms
-
-            ISerializationEngine engine;
-            SceneObjectPart part = null;
-
-            if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(rezAsset.Data))
-            {
-                if (item.ContainsMultipleItems)
-                {
-                    CoalescedObject obj = engine.InventoryObjectSerializer.DeserializeCoalescedObjFromInventoryBytes(rezAsset.Data);
-                    
-                    int idx = 0;
-                    SceneObjectGroup foundGroup = null;
-                    foreach (SceneObjectGroup grp in obj.Groups)
-                    {
-                        if (idx == index) 
-                        {
-                            foundGroup = grp;
-                            break;
-                        }
-
-                        idx++;
-                    }
-
-                    if (foundGroup != null)
-                    {
-                        part = foundGroup.RootPart;
-                    }
-                }
-                else
-                {
-                    if (index == 0) // there's only one item so it must be index 0 or no go.
-                    {
-                        SceneObjectGroup grp = engine.InventoryObjectSerializer.DeserializeGroupFromInventoryBytes(rezAsset.Data);
-                        part = grp.RootPart;
-                    }
-                }
-            }
-            else
-            {
-                string xmlData = Utils.BytesToString(rezAsset.Data);
-            
-                if (item.ContainsMultipleItems)
-                    part = CoalescedSceneObjectSerializer.RootPartXmlObject(item.ID, xmlData, index);
-                else
-                {
-                    //rez single group
-                    if (index == 0) // there's only one item so it must be index 0 or no go.
-                        part = SceneObjectSerializer.RootPartInOriginalXmlFormat(item.ID, xmlData);
-                }
-            }
-
-            if (part == null)
-                return false;   // there's stored data but we can't check the owner
-
-            return who == part.OwnerID;
-        }
-
         /// <summary>
         /// Update an item which is either already in the client's inventory or is within
         /// a transaction
@@ -514,15 +449,8 @@ namespace OpenSim.Region.Framework.Scenes
                     return;
                 }
 
-                if (!MatchInventoryRootPartStoredOwner(item, 0, item.Owner))
-                {
-                    // This item has been recently transferred between users, and not rezzed.
-                    // We cannot allow permissions changes in this state. Rezzing it fixes it.
-                    // See http://inworldz.com/mantis/view.php?id=1664
-                    remoteClient.SendAlertMessage("You cannot change the Next Owner permissions on this item until it has been rezzed in-world by you at least once.");
-                    InformClientOfInvChange(remoteClient, item);
-                    return;
-                }
+                // No check of the object asset: an item given and not yet rezzed may have its permissions changed. The
+                // first rez applies the item's permissions, not its next-owner mask (ADR inventory/0002 point 12).
 
                 // Perform the actual permissions update now.
                 item.EveryOnePermissions = itemUpd.EveryOnePermissions;
@@ -3563,16 +3491,15 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 if (Permissions.PropagatePermissions())
                 {
-                    if ((itemPermissions.CurrentPermissions & ScenePermBits.SLAM) != 0)
-                    {    // enforce slam bit, apply item perms to the group parts
-                        foreach (SceneObjectPart part in partList)
-                        {
-                            part.EveryoneMask = item.EveryOnePermissions;
-                            part.NextOwnerMask = item.NextPermissions;
-                            part.GroupMask = 0; // DO NOT propagate here
-                        }
-                    }
-                    group.ApplyNextOwnerPermissions();
+                    // The first rez after a transfer: the parts get the permissions the item shows (ADR inventory/0002
+                    // point 12). The transfer already reduced the item; its next-owner mask is the recipient's own choice
+                    // for the next owner and no longer cuts the recipient's object. For one object of a coalesced set, its
+                    // own stored permissions (set when it was taken, not reduced by a give) are cut by the item's too.
+                    bool slam = (itemPermissions.CurrentPermissions & ScenePermBits.SLAM) != 0;
+                    uint itemBase = item.BasePermissions & itemPermissions.BasePermissions;
+                    uint itemCurrent = item.CurrentPermissions & itemPermissions.CurrentPermissions;
+                    foreach (SceneObjectPart part in partList)
+                        part.ApplyItemPermissionsAfterTransfer(itemBase, itemCurrent, slam, item.EveryOnePermissions, item.NextPermissions);
                 }
             }
 

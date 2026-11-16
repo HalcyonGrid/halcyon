@@ -5039,6 +5039,26 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// The first rez after a transfer: the part gets the permissions of the item it was rezzed from
+        /// (<see cref="FirstRezPermissions"/>, ADR inventory/0002 point 12), and its contents their own next-owner
+        /// permissions, as before.
+        /// </summary>
+        public void ApplyItemPermissionsAfterTransfer(uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext)
+        {
+            PartPermissionMasks masks = FirstRezPermissions.Apply(
+                new PartPermissionMasks { Base = _baseMask, Owner = _ownerMask, Group = _groupMask, Everyone = _everyoneMask, Next = _nextOwnerMask },
+                itemBase, itemCurrent, slam, itemEveryone, itemNext);
+
+            _baseMask = masks.Base;
+            _ownerMask = masks.Owner;
+            _groupMask = masks.Group;
+            _everyoneMask = masks.Everyone;
+            _nextOwnerMask = masks.Next;
+
+            Inventory.ApplyNextOwnerPermissions();
+        }
+
+        /// <summary>
         /// This fixes inconsistencies between this part and the root part.
         /// In the past, there was a bug in Link operations that did not force 
         /// these permissions on child prims when linking.

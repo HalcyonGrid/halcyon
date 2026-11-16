@@ -80,3 +80,14 @@ Reading the toolkit's source to build them showed the following; none of it is a
   parent) or two gets one chosen and the stray folders moved under it. Nothing is renamed or deleted, and every
   change is logged at warning level with the agent (brief 27). New rows in `inventoryfolders` only, so the
   website toolkit still reads the account.
+- **A recipient's object gets the permissions their inventory shows, at its first rez.** When an object given,
+  sold or delivered is rezzed for the first time, its parts are cut to the item's base and current permissions,
+  not to its next-owner mask, so a recipient who set next-owner permissions before rezzing keeps their own. The
+  restrictions an object's contents put on it when it was taken (a no-copy notecard inside makes it no-copy) are
+  now written into its parts at that rez, with or without a slam. The region no longer refuses a permission change
+  on an object it has not yet rezzed ("until it has been rezzed in-world by you at least once"). Nothing stored
+  changes format (ADR inventory/0002 point 12).
+- **Folder versions are raised by the database and returned.** A folder move raises the folder it left once
+  (it never did) and the folder it entered once (it raised it twice); an item move raises the folder it left too.
+  Versions are read as 32-bit numbers, as the column is. Viewers refetch less; the schema is unchanged (ADR
+  inventory/0002 point 8).

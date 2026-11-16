@@ -538,6 +538,39 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AGivenObjectNotYetRezzedMayHaveItsPermissionsChanged()
+        {
+            // ADR inventory/0002 point 12: the region no longer refuses a permission change on an object item whose asset
+            // still names its previous owner ("until it has been rezzed in-world by you at least once"). Before, this was refused.
+            SceneObjectPart part = OpenSim.Region.FrameworkTests.SceneUtil.RandomSOP("given", 1);
+            part.OwnerID = UUID.Random();
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            AssetBase asset = new AssetBase(UUID.Random(), "given")
+            {
+                Type = (sbyte)AssetType.Object,
+                Data = LibreMetaverse.Utils.StringToBytes(OpenSim.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(group, OpenSim.Region.Framework.Interfaces.StopScriptReason.None)),
+            };
+            m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
+
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
+            {
+                AssetID = asset.FullID, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object, Folder = Objects.ID,
+                Name = "given", Description = "", CreatorId = part.OwnerID.ToString(),
+                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = 0,
+            };
+            m_storage.CreateItem(item);
+
+            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
+            update.NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move);
+            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
+
+            InventoryItemBase stored = m_storage.GetItem(item.ID, UUID.Zero);
+            Assert.That(stored.NextPermissions & (uint)PermissionMask.Modify, Is.EqualTo(0u), "the next-owner change was stored");
+            Assert.That(stored.CurrentPermissions & ScenePermBits.SLAM, Is.Not.EqualTo(0u), "and the slam bit set, so the first rez applies it");
+        }
+
+        [Test]
         public void TheGroupsStorageMakesItsOwnRootAndAnAccountsDoesNot()
         {
             UUID group = UUID.Random();
