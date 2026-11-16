@@ -215,6 +215,129 @@ namespace OpenSim.Framework.Tests
             Assert.That(InventoryItemRules.CheckUpdate(Agent, single, set, false).Item.Flags, Is.EqualTo(0x5u), "the bit is not set where the stored item does not have it");
         }
 
+        #region Group fields (the owner's question after the brief 28 review, finding 4)
+
+        // A viewer may set an item's group only to a group the agent belongs to, and mark it group-owned only for such a group;
+        // clearing is always allowed. The rules do not read group data: the caller passes a membership predicate (the region
+        // asks the agent's client; the inventory service has none and passes nothing, so it keeps what it cannot verify).
+
+        private static readonly UUID MyGroup = UUID.Random();
+        private static readonly UUID OtherGroup = UUID.Random();
+
+        private static Func<UUID, bool> MemberOf(params UUID[] groups)
+        {
+            return group => Array.IndexOf(groups, group) >= 0;
+        }
+
+        private static InventoryItemBase WithGroup(InventoryItemBase item, UUID group, bool owned)
+        {
+            InventoryItemBase copy = (InventoryItemBase)item.Clone();
+            copy.GroupID = group;
+            copy.GroupOwned = owned;
+            return copy;
+        }
+
+        [Test]
+        public void AnItemsGroupMayBeSetToAGroupTheAgentBelongsTo()
+        {
+            InventoryItemBase stored = Stored(InventoryType.Notecard);
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, MyGroup, false), false, MemberOf(MyGroup));
+
+            Assert.That(update.Item.GroupID, Is.EqualTo(MyGroup));
+            Assert.That(update.GroupKept, Is.False);
+        }
+
+        [Test]
+        public void AnItemsGroupIsNotSetToAGroupTheAgentDoesNotBelongTo()
+        {
+            InventoryItemBase stored = WithGroup(Stored(InventoryType.Notecard), MyGroup, false);
+            InventoryItemBase ask = WithGroup(stored, OtherGroup, false);
+            ask.Name = "renamed";
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, ask, false, MemberOf(MyGroup));
+
+            Assert.That(update.Refused, Is.Null, "the rest of the update still applies");
+            Assert.That(update.Item.Name, Is.EqualTo("renamed"));
+            Assert.That(update.Item.GroupID, Is.EqualTo(MyGroup), "the stored group is kept");
+            Assert.That(update.GroupKept, Is.True);
+        }
+
+        [Test]
+        public void AnItemsGroupMayAlwaysBeCleared()
+        {
+            InventoryItemBase stored = WithGroup(Stored(InventoryType.Notecard), OtherGroup, true);   // a group the agent has since left
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, UUID.Zero, false), false, MemberOf());
+
+            Assert.That(update.Item.GroupID, Is.EqualTo(UUID.Zero));
+            Assert.That(update.Item.GroupOwned, Is.False);
+            Assert.That(update.GroupKept, Is.False);
+
+            // With no membership information at all (the inventory service), clearing is still allowed.
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, UUID.Zero, false), false).Item.GroupID, Is.EqualTo(UUID.Zero));
+        }
+
+        [Test]
+        public void AnUpdateThatCarriesTheStoredGroupBackIsNotAGroupChange()
+        {
+            // Viewers send every field on every update, so the stored group comes back unchanged on a rename: it is kept even
+            // when the agent has left the group, and nothing is reported as kept.
+            InventoryItemBase stored = WithGroup(Stored(InventoryType.Notecard), OtherGroup, true);
+            InventoryItemBase rename = (InventoryItemBase)stored.Clone();
+            rename.Name = "renamed";
+
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, rename, false, MemberOf());
+            Assert.That(update.Item.Name, Is.EqualTo("renamed"));
+            Assert.That(update.Item.GroupID, Is.EqualTo(OtherGroup));
+            Assert.That(update.Item.GroupOwned, Is.True);
+            Assert.That(update.GroupKept, Is.False);
+        }
+
+        [Test]
+        public void TheGroupOwnedFlagIsSetOnlyForAGroupTheAgentBelongsTo()
+        {
+            InventoryItemBase stored = WithGroup(Stored(InventoryType.Notecard), MyGroup, false);
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, MyGroup, true), false, MemberOf(MyGroup)).Item.GroupOwned, Is.True,
+                "a member: set");
+
+            InventoryItemUpdate notMember = InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, MyGroup, true), false, MemberOf());
+            Assert.That(notMember.Item.GroupOwned, Is.False, "not a member of the group it would be owned by: kept as stored");
+            Assert.That(notMember.GroupKept, Is.True);
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, UUID.Zero, true), false, MemberOf(MyGroup)).Item.GroupOwned, Is.False,
+                "no group, nothing to own it");
+
+            // Naming a new group the agent is not in, with the flag, changes neither (the pair is kept as stored).
+            InventoryItemUpdate both = InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, OtherGroup, true), false, MemberOf(MyGroup));
+            Assert.That(both.Item.GroupID, Is.EqualTo(MyGroup));
+            Assert.That(both.Item.GroupOwned, Is.False);
+            Assert.That(both.GroupKept, Is.True);
+        }
+
+        [Test]
+        public void TheGroupOwnedFlagMayAlwaysBeCleared()
+        {
+            InventoryItemBase stored = WithGroup(Stored(InventoryType.Notecard), OtherGroup, true);
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, OtherGroup, false), false, MemberOf());
+
+            Assert.That(update.Item.GroupOwned, Is.False);
+            Assert.That(update.Item.GroupID, Is.EqualTo(OtherGroup));
+            Assert.That(update.GroupKept, Is.False);
+        }
+
+        [Test]
+        public void WithNoMembershipInformationTheGroupFieldsAreKeptAsStored()
+        {
+            // The inventory service has no group service: it passes no predicate, so a change it cannot verify does not happen.
+            InventoryItemBase stored = WithGroup(Stored(InventoryType.Notecard), MyGroup, false);
+            InventoryItemUpdate update = InventoryItemRules.CheckUpdate(Agent, stored, WithGroup(stored, OtherGroup, true), false);
+
+            Assert.That(update.Item.GroupID, Is.EqualTo(MyGroup));
+            Assert.That(update.Item.GroupOwned, Is.False);
+            Assert.That(update.GroupKept, Is.True);
+        }
+
+        #endregion
+
         [Test]
         public void AWornItemsPermissionsDoNotChangeButItsNameDoes()
         {

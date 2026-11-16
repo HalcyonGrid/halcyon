@@ -886,7 +886,9 @@ namespace OpenSim.Region.Framework.Scenes
                 foreach (TaskInventoryItem item in m_items.Values)
                 {
                     UUID ownerID = item.OwnerID;
-                    uint everyoneMask = 0;
+                    // The item's own everyone mask: the viewer shows it in the contents' properties and sends it back with every
+                    // change to the item, so a 0 here would clear a mask the owner had set (brief 14 session 2 follow-up).
+                    uint everyoneMask = item.EveryonePermissions;
                     uint baseMask = item.BasePermissions;
                     uint ownerMask = item.CurrentPermissions;
                     uint groupMask = item.GroupPermissions;

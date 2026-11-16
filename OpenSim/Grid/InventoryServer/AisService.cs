@@ -972,6 +972,11 @@ namespace Halcyon.InventoryServer
                 return AisResult.Refused(403, message, AisLlsd.Item(stored));
             }
 
+            // The service has no group service to ask, so it passes no membership test and the rules keep the item's group and
+            // group-owned flag when a change to another group is asked for (clearing them is allowed).
+            if (decided.GroupKept)
+                m_log.InfoFormat("[AIS]: {0} asked to change the group of item {1}; it cannot be verified here, so the item keeps its group", request.AgentId, itemId);
+
             InventoryItemBase item = decided.Item;
 
             OSD value;

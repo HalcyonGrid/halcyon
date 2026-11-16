@@ -275,6 +275,28 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void ThePatchOfAnItemsGroupIsKeptAsStoredBecauseTheServiceCannotVerifyMembershipButAClearIsAllowed()
+        {
+            // The service has no group service, so the shared rules get no membership test and keep a group they cannot verify.
+            UUID group = UUID.Random();
+            UUID other = UUID.Random();
+            InventoryItemBase stored = m_store.Item(m_shirt.ID);
+            stored.GroupID = group;
+            m_store.Seed(stored);
+
+            AisResult change = Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["permissions"] = new OSDMap { ["group_id"] = OSD.FromUUID(other), ["is_owner_group"] = OSD.FromBoolean(true) } });
+            Assert.That(change.Status, Is.EqualTo(200));
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group), "a group that cannot be verified is not set");
+            Assert.That(m_store.Item(m_shirt.ID).GroupOwned, Is.False);
+
+            Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("renamed") });
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group), "a rename does not touch it");
+
+            Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["permissions"] = new OSDMap { ["group_id"] = OSD.FromUUID(UUID.Zero) } });
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(UUID.Zero), "clearing is always allowed");
+        }
+
+        [Test]
         public void TheLibraryIsReadThroughTheLibraryCapabilityAndCannotBeChanged()
         {
             OSDMap root = Map(Ais("GET", "category/root/children", query: "depth=50", library: true));

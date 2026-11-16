@@ -654,6 +654,50 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheRegionsItemUpdateSetsTheGroupOnlyToAGroupTheAgentIsIn()
+        {
+            // The group fields of a viewer's update are checked against the agent's own group membership (the client's
+            // IsGroupMember, as the rest of the region asks it); the rest of the update applies, and clearing is allowed.
+            UUID mine = UUID.Random();
+            UUID notMine = UUID.Random();
+            m_client.MemberOfGroups = new HashSet<UUID> { mine };
+
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
+            {
+                AssetID = UUID.Random(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = Notecards.ID,
+                Name = "grouped", Description = "", CreatorId = m_agent.ToString(),
+                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = 0,
+            };
+            m_storage.CreateItem(item);
+
+            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
+            update.GroupID = mine;
+            update.GroupOwned = true;
+            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
+            InventoryItemBase stored = m_storage.GetItem(item.ID, UUID.Zero);
+            Assert.That(stored.GroupID, Is.EqualTo(mine), "a group the agent is in");
+            Assert.That(stored.GroupOwned, Is.True, "and the flag for it");
+
+            update = m_storage.GetItem(item.ID, UUID.Zero);
+            update.Name = "renamed";
+            update.GroupID = notMine;
+            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
+            stored = m_storage.GetItem(item.ID, UUID.Zero);
+            Assert.That(stored.Name, Is.EqualTo("renamed"), "the rest of the update applies");
+            Assert.That(stored.GroupID, Is.EqualTo(mine), "a group the agent is not in is not set");
+            Assert.That(stored.GroupOwned, Is.True, "and the stored flag stays with the stored group");
+
+            update = m_storage.GetItem(item.ID, UUID.Zero);
+            update.GroupID = UUID.Zero;
+            update.GroupOwned = false;
+            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
+            stored = m_storage.GetItem(item.ID, UUID.Zero);
+            Assert.That(stored.GroupID, Is.EqualTo(UUID.Zero), "clearing is always allowed");
+            Assert.That(stored.GroupOwned, Is.False);
+        }
+
+        [Test]
         public void TheGroupsStorageMakesItsOwnRootAndAnAccountsDoesNot()
         {
             UUID group = UUID.Random();

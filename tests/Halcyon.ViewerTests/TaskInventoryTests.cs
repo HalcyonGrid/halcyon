@@ -311,6 +311,89 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task AScriptCarriesItsRunningStateAndFaultedAndAnotherItemDoesNot()
+        {
+            // The viewers read "running" and "faulted" into a script's item (LLViewerInventoryItem::unpackMessage, Firestorm
+            // and the Linden viewer): absent they stay false, so a script that is running must say so.
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                await Task.Delay(3000);
+                Primitive box = await RezBox(viewer, account);
+
+                await viewer.PostCapability("CreateTaskInventoryItem", NewScript(box.ID, "Runs"));
+                await viewer.PostCapability("CreateTaskInventoryItem", NewScript(box.ID, "Stopped",
+                    new OSDMap { ["enabled"] = OSD.FromBoolean(false), ["vm"] = OSD.FromString("mono") }));
+                await viewer.PostCapability("CreateTaskInventoryItem", NewNotecard(box.ID, "text"));
+
+                // The script is loaded by the engine a moment after the item exists.
+                OSDMap runs = null;
+                await LoginTests.WaitFor(() =>
+                {
+                    runs = Entry(Request(viewer, box.ID).GetAwaiter().GetResult(), "Runs");
+                    return runs.ContainsKey("running") && runs["running"].AsBoolean();
+                }, "the engine to run the new script");
+                Assert.That(runs["running"], Is.InstanceOf<OSDBoolean>(), "a boolean, as the viewer reads it");
+                Assert.That(runs["faulted"].AsBoolean(), Is.False);
+                Assert.That(runs["faulted"], Is.InstanceOf<OSDBoolean>());
+
+                LlsdResponse contents = await Request(viewer, box.ID);
+                OSDMap stopped = Entry(contents, "Stopped");
+                Assert.That(stopped.ContainsKey("running"), Is.True, contents.Raw);
+                Assert.That(stopped["running"].AsBoolean(), Is.False, "created not enabled: not running");
+                Assert.That(stopped["faulted"].AsBoolean(), Is.False);
+
+                OSDMap note = Entry(contents, "New Notecard");
+                Assert.That(note.ContainsKey("running"), Is.False, "only scripts have a running state");
+                Assert.That(note.ContainsKey("faulted"), Is.False);
+            }
+        }
+
+        [Test]
+        public async Task AContentItemsEveryoneMaskIsSentOnBothPathsSoTheViewerDoesNotClearItWhenItSendsTheItemBack()
+        {
+            // The Xfer file and the capability used to report the everyone mask as 0 whatever it was. The viewer shows what it is
+            // told and sends the whole item back on every change, so a mask set by the owner was cleared by the next edit.
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Primitive box = await RezBox(viewer, account);
+
+                const int copy = 0x8000;   // PermissionMask.Copy
+                OSDMap body = NewNotecard(box.ID, "shared");
+                body["permissions"] = Permissions(everyone: copy);
+                LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", body);
+                Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+
+                OSDMap viaCapability = Entry(await Request(viewer, box.ID), "New Notecard");
+                Assert.That(((OSDMap)viaCapability["permissions"])["everyone_mask"].AsInteger(), Is.EqualTo(copy), "the capability");
+
+                // The UDP path: the reply names an Xfer file, which holds the item's permissions as text.
+                TaskInventoryReplyEventArgs reply = null;
+                EventHandler<TaskInventoryReplyEventArgs> replied = (s, e) => { if (e.ItemID == box.ID) reply = e; };
+                byte[] file = null;
+                EventHandler<XferReceivedEventArgs> received = (s, e) => { if (reply != null && e.Xfer.Filename == reply.AssetFilename) file = e.Xfer.AssetData; };
+                viewer.Client.Inventory.TaskInventoryReply += replied;
+                viewer.Client.Assets.XferReceived += received;
+                try
+                {
+                    viewer.Client.Inventory.RequestTaskInventory(box.LocalID);
+                    await LoginTests.WaitFor(() => reply != null, "the UDP ReplyTaskInventory");
+                    viewer.Client.Assets.RequestAssetXfer(reply.AssetFilename, true, false, UUID.Zero, AssetType.Unknown, false);
+                    await LoginTests.WaitFor(() => file != null, "the Xfer of the inventory file");
+                }
+                finally
+                {
+                    viewer.Client.Inventory.TaskInventoryReply -= replied;
+                    viewer.Client.Assets.XferReceived -= received;
+                }
+
+                string text = System.Text.Encoding.UTF8.GetString(file);
+                Assert.That(text, Does.Match(@"everyone_mask\s+0*" + copy.ToString("x")), "the Xfer file: " + text);
+            }
+        }
+
+        [Test]
         public async Task TheUdpPathStillAnswersWithTheSameSerial()
         {
             ViewerAccount account = await World.CreateAccount();

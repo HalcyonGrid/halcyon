@@ -51,11 +51,18 @@ namespace OpenSim.Data
         /// <summary>True when the update changed the everyone, group or next-owner permissions.</summary>
         public bool PermissionsChanged { get; }
 
-        public InventoryItemUpdate(InventoryItemBase item, InventoryItemRule? refused, bool permissionsChanged)
+        /// <summary>
+        /// True when the update asked to change the item's group or group-owned flag and the change was not made: the agent is not
+        /// in the group, or nothing could say whether they are. The stored group fields are kept; the rest of the update applies.
+        /// </summary>
+        public bool GroupKept { get; }
+
+        public InventoryItemUpdate(InventoryItemBase item, InventoryItemRule? refused, bool permissionsChanged, bool groupKept = false)
         {
             Item = item;
             Refused = refused;
             PermissionsChanged = permissionsChanged;
+            GroupKept = groupKept;
         }
     }
 
@@ -107,14 +114,23 @@ namespace OpenSim.Data
         /// <summary>
         /// Decides an update of <paramref name="stored"/> to the properties of <paramref name="requested"/>, as
         /// <paramref name="agentId"/>. The fields a viewer may change are the name, description, the everyone, group and
-        /// next-owner masks (each limited by the base mask), the group and group-owned flag, the creation date (0 means now),
+        /// next-owner masks (each limited by the base mask), the group and group-owned flag (to a group the agent is in; see
+        /// <paramref name="isGroupMember"/>), the creation date (0 means now),
         /// the sale price and type, and the flags (all but the bit that says the asset is a coalesced set). The inventory type, asset, asset type, folder, owner, creator, and the
         /// base and current masks are kept as stored (a move and an asset change are separate operations). When the
         /// permissions of an object change, the slam bit is set in the current mask and the slam flag in the flags, so the
         /// next rez after a transfer applies them.
         /// </summary>
         /// <param name="worn">Whether the item is worn as an attachment: its permissions then do not change.</param>
-        public static InventoryItemUpdate CheckUpdate(UUID agentId, InventoryItemBase stored, InventoryItemBase requested, bool worn)
+        /// <param name="isGroupMember">
+        /// Whether the agent is a member of a group, for the group fields: a viewer may set an item's group only to a group the
+        /// agent belongs to, and mark the item group-owned only for such a group (the rules do not read group data themselves).
+        /// Clearing the group or the flag, and sending the stored values back (viewers send every field on every update), need
+        /// no check. When null, nothing can be verified and a change to another group is not made: the stored group fields
+        /// are kept (<see cref="InventoryItemUpdate.GroupKept"/>), as the inventory service, which has no group service, does.
+        /// </param>
+        public static InventoryItemUpdate CheckUpdate(UUID agentId, InventoryItemBase stored, InventoryItemBase requested, bool worn,
+            Func<UUID, bool> isGroupMember = null)
         {
             if (stored == null)
                 throw new ArgumentNullException(nameof(stored));
@@ -145,14 +161,18 @@ namespace OpenSim.Data
             if (permissionsChanged && worn)
                 return new InventoryItemUpdate(null, InventoryItemRule.WornPermissions, true);
 
+            UUID groupId;
+            bool groupOwned;
+            bool groupKept = CheckGroupFields(stored, requested, isGroupMember, out groupId, out groupOwned);
+
             InventoryItemBase item = (InventoryItemBase)stored.Clone();
             item.Name = requested.Name;
             item.Description = requested.Description;
             item.EveryOnePermissions = everyone;
             item.GroupPermissions = group;
             item.NextPermissions = next;
-            item.GroupID = requested.GroupID;
-            item.GroupOwned = requested.GroupOwned;
+            item.GroupID = groupId;
+            item.GroupOwned = groupOwned;
             item.CreationDate = requested.CreationDate == 0 ? Util.UnixTimeSinceEpoch() : requested.CreationDate;
             // The type is the stored one (an update that names another is not a rename of the thing); so is the flag bit that says the
             // asset is a coalesced set, which the rez reads. The viewer's other flags (wearable type, the slam and overwrite flags) are applied.
@@ -169,7 +189,53 @@ namespace OpenSim.Data
                 item.Flags |= (uint)InventoryItemFlags.ObjectSlamPerm;
             }
 
-            return new InventoryItemUpdate(item, null, permissionsChanged);
+            return new InventoryItemUpdate(item, null, permissionsChanged, groupKept);
+        }
+
+        /// <summary>
+        /// The group and group-owned flag to store. The viewer's group picker lists only the groups the agent is in, and a viewer
+        /// echoes the stored group and flag on every update, so a request naming any other group is not a viewer's: it is not
+        /// believed. The pair is decided together: a group change that cannot be verified keeps both stored values. Returns true
+        /// when something asked for was not done.
+        /// </summary>
+        private static bool CheckGroupFields(InventoryItemBase stored, InventoryItemBase requested, Func<UUID, bool> isGroupMember,
+            out UUID group, out bool groupOwned)
+        {
+            group = stored.GroupID;
+            groupOwned = stored.GroupOwned;
+
+            Func<UUID, bool> isMember = id => isGroupMember != null && id != UUID.Zero && isGroupMember(id);
+
+            if (requested.GroupID == UUID.Zero)
+            {
+                // Clearing is always allowed, and an item that is group-owned but has no group makes no sense.
+                group = UUID.Zero;
+                groupOwned = false;
+                return false;
+            }
+
+            if (requested.GroupID != stored.GroupID)
+            {
+                if (!isMember(requested.GroupID))
+                    return true;   // keep the stored group and flag
+                group = requested.GroupID;
+                groupOwned = false;
+            }
+
+            // The flag: clearing is always allowed; the stored value comes back as it is; setting needs a group the agent is in.
+            if (!requested.GroupOwned)
+            {
+                groupOwned = false;
+                return false;
+            }
+            if (groupOwned && group == stored.GroupID)
+                return false;
+            if (isMember(group))
+            {
+                groupOwned = true;
+                return false;
+            }
+            return true;
         }
     }
 }

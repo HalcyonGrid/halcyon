@@ -41,6 +41,13 @@ namespace OpenSim.Region.Framework.Interfaces
         string GetXMLState(UUID itemID, StopScriptReason stopScriptReason);
         ScriptRuntimeInformation GetScriptInformation(UUID itemId);
 
+        /// <summary>
+        /// Whether each script is running (enabled, and not disabled by the parcel or a crossing), asked of the engine in one request.
+        /// A script the engine does not have loaded (not yet, or no longer) is not running. Null when the engine cannot answer
+        /// in a short time.
+        /// </summary>
+        IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds);
+
         bool PostScriptEvent(UUID itemID, string name, Object[] args);
         bool PostObjectEvent(uint localId, string name, Object[] args);
 
