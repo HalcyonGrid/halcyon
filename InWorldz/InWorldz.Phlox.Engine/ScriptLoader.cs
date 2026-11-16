@@ -196,7 +196,7 @@ namespace InWorldz.Phlox.Engine
         }
 
         // Returns true if it found the script loaded and decremented the refcount.
-        private bool PerformUnloadRequest(LoadUnloadRequest unloadReq)
+        internal virtual bool PerformUnloadRequest(LoadUnloadRequest unloadReq)
         {
             bool rc = false;
 
@@ -273,6 +273,10 @@ namespace InWorldz.Phlox.Engine
                 frontend = new Halcyon.Phlox.Glue.CompilerFrontend(new MulticastCompilerListener(subListeners));
             }
 
+            // Requests whose new version has been handed to BeginScriptRun (which, for a reload, unloads the old
+            // version first). Those are not touched again if something later throws.
+            HashSet<LoadUnloadRequest> started = new HashSet<LoadUnloadRequest>();
+
             try
             {
                 _stopwatch.Start();
@@ -290,6 +294,7 @@ namespace InWorldz.Phlox.Engine
 
                     foreach (LoadUnloadRequest request in loadedScript.Requests)
                     {
+                        started.Add(request);
                         this.BeginScriptRun(request, comp);
                     }
 
@@ -298,6 +303,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     _log.ErrorFormat("[Phlox]: Compilation failed for {0} item {1} in {2}", loadedScript.AssetId, loadedScript.ItemId, loadedScript.LocalId);
+                    this.StopReloadedScriptsWithoutNewVersion(loadedScript.Requests, started);
                 }
 
                 return true;
@@ -305,6 +311,7 @@ namespace InWorldz.Phlox.Engine
             catch (Exception e)
             {
                 _log.ErrorFormat("[Phlox]: Exception while compiling {0} item {1} in {2}: {3}", loadedScript.AssetId, loadedScript.ItemId, loadedScript.LocalId, e);
+                this.StopReloadedScriptsWithoutNewVersion(loadedScript.Requests, started);
             }
             finally
             {
@@ -313,6 +320,34 @@ namespace InWorldz.Phlox.Engine
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// A saved script whose new version could not be started must not go on running the old one: in Second Life a
+        /// script that does not compile is not running, and the viewer's Running box shows it unchecked. A reload
+        /// otherwise unloads the old instance only in BeginScriptRun, after a successful compile. Requests that are not
+        /// reloads (a new script has no old instance) and requests already handed to BeginScriptRun are left alone.
+        /// </summary>
+        private void StopReloadedScriptsWithoutNewVersion(IEnumerable<LoadUnloadRequest> requests, ICollection<LoadUnloadRequest> started)
+        {
+            foreach (LoadUnloadRequest request in requests)
+            {
+                if (request.RequestType != LoadUnloadRequest.LUType.Reload || started.Contains(request))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    // Once the instance is out of the scheduler, GetScriptRunning (ScriptRunningRequest) answers false.
+                    this.PerformUnloadRequest(request);
+                    _log.InfoFormat("[Phlox]: Stopped item {0}: its new version did not compile", request.ItemId);
+                }
+                catch (Exception e)
+                {
+                    _log.ErrorFormat("[Phlox]: Could not stop item {0} after its new version failed to compile: {1}", request.ItemId, e);
+                }
+            }
         }
 
         private void CacheCompiledScript(CompiledScript comp)
@@ -494,7 +529,7 @@ namespace InWorldz.Phlox.Engine
         /// <param name="scriptAssetId"></param>
         /// <param name="lrq"></param>
         /// <returns>True if a request should be sent, false if not (already in progress)</returns>
-        private bool AddAssetWait(UUID scriptAssetId, LoadUnloadRequest lrq)
+        internal bool AddAssetWait(UUID scriptAssetId, LoadUnloadRequest lrq)
         {
             lock (_assetAndCompileLock)
             {
@@ -515,7 +550,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        private void AssetReceived(uint localId, UUID itemId, UUID assetId, AssetBase asset)
+        internal void AssetReceived(uint localId, UUID itemId, UUID assetId, AssetBase asset)
         {
             lock (_assetAndCompileLock)
             {
@@ -572,7 +607,7 @@ namespace InWorldz.Phlox.Engine
             return false;
         }
 
-        private void BeginScriptRun(LoadUnloadRequest lrq, CompiledScript script)
+        internal virtual void BeginScriptRun(LoadUnloadRequest lrq, CompiledScript script)
         {
             RuntimeState state = this.TryLoadState(lrq);
 
