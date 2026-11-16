@@ -176,9 +176,12 @@ namespace InWorldz.Phlox.Engine.Tests
         [Test]
         public void ADifferentPrefixOrNoneWithAVectorFindsNothing()
         {
-            // what the old path makes of a version 2 body (not a whole number of blocks, so never valid CBC); reserved version
-            // prefixes never get that far
-            string body = h.Call("hi there", "aes", 1, "key", Key32, "output codec", "base64").Substring(5);
+            // what the old path makes of a version 2 body; reserved version prefixes never get that far. A version 2 body is
+            // 24 + length + 16 bytes of UTF-8, which is a whole number of blocks (and then old-format as far as anyone can
+            // tell, valid padding about once in 256 under a random N) when the length is 8 mod 16. "hi there!" is 9 bytes:
+            // 49 bytes, never valid CBC, so this test cannot pass or fail by chance.
+            string body = h.Call("hi there!", "aes", 1, "key", Key32, "output codec", "base64").Substring(5);
+            Assert.That(Convert.FromBase64String(body).Length % 16, Is.Not.EqualTo(0));
             foreach (string prefix in new[] { "HAL3:", "HAL1:", "HAL22:", "hal2:", "Hal2:", "", "HAL2" })
                 Assert.That(h.Call(prefix + body, "aes", 0, "key", Key32, "output codec", "base64", "vector", Vector), Is.EqualTo(""), "'" + prefix + "'");
             // and a body that is a whole number of blocks, which is old-format as far as anyone can tell: it is read, and fails on its padding
