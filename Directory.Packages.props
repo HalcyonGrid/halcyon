@@ -34,6 +34,8 @@
     <PackageVersion Include="protobuf-net" Version="3.4.40" />
     <PackageVersion Include="MySqlConnector" Version="3.0.0" />
     <PackageVersion Include="MailKit" Version="5.0.0" />
+    <!-- Argon2id for stored passwords (ADR 0021). 2.7.0 released 2026-07-30, MIT, pure managed code; bcgit/bc-csharp is active. -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
 
   <ItemGroup Label="Physics">

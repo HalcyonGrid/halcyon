@@ -14,6 +14,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Argon2id test vector needs the RFC's optional secret and associated data (Halcyon.Security.Argon2idHasher). -->
+    <InternalsVisibleTo Include="Halcyon.Framework.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="C5" />
     <PackageReference Include="CoreJ2K.Skia" />
     <PackageReference Include="LibreMetaverse" />

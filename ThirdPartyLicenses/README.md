@@ -26,6 +26,7 @@ When a package is added, removed or upgraded to a different licence, update this
 | Tomlyn | 2.11.1 | BSD-2-Clause | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | zlib.net-mutliplatform | 1.1.0 | BSD-3-Clause | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MySqlConnector | 3.0.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
+| BouncyCastle.Cryptography | 2.7.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MailKit, MimeKit.Core | 5.0.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MessagePack, ZLogger, Utf8StringInterpolation, OggVorbisEncoder, Pfim | various | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | Microsoft.Data.Sqlite, Microsoft.Extensions.*, System.* and the .NET runtime in self-contained builds | 10.0.13, 11.0.0 and others | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt), [dotnet-notices.txt](dotnet-notices.txt) |
