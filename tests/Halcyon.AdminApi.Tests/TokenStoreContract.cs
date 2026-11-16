@@ -137,6 +137,32 @@ namespace Halcyon.AdminApi.Tests
             await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Label = new string('x', 201) }));
         }
 
+        [Test]
+        public async Task Create_RefusesPrincipalsTooLargeOrTooLongLived()
+        {
+            // Review L2: one principal must not write a document every validation reads in megabytes, or a lifetime that overflows.
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), UserName = new string('n', NewPrincipal.MaxUserNameLength + 1) }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal
+            {
+                UserId = Guid.NewGuid(),
+                EstateRoles = Enumerable.Range(0, NewPrincipal.MaxEstateRoles + 1).Select(i => new EstateRole((uint)i, "manager")).ToArray(),
+            }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), EstateRoles = new[] { new EstateRole(1, new string('r', 33)) } }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), EstateRoles = new[] { new EstateRole(1, "") } }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Lifetime = TimeSpan.MaxValue }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Lifetime = NewPrincipal.MaxLifetime + TimeSpan.FromDays(1) }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal
+            {
+                UserId = Guid.NewGuid(),
+                IdleTimeout = TimeSpan.MaxValue,
+                Lifetime = TimeSpan.FromHours(1),
+            }));
+
+            // The largest allowed is fine.
+            IssuedToken longest = await Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Kind = PrincipalKind.Service, Lifetime = NewPrincipal.MaxLifetime });
+            Assert.That((await Store.ValidateAsync(longest.Token)).IsValid, Is.True);
+        }
+
         // ---- validate ----
 
         [Test]
@@ -574,6 +600,8 @@ namespace Halcyon.AdminApi.Tests
             await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("", TimeSpan.FromSeconds(1)));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync(new string('k', TokenRules.MaxThrottleKeyLength + 1), TimeSpan.FromSeconds(1)));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("k", TimeSpan.Zero));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("k", TokenRules.MaxThrottleWindow + TimeSpan.FromSeconds(1)));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("k", TimeSpan.MaxValue));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.GetThrottleAsync(null));
         }
 

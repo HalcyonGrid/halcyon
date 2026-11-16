@@ -54,6 +54,9 @@ namespace Halcyon.AdminApi.Tokens
 
         public const int MaxThrottleKeyLength = 256;
 
+        /// <summary>The longest a throttle counter lasts (review L2).</summary>
+        public static readonly TimeSpan MaxThrottleWindow = TimeSpan.FromHours(24);
+
         /// <summary>The most tokens a listing returns.</summary>
         public const int MaxListed = 1000;
 
@@ -181,6 +184,8 @@ namespace Halcyon.AdminApi.Tokens
                 throw new ArgumentException("The idle timeout must be positive.", nameof(principal));
             if (principal.Lifetime != null && principal.Lifetime.Value <= TimeSpan.Zero)
                 throw new ArgumentException("The lifetime must be positive.", nameof(principal));
+            if (principal.IdleTimeout > NewPrincipal.MaxLifetime || principal.Lifetime > NewPrincipal.MaxLifetime)
+                throw new ArgumentException("A token lives at most " + NewPrincipal.MaxLifetime.TotalDays + " days.", nameof(principal));
             if (principal.IdleTimeout != null && principal.Lifetime == null)
                 throw new ArgumentException("A token with an idle timeout needs an absolute lifetime as well (ADR 0019 point 3).", nameof(principal));
 
@@ -197,6 +202,17 @@ namespace Halcyon.AdminApi.Tokens
                 throw new ArgumentException("The label is longer than " + NewPrincipal.MaxLabelLength + " characters.", nameof(principal));
             if ((principal.Origin ?? String.Empty).Length > NewPrincipal.MaxOriginLength)
                 throw new ArgumentException("The origin is longer than " + NewPrincipal.MaxOriginLength + " characters.", nameof(principal));
+            if ((principal.UserName ?? String.Empty).Length > NewPrincipal.MaxUserNameLength)
+                throw new ArgumentException("The user name is longer than " + NewPrincipal.MaxUserNameLength + " characters.", nameof(principal));
+
+            IReadOnlyCollection<EstateRole> roles = principal.EstateRoles ?? Array.Empty<EstateRole>();
+            if (roles.Count > NewPrincipal.MaxEstateRoles)
+                throw new ArgumentException("More than " + NewPrincipal.MaxEstateRoles + " estate roles.", nameof(principal));
+            foreach (EstateRole role in roles)
+            {
+                if (role == null || String.IsNullOrEmpty(role.Role) || role.Role.Length > NewPrincipal.MaxRoleLength)
+                    throw new ArgumentException("An estate role is 1 to " + NewPrincipal.MaxRoleLength + " characters.", nameof(principal));
+            }
         }
 
         /// <summary>The oldest a <see cref="NewPrincipal.HydratedAt"/> may be when the token is issued.</summary>
@@ -313,6 +329,8 @@ namespace Halcyon.AdminApi.Tokens
                 throw new ArgumentException("A throttle key is at most " + MaxThrottleKeyLength + " characters.", nameof(key));
             if (window != null && window.Value < TimeSpan.FromMilliseconds(1))
                 throw new ArgumentException("A throttle window is at least a millisecond.", nameof(window));
+            if (window != null && window.Value > MaxThrottleWindow)
+                throw new ArgumentException("A throttle window is at most " + MaxThrottleWindow.TotalHours + " hours.", nameof(window));
         }
 
         internal static string Serialize(PrincipalDocument document)

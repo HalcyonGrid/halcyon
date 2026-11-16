@@ -586,14 +586,30 @@ namespace Halcyon.AdminApi.Tokens
             return DateTimeOffset.FromUnixTimeMilliseconds(seconds * 1000 + microseconds / 1000);
         }
 
-        private async Task<T> Guard<T>(Func<Task<T>> operation)
+        private Task<T> Guard<T>(Func<Task<T>> operation)
         {
             ThrowIfDisposed();
+            return FailClosed(operation);
+        }
+
+        /// <summary>
+        /// Runs a store operation so that whatever goes wrong inside it (the client library's errors, a reply shorter or of
+        /// another type than expected, a null, a cancellation the library made) comes out as the one
+        /// <see cref="TokenStoreUnavailableException"/> the contract promises (review L1). No caller can cancel these
+        /// operations, so a cancellation is the store's failure too. The arguments are checked before this runs, so an
+        /// <see cref="ArgumentException"/> here is a store reply that did not fit, not the caller's mistake.
+        /// </summary>
+        internal static async Task<T> FailClosed<T>(Func<Task<T>> operation)
+        {
             try
             {
                 return await operation();
             }
-            catch (Exception e) when (IsStoreFailure(e))
+            catch (TokenStoreUnavailableException)
+            {
+                throw;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
             {
                 // The type only: the library's messages can name keys, and a key holds a hash.
                 m_log.WarnFormat("[ADMIN API]: The RESP token store failed ({0}); the request is refused.", e.GetType().Name);
