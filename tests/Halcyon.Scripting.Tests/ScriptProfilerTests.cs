@@ -30,7 +30,7 @@ namespace InWorldz.Phlox.Engine.Tests
         {
             var configSource = new ConfigSource();
             configSource.AddConfig("InWorldz.Phlox");
-            world = SceneHelper.CreateScene(9005, 1000, 1000);
+            world = SceneHelper.CreateScene(9202, 1000, 1000);
             engine = new MockScriptEngine(world, configSource);
         }
 

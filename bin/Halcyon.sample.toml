@@ -608,6 +608,16 @@
 [Modules]
     UserServices = "LocalUserServicesConnector"
 
+# The script engine's section is ["InWorldz.Phlox"] (the name must be quoted: it contains a dot). Every key has a default;
+# the full list is in docs/configuration.md. It is shown commented out because the defaults are what most grids want.
+#
+# WARNING: the "god" LSL functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject) change an object's
+# or an inventory item's permissions without any permission check, and rez any object asset by its id. They are off, and
+# should stay off unless you run a grid where every scripter you let in is trusted. Even when this is true they work only
+# for a prim whose owner passes the scene's god check; for anyone else they do nothing.
+#["InWorldz.Phlox"]
+#    AllowGodFunctions = false
+
 [Jolt]
     # Jolt Physics, the only physics engine. If a configuration file has no
     #  [Jolt] section but has an [InWorldz.PhysxPhysics] one (the PhysX

@@ -626,7 +626,7 @@ The script engine (the section is named by `[Startup] DefaultScriptEngine`).
 | `MinTimerInterval` | `0.01` | The shortest interval `llSetTimerEvent` honours, in seconds. |
 | `AutomaticLinkPermission` | `false` | Grant link permission automatically. |
 | `NotecardLineReadCharsMax` | `255` | Characters `llGetNotecardLine` returns. |
-| `AllowGodFunctions` | `false` | Allow the god-mode functions. |
+| `AllowGodFunctions` | `false` | Allow the god-mode functions `llSetObjectPermMask`, `llSetInventoryPermMask` and `llGodLikeRezObject`. **Leave it off unless you mean it.** They change permissions without the owner's say-so and rez any object asset by its id; a script may call them only when this is `true` and the scene's god check passes for the prim's owner (the permissions module's `allow_grid_gods` is on and the owner's account has a god level of 200 or more). With it off, or when the owner is not a god, they do nothing and say nothing. |
 
 ## [Jolt]
 
