@@ -975,17 +975,17 @@ namespace OpenSim.Framework
             int clip = input.Length;
 
             // Test for ++ string terminator
-            int pos = input.IndexOf("\0");
+            int pos = input.IndexOf('\0');
             if (pos != -1 && pos < clip)
                 clip = pos;
 
             // Test for CR
-            pos = input.IndexOf("\r");
+            pos = input.IndexOf('\r');
             if (pos != -1 && pos < clip)
                 clip = pos;
 
             // Test for LF
-            pos = input.IndexOf("\n");
+            pos = input.IndexOf('\n');
             if (pos != -1 && pos < clip)
                 clip = pos;
 

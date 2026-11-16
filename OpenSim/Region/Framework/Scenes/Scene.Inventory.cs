@@ -360,18 +360,6 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
 
-        bool ChangingInventoryItemPerms(InventoryItemBase itemOrig, InventoryItemBase itemUpd)
-        {
-            if (itemOrig.EveryOnePermissions != itemUpd.EveryOnePermissions)
-                return true;
-            if (itemOrig.GroupPermissions != itemUpd.GroupPermissions)
-                return true;
-            if (itemOrig.NextPermissions != itemUpd.NextPermissions)
-                return true;
-
-            return false;
-        }
-
         bool InventoryItemIsAttached(IClientAPI remoteClient, UUID itemID)
         {
             ScenePresence presence;
@@ -413,71 +401,27 @@ namespace OpenSim.Region.Framework.Scenes
                 return;
             }
 
-            //make sure we actually OWN the item
-            if (item.Owner != remoteClient.AgentId)
+            // The rules the inventory service applies to an AISv3 item update (ADR inventory/0002 point 3): the fields a
+            // viewer may change, each mask limited by base and a mask of 0 meaning none, the slam bit and flag when an
+            // object's permissions change, and no permission change on a worn item. No check of the object asset: an item
+            // given and not yet rezzed may have its permissions changed, because the first rez applies the item's
+            // permissions, not its next-owner mask (point 12). A move (the folder) is a separate request.
+            InventoryItemUpdate decision = InventoryItemRules.CheckUpdate(remoteClient.AgentId, item, itemUpd, InventoryItemIsAttached(remoteClient, itemID));
+            if (decision.Refused == InventoryItemRule.ItemNotOwned)
             {
                 m_log.ErrorFormat("[AGENT INVENTORY]: User {0} does not own item {1}, not updating",
                     remoteClient.AgentId, itemID);
                 remoteClient.SendInventoryItemDetails(item.Owner, item);
                 return;
             }
-
-            // Update the item with the changes passed to us from the viewer
-            item.Name = itemUpd.Name;
-            item.Description = itemUpd.Description;
-
-            // Limit perms updates to base permissions (0 means no change?)
-            if (itemUpd.EveryOnePermissions == 0)
-                itemUpd.EveryOnePermissions = item.EveryOnePermissions;
-            else
-                itemUpd.EveryOnePermissions &= item.BasePermissions;
-            if (itemUpd.GroupPermissions == 0)
-                itemUpd.GroupPermissions &= item.GroupPermissions;
-            else
-                itemUpd.GroupPermissions &= item.BasePermissions;
-            if (itemUpd.NextPermissions == 0)
-                itemUpd.NextPermissions &= item.NextPermissions;
-            else
-                itemUpd.NextPermissions &= item.BasePermissions;
-            // Check for permissions changes
-            if (ChangingInventoryItemPerms(item, itemUpd))
+            if (decision.Refused == InventoryItemRule.WornPermissions)
             {
-                if (InventoryItemIsAttached(remoteClient, itemID))
-                {
-                    remoteClient.SendAlertMessage("To change an attachment's permissions, you must first drop it or detach it.");
-                    remoteClient.SendInventoryItemDetails(item.Owner, item);
-                    return;
-                }
-
-                // No check of the object asset: an item given and not yet rezzed may have its permissions changed. The
-                // first rez applies the item's permissions, not its next-owner mask (ADR inventory/0002 point 12).
-
-                // Perform the actual permissions update now.
-                item.EveryOnePermissions = itemUpd.EveryOnePermissions;
-                item.GroupPermissions = itemUpd.GroupPermissions;
-                item.NextPermissions = itemUpd.NextPermissions;
-                if (item.InvType == (int)InventoryType.Object)
-                {
-                    item.CurrentPermissions |= ScenePermBits.SLAM;            // Slam!
-                    item.Flags |= (uint)InventoryItemFlags.ObjectSlamPerm;    // Tell the viewer we are going to slam this
-                }
+                remoteClient.SendAlertMessage(InventoryItemRules.WornPermissionsMessage);
+                remoteClient.SendInventoryItemDetails(item.Owner, item);
+                return;
             }
 
-            item.GroupID = itemUpd.GroupID;
-            item.GroupOwned = itemUpd.GroupOwned;
-            item.CreationDate = itemUpd.CreationDate;
-            // The client sends zero if its newly created?
-            if (itemUpd.CreationDate == 0)
-                item.CreationDate = Util.UnixTimeSinceEpoch();
-            else
-                item.CreationDate = itemUpd.CreationDate;
-
-            // TODO: Check if folder changed and move item
-            //item.NextPermissions = itemUpd.Folder;
-            item.InvType = itemUpd.InvType;
-            item.SalePrice = itemUpd.SalePrice;
-            item.SaleType = itemUpd.SaleType;
-            item.Flags = itemUpd.Flags;
+            item = decision.Item;
 
             // Check if the viewer has passed us a transaction to use
             if (UUID.Zero != transactionID) {
@@ -3412,7 +3356,7 @@ namespace OpenSim.Region.Framework.Scenes
             UUID RayTargetID, byte BypassRayCast, byte bRayEndIsIntersection,
             bool RezSelected, bool attachment, Vector3 pos, string name,
             string description, IInventoryItem item, ItemPermissionBlock itemPermissions,
-            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID)
+            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID, bool coalesced = false)
         {
             bool ownerChanged = false;  // record this for the CHANGED_OWNER changed event
 
@@ -3495,11 +3439,12 @@ namespace OpenSim.Region.Framework.Scenes
                     // point 12). The transfer already reduced the item; its next-owner mask is the recipient's own choice
                     // for the next owner and no longer cuts the recipient's object. For one object of a coalesced set, its
                     // own stored permissions (set when it was taken, not reduced by a give) are cut by the item's too.
-                    bool slam = (itemPermissions.CurrentPermissions & ScenePermBits.SLAM) != 0;
+                    // A viewer's edit sets the slam bit on the item, never in an object's block, so the slam is read from both.
+                    bool slam = FirstRezPermissions.IsSlammed(item.CurrentPermissions, itemPermissions.CurrentPermissions);
                     uint itemBase = item.BasePermissions & itemPermissions.BasePermissions;
                     uint itemCurrent = item.CurrentPermissions & itemPermissions.CurrentPermissions;
                     foreach (SceneObjectPart part in partList)
-                        part.ApplyItemPermissionsAfterTransfer(itemBase, itemCurrent, slam, item.EveryOnePermissions, item.NextPermissions);
+                        part.ApplyItemPermissionsAfterTransfer(itemBase, itemCurrent, slam, item.EveryOnePermissions, item.NextPermissions, coalesced);
                 }
             }
 
@@ -4025,7 +3970,7 @@ namespace OpenSim.Region.Framework.Scenes
                 (this.RezSingleObjectToWorld(remoteClient, itemID, group, RayEnd, RayStart, RayTargetID,
                     BypassRayCast, bRayEndIsIntersection, RezSelected, false, group.AbsolutePosition+rezAtRootOffset,
                     group.RootPart.Name, group.RootPart.Description, item, obj.FindPermissions(group.UUID),
-                    startParam, newAvatarGroupId, rezzedByObjectUUID)) != null;
+                    startParam, newAvatarGroupId, rezzedByObjectUUID, coalesced: true)) != null;
             }
 
             return success;

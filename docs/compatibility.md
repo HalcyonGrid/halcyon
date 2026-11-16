@@ -91,13 +91,38 @@ Reading the toolkit's source to build them showed the following; none of it is a
   parent) or two gets one chosen and the stray folders moved under it. Nothing is renamed or deleted, and every
   change is logged at warning level with the agent (brief 27). New rows in `inventoryfolders` only, so the
   website toolkit still reads the account.
-- **A recipient's object gets the permissions their inventory shows, at its first rez.** When an object given,
-  sold or delivered is rezzed for the first time, its parts are cut to the item's base and current permissions,
-  not to its next-owner mask, so a recipient who set next-owner permissions before rezzing keeps their own. The
-  restrictions an object's contents put on it when it was taken (a no-copy notecard inside makes it no-copy) are
-  now written into its parts at that rez, with or without a slam. The region no longer refuses a permission change
-  on an object it has not yet rezzed ("until it has been rezzed in-world by you at least once"). Nothing stored
-  changes format (ADR inventory/0002 point 12).
+- **A recipient's object gets the base and owner permissions their inventory shows, at its first rez.** When an
+  object given, sold or delivered is rezzed for the first time, its parts' base and owner masks are cut to the
+  item's base and current permissions, not to its next-owner mask, so a recipient who set next-owner permissions
+  before rezzing keeps their own. The restrictions an object's contents put on it when it was taken (a no-copy
+  notecard inside makes it no-copy) are now written into its parts at that rez, with or without a slam, and the
+  base is cut by the item's current mask too (a copy bought or taken from another's object has no copy in its
+  current mask and no longer keeps it in its base). The everyone and group masks are not the item's: without a
+  slam the parts keep the asset's everyone mask (cut by the item's current mask) and group mask, although the
+  item shows both as 0 (as before). The region no longer refuses a permission change on an object it has not yet
+  rezzed ("until it has been rezzed in-world by you at least once"). Nothing stored changes format (ADR
+  inventory/0002 point 12).
+- **A recipient's edit of a coalesced item reaches its objects, and only narrows them.** The slam bit a viewer's
+  edit sets is on the item, and the rez used to read it only from each object's own stored block, so the edit was
+  stored and ignored. It is read from both now, and each object's next-owner mask (and, under a slam, everyone mask)
+  is the intersection of its own and the item's, never replaced by the item's.
+- **A viewer's item update keeps the item's type and coalesced flag.** An update that names another inventory type, or
+  clears the multiple-items flag bit, no longer changes the stored item (a changed type stopped the slam and a give
+  treating an object as one; a cleared bit made a coalesced item rez as a single object and fail). The viewer's other
+  flags still apply. The group and group-owned fields still come from the update, unchecked, as before.
+- **The export bit in an item's everyone mask follows the in-world rule.** It is kept only while the item's current and
+  base permissions have it and its next-owner mask allows modify, copy and transfer, and is cleared when the
+  next-owner mask is reduced (as `SceneObjectPart.UpdatePermissions` does); an item edit could set it with
+  anything, and the slam wrote it onto the parts at the next rez.
+- **A viewer can clear an item's everyone permissions.** The region's UDP `UpdateInventoryItem` read an everyone mask
+  of 0 as "no change", so the box could be unticked but stayed ticked; a mask of 0 now means none, as it already did
+  for group and next owner. The region and the inventory service apply the same item rules
+  (`OpenSim.Data.InventoryItemRules`, ADR inventory/0002 point 3). Two consequences: a viewer's rename of a worn item
+  that carries an everyone mask of 0 while the stored one is not 0 is now refused with the worn-item message (it used to
+  go through, the 0 being read as "no change"); and a permission change on an object over UDP now stores the slam
+  flag (`ObjectSlamPerm`) with the slam bit, where the viewer's own flags used to overwrite the flag. Both the UDP
+  senders and the inventory service (AISv3 and the fetch capabilities) send the slam bit and flag only for objects, so a
+  viewer sees no difference.
 - **A viewer's UDP upload is stored when it completes**, under `UUID.Combine(transaction, secure session)`, whether or not
   the viewer asked for `StoreLocal`; the item update that follows uses that asset instead of storing a copy under a random
   ID. An upload no item ever names is now kept in the asset store. This is what lets a wearable saved through AISv3 find its

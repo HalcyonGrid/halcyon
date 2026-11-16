@@ -47,11 +47,23 @@ namespace OpenSim.Region.Framework.Scenes
     ///
     /// Every step intersects with what the part has, except the slam, which sets the next-owner and everyone masks from the
     /// item as it always has (the viewer asked for it when the item's permissions were edited) and is then cut like the
-    /// rest; so no base, owner or everyone permission is ever raised.
+    /// rest; so no base or owner permission is ever raised, and everyone is raised only by the slam, to what the item says.
+    /// The next-owner mask is never cut by the item and is raised only by the slam (the recipient's own choice, limited by the
+    /// item's base when they made it); for an object of a coalesced item it is intersected, never replaced.
     /// </summary>
     public static class FirstRezPermissions
     {
         private const uint Export = (uint)PermissionMask.Export;
+        private const uint InventoryItemSlamBit = 0x00000008;   // ScenePermBits.SLAM
+
+        /// <summary>
+        /// Whether the first rez applies the slam: the bit is in the item's current permissions, or (for one object of a
+        /// coalesced item) in the object's own stored block. The viewer's edit sets it on the item, never in the block.
+        /// </summary>
+        public static bool IsSlammed(uint itemCurrent, uint blockCurrent)
+        {
+            return (itemCurrent & InventoryItemSlamBit) != 0 || (blockCurrent & InventoryItemSlamBit) != 0;
+        }
 
         /// <param name="part">The part's masks as stored in the asset.</param>
         /// <param name="itemBase">The item's base permissions (for a coalesced object, the item's and the object's own stored block, intersected).</param>
@@ -59,21 +71,33 @@ namespace OpenSim.Region.Framework.Scenes
         /// <param name="slam">Whether the item's slam bit is set: its everyone and next-owner masks replace the part's.</param>
         /// <param name="itemEveryone">The item's everyone mask, used when <paramref name="slam"/>.</param>
         /// <param name="itemNext">The item's next-owner mask, used when <paramref name="slam"/>.</param>
-        public static PartPermissionMasks Apply(PartPermissionMasks part, uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext)
+        /// <param name="coalesced">The part is in one object of a coalesced item: its own next-owner (and, under a slam, everyone) mask is intersected with the item's, never replaced, and also cut without a slam.</param>
+        public static PartPermissionMasks Apply(PartPermissionMasks part, uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext, bool coalesced = false)
         {
             PartPermissionMasks result = part;
 
             if (slam)
             {
                 // As before the change: the item's everyone and next-owner masks replace the part's, and group is cleared.
-                result.Everyone = itemEveryone;
-                result.Next = itemNext;
+                // For one object of a coalesced item the object's own stored masks are intersected with the item's instead:
+                // they were set when it was taken and a give does not reduce them, so an edit of the item can narrow them,
+                // never widen them.
+                result.Everyone = coalesced ? part.Everyone & itemEveryone : itemEveryone;
+                result.Next = coalesced ? part.Next & itemNext : itemNext;
                 result.Group = 0;
+            }
+            else if (coalesced)
+            {
+                // Without a slam the item still shows its next-owner mask; each object gets no more than that.
+                result.Next &= itemNext;
             }
 
             // The export bit keeps the rule the rez always had: kept where the part's everyone mask has it, cleared elsewhere.
             uint export = result.Everyone & Export;
-            uint baseCut = (itemBase & ~Export) | export;
+            // The base is also cut by the item's current mask: a copy bought or taken from someone else's object folds the contents'
+            // next-owner restrictions into current but not into base (GetNewItemPermissions), and an owner-mask edit is capped by the base.
+            // Cutting here only narrows, and also covers the items already stored; changing GetNewItemPermissions would not.
+            uint baseCut = (itemBase & itemCurrent & ~Export) | export;
             uint currentCut = (itemCurrent & ~Export) | export;
 
             result.Base &= baseCut;

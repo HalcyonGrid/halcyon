@@ -146,6 +146,42 @@ namespace OpenSim.Region.FrameworkTests
         }
 
         [Test]
+        public void ACoalescedObjectsBlockNarrowerThanTheItemIsNeverWidenedByTheItemsEdit()
+        {
+            // One object of a coalesced item: its own stored block lets the next owner copy and transfer only, and shows no
+            // everyone permissions. The recipient edited the item's next owner to full and everyone to copy (the item's base
+            // is the intersection of the objects', so it allows it); the edit sets the slam bit on the item.
+            PartPermissionMasks block = Part(Full | E, Full | E, 0, C | T | Move);
+            uint itemBase = Full | E, itemCurrent = Full | E, itemNext = Full, itemEveryone = C;
+
+            PartPermissionMasks single = FirstRezPermissions.Apply(block, itemBase, itemCurrent, true, itemEveryone, itemNext);
+            Assert.That(single.Next, Is.EqualTo(itemNext), "an object that is not part of a coalesced item takes the item's next owner mask");
+
+            PartPermissionMasks coalesced = FirstRezPermissions.Apply(block, itemBase, itemCurrent, true, itemEveryone, itemNext, coalesced: true);
+            Assert.That(coalesced.Next, Is.EqualTo(C | T | Move), "the object's own next-owner mask is intersected with the item's, never replaced");
+            Assert.That(coalesced.Everyone, Is.EqualTo(0u), "likewise everyone");
+            Assert.That(coalesced.Group, Is.EqualTo(0u));
+        }
+
+        [Test]
+        public void ACoalescedObjectsNextOwnerMaskIsCutByTheItemsWithOrWithoutTheSlam()
+        {
+            PartPermissionMasks block = Part(Full | E, Full | E, 0, Full);
+            uint itemBase = (Full | E) & (C | T | Move), itemCurrent = itemBase, itemNext = C | T | Move;
+
+            Assert.That(FirstRezPermissions.Apply(block, itemBase, itemCurrent, false, 0, itemNext, coalesced: true).Next, Is.EqualTo(C | T | Move));
+            Assert.That(FirstRezPermissions.Apply(block, itemBase, itemCurrent, true, 0, itemNext, coalesced: true).Next, Is.EqualTo(C | T | Move));
+        }
+
+        [Test]
+        public void TheSlamOfACoalescedItemIsInTheItemOrInTheObjectsBlock()
+        {
+            Assert.That(FirstRezPermissions.IsSlammed(0x8 | Mct, 0), Is.True, "the item has it");
+            Assert.That(FirstRezPermissions.IsSlammed(Mct, 0x8 | Mct), Is.True, "the object's block has it");
+            Assert.That(FirstRezPermissions.IsSlammed(Mct, Mct), Is.False);
+        }
+
+        [Test]
         public void TheExportBitKeepsTheRuleTheRezAlwaysHad()
         {
             PartPermissionMasks exported = Part(Full | E, Full | E, E, Full);
@@ -164,18 +200,38 @@ namespace OpenSim.Region.FrameworkTests
                 PartPermissionMasks part = Part((uint)random.Next(), (uint)random.Next(), (uint)random.Next(), (uint)random.Next(), (uint)random.Next());
                 uint itemBase = (uint)random.Next(), itemCurrent = (uint)random.Next(), itemEveryone = (uint)random.Next(), itemNext = (uint)random.Next();
                 bool slam = random.Next(2) == 0;
+                bool coalesced = random.Next(2) == 0;
 
-                PartPermissionMasks r = FirstRezPermissions.Apply(part, itemBase, itemCurrent, slam, itemEveryone, itemNext);
+                PartPermissionMasks r = FirstRezPermissions.Apply(part, itemBase, itemCurrent, slam, itemEveryone, itemNext, coalesced);
 
                 // Base and owner: never more than the asset had, nor (export aside) than the item has.
                 Assert.That(r.Base & ~part.Base, Is.EqualTo(0u), "base raised over the asset's");
                 Assert.That(r.Owner & ~part.Owner, Is.EqualTo(0u), "owner raised over the asset's");
                 Assert.That(r.Base & ~E & ~itemBase, Is.EqualTo(0u), "base raised over the item's");
+                Assert.That(r.Base & ~E & ~itemCurrent, Is.EqualTo(0u), "base raised over the item's current (owner) mask");
                 Assert.That(r.Owner & ~E & ~itemCurrent, Is.EqualTo(0u), "owner raised over the item's");
-                // Everyone: never more than the item's current; and never more than what it started from (the asset's, or the slam's).
+
+                // Everyone: never more than the item's current; and never more than what it started from: the part's own, or
+                // under the slam the item's (a slam sets it from the viewer's edit and then cuts it; it is not bounded by the
+                // part's own, except for an object of a coalesced item, which is bounded by both).
                 Assert.That(r.Everyone & ~E & ~itemCurrent, Is.EqualTo(0u), "everyone raised over the item's current");
-                uint start = slam ? itemEveryone : part.Everyone;
-                Assert.That(r.Everyone & ~start, Is.EqualTo(0u), "everyone raised");
+                uint everyoneStart = slam ? itemEveryone : part.Everyone;
+                Assert.That(r.Everyone & ~everyoneStart, Is.EqualTo(0u), "everyone raised");
+                if (coalesced)
+                    Assert.That(r.Everyone & ~part.Everyone, Is.EqualTo(0u), "a coalesced object's everyone raised over its own");
+
+                // Next owner: the part's own, or under the slam the item's (the viewer's edit); nothing else ever puts a bit in it.
+                // An object of a coalesced item is bounded by its own and by the item's, with or without the slam.
+                uint nextStart = slam ? itemNext : part.Next;
+                Assert.That(r.Next & ~nextStart, Is.EqualTo(0u), "next owner raised");
+                if (coalesced)
+                {
+                    Assert.That(r.Next & ~part.Next, Is.EqualTo(0u), "a coalesced object's next owner raised over its own");
+                    Assert.That(r.Next & ~itemNext, Is.EqualTo(0u), "a coalesced object's next owner raised over the item's");
+                }
+                else if (!slam)
+                    Assert.That(r.Next, Is.EqualTo(part.Next), "without a slam a single object's next-owner mask is as the asset has it");
+
                 Assert.That(r.Group, Is.EqualTo(slam ? 0u : part.Group));
             }
         }

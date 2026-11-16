@@ -69,9 +69,14 @@ namespace OpenSim.Data
     /// It reads no asset and no scene: the caller says whether the item is worn (the region from the avatar's appearance,
     /// the inventory service from the stored attachment list). Pure: nothing here reads or writes storage.
     ///
-    /// Written for the inventory service's AISv3 item update (handoff brief 18 stage B item 7), where ADR inventory/0002
-    /// point 3 puts the shared rules. The region's UDP <c>UpdateInventoryItem</c> (<c>Scene.UpdateInventoryItemAsset</c>) still
-    /// applies its own copy; moving it onto this class, with the zero-mask fix there, is handoff brief 28 item 2.
+    /// One set of rules for both writers, where ADR inventory/0002 point 3 puts them: the inventory service's AISv3 item
+    /// update (<c>PATCH /item</c>, worn from the stored attachment list) and the region's UDP <c>UpdateInventoryItem</c>
+    /// (<c>Scene.UpdateInventoryItemAsset</c>, worn from the avatar's appearance).
+    ///
+    /// The slam flag (<see cref="InventoryItemFlags.ObjectSlamPerm"/>) is set after the viewer's flags are applied, so it is
+    /// stored with the slam bit, as every other path that sets the bit stores it (a give, an item put into an object's
+    /// contents). The UDP path used to set it and then overwrite it with the viewer's flags. Nothing observable depends on
+    /// it: the rez reads the bit, and the region strips both before sending an item to a viewer.
     /// </summary>
     public static class InventoryItemRules
     {
@@ -85,10 +90,25 @@ namespace OpenSim.Data
         public const string WornPermissionsMessage = "To change an attachment's permissions, you must first drop it or detach it.";
 
         /// <summary>
+        /// The owner mask to send a viewer: the stored current mask, without the slam bit for an item that is not an object (the
+        /// region's UDP senders repair that in <c>LLClientView</c>; an object keeps it, the viewer expects it).
+        /// </summary>
+        public static uint OwnerMaskForViewer(InventoryItemBase item)
+        {
+            return item.InvType == (int)InventoryType.Object ? item.CurrentPermissions : item.CurrentPermissions & ~SlamBit;
+        }
+
+        /// <summary>The flags to send a viewer: the stored flags, without the slam flag for an item that is not an object.</summary>
+        public static uint FlagsForViewer(InventoryItemBase item)
+        {
+            return item.InvType == (int)InventoryType.Object ? item.Flags : item.Flags & ~(uint)InventoryItemFlags.ObjectSlamPerm;
+        }
+
+        /// <summary>
         /// Decides an update of <paramref name="stored"/> to the properties of <paramref name="requested"/>, as
         /// <paramref name="agentId"/>. The fields a viewer may change are the name, description, the everyone, group and
         /// next-owner masks (each limited by the base mask), the group and group-owned flag, the creation date (0 means now),
-        /// the inventory type, the sale price and type, and the flags. The asset, asset type, folder, owner, creator, and the
+        /// the sale price and type, and the flags (all but the bit that says the asset is a coalesced set). The inventory type, asset, asset type, folder, owner, creator, and the
         /// base and current masks are kept as stored (a move and an asset change are separate operations). When the
         /// permissions of an object change, the slam bit is set in the current mask and the slam flag in the flags, so the
         /// next rez after a transfer applies them.
@@ -108,6 +128,16 @@ namespace OpenSim.Data
             uint group = requested.GroupPermissions & stored.BasePermissions;
             uint next = requested.NextPermissions & stored.BasePermissions;
 
+            // The export rule of the in-world edit (SceneObjectPart.UpdatePermissions): anyone may be given the export bit only
+            // while the owner's current and the base permissions have it and the next owner may modify, copy and transfer; a
+            // reduced next-owner mask clears it again. (In-world the next-owner test is "all bits"; an item's masks as a viewer
+            // sends them are tested for the three permissions a viewer shows.)
+            const uint export = (uint)PermissionMask.Export;
+            const uint modifyCopyTransfer = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
+            if ((everyone & export) != 0 &&
+                ((stored.CurrentPermissions & export) == 0 || (stored.BasePermissions & export) == 0 || (next & modifyCopyTransfer) != modifyCopyTransfer))
+                everyone &= ~export;
+
             bool permissionsChanged = everyone != stored.EveryOnePermissions
                 || group != stored.GroupPermissions
                 || next != stored.NextPermissions;
@@ -124,12 +154,16 @@ namespace OpenSim.Data
             item.GroupID = requested.GroupID;
             item.GroupOwned = requested.GroupOwned;
             item.CreationDate = requested.CreationDate == 0 ? Util.UnixTimeSinceEpoch() : requested.CreationDate;
-            item.InvType = requested.InvType;
+            // The type is the stored one (an update that names another is not a rename of the thing); so is the flag bit that says the
+            // asset is a coalesced set, which the rez reads. The viewer's other flags (wearable type, the slam and overwrite flags) are applied.
+            item.InvType = stored.InvType;
             item.SalePrice = requested.SalePrice;
             item.SaleType = requested.SaleType;
-            item.Flags = requested.Flags;
+            const uint structural = (uint)InventoryItemBase.Flag.OBJECT_HAS_MULTIPLE_ITEMS;
+            item.Flags = (requested.Flags & ~structural) | (stored.Flags & structural);
 
-            if (permissionsChanged && item.InvType == (int)InventoryType.Object)
+            // Whether it is an object is the stored item's type, not the one the update names (as the region always decided).
+            if (permissionsChanged && stored.InvType == (int)InventoryType.Object)
             {
                 item.CurrentPermissions |= SlamBit;
                 item.Flags |= (uint)InventoryItemFlags.ObjectSlamPerm;

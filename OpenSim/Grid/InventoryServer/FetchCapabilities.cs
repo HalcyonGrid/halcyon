@@ -457,7 +457,7 @@ namespace Halcyon.InventoryServer
             llsdItem.asset_id = invItem.AssetID;
             llsdItem.created_at = invItem.CreationDate;
             llsdItem.desc = invItem.Description;
-            llsdItem.flags = (int)invItem.Flags;
+            llsdItem.flags = (int)OpenSim.Data.InventoryItemRules.FlagsForViewer(invItem);
             llsdItem.item_id = invItem.ID;
             llsdItem.name = invItem.Name;
             llsdItem.parent_id = invItem.Folder;
@@ -473,7 +473,7 @@ namespace Halcyon.InventoryServer
             llsdItem.permissions.is_owner_group = invItem.GroupOwned;
             llsdItem.permissions.next_owner_mask = (int)invItem.NextPermissions;
             llsdItem.permissions.owner_id = invItem.Owner;
-            llsdItem.permissions.owner_mask = (int)invItem.CurrentPermissions;
+            llsdItem.permissions.owner_mask = (int)OpenSim.Data.InventoryItemRules.OwnerMaskForViewer(invItem);
             llsdItem.sale_info = new LLSDSaleInfo();
             llsdItem.sale_info.sale_price = invItem.SalePrice;
             llsdItem.sale_info.sale_type = invItem.SaleType;

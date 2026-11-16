@@ -104,7 +104,8 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void AnObjectsPermissionChangeSetsTheSlamBitAndFlag()
         {
-            InventoryItemBase stored = Stored();
+            // Without the slam bit to start with (0x7FFFFFFF has it), so the assertion below sees the rules set it.
+            InventoryItemBase stored = Stored(InventoryType.Object, 0x7FFFFFFF & ~InventoryItemRules.SlamBit);
             InventoryItemBase requested = (InventoryItemBase)stored.Clone();
             requested.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
             requested.Flags = 0;
@@ -122,6 +123,99 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void TheSlamFollowsTheStoredTypeNotTheOneTheUpdateNames()
+        {
+            // The region always decided "object" from the stored item; an update naming another type does not avoid the slam,
+            // and an update naming an object does not slam a notecard.
+            // Stored masks without the slam bit (0x7FFFFFFF has it), so the test sees whether the update sets it.
+            const uint noSlam = 0x7FFFFFFF & ~InventoryItemRules.SlamBit;
+            InventoryItemBase storedObject = Stored(InventoryType.Object, noSlam);
+            InventoryItemBase asNotecard = (InventoryItemBase)storedObject.Clone();
+            asNotecard.InvType = (int)InventoryType.Notecard;
+            asNotecard.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, storedObject, asNotecard, false).Item.CurrentPermissions & InventoryItemRules.SlamBit, Is.Not.EqualTo(0u));
+
+            InventoryItemBase storedNotecard = Stored(InventoryType.Notecard, noSlam);
+            InventoryItemBase asObject = (InventoryItemBase)storedNotecard.Clone();
+            asObject.InvType = (int)InventoryType.Object;
+            asObject.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, storedNotecard, asObject, false).Item.CurrentPermissions & InventoryItemRules.SlamBit, Is.EqualTo(0u));
+        }
+
+        [Test]
+        public void TheExportBitInEveryoneNeedsExportInBaseAndCurrentAndFullPermissionsForTheNextOwner()
+        {
+            // The in-world rule (SceneObjectPart.UpdatePermissions, Everyone and NextOwner), applied to an item (review finding 5).
+            const uint export = (uint)PermissionMask.Export;
+            const uint mct = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
+            const uint withExport = 0x7FFFFFFF;   // a creator's full item: export in base and current
+            const uint noSlam = ~InventoryItemRules.SlamBit;
+
+            InventoryItemBase stored = Stored(InventoryType.Object, withExport & noSlam);
+            InventoryItemBase ask = (InventoryItemBase)stored.Clone();
+            ask.EveryOnePermissions = export;
+            ask.NextPermissions = mct | (uint)PermissionMask.Move;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, ask, false).Item.EveryOnePermissions, Is.EqualTo(export), "full for the next owner: kept");
+
+            ask.NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, ask, false).Item.EveryOnePermissions, Is.EqualTo(0u), "next owner not full: cleared");
+
+            InventoryItemBase noExportInBase = Stored(InventoryType.Object, (withExport & ~export) & noSlam);
+            InventoryItemBase askNoBase = (InventoryItemBase)noExportInBase.Clone();
+            askNoBase.EveryOnePermissions = export;
+            askNoBase.NextPermissions = mct;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, noExportInBase, askNoBase, false).Item.EveryOnePermissions & export, Is.EqualTo(0u), "no export in base: cleared");
+
+            InventoryItemBase noExportInCurrent = Stored(InventoryType.Object, withExport & noSlam);
+            noExportInCurrent.CurrentPermissions &= ~export;
+            InventoryItemBase askNoCurrent = (InventoryItemBase)noExportInCurrent.Clone();
+            askNoCurrent.EveryOnePermissions = export;
+            askNoCurrent.NextPermissions = mct;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, noExportInCurrent, askNoCurrent, false).Item.EveryOnePermissions & export, Is.EqualTo(0u), "no export in current: cleared");
+
+            // Reducing the next owner's permissions clears an export that was set.
+            InventoryItemBase exported = Stored(InventoryType.Object, withExport & noSlam);
+            exported.EveryOnePermissions = export;
+            exported.NextPermissions = mct;
+            InventoryItemBase reduce = (InventoryItemBase)exported.Clone();
+            reduce.NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Transfer);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, exported, reduce, false).Item.EveryOnePermissions & export, Is.EqualTo(0u), "reduced next owner: export cleared");
+        }
+
+        [Test]
+        public void TheInventoryTypeIsKeptFromTheStoredItem()
+        {
+            // Review finding 4 of brief 28: an update naming another type would otherwise be stored, and a later give or
+            // permission edit would then no longer treat an object as one.
+            InventoryItemBase stored = Stored(InventoryType.Object);
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.InvType = (int)InventoryType.Notecard;
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, requested, false).Item.InvType, Is.EqualTo((int)InventoryType.Object));
+        }
+
+        [Test]
+        public void TheStructuralFlagBitIsKeptFromTheStoredItemAndTheOtherFlagsAreTheViewers()
+        {
+            // OBJECT_HAS_MULTIPLE_ITEMS says the asset is a coalesced one; the rez reads it. A client cannot clear it (the next
+            // rez would take the single-object path on a coalesced asset) or set it on an item that is not coalesced.
+            const uint multiple = (uint)InventoryItemBase.Flag.OBJECT_HAS_MULTIPLE_ITEMS;
+            InventoryItemBase coalesced = Stored(InventoryType.Object);
+            coalesced.Flags = multiple | 0x2;
+            InventoryItemBase cleared = (InventoryItemBase)coalesced.Clone();
+            cleared.Flags = 0x5;
+
+            uint after = InventoryItemRules.CheckUpdate(Agent, coalesced, cleared, false).Item.Flags;
+            Assert.That(after & multiple, Is.EqualTo(multiple), "the bit stays");
+            Assert.That(after & ~multiple, Is.EqualTo(0x5u), "the viewer's other flags are applied");
+
+            InventoryItemBase single = Stored(InventoryType.Object);
+            InventoryItemBase set = (InventoryItemBase)single.Clone();
+            set.Flags = multiple | 0x5;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, single, set, false).Item.Flags, Is.EqualTo(0x5u), "the bit is not set where the stored item does not have it");
+        }
+
+        [Test]
         public void AWornItemsPermissionsDoNotChangeButItsNameDoes()
         {
             InventoryItemBase stored = Stored();
@@ -133,6 +227,24 @@ namespace OpenSim.Framework.Tests
             InventoryItemBase rename = (InventoryItemBase)stored.Clone();
             rename.Name = "worn";
             Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, true).Item.Name, Is.EqualTo("worn"));
+        }
+
+        [Test]
+        public void ARenameOfAWornItemThatCarriesAnEveryoneMaskOfZeroIsRefusedWhileTheStoredOneIsNotZero()
+        {
+            // A consequence of "a mask of 0 is none": viewers send every mask on every update, so a rename that carries everyone 0
+            // changes a worn item's permissions when the stored everyone mask is not 0 (review finding 7, compatibility.md).
+            InventoryItemBase stored = Stored();
+            stored.EveryOnePermissions = (uint)PermissionMask.Copy;
+            InventoryItemBase rename = (InventoryItemBase)stored.Clone();
+            rename.Name = "renamed";
+            rename.EveryOnePermissions = 0;
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, true).Refused, Is.EqualTo(InventoryItemRule.WornPermissions));
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, false).Item.Name, Is.EqualTo("renamed"), "not worn: allowed");
+
+            rename.EveryOnePermissions = stored.EveryOnePermissions;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, true).Item.Name, Is.EqualTo("renamed"), "carrying the stored mask: allowed");
         }
 
         [Test]

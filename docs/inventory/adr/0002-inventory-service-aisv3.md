@@ -265,10 +265,15 @@ restrictions the contents put on the object when it was taken (`GetEffectivePerm
 4. In a coalesced object, each object's permissions stored in the asset were set when it was taken and are not reduced by a give.
    They are cut by the item's permissions as in step 1.
 
-Every step intersects, so nothing is raised. `MatchInventoryRootPartStoredOwner` and its refusal are removed from the UDP path, and
-the service never needs the asset.
+Steps 1 and 4 only cut: base and owner are never raised, and a coalesced object's next-owner mask is cut by the item's whether or not
+there is a slam. Step 3 is not a cut: under a slam, next-owner and everyone are set from the item. (Revised 2026-11-16 after the brief 28
+review: the first draft said "every step intersects, so nothing is raised", which holds for base and owner only.)
+`MatchInventoryRootPartStoredOwner` and its refusal are removed from the UDP path, and the service never needs the asset.
 
-The recipient gets what their inventory showed. The difference from today: restrictions an object's contents put on it when it was taken
+The recipient's base and owner permissions are what their inventory showed. Without a slam, the everyone and group masks of the parts
+come from the asset (cut by the item's current mask), not from the item, so they can differ from what the item shows; this is as today
+and is not changed here. (Revised 2026-11-16: the first draft said the recipient gets what their inventory showed, without that
+limit.) The difference from today: restrictions an object's contents put on it when it was taken
 are now written into its parts at the recipient's first rez, with or without a slam. For example, a no-copy notecard inside makes the
 item no-copy. Today, without a slam, a recipient who removes that notecard gets a copyable object. ADR 0018 allows this change. No data
 is migrated: every existing item already carries its transfer's reduction, and no pending item can have been edited, because the region
