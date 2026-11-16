@@ -324,8 +324,47 @@ namespace Halcyon.Region.Tests.CoreModules
             Bytes("<llsd><map><key>item_id</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>owner_id</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map></llsd>"),
             new byte[] { 0xFF, 0xFE, 0x3C, 0x00, 0x6C, 0x00 },                                                // not UTF-8
             Enumerable.Range(0, 300).Select(i => (byte)(i * 7)).ToArray(),                                     // noise
-            Bytes("<!DOCTYPE x [<!ENTITY a \"b\">]><llsd><map/></llsd>"),
         };
+
+        // ---- a DOCTYPE (review of brief 33, finding 9) ---------------------------------------------------------
+
+        [Test]
+        public void ADoctypeBeforeAMapWithBothIdsIsIgnoredAndTheAttachmentIsRead()
+        {
+            // The text is cut to start at "<llsd", so a DOCTYPE in front never reaches the parser.
+            byte[] bucket = Bytes("<?xml version=\"1.0\"?><!DOCTYPE llsd [<!ENTITY a \"b\">]>" + LlsdXml(Item, Owner));
+
+            var kind = GroupNoticeBuckets.ParseViewerBucket(bucket, out UUID item, out UUID owner);
+
+            Assert.That(kind, Is.EqualTo(GroupNoticeBuckets.ViewerBucketKind.Attachment));
+            Assert.That(item, Is.EqualTo(Item));
+            Assert.That(owner, Is.EqualTo(Owner));
+        }
+
+        [Test]
+        public void AnEntityADoctypeDefinesIsNeverExpandedIntoAnId()
+        {
+            // An id given as an entity the DOCTYPE defines: no entity is expanded, so the ids are not there and the notice is refused.
+            string xml = "<!DOCTYPE llsd [<!ENTITY id \"" + Item + "\">]><llsd><map><key>item_id</key><uuid>&id;</uuid><key>owner_id</key><uuid>" + Owner + "</uuid></map></llsd>";
+
+            var kind = GroupNoticeBuckets.ParseViewerBucket(Bytes(xml), out UUID item, out UUID owner);
+
+            Assert.That(kind, Is.EqualTo(GroupNoticeBuckets.ViewerBucketKind.Unreadable));
+            Assert.That(item, Is.EqualTo(UUID.Zero));
+            Assert.That(owner, Is.EqualTo(UUID.Zero));
+        }
+
+        [Test]
+        public void ADoctypeInsideTheLlsdElementIsRefusedWithoutThrowing()
+        {
+            // A DOCTYPE the parser does see (after the start of the llsd element) is not allowed there: Unreadable, no throw.
+            string xml = "<llsd><!DOCTYPE x [<!ENTITY a \"b\">]><map><key>item_id</key><uuid>" + Item + "</uuid><key>owner_id</key><uuid>" + Owner + "</uuid></map></llsd>";
+
+            var kind = GroupNoticeBuckets.ParseViewerBucket(Bytes(xml), out UUID item, out UUID owner);
+
+            Assert.That(kind, Is.EqualTo(GroupNoticeBuckets.ViewerBucketKind.Unreadable));
+            Assert.That(item, Is.EqualTo(UUID.Zero));
+        }
 
         [Test]
         public void AnUnreadableBucketIsReportedAndNeverThrows([ValueSource(nameof(Unreadable))] byte[] bucket)
