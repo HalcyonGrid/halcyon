@@ -73,6 +73,17 @@ name out for the window. Until the real client address is read from a configured
 login behind a proxy that rate-limits per client and raise the two limits, or reach the login directly (from the
 administrators' network). A service token is not affected by any of this.
 
+## Things to know when changing what runs here
+
+**Synchronous store calls.** Two places call the token store without being able to await: the permission-change hooks
+(`PrincipalInvalidation.User`, which runs on whatever thread changed the permission: a region's packet thread for an estate
+manager change, the user server's handler for a god-level change or a password reset) and the viewer login's throttle. Each call
+waits at most **two seconds** (`BoundedWait`) and treats a store that has not answered as away (the hook records the revocation
+and retries, above; the viewer login goes ahead unthrottled). They are not re-architected into awaited calls on purpose: the
+code they sit in is synchronous. Also, with an admin API token store in the process, `UserProfileManager.UpdateUserProfile` reads
+the account's stored god level before every update (one extra `SELECT` on each login, logoff and agent commit of a user server with
+the API on), to tell a god-level change from any other; a process without the API pays nothing.
+
 ## Scopes
 
 | Scope | Allows |

@@ -155,6 +155,11 @@ the cost of every Argon2id check, but not stopped: each address still gets its o
 allowed to stop the rest, because that is exactly the lockout above. The brake is the cost of a guess and the strength of the
 password; give administrators long ones, and rate-limit and monitor at the proxy as well. The refused logins are in the log.
 
+**The calls to the counters are synchronous and bounded.** The viewer login runs on its request thread, so each call to a shared
+counter store waits at most two seconds; a store that is reachable but not answering is treated like one that is down (the
+login goes ahead unthrottled, and the log says so), so "viewer logins never depend on the store" holds for a store that hangs
+as well as for one that is gone. The admin API's login awaits the store and fails closed (`503`).
+
 The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
 every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
 never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy every login comes from the

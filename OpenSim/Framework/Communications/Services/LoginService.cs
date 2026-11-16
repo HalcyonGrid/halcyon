@@ -522,6 +522,13 @@ namespace OpenSim.Framework.Communications.Services
 
         private LoginThrottle m_throttle;
         private bool m_throttleSet;
+
+        /// <summary>
+        /// The longest one call to the throttle's counters is waited for (review F12): the login runs on its request thread, and a
+        /// counter store that is reachable but not answering must not hold it for the client library's own timeout. Past it the
+        /// call counts as failed and the login goes ahead unthrottled, as when the store is down.
+        /// </summary>
+        public TimeSpan ThrottleTimeout { get; set; } = TimeSpan.FromSeconds(2);
         private LoginGate m_gate;
 
         /// <summary>Bounds the logins being checked at once (<c>[Security] login_max_pending</c>): the process's (<see cref="LoginGate.Shared"/>) unless one was set here.</summary>
@@ -549,13 +556,13 @@ namespace OpenSim.Framework.Communications.Services
         /// Counts a viewer login attempt. Fails open: viewer logins do not depend on the admin API's store (ADR 0019 point 5), so a
         /// store that cannot be reached lets the attempt through, with a warning that names no account.
         /// </summary>
-        private static ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address)
+        private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address)
         {
             if (throttle == null)
                 return ThrottleDecision.Allow;
             try
             {
-                return throttle.AttemptAsync(() => Task.FromResult(subject()), address).GetAwaiter().GetResult();
+                return BoundedWait.Run(throttle.AttemptAsync(() => Task.FromResult(subject()), address), ThrottleTimeout);
             }
             catch (Exception e)
             {
@@ -565,13 +572,13 @@ namespace OpenSim.Framework.Communications.Services
         }
 
         /// <summary>Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held).</summary>
-        private static void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address)
+        private void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address)
         {
             if (throttle == null)
                 return;
             try
             {
-                TimeSpan slowing = throttle.FailedAsync(subject, address).GetAwaiter().GetResult();
+                TimeSpan slowing = BoundedWait.Run(throttle.FailedAsync(subject, address), ThrottleTimeout);
                 if (slowing > TimeSpan.Zero)
                     System.Threading.Thread.Sleep(slowing);
             }
@@ -581,13 +588,13 @@ namespace OpenSim.Framework.Communications.Services
             }
         }
 
-        private static void ThrottleSucceeded(LoginThrottle throttle, LoginSubject subject, IPAddress address)
+        private void ThrottleSucceeded(LoginThrottle throttle, LoginSubject subject, IPAddress address)
         {
             if (throttle == null)
                 return;
             try
             {
-                throttle.SucceededAsync(subject, address).GetAwaiter().GetResult();
+                BoundedWait.Run(throttle.SucceededAsync(subject, address), ThrottleTimeout);
             }
             catch (Exception e)
             {

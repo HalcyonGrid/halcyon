@@ -690,17 +690,32 @@ namespace Halcyon.IntegrationTests
             /// <summary>The counters are away: every call throws.</summary>
             public bool Throw { get; set; }
 
+            /// <summary>The counters are reachable but do not answer: every call hangs (review F12).</summary>
+            public bool Hang { get; set; }
+
             private void Check()
             {
                 if (Throw)
                     throw new InvalidOperationException("the token store is away");
             }
 
-            public System.Threading.Tasks.Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window) { Check(); return m_inner.IncrementAsync(key, window); }
+            public System.Threading.Tasks.Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window)
+            {
+                Check();
+                return Hang ? new System.Threading.Tasks.TaskCompletionSource<(long, TimeSpan)>().Task : m_inner.IncrementAsync(key, window);
+            }
 
-            public System.Threading.Tasks.Task<long> GetAsync(string key) { Check(); return m_inner.GetAsync(key); }
+            public System.Threading.Tasks.Task<long> GetAsync(string key)
+            {
+                Check();
+                return Hang ? new System.Threading.Tasks.TaskCompletionSource<long>().Task : m_inner.GetAsync(key);
+            }
 
-            public System.Threading.Tasks.Task ResetAsync(string key) { Check(); return m_inner.ResetAsync(key); }
+            public System.Threading.Tasks.Task ResetAsync(string key)
+            {
+                Check();
+                return Hang ? new System.Threading.Tasks.TaskCompletionSource().Task : m_inner.ResetAsync(key);
+            }
         }
 
         private static readonly System.Net.IPEndPoint s_homeAddress = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("192.0.2.1"), 40000);
@@ -808,6 +823,27 @@ namespace Halcyon.IntegrationTests
         private static bool IsBusy(string message)
         {
             return message != null && message.StartsWith("The login server is busy");
+        }
+
+        [Test]
+        public void AViewerLoginDoesNotWaitOnCountersThatAreReachableButDoNotAnswer()
+        {
+            // Review F12: "viewer logins never depend on the store" holds for a store that is down; for one that hangs, each throttle
+            // call is now bounded, then the login goes ahead unthrottled.
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = ViewerThrottle(new SpyCounters { Hang = true }, 1);
+            login.ThrottleTimeout = TimeSpan.FromMilliseconds(150);
+
+            using (LogCapture log = new LogCapture())
+            {
+                System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
+                string message = TryLogin(login, account, "wrong", s_homeAddress);
+
+                Assert.That(message, Is.EqualTo(FailedMessage()), "the password is checked and the login answers");
+                Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)), "three bounded waits, not the client library's own timeouts");
+                Assert.That(log.Text, Has.Some.Contains("The login throttle cannot count"));
+            }
         }
 
         [Test]
