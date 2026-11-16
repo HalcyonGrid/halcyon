@@ -41,3 +41,20 @@ The owner dislikes JWTs, for the reasons that matter in practice here: a JWT can
 - Package and project checks on 2026-11-12: Garnet (microsoft/garnet, MIT, pushed 2026-11-12, NuGet 0.5.3 for the embedded server); Valkey (valkey-io/valkey, BSD-3-Clause, pushed 2026-11-12); StackExchange.Redis 3.4.35; Testcontainers.Redis 4.16.0 (used with the Valkey image).
 - The files named in the Context; the toolkit's `Administration/GridManager.aspx.vb` (read 2026-11-12) for the XML-RPC use.
 - Related: 0006 (superseded), 0012, 0015 (Testcontainers), 0016, 0018, 0020, briefs 10 and 11.
+
+## Implementation note (2026-11-16, handoff brief 10 stage 2; for the owner to confirm)
+
+Building the store showed that point 3's single read needs the user id before the document is read: the marker key
+`halcyon:notbefore:<userId>` cannot be named from a hash. So **a token is 64 base64url characters, the 16 bytes of its
+user's id followed by the 256 random bits of point 2**. The id is not a secret (anyone holding the token can use it
+anyway, and avatar ids are public in the world); the hash is still over the whole token, so changing the id part finds
+nothing, and a document whose user differs from the token's is refused. The alternative, a token of random bits only,
+costs a second read for the marker, in order, which is as safe; the owner may prefer it.
+
+Also decided in the implementation (`InWorldz/Halcyon.AdminApi/Tokens/`): a token's public identifier, which listings
+show and `DELETE /v1/tokens/{id}` takes, is derived from the token with its own prefix, so it is neither the hash nor a
+way to it, and a record `halcyon:tokenid:<id>` holds the hash so a token can be revoked by identifier. Issue times and
+markers use the RESP server's clock (`TIME`), so processes whose clocks differ agree; a revocation's marker is one
+millisecond after that clock, so a token issued in the same millisecond is refused too. The sliding lifetime and a
+token's last use are written back at most once a minute (a sixtieth of the idle timeout), not on every request.
+Validated against Valkey 9.1 and Garnet 2.2.12 in their default configurations.

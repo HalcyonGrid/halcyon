@@ -63,7 +63,7 @@ Arrows read "references". Nothing references upward.
 | `Halcyon.Region` | `Halcyon.Framework`, `Halcyon.Physics` | The scene graph, region modules, the viewer client stack, region persistence. **Region references Physics; Physics does not reference Region.** |
 | `Halcyon.Scripting` | `Halcyon.Phlox`, `Halcyon.Region` | Hosts Phlox in a region and implements the LSL API (`LSLSystemAPI.cs`). |
 | `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `OpenSimBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
-| `Halcyon.AdminApi` | `Halcyon.Framework` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store and the route groups as they are built. A library the simulator, the user server and the grid server host. |
+| `Halcyon.AdminApi` | `Halcyon.Framework` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store (`Tokens/`: `ITokenStore`, in this process or on a RESP server); the route groups as they are built. A library the simulator, the user server and the grid server host. |
 | `Halcyon.UserServer`, `.GridServer`, `.MessagingServer` | `Halcyon.Framework`; the user and grid servers also `Halcyon.AdminApi` | Three executables, no reference to the region or the simulator. |
 | `aperture` | `Chattel`, `Halcyon.Whip.Client` | Own executable; shares no code with the simulator beyond the configuration layer and the health-endpoint files, compiled in as links. |
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |
@@ -101,7 +101,7 @@ Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged (
    | `CommunicationsStartup` | Builds the library folder and the communications manager (standalone or grid, above) and registers `IUserService`. | Subscribes to region creation. |
    | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, or the web server), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. |
    | `RemoteAdminStartup` | The XML-RPC remote admin (to be replaced by the admin API, ADR 0019). | Registers its commands. |
-   | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up) and builds the listener. | Starts the listener. |
+   | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up), opens the token store (an unreachable RESP server stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |
 
 6. **`CreateRegion`** (`OpenSimBase.CreateRegion` and `SetupScene`), once per region, in this order: the UDP client
