@@ -90,6 +90,21 @@ namespace OpenSim.Data
         public const string WornPermissionsMessage = "To change an attachment's permissions, you must first drop it or detach it.";
 
         /// <summary>
+        /// The owner mask to send a viewer: the stored current mask, without the slam bit for an item that is not an object (the
+        /// region's UDP senders repair that in <c>LLClientView</c>; an object keeps it, the viewer expects it).
+        /// </summary>
+        public static uint OwnerMaskForViewer(InventoryItemBase item)
+        {
+            return item.InvType == (int)InventoryType.Object ? item.CurrentPermissions : item.CurrentPermissions & ~SlamBit;
+        }
+
+        /// <summary>The flags to send a viewer: the stored flags, without the slam flag for an item that is not an object.</summary>
+        public static uint FlagsForViewer(InventoryItemBase item)
+        {
+            return item.InvType == (int)InventoryType.Object ? item.Flags : item.Flags & ~(uint)InventoryItemFlags.ObjectSlamPerm;
+        }
+
+        /// <summary>
         /// Decides an update of <paramref name="stored"/> to the properties of <paramref name="requested"/>, as
         /// <paramref name="agentId"/>. The fields a viewer may change are the name, description, the everyone, group and
         /// next-owner masks (each limited by the base mask), the group and group-owned flag, the creation date (0 means now),

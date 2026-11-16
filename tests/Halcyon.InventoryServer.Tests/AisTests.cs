@@ -252,6 +252,29 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void TheSlamBitAndFlagAreSentOnlyForObjectsAsTheUdpPathDoes()
+        {
+            // Review finding 7 of brief 28: LLClientView repairs a slam bit on a non-object before it sends the item; AIS does too.
+            const uint slamFlag = (uint)InventoryItemFlags.ObjectSlamPerm;
+            InventoryItemBase note = Item("note", m_a, AssetType.Notecard, InventoryType.Notecard);
+            note.Flags = slamFlag | 0x4;
+            note.CurrentPermissions |= InventoryItemRules.SlamBit;
+            m_store.Seed(note);
+            InventoryItemBase box = m_store.Item(m_box.ID);
+            box.Flags = slamFlag;
+            box.CurrentPermissions |= InventoryItemRules.SlamBit;
+            m_store.Seed(box);
+
+            OSDMap fetchedNote = Map(Ais("GET", "item/" + note.ID));
+            Assert.That(((OSDMap)fetchedNote["permissions"])["owner_mask"].AsInteger() & (int)InventoryItemRules.SlamBit, Is.EqualTo(0), "no slam bit on a notecard");
+            Assert.That(fetchedNote["flags"].AsInteger(), Is.EqualTo(0x4), "no slam flag on a notecard; the other flags stay");
+
+            OSDMap fetchedBox = Map(Ais("GET", "item/" + box.ID));
+            Assert.That(((OSDMap)fetchedBox["permissions"])["owner_mask"].AsInteger() & (int)InventoryItemRules.SlamBit, Is.Not.EqualTo(0), "an object keeps it, as over UDP");
+            Assert.That(fetchedBox["flags"].AsInteger() & (int)slamFlag, Is.Not.EqualTo(0));
+        }
+
+        [Test]
         public void TheLibraryIsReadThroughTheLibraryCapabilityAndCannotBeChanged()
         {
             OSDMap root = Map(Ais("GET", "category/root/children", query: "depth=50", library: true));

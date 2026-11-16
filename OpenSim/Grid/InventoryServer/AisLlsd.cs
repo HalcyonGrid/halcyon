@@ -87,7 +87,7 @@ namespace Halcyon.InventoryServer
                 ["desc"] = OSD.FromString(item.Description ?? String.Empty),
                 ["type"] = OSD.FromInteger(item.AssetType),
                 ["inv_type"] = OSD.FromInteger(item.InvType),
-                ["flags"] = Mask(item.Flags),
+                ["flags"] = Mask(OpenSim.Data.InventoryItemRules.FlagsForViewer(item)),
                 ["created_at"] = OSD.FromInteger(item.CreationDate),
                 ["permissions"] = new OSDMap
                 {
@@ -97,7 +97,7 @@ namespace Halcyon.InventoryServer
                     ["group_id"] = OSD.FromUUID(item.GroupID),
                     ["is_owner_group"] = OSD.FromBoolean(item.GroupOwned),
                     ["base_mask"] = Mask(item.BasePermissions),
-                    ["owner_mask"] = Mask(item.CurrentPermissions),
+                    ["owner_mask"] = Mask(OpenSim.Data.InventoryItemRules.OwnerMaskForViewer(item)),
                     ["group_mask"] = Mask(item.GroupPermissions),
                     ["everyone_mask"] = Mask(item.EveryOnePermissions),
                     ["next_owner_mask"] = Mask(item.NextPermissions),
