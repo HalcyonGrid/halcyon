@@ -23,6 +23,7 @@ namespace Halcyon.Database
         private static readonly Spec[] Specs =
         {
             new Spec { Name = "init", TakesValue = false, Description = "Initializes a new halcyon database" },
+            new Spec { Name = "upgrade", TakesValue = false, Description = "Brings an existing halcyon database up to date by running the upgrade scripts it has not had; safe to repeat" },
             new Spec { Name = "type", Short = "t", TakesValue = true, Description = "Specifies the halcyon database type (core, rdb, both)" },
             new Spec { Name = "host", Short = "h", TakesValue = true, Description = "Specifies the database hostname" },
             new Spec { Name = "port", TakesValue = true, Description = "Specifies the database port (default 3306)" },
@@ -144,6 +145,7 @@ namespace Halcyon.Database
             switch (spec.Name)
             {
                 case "init": Operation = DatabaseOperation.Init; break;
+                case "upgrade": Operation = DatabaseOperation.Upgrade; break;
                 case "type": Type = value.ToLowerInvariant(); break;
                 case "host": Host = value; break;
                 case "user": User = value; break;
@@ -163,7 +165,7 @@ namespace Halcyon.Database
         public static void WriteUsage(TextWriter writer)
         {
             writer.WriteLine();
-            writer.WriteLine("Usage: hc-database --init --type core|rdb|both --host HOST --user USER [--password PASSWORD]");
+            writer.WriteLine("Usage: hc-database --init|--upgrade --type core|rdb|both --host HOST --user USER [--password PASSWORD]");
             writer.WriteLine();
             writer.WriteLine("Options:");
             foreach (Spec spec in Specs)

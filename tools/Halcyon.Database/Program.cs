@@ -38,6 +38,9 @@ namespace Halcyon.Database
                 return 1;
             }
 
+            if (options.Operation == DatabaseOperation.Upgrade)
+                return Upgrade(options, output, error);
+
             return Init(options, output, error);
         }
 
@@ -163,6 +166,94 @@ namespace Halcyon.Database
             }
 
             return 0;
+        }
+
+        private static int Upgrade(CommandLineOptions options, TextWriter output, TextWriter error)
+        {
+            if (string.IsNullOrEmpty(options.Type))
+            {
+                CommandLineOptions.WriteUsage(output);
+                return 1;
+            }
+
+            if (options.Type != "core" && options.Type != "rdb" && options.Type != "both")
+            {
+                error.WriteLine("Unknown database type: " + options.Type);
+                return 1;
+            }
+
+            bool core = options.Type == "core" || options.Type == "both";
+            bool region = options.Type == "rdb" || options.Type == "both";
+
+            string schema = options.Schema;
+            if (string.IsNullOrEmpty(schema))
+                schema = core ? Schemas.CoreDefaultName : Schemas.RegionDefaultName;
+
+            if (string.IsNullOrEmpty(options.Host) || string.IsNullOrEmpty(options.User))
+            {
+                CommandLineOptions.WriteUsage(output);
+                return 1;
+            }
+
+            MySqlConnection connection;
+            try
+            {
+                connection = SchemaInstaller.Connect(options.Host, options.Port, options.User, options.Password);
+            }
+            catch (MySqlException e)
+            {
+                error.WriteLine("Unable to connect to the database: {0}", e.Message);
+                return 1;
+            }
+
+            using (connection)
+            {
+                // Only a database that exists is upgraded: an empty one is for --init, which loads the current dump.
+                try
+                {
+                    if (SchemaInstaller.CountTables(connection, schema) == 0)
+                    {
+                        error.WriteLine("The database '{0}' has no tables. Create it with --init; --upgrade is for a database made by an older version.", schema);
+                        return 1;
+                    }
+                }
+                catch (MySqlException e)
+                {
+                    error.WriteLine("Unable to inspect the database: {0}", e.Message);
+                    return 1;
+                }
+
+                foreach (SchemaKind kind in new[] { SchemaKind.Core, SchemaKind.Region })
+                {
+                    if ((kind == SchemaKind.Core && !core) || (kind == SchemaKind.Region && !region))
+                        continue;
+
+                    try
+                    {
+                        System.Collections.Generic.List<UpgradeScript> applied = SchemaUpgrader.Apply(connection, schema, kind);
+                        foreach (UpgradeScript script in applied)
+                            output.WriteLine("Applied {0} upgrade {1}: {2}.", script.Series, script.Version, script.Name);
+                        if (applied.Count == 0)
+                            output.WriteLine("The {0} schema in '{1}' is up to date.", Schemas.SeriesName(kind), schema);
+                    }
+                    catch (Exception e)
+                    {
+                        error.WriteLine("Unable to upgrade the {0} schema: {1}{2}", Schemas.SeriesName(kind), e.Message, UpgradeHint(e));
+                        return 1;
+                    }
+                }
+            }
+
+            return 0;
+        }
+
+        /// <summary>The account that runs Halcyon has no right to change tables, by design (docs/database.md); an upgrade needs one that has.</summary>
+        private static string UpgradeHint(Exception e)
+        {
+            MySqlException mysql = e as MySqlException ?? e.InnerException as MySqlException;
+            if (mysql != null && (mysql.ErrorCode == MySqlErrorCode.TableAccessDenied || mysql.ErrorCode == MySqlErrorCode.DatabaseAccessDenied))
+                return "\nUpgrade the database with an administrative account such as root; the limited account is for running Halcyon (see docs/database.md).";
+            return string.Empty;
         }
     }
 }

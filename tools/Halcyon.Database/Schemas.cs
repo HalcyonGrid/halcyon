@@ -25,6 +25,12 @@ namespace Halcyon.Database
             return kind == SchemaKind.Core ? CoreDefaultName : RegionDefaultName;
         }
 
+        /// <summary>The name of the upgrade series of a schema kind: the folder of its scripts under database/upgrades.</summary>
+        public static string SeriesName(SchemaKind kind)
+        {
+            return kind == SchemaKind.Core ? "core" : "rdb";
+        }
+
         public static string ResourceName(SchemaKind kind)
         {
             return kind == SchemaKind.Core ? "halcyon-core-base.sql" : "halcyon-rdb-base.sql";
