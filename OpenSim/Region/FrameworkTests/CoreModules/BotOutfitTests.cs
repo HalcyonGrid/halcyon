@@ -807,6 +807,34 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             Assert.That(m_manager.CheckOutfitLimit(m_owner, "Other", out _), Is.False);
         }
 
+        /// <summary>A bot the manager knows, with an owner (the unit scene cannot make one: it has no circuits).</summary>
+        private static UUID KnownBot(BotManager manager, UUID owner)
+        {
+            var bot = Substitute.For<IBot>();
+            bot.AgentID.Returns(UUID.Random());
+            bot.OwnerID.Returns(owner);
+            var bots = (Dictionary<UUID, IBot>)typeof(BotManager).GetField("m_bots", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(manager);
+            bots[bot.AgentID] = bot;
+            return bot.AgentID;
+        }
+
+        [Test]
+        public void SavingABotAsAnOutfitIsRefusedForAUserWhoDoesNotOwnTheBot()
+        {
+            UUID stranger = UUID.Random();
+            UUID bot = KnownBot(m_manager, m_owner);
+            int writes = m_comms.Outfits.Writes;
+
+            var result = m_manager.SaveBotOutfitAs(bot, "Stolen", stranger, out string reason);
+
+            Assert.That(m_manager.CheckPermission(bot, m_owner), Is.True, "the owner may command the bot");
+            Assert.That(m_manager.CheckPermission(bot, stranger), Is.False, "a stranger may not");
+            Assert.That(result, Is.EqualTo(BotOutfitResult.NotFound), "refused exactly as an unknown bot is: the bot's existence is not told");
+            Assert.That(reason, Does.Contain("bot"));
+            Assert.That(m_comms.Outfits.Writes, Is.EqualTo(writes));
+            Assert.That(m_comms.Outfits.GetBotOutfitsByOwner(stranger), Is.Empty);
+        }
+
         [Test]
         public void ALiveBotsAppearanceBecomesAnOutfitWithItsOwnItemIdsBack()
         {

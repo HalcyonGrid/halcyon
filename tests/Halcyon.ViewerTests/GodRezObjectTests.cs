@@ -99,7 +99,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>A box the avatar rezzes, names and takes into inventory: its asset is an object in the asset store.</summary>
-        internal static async Task<UUID> MakeAnObjectAsset(ViewerAccount maker)
+        internal static async Task<UUID> MakeAnObjectAsset(ViewerAccount maker, string name = ObjectName)
         {
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, maker))
             {
@@ -108,7 +108,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 // What marks the asset's object: a size nobody gives a new prim. (The rezzed object is named for the transient
                 // item the function makes, "God-like rez", so the name cannot say which asset it came from.)
                 viewer.Client.Objects.SetScale(viewer.Client.Network.CurrentSim, box.LocalID, DistinctScale, false, false);
-                viewer.Client.Objects.SetName(viewer.Client.Network.CurrentSim, box.LocalID, ObjectName);
+                viewer.Client.Objects.SetName(viewer.Client.Network.CurrentSim, box.LocalID, name);
                 await Task.Delay(1500);
 
                 viewer.Client.Network.SendPacket(new DeRezObjectPacket
