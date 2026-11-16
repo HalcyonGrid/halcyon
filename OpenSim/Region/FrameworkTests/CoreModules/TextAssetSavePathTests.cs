@@ -29,7 +29,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [SetUp]
         public void SetUp()
         {
-            m_scene = SceneHelper.CreateFullScene(9158, 1000, 1000);
+            m_scene = SceneHelper.CreateFullScene(9161, 1000, 1000);
             m_module = new AssetTransactionModule();
             m_module.Initialize(m_scene, new global::Halcyon.Configuration.ConfigSource());
         }
