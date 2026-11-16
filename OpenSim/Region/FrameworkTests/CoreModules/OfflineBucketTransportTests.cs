@@ -92,5 +92,18 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(list, Is.Not.Null);
             Assert.That(list[0].binaryBucket.Length, Is.GreaterThanOrEqualTo(33));
         }
+
+        [Test]
+        public void AnUnescapedAmpersandInOneMessageMakesTheWholeReplyUnreadable()
+        {
+            // A finding about the website toolkit's offline page (brief 33), pinned so nobody is surprised: it stores the message
+            // with "<" replaced by "&lt;" and writes it back into the reply as it is stored, so a "&" typed by the sender is
+            // written raw and the reply is not well-formed XML. The region reads it with XmlSerializer, which throws, the
+            // retrieval treats that as "nothing stored", and none of the agent's offline messages arrives.
+            string reply = Reply(BucketOf48Bytes, BucketOf48Bytes).Replace("<message>Subject|Body</message>", "<message>Tom & Jerry</message>");
+
+            Assert.That(Deserialize(reply), Is.Null);
+            Assert.That(Deserialize(Reply(BucketOf48Bytes, BucketOf48Bytes).Replace("<message>Subject|Body</message>", "<message>Tom &amp; Jerry &lt;b></message>"))[0].message, Is.EqualTo("Tom & Jerry <b>"));
+        }
     }
 }
