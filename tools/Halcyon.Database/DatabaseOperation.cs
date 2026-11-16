@@ -8,5 +8,8 @@ namespace Halcyon.Database
 
         /// <summary>Database initialization.</summary>
         Init,
+
+        /// <summary>Bring a database made by an older version up to date.</summary>
+        Upgrade,
     }
 }

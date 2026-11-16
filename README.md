@@ -109,6 +109,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `doc/` | The JWT setup notes and the remote admin and remote console specs, which go with those interfaces (ADR 0019) |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
 | `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
+| `docs/security.md` | How account passwords are stored (Argon2id), the `[Security]` settings, TLS on the login URL, and what a website that shares the database must know |
 | `docs/bot-lsl-functions/`, `docs/transit/` | The bot LSL function reference and examples; developer notes on teleports and region crossings |
 
 Contributors and coding agents should read [AGENTS.md](AGENTS.md).

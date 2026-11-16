@@ -1,0 +1,702 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using Halcyon.Data.Inventory.MySQL;
+using Halcyon.Database;
+using Halcyon.IntegrationTests.OperatorTooling;
+using Halcyon.Security;
+using LibreMetaverse;
+using log4net.Appender;
+using log4net.Core;
+using log4net.Repository.Hierarchy;
+using MySqlConnector;
+using NUnit.Framework;
+using OpenSim.Data;
+using OpenSim.Data.MySQL;
+using OpenSim.Framework;
+using OpenSim.Framework.Communications;
+using OpenSim.Framework.Communications.Services;
+using XmlRpcCore;
+
+namespace Halcyon.IntegrationTests
+{
+    /// <summary>
+    /// Argon2id password storage (ADR 0021, handoff brief 13) against MySQL: the real user data layer, the real user manager and the real
+    /// login service's check, with accounts written the way a website toolkit writes them (WebsiteAccountTests' helpers). The canaries in
+    /// WebsiteAccountTests still pass unchanged; these are the new behaviour.
+    /// </summary>
+    [TestFixture]
+    public class PasswordStorageTests
+    {
+        private const string Password = "p4ss-wörd 密码";
+
+        private static MySQLUserData s_users;
+
+        /// <summary>The user manager of the user server: real storage, cheap Argon2id so the tests are quick.</summary>
+        private sealed class TestUserManager : UserProfileManager
+        {
+            public TestUserManager(MySQLUserData users, Argon2Settings settings) : base(null)
+            {
+                AddPlugin(users);
+                Passwords = new PasswordVerifier(new Argon2idHasher(settings));
+            }
+
+            public override UserProfileData SetupMasterUser(string firstName, string lastName) { throw new NotSupportedException(); }
+            public override UserProfileData SetupMasterUser(string firstName, string lastName, string password) { throw new NotSupportedException(); }
+            public override UserProfileData SetupMasterUser(UUID uuid) { throw new NotSupportedException(); }
+        }
+
+        /// <summary>The grid's login service, with a way to run its XML-RPC authentication step.</summary>
+        private sealed class TestLoginService : LoginService
+        {
+            public TestLoginService(UserProfileManager manager) : base(manager, null, null, null, null) { }
+            protected override RegionInfo RequestClosestRegion(string region) { return null; }
+            protected override RegionInfo GetRegionInfo(ulong homeRegionHandle) { return null; }
+            protected override RegionInfo GetRegionInfo(UUID homeRegionId) { return null; }
+            protected override bool PrepareLoginToRegion(RegionInfo regionInfo, UserProfileData user, LoginResponse response, string clientVersion) { return false; }
+
+            /// <summary>What the XML-RPC login does first: look the account up, check the password.</summary>
+            public bool LogIn(string first, string last, string passwordAsSent, out PasswordOutcome outcome)
+            {
+                Hashtable data = new Hashtable { { "passwd", passwordAsSent } };
+                XmlRpcRequest request = new XmlRpcRequest("login_to_simulator", new ArrayList { data });
+                return TryAuthenticateXmlRpcLogin(request, first, last, out _, out outcome);
+            }
+
+            public bool LogIn(string first, string last, string passwordAsSent)
+            {
+                return LogIn(first, last, passwordAsSent, out _);
+            }
+        }
+
+        private static Argon2Settings Cheap(int memoryKib = 256, int iterations = 1, bool allowLegacy = true)
+        {
+            return new Argon2Settings { MemoryKib = memoryKib, Iterations = iterations, Parallelism = 1, MaxConcurrent = 4, AllowLegacyHashes = allowLegacy };
+        }
+
+        private sealed class Account
+        {
+            public UUID Id;
+            public string First = "Pw";
+            public string Last;
+        }
+
+        [OneTimeSetUp]
+        public void OpenUserData()
+        {
+            s_users = new MySQLUserData();
+            s_users.Initialize(HalcyonDatabase.CoreConnectionString);
+        }
+
+        private static string Md5(string text)
+        {
+            return Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+        }
+
+        private static string AsViewerSends(string password)
+        {
+            return "$1$" + Md5(password);
+        }
+
+        /// <summary>An account as the website registers it.</summary>
+        private static Account Register(string password = Password)
+        {
+            string last = WebsiteAccountTests.UniqueSurname();
+            UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Pw", last, password, "pw-" + last + "@example.org");
+            return new Account { Id = id, Last = last };
+        }
+
+        private sealed class Row
+        {
+            public string Hash, Salt, Hash2, Marker;
+            public int? Scheme;
+        }
+
+        private static Row ReadRow(Account account)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(
+                    "SELECT passwordHash, passwordSalt, passwordHash2, passwordScheme, passwordMarker FROM users WHERE UUID = @id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", account.Id.ToString());
+                    using (MySqlDataReader r = command.ExecuteReader())
+                    {
+                        Assert.That(r.Read(), Is.True);
+                        return new Row
+                        {
+                            Hash = r.GetString(0),
+                            Salt = r.GetString(1),
+                            Hash2 = r.IsDBNull(2) ? null : r.GetString(2),
+                            Scheme = r.IsDBNull(3) ? (int?)null : r.GetInt32(3),
+                            Marker = r.IsDBNull(4) ? null : r.GetString(4),
+                        };
+                    }
+                }
+            }
+        }
+
+        private static void Sql(string sql, Account account, params (string Name, object Value)[] more)
+        {
+            var all = new List<(string, object)> { ("@id", account.Id.ToString()) };
+            all.AddRange(more);
+            WebsiteAccountTests.Execute(sql, all.ToArray());
+        }
+
+        /// <summary>What the website writes to reset a password (ConfirmReset.aspx.vb).</summary>
+        private static void WebsiteResets(Account account, string newPassword, string salt = "")
+        {
+            Sql("UPDATE users SET passwordHash = @h, passwordSalt = @s WHERE UUID = @id", account,
+                ("@h", WebsiteAccountTests.WebsiteHash(newPassword, salt)), ("@s", salt));
+        }
+
+        private static TestLoginService Login(Argon2Settings settings = null)
+        {
+            return new TestLoginService(new TestUserManager(s_users, settings ?? Cheap()));
+        }
+
+        private static void AssertUpgraded(Account account, string expectedLegacyHash)
+        {
+            Row row = ReadRow(account);
+            Assert.That(row.Hash, Has.Length.EqualTo(32).And.Match("^[0-9a-f]{32}$"), "the placeholder keeps Length(passwordHash) > 31 true");
+            Assert.That(row.Hash, Is.Not.EqualTo(expectedLegacyHash), "the legacy hash is gone from the old column");
+            Assert.That(row.Marker, Is.EqualTo(row.Hash), "passwordMarker records the placeholder");
+            Assert.That(row.Hash2, Does.StartWith("$argon2id$v=19$m="));
+            Assert.That(row.Scheme, Is.EqualTo(1));
+        }
+
+        // ---- the upgrade ----
+
+        [Test]
+        public void ALegacyLoginUpgradesTheRowAndTheNextLoginUsesArgon2id()
+        {
+            Account account = Register();
+            string legacyHash = ReadRow(account).Hash;
+            Assert.That(ReadRow(account).Hash2, Is.Null, "a website registered it: no Argon2id yet");
+            TestLoginService login = Login();
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            AssertUpgraded(account, legacyHash);
+            Assert.That(ReadRow(account).Salt, Is.EqualTo(""), "the salt is not touched");
+            string stored = ReadRow(account).Hash2;
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True, "second login");
+            Assert.That(login.LogIn(account.First, account.Last, Password), Is.True, "and in plain text");
+            Assert.That(ReadRow(account).Hash2, Is.EqualTo(stored), "an Argon2id login writes nothing");
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("wrong")), Is.False);
+        }
+
+        [Test]
+        public void TheOldHashNoLongerLogsAnUpgradedAccountIn()
+        {
+            Account account = Register();
+            string legacyHash = ReadRow(account).Hash;
+            TestLoginService login = Login();
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + legacyHash), Is.False);
+        }
+
+        [Test]
+        public void AFailedLoginChangesNothing()
+        {
+            Account account = Register();
+            Row before = ReadRow(account);
+
+            Assert.That(Login().LogIn(account.First, account.Last, AsViewerSends("wrong")), Is.False);
+
+            Row after = ReadRow(account);
+            Assert.That(after.Hash, Is.EqualTo(before.Hash));
+            Assert.That(after.Hash2, Is.Null);
+            Assert.That(after.Marker, Is.Null);
+        }
+
+        [Test]
+        public void ASaltedLegacyAccountUpgradesAndKeepsItsSalt()
+        {
+            Account account = Register();
+            WebsiteResets(account, Password, "0123abcd0123abcd0123abcd0123abcd");
+            string legacyHash = ReadRow(account).Hash;
+
+            Assert.That(Login().LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            AssertUpgraded(account, legacyHash);
+            Assert.That(ReadRow(account).Salt, Is.EqualTo("0123abcd0123abcd0123abcd0123abcd"));
+        }
+
+        // ---- external writers ----
+
+        [Test]
+        public void AWebsiteResetAfterTheUpgradeTakesEffectAtOnce()
+        {
+            Account account = Register();
+            TestLoginService login = Login();
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("original")), Is.False, "(sanity: not the password yet)");
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+            string firstArgon = ReadRow(account).Hash2;
+
+            WebsiteResets(account, "brand new password");
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("brand new password")), Is.True, "the new password works immediately");
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.False, "the old one is gone: never two valid");
+            Row row = ReadRow(account);
+            Assert.That(row.Hash2, Is.Not.EqualTo(firstArgon), "the stale Argon2id hash was replaced");
+            Assert.That(row.Marker, Is.EqualTo(row.Hash), "upgraded again");
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("brand new password")), Is.True);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.False);
+        }
+
+        [Test]
+        public void AResetBetweenReadingAndWritingIsNotOverwritten()
+        {
+            // The conditional UPDATE: the row was read, then a website reset the password, then the upgrade for the old one arrives.
+            Account account = Register();
+            string legacyHash = ReadRow(account).Hash;
+            WebsiteResets(account, "the website's choice");
+
+            bool stored = s_users.UpgradeLegacyPassword(account.Id, legacyHash, "$argon2id$v=19$m=256,t=1,p=1$c29tZXNhbHRzb21lc2FsdA$c29tZWhhc2hzb21laGFzaHNvbWVoYXNoc29tZWhhc2g", PasswordVerifier.NewPlaceholder());
+
+            Assert.That(stored, Is.False, "no row matched");
+            Row row = ReadRow(account);
+            Assert.That(row.Hash2, Is.Null);
+            Assert.That(row.Hash, Is.EqualTo(WebsiteAccountTests.WebsiteHash("the website's choice", "")));
+            Assert.That(Login().LogIn(account.First, account.Last, AsViewerSends("the website's choice")), Is.True);
+        }
+
+        [Test]
+        public void ABlockedAccountIsBlockedBeforeAndAfterTheUpgrade()
+        {
+            Account account = Register();
+            TestLoginService login = Login();
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", account);   // the website's "Block Account"
+            PasswordOutcome outcome;
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password), out outcome), Is.False, "even with the right password");
+            Assert.That(outcome, Is.EqualTo(PasswordOutcome.Blocked));
+
+            Sql("UPDATE users SET passwordSalt = '' WHERE UUID = @id", account);      // "Unblock"
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", account);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password), out outcome), Is.False);
+            Assert.That(outcome, Is.EqualTo(PasswordOutcome.Blocked));
+            Assert.That(login.LogIn(account.First, account.Last, "$1$NoPass"), Is.False);
+        }
+
+        [Test]
+        public void ABlockedAccountCannotUseAWebLoginKeyEither()
+        {
+            Account account = Register();
+            UserProfileData profile = s_users.GetUserByUUID(account.Id);
+            profile.WebLoginKey = UUID.Random();
+            TestLoginService login = Login();
+
+            Assert.That(login.AuthenticateUser(profile, profile.WebLoginKey), Is.True);
+
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", account);
+            profile = s_users.GetUserByUUID(account.Id);
+            profile.WebLoginKey = UUID.Random();
+            Assert.That(login.AuthenticateUser(profile, profile.WebLoginKey), Is.False);
+        }
+
+        [Test]
+        public void StatsDoNotCountADifferentlyCasedSaltAsBlocked()
+        {
+            PasswordStats before = s_users.GetPasswordStats();
+            Account account = Register();
+            Sql("UPDATE users SET passwordSalt = UPPER(email) WHERE UUID = @id", account);
+
+            PasswordStats after = s_users.GetPasswordStats();
+
+            Assert.That(after.Blocked - before.Blocked, Is.EqualTo(0), "the verifier compares exactly, so such an account is not blocked");
+            Assert.That(after.LegacyOnly - before.LegacyOnly, Is.EqualTo(1));
+        }
+
+        // ---- pass the hash ----
+
+        [Test]
+        public void TheStoredHashIsNotACredential()
+        {
+            Account account = Register();
+            WebsiteResets(account, Password, "feedface0feedface0feedface0feedf");   // a salted legacy account
+            Row salted = ReadRow(account);
+            TestLoginService login = Login();
+
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + salted.Hash), Is.False, "the legacy hash of a salted account");
+            Assert.That(login.LogIn(account.First, account.Last, salted.Hash), Is.False);
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);   // upgrade it
+            Row upgraded = ReadRow(account);
+
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + upgraded.Hash), Is.False, "the placeholder");
+            Assert.That(login.LogIn(account.First, account.Last, upgraded.Hash), Is.False);
+            Assert.That(login.LogIn(account.First, account.Last, upgraded.Hash2), Is.False, "the Argon2id string");
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + upgraded.Hash2), Is.False);
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + salted.Hash), Is.False, "the old legacy hash, after the upgrade");
+        }
+
+        [Test]
+        public void ASaltedRowDoesNotAcceptMd5OfThePasswordAsItsStoredValue()
+        {
+            Account account = Register();
+            Sql("UPDATE users SET passwordHash = @h, passwordSalt = 'somesalt' WHERE UUID = @id", account, ("@h", Md5(Password)));
+            TestLoginService login = Login();
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.False);
+            Assert.That(login.LogIn(account.First, account.Last, Password), Is.False);
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + Md5(Password)), Is.False);
+            Assert.That(ReadRow(account).Hash2, Is.Null);
+        }
+
+        [Test]
+        public void AnUnsaltedLegacyRowVerifiesAndUpgrades()
+        {
+            Account account = Register();
+            Sql("UPDATE users SET passwordHash = @h, passwordSalt = '' WHERE UUID = @id", account, ("@h", Md5(Password)));   // md5(password), no salt
+            TestLoginService login = Login();
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("wrong")), Is.False);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            AssertUpgraded(account, Md5(Password));
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+            Assert.That(login.LogIn(account.First, account.Last, "$1$" + Md5(Password)), Is.True, "(the same thing: md5(password) is what the viewer sends)");
+            Assert.That(login.LogIn(account.First, account.Last, Password), Is.True);
+        }
+
+        // ---- rehash, concurrency ----
+
+        [Test]
+        public void ParametersThatRiseAreAppliedAtTheNextLogin()
+        {
+            Account account = Register();
+            Assert.That(Login(Cheap(256, 1)).LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+            Assert.That(ReadRow(account).Hash2, Does.StartWith("$argon2id$v=19$m=256,t=1,p=1$"));
+            Row before = ReadRow(account);
+
+            Assert.That(Login(Cheap(512, 2)).LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+
+            Row after = ReadRow(account);
+            Assert.That(after.Hash2, Does.StartWith("$argon2id$v=19$m=512,t=2,p=1$"));
+            Assert.That(after.Hash, Is.EqualTo(before.Hash), "the placeholder stays");
+            Assert.That(after.Marker, Is.EqualTo(before.Marker));
+
+            // Lowering the cost again does not rewrite it, and the account still logs in.
+            Assert.That(Login(Cheap(256, 1)).LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+            Assert.That(ReadRow(account).Hash2, Is.EqualTo(after.Hash2));
+        }
+
+        [Test]
+        public void ConcurrentLoginsOfOneAccountDoNotCorruptTheRow()
+        {
+            Account account = Register();
+            string legacyHash = ReadRow(account).Hash;
+            TestLoginService login = Login();
+
+            bool[] results = new bool[12];
+            Parallel.For(0, results.Length, new ParallelOptions { MaxDegreeOfParallelism = results.Length },
+                i => results[i] = login.LogIn(account.First, account.Last, AsViewerSends(Password)));
+
+            Assert.That(results, Is.All.True, "every login succeeds, whichever one upgraded the row");
+            AssertUpgraded(account, legacyHash);
+            Assert.That(Login().LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+            Assert.That(Login().LogIn(account.First, account.Last, AsViewerSends("wrong")), Is.False);
+        }
+
+        // ---- unknown accounts ----
+
+        [Test]
+        public void ALoginForANameThatDoesNotExistRunsTheDummyHash()
+        {
+            TestUserManager manager = new TestUserManager(s_users, Cheap());
+            TestLoginService login = new TestLoginService(manager);
+            Argon2idHasher hasher = manager.Passwords.Hasher;
+            login.LogIn("Nobody", "Home" + Guid.NewGuid().ToString("N"), AsViewerSends("x"));   // the first run makes the dummy hash
+            long before = hasher.Computations;
+
+            Assert.That(login.LogIn("Nobody", "Home" + Guid.NewGuid().ToString("N"), AsViewerSends("x")), Is.False);
+
+            Assert.That(hasher.Computations - before, Is.EqualTo(1), "as much work as an Argon2id login, so the time does not say the name is unused");
+        }
+
+        // ---- legacy_password_hashes = deny ----
+
+        [Test]
+        public void DenyRefusesALegacyAccountWithAMessageAndLeavesTheRowAlone()
+        {
+            Account account = Register();
+            Row before = ReadRow(account);
+            TestLoginService login = Login(Cheap(allowLegacy: false));
+
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password), out PasswordOutcome outcome), Is.False);
+            Assert.That(outcome, Is.EqualTo(PasswordOutcome.LegacyDenied));
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("wrong"), out outcome), Is.False);
+            Assert.That(outcome, Is.EqualTo(PasswordOutcome.Rejected), "a wrong password learns nothing");
+
+            Row after = ReadRow(account);
+            Assert.That(after.Hash, Is.EqualTo(before.Hash));
+            Assert.That(after.Hash2, Is.Null);
+        }
+
+        [Test]
+        public void DenyStillLogsInAnAccountThatAlreadyHasArgon2id()
+        {
+            Account account = Register();
+            Assert.That(Login(Cheap()).LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);   // upgrade under "allow"
+
+            Assert.That(Login(Cheap(allowLegacy: false)).LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);
+        }
+
+        [Test]
+        public void DenyThenAWebsiteResetIsDeniedAgainButAnOperatorResetFixesIt()
+        {
+            Account account = Register();
+            TestUserManager manager = new TestUserManager(s_users, Cheap(allowLegacy: false));
+            TestLoginService login = new TestLoginService(manager);
+
+            Assert.That(manager.ResetUserPassword(account.First, account.Last, "operator's choice"), Is.True);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("operator's choice")), Is.True, "Argon2id, so deny does not apply");
+
+            WebsiteResets(account, "website's choice");
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("website's choice"), out PasswordOutcome outcome), Is.False);
+            Assert.That(outcome, Is.EqualTo(PasswordOutcome.LegacyDenied));
+        }
+
+        // ---- setting passwords ----
+
+        [Test]
+        public void ResetUserPasswordWritesArgon2idAndAPlaceholderNeverTheLegacyFormula()
+        {
+            Account account = Register();
+            TestUserManager manager = new TestUserManager(s_users, Cheap());
+            TestLoginService login = new TestLoginService(manager);
+            string legacyHash = ReadRow(account).Hash;
+
+            Assert.That(manager.ResetUserPassword(account.First, account.Last, "reset by an operator"), Is.True);
+
+            AssertUpgraded(account, legacyHash);
+            Row row = ReadRow(account);
+            Assert.That(row.Salt, Is.EqualTo(""));
+            Assert.That(row.Hash, Is.Not.EqualTo(Md5(Md5("reset by an operator") + ":")), "not the legacy formula with an empty salt");
+            Assert.That(row.Hash, Is.Not.EqualTo(Md5(Md5("reset by an operator") + ":" + row.Salt)));
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("reset by an operator")), Is.True);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.False);
+            Assert.That(manager.ResetUserPassword(account.First, "Nobody" + Guid.NewGuid().ToString("N"), "x"), Is.False);
+        }
+
+        [Test]
+        public void AddUserWritesArgon2idAndAPlaceholderNeverTheLegacyFormula()
+        {
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString)));
+            TestUserManager manager = new TestUserManager(s_users, Cheap());
+            TestLoginService login = new TestLoginService(manager);
+            string last = WebsiteAccountTests.UniqueSurname();
+
+            UUID id = manager.AddUser("Pw", last, "a brand new account", "added@example.org", 1000, 1000);
+
+            Assert.That(id, Is.Not.EqualTo(UUID.Zero));
+            Account account = new Account { Id = id, Last = last };
+            Row row = ReadRow(account);
+            Assert.That(row.Hash, Has.Length.EqualTo(32).And.Match("^[0-9a-f]{32}$"));
+            Assert.That(row.Marker, Is.EqualTo(row.Hash));
+            Assert.That(row.Hash2, Does.StartWith("$argon2id$v=19$"));
+            Assert.That(row.Scheme, Is.EqualTo(1));
+            Assert.That(row.Salt, Is.EqualTo(""));
+            Assert.That(row.Hash, Is.Not.EqualTo(Md5(Md5("a brand new account") + ":")));
+            Assert.That(login.LogIn("Pw", last, AsViewerSends("a brand new account")), Is.True);
+            Assert.That(login.LogIn("Pw", last, "a brand new account"), Is.True);
+            Assert.That(login.LogIn("Pw", last, AsViewerSends("another")), Is.False);
+        }
+
+        [Test]
+        public void SavingAStaleProfileDoesNotWriteBackAnOldPassword()
+        {
+            // Profile updates used to write passwordHash and passwordSalt from the profile in memory, undoing a website's reset or the upgrade.
+            Account account = Register();
+            UserProfileData stale = s_users.GetUserByUUID(account.Id);
+            TestLoginService login = Login();
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);   // upgrades the row; `stale` is from before
+            Row upgraded = ReadRow(account);
+
+            s_users.UpdateUserProfile(stale);
+
+            Row after = ReadRow(account);
+            Assert.That(after.Hash, Is.EqualTo(upgraded.Hash));
+            Assert.That(after.Hash2, Is.EqualTo(upgraded.Hash2));
+            WebsiteResets(account, "after the upgrade");
+            s_users.UpdateUserProfile(stale);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("after the upgrade")), Is.True);
+        }
+
+        // ---- the numbers an operator watches ----
+
+        [Test]
+        public void PasswordStatsCountEachStateOfTheMigration()
+        {
+            // The database is shared with other tests, so this counts what it adds.
+            PasswordStats before = s_users.GetPasswordStats();
+            TestLoginService login = Login();
+
+            Account unsalted = Register();                       // legacy, no salt: what a website registers
+            Account salted = Register();
+            WebsiteResets(salted, Password, "0123abcd0123abcd0123abcd0123abcd");   // legacy with a salt
+            Account noPass = Register();
+            Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", noPass);                    // blocked
+            Account blocked = Register();
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", blocked);                      // blocked too
+            Account upgraded = Register();
+            Assert.That(login.LogIn(upgraded.First, upgraded.Last, AsViewerSends(Password)), Is.True);   // Argon2id
+            Account reset = Register();
+            Assert.That(login.LogIn(reset.First, reset.Last, AsViewerSends(Password)), Is.True);
+            WebsiteResets(reset, "reset after the upgrade");                                              // legacy again
+
+            PasswordStats after = s_users.GetPasswordStats();
+
+            Assert.That(after.Argon2id - before.Argon2id, Is.EqualTo(1), "Argon2id");
+            Assert.That(after.LegacyOnly - before.LegacyOnly, Is.EqualTo(3), "legacy only: unsalted, salted, and the one a website reset");
+            Assert.That(after.UnsaltedLegacy - before.UnsaltedLegacy, Is.EqualTo(2), "of which unsalted");
+            Assert.That(after.Blocked - before.Blocked, Is.EqualTo(2), "blocked");
+            Assert.That(after.Total - before.Total, Is.EqualTo(6));
+            Assert.That(after.ToString(), Does.Contain("with Argon2id").And.Contain("unsalted").And.Contain("blocked"));
+        }
+
+        [Test]
+        public void ANullEmailDoesNotHideAnAccountFromTheCounts()
+        {
+            PasswordStats before = s_users.GetPasswordStats();
+            Account account = Register();
+            Sql("UPDATE users SET email = NULL WHERE UUID = @id", account);
+
+            PasswordStats after = s_users.GetPasswordStats();
+
+            Assert.That(after.Total - before.Total, Is.EqualTo(1));
+            Assert.That(after.LegacyOnly - before.LegacyOnly, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ADatabaseWithoutTheColumnsIsRefusedWithTheCommandToRun()
+        {
+            string schema = "halcyon_old_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            using (MySqlConnection connection = SchemaInstaller.Connect(
+                new MySqlConnectionStringBuilder(HalcyonDatabase.ServerConnectionString).Server,
+                (int)new MySqlConnectionStringBuilder(HalcyonDatabase.ServerConnectionString).Port, "root", "halcyon-test"))
+            {
+                SchemaInstaller.CreateSchema(connection, schema);
+                SchemaInstaller.Load(connection, schema, SchemaKind.Core);
+                using (MySqlCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "ALTER TABLE users DROP COLUMN passwordHash2, DROP COLUMN passwordScheme, DROP COLUMN passwordMarker";
+                    command.ExecuteNonQuery();
+                }
+
+                try
+                {
+                    MySQLUserData data = new MySQLUserData();
+                    InvalidOperationException e = Assert.Throws<InvalidOperationException>(
+                        () => data.Initialize(HalcyonDatabase.ServerConnectionString + "Database=" + schema + ";"));
+                    Assert.That(e.Message, Does.Contain("hc-database --upgrade"));
+                }
+                finally
+                {
+                    using (MySqlCommand command = connection.CreateCommand())
+                    {
+                        command.CommandText = "DROP DATABASE `" + schema + "`";
+                        command.ExecuteNonQuery();
+                    }
+                }
+            }
+        }
+
+        // ---- nothing secret is logged ----
+
+        private sealed class LogCapture : IDisposable
+        {
+            private readonly Hierarchy m_repository;
+            private readonly MemoryAppender m_appender = new MemoryAppender();
+            private readonly Level m_previous;
+
+            public LogCapture()
+            {
+                m_repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(UserProfileManager).Assembly);
+                m_previous = m_repository.Root.Level;
+                m_appender.ActivateOptions();
+                m_repository.Root.AddAppender(m_appender);
+                m_repository.Root.Level = Level.All;
+                m_repository.Configured = true;
+            }
+
+            public IEnumerable<string> Text
+            {
+                get
+                {
+                    foreach (LoggingEvent e in m_appender.GetEvents())
+                    {
+                        yield return e.RenderedMessage;
+                        string exception = e.GetExceptionString();
+                        if (!string.IsNullOrEmpty(exception))
+                            yield return exception;
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                m_repository.Root.RemoveAppender(m_appender);
+                m_repository.Root.Level = m_previous;
+            }
+        }
+
+        [Test]
+        public void NoPasswordSecretHashSaltOrPlaceholderIsLogged()
+        {
+            string password = "Sup3r-Secret-Pässword-" + Guid.NewGuid().ToString("N");
+            string salt = "5a17" + Guid.NewGuid().ToString("N").Substring(0, 28);
+            Account account = Register(password);
+            WebsiteResets(account, password, salt);
+            string legacyHash = ReadRow(account).Hash;
+
+            var seen = new List<string>();
+            using (LogCapture log = new LogCapture())
+            {
+                TestLoginService allow = Login(Cheap());
+                TestLoginService deny = Login(Cheap(allowLegacy: false));
+
+                deny.LogIn(account.First, account.Last, AsViewerSends(password));              // denied
+                allow.LogIn(account.First, account.Last, AsViewerSends("a wrong password"));    // rejected
+                allow.LogIn(account.First, account.Last, AsViewerSends(password));              // upgrade
+                allow.LogIn(account.First, account.Last, password);                             // plain text
+                allow.LogIn(account.First, account.Last, "$1$" + legacyHash);                   // pass the hash
+                Login(Cheap(512, 2)).LogIn(account.First, account.Last, AsViewerSends(password)); // rehash
+                allow.LogIn("Nobody", "Home" + Guid.NewGuid().ToString("N"), password);         // unknown
+                allow.LogIn(account.First, account.Last, "$1$not-hex");                        // malformed
+                Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", account);
+                allow.LogIn(account.First, account.Last, AsViewerSends(password));              // blocked
+                new TestUserManager(s_users, Cheap()).ResetUserPassword(account.First, account.Last, password + "-again");
+
+                seen.AddRange(log.Text);
+            }
+
+            Row row = ReadRow(account);
+            string[] secrets =
+            {
+                password, password + "-again", Md5(password), Md5(password + "-again"), "$1$" + Md5(password), salt, legacyHash,
+                row.Hash, row.Marker, row.Hash2, row.Hash2.Split('$')[4], row.Hash2.Split('$')[5], "a wrong password", Md5("a wrong password"),
+            };
+
+            Assert.That(seen, Is.Not.Empty, "the scenario does log (names and outcomes): the scan has something to scan");
+            foreach (string line in seen)
+            {
+                foreach (string secret in secrets)
+                    Assert.That(line, Does.Not.Contain(secret), "a log line contains a credential: " + line.Replace(secret, "<<CREDENTIAL>>"));
+                Assert.That(line, Does.Not.Contain("$argon2id$"));
+            }
+        }
+    }
+}

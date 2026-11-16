@@ -17,6 +17,8 @@ namespace Halcyon.Database
                 UserID = user,
                 Password = password ?? string.Empty,
                 Pooling = false,
+                // The upgrade scripts look a column up and then run the statement they build (SET @x := ...; PREPARE).
+                AllowUserVariables = true,
             };
             if (port.HasValue)
                 builder.Port = (uint)port.Value;

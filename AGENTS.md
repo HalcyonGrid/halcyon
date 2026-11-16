@@ -30,7 +30,7 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon.Whip.Client | `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses. Imported with its history (ADR 0026); a separate NuGet package (Apache-2.0). `mise run pack` packs it with Chattel |
 | Halcyon.Aperture | `InWorldz/Halcyon.Aperture/` | Aperture, the separate process (executable `aperture`, one per region server host) that sends textures and meshes to viewers; the simulator drives it over HTTP (`AssetCapsModule`). Imported from f-stop with its history, ported from Nancy to ASP.NET Core (ADR 0027). Its protocol and differences from the retired C++ server are in `docs/aperture/api.md`; tests in `tests/Halcyon.Aperture.Tests/` (unit and in-process HTTP), plus `ApertureTests` in the integration tests. Tabs, as Chattel |
 | Halcyon.Physics | `InWorldz/Halcyon.Physics/` | The Jolt Physics engine, the prim mesher (`Meshing/Meshmerizer/`) and the managed convex decomposer. The only project that references JoltPhysicsSharp. Depends on Halcyon.Framework only; the region references it |
-| hc-database | `tools/Halcyon.Database/` | The tool that creates the grid databases from the schema dumps in `database/` (embedded as resources), with the command line of the old `hc-database.exe`. Published for `win-x64` and `linux-x64` in the release archives. Unit tests in `tests/Halcyon.Database.Tests/`, the tool against MySQL in `HalcyonDatabaseToolTests`; see [docs/database.md](docs/database.md) |
+| hc-database | `tools/Halcyon.Database/` | The tool that creates the grid databases from the schema dumps in `database/` (embedded as resources), with the command line of the old `hc-database.exe`. Published for `win-x64` and `linux-x64` in the release archives. `--upgrade` runs the numbered scripts in `database/upgrades/<series>/` that a database has not had (`schema_version`); a table change is the dump, a script and a docs row together. Unit tests in `tests/Halcyon.Database.Tests/`, the tool against MySQL in `HalcyonDatabaseToolTests`; see [docs/database.md](docs/database.md) |
 | Phlox tools | `tools/` | `Halcyon.Phlox.CompilerRunner` (command-line compiler) and `phlox-corpus/` (scripts behind the compiler's golden corpus) |
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
@@ -103,6 +103,13 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     dump) goes under `Util.dataDir()`, and a new file it reads as configuration is read from
     `Util.configDir()`. Writing a default back into a configuration file must not be fatal when
     the file cannot be written. `docs/containers.md` lists what is written today.
+
+12. **Passwords go through `Halcyon.Security`, and nothing writes the MD5 formula.** Accounts are stored as Argon2id
+    (`users.passwordHash2`) with a random placeholder in `passwordHash` (ADR 0021, [docs/security.md](docs/security.md)). A
+    login is checked by `UserProfileManager.AuthenticatePassword` (the one place that reads storage, verifies and writes the
+    upgrade; `LoginService` has a verify-only fallback for test doubles with no storage); passwords are set by
+    `AddUser` and `ResetUserPassword`. Never log, throw or return a password, login secret, hash, salt or placeholder, and never
+    accept a stored hash as a credential. `UpdateUserProfile` does not write the password columns.
 
 ## Canaries for operator tooling
 

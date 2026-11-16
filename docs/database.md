@@ -35,7 +35,8 @@ mise run db:init -- --init --type core --host localhost --user root --password s
 
 | Option | |
 | --- | --- |
-| `--init` | Create a database. The only operation. |
+| `--init` | Create a database. |
+| `--upgrade` | Bring a database made by an older version up to date: run the upgrade scripts it has not had (below). Takes the same `--type`, `--host`, `--user`, `--password` and `--schema`. Safe to repeat. |
 | `-t`, `--type` | `core`, `rdb` or `both`. `both` loads the two dumps into one schema, which is what a grid running the website toolkit wants (its queries join across them); the two tables the dumps share, `landaccesslist` and `migrations`, then come from the region dump. |
 | `-h`, `--host` | The MySQL server. Required. |
 | `--port` | Its port. Default 3306. |
@@ -60,6 +61,30 @@ Two things differ from the old tool, both on purpose:
 - **MySQL 8's `sql_mode` is handled.** The dumps predate strict mode, and MySQL 8.4 refuses to load them under
   its default `sql_mode`. The tool clears it for its own session; neither the server's setting nor the one the
   simulator's connections use is changed.
+
+## Upgrading a database
+
+`--init` only ever creates. A database made by an earlier version is brought up to date with the same account and the same
+options, `--upgrade` in place of `--init`:
+
+```sh
+./hc-database --upgrade --type core --host localhost --user root --password secret
+```
+
+The changes are scripts, one file each, in [`database/upgrades/<series>/`](../database/upgrades) (`core` for the core database,
+`rdb` for a region database; the tool embeds them). They are numbered `0001`, `0002` and so on without gaps, applied in order, and
+each is recorded as a row of the `schema_version` table (`series`, `version`, `name`, `applied`) when it succeeds, so it
+runs once. A script only ever adds (a column, a table) and checks `information_schema` first, because MySQL has no
+`ADD COLUMN IF NOT EXISTS`; so a run that stopped half way, or a database whose `schema_version` table is missing, is repaired by running
+the tool again. The base dump already contains everything up to the highest script and records it, so a new database has nothing
+to upgrade. `--upgrade` on a database with no tables is refused: that is what `--init` is for.
+
+| Script | What it adds |
+| --- | --- |
+| `core` 1, `users-argon2id` | `users.passwordHash2 varchar(255)`, `users.passwordScheme tinyint`, `users.passwordMarker char(32)`, all nullable: the Argon2id password storage ([ADR 0021](adr/0021-argon2id-password-storage.md), [security.md](security.md)). The login server will not start on a database without them. |
+
+A change to a table is therefore three things in one commit: the base dump, a new numbered script, and a row in this table.
+Run it with an account that may `ALTER` tables (the administrative one, not the limited one that runs Halcyon).
 
 ## Which account to use
 

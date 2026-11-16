@@ -38,6 +38,7 @@ using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
+using Halcyon.Security;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Framework.Statistics;
@@ -69,8 +70,8 @@ namespace OpenSim.Framework.Communications.Services
         private List<string> _badViewerStrings = new List<string>();
 
         // For new users' first-time logins
-        /// <summary>The passwordHash of an account that cannot log in.</summary>
-        protected const string NO_PASSWORD_MARKER = "NoPass";
+        /// <summary>The passwordHash of an account that cannot log in (checked by <see cref="PasswordVerifier"/>).</summary>
+        protected const string NO_PASSWORD_MARKER = PasswordVerifier.NoPassMarker;
 
         private const string DEFAULT_LOGINS_FILE = "defaultlogins.txt";
         private List<string> _DefaultLoginsList = new List<string>();
@@ -318,8 +319,11 @@ namespace OpenSim.Framework.Communications.Services
                         "[LOGIN]: XMLRPC Client is {0} {1} on {2} {3}, start location is {4}",
                             clientChannel, clientVersion, clientPlatform, clientPlatformVer, startLocationRequest);
 
-                    if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, out userProfile))
+                    if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, out userProfile, out PasswordOutcome passwordOutcome))
                     {
+                        if (passwordOutcome == PasswordOutcome.LegacyDenied)
+                            return logResponse.CreatePasswordResetRequiredResponse();
+
                         return logResponse.CreateLoginFailedResponse();
                     }
                 }
@@ -493,23 +497,29 @@ namespace OpenSim.Framework.Communications.Services
         }
 
         protected virtual bool TryAuthenticateXmlRpcLogin(
-            XmlRpcRequest request, string firstname, string lastname, out UserProfileData userProfile)
+            XmlRpcRequest request, string firstname, string lastname, out UserProfileData userProfile, out PasswordOutcome outcome)
         {
             Hashtable requestData = (Hashtable)request.Params[0];
 
             bool GoodLogin = false;
+            outcome = PasswordOutcome.Rejected;
 
             userProfile = GetTheUser(firstname, lastname);
             if (userProfile == null)
             {
                 m_log.Info("[LOGIN END]: XMLRPC Could not find a profile for " + firstname + " " + lastname);
+                SpendTheTimeOfACheck();
             }
             else
             {
                 if (requestData.Contains("passwd"))
                 {
                     string passwd = (string)requestData["passwd"];
-                    GoodLogin = AuthenticateUser(userProfile, passwd);
+                    GoodLogin = AuthenticateUser(userProfile, passwd, out outcome);
+                }
+                else
+                {
+                    SpendTheTimeOfACheck();   // a request with no password answers as slowly as one with a wrong one
                 }
                 if (!GoodLogin && (requestData.Contains("web_login_key")))
                 {
@@ -537,6 +547,7 @@ namespace OpenSim.Framework.Communications.Services
             if (userProfile == null)
             {
                 m_log.Info("[LOGIN]: LLSD Could not find a profile for " + firstname + " " + lastname);
+                SpendTheTimeOfACheck();
 
                 return false;
             }
@@ -611,6 +622,8 @@ namespace OpenSim.Framework.Communications.Services
 
                 if (user != null)
                     goodweblogin = AuthenticateUser(user, password);
+                else
+                    SpendTheTimeOfACheck();
 
                 if (goodweblogin)
                 {
@@ -756,46 +769,47 @@ namespace OpenSim.Framework.Communications.Services
         }
 
         /// <summary>
-        /// Checks a user against it's password hash
+        /// Checks a user against the password hash stored for them (ADR 0021): a stock viewer sends "$1$" and the MD5 of the password,
+        /// a web form the password in plain text, and both are verified against Argon2id, or against the legacy hash for an account
+        /// that has not logged in since the upgrade, which is then upgraded.
         /// </summary>
         /// <param name="profile">The users profile</param>
         /// <param name="password">The supplied password</param>
         /// <returns>Authenticated?</returns>
         public virtual bool AuthenticateUser(UserProfileData profile, string password)
         {
-            bool passwordSuccess = false;
-            //m_log.InfoFormat("[LOGIN]: Authenticating {0} {1} ({2})", profile.FirstName, profile.SurName, profile.ID);
+            return AuthenticateUser(profile, password, out _);
+        }
 
-            // "NoPass" marks an account that cannot log in (the website's reference accounts). The stored
-            // hash is also accepted below when presented as the password, which would let a hand-built
-            // client send "$1$NoPass" and walk in.
-            if (profile.PasswordHash == NO_PASSWORD_MARKER)
-                return false;
+        /// <summary>As <see cref="AuthenticateUser(UserProfileData, string)"/>, and says why a login failed so that the response can.</summary>
+        public virtual bool AuthenticateUser(UserProfileData profile, string password, out PasswordOutcome outcome)
+        {
+            if (m_userManager != null)
+                return m_userManager.AuthenticatePassword(profile, password, out outcome);
 
-            // Web Login method seems to also occasionally send the hashed password itself
+            // No user storage to upgrade into (a test double): the check alone.
+            PasswordCheck check = PasswordVerifier.Default.Check(profile, password);
+            outcome = check.Outcome;
+            return check.Accepted;
+        }
 
-            // we do this to get our hash in a form that the server password code can consume
-            // when the web-login-form submits the password in the clear (supposed to be over SSL!)
-            if (!password.StartsWith("$1$"))
-                password = "$1$" + Util.Md5Hash(password);
-
-            password = password.Remove(0, 3); //remove $1$
-
-            string s = Util.Md5Hash(password + ":" + profile.PasswordSalt);
-            // Testing...
-            //m_log.Info("[LOGIN]: SubHash:" + s + " userprofile:" + profile.passwordHash);
-            //m_log.Info("[LOGIN]: userprofile:" + profile.passwordHash + " SubCT:" + password);
-
-            passwordSuccess = (profile.PasswordHash.Equals(s.ToString(), StringComparison.InvariantCultureIgnoreCase)
-                               || profile.PasswordHash.Equals(password, StringComparison.InvariantCultureIgnoreCase));
-
-            return passwordSuccess;
+        /// <summary>A login for a name that does not exist takes as long as one that does.</summary>
+        protected void SpendTheTimeOfACheck()
+        {
+            if (m_userManager != null)
+                m_userManager.AuthenticateUnknownAccount();
+            else
+                PasswordVerifier.Default.CheckUnknownAccount();
         }
 
         public virtual bool AuthenticateUser(UserProfileData profile, UUID webloginkey)
         {
             bool passwordSuccess = false;
             m_log.InfoFormat("[LOGIN]: Authenticating {0} {1} ({2})", profile.FirstName, profile.SurName, profile.ID);
+
+            // An account the website blocked stays blocked whatever key it holds.
+            if (PasswordVerifier.IsBlocked(profile))
+                return false;
 
             // Match web login key unless it's the default weblogin key UUID.Zero
             passwordSuccess = ((profile.WebLoginKey == webloginkey) && profile.WebLoginKey != UUID.Zero);

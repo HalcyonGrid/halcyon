@@ -27,7 +27,9 @@
 
 using System;
 using System.Collections;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using MySqlConnector;
 using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
@@ -91,6 +93,50 @@ namespace Halcyon.IntegrationTests.Viewer
             string raw = await ViewerSession.RawLogin(World, new ViewerAccount(account.First, account.Last, "not the password", account.Id));
 
             Assert.That(raw, Does.Contain("<name>login</name>").And.Contain("false"), raw);
+        }
+
+        [Test]
+        public async Task AnAccountMadeOnTheConsoleIsStoredAsArgon2idAndLogsInWithTheViewersForm()
+        {
+            // The harness makes accounts the way an operator does (`create user` on the user server); ADR 0021 stores them as
+            // Argon2id, and ViewerSession logs in with "$1$" and the MD5 of the password, as a stock viewer does.
+            ViewerAccount account = await World.CreateAccount();
+            string[] before = ReadPasswordColumns(account);
+
+            Assert.That(before[1], Does.StartWith("$argon2id$v=19$"));
+            Assert.That(before[0], Has.Length.EqualTo(32), "the placeholder");
+            Assert.That(before[2], Is.EqualTo(before[0]), "the marker");
+            Assert.That(before[3], Is.EqualTo("1"));
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+                Assert.That(viewer.Client.Network.Connected, Is.True);
+
+            Assert.That(ReadPasswordColumns(account), Is.EqualTo(before), "an Argon2id login writes nothing");
+
+            // The operator's view of the migration: this account is counted among those with Argon2id.
+            World.UserServer.WriteLine("show password-stats");
+            await WaitFor(() => Regex.Matches(World.UserServer.Output(), @"(\d+) accounts: (\d+) with Argon2id, (\d+) with only the legacy hash").Count > 0
+                && Regex.Matches(World.UserServer.Output(), @"accounts: (\d+) with Argon2id").Count > 0, "show password-stats to answer");
+            MatchCollection answers = Regex.Matches(World.UserServer.Output(), @"accounts: (\d+) with Argon2id");
+            Assert.That(int.Parse(answers[answers.Count - 1].Groups[1].Value), Is.GreaterThanOrEqualTo(1), World.UserServer.OutputTail());
+        }
+
+        private static string[] ReadPasswordColumns(ViewerAccount account)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(
+                    "SELECT passwordHash, passwordHash2, passwordMarker, passwordScheme FROM users WHERE UUID = @id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", account.Id.ToString());
+                    using (MySqlDataReader reader = command.ExecuteReader())
+                    {
+                        Assert.That(reader.Read(), Is.True);
+                        return new[] { reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3).ToString() };
+                    }
+                }
+            }
         }
 
         internal static async Task WaitFor(Func<bool> condition, string what, int seconds = 30)

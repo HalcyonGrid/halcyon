@@ -198,6 +198,9 @@ namespace OpenSim.Grid.UserServer
             defaultConfig.Merge(new EnvironmentConfigSource());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
+
+            // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
+            Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));
             IConfig jwtConfig = defaultConfig.Configs["JWT"];
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;
@@ -232,6 +235,14 @@ namespace OpenSim.Grid.UserServer
             m_userDataBaseService = new UserDataBaseService(commsManager);
             m_userDataBaseService.Initialize(this);
             RegisterInterface<UserDataBaseService>(m_userDataBaseService);
+
+            // Where the migration to Argon2id stands (ADR 0021), for an operator reading the log at debug level.
+            if (m_log.IsDebugEnabled)
+            {
+                Halcyon.Security.PasswordStats stats = m_userDataBaseService.GetPasswordStats();
+                if (stats != null)
+                    m_log.DebugFormat("[STARTUP]: Passwords: {0}", stats);
+            }
 
             //TODO: change these modules so they fetch the databaseService class in the PostInitialize method
             m_userManager = new Modules.UserManager(m_userDataBaseService);

@@ -214,6 +214,48 @@ namespace OpenSim.Framework.Communications
             return allPickerList;
         }
         
+        /// <summary>Sets a password in the first plugin that can (the user database; the region-side plugin cannot).</summary>
+        public virtual bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.SetUserPassword(user, passwordHash, passwordSalt, passwordHash2, passwordScheme, passwordMarker))
+                    return true;
+            }
+            return false;
+        }
+
+        public virtual bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.UpgradeLegacyPassword(user, expectedLegacyHash, passwordHash2, placeholder))
+                    return true;
+            }
+            return false;
+        }
+
+        public virtual bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.ReplaceArgon2Hash(user, expectedHash2, newHash2))
+                    return true;
+            }
+            return false;
+        }
+
+        public virtual Halcyon.Security.PasswordStats GetPasswordStats()
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                Halcyon.Security.PasswordStats stats = plugin.GetPasswordStats();
+                if (stats != null)
+                    return stats;
+            }
+            return null;
+        }
+
         public virtual bool UpdateUserProfileData(UserProfileData profile)
         {
             // m_log.DebugFormat("[USERSTORAGE]: UpdateUserProfileData plugin request for {0} {1}", profile.ID, profile.Name);

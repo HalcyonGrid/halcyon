@@ -163,6 +163,109 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private string[] UpgradeArguments(string type, string schema)
+        {
+            return new[]
+            {
+                "--upgrade", "--type=" + type, "--host=" + m_container.Hostname, "--port=" + Port,
+                "--schema=" + schema, "--user=root", "--password=halcyon-tool",
+            };
+        }
+
+        private static readonly string[] s_argon2idColumns = { "passwordHash2", "passwordMarker", "passwordScheme" };
+
+        /// <summary>A database as the last version made it: the current dump, less the three columns and the version table.</summary>
+        private void MakeAnOldDatabase(string schema)
+        {
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            Execute("ALTER TABLE users DROP COLUMN passwordHash2, DROP COLUMN passwordScheme, DROP COLUMN passwordMarker", schema);
+            Execute("DROP TABLE schema_version", schema);
+        }
+
+        private List<string> UsersPasswordColumns(string schema)
+        {
+            return Query("SELECT column_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'users' AND column_name LIKE 'password%' ORDER BY 1");
+        }
+
+        [Test]
+        public void AFreshDatabaseHasTheArgon2idColumnsAndIsAlreadyUpgraded()
+        {
+            Assert.That(RunTool(InitArguments("core", "tool_fresh_upgrade")).ExitCode, Is.EqualTo(0));
+
+            Assert.That(UsersPasswordColumns("tool_fresh_upgrade"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_fresh_upgrade.schema_version"), Is.EqualTo(new[] { "core 1" }));
+
+            var result = RunTool(UpgradeArguments("core", "tool_fresh_upgrade"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("up to date"));
+        }
+
+        [Test]
+        public void UpgradeAddsTheColumnsToAnOldDatabaseAndKeepsItsUsers()
+        {
+            MakeAnOldDatabase("tool_old");
+            Execute("INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) " +
+                    "VALUES ('0b9cbe35-2e1c-4a3d-8a69-5d3b2b9f7c11', 'Old', 'Timer', '481d54e75f53379df619b4576030a101', '', 1, 1)", "tool_old");
+            Assert.That(UsersPasswordColumns("tool_old"), Is.EqualTo(new[] { "passwordHash", "passwordSalt" }));
+
+            var result = RunTool(UpgradeArguments("core", "tool_old"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 1: users-argon2id"));
+            Assert.That(UsersPasswordColumns("tool_old"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
+            Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
+                Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
+            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version"), Is.EqualTo(new[] { "core 1 users-argon2id" }));
+        }
+
+        [Test]
+        public void UpgradeTwiceDoesNothingTheSecondTime()
+        {
+            MakeAnOldDatabase("tool_old_twice");
+
+            Assert.That(RunTool(UpgradeArguments("core", "tool_old_twice")).Output, Does.Contain("Applied core upgrade 1"));
+            var second = RunTool(UpgradeArguments("core", "tool_old_twice"));
+
+            Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
+            Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "1" }));
+        }
+
+        [Test]
+        public void TheScriptIsIdempotentWhenTheTableIsMissingButTheColumnsAreThere()
+        {
+            // A database whose version table was lost, or whose upgrade stopped between the ALTERs and the record.
+            MakeAnOldDatabase("tool_old_partial");
+            Execute("ALTER TABLE users ADD COLUMN passwordHash2 varchar(255) DEFAULT NULL", "tool_old_partial");
+
+            var result = RunTool(UpgradeArguments("core", "tool_old_partial"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(UsersPasswordColumns("tool_old_partial"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_partial.schema_version"), Is.EqualTo(new[] { "core 1" }));
+        }
+
+        [Test]
+        public void TheUpgradedColumnsMatchTheFreshOnesExactly()
+        {
+            MakeAnOldDatabase("tool_old_match");
+            Assert.That(RunTool(UpgradeArguments("core", "tool_old_match")).ExitCode, Is.EqualTo(0));
+            Assert.That(RunTool(InitArguments("core", "tool_new_match")).ExitCode, Is.EqualTo(0));
+
+            string connectionString = string.Format("Server={0};Port={1};User ID=root;Password=halcyon-tool;", m_container.Hostname, Port);
+            Assert.That(TablesAndTriggers("tool_old_match", connectionString), Is.EqualTo(TablesAndTriggers("tool_new_match", connectionString)));
+        }
+
+        [Test]
+        public void UpgradeRefusesADatabaseThatDoesNotExist()
+        {
+            var result = RunTool(UpgradeArguments("core", "tool_nothing_here"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(result.Output, Does.Contain("has no tables"));
+        }
+
         [Test]
         public void TheWindowsSetupGuideSpellingOfTheCommandWorks()
         {

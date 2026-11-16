@@ -1017,6 +1017,9 @@ CREATE TABLE `users` (
   `wantToMask` int(10) unsigned NOT NULL DEFAULT '0',
   `wantToText` varchar(255) NOT NULL DEFAULT 'None',
   `languagesText` varchar(255) NOT NULL DEFAULT 'English',
+  `passwordHash2` varchar(255) DEFAULT NULL,
+  `passwordScheme` tinyint(4) DEFAULT NULL,
+  `passwordMarker` char(32) DEFAULT NULL,
   PRIMARY KEY (`UUID`),
   UNIQUE KEY `usernames` (`username`,`lastname`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -1047,6 +1050,23 @@ CREATE TABLE `asset_creators` (
   `creatorId` varchar(36) NOT NULL,
   PRIMARY KEY (`assetId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
+-- Table structure for table `schema_version`
+--
+-- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
+-- `hc-database --upgrade` applies them. This dump already includes everything up to the rows inserted below.
+--
+
+CREATE TABLE `schema_version` (
+  `series` varchar(16) NOT NULL,
+  `version` int(11) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `applied` datetime NOT NULL,
+  PRIMARY KEY (`series`,`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 1, 'users-argon2id', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

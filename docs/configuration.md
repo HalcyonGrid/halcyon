@@ -191,6 +191,19 @@ offers no inventory capabilities and logs a warning at start-up. The service's o
 | `control_urls` | none | The internal port of each copy of the service (a TOML array, or text with commas), for example `["http://10.0.0.5:8005"]`. |
 | `token` | none | The token sent with every control call; must equal the service's `[InventoryServer] token`. |
 
+## [Security]
+
+How account passwords are stored and checked (ADR 0021; the full account is [security.md](security.md)). Read by the user server
+and, in standalone mode, the simulator.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `argon2_memory_kib` | `19456` | Memory one Argon2id hash uses, in KiB. |
+| `argon2_iterations` | `2` | Passes over that memory. |
+| `argon2_parallelism` | `1` | Lanes. |
+| `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
+| `legacy_password_hashes` | `allow` | `deny` refuses accounts that still have only the old MD5 hash until their password is reset. |
+
 ## [Health]
 
 The health endpoints (ADR 0028).

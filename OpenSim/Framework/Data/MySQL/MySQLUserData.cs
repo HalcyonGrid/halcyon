@@ -34,6 +34,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
+using Halcyon.Security;
 using OpenSim.Framework;
 using OpenSim.Data.SimpleDB;
 using System.Text;
@@ -67,7 +68,26 @@ namespace OpenSim.Data.MySQL
 
             using (ISimpleDB conn = _connFactory.GetConnection())
             {
+                RequirePasswordColumns(conn);
                 m_log.Info("[MySQLUserData.InWorldz]: Started");
+            }
+        }
+
+        /// <summary>
+        /// The login code reads the Argon2id columns of every account (ADR 0021). A database made by an older version does not have them
+        /// until `hc-database --upgrade` has run; saying so here is clearer than every login failing later.
+        /// </summary>
+        private static void RequirePasswordColumns(ISimpleDB conn)
+        {
+            List<Dictionary<string, string>> found = conn.QueryWithResults(
+                "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'users' " +
+                "AND column_name IN ('passwordHash2', 'passwordScheme', 'passwordMarker')");
+
+            if (found.Count == 0 || found[0]["n"] != "3")
+            {
+                throw new InvalidOperationException(
+                    "The users table has no passwordHash2, passwordScheme and passwordMarker columns. This database was made by an older " +
+                    "version: run `hc-database --upgrade --type core` on it with an administrative account (docs/database.md).");
             }
         }
 
@@ -187,6 +207,9 @@ namespace OpenSim.Data.MySQL
 
                 retval.PasswordHash = (string)reader["passwordHash"];
                 retval.PasswordSalt = (string)reader["passwordSalt"];
+                retval.PasswordHash2 = reader.IsDBNull(reader.GetOrdinal("passwordHash2")) ? null : (string)reader["passwordHash2"];
+                retval.PasswordScheme = reader.IsDBNull(reader.GetOrdinal("passwordScheme")) ? (int?)null : Convert.ToInt32(reader["passwordScheme"]);
+                retval.PasswordMarker = reader.IsDBNull(reader.GetOrdinal("passwordMarker")) ? null : (string)reader["passwordMarker"];
 
                 retval.HomeRegion = Convert.ToUInt64(reader["homeRegion"].ToString());
                 retval.HomeLocation = new Vector3(
@@ -742,7 +765,8 @@ namespace OpenSim.Data.MySQL
                                   string passwordSalt, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
                                   float homeLookAtX, float homeLookAtY, float homeLookAtZ, int created, int lastlogin,
                                   string inventoryURI, string assetURI, string aboutText, string firstText,
-                                  UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner, string ProfileURL)
+                                  UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner, string ProfileURL,
+                                  string passwordHash2 = null, int? passwordScheme = null, string passwordMarker = null)
         {
             m_log.Debug("[MySQLManager]: Inserting profile for " + uuid.ToString());
             string sql =
@@ -751,14 +775,14 @@ namespace OpenSim.Data.MySQL
                 "`homeLocationX`, `homeLocationY`, `homeLocationZ`, `homeLookAtX`, `homeLookAtY`, `homeLookAtZ`, `created`, ";
             sql +=
                 "`lastLogin`, `userInventoryURI`, `userAssetURI`, ";
-            sql += "`profileFirstText`, `profileImage`, `profileFirstImage`, `webLoginKey`, `userFlags`, `godLevel`, `customType`, `partner`, `profileURL`) VALUES ";
+            sql += "`profileFirstText`, `profileImage`, `profileFirstImage`, `webLoginKey`, `userFlags`, `godLevel`, `customType`, `partner`, `profileURL`, `passwordHash2`, `passwordScheme`, `passwordMarker`) VALUES ";
 
             sql += "(?UUID, ?username, ?lastname, ?email, ?passwordHash, ?passwordSalt, ?homeRegion, ?homeRegionID, ";
             sql +=
                 "?homeLocationX, ?homeLocationY, ?homeLocationZ, ?homeLookAtX, ?homeLookAtY, ?homeLookAtZ, ?created, ";
             sql +=
                 "?lastLogin, ?userInventoryURI, ?userAssetURI, ";
-            sql += "?profileFirstText, ?profileImage, ?profileFirstImage, ?webLoginKey, ?userFlags, ?godLevel, ?customType, ?partner, ?profileURL)";
+            sql += "?profileFirstText, ?profileImage, ?profileFirstImage, ?webLoginKey, ?userFlags, ?godLevel, ?customType, ?partner, ?profileURL, ?passwordHash2, ?passwordScheme, ?passwordMarker)";
 
             Dictionary<string, object> parameters = new Dictionary<string, object>();
             parameters["?UUID"] = uuid.ToString();
@@ -767,6 +791,9 @@ namespace OpenSim.Data.MySQL
             parameters["?email"] = email;
             parameters["?passwordHash"] = passwordHash;
             parameters["?passwordSalt"] = passwordSalt;
+            parameters["?passwordHash2"] = (object)passwordHash2 ?? DBNull.Value;
+            parameters["?passwordScheme"] = passwordScheme.HasValue ? (object)passwordScheme.Value : DBNull.Value;
+            parameters["?passwordMarker"] = (object)passwordMarker ?? DBNull.Value;
             parameters["?homeRegion"] = homeRegion;
             parameters["?homeRegionID"] = homeRegionID.ToString();
             parameters["?homeLocationX"] = homeLocX;
@@ -828,7 +855,8 @@ namespace OpenSim.Data.MySQL
                                       user.HomeLookAt.X, user.HomeLookAt.Y, user.HomeLookAt.Z, user.Created,
                                       user.LastLogin, user.UserInventoryURI, user.UserAssetURI,
                                       user.AboutText, user.FirstLifeAboutText, user.Image,
-                                      user.FirstLifeImage, user.WebLoginKey, user.UserFlags, user.GodLevel, user.CustomType, user.Partner, user.ProfileURL);
+                                      user.FirstLifeImage, user.WebLoginKey, user.UserFlags, user.GodLevel, user.CustomType, user.Partner, user.ProfileURL,
+                                      user.PasswordHash2, user.PasswordScheme, user.PasswordMarker);
             }
             catch (Exception e)
             {
@@ -961,8 +989,6 @@ namespace OpenSim.Data.MySQL
         /// <param name="uuid">User ID</param>
         /// <param name="username">First part of the login</param>
         /// <param name="lastname">Second part of the login</param>
-        /// <param name="passwordHash">A salted hash of the users password</param>
-        /// <param name="passwordSalt">The salt used for the password hash</param>
         /// <param name="homeRegion">A regionHandle of the users home region</param>
         /// <param name="homeLocX">Home region position vector</param>
         /// <param name="homeLocY">Home region position vector</param>
@@ -983,14 +1009,15 @@ namespace OpenSim.Data.MySQL
         /// <param name="webLoginKey">UUID for weblogin Key</param>
         /// <param name="profileURL">Profile  URL text</param>
         /// <returns>Success?</returns>
-        private bool updateUserRow(UUID uuid, string username, string lastname, string email, string passwordHash,
-                                  string passwordSalt, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
+        private bool updateUserRow(UUID uuid, string username, string lastname, string email, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
                                   float homeLookAtX, float homeLookAtY, float homeLookAtZ, int created, int lastlogin,
                                   string inventoryURI, string assetURI, string profileURL, string aboutText, string firstText,
                                   UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner)
         {
             string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = ?email ";
-            sql += ", `passwordHash` = ?passwordHash , `passwordSalt` = ?passwordSalt , ";
+            // The password columns are not written here: a profile read before a login upgraded the account, or before a website
+            // reset its password, would write the old values back. SetUserPassword and the two conditional writes below own them.
+            sql += ", ";
             sql += "`homeRegion` = ?homeRegion , `homeRegionID` = ?homeRegionID, `homeLocationX` = ?homeLocationX , ";
             sql += "`homeLocationY`  = ?homeLocationY , `homeLocationZ` = ?homeLocationZ , ";
             sql += "`homeLookAtX` = ?homeLookAtX , `homeLookAtY` = ?homeLookAtY , ";
@@ -1008,8 +1035,6 @@ namespace OpenSim.Data.MySQL
             parameters["?username"] = username;
             parameters["?lastname"] = lastname;
             parameters["?email"] = email;
-            parameters["?passwordHash"] = passwordHash;
-            parameters["?passwordSalt"] = passwordSalt;
             parameters["?homeRegion"] = homeRegion;
             parameters["?homeRegionID"] = homeRegionID.ToString();
             parameters["?homeLocationX"] = homeLocX;
@@ -1057,7 +1082,7 @@ namespace OpenSim.Data.MySQL
         public override bool UpdateUserProfile(UserProfileData user)
         {
 
-            this.updateUserRow(user.ID, user.FirstName, user.SurName, user.Email, user.PasswordHash, user.PasswordSalt,
+            this.updateUserRow(user.ID, user.FirstName, user.SurName, user.Email,
                               user.HomeRegion, user.HomeRegionID, user.HomeLocation.X, user.HomeLocation.Y,
                               user.HomeLocation.Z, user.HomeLookAt.X,
                               user.HomeLookAt.Y, user.HomeLookAt.Z, user.Created, user.LastLogin,
@@ -1068,6 +1093,118 @@ namespace OpenSim.Data.MySQL
 
 
             return true;
+        }
+
+        public override bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters["?UUID"] = user.ToString();
+            parameters["?passwordHash"] = passwordHash;
+            parameters["?passwordSalt"] = passwordSalt;
+            parameters["?passwordHash2"] = passwordHash2;
+            parameters["?passwordScheme"] = passwordScheme;
+            parameters["?passwordMarker"] = passwordMarker;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    // Not logged with its values: they are credentials.
+                    return conn.QueryNoResults(
+                        "UPDATE users SET `passwordHash` = ?passwordHash, `passwordSalt` = ?passwordSalt, `passwordHash2` = ?passwordHash2, " +
+                        "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker WHERE `UUID` = ?UUID", parameters) > 0;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not set the password of " + user + ": " + e.GetType().Name);
+                return false;
+            }
+        }
+
+        public override bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters["?UUID"] = user.ToString();
+            parameters["?expected"] = expectedLegacyHash;
+            parameters["?passwordHash2"] = passwordHash2;
+            parameters["?placeholder"] = placeholder;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    // One statement, and it only matches while the legacy hash that was verified is still the stored one: if a website
+                    // reset the password after the row was read, nothing is written. BINARY makes the match exact (the verified value
+                    // was compared without regard to case, but is stored as it was read).
+                    return conn.QueryNoResults(
+                        "UPDATE users SET `passwordHash2` = ?passwordHash2, `passwordScheme` = 1, `passwordMarker` = ?placeholder, " +
+                        "`passwordHash` = ?placeholder WHERE `UUID` = ?UUID AND BINARY `passwordHash` = BINARY ?expected", parameters) > 0;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not upgrade the password of " + user + ": " + e.GetType().Name);
+                return false;
+            }
+        }
+
+        public override bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters["?UUID"] = user.ToString();
+            parameters["?expected"] = expectedHash2;
+            parameters["?passwordHash2"] = newHash2;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    // Only while the account is still an upgraded one with this hash: `passwordHash` equal to the marker.
+                    return conn.QueryNoResults(
+                        "UPDATE users SET `passwordHash2` = ?passwordHash2 WHERE `UUID` = ?UUID AND `passwordHash2` = ?expected " +
+                        "AND `passwordHash` = `passwordMarker`", parameters) > 0;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not rehash the password of " + user + ": " + e.GetType().Name);
+                return false;
+            }
+        }
+
+        public override PasswordStats GetPasswordStats()
+        {
+            // Blocked first (the website's two markers), then the Argon2id accounts (hash equals marker), the rest are legacy.
+            const string blocked = "(`passwordHash` = 'NoPass' OR (`passwordSalt` <> '' AND BINARY `passwordSalt` = BINARY IFNULL(`email`, '')))";
+            const string argon = "(`passwordHash2` IS NOT NULL AND `passwordMarker` IS NOT NULL AND `passwordHash` = `passwordMarker`)";
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    List<Dictionary<string, string>> rows = conn.QueryWithResults(
+                        "SELECT " +
+                        "COALESCE(SUM(" + blocked + "), 0) AS blocked, " +
+                        "COALESCE(SUM(NOT " + blocked + " AND " + argon + "), 0) AS argon, " +
+                        "COALESCE(SUM(NOT " + blocked + " AND NOT " + argon + "), 0) AS legacy, " +
+                        "COALESCE(SUM(NOT " + blocked + " AND NOT " + argon + " AND `passwordSalt` = ''), 0) AS unsalted " +
+                        "FROM users");
+
+                    return new PasswordStats
+                    {
+                        Blocked = long.Parse(rows[0]["blocked"]),
+                        Argon2id = long.Parse(rows[0]["argon"]),
+                        LegacyOnly = long.Parse(rows[0]["legacy"]),
+                        UnsaltedLegacy = long.Parse(rows[0]["unsalted"]),
+                    };
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not count the password states: " + e.GetType().Name);
+                return null;
+            }
         }
 
         /*

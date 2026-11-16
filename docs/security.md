@@ -1,0 +1,127 @@
+# Account passwords and the login
+
+For grid operators. How Halcyon stores the passwords of accounts, what changed from earlier versions, what to set,
+and what a website that works with the grid's database has to know. The decision and its reasons are
+[ADR 0021](adr/0021-argon2id-password-storage.md).
+
+## What a viewer sends, and why the server hashes that
+
+A stock viewer never sends the password. It sends `$1$` followed by the MD5 of the password in lower-case hex (32
+characters), computed on your machine. A web form, or the account tools, may send the password itself in plain text;
+the server then takes its MD5 in the same form. That value, `md5(password)`, is **the login secret**: the only thing the
+server ever has to work with, and the viewer knows nothing about how the server keeps it.
+
+So the server stores a slow hash **of the login secret**. Anyone who steals a copy of the `users` table has to guess a
+password (cheap to try against MD5, as it always was) and then pay for the slow hash on every guess, which is where
+the protection is. Plain-text and `$1$` logins are checked the same way, against the same stored hash.
+
+## How it is stored
+
+Three nullable columns were added to the `users` table (`hc-database --upgrade`, [database.md](database.md)); nothing that
+was there changed.
+
+| Column | Holds |
+| --- | --- |
+| `passwordHash2` | The Argon2id hash of the login secret, as a PHC string (`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`). The parameters and a random 16-byte salt travel with each hash. |
+| `passwordScheme` | `1` = Argon2id over `md5(password)`. Room for a later scheme. |
+| `passwordMarker` | A random 32-character hex placeholder, the same one that is written to `passwordHash` (below). |
+
+`passwordHash` and `passwordSalt` stay as they were, and keep meaning what a website expects, for accounts that have
+not logged in since the upgrade: `passwordHash = md5(md5(password) + ":" + passwordSalt)`.
+
+**On the first successful login with the old hash**, the server stores the Argon2id hash and overwrites `passwordHash`
+with the random placeholder, and records the same placeholder in `passwordMarker`, in **one SQL statement** that only matches while
+`passwordHash` is still the old hash it just checked (a website's reset in between is not overwritten). The placeholder is not
+derived from the password and cannot be used to log in; it is 32 characters long so that a website's
+`Length(passwordHash) > 31` test, which finds real accounts, stays true.
+
+Every login is checked in this order:
+
+1. **Blocked accounts.** `passwordHash = 'NoPass'`, or `passwordSalt` equal to the account's email (the two markers the website
+   toolkit uses to disable an account), refuse the login whatever is sent, including after an upgrade.
+2. **Argon2id.** If the account has `passwordHash2` **and `passwordHash` still equals `passwordMarker`**, the password is checked
+   against the Argon2id hash and nothing else. If the stored parameters are below the configured ones the hash is replaced
+   by a stronger one.
+3. **The old hash.** Otherwise the account is checked against the old formula, `md5(secret + ":" + salt)`, and on success upgraded
+   as above. If `passwordHash` differs from `passwordMarker`, a program outside Halcyon wrote a new hash (a website's password
+   reset), so this applies even to an account that had been upgraded: the reset takes effect at the next login, the stale
+   Argon2id hash is replaced, and two different passwords are never valid at once. The password columns are read from the database
+   on every login, never from a cache.
+
+Accounts created with `create user`, and passwords set with `reset user password`, get Argon2id from the start, with a
+placeholder in `passwordHash` and an empty `passwordSalt`. **Nothing in Halcyon writes the old formula any more.**
+
+**Migration is by login and never in bulk**, because only someone who logs in reveals the secret. An account that never logs in
+stays on MD5 until you decide otherwise (`legacy_password_hashes`, below).
+
+### Accounts the original software stored as a bare `md5(password)`
+
+The original software's oldest accounts stored `md5(password)` itself, with no salt, and accepted the stored hash as the login
+secret. Halcyon **does not**: the only legacy form it checks is `md5(secret + ":" + salt)`, which is what a website toolkit writes
+(with an empty salt) and what a salted account has. Accepting the bare form would make the stored hash a credential, for
+every website account too, because the two cannot be told apart. So **no stored value is ever a credential**: someone who reads the
+`users` table cannot log in with what they read, whatever state the account is in.
+
+The price falls on an account that really does store a bare `md5(password)`, if a grid has one: its owner is refused, even with the
+right password, until an operator runs `reset user password` for them. Nothing is written to such an account by a failed login.
+
+## Settings
+
+The `[Security]` section of `Halcyon.toml`, read by the user server (where a grid's logins are checked) and by the simulator
+(standalone mode). Every key has a default; `bin/Halcyon.sample.toml` has the section commented out.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `argon2_memory_kib` | `19456` | Memory one hash uses, in KiB (19 MiB). Between `8 * argon2_parallelism` and 1048576. |
+| `argon2_iterations` | `2` | Passes over that memory, 1 to 64. |
+| `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
+| `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
+| `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
+
+The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
+To spend more, raise `argon2_memory_kib` or `argon2_iterations` (for example 65536 and 3 is about 470 ms); restart the user
+server. **Each account is moved to the new cost at its next login**, because the parameters are stored with the hash; nothing
+else has to be done and nothing breaks if you lower them again (a stronger stored hash is kept). Size
+`argon2_max_concurrent` so that `argon2_max_concurrent * argon2_memory_kib` is memory you can spare, and remember the time
+a login waits when every slot is busy.
+
+A login for a name that does not exist, and for a blocked account, does the same work as a real one, so the time a login takes
+does not say whether a name is in use. (A wrong password for an account that has only the old hash, a malformed `$1$` value, and a request with no password also cost one Argon2id check. A login with the right password for such an account does not wait for one before the upgrade; that is the only difference, and it requires knowing the password.)
+
+## Seeing where the migration stands
+
+The console command `show password-stats` (on the user server, and on the simulator in standalone mode) prints how many accounts have
+Argon2id, how many have only the old hash (and how many of those have no salt), and how many are blocked. The same
+numbers are written to the log at debug level when the server starts. `halcyon-admin` will report them too.
+
+## Do put TLS on the login URL
+
+The login secret is what the viewer sends, so **anyone who can read a login on the network can replay it**: that has always been
+true of the viewer protocol and no storage scheme changes it. Serve the login URL over HTTPS (a reverse proxy such as Caddy,
+nginx or HAProxy in front of the user server's port, and an `https://` login URI in the viewers) and keep the user server's
+plain port off the internet. Halcyon does not throttle viewer logins; the proxy is the place to rate-limit them.
+
+## If a website works with your grid
+
+Websites that **write** password hashes keep working: registration (a new row with the old formula) and a password reset (a new
+hash and salt) are honoured at the next login, and a reset replaces whatever Argon2id hash the account had. Blocking and
+unblocking an account with `passwordSalt = email`, and the `NoPass` marker, work before and after an account is upgraded.
+
+With `legacy_password_hashes = "deny"` a website's reset or registration cannot log anyone in, because what it writes is a legacy hash: the person is refused until an operator sets the password with `reset user password` (or the account API, later). Under `"deny"`, and also with the default, a reset by the website of an account that was already upgraded puts it back to the old hash, to be upgraded again at the next login.
+
+Websites that **verify** a password themselves with the old formula stop working for an account that has been upgraded:
+its `passwordHash` is a random placeholder. That is on purpose: the old hash is exactly what is being retired. A site that
+needs to check a password should ask the account API (ADR 0020, not part of this release yet) or send the login to the grid.
+The same goes for a script that reads `passwordHash` to compare with a hash it computed.
+
+## What is never logged
+
+No password, login secret, hash, salt or placeholder is written to a log, an exception message or an error response; the tests
+scan the log output of a series of logins, failures and upgrades for every one of them. Log lines name accounts and say what
+happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account has only a legacy password hash").
+
+## What this does not do
+
+No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of
+viewer logins (the admin API's throttle, ADR 0019, is extended to them later). The JWT login used by the old remote console is
+checked by the same verifier and is removed with the rest of that code (ADR 0019).

@@ -31,6 +31,7 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 using OpenSim.Framework;
+using OpenSim.Framework.Communications;
 using OpenSim.Framework.Console;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Grid.Framework;
@@ -105,6 +106,10 @@ namespace OpenSim.Grid.UserServer
                     "reset user password [<first> [<last> [<new password>]]]",
                     "Reset a user's password", RunCommand);
 
+            m_console.Commands.AddCommand("userserver", false, "show password-stats",
+                    "show password-stats",
+                    "Show how many accounts have an Argon2id password hash, how many only the legacy one, and how many are blocked", RunCommand);
+
             m_console.Commands.AddCommand("userserver", false, "login level",
                     "login level <level>",
                     "Set the minimum user level to log in", HandleLoginCommand);
@@ -171,6 +176,13 @@ namespace OpenSim.Grid.UserServer
 
                     break;
             }
+        }
+
+        /// <summary>The line `show password-stats` prints: the state of the migration to Argon2id (ADR 0021).</summary>
+        public static string DescribePasswordStats(UserProfileManager users)
+        {
+            Halcyon.Security.PasswordStats stats = users.GetPasswordStats();
+            return stats == null ? "The password statistics could not be read from the user database." : stats.ToString() + ".";
         }
 
         /// <summary>
@@ -336,6 +348,10 @@ namespace OpenSim.Grid.UserServer
                     Reset(cmdparams);
                     break;
 
+                case "show":
+                    if (cmdparams.Length >= 1 && cmdparams[0] == "password-stats")
+                        m_console.Notice(DescribePasswordStats(m_userDataBaseService));
+                    break;
 
                 case "test-inventory":
                     //  RestObjectPosterResponse<List<InventoryFolderBase>> requester = new RestObjectPosterResponse<List<InventoryFolderBase>>();

@@ -495,6 +495,8 @@ namespace OpenSim.Grid.UserServer.Modules
             }
 
             userProfile = m_userManager.GetUserProfile(uid);
+            if (userProfile == null)
+                SpendTheTimeOfACheck();
 
             if (userProfile == null ||
                 (!AuthenticateUser(userProfile, pass)) ||
