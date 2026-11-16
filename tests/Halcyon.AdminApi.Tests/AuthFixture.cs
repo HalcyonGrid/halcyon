@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
@@ -136,8 +137,14 @@ namespace Halcyon.AdminApi.Tests
             return issued;
         }
 
+        /// <summary>How many tokens were looked up so far.</summary>
+        public int ValidateCalls => Volatile.Read(ref m_validateCalls);
+
+        private int m_validateCalls;
+
         public Task<TokenCheck> ValidateAsync(string token)
         {
+            Interlocked.Increment(ref m_validateCalls);
             ThrowIfDown();
             if (token != null && Refuse.TryGetValue(token, out TokenRefusal refusal))
                 return Task.FromResult(TokenCheck.Refused(refusal));

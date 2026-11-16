@@ -548,6 +548,49 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task ATokenInTheUrlPathIsRefusedAndRevokedAsOneInTheQueryIs()
+        {
+            // Review F11: DELETE /v1/tokens/<the token> (a client that sent the token where the identifier goes) answered 404 and left
+            // the token in the URL, and so in proxy and browser logs.
+            using AuthFixture auth = new AuthFixture();
+            string admin = await auth.TokenFor("Grid Owner");
+            string leaked = await CreateService(auth, admin, ServiceToken("leaks", Scopes.ConsoleRead));
+
+            foreach (string path in new[] { "/v1/tokens/" + leaked, "/v1/auth/whoami/" + leaked, "/v1/x/" + leaked + "/y" })
+            {
+                string another = await CreateService(auth, admin, ServiceToken("again " + path.Length, Scopes.ConsoleRead));
+                using HttpResponseMessage response = await auth.Send(HttpMethod.Delete, path, admin);
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), path);
+                (string error, string message) = await ApiServerFixture.ReadError(response);
+                Assert.That(error, Is.EqualTo("token_in_query"), path);
+                Assert.That(message, Does.Not.Contain(leaked));
+                Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", another)).StatusCode, Is.EqualTo(HttpStatusCode.OK), "a token that was not in the URL is untouched");
+            }
+
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", leaked)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "revoked");
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", admin)).StatusCode, Is.EqualTo(HttpStatusCode.OK), "the caller's own bearer token is not the one in the URL");
+
+            // The identifier is not a token and still works in the path.
+            string victim = await CreateService(auth, admin, ServiceToken("victim", Scopes.ConsoleRead));
+            string id = (await auth.Store.ValidateAsync(victim)).Principal.TokenId;
+            Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + id, admin)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        [Test]
+        public async Task TheTokenGuardLooksUpAtMostAFewValuesPerRequest()
+        {
+            // Review F11: a request line of 8 KiB holds about 120 token-shaped values; each used to cost a store round trip.
+            using AuthFixture auth = new AuthFixture();
+            string many = String.Join("&", Enumerable.Range(0, 100).Select(i => "v" + i + "=" + TokenRules.NewToken(Guid.NewGuid())));
+            int before = auth.Store.ValidateCalls;
+
+            using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/health?" + many, null);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "still refused");
+            Assert.That(auth.Store.ValidateCalls - before, Is.LessThanOrEqualTo(4), "but only a few were looked up");
+        }
+
+        [Test]
         public async Task Logout_RevokesTheTokenItCarries()
         {
             using AuthFixture auth = new AuthFixture();
@@ -724,7 +767,8 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + id, admin)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "already gone");
-            Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + service, admin)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a token is not its identifier");
+            Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + service, admin)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest),
+                "a token is not its identifier, and one in the path is refused like one in the query (review F11; it used to answer 404 and leave the token in the URL)");
         }
 
         [Test]

@@ -9,8 +9,11 @@ platform and the examples come with later stages of the work.
 ## Concepts
 
 **A token** is 64 characters (base64url) that a client sends in every request as `Authorization: Bearer <token>`, and
-**only** there: a request with a token in its URL is refused (`400`, `token_in_query`), and a valid token found in a URL is
-revoked, because URLs end up in proxy and browser logs. A token is shown once, in the answer that issues it; nothing keeps it
+**only** there: a request with a token in its URL, in the query string or in a path segment (`DELETE /v1/tokens/<the token>`
+when the identifier was meant), is refused (`400`, `token_in_query`), and a valid token found in a URL is revoked, because URLs
+end up in proxy and browser logs. At most four token-shaped values of one URL are looked up (and revoked if valid); the rest
+are refused with it, so a URL stuffed with tokens costs the server four lookups, not hundreds. The log names a revoked token by
+its identifier and the request's method, never its path. A token is shown once, in the answer that issues it; nothing keeps it
 (the store keys a hash of it) and no answer, log line or listing ever shows it again. A token's **identifier** (32 hex
 characters) is what listings show and what `DELETE /v1/tokens/{id}` takes; it is not a credential.
 
