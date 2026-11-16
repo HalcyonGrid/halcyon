@@ -160,3 +160,8 @@ Reading the toolkit's source to build them showed the following; none of it is a
   0 is taken as 1. Scripts that were written against this grid may depend on the reversal, so it stays; the cases `str-neg-*`
   of the Second Life check request would measure Second Life's own answer, but the owner has decided it does not change
   what Halcyon does (HalcyonGrid/halcyon#113, `docs/issue-triage.md`).
+- **A prim's content items report their own everyone mask to the viewer.** The Xfer file of `RequestTaskInventory` (and so the
+  contents list of every viewer) reported the everyone mask of every content item as 0, whatever it was, so a viewer showed
+  "Anyone" unticked and, because a viewer sends the whole item back with every change, cleared the stored mask on the next
+  edit or rename. The file and the `RequestTaskInventory` capability now carry the stored mask. The mask is no secret (it
+  is what anyone may do with the item). Scripts read it with `llGetInventoryPermMask` as before.

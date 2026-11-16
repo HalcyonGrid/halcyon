@@ -190,10 +190,19 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 if (inventorySerial > 0)
                 {
                     TaskInventoryDictionary items = part.TaskInventory;
+                    List<TaskInventoryItem> snapshot;
                     lock (items)
                     {
-                        foreach (TaskInventoryItem item in items.Values)
-                            contents.Add(DescribeItem(item, part, m_agentID));
+                        snapshot = new List<TaskInventoryItem>(items.Values);
+                    }
+
+                    // The engine is asked outside the lock, once for every script in the prim.
+                    IDictionary<UUID, bool> running = ScriptsRunning(snapshot);
+                    foreach (TaskInventoryItem item in snapshot)
+                    {
+                        bool isRunning = false;
+                        bool known = running != null && running.TryGetValue(item.ItemID, out isRunning);
+                        contents.Add(DescribeItem(item, part, m_agentID, known ? (bool?)isRunning : null));
                     }
                 }
 
@@ -205,11 +214,30 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 return TaskInventoryStatus.Ok;
             }
 
+            // Which of the prim's scripts are running, from the script engine; null when there is no engine or it did not answer.
+            private IDictionary<UUID, bool> ScriptsRunning(IEnumerable<TaskInventoryItem> items)
+            {
+                List<UUID> scripts = new List<UUID>();
+                foreach (TaskInventoryItem item in items)
+                {
+                    if (item.InvType == (int)InventoryType.LSL)
+                        scripts.Add(item.ItemID);
+                }
+                if (scripts.Count == 0)
+                    return null;
+
+                IScriptModule[] engines = m_scene.RequestModuleInterfaces<IScriptModule>();
+                return engines != null && engines.Length > 0 ? engines[0].GetScriptsRunning(scripts) : null;
+            }
+
             /// <summary>
             /// One item, with the fields and the secrecy of <c>SceneObjectPartInventory.RequestInventoryFile</c>: only the item's
-            /// owner is told the asset ID and the description, and the everyone mask is not reported (as there).
+            /// owner is told the asset ID and the description. A script also carries <c>running</c> (whether the engine runs it
+            /// now; the viewer reads it into the item in <c>LLViewerInventoryItem::unpackMessage</c>) and <c>faulted</c>, which
+            /// is always false: the engine has no such state. Both are left out when <paramref name="running"/> is null (no engine,
+            /// or it did not answer), and the viewer then keeps its default, false.
             /// </summary>
-            public static OSDMap DescribeItem(TaskInventoryItem item, SceneObjectPart part, UUID requestingAgent)
+            public static OSDMap DescribeItem(TaskInventoryItem item, SceneObjectPart part, UUID requestingAgent, bool? running = null)
             {
                 bool isOwner = item.OwnerID == requestingAgent;
 
@@ -222,11 +250,11 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     ["base_mask"] = Mask(item.BasePermissions),
                     ["owner_mask"] = Mask(item.CurrentPermissions),
                     ["group_mask"] = Mask(item.GroupPermissions),
-                    ["everyone_mask"] = Mask(0),
+                    ["everyone_mask"] = Mask(item.EveryonePermissions),
                     ["next_owner_mask"] = Mask(item.NextPermissions),
                 };
 
-                return new OSDMap
+                OSDMap described = new OSDMap
                 {
                     ["item_id"] = OSD.FromUUID(item.ItemID),
                     ["parent_id"] = OSD.FromUUID(part.UUID),
@@ -244,6 +272,14 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     ["desc"] = OSD.FromString(isOwner ? item.Description : "(not owner)"),
                     ["created_at"] = OSD.FromInteger(unchecked((int)item.CreationDate)),
                 };
+
+                if (running.HasValue && item.InvType == (int)InventoryType.LSL)
+                {
+                    described["running"] = OSD.FromBoolean(running.Value);
+                    described["faulted"] = OSD.FromBoolean(false);
+                }
+
+                return described;
             }
 
             // A permission or flag mask is a 32-bit pattern; LLSD has only signed integers (the viewer reads them back as bits).

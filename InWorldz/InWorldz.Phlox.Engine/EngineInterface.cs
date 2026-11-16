@@ -708,6 +708,35 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
+        /// <summary>How long a caller on an HTTP thread waits for the scheduler to say which scripts are running.</summary>
+        private const int RUNNING_REQUEST_TIMEOUT = 2000;
+
+        public IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds)
+        {
+            Dictionary<UUID, bool> running = new Dictionary<UUID, bool>();
+            List<UUID> ids = itemIds.Distinct().ToList();
+            if (ids.Count == 0)
+                return running;
+
+            if (!_masterScheduler.IsRunning)
+                return null;
+
+            using (ManualResetEventSlim answered = new ManualResetEventSlim(false))
+            {
+                ScriptInfoRequest req = new ScriptInfoRequest(ScriptInfoRequest.Type.ScriptEnabledDetailsRequest, ids,
+                    delegate(ScriptInfoRequest r) { answered.Set(); });
+                _exeScheduler.PostScriptInfoRequest(req);
+
+                if (!answered.Wait(RUNNING_REQUEST_TIMEOUT))
+                    return null;
+
+                // Written before the callback fired; read after the wait returned.
+                foreach (Tuple<UUID, bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag> state in req.DetailedEnabledInfo)
+                    running[state.Item1] = state.Item2 && state.Item3 == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None;
+            }
+            return running;
+        }
+
         public ScriptRuntimeInformation GetScriptInformation(UUID itemId)
         {
             if (!_masterScheduler.IsRunning)

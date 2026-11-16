@@ -175,3 +175,6 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
       items are listed (the viewer's log shows `RequestTaskInventory`), and their descriptions read "(not owner)".
 - [ ] **Contents stay current.** With the Content tab open, add and remove items by dragging: the list follows with no
       "loading" left on it; reselecting the object does not refetch what has not changed.
+- [ ] **A content item's "Anyone" permission survives an edit.** In a prim's Content, open Properties on a notecard or
+      script, tick "Anyone can copy" (the item's everyone permission), close and reopen it: still ticked; rename the item:
+      still ticked. (The contents used to report the everyone permission as none, so the next edit cleared it.)
