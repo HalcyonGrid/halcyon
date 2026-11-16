@@ -93,7 +93,7 @@ namespace OpenSim.Data
         /// Decides an update of <paramref name="stored"/> to the properties of <paramref name="requested"/>, as
         /// <paramref name="agentId"/>. The fields a viewer may change are the name, description, the everyone, group and
         /// next-owner masks (each limited by the base mask), the group and group-owned flag, the creation date (0 means now),
-        /// the inventory type, the sale price and type, and the flags. The asset, asset type, folder, owner, creator, and the
+        /// the sale price and type, and the flags (all but the bit that says the asset is a coalesced set). The inventory type, asset, asset type, folder, owner, creator, and the
         /// base and current masks are kept as stored (a move and an asset change are separate operations). When the
         /// permissions of an object change, the slam bit is set in the current mask and the slam flag in the flags, so the
         /// next rez after a transfer applies them.
@@ -129,10 +129,13 @@ namespace OpenSim.Data
             item.GroupID = requested.GroupID;
             item.GroupOwned = requested.GroupOwned;
             item.CreationDate = requested.CreationDate == 0 ? Util.UnixTimeSinceEpoch() : requested.CreationDate;
-            item.InvType = requested.InvType;
+            // The type is the stored one (an update that names another is not a rename of the thing); so is the flag bit that says the
+            // asset is a coalesced set, which the rez reads. The viewer's other flags (wearable type, the slam and overwrite flags) are applied.
+            item.InvType = stored.InvType;
             item.SalePrice = requested.SalePrice;
             item.SaleType = requested.SaleType;
-            item.Flags = requested.Flags;
+            const uint structural = (uint)InventoryItemBase.Flag.OBJECT_HAS_MULTIPLE_ITEMS;
+            item.Flags = (requested.Flags & ~structural) | (stored.Flags & structural);
 
             // Whether it is an object is the stored item's type, not the one the update names (as the region always decided).
             if (permissionsChanged && stored.InvType == (int)InventoryType.Object)

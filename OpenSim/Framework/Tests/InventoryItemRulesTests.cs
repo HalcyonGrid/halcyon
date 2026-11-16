@@ -143,6 +143,39 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void TheInventoryTypeIsKeptFromTheStoredItem()
+        {
+            // Review finding 4 of brief 28: an update naming another type would otherwise be stored, and a later give or
+            // permission edit would then no longer treat an object as one.
+            InventoryItemBase stored = Stored(InventoryType.Object);
+            InventoryItemBase requested = (InventoryItemBase)stored.Clone();
+            requested.InvType = (int)InventoryType.Notecard;
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, requested, false).Item.InvType, Is.EqualTo((int)InventoryType.Object));
+        }
+
+        [Test]
+        public void TheStructuralFlagBitIsKeptFromTheStoredItemAndTheOtherFlagsAreTheViewers()
+        {
+            // OBJECT_HAS_MULTIPLE_ITEMS says the asset is a coalesced one; the rez reads it. A client cannot clear it (the next
+            // rez would take the single-object path on a coalesced asset) or set it on an item that is not coalesced.
+            const uint multiple = (uint)InventoryItemBase.Flag.OBJECT_HAS_MULTIPLE_ITEMS;
+            InventoryItemBase coalesced = Stored(InventoryType.Object);
+            coalesced.Flags = multiple | 0x2;
+            InventoryItemBase cleared = (InventoryItemBase)coalesced.Clone();
+            cleared.Flags = 0x5;
+
+            uint after = InventoryItemRules.CheckUpdate(Agent, coalesced, cleared, false).Item.Flags;
+            Assert.That(after & multiple, Is.EqualTo(multiple), "the bit stays");
+            Assert.That(after & ~multiple, Is.EqualTo(0x5u), "the viewer's other flags are applied");
+
+            InventoryItemBase single = Stored(InventoryType.Object);
+            InventoryItemBase set = (InventoryItemBase)single.Clone();
+            set.Flags = multiple | 0x5;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, single, set, false).Item.Flags, Is.EqualTo(0x5u), "the bit is not set where the stored item does not have it");
+        }
+
+        [Test]
         public void AWornItemsPermissionsDoNotChangeButItsNameDoes()
         {
             InventoryItemBase stored = Stored();
