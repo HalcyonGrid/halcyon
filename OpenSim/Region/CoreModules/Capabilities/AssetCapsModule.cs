@@ -28,7 +28,8 @@
 using System;
 using System.Collections;
 using System.Reflection;
-using System.Net;
+using System.Linq;
+using System.Net.Http;
 
 using log4net;
 using Halcyon.Configuration;
@@ -57,16 +58,35 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private Scene m_Scene;
         private AssetStore m_AssetCache;
 
-        private string m_apPort;
-        private string m_apToken;
+        private ApertureRegionSettings m_settings;
+        private string[] m_explicitInstances;
+        private ApertureControl m_control;
+        private readonly ApertureTiming m_timing;
+        private readonly HttpMessageHandler m_handler;
 
-        private const string ADD_CAPS_TOKEN_URL = "/CAPS/HTT/ADDCAP/";
-        private const string REM_CAPS_TOKEN_URL = "/CAPS/HTT/REMCAP/";
-        private const string PAUSE_TOKEN_URL = "/CAPS/HTT/PAUSE/";
-        private const string RESUME_TOKEN_URL = "/CAPS/HTT/RESUME/";
-        private const string LIMIT_TOKEN_URL = "/CAPS/HTT/LIMIT/";
+        // What the region sends Aperture: pinned by ApertureTests, which builds the same requests from these.
+        internal const string ADD_CAPS_TOKEN_URL = "/CAPS/HTT/ADDCAP/";
+        internal const string REM_CAPS_TOKEN_URL = "/CAPS/HTT/REMCAP/";
+        internal const string PAUSE_TOKEN_URL = "/CAPS/HTT/PAUSE/";
+        internal const string RESUME_TOKEN_URL = "/CAPS/HTT/RESUME/";
+        internal const string LIMIT_TOKEN_URL = "/CAPS/HTT/LIMIT/";
+
+        /// <summary>What follows the base address in the URL a viewer is given: <c>{base}/CAPS/HTT/{capability}</c>.</summary>
+        internal const string CAPABILITY_PATH = "/CAPS/HTT/";
 
         private const string m_uploadBakedTexturePath = "0010/";
+
+        public AssetCapsModule() : this(null, null)
+        {
+        }
+
+        /// <param name="timing">Timeouts and retries of the control calls; null for the defaults. For tests.</param>
+        /// <param name="handler">The HTTP stack of the control calls; null for the real one. For tests.</param>
+        public AssetCapsModule(ApertureTiming timing, HttpMessageHandler handler)
+        {
+            m_timing = timing;
+            m_handler = handler;
+        }
 
 #region IRegionModuleBase Members
 
@@ -76,35 +96,31 @@ namespace OpenSim.Region.CoreModules.Capabilities
         }
 
         /// <summary>The setting the region cannot do without: Aperture refuses to run without the same token.</summary>
-        public const string TokenSetting = "aperture_server_caps_token";
+        public const string TokenSetting = ApertureRegionSettings.TokenKey;
 
         /// <summary>
-        /// Says what is missing from the configuration for the region to drive Aperture, or null when nothing is. Aperture
-        /// is mandatory (ADR 0027 point 9): the simulator serves no textures or meshes itself, so a region that cannot
-        /// register capabilities with Aperture is a region nobody can see anything in.
+        /// Says what is missing or wrong in the configuration for the region to drive Aperture, or null when nothing is.
+        /// Aperture is mandatory (ADR 0027 point 9): the simulator serves no textures or meshes itself, so a region that
+        /// cannot register capabilities with Aperture is a region nobody can see anything in. Besides the token, the optional
+        /// settings for several instances (<c>aperture_server_url</c>, <c>aperture_server_control_urls</c>,
+        /// <c>aperture_server_resync_seconds</c>) are checked: a value that cannot be used is reported, not guessed at.
         /// </summary>
         public static string ApertureConfigurationProblem(IConfigSource source)
         {
-            IConfig startupConfig = source.Configs["Startup"];
-            if (startupConfig == null || String.IsNullOrEmpty(startupConfig.GetString(TokenSetting, String.Empty)))
-            {
-                return "Aperture is required and [Startup] " + TokenSetting + " is not set. Set it to the AdminToken of the " +
-                    "Aperture that runs on this host (and [Startup] aperture_server_port if that Aperture does not listen on 8000); " +
-                    "see docs/aperture/README.md.";
-            }
-
-            return null;
+            string problem;
+            ApertureRegionSettings.Read(source, out problem);
+            return problem;
         }
 
         public void Initialize(IConfigSource source)
         {
-            string problem = ApertureConfigurationProblem(source);
+            string problem;
+            m_settings = ApertureRegionSettings.Read(source, out problem);
             if (problem != null)
                 throw new InvalidOperationException("[APERTURE] " + problem);
 
-            IConfig startupConfig = source.Configs["Startup"];
-            m_apPort = startupConfig.GetString("aperture_server_port", "8000");
-            m_apToken = startupConfig.GetString(TokenSetting, String.Empty);
+            m_explicitInstances = m_settings.ControlUrls.Count > 0 ? m_settings.ControlUrls.ToArray() : null;
+            m_control = new ApertureControl(m_settings.Token, m_timing, m_handler);
         }
 
         public void AddRegion(Scene pScene)
@@ -119,24 +135,44 @@ namespace OpenSim.Region.CoreModules.Capabilities
             m_Scene.EventManager.OnDeregisterCaps -= DeregisterCaps;
             m_Scene = null;
             m_AssetCache = null;
+            m_control?.Dispose();
         }
 
         public void RegionLoaded(Scene scene)
         {
             m_Scene.EventManager.OnRegisterCaps += RegisterCaps;
             m_Scene.EventManager.OnDeregisterCaps += DeregisterCaps;
+
+            if (m_settings.ResyncSeconds > 0)
+                m_control.StartResync(TimeSpan.FromSeconds(m_settings.ResyncSeconds));
+
+            if (m_explicitInstances != null || m_settings.PublicBaseUrl != null)
+            {
+                m_log.InfoFormat("[APERTURE] {0}: viewers are sent to {1}; control calls go to {2}; capabilities are re-sent every {3}.",
+                    scene.RegionInfo.RegionName,
+                    m_settings.PublicBaseUrl ?? "this host's Aperture on port " + m_settings.Port,
+                    m_explicitInstances != null ? String.Join(", ", m_explicitInstances) : "this host's Aperture on port " + m_settings.Port,
+                    m_settings.ResyncSeconds > 0 ? m_settings.ResyncSeconds + " s" : "never");
+            }
         }
 
-        public void Close() 
-        { 
+        public void Close()
+        {
+            m_control?.Dispose();
         }
 
-        public string Name 
-        { 
-            get { return "AssetCapsModule"; } 
+        public string Name
+        {
+            get { return "AssetCapsModule"; }
         }
 
         #endregion
+
+        /// <summary>The Aperture control calls this module makes (for tests).</summary>
+        public ApertureControl Control
+        {
+            get { return m_control; }
+        }
 
         public void RegisterCaps(UUID agentID, Caps caps)
         {
@@ -145,43 +181,43 @@ namespace OpenSim.Region.CoreModules.Capabilities
             // One Aperture capability serves GetTexture, GetMesh and ViewerAsset (ADR 0027 point 8): Aperture's asset
             // route reads which asset type a viewer wants from the query ("?animatn_id=", "?texture_id=", "?mesh_id="), so
             // one capability, one pause queue and one bandwidth limit cover all three. The simulator serves none of it,
-            // and when Aperture cannot be reached none of them is offered.
+            // and when no Aperture instance acknowledges the registration none of them is offered. The login is not refused:
+            // the UDP texture paths are still there (brief 19 retires them).
             try
             {
-                string externalBaseURL = GetApertureBaseURL(caps);
-                string externalURL = GetApertureHttUrl(caps, capID);
-                string addCapURL = externalBaseURL + ADD_CAPS_TOKEN_URL + m_apToken + "/" + capID.ToString();
+                string localBase = GetApertureBaseURL(caps);
+                string[] instances = m_explicitInstances ?? new[] { localBase };
+                string externalURL = (m_settings.PublicBaseUrl ?? localBase) + CAPABILITY_PATH + capID.ToString();
 
-                WebRequest req = WebRequest.Create(addCapURL);
-                HttpWebResponse response = (HttpWebResponse)req.GetResponse();
-
-                if (response.StatusCode != HttpStatusCode.OK)
+                if (m_control.Register(capID, instances))
                 {
-                    throw new Exception("Got response '" + response.StatusDescription + "' while trying to register CAPS with HTT");
+                    //register this cap url with the server
+                    caps.RegisterHandler("GetTexture", externalURL,
+                        () => m_control.Pause(capID),
+                        () => m_control.Resume(capID),
+                        (int bwMax) => m_control.SetLimit(capID, bwMax));
+
+                    // Registered whether or not meshes are enabled, because a viewer with ViewerAsset fetches sounds,
+                    // animations and the rest through it.
+                    caps.RegisterHandler("ViewerAsset", externalURL);
+
+                    ISimulatorFeaturesModule SimulatorFeatures = m_Scene.RequestModuleInterface<ISimulatorFeaturesModule>();
+                    if ((SimulatorFeatures != null) && (SimulatorFeatures.MeshEnabled == true))
+                    {
+                        // The same cap ID for mesh and textures: the token bucket in Aperture balances the available
+                        // bandwidth between them, and pausing the texture capability pauses meshes as well.
+                        caps.RegisterHandler("GetMesh", externalURL);
+                    }
                 }
-
-                //register this cap url with the server
-                caps.RegisterHandler("GetTexture", externalURL,
-                    () => this.PauseAperture(caps, capID),
-                    () => this.ResumeAperture(caps, capID),
-                    (int bwMax) => this.SetApertureBandwidth(caps, capID, bwMax));
-
-                // Registered whether or not meshes are enabled, because a viewer with ViewerAsset fetches sounds,
-                // animations and the rest through it.
-                caps.RegisterHandler("ViewerAsset", externalURL);
-
-                ISimulatorFeaturesModule SimulatorFeatures = m_Scene.RequestModuleInterface<ISimulatorFeaturesModule>();
-                if ((SimulatorFeatures != null) && (SimulatorFeatures.MeshEnabled == true))
+                else
                 {
-                    // The same cap ID for mesh and textures: the token bucket in Aperture balances the available
-                    // bandwidth between them, and pausing the texture capability pauses meshes as well.
-                    caps.RegisterHandler("GetMesh", externalURL);
+                    m_log.ErrorFormat("[APERTURE] Aperture could not be reached to register caps on region {0}.", caps.RegionName);
                 }
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat(
-                    "[APERTURE] Could not contact the aperture texture server to register caps on region {0}. Server returned error {1}",
+                    "[APERTURE] Could not register caps with Aperture on region {0}: {1}",
                     caps.RegionName, e.Message);
             }
 
@@ -202,100 +238,24 @@ namespace OpenSim.Region.CoreModules.Capabilities
             caps.RegisterHandler("GetObjectPhysicsData", requestHandler);
         }
 
-        private void SetApertureBandwidth(Caps caps, UUID capID, int bwMax)
-        {
-            string externalBaseURL = GetApertureBaseURL(caps);
-            string addCapURL = externalBaseURL + LIMIT_TOKEN_URL + m_apToken + "/" + capID.ToString() + "/" + bwMax.ToString();
-
-            WebRequest req = WebRequest.Create(addCapURL);
-            HttpWebResponse response = (HttpWebResponse)req.GetResponse();
-
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                throw new Exception("Got response '" + response.StatusDescription + "' while trying to limit aperture services");
-            }
-        }
-
-        private void ResumeAperture(Caps caps, UUID capID)
-        {
-            string externalBaseURL = GetApertureBaseURL(caps);
-            string addCapURL = externalBaseURL + RESUME_TOKEN_URL + m_apToken + "/" + capID.ToString();
-
-            WebRequest req = WebRequest.Create(addCapURL);
-            HttpWebResponse response = (HttpWebResponse)req.GetResponse();
-
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                throw new Exception("Got response '" + response.StatusDescription + "' while trying to resume aperture services");
-            }
-        }
-
-        private void PauseAperture(Caps caps, UUID capID)
-        {
-            string externalBaseURL = GetApertureBaseURL(caps);
-            string addCapURL = externalBaseURL + PAUSE_TOKEN_URL + m_apToken + "/" + capID.ToString();
-
-            WebRequest req = WebRequest.Create(addCapURL);
-            HttpWebResponse response = (HttpWebResponse)req.GetResponse();
-
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                throw new Exception("Got response '" + response.StatusDescription + "' while trying to pause aperture services");
-            }
-        }
-
-        private string GetApertureHttUrl(Caps caps, UUID capID)
-        {
-            string externalURL = GetApertureBaseURL(caps) + "/CAPS/HTT/" + capID.ToString();
-            return externalURL;
-        }
-
+        /// <summary>The one Aperture on the region's own host: what the region used before it knew about several.</summary>
         private string GetApertureBaseURL(Caps caps)
         {
-            string externalBaseURL = caps.HostName + ":" + m_apPort;
-            return externalBaseURL;
+            return caps.HostName + ":" + m_settings.Port;
         }
 
         public void DeregisterCaps(UUID agentID, Caps caps)
         {
-            string[] deregister = {"GetTexture", "GetMesh"};
+            // GetTexture is registered exactly when the capability was acknowledged (and GetMesh and ViewerAsset share its ID);
+            // nothing is offered, and so nothing to remove, when Aperture was down at login.
+            if (m_control == null || !caps.CapsHandlers.ContainsCap("GetTexture"))
+                return;
 
-            foreach (string which in deregister)
-            {
-                // GetMesh is not offered when meshes are disabled, and neither is offered when Aperture was down at login.
-                if (caps.CapsHandlers.ContainsCap(which))
-                    DoDeregisterSingleApertureCap(caps, which);
-            }
-        }
-
-        private void DoDeregisterSingleApertureCap(Caps caps, string which)
-        {
-            try
-            {
-                string externalBaseURL = caps.HostName + ":" + m_apPort;
-                string externalURL = caps.CapsHandlers[which].ExternalHandlerURL;
-                string capuuid = externalURL.Replace(externalBaseURL + "/CAPS/HTT/", String.Empty);
-                UUID capID = UUID.Zero;
-
-                // parse the path and search for the avatar with it registered
-                if (UUID.TryParse(capuuid, out capID))
-                {
-                    string remCapURL = externalBaseURL + REM_CAPS_TOKEN_URL + m_apToken + "/" + capID.ToString();
-                    WebRequest req = WebRequest.Create(remCapURL);
-                    HttpWebResponse response = (HttpWebResponse)req.GetResponse();
-
-                    if (response.StatusCode != HttpStatusCode.OK)
-                    {
-                        throw new Exception("Got response '" + response.StatusDescription + "' while trying to deregister CAPS with HTT");
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat(
-                    "[APERTURE] Could not contact the aperture texture server to deregister caps on region {0}. Server returned error {1}",
-                    caps.RegionName, e.Message);
-            }
+            string url = caps.CapsHandlers["GetTexture"].ExternalHandlerURL;
+            int at = url == null ? -1 : url.LastIndexOf(CAPABILITY_PATH, StringComparison.Ordinal);
+            UUID capID;
+            if (at >= 0 && UUID.TryParse(url.Substring(at + CAPABILITY_PATH.Length), out capID))
+                m_control.Remove(capID);   // queued: this runs inside CapabilitiesModule's lock
         }
 
         protected class UploadBakedTextureHandler
