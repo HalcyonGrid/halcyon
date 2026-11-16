@@ -188,7 +188,7 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 | 20 | A profile shows no partner; the viewer's partner request goes to a web page that is not there | Optional: an instant-message proposal and acceptance that sets `users.partner`; not in the baseline | S | none |
 | 23 | The Events tab lists nothing; "notify me" does nothing | Operator create, update and delete in the API; the two missing handlers (a stored reminder, a message when the event starts) | M | admin API |
 | 24 | The destination guide button has nothing to open (not tried in a viewer) | The grid pages module serves a list built from the regions an operator marks, or a hand-written file | S | grid services process |
-| 26 | The world map has region names and positions but no images (not tried in a viewer) | A tile module in the grid services process: each region renders a 256 by 256 top-down tile (terrain, water) and sends it; the service stores it, builds the zoom levels on request and serves `map-<zoom>-<x>-<y>-objects.jpg` | L | grid services process, ADR 0007 and 0029, region-services brief 05, scaling rule (tile cache bound) |
+| 26 | The world map has region names and positions but no images (not tried in a viewer) | **Owner direction, 2026-11-16: map imagery comes from a map service supplied as a container image, not built here, and the brief waits for that package to be published.** Halcyon's part is the feed (what a region publishes about itself and when), the liveness signal, the `[SimulatorFeatures]` URL wiring, the Compose entry and the per-region and per-user opt-outs for any live view. The earlier idea (a tile module: each region renders a 256 by 256 top-down tile and sends it; the service stores it, builds the zoom levels on request and serves `map-<zoom>-<x>-<y>-objects.jpg`) stays as the fallback if no such package appears | L | grid services process, ADR 0007 and 0029, region-services brief 05, scaling rule (tile cache bound) |
 | 28 | No auctions | Not planned | none | none |
 | 30 | Every region gets its own estate; the viewer's Estate tab cannot move a region into another estate | `GET /v1/estates` and a call that assigns a region to an estate (writes `estate_map`, refuses while the region runs, or tells it) | S to M | brief 11 |
 | 31 | A TOML file per region or a URL that serves XML | Brief 11's `region_info_source = "adminapi"` and `/v1/regions` | M (briefed) | admin API |
@@ -407,6 +407,7 @@ open). Every brief that adds or changes a grid-side service states its scaling p
 - Scaling position: `scaling: shared-state` (every change is one MySQL transaction).
 
 **6. World map tiles**
+- **Held (owner, 2026-11-16):** the map service is expected to arrive as an external container image; do not build a renderer. The brief becomes an integration brief once the package publishes (the feed, liveness, the URL wiring, the Compose entry, opt-outs). The text below is the fallback design.
 - Model: Opus for the design (what a region sends, how zoom levels are built), then Sonnet. Size: L.
 - Depends on: brief 1; region-services brief 05 (map metadata: decide together); ADR 0007 and 0029.
 - Delivers: a tile module; regions render and send a tile on start and when terrain changes; zoom levels built on request and cached with a stated bound; the tile URL wired into `[SimulatorFeatures]` by default.
