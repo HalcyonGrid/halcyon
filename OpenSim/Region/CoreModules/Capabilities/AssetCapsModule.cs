@@ -153,6 +153,13 @@ namespace OpenSim.Region.CoreModules.Capabilities
                         () => this.PauseAperture(caps, capID), 
                         () => this.ResumeAperture(caps, capID),
                         (int bwMax) => this.SetApertureBandwidth(caps, capID, bwMax));
+
+                    // ViewerAsset is the same URL (ADR 0027 point 8): Aperture's asset route reads which asset type a
+                    // viewer wants from the query ("?animatn_id=", "?texture_id="), so one capability, one pause queue
+                    // and one bandwidth limit cover GetTexture, GetMesh and ViewerAsset. The simulator serves none of
+                    // it: without Aperture this capability is not offered. Registered whether or not meshes are
+                    // enabled, because a viewer with ViewerAsset fetches sounds, animations and the rest through it.
+                    caps.RegisterHandler("ViewerAsset", externalURL);
                 }
             }
             catch (Exception e)

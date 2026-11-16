@@ -30,3 +30,4 @@ UpdateNotecardAgentInventory
 UpdateScriptAgent
 UpdateScriptTask
 UploadBakedTexture
+ViewerAsset

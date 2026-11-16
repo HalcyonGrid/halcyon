@@ -140,3 +140,16 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
 - [ ] **Copy a library outfit.** Wear an outfit from the Library: a copy appears in Clothing and is worn.
 - [ ] **A worn object's permissions.** Try to change the next-owner permissions of a worn attachment in inventory: the viewer
       is told to detach it first; detach it (wait a few seconds) and the change is allowed.
+
+### Brief 14: ViewerAsset and task inventory
+
+- [ ] **Assets come through `ViewerAsset`.** With Aperture on, log in with Firestorm's OpenSim build (or Linden Lab's
+      viewer): the viewer's log lists `ViewerAsset` among the region's capabilities with a URL on Aperture's port (8000
+      by default), the same URL as `GetTexture`. Sounds, animations, gestures, landmarks and clothing you wear or play
+      load (an animation plays, a gesture runs, a worn shirt shows); none of it logs a failed `ViewerAsset` request.
+- [ ] **Textures and meshes keep loading.** Textures resolve from blurry to sharp (partial downloads by discard level)
+      and a mesh object appears at full detail.
+- [ ] **Cool VL Viewer.** The same: it takes textures and meshes from `GetTexture` and `GetMesh` and other assets
+      from `ViewerAsset` (its setting `UseViewerAssetCap`).
+- [ ] **Aperture off.** With `use_aperture_server` off the region offers no `ViewerAsset` (nor `GetTexture`); the viewer
+      falls back to UDP for assets.
