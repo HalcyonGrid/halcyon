@@ -154,3 +154,9 @@ Reading the toolkit's source to build them showed the following; none of it is a
   included. Assets already stored keep the CRLF they have: nothing converts on read, and the compiler and the notecard reader
   already ignore the carriage returns, so they still work. Software that reads these assets from the asset store must expect `\n`
   (`TextAssetLineEndingsTests`, `TextAssetSavePathTests`).
+- **`llList2ListStrided` with a negative stride reverses the list, and that is accepted** (owner, 2026-11-16). The LSL
+  wiki says a stride below 1 is taken as 1; Halcyon (as OpenSim before it) scans from the last element backwards, taking
+  every `|stride|`th, so `llList2ListStrided([1,2,3,4], 0, -1, -1)` is `[4,3,2,1]` where the wiki says `[1,2,3,4]`. A stride of
+  0 is taken as 1. Scripts that were written against this grid may depend on the reversal, so it stays; the cases `str-neg-*`
+  of the Second Life check request would measure Second Life's own answer, but the owner has decided it does not change
+  what Halcyon does (HalcyonGrid/halcyon#113, `docs/issue-triage.md`).
