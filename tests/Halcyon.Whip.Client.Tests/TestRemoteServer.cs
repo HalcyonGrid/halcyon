@@ -349,20 +349,45 @@ public class TestRemoteServer
     }
 
     [Test]
-    public void TheDeadlineOfAPipelinedRequest_CountsFromTheAnswerBeforeIt()
+    public async Task TheDeadlineOfAPipelinedRequest_CountsFromTheAnswerBeforeIt()
     {
+        // The timeline is scripted by events, not raced: X goes out first, Y is sent once the peer has X, X is answered Late after
+        // Y arrived, and Y is answered Late after X's answer. Y's answer is then more than ResponseTimeout (2 x Late) after Y's own
+        // request, but only Late after the answer before it. The margins to ResponseTimeout are 300 ms in the one direction (what the
+        // test must see, so that a client counting from the request fails it) and 600 ms in the other (the noise a loaded machine
+        // may add before the test fails by itself).
+        var timeout = TimeSpan.FromMilliseconds(1500);
+        var late = TimeSpan.FromMilliseconds(900);
+        _client.ResponseTimeout = timeout;
         var x = Store("X", 1);
         var y = Store("Y", 2);
+        var xAnswered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _peer.Script = async request =>
         {
-            await Task.Delay(request.Id == x ? 300 : 600); // Y comes 300 ms after X: inside 500 ms of it, though not of its own request
-            return null;
+            if (request.Id == x)
+            {
+                await _peer.WaitForRequestAsync(r => r.Id == y, Patience);
+                await Task.Delay(late);
+                await _peer.SendAsync(request.Connection, Answer.Of(RcFound, x, _peer.Stored[x]));
+                xAnswered.SetResult();
+            }
+            else
+            {
+                await xAnswered.Task;
+                await Task.Delay(late);
+                return null; // the default answer, now
+            }
+            return Answer.None;
         };
+
         var getX = Task.Run(() => _client.GetAsset(x));
+        await _peer.WaitForRequestAsync(r => r.Id == x, Patience); // so that Y is the second request on the wire, not the first
         var getY = Task.Run(() => _client.GetAsset(y));
-        Assert.That(Task.WaitAll([getX, getY], Patience));
+
+        Assert.That(await Task.WhenAll(getX, getY).WaitAsync(Patience), Has.Length.EqualTo(2));
+        Assert.That(getX.Result.Uuid, Is.EqualTo(x));
         Assert.That(getY.Result.Uuid, Is.EqualTo(y));
-        Assert.That(_peer.ConnectionsAccepted, Is.EqualTo(1));
+        Assert.That(_peer.ConnectionsAccepted, Is.EqualTo(1), "No request timed out, so the connection was kept.");
     }
 
     [Test]
