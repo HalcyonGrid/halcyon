@@ -52,3 +52,61 @@ Point 9 said that removing the simulator's own `GetTexture` and `GetMesh` handle
 - **The simulator serves no textures or meshes.** `GetMeshHandler` in `AssetCapsModule`, which answered a `GetMesh` request with the whole asset base64-encoded, is removed, and so is the fallback to it when Aperture could not be reached (the simulator's `GetTexture` handler had gone earlier). The region only hands viewers Aperture's capability URL, for `GetTexture`, `GetMesh` and `ViewerAsset`, and drives Aperture over the control routes of point 3. The UDP texture and asset paths are not touched by this record; handoff brief 19 retires them message by message.
 - **The `[Startup] use_aperture_server` switch is removed.** Aperture is always used. The region refuses to start, with a message that names the setting, when `aperture_server_caps_token` is not set: the token is the one setting Aperture itself will not run without, and the address needs no setting of its own (it is the region's host name and `aperture_server_port`, default 8000). A configuration that still has `use_aperture_server` starts, with one warning that the key is ignored, for one release (`ObsoleteSettings`).
 - **What it removes** is the setting `use_aperture_server = false`: a grid that ran without Aperture now runs one, one per region server host (`docs/aperture/README.md`). That is a breaking change, listed in `docs/compatibility.md` (ADR 0018 allows it). It also ends the race between the asset server, the region and Aperture that issue 103 ("random textures missing") reported, since only one server is left to serve an asset.
+
+## Amendment (2026-11-16, the owner): several Aperture instances behind a load balancer
+
+Point 7 kept Aperture a separate process, one per region server host. The owner has decided that a grid may run several
+instances behind a load balancer, without changing the wire protocol of point 3 or the capability design of point 8, and
+without making it the default.
+
+**Why Aperture stays stateful.** An instance keeps, per capability, whether it is registered, its bandwidth limit (a token
+bucket shared by all of one avatar's requests) and whether it is paused. Making instances interchangeable would have meant
+one of two things, and both were rejected: *signed stateless capabilities* (the capability carries its own limit and expiry)
+cannot express a pause or a changed limit without reissuing the URL, which the viewer holds, and still leaves the bucket in
+each instance's memory; a *shared state store* (a cache or database all instances use) adds a dependency and a round trip per
+request for a bucket, to hold state that is small, cheap to rebuild and already known to the region. The region knows every
+avatar's capability, limit and pause state, so it is the place to keep the truth, and the instances stay as simple as they were.
+
+**The decision.** Three settings in `[Startup]`, all optional, documented in `docs/configuration.md`; with none of them nothing
+changes:
+
+1. `aperture_server_url` is the public base URL handed to viewers (default: the region's host name and
+   `aperture_server_port`); the capability URL stays `{base}/CAPS/HTT/{capability}`. It can be a load balancer.
+2. `aperture_server_control_urls` lists the base address of every instance (default: the one on the region's host). The region
+   sends every control verb (`ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT`) to all of them, directly. A capability is
+   offered when at least one instance acknowledged `ADDCAP`; failures on others are logged, at most one line per instance
+   per 30 seconds, and repaired by the re-sync. The verbs after the registration are queued, sent in order per capability, and
+   never run on the caller's thread: the deregistration used to run inside `CapabilitiesModule`'s lock.
+3. `aperture_server_resync_seconds` (default 60, 0 is off): the region re-sends, to every instance, `ADDCAP` for each avatar it
+   has registered, then `LIMIT` with the current bandwidth limit (not `ADDCAP`'s bandwidth, which Aperture does not adjust for
+   the slider's maximum, point 4) and `PAUSE` if paused. A restarted or late instance catches up within one interval, which also
+   ends the old defect that an Aperture restart made logged-in avatars' textures 404 until they logged in again. A pass is
+   single-flight and walks four avatars at a time; a re-sync is queued behind the capability's other requests and checks, when it
+   runs, that the capability has not been removed, so it cannot bring back what `REMCAP` took away.
+
+**Login with no instance answering** does not refuse the login (the UDP texture paths remain until brief 19). The region
+tries `ADDCAP` on every instance at once, again after 300 ms and 600 ms, within a budget of two seconds, on the login's thread and
+not the scene's frame loop; if none acknowledged it logs an error and offers no `GetTexture`, `GetMesh` or `ViewerAsset`, as
+point 9's amendment does for a single instance.
+
+**The routing rule.** The load balancer must send all requests for one capability to the same instance, so that the per-avatar
+limit holds: a consistent hash of the capability, which is the fourth piece of the path `/CAPS/HTT/{capability}`, and not of
+the query, which carries the asset ID. The slash after the capability is optional in what viewers send (Firestorm has it, Cool VL
+Viewer has none), so the hash must not include it. When an instance leaves, the capabilities that hashed to it move to another,
+which has them (every verb went to all instances) and serves them with a fresh bucket. The balancer polls each instance's
+`/health/ready` (ADR 0028), which every Halcyon process has.
+
+**The balancer in the optional Compose overlay** (`deploy/compose/compose.aperture-scale.yaml`) is HAProxy 3.2 (a long-term
+supported branch, fixes until about 2030; the image is pinned by digest), with `balance hash path,field(4,/)` and
+`hash-type consistent`. Caddy's path-hash policy was not tried. HAProxy's plain `balance uri` was tried and rejected: run against
+two stand-in backends, it left the query out (the same instance for different queries) but hashed the trailing slash, so
+`/CAPS/HTT/{cap}/?...` and `/CAPS/HTT/{cap}?...` went to different instances for four capabilities in eight. `path,field(4,/)`
+sent all spellings and queries of every capability to one instance. `ApertureScaleTests` (category Containers) repeats that against
+two real instances in the Compose grid with its ports moved, and adds the Range request through the balancer and the
+stop, fail-over and re-sync of an instance.
+
+**Consequences.** Additive: nothing changes for a grid that sets none of the settings except the re-sync and the shorter wait
+at login, both listed in `docs/compatibility.md`. A capability is registered with the instances listed when the avatar logs in, so
+an instance added to the list is known to avatars who log in afterwards; restart the simulator to include the others. A restarted
+instance answers `404` for the capabilities it has not yet been re-sent, for at most one re-sync interval. Aperture's own code
+did not change: the instances are the same program, and `/health/ready` already existed.
