@@ -55,6 +55,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         private Dictionary<UUID, IBot> m_bots = new Dictionary<UUID, IBot>();
         private int m_maxNumberOfBots = 40;
         private int m_maxLandImpactAllowedByOutfitAttachments = 5000;
+        private int m_maxOutfitsPerOwner = 40;
+        private readonly object m_outfitEditLock = new object();
 
         #endregion
 
@@ -70,6 +72,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             {
                 m_maxNumberOfBots = conf.GetInt("MaximumNumberOfBots", m_maxNumberOfBots);
                 m_maxLandImpactAllowedByOutfitAttachments = conf.GetInt("MaxLandImpactAllowedByBotOutfitAttachments", m_maxLandImpactAllowedByOutfitAttachments);
+                m_maxOutfitsPerOwner = conf.GetInt("MaximumNumberOfBotOutfits", m_maxOutfitsPerOwner);
             }
         }
 
@@ -296,7 +299,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             return UUID.Zero;
         }
 
-        private void RemapWornItems(UUID botID, AvatarAppearance appearance)
+        public static void RemapWornItems(UUID botID, AvatarAppearance appearance)
         {
             // save before Clear calls
             List<AvatarWearable> wearables = appearance.GetWearables();
@@ -313,12 +316,51 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 appearance.SetWearable(newWearable);
             }
 
+            List<AvatarAttachment> remapped = new List<AvatarAttachment>();
             foreach (AvatarAttachment a in attachments)
             {
-                // store a reversible back-link to the original inventory item ID.
-                UUID itemID = a.ItemID ^ botID;
-                appearance.SetAttachment(a.AttachPoint, true, itemID, a.AssetID);
+                // An attachment of the owner's at point 0 has always been dropped here (SetAttachment refuses point 0); one
+                // added from a prim may have it (the object's own default point), and keeps it.
+                if (a.AttachPoint == 0 && a.Source == AvatarAttachment.SourceOwnerInventory)
+                    continue;
+
+                // store a reversible back-link to the original inventory item ID (or, for a prim's item, its id in the outfit).
+                AvatarAttachment copy = new AvatarAttachment(a);
+                copy.ItemID = a.ItemID ^ botID;
+                remapped.Add(copy);
             }
+            appearance.SetAttachments(remapped);
+        }
+
+        /// <summary>
+        /// The item an attachment of a saved outfit is rezzed from: the owner's inventory item for an ordinary attachment,
+        /// and for one added from a prim's inventory (which has no item in the owner's inventory) a transient item made
+        /// from the stored asset, which only has to be rezzable: its permissions were checked when it was added.
+        /// </summary>
+        private static InventoryItemBase GetAttachmentItem(AvatarAttachment attachment, UUID origItemID, UUID owner)
+        {
+            if (attachment.Source == AvatarAttachment.SourcePrimAsset)
+            {
+                const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+                return new InventoryItemBase(origItemID, owner)
+                {
+                    AssetID = attachment.AssetID,
+                    AssetType = (int)AssetType.Object,
+                    InvType = (int)InventoryType.Object,
+                    Name = attachment.Name ?? String.Empty,
+                    Description = String.Empty,
+                    CreatorId = owner.ToString(),
+                    BasePermissions = full,
+                    CurrentPermissions = full,
+                    NextPermissions = full,
+                    EveryOnePermissions = 0,
+                    GroupPermissions = 0,
+                };
+            }
+
+            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+            var provider = inventorySelect.GetProvider();
+            return provider.GetItem(origItemID, UUID.Zero);
         }
 
         public bool CheckAttachmentCount(UUID botID, AvatarAppearance appearance, ILandObject parcel, UUID originalOwner, out string reason)
@@ -331,9 +373,9 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 if (origItemID == UUID.Zero)
                     continue;
 
-                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
-                var provider = inventorySelect.GetProvider();
-                InventoryItemBase item = provider.GetItem(origItemID, UUID.Zero);
+                InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner);
+                if (item == null)
+                    continue;//the item is gone from the owner's inventory
 
                 SceneObjectGroup grp = m_scene.GetObjectFromItem(item);
                 if (grp != null)
@@ -371,9 +413,10 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 // Are we already attached?
                 if (sp.Appearance.GetAttachmentForItem(origItemID) == null)
                 {
-                    InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
-                    var provider = inventorySelect.GetProvider();
-                    InventoryItemBase item = provider.GetItem(origItemID, UUID.Zero);
+                    InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner);
+                    if (item == null)
+                        continue;//the item is gone from the owner's inventory
+
                     if ((item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
                     {
                         if (ownerSP == null)
@@ -410,8 +453,14 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                         grp.CreateScriptInstances(0, ScriptStartFlags.PostOnRez, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
 
                         attachment.AttachPoint = grp.RootPart.AttachmentPoint;
-                        UUID assetId = grp.UUID;
-                        sp.Appearance.SetAttachment((int)attachment.AttachPoint, true, attachment.ItemID, assetId);
+                        // An attachment of the owner's inventory records the rezzed object's id here (as it always has); one
+                        // rezzed from a prim's asset keeps the asset, which is all botOutfitSaveAs has to rez it again from.
+                        UUID assetId = attachment.Source == AvatarAttachment.SourcePrimAsset ? attachment.AssetID : grp.UUID;
+                        sp.Appearance.SetAttachment(new AvatarAttachment((int)attachment.AttachPoint, attachment.ItemID, assetId)
+                        {
+                            Source = attachment.Source,
+                            Name = attachment.Name,
+                        }, true);
                         grp.DisableUpdates = false;
                         grp.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
                     }
@@ -571,10 +620,291 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 return false;
             }
 
-            reason = null;
+            if (!CheckOutfitLimit(userID, outfitName, out reason))
+                return false;
 
-            m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(userID, outfitName, sp.Appearance);
+            // Save a copy that also says each attachment's name (what botOutfitRemove matches); saving sp.Appearance itself
+            // would also change its owner, as it always has, which nothing needs.
+            AvatarAppearance outfit = new AvatarAppearance(sp.Appearance);
+            outfit.SetAttachments(outfit.GetAttachments().Select(a =>
+            {
+                AvatarAttachment named = new AvatarAttachment(a);
+                SceneObjectGroup worn = sp.GetAttachmentByItemID(a.ItemID);
+                if (worn != null)
+                    named.Name = worn.Name ?? String.Empty;
+                return named;
+            }).ToList());
+
+            m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(userID, outfitName, outfit);
             return true;
+        }
+
+        /// <summary>
+        /// Whether the user may save an outfit by this name: saving over one they have, whatever the case of the name (the
+        /// database does not tell them apart), adds none; a new name is refused when they already have the most the
+        /// setting <c>[BotSettings] MaximumNumberOfBotOutfits</c> allows (default 40).
+        /// </summary>
+        public bool CheckOutfitLimit(UUID userID, string outfitName, out string reason)
+        {
+            reason = null;
+            List<string> existing = m_scene.CommsManager.AvatarService.GetBotOutfitsByOwner(userID);
+            if (existing == null)
+                return true;//the store could not say; it will refuse the save itself if it cannot take it
+
+            if (existing.Any(name => String.Equals(name, outfitName, StringComparison.OrdinalIgnoreCase)))
+                return true;
+
+            if (existing.Count >= m_maxOutfitsPerOwner)
+            {
+                reason = "You already have " + existing.Count + " bot outfits, the most allowed is " + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>The attachment points a bot can wear: 1 to 30 and 39 to the last (not the HUDs, 31 to 38), or 0 for the object's own.</summary>
+        private static bool IsBotAttachPoint(int point)
+        {
+            return point == 0 || (point >= 1 && point <= 30) || (point >= 39 && point <= SceneObjectPart.MAX_ATTACHMENT);
+        }
+
+        public BotOutfitResult AddOutfitItem(UUID ownerID, string outfitName, UUID itemID, string itemName, UUID assetID, int attachPoint, out string reason)
+        {
+            if (String.IsNullOrEmpty(outfitName) || String.IsNullOrEmpty(itemName))
+            {
+                reason = "An outfit name and an item name are needed.";
+                return BotOutfitResult.Error;
+            }
+
+            if (!IsBotAttachPoint(attachPoint))
+            {
+                reason = "The attachment point " + attachPoint + " cannot be worn by a bot.";
+                return BotOutfitResult.Error;
+            }
+
+            AssetBase asset;
+            try
+            {
+                asset = m_scene.CommsManager.AssetCache.GetAsset(assetID, AssetRequestInfo.InternalRequest());
+            }
+            catch (Exception)
+            {
+                asset = null;
+            }
+            if (asset == null)
+            {
+                reason = "The asset of '" + itemName + "' could not be read.";
+                return BotOutfitResult.Error;
+            }
+
+            // What is added is checked before the outfit is read, so a refusal never touches it.
+            AvatarAttachment attachment = null;
+            AvatarWearable wearable = null;
+            if (asset.Type == (sbyte)AssetType.Object)
+            {
+                if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out reason))
+                    return BotOutfitResult.Error;
+                attachment = new AvatarAttachment(attachPoint, itemID, assetID) { Source = AvatarAttachment.SourcePrimAsset, Name = itemName };
+            }
+            else if (asset.Type == (sbyte)AssetType.Clothing || asset.Type == (sbyte)AssetType.Bodypart)
+            {
+                int type;
+                if (!TryReadWearableType(asset.Data, out type))
+                {
+                    reason = "'" + itemName + "' does not hold a wearable of a type this grid knows (it has no type, or one out of range).";
+                    return BotOutfitResult.Error;
+                }
+                wearable = new AvatarWearable(type, itemID, assetID);
+            }
+            else
+            {
+                reason = "'" + itemName + "' is not clothing, a body part or an object.";
+                return BotOutfitResult.Error;
+            }
+
+            lock (m_outfitEditLock)
+            {
+                AvatarAppearance outfit = m_scene.CommsManager.AvatarService.GetBotOutfit(ownerID, outfitName);
+                if (outfit == null)
+                {
+                    reason = "No such outfit could be found.";
+                    return BotOutfitResult.NotFound;
+                }
+
+                outfit.Owner = ownerID;
+                if (attachment != null)
+                {
+                    List<AvatarAttachment> attachments = outfit.GetAttachments()
+                        .Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal))   // the same item again replaces it
+                        .ToList();
+                    attachments.Add(attachment);
+                    outfit.SetAttachments(attachments);
+                }
+                else
+                {
+                    outfit.SetWearable(wearable);
+                }
+
+                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+            }
+
+            reason = null;
+            return BotOutfitResult.Success;
+        }
+
+        /// <summary>
+        /// An object that is to be attached to a bot from its asset has to be one: it must read as an object, may be copied
+        /// (a bot would otherwise wear a new copy of a no-copy object every time it is made), and may not weigh more than
+        /// the outfit limit (<c>MaxLandImpactAllowedByBotOutfitAttachments</c>). Nothing is kept of the object but its asset.
+        /// </summary>
+        private bool CheckObjectForOutfit(AssetBase asset, UUID itemID, string itemName, UUID ownerID, out string reason)
+        {
+            SceneObjectGroup group;
+            try
+            {
+                var transient = new InventoryItemBase(itemID, ownerID) { AssetID = asset.FullID, Name = itemName, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object };
+                group = m_scene.GetObjectFromItem(transient);
+            }
+            catch (Exception)
+            {
+                group = null;
+            }
+
+            if (group == null)
+            {
+                reason = "'" + itemName + "' does not hold an object that can be attached.";
+                return false;
+            }
+
+            if ((group.GetEffectivePermissions(true) & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
+            {
+                reason = "'" + itemName + "' cannot be copied, so a bot cannot wear it.";
+                return false;
+            }
+
+            if (group.LandImpact >= m_maxLandImpactAllowedByOutfitAttachments)
+            {
+                reason = "'" + itemName + "' has a land impact of " + group.LandImpact + ", more than a bot outfit's attachments may have.";
+                return false;
+            }
+
+            reason = null;
+            return true;
+        }
+
+        /// <summary>The wearable type a clothing or body part asset says it is (its "type" line), if it is one a bot outfit can hold.</summary>
+        private static bool TryReadWearableType(byte[] data, out int type)
+        {
+            type = -1;
+            if (data == null)
+                return false;
+
+            using (System.IO.StringReader reader = new System.IO.StringReader(Encoding.UTF8.GetString(data)))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (!line.StartsWith("type ", StringComparison.Ordinal))
+                        continue;
+
+                    return Int32.TryParse(line.Substring(5).Trim(), out type) && type >= 0 && type < AvatarWearable.MAX_WEARABLES;
+                }
+            }
+
+            return false;
+        }
+
+        public BotOutfitResult RemoveOutfitItem(UUID ownerID, string outfitName, string itemName, out string reason)
+        {
+            if (String.IsNullOrEmpty(outfitName) || String.IsNullOrEmpty(itemName))
+            {
+                reason = "An outfit name and an item name are needed.";
+                return BotOutfitResult.Error;
+            }
+
+            lock (m_outfitEditLock)
+            {
+                AvatarAppearance outfit = m_scene.CommsManager.AvatarService.GetBotOutfit(ownerID, outfitName);
+                if (outfit == null)
+                {
+                    reason = "No such outfit could be found.";
+                    return BotOutfitResult.NotFound;
+                }
+
+                List<AvatarAttachment> attachments = outfit.GetAttachments();
+                List<AvatarAttachment> kept = attachments.Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal)).ToList();
+                if (kept.Count == attachments.Count)
+                {
+                    reason = "The outfit has no attachment named '" + itemName + "'.";
+                    return BotOutfitResult.NotFound;
+                }
+
+                outfit.Owner = ownerID;
+                outfit.SetAttachments(kept);
+                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+            }
+
+            reason = null;
+            return BotOutfitResult.Success;
+        }
+
+        public BotOutfitResult SaveBotOutfitAs(UUID botID, string newOutfitName, UUID attemptingUser, out string reason)
+        {
+            if (String.IsNullOrEmpty(newOutfitName))
+            {
+                reason = "An outfit name is needed.";
+                return BotOutfitResult.Error;
+            }
+
+            IBot bot;
+            ScenePresence sp;
+            if ((bot = GetBotWithPermission(botID, attemptingUser)) == null || !m_scene.TryGetAvatar(bot.AgentID, out sp))
+            {
+                reason = "Could not find bot with the given UUID.";
+                return BotOutfitResult.NotFound;
+            }
+
+            if (!CheckOutfitLimit(attemptingUser, newOutfitName, out reason))
+                return BotOutfitResult.Error;
+
+            AvatarAppearance outfit = OutfitFromLiveAppearance(sp.Appearance, bot.AgentID, attemptingUser);
+            lock (m_outfitEditLock)
+            {
+                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(attemptingUser, newOutfitName, outfit);
+            }
+
+            reason = null;
+            return BotOutfitResult.Success;
+        }
+
+        /// <summary>
+        /// What a live bot wears, as an outfit its owner can save: a copy of its appearance with each worn item's id turned
+        /// back from the temporary one the bot wears it as (<see cref="RemapWornItems"/>) to the one an outfit stores, so
+        /// the outfit applies to any bot, and with the owner as its owner. An attachment from a prim keeps the asset it is
+        /// rezzed from, its source and its name. The live appearance is not changed.
+        /// </summary>
+        public static AvatarAppearance OutfitFromLiveAppearance(AvatarAppearance live, UUID botID, UUID ownerID)
+        {
+            AvatarAppearance outfit = new AvatarAppearance(live);
+
+            foreach (AvatarWearable worn in live.GetWearables())
+            {
+                AvatarWearable stored = new AvatarWearable(worn);
+                stored.ItemID = worn.ItemID ^ botID;
+                outfit.SetWearable(stored);
+            }
+
+            outfit.SetAttachments(live.GetAttachments().Select(a =>
+            {
+                AvatarAttachment stored = new AvatarAttachment(a);
+                stored.ItemID = a.ItemID ^ botID;
+                return stored;
+            }).ToList());
+
+            outfit.Owner = ownerID;
+            outfit.IsBotAppearance = false;
+            return outfit;
         }
 
         /// <summary>

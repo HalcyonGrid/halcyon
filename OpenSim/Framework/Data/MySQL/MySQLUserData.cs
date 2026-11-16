@@ -1811,7 +1811,7 @@ namespace OpenSim.Data.MySQL
             {
                 using (ISimpleDB conn = _connFactory.GetConnection())
                 {
-                    string query = "SELECT attachpoint, item, asset from botattachments WHERE UUID = ?uuid AND outfitName = ?outfitName";
+                    string query = "SELECT attachpoint, item, asset, source, name from botattachments WHERE UUID = ?uuid AND outfitName = ?outfitName";
                     using (IDataReader reader = conn.QueryAndUseReader(query, param))
                     {
                         while (reader.Read())
@@ -1820,6 +1820,8 @@ namespace OpenSim.Data.MySQL
                             UUID itemID = new UUID(reader["item"].ToString());
                             UUID assetID = new UUID(reader["asset"].ToString());
                             AvatarAttachment attachment = new AvatarAttachment(attachpoint, itemID, assetID);
+                            attachment.Source = Convert.ToInt32(reader["source"]);
+                            attachment.Name = reader["name"].ToString();
                             ret.Add(attachment);
                         }
 
@@ -1846,6 +1848,12 @@ namespace OpenSim.Data.MySQL
             parms.Append("?attachpoint" + Convert.ToSingle(number) + ",");
             parms.Append("?item" + Convert.ToSingle(number) + ",");
             parms.Append("?asset" + Convert.ToSingle(number));
+            if (outfitName != null)
+            {
+                // a bot outfit's attachment also records where it comes from and its name (core upgrade 3)
+                parms.Append(",?source" + Convert.ToSingle(number) + ",");
+                parms.Append("?name" + Convert.ToSingle(number));
+            }
             parms.Append(")");
 
             return parms.ToString();
@@ -1913,7 +1921,7 @@ namespace OpenSim.Data.MySQL
                     }
 
                     parms.Clear();
-                    sql = "insert into botattachments (UUID, outfitName, attachpoint, item, asset) values ";
+                    sql = "insert into botattachments (UUID, outfitName, attachpoint, item, asset, source, name) values ";
 
                     int number = 0;
                     foreach (AvatarAttachment attachment in attachments)
@@ -1925,6 +1933,8 @@ namespace OpenSim.Data.MySQL
                         parms.Add("?attachpoint" + Convert.ToString(number), attachment.AttachPoint);
                         parms.Add("?item" + Convert.ToString(number), attachment.ItemID.ToString());
                         parms.Add("?asset" + Convert.ToString(number), attachment.AssetID.ToString());
+                        parms.Add("?source" + Convert.ToString(number), attachment.Source);
+                        parms.Add("?name" + Convert.ToString(number), attachment.Name ?? String.Empty);
 
                         number++;
                     }

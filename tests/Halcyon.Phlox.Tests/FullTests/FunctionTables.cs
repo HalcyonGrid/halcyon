@@ -40,7 +40,7 @@ namespace CompilerTests.FullTests
         {
             "llRequestAgentData", "llRequestUsername", "llRequestDisplayName", "iwAvatarName2Key", "iwRezObject",
             "iwRezAtRoot", "llManageEstateAccess", "botCreateBot", "botGetBotOutfits", "botSearchBotOutfits",
-            "iwDeliverInventory", "iwDeliverInventoryList",
+            "iwDeliverInventory", "iwDeliverInventoryList", "botOutfitAdd", "botOutfitRemove", "botOutfitSaveAs",
         };
 
         /// <summary>

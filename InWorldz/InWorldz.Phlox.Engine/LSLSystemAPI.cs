@@ -17685,6 +17685,150 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
+        /// <summary>
+        /// botOutfitAdd (HalcyonGrid/phlox#9): add an item of this prim's inventory to a saved bot outfit, without copying it
+        /// anywhere. A Halcyon function, so there is no Second Life behaviour to follow. Returns BOT_SUCCESS, BOT_NOT_FOUND
+        /// (no such item here, or no such outfit) or BOT_ERROR, with the reason shouted to the owner as the other bot
+        /// functions do. The item must be in this prim (not another link), be owned by the prim's owner, be a clothing, body
+        /// part or object item, and be copyable; the outfit is the owner's. These are checked now and only now: the outfit
+        /// keeps the asset and goes on working if the item or the prim is deleted or given away.
+        /// </summary>
+        public int BotOutfitAddCore(string outfitName, string itemName, int attachPoint, out string reason)
+        {
+            IBotManager manager = World.RequestModuleInterface<IBotManager>();
+            if (manager == null)
+            {
+                reason = "Bots are not available in this region.";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            TaskInventoryItem item = null;
+            lock (m_host.TaskInventory)
+            {
+                foreach (KeyValuePair<UUID, TaskInventoryItem> inv in m_host.TaskInventory)
+                {
+                    if (inv.Value.Name == itemName)
+                    {
+                        item = inv.Value;
+                        break;
+                    }
+                }
+            }
+
+            if (item == null)
+            {
+                reason = "There is no item named '" + itemName + "' in this object.";
+                return ScriptBaseClass.BOT_NOT_FOUND;
+            }
+
+            if (item.OwnerID != m_host.OwnerID)
+            {
+                reason = "'" + itemName + "' is not owned by the owner of this object.";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            if (item.Type != (int)AssetType.Object && item.Type != (int)AssetType.Clothing && item.Type != (int)AssetType.Bodypart)
+            {
+                reason = "'" + itemName + "' is not clothing, a body part or an object.";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            if ((item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
+            {
+                reason = "'" + itemName + "' cannot be copied, so a bot cannot wear it.";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            return (int)manager.AddOutfitItem(m_host.OwnerID, outfitName, item.ItemID, item.Name, item.AssetID, attachPoint, out reason);
+        }
+
+        public void botOutfitAdd(string outfitName, string itemName, int attachPoint)
+        {
+            const int delay = 1000;
+            object retVal = ScriptBaseClass.BOT_ERROR;
+
+            try
+            {
+                string reason;
+                retVal = BotOutfitAddCore(outfitName, itemName, attachPoint, out reason);
+                if (reason != null)
+                    ScriptShoutError(reason);
+            }
+            finally
+            {
+                m_ScriptEngine.SysReturn(m_itemID, retVal, delay);
+            }
+        }
+
+        /// <summary>botOutfitRemove: remove an attachment from a saved outfit of the script's owner, by the item name it was added with.</summary>
+        public int BotOutfitRemoveCore(string outfitName, string itemName, out string reason)
+        {
+            IBotManager manager = World.RequestModuleInterface<IBotManager>();
+            if (manager == null)
+            {
+                reason = "Bots are not available in this region.";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            return (int)manager.RemoveOutfitItem(m_host.OwnerID, outfitName, itemName, out reason);
+        }
+
+        public void botOutfitRemove(string outfitName, string itemName)
+        {
+            const int delay = 1000;
+            object retVal = ScriptBaseClass.BOT_ERROR;
+
+            try
+            {
+                string reason;
+                retVal = BotOutfitRemoveCore(outfitName, itemName, out reason);
+                if (reason != null)
+                    ScriptShoutError(reason);
+            }
+            finally
+            {
+                m_ScriptEngine.SysReturn(m_itemID, retVal, delay);
+            }
+        }
+
+        /// <summary>botOutfitSaveAs: save what the bot is wearing now as an outfit of the script's owner.</summary>
+        public int BotOutfitSaveAsCore(string botID, string newOutfitName, out string reason)
+        {
+            UUID botUUID;
+            if (!UUID.TryParse(botID, out botUUID) || botUUID == UUID.Zero)
+            {
+                reason = null;
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            IBotManager manager = World.RequestModuleInterface<IBotManager>();
+            if (manager == null)
+            {
+                reason = "Bots are not available in this region.";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            return (int)manager.SaveBotOutfitAs(botUUID, newOutfitName, m_host.OwnerID, out reason);
+        }
+
+        public void botOutfitSaveAs(string botID, string newOutfitName)
+        {
+            const int delay = 1000;
+            object retVal = ScriptBaseClass.BOT_ERROR;
+
+            try
+            {
+                string reason;
+                retVal = BotOutfitSaveAsCore(botID, newOutfitName, out reason);
+                if (reason != null)
+                    ScriptShoutError(reason);
+            }
+            finally
+            {
+                m_ScriptEngine.SysReturn(m_itemID, retVal, delay);
+            }
+        }
+
         public void botSearchBotOutfits(string pattern, int matchType, int start, int end)
         {
             List<object> retVal = new List<object>();

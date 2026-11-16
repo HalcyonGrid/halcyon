@@ -11,4 +11,8 @@ and drive non-player avatars. Moved here from `doc/` on 2026-11-15, when they we
 - Six implemented functions have no page: `botChangeOwner`, `botGetBotTags`, `botGiveInventory`, `botHasTag`,
   `botSearchBotOutfits` and `botSetProfile`. Their signatures are in `LSLSystemAPI.cs`.
 
+`botOutfitAdd`, `botOutfitRemove` and `botOutfitSaveAs` (brief 23 item 6; example `bot Outfit From Prim.lsl`) build and change saved
+outfits from items in a prim's inventory and from a live bot. They are Halcyon's: Second Life has no bots. They return `BOT_SUCCESS`,
+`BOT_NOT_FOUND` or `BOT_ERROR`.
+
 The behaviour of these functions is part of the LSL contract (AGENTS.md, rule 6): scripts in existing grids depend on them.

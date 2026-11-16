@@ -3760,6 +3760,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {},
                 TableIndex = 535
             }},
+            {"botOutfitAdd", new FunctionSig {
+                FunctionName =  "botOutfitAdd",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.Integer},
+                ParamNames = new string[] {"outfitName", "itemName", "attachPoint"},
+                TableIndex = 536
+            }},
+            {"botOutfitRemove", new FunctionSig {
+                FunctionName =  "botOutfitRemove",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"outfitName", "itemName"},
+                TableIndex = 537
+            }},
+            {"botOutfitSaveAs", new FunctionSig {
+                FunctionName =  "botOutfitSaveAs",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.String},
+                ParamNames = new string[] {"botID", "newOutfitName"},
+                TableIndex = 538
+            }},
      };
 	}
 }

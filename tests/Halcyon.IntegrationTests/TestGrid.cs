@@ -98,9 +98,10 @@ namespace Halcyon.IntegrationTests
         /// <summary>Starts a simulator in grid mode in a run directory of its own.</summary>
         /// <param name="assetServerUrl">A whip:// URL, or null for assets on local disk.</param>
         /// <param name="configure">Changes to the simulator's configuration before it is written, or null.</param>
-        public ChildProcess StartSimulator(int simulatorPort, Guid regionId, string assetServerUrl = null, Action<ConfigSource> configure = null)
+        public ChildProcess StartSimulator(int simulatorPort, Guid regionId, string assetServerUrl = null, Action<ConfigSource> configure = null,
+            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region")
         {
-            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, ChildProcess.FreeUdpPort(), assetServerUrl, Endpoints, regionId, null, configure);
+            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, ChildProcess.FreeUdpPort(), assetServerUrl, Endpoints, regionId, null, configure, regionX, regionY, regionName);
             m_directories.Add(runDirectory);
             ChildProcess simulator = new ChildProcess("Halcyon", runDirectory, "-background=true");
             m_processes.Add(simulator);

@@ -247,6 +247,8 @@ CREATE TABLE `botattachments` (
   `attachpoint` int(11) NOT NULL,
   `item` char(36) NOT NULL,
   `asset` char(36) NOT NULL,
+  `source` tinyint(4) NOT NULL DEFAULT 0,
+  `name` varchar(255) NOT NULL DEFAULT '',
   KEY `IDX_ID_OUTFIT` (`UUID`,`outfitName`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1068,6 +1070,7 @@ CREATE TABLE `schema_version` (
 
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 1, 'users-argon2id', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 2, 'offline-bucket-text', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 3, 'bot-outfit-attachment-source', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

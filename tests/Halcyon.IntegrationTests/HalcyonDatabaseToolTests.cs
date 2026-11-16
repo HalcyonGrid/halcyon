@@ -176,17 +176,18 @@ namespace Halcyon.IntegrationTests
 
         /// <summary>
         /// A database as the first release made it: the current dump, less the three columns and the version table,
-        /// with offlines.binaryBucket put back to the varchar(45) it had then.
+        /// with offlines.binaryBucket put back to the varchar(45) it had then and botattachments without its source and name.
         /// </summary>
         private void MakeAnOldDatabase(string schema)
         {
             Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
             Execute("ALTER TABLE users DROP COLUMN passwordHash2, DROP COLUMN passwordScheme, DROP COLUMN passwordMarker", schema);
             Execute("ALTER TABLE offlines MODIFY COLUMN binaryBucket varchar(45) NOT NULL", schema);
+            Execute("ALTER TABLE botattachments DROP COLUMN source, DROP COLUMN name", schema);
             Execute("DROP TABLE schema_version", schema);
         }
 
-        private static readonly string[] s_bothUpgrades = { "core 1", "core 2" };
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3" };
 
         private List<string> UsersPasswordColumns(string schema)
         {
@@ -224,7 +225,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
-                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text" }));
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source" }));
         }
 
         [Test]
@@ -253,7 +254,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "2" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "3" }));
         }
 
         [Test]
@@ -372,6 +373,42 @@ namespace Halcyon.IntegrationTests
                         command.ExecuteNonQuery();
                 }
             }
+        }
+
+        [Test]
+        public void AnOldDatabaseKeepsItsSavedBotAttachmentsAsTheOwnersInventoryItemsWhenUpgraded()
+        {
+            // Brief 23 item 6: botattachments gains source and name, both with defaults, so the rows a grid already has are
+            // read as what they always were (an item of the owner's inventory, no name).
+            string schema = "tool_old_bot_attachments";
+            MakeAnOldDatabase(schema);
+            Assert.That(Query("SELECT column_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'botattachments' ORDER BY ordinal_position"),
+                Is.EqualTo(new[] { "UUID", "outfitName", "attachpoint", "item", "asset" }));
+            Execute("INSERT INTO botattachments (UUID, outfitName, attachpoint, item, asset) VALUES ('11111111-1111-1111-1111-111111111111', 'Guard', 6, '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333')", schema);
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 3: bot-outfit-attachment-source"));
+            Assert.That(Query("SELECT CONCAT(outfitName, '|', attachpoint, '|', item, '|', asset, '|', source, '|[', name, ']') FROM " + schema + ".botattachments"),
+                Is.EqualTo(new[] { "Guard|6|22222222-2222-2222-2222-222222222222|33333333-3333-3333-3333-333333333333|0|[]" }));
+            Assert.That(ColumnType(schema, "botattachments", "source"), Is.EqualTo("tinyint"));
+            Assert.That(ColumnType(schema, "botattachments", "name"), Is.EqualTo("varchar(255)"));
+        }
+
+        [Test]
+        public void TheBotAttachmentScriptRunByHandTwiceChangesNothingTheSecondTime()
+        {
+            string schema = "tool_old_bot_attachments_hand";
+            MakeAnOldDatabase(schema);
+            string script = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "database", "upgrades", "core", "0003-bot-outfit-attachment-source.sql"));
+            string connectionString = string.Format("Server={0};Port={1};User ID=root;Password=halcyon-tool;", m_container.Hostname, Port);
+
+            RunByHand(schema, script);
+            string[] afterFirst = TablesAndTriggers(schema, connectionString);
+            RunByHand(schema, script);
+
+            Assert.That(TablesAndTriggers(schema, connectionString), Is.EqualTo(afterFirst));
         }
 
         [Test]

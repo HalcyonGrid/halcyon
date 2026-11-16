@@ -160,18 +160,50 @@ namespace Halcyon.IntegrationTests.Viewer
 
             SimulatorPort = ChildProcess.FreeTcpPort();
             RegionId = Guid.NewGuid();
-            Simulator = m_grid.StartSimulator(SimulatorPort, RegionId, WhipServer.Url, config =>
-            {
-                IConfig startup = config.Configs["Startup"];
-                startup.Set("aperture_server_port", aperturePort);
-                startup.Set("aperture_server_caps_token", ApertureToken);
-
-                IConfig inventory = config.Configs["InventoryService"] ?? config.AddConfig("InventoryService");
-                inventory.Set("public_url", InventoryPublicUrl);
-                inventory.Set("control_urls", String.Join(",", inventoryControlUrls));
-                inventory.Set("token", InventoryToken);
-            });
+            m_aperturePort = aperturePort;
+            Simulator = m_grid.StartSimulator(SimulatorPort, RegionId, WhipServer.Url, ConfigureSimulator);
             await Simulator.WaitForReady(SimulatorPort, TimeSpan.FromSeconds(180));
+        }
+
+        private int m_aperturePort;
+
+        /// <summary>What every simulator of this world is given beyond the sample: Aperture and the inventory service.</summary>
+        private void ConfigureSimulator(ConfigSource config)
+        {
+            IConfig startup = config.Configs["Startup"];
+            startup.Set("aperture_server_port", m_aperturePort);
+            startup.Set("aperture_server_caps_token", ApertureToken);
+
+            IConfig inventory = config.Configs["InventoryService"] ?? config.AddConfig("InventoryService");
+            inventory.Set("public_url", InventoryPublicUrl);
+            inventory.Set("control_urls", String.Join(",", InventoryControlUrls));
+            inventory.Set("token", InventoryToken);
+        }
+
+        /// <summary>
+        /// Starts a second (or third) simulator in this world, with a region of its own, for a test that needs a setting the
+        /// shared one does not have. It costs the minute a simulator takes to start, so a fixture that needs one starts it
+        /// once. It is stopped with the world. Log in to it with <c>start: "uri:" + name + "&amp;128&amp;128&amp;30"</c>.
+        /// </summary>
+        /// <param name="name">The region's name, unique in the grid</param>
+        /// <param name="regionX">Its location; the shared simulator's region is at 1000,1000</param>
+        /// <param name="configure">Changes to the simulator's configuration, after the world's own</param>
+        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure)
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess simulator = m_grid.StartSimulator(port, Guid.NewGuid(), WhipServer.Url, config =>
+            {
+                ConfigureSimulator(config);
+                configure?.Invoke(config);
+            }, regionX, 1000, name);
+            await simulator.WaitForReady(port, TimeSpan.FromSeconds(180));
+            return simulator;
+        }
+
+        /// <summary>The ends of the logs of the world's processes and of the extra simulator, for a failure message.</summary>
+        public string Logs(ChildProcess extraSimulator)
+        {
+            return extraSimulator.OutputTail() + "\n" + Logs();
         }
 
         [OneTimeTearDown]

@@ -58,6 +58,24 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheThirdCoreUpgradeAddsTheBotAttachmentColumnsAndDropsNothing()
+        {
+            UpgradeScript third = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 3);
+            string text = third.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(third.Name, Is.EqualTo("bot-outfit-attachment-source"));
+            // Two columns, each a lookup, a statement built from it, and the three that run it.
+            Assert.That(statements, Has.Length.EqualTo(10));
+            Assert.That(statements.Count(s => s.StartsWith("PREPARE ")), Is.EqualTo(2));
+            Assert.That(text, Does.Contain("ADD COLUMN `source` tinyint(4) NOT NULL DEFAULT 0").And.Contain("ADD COLUMN `name` varchar(255) NOT NULL DEFAULT "));
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("`source` tinyint(4) NOT NULL DEFAULT 0,\n  `name` varchar(255) NOT NULL DEFAULT '',\n  KEY `IDX_ID_OUTFIT`"),
+                "botattachments has both columns in the dump");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump

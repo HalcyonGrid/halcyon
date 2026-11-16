@@ -56,7 +56,8 @@ namespace Halcyon.IntegrationTests
         /// here as HALCYON__SECTION__KEY variables for the caller to give the process, the way a container is run.</param>
         /// <param name="configure">Last changes to the configuration before it is written, or null.</param>
         public static string Create(int httpPort, int regionPort, string assetServerUrl, GridEndpoints grid, Guid regionId,
-            IDictionary<string, string> environment = null, Action<ConfigSource> configure = null)
+            IDictionary<string, string> environment = null, Action<ConfigSource> configure = null,
+            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region")
         {
             string repository = HalcyonDatabase.RepositoryRoot;
 
@@ -123,9 +124,9 @@ namespace Halcyon.IntegrationTests
             ConfigSource region = new ConfigSource();
             IConfig definition = region.AddConfig("Region");
             definition.Set("sim_UUID", regionId.ToString());
-            definition.Set("sim_name", "Integration Test Region");
-            definition.Set("sim_location_x", "1000");
-            definition.Set("sim_location_y", "1000");
+            definition.Set("sim_name", regionName);
+            definition.Set("sim_location_x", regionX.ToString());
+            definition.Set("sim_location_y", regionY.ToString());
             definition.Set("internal_ip_address", "0.0.0.0");
             definition.Set("internal_ip_port", regionPort.ToString());
             definition.Set("allow_alternate_ports", "false");

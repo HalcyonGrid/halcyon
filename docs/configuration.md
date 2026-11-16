@@ -491,6 +491,7 @@ What the simulator tells viewers it supports (the `SimulatorFeatures` capability
 | --- | --- | --- |
 | `MaximumNumberOfBots` | `40` | Most bots a region may have. |
 | `MaxLandImpactAllowedByBotOutfitAttachments` | `5000` | Land impact a bot's attachments may total. |
+| `MaximumNumberOfBotOutfits` | `40` | Most saved bot outfits one owner may have. Saving an outfit under a new name (`botSetOutfit`, `botOutfitSaveAs`) is refused at the limit and says so on the debug channel; saving over an outfit that exists, and `botOutfitAdd` to one, are not limited. A grid that already has owners over the limit keeps their outfits and lets them overwrite them, but not add more. |
 
 ## [InWorldz.Thoosa]
 
@@ -781,7 +782,7 @@ Compared on 2026-11-15.
 
 - Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`, `[Statistics.Binary]`,
   `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[Environment]`, `[MediaOnAPrim]`, `[RenderMaterials]`, `[RegionReady]`,
-  `[AvatarFactory]`, `[BotSettings]`, `[FreeSwitchVoice]`, `[InWorldz.Thoosa]`, `[UserService]`, `[Health]`.
+  `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[InWorldz.Thoosa]`, `[UserService]`, `[Health]`.
 - Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
   `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `Stats_URI`, `XmlRpcHubURI`,

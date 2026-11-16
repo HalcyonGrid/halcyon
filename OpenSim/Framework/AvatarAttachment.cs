@@ -42,11 +42,29 @@ namespace OpenSim.Framework
         [Obsolete]
         public UUID AssetID;
 
+        /// <summary>The object is an item of the owner's inventory (a saved avatar's attachments are all of this kind).</summary>
+        public const int SourceOwnerInventory = 0;
+
+        /// <summary>
+        /// The object is rezzed from <see cref="AssetID"/>, which is the asset of an item in a prim's inventory
+        /// (botOutfitAdd): such an item has no row in the owner's inventory, so there is no item to look up. For this
+        /// kind AssetID is the object's asset and is not "no longer used".
+        /// </summary>
+        public const int SourcePrimAsset = 1;
+
+        /// <summary>Where the object comes from: <see cref="SourceOwnerInventory"/> or <see cref="SourcePrimAsset"/>. Saved in bot outfits only.</summary>
+        public int Source;
+
+        /// <summary>The item's name, which botOutfitRemove matches. Empty for an attachment saved without one. Saved in bot outfits only.</summary>
+        public string Name = String.Empty;
+
         public AvatarAttachment(AvatarAttachment attach)
         {
             AttachPoint = attach.AttachPoint;
             ItemID = attach.ItemID;
             AssetID = attach.AssetID;
+            Source = attach.Source;
+            Name = attach.Name;
         }
 
         public AvatarAttachment(int point, UUID item, UUID asset)
@@ -68,6 +86,12 @@ namespace OpenSim.Framework
             attachdata["item"] = OSD.FromUUID(ItemID);
             attachdata["asset"] = OSD.FromUUID(AssetID);
 
+            // Only when they say something, so an attachment of an ordinary avatar packs exactly as it always did.
+            if (Source != SourceOwnerInventory)
+                attachdata["source"] = OSD.FromInteger(Source);
+            if (!String.IsNullOrEmpty(Name))
+                attachdata["name"] = OSD.FromString(Name);
+
             return attachdata;
         }
 
@@ -78,6 +102,8 @@ namespace OpenSim.Framework
 
             ItemID = args.ContainsKey("item") ? args["item"].AsUUID() : UUID.Zero;
             AssetID = args.ContainsKey("asset") ? args["asset"].AsUUID() : UUID.Zero;
+            Source = args.ContainsKey("source") ? args["source"].AsInteger() : SourceOwnerInventory;
+            Name = args.ContainsKey("name") ? args["name"].AsString() : String.Empty;
         }
     }
 }

@@ -83,6 +83,7 @@ to upgrade. `--upgrade` on a database with no tables is refused: that is what `-
 | --- | --- |
 | `core` 1, `users-argon2id` | `users.passwordHash2 varchar(255)`, `users.passwordScheme tinyint`, `users.passwordMarker char(32)`, all nullable: the Argon2id password storage ([ADR 0021](adr/0021-argon2id-password-storage.md), [security.md](security.md)). The login server will not start on a database without them. |
 | `core` 2, `offline-bucket-text` | `offlines.binaryBucket` from `varchar(45)` (or the `varchar(80)` of the website toolkit's own schema, or a hand-made `varchar(128)`) to `text NOT NULL`: an offline message's bucket is base64 text, and a group notice's is 56 characters or more, so it was refused (strict mode) or cut (otherwise). Changes no row and no other column; `osgroupnotice.BinaryBucket` was already `text`. |
+| `core` 3, `bot-outfit-attachment-source` | `botattachments.source tinyint NOT NULL DEFAULT 0` (0: the object is an item of the owner's inventory, as every row so far; 1: it is rezzed from the stored asset, because it was added from a prim's inventory by `botOutfitAdd`) and `botattachments.name varchar(255) NOT NULL DEFAULT ''` (the item's name, which `botOutfitRemove` matches). Both have defaults, so no existing row changes meaning. |
 
 A change to a table is therefore three things in one commit: the base dump, a new numbered script, and a row in this table.
 Run it with an account that may `ALTER` tables (the administrative one, not the limited one that runs Halcyon).

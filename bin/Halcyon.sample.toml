@@ -619,6 +619,13 @@
 #["InWorldz.Phlox"]
 #    AllowGodFunctions = false
 
+# Bots. Shown commented out because the defaults are what most grids want (the full list is in docs/configuration.md).
+# A real [BotSettings] section here would add a section to the sample that the INI sample does not have.
+#[BotSettings]
+#    MaximumNumberOfBots = 40                              # most bots a region may have
+#    MaxLandImpactAllowedByBotOutfitAttachments = 5000     # land impact a bot's attachments may total
+#    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
+
 [Jolt]
     # Jolt Physics, the only physics engine. If a configuration file has no
     #  [Jolt] section but has an [InWorldz.PhysxPhysics] one (the PhysX
