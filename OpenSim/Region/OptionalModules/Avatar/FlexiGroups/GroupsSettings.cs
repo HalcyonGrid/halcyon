@@ -4,44 +4,76 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// What the [Groups] section says, read in one place for the groups module, group chat and the stub groups module, so
-    /// the three agree on which of them runs (brief 38). This is the seam the tests are written against: it still reads the
-    /// section as the modules always did (no section, groups off), which the next commit replaces.
+    /// the three agree on which of them runs (brief 38, decision 2). Groups are on unless <c>Enabled = false</c>, and the
+    /// store is the core database, the one string the region needs anyway: nothing has to be configured for groups to work.
     /// </summary>
     internal static class GroupsSettings
     {
+        public const string FlexiGroups = "FlexiGroups";
+        public const string StubModule = "Default";
+        public const string NativeProvider = "Native";
+        public const string XmlRpcProvider = "XmlRpc";
+        public const string MySqlType = "MySQL";
+
+        public const string ConnectionStringKey = "[Groups] NativeProviderConnString";
+        public const string CoreConnectionStringKey = "[Startup] core_connection_string";
+
+        /// <summary>No [Groups] section, or <c>Enabled</c> unset, means on.</summary>
         public static bool Enabled(IConfigSource source)
         {
             IConfig groups = source.Configs["Groups"];
-            return groups != null && groups.GetBoolean("Enabled", false);
+            return groups == null || groups.GetBoolean("Enabled", true);
         }
 
+        /// <summary>Which groups implementation: <c>FlexiGroups</c> unless the section says otherwise.</summary>
         public static string Module(IConfigSource source)
         {
-            IConfig groups = source.Configs["Groups"];
-            return groups == null ? "Default" : groups.GetString("Module", "Default");
+            return Get(source, "Module", FlexiGroups);
         }
 
         public static string Provider(IConfigSource source)
         {
-            IConfig groups = source.Configs["Groups"];
-            return groups == null ? null : groups.GetString("Provider");
+            return Get(source, "Provider", NativeProvider);
         }
 
         public static string NativeDbType(IConfigSource source)
         {
-            IConfig groups = source.Configs["Groups"];
-            return groups == null ? null : groups.GetString("NativeProviderDBType");
+            return Get(source, "NativeProviderDBType", MySqlType);
         }
 
+        /// <summary>The string the Native provider opens: its own setting, or when that is unset or empty the region's core database.</summary>
         public static string NativeConnectionString(IConfigSource source)
         {
-            IConfig groups = source.Configs["Groups"];
-            return groups == null ? null : groups.GetString("NativeProviderConnString");
+            string own = Get(source, "NativeProviderConnString", null);
+            if (!string.IsNullOrEmpty(own))
+                return own;
+
+            IConfig startup = source.Configs["Startup"];
+            return startup == null ? string.Empty : startup.GetString("core_connection_string", string.Empty);
         }
 
+        /// <summary>The setting the string in use came from, for a message to the operator.</summary>
         public static string ConnectionStringSetting(IConfigSource source)
         {
-            return "[Groups] NativeProviderConnString";
+            return string.IsNullOrEmpty(Get(source, "NativeProviderConnString", null)) ? CoreConnectionStringKey : ConnectionStringKey;
+        }
+
+        public static bool RunsFlexiGroups(IConfigSource source)
+        {
+            return Enabled(source) && Module(source) == FlexiGroups;
+        }
+
+        /// <summary>The stub with its one fake group, kept for tests: it never runs unless asked for by name.</summary>
+        public static bool RunsStub(IConfigSource source)
+        {
+            return Enabled(source) && Module(source) == StubModule;
+        }
+
+        private static string Get(IConfigSource source, string key, string fallback)
+        {
+            IConfig groups = source.Configs["Groups"];
+            string value = groups == null ? null : groups.GetString(key, null);
+            return string.IsNullOrEmpty(value) ? fallback : value;
         }
     }
 }

@@ -68,38 +68,24 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public void Initialize(IConfigSource config)
         {
-            IConfig groupsConfig = config.Configs["Groups"];
-
-            if (groupsConfig == null)
+            // The same rule as the groups module and the stub (GroupsSettings, brief 38): on unless [Groups] Enabled = false.
+            if (!GroupsSettings.RunsFlexiGroups(config))
             {
-                // Do not run this module by default.
+                m_groupMessagingEnabled = false;
                 return;
             }
-            else
+
+            IConfig groupsConfig = config.Configs["Groups"];
+            m_groupMessagingEnabled = groupsConfig == null || groupsConfig.GetBoolean("XmlRpcMessagingEnabled", true);
+
+            if (!m_groupMessagingEnabled)
             {
-                if (!groupsConfig.GetBoolean("Enabled", false))
-                {
-                    return;
-                }
-
-                if (groupsConfig.GetString("Module", "Default") != "FlexiGroups")
-                {
-                    m_groupMessagingEnabled = false;
-
-                    return;
-                }
-
-                m_groupMessagingEnabled = groupsConfig.GetBoolean("XmlRpcMessagingEnabled", true);
-
-                if (!m_groupMessagingEnabled)
-                {
-                    return;
-                }
-
-                m_log.Info("[GROUPS-MESSAGING]: Initializing XmlRpcGroupsMessaging");
-
-                m_debugEnabled = groupsConfig.GetBoolean("XmlRpcDebugEnabled", true);
+                return;
             }
+
+            m_log.Info("[GROUPS-MESSAGING]: Initializing XmlRpcGroupsMessaging");
+
+            m_debugEnabled = groupsConfig != null && groupsConfig.GetBoolean("XmlRpcDebugEnabled", true);
 
             m_log.Info("[GROUPS-MESSAGING]: XmlRpcGroupsMessaging starting up");
 

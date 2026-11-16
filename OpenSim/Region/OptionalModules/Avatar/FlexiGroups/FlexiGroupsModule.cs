@@ -87,7 +87,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         //private const string m_defaultXmlRpcServiceURL = "http://osflotsam.org/xmlrpc.php";
         private bool m_groupsEnabled = false;
         private bool m_groupNoticesEnabled = true;
-        private bool m_debugEnabled = true;
+        private bool m_debugEnabled = false;
 
         private Dictionary<Guid, UUID> GroupAttachmentCache = new Dictionary<Guid, UUID>();
 
@@ -95,33 +95,24 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public void Initialize(IConfigSource config)
         {
-            IConfig groupsConfig = config.Configs["Groups"];
-
-            if (groupsConfig == null)
+            // Groups are on unless [Groups] Enabled = false, and need no other setting: the store is the core database
+            // (GroupsSettings, brief 38). A store that cannot be opened stops the region with a message that says why.
+            m_groupsEnabled = GroupsSettings.RunsFlexiGroups(config);
+            if (!m_groupsEnabled)
             {
-                // Do not run this module by default.
+                if (GroupsSettings.Enabled(config) && !GroupsSettings.RunsStub(config))
+                    m_log.ErrorFormat("[GROUPS]: [Groups] Module = \"{0}\" is not known; groups are off. The valid values are {1} and {2}.",
+                        GroupsSettings.Module(config), GroupsSettings.FlexiGroups, GroupsSettings.StubModule);
                 return;
             }
-            else
+
+            m_log.Info("[GROUPS]: Initializing FlexiGroups");
+
+            m_groupData = ProviderFactory.GetProvider(m_log, config);
+
+            IConfig groupsConfig = config.Configs["Groups"];
+            if (groupsConfig != null)
             {
-                m_groupsEnabled = groupsConfig.GetBoolean("Enabled", false);
-                if (!m_groupsEnabled)
-                {
-                    return;
-                }
-
-                if (groupsConfig.GetString("Module", "Default") != "FlexiGroups")
-                {
-                    m_groupsEnabled = false;
-
-                    return;
-                }
-
-                m_log.Info("[GROUPS]: Initializing FlexiGroups");
-
-                m_groupData = ProviderFactory.GetProviderFromConfigName(m_log, groupsConfig, groupsConfig.GetString("Provider"));
-
-
                 m_groupNoticesEnabled   = groupsConfig.GetBoolean("XmlRpcNoticesEnabled", true);
                 m_debugEnabled          = groupsConfig.GetBoolean("XmlRpcDebugEnabled", true);
             }
@@ -550,9 +541,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if ((im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept) || (im.dialog == (byte)InstantMessageDialog.GroupInvitationDecline))
             {
                 UUID inviteID = new UUID(im.imSessionID);
+                BeginAction();
                 GroupInviteInfo inviteInfo = m_groupData.GetAgentToGroupInvite(GetClientGroupRequestID(remoteClient), inviteID);
 
-                if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Invite is for Agent {0} to Group {1}.", inviteInfo.AgentID, inviteInfo.GroupID);
+                if (inviteInfo == null)
+                {
+                    // Unknown invitation, or the group database is away: the second says so to the resident.
+                    AlertIfUnavailable(remoteClient);
+                }
+                else if (m_debugEnabled)
+                {
+                    m_log.DebugFormat("[GROUPS]: Invite is for Agent {0} to Group {1}.", inviteInfo.AgentID, inviteInfo.GroupID);
+                }
 
                 UUID fromAgentID = new UUID(im.fromAgentID);
                 if ((inviteInfo != null) && (fromAgentID == inviteInfo.AgentID))
@@ -613,10 +613,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
 
                 UUID GroupID = new UUID(im.toAgentID);
+                BeginAction();
                 GroupRecord group = m_groupData.GetGroupRecord(GetClientGroupRequestID(remoteClient), GroupID, null);
                 if (group == null)
                 {
-                    m_log.ErrorFormat("[GROUPS]: Failed to find notice group {0}", GroupID);
+                    if (!AlertIfUnavailable(remoteClient))
+                        m_log.ErrorFormat("[GROUPS]: Failed to find notice group {0}", GroupID);
                     return;
                 }
 
@@ -624,6 +626,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 // group's inventory (the provider checks again when it stores the notice, which is too late for the item).
                 if (!CanSendNotices(GetClientGroupRequestID(remoteClient), remoteClient.AgentId, GroupID))
                 {
+                    if (AlertIfUnavailable(remoteClient))
+                        return;
+
                     m_log.WarnFormat("[GROUPS]: {0} has no permission to send notices for group {1}; notice refused", remoteClient.AgentId, GroupID);
                     remoteClient.SendAgentAlertMessage("You do not have permission to send notices to this group.", false);
                     return;
@@ -727,7 +732,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
                 if (!noticeAdded)
                 {
-                    remoteClient.SendAgentAlertMessage("Notice could not be saved.", false);
+                    if (!AlertIfUnavailable(remoteClient))
+                        remoteClient.SendAgentAlertMessage("Notice could not be saved.", false);
                 }
                 else
                 {
@@ -1118,6 +1124,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
 
+            BeginAction();
             if (m_groupData.GetGroupRecord(grID, UUID.Zero, name) != null)
             {
                 remoteClient.SendCreateGroupReply(UUID.Zero, false, "A group with the same name already exists.");
@@ -1140,6 +1147,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             UUID groupID = m_groupData.CreateGroup(grID, name, charter, showInList, insigniaID, membershipFee, openEnrollment, allowPublish, maturePublish, remoteClient.AgentId);
             if (groupID == UUID.Zero)
             {
+                AlertIfUnavailable(remoteClient);
                 remoteClient.SendCreateGroupReply(groupID, true, "Server error attempting to create group (try again later).");
                 return UUID.Zero;
             }
@@ -1346,6 +1354,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
             // Should check to see if OpenEnrollment, or if there's an outstanding invitation
+            BeginAction();
             if (m_groupData.AddAgentToGroup(GetClientGroupRequestID(remoteClient), remoteClient.AgentId, groupID, UUID.Zero, false))
             {
 
@@ -1356,6 +1365,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
             else
             {
+                AlertIfUnavailable(remoteClient);
                 remoteClient.SendJoinGroupReply(groupID, false);
             }
         }
@@ -1475,6 +1485,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public int InviteGroupRequest(IClientAPI remoteClient, UUID agentID, string agentName, UUID groupID, UUID invitedAgentID, UUID roleID)
         {
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
+            BeginAction();
             GroupRecord groupInfo = m_groupData.GetGroupRecord(grID, groupID, null);
             IScene scene = m_sceneList[0];
 
@@ -1513,6 +1524,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             int rc = m_groupData.AddAgentToGroupInvite(grID, agentID, InviteID, groupID, roleID, invitedAgentID, out reason);
             if (rc != 0)
             {
+                // "No permission" or "MySQL connection failed" is not what a resident should read when the database is away.
+                if (AlertIfUnavailable(remoteClient))
+                    return rc;
                 if (!(remoteClient == null || String.IsNullOrEmpty(reason)))
                     remoteClient.SendAlertMessage(reason);
                 return rc;
@@ -1582,6 +1596,28 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             // If we didn't find a root, then just return whichever child we found, or null if none
             return child;
+        }
+
+        private const string GroupsUnavailable = "Groups are temporarily unavailable. Please try again later.";
+
+        /// <summary>Clears what an earlier request on this thread left, before an action whose failure may be the database's.</summary>
+        private void BeginAction()
+        {
+            m_groupData.TakeConnectionFailure();
+        }
+
+        /// <summary>
+        /// When the action that just failed did so because the group database could not be reached, tells the resident so and
+        /// returns true (decision 4 of brief 38: an error, not silence).
+        /// </summary>
+        private bool AlertIfUnavailable(IClientAPI remoteClient)
+        {
+            if (!m_groupData.TakeConnectionFailure())
+                return false;
+
+            if (remoteClient != null)
+                remoteClient.SendAgentAlertMessage(GroupsUnavailable, false);
+            return true;
         }
 
         private GroupRequestID GetClientGroupRequestID(IClientAPI client)

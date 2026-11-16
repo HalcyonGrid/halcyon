@@ -39,11 +39,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 {
     class ProviderFactory
     {
-        public static IGroupDataProvider GetProviderFromConfigName(ILog log, IConfig groupsConfig, string configName)
+        /// <summary>
+        /// Builds the provider the [Groups] section names (defaults: Native, on the core database) and, for the Native one,
+        /// opens a connection once: groups that are enabled and cannot reach their data are a start-up error, not a module
+        /// that answers every request with nothing (brief 38, decision 3). The exceptions never carry the connection string.
+        /// </summary>
+        public static IGroupDataProvider GetProvider(ILog log, IConfigSource config)
         {
-            switch (configName)
+            IConfig groupsConfig = config.Configs["Groups"];
+            string provider = GroupsSettings.Provider(config);
+
+            switch (provider)
             {
-                case "XmlRpc":
+                case GroupsSettings.XmlRpcProvider:
                     string ServiceURL = groupsConfig.GetString("XmlRpcServiceURL");
                     bool DisableKeepAlive = groupsConfig.GetBoolean("XmlRpcDisableKeepAlive", false);
 
@@ -55,16 +63,33 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     return new XmlRpcGroupDataProvider(ServiceURL, DisableKeepAlive, ServiceReadKey, ServiceWriteKey);
 
 
-                case "Native":
-                    string dbType = groupsConfig.GetString("NativeProviderDBType");
-                    string connStr = groupsConfig.GetString("NativeProviderConnString");
+                case GroupsSettings.NativeProvider:
+                    string dbType = GroupsSettings.NativeDbType(config);
+                    if (dbType != GroupsSettings.MySqlType)
+                    {
+                        throw new InvalidOperationException(String.Format(
+                            "[GROUPS] [Groups] NativeProviderDBType = \"{0}\" is not supported by the Native provider. The valid value is {1} (leave it unset for the default). Set [Groups] Enabled = false to run without groups.",
+                            dbType, GroupsSettings.MySqlType));
+                    }
 
-                    ConnectionFactory connFactory = new ConnectionFactory(dbType, connStr);
-                    return new NativeGroupDataProvider(connFactory);
+                    string connStr = GroupsSettings.NativeConnectionString(config);
+                    string setting = GroupsSettings.ConnectionStringSetting(config);
+                    if (String.IsNullOrEmpty(connStr))
+                    {
+                        throw new InvalidOperationException(String.Format(
+                            "[GROUPS] Groups are enabled but there is no group database to open: {0} and {1} are both empty. Set one of them, or set [Groups] Enabled = false.",
+                            GroupsSettings.ConnectionStringKey, GroupsSettings.CoreConnectionStringKey));
+                    }
+
+                    NativeGroupDataProvider native = new NativeGroupDataProvider(new ConnectionFactory(dbType, connStr));
+                    native.VerifyConnection(setting, connStr);
+                    return native;
 
             }
 
-            return null;
+            throw new InvalidOperationException(String.Format(
+                "[GROUPS] [Groups] Provider = \"{0}\" is not known. The valid values are {1} and {2} (leave it unset for {1}). Set [Groups] Enabled = false to run without groups.",
+                provider, GroupsSettings.NativeProvider, GroupsSettings.XmlRpcProvider));
         }
     }
 }

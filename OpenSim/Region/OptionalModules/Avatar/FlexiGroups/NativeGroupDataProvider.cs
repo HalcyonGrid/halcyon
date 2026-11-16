@@ -47,13 +47,24 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>The time the once-a-minute error line is measured against; a test sets it.</summary>
         internal Func<DateTime> Clock = () => DateTime.UtcNow;
 
-        /// <summary>Whether a data call on this thread failed to reach the database since the last time this was asked.</summary>
-        internal bool TakeConnectionFailure()
-        {
-            return false;
-        }
-
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private static readonly TimeSpan ErrorLogInterval = TimeSpan.FromMinutes(1);
+        private readonly Dictionary<string, DateTime> _lastLogged = new Dictionary<string, DateTime>();
+
+        // Whether a data call on this thread failed to reach the database. The module's actions run on one thread from the
+        // request to the reply, so it can tell "the database is down" from "you may not" while the provider keeps returning
+        // what it always returned.
+        [ThreadStatic]
+        private static bool s_connectionFailed;
+
+        /// <summary>Whether a data call on this thread failed to reach the database since the last time this was asked.</summary>
+        public bool TakeConnectionFailure()
+        {
+            bool failed = s_connectionFailed;
+            s_connectionFailed = false;
+            return failed;
+        }
 
         private ISimpleDB GetConnection()
         {
@@ -63,26 +74,63 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 return _connectionFactory.GetConnection();
             }
-            catch (MySqlConnector.MySqlException e)
+            catch (Exception e)
             {
-                m_log.Info("[GROUPS]: MySQL connection exception: " + e.ToString());
+                s_connectionFailed = true;
+                LogConnectionFailure(e);
             }
             return null;
+        }
+
+        /// <summary>
+        /// One Error line per cause per minute: the exception's type and, for MySQL, its error number. Never the connection string
+        /// and never the exception's own text, which can carry a host and a user name.
+        /// </summary>
+        private void LogConnectionFailure(Exception e)
+        {
+            string cause = Describe(e);
+            DateTime now = Clock();
+            lock (_lastLogged)
+            {
+                DateTime last;
+                if (_lastLogged.TryGetValue(cause, out last) && now - last < ErrorLogInterval)
+                    return;
+                _lastLogged[cause] = now;
+            }
+
+            m_log.ErrorFormat("[GROUPS]: The group database cannot be reached ({0}); groups are unavailable until it can be. This line is logged once a minute.", cause);
+        }
+
+        private static string Describe(Exception e)
+        {
+            MySqlConnector.MySqlException mysql = e as MySqlConnector.MySqlException;
+            return mysql == null ? e.GetType().Name : e.GetType().Name + ", error " + mysql.Number;
         }
 
         public NativeGroupDataProvider(ConnectionFactory connectionFactory)
         {
             _connectionFactory = connectionFactory;
+        }
 
-            m_log.Info("[GROUPS]: Testing database connection");
-
-            using (ISimpleDB db = GetConnection())
+        /// <summary>
+        /// Opens the database once, at start-up. Throws, with a message that names the setting and the cause and carries no part
+        /// of the string, when it cannot.
+        /// </summary>
+        internal void VerifyConnection(string setting, string connectionString)
+        {
+            try
             {
-                if (db == null)
+                using (ISimpleDB db = _connectionFactory.GetConnection())
                 {
-                    m_log.Info("[GROUPS]: Testing connection failed.");
-                    return;
                 }
+            }
+            catch (Exception e)
+            {
+                string hint = connectionString.Contains("SERVER") && connectionString.Contains("DATABASE")
+                    ? " It looks like the sample's placeholder." : String.Empty;
+                throw new InvalidOperationException(String.Format(
+                    "[GROUPS] Groups are enabled but the group database cannot be opened ({0}): {1}.{2} Fix the connection string, or set [Groups] Enabled = false.",
+                    setting, Describe(e), hint));
             }
 
             m_log.Info("[GROUPS]: Testing connection succeeded");

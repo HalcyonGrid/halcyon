@@ -67,6 +67,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             m_groupWriteKey = groupWriteKey;
         }
 
+        /// <summary>This provider has no database connection of its own to lose; its calls report their own errors.</summary>
+        public bool TakeConnectionFailure()
+        {
+            return false;
+        }
+
         /// <summary>
         /// Create a Group, including Everyone and Owners Role, place FounderID in both groups, select Owner as selected role, and newly created group as agent's active role.
         /// </summary>
