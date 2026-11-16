@@ -9,6 +9,9 @@ BouncyCastle.Cryptography 2.7.0 (Argon2id password hashing, ADR 0021)
 MailKit 5.0.0 and MimeKit.Core 5.0.0
   Copyright (c) .NET Foundation and Contributors (Jeffrey Stedfast)
 
+Microsoft.AspNetCore.OpenApi 11.0.0 and Microsoft.OpenApi 3.11.0 (the admin API's OpenAPI document, ADR 0019)
+  Copyright (c) Microsoft Corporation
+
 MessagePack 3.1.12 (and MessagePack.Annotations)
   Copyright (c) Yoshifumi Kawai and contributors
 
