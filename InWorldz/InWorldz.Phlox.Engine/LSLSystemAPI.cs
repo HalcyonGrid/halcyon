@@ -12758,13 +12758,28 @@ namespace InWorldz.Phlox.Engine
 
         /// <summary>
         /// The one gate of the god functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject): the engine
-        /// setting AllowGodFunctions (default false) and the scene's god check on the prim's owner. Both must pass; when
+        /// setting AllowGodFunctions (default false) and the god level of the prim's owner. Both must pass; when
         /// either does not, the functions do nothing, silently, as llSetObjectPermMask always did.
         /// </summary>
+        /// <remarks>
+        /// The level is the owner's own: <c>allow_grid_gods</c> and an account at 200 or more (<c>Permissions.HasGodLevel</c>),
+        /// asked on every call of whoever owns the prim at that moment. It is not "the permissions module says yes", which
+        /// it does to everyone when permissions are bypassed (a configuration without
+        /// <c>serverside_object_permissions</c>). The region's profile cache is read past once for an account that is a god,
+        /// so a level taken away stops at once, up to the user server's own cache (<c>[UserServer] profile_cache_seconds</c>,
+        /// 0 by default, at most 60); an account that is not a god never costs a read of the user server. A prim deeded to
+        /// a group is owned by an id that is no account, and is refused without a lookup.
+        /// </remarks>
         private bool GodFunctionsAllowed()
         {
-            return m_ScriptEngine.Config.GetBoolean("AllowGodFunctions", false)
-                && World.Permissions.CanRunConsoleCommand(m_host.OwnerID);
+            if (!m_ScriptEngine.Config.GetBoolean("AllowGodFunctions", false))
+                return false;
+
+            UUID owner = m_host.OwnerID;
+            if (m_host.GroupID != UUID.Zero && owner == m_host.GroupID)
+                return false;
+
+            return World.Permissions.HasGodLevel(owner, true);
         }
 
         public void llSetObjectPermMask(int mask, int value)

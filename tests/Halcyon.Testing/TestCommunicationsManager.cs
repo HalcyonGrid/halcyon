@@ -24,9 +24,61 @@ namespace InWorldz.Testing
         /// <summary>The avatar service: bot outfits kept in memory.</summary>
         public MemoryAvatarService Outfits { get; } = new MemoryAvatarService();
 
+        /// <summary>
+        /// The profiles this user service knows: what <c>GetUserProfile(id)</c> answers (the region's cache) and what a
+        /// forced refresh answers (the user server), kept apart so a test can change one without the other, and the number
+        /// of forced refreshes made.
+        /// </summary>
+        public TestProfiles Profiles => ((EmptyUserProfileManager)m_userService).Profiles;
+
+        public class TestProfiles
+        {
+            private readonly System.Collections.Generic.Dictionary<UUID, UserProfileData> cached = new();
+            private readonly System.Collections.Generic.Dictionary<UUID, UserProfileData> stored = new();
+
+            /// <summary>Calls of <c>GetUserProfile(id, true)</c>, which read past the cache.</summary>
+            public int Refreshes { get; private set; }
+
+            /// <summary>The account is known to the user server and to the region's cache with this god level.</summary>
+            public void Set(UUID id, int godLevel)
+            {
+                stored[id] = new UserProfileData { ID = id, GodLevel = godLevel };
+                cached[id] = new UserProfileData { ID = id, GodLevel = godLevel };
+            }
+
+            /// <summary>The user server now has a different level; the region's cache does not know yet.</summary>
+            public void ChangeInStorageOnly(UUID id, int godLevel)
+            {
+                stored[id] = new UserProfileData { ID = id, GodLevel = godLevel };
+            }
+
+            internal bool Knows(UUID id) { return cached.ContainsKey(id) || stored.ContainsKey(id); }
+
+            internal UserProfileData Get(UUID id, bool refresh)
+            {
+                if (refresh)
+                {
+                    Refreshes++;
+                    if (stored.TryGetValue(id, out var fresh))
+                        cached[id] = new UserProfileData { ID = id, GodLevel = fresh.GodLevel };
+                    else
+                        cached.Remove(id);
+                }
+                return cached.TryGetValue(id, out var profile) ? profile : null;
+            }
+        }
+
         private class EmptyUserProfileManager : UserProfileManager
         {
             public EmptyUserProfileManager(CommunicationsManager commsManager) : base(commsManager) { }
+
+            public TestProfiles Profiles { get; } = new TestProfiles();
+
+            public override UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
+            {
+                // everything else (the temporary profiles of bots, unknown accounts) is the manager's own answer
+                return Profiles.Knows(uuid) ? Profiles.Get(uuid, forceRefresh) : base.GetUserProfile(uuid, forceRefresh);
+            }
 
             public override UserProfileData SetupMasterUser(string firstName, string lastName) { return null; }
             public override UserProfileData SetupMasterUser(string firstName, string lastName, string password) { return null; }

@@ -143,6 +143,21 @@ namespace InWorldz.Phlox.Engine
             _masterScheduler.WorkArrived();
         }
 
+        /// <summary>
+        /// A reason the simulator must not start: <c>[InWorldz.Phlox] AllowGodFunctions</c> is on while the permissions module
+        /// bypasses every permission check (no <c>[Startup] serverside_object_permissions = true</c>), or null.
+        /// </summary>
+        public static string GodFunctionsConfigurationProblem(Halcyon.Configuration.IConfigSource source, bool permissionsBypassed)
+        {
+            if (!permissionsBypassed || source == null || !(source.Configs["InWorldz.Phlox"]?.GetBoolean("AllowGodFunctions", false) ?? false))
+                return null;
+
+            return "[InWorldz.Phlox] AllowGodFunctions is on, but this region does not enforce permissions ([Startup] "
+                + "serverside_object_permissions is not true), so the god functions (llSetObjectPermMask, llSetInventoryPermMask, "
+                + "llGodLikeRezObject) would run in a region with no permission model to be exempt from. Set "
+                + "serverside_object_permissions = true, or turn AllowGodFunctions off.";
+        }
+
         public void AddRegion(Scene scene)
         {
             if (ConfigSource.Configs[ScriptEngineName] == null)

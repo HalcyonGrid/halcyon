@@ -289,7 +289,7 @@ namespace OpenSim.Framework.Communications
 
         private Dictionary<UUID, object> m_fetchLocks = new Dictionary<UUID, object>();
 
-        public UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
+        public virtual UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
         {
             if (uuid == UUID.Zero)
                 return null;    // fast exit for no user specified

@@ -473,6 +473,15 @@ namespace OpenSim
                 // permissions problem and hopefully the lot will show this error and intentional exit.
             }
 
+            // The god functions of the script engine are made for a grid that enforces permissions (finding 1 of the review of
+            // the bot outfits and the god functions): with them on and every check bypassed, a region does not start.
+            string godProblem = InWorldz.Phlox.Engine.EngineInterface.GodFunctionsConfigurationProblem(m_config.Source, scene.Permissions.BypassPermissions());
+            if (godProblem != null)
+            {
+                m_log.FatalFormat("[STARTUP]: {0}", godProblem);
+                Environment.Exit(1);
+            }
+
             scene.SetModuleInterfaces();
 
             // this must be done before prims try to rez or they'll rez over no land
