@@ -24,8 +24,8 @@ A canary that fails and was not meant to is a bug in the change, not in the test
 
 | # | Dependency | Canary |
 | --- | --- | --- |
-| 1 | **Database schema**, read and written directly: 22 tables, listed with every column's type in `SchemaContract.tsv`. Additive changes pass; a missing column or changed type fails | `SchemaContractTests` |
-| 2 | **Accounts**: a `users` row with `passwordHash = md5(md5(password) + ":" + passwordSalt)` (lowercase hex; the website always uses an empty salt), its `agents`, `userpreferences` and 18 starting `inventoryfolders`; a password reset is an update of hash and salt; `passwordHash = 'NoPass'` is a disabled account; the website blocks an account by setting `passwordSalt = email` | `WebsiteAccountTests` |
+| 1 | **Database schema**, read and written directly: 22 tables, listed with every column's type in `SchemaContract.tsv`. Additive changes pass; a missing column or changed type fails. Added so far: `users.passwordHash2`, `passwordScheme`, `passwordMarker` and a `schema_version` table; a database made by an older version is brought up with `hc-database --upgrade` ([database.md](database.md)) | `SchemaContractTests` |
+| 2 | **Accounts**: a `users` row with `passwordHash = md5(md5(password) + ":" + passwordSalt)` (lowercase hex; the website always uses an empty salt), its `agents`, `userpreferences` and 18 starting `inventoryfolders`; a password reset is an update of hash and salt; `passwordHash = 'NoPass'` is a disabled account; the website blocks an account by setting `passwordSalt = email`; a registered or reset account is upgraded to Argon2id at its first login and its reset takes effect at once ([security.md](security.md)) | `WebsiteAccountTests` (unchanged since before the Argon2id work), `PasswordStorageTests` |
 | 3 | **Region definitions over HTTP**: `region_info_source = "webserver"`, `regionload_webserver_url`, and the `<Regions><Root><Config sim_UUID=… />` document; attributes the simulator does not know are ignored | `RegionLoaderWebServerTests` |
 | 4 | **Launch line**: `--inimaster=..\Halcyon.ini --inifile=Region.ini` (and the other spellings), master read first, the region file overriding it. The `.ini` files are read in the old format, with a deprecation warning, until converted (`docs/configuration-migration.md`); the switches are the old names of `-config_master` and `-config`, kept | `LaunchLineTests` |
 | 5 | **Economy**: `AvatarCurrency` and the `economy_transaction` and `economy_totals` tables (two rows per transfer, totals kept by the schema's trigger) | `EconomyTests` |
@@ -39,8 +39,8 @@ Where they live: the database, account and economy canaries are integration test
 `mise run test:integration` and `mise run test`.
 
 Brief 07 (TOML) must keep `LaunchLineTests` passing on the TOML loader, or update it with the guide.
-Brief 13 (Argon2id) must keep `WebsiteAccountTests` passing unchanged: the website's registration,
-reset and login are its safety net.
+Brief 13 (Argon2id) kept `WebsiteAccountTests` passing unchanged: the website's registration,
+reset and login were its safety net. The behaviour it added is in `PasswordStorageTests`.
 
 ## What the canaries found
 
@@ -60,12 +60,23 @@ Reading the toolkit's source to build them showed the following; none of it is a
   `prims`, `primitems` and `regionsettings` are in the region database (`database/halcyon-rdb-base.sql`), the
   rest in the core database. The website joins `regions` to `land` in a single query, so a grid that
   runs it needs both schemas in the one database.
-- **The simulator has no "blocked" account.** The website blocks by setting `passwordSalt` to the email;
-  the stored hash then no longer matches whatever the user types, so login fails. Unblocking (salt back
-  to empty) restores it. The marker's meaning is the website's own.
+- **The simulator has no "blocked" account of its own.** The website blocks by setting `passwordSalt` to the email;
+  the stored hash then no longer matched whatever the user typed, so login failed. Unblocking (salt back
+  to empty) restores it. The marker's meaning is the website's own. Since the Argon2id work the login
+  checks the marker explicitly (a non-empty salt equal to the email refuses the login, as `NoPass` does),
+  because an upgraded account is no longer checked against its salt.
 - **`NoPass` could be used as a credential.** The login code also accepts a password whose `$1$` form
   equals the stored hash, so a hand-built client sending `$1$NoPass` entered a disabled account. Fixed
-  in both login services; the wider clause goes with the password rework (ADR 0021).
+  in both login services, and the wider clause (the stored hash accepted as a credential for any account) is gone
+  with the Argon2id work (ADR 0021), except for an account with an empty salt that has not logged in since
+  ([security.md](security.md)).
+- **A password reset by the website could take minutes to reach the login.** The user manager kept the
+  account in a cache for five minutes and `forceRefresh` did not bypass it for the profile, so the password
+  columns the login saw could be five minutes old. The login now reads the password columns from the
+  database on every attempt.
+- **Saving a profile wrote the password columns back.** `UpdateUserProfile` wrote `passwordHash` and `passwordSalt`
+  from the profile in memory, undoing a reset (or an upgrade) made after the profile was read. It no longer writes them;
+  `SetUserPassword` does, for the operator's commands.
 - **`AvatarCurrency` was broken on this branch**: every balance check and transfer threw, because
   `SimpleDB` read numeric columns with `GetString`, which MySqlConnector rejects. Fixed.
 - **A failed region download threw** (server down, error status, bad XML) and an XML declaration in
