@@ -16571,8 +16571,9 @@ namespace InWorldz.Phlox.Engine
                         return String.Empty;
                     }
                     inputCodec = v;
-                    // "aes" reads str itself, and a str that is not in the codec is data (an empty result), not a stopped script
-                    if (codec != "aes")
+                    // "aes" reads str itself, and a str that is not in the codec is data (an empty result), not a stopped script;
+                    // "aes-key" takes a password, which no input codec applies to
+                    if (codec != "aes" && codec != "aes-key")
                     {
                         cBytes = CodecUtil.Decode(str, v.ToLower());
                         useBytes = true;

@@ -394,6 +394,28 @@ namespace InWorldz.Phlox.Engine.Tests
         }
 
         [Test]
+        public void AnInputCodecMeansNothingToAesKeyAndNeverStopsTheScript()
+        {
+            // "input codec" is read by the codecs that take str as encoded text; aes-key takes a password, so the parameter is
+            // ignored, as it always was for a password that happened to be valid in the codec. A password that is not must not
+            // throw the codec's decoder into the script (ADR scripting/0002, point 5).
+            foreach (string inputCodec in new[] { "base16", "uuid", "base64", "base64-safe", "base4096", "BASE16" })
+                foreach (string password in new[] { "not hex!", "x", "%", "====", "café ☃" })
+                {
+                    string result = null;
+                    Assert.DoesNotThrow(() => result = h.Call(password, "aes-key", 1, "salt", "s", "input codec", inputCodec), inputCodec + " " + password);
+                    Assert.That(result, Is.EqualTo(h.Call(password, "aes-key", 1, "salt", "s")), inputCodec + " " + password);
+                    Assert.That(result, Has.Length.EqualTo(64));
+                }
+            AssertSilent();
+            // a password that is not text is still a mistake in the call, with an input codec too
+            AssertOneError(h.Call("pass\uD800word", "aes-key", 1, "salt", "s", "input codec", "base16"));
+            h.ClearMessages();
+            // and a codec that does not exist is a mistake
+            AssertOneError(h.Call("password", "aes-key", 1, "salt", "s", "input codec", "rot13"));
+        }
+
+        [Test]
         public void ALoneSurrogateInAPasswordIsAMistakeNotAStoppedScript()
         {
             AssertOneError(h.Call("pass\uD800word", "aes-key", 1, "salt", "saltsalt"));
