@@ -850,6 +850,10 @@ namespace OpenSim.Region.ScriptEngine.Shared.ScriptBase
         public const int ERR_MALFORMED_PARAMS = -3;
         public const int ERR_RUNTIME_PERMISSIONS = -4;
         public const int ERR_THROTTLED = -5;
+
+        // llScriptProfiler
+        public const int PROFILE_NONE = 0;
+        public const int PROFILE_SCRIPT_MEMORY = 1;
     }
 }
 

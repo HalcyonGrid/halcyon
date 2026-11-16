@@ -8132,6 +8132,27 @@ namespace InWorldz.Phlox.Engine
             return m_ScriptEngine.GetUsedMemory(m_itemID);
         }
 
+        /// <summary>
+        /// llScriptProfiler: PROFILE_SCRIPT_MEMORY (bit 1) starts recording the peak of this script's memory use,
+        /// anything else (PROFILE_NONE) stops it. The peak is kept after profiling stops and cleared when the script is
+        /// reset. Phlox's memory is the VM's own accounting (MemoryInfo), not Mono's, so the numbers are not Second Life's.
+        /// </summary>
+        public void llScriptProfiler(int flags)
+        {
+            if (_thisScript == null)
+                return;
+
+            if ((flags & ScriptBaseClass.PROFILE_SCRIPT_MEMORY) != 0)
+                _thisScript.ScriptState.MemInfo.StartProfiling();
+            else
+                _thisScript.ScriptState.MemInfo.StopProfiling();
+        }
+
+        public int llGetSPMaxMemory()
+        {
+            return _thisScript == null ? 0 : _thisScript.ScriptState.MemInfo.PeakMemory;
+        }
+
         public int LIMIT_128K = 128 * 1024;
         public int llGetMemoryLimit()
         {

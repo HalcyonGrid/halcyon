@@ -596,6 +596,8 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetMaxScaleFactor,   //531
 				Shim_llGetMinScaleFactor,   //532
 				Shim_llScaleByFactor,       //533
+				Shim_llScriptProfiler,      //534
+				Shim_llGetSPMaxMemory,      //535
         };
 
         public void SetScriptEventFlags()
@@ -5708,6 +5710,20 @@ namespace Halcyon.Phlox.Glue
         {
             float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
             int ret = self._systemAPI.llScaleByFactor(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llScriptProfiler(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llScriptProfiler(p0);
+        }
+
+        static private void Shim_llGetSPMaxMemory(SyscallShim self)
+        {
+            int ret = self._systemAPI.llGetSPMaxMemory();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

@@ -558,5 +558,7 @@ namespace Halcyon.Phlox.Glue
         float llGetMaxScaleFactor();
         float llGetMinScaleFactor();
         int llScaleByFactor(float scaling_factor);
+        void llScriptProfiler(int flags);
+        int llGetSPMaxMemory();
     }
 }
