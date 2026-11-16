@@ -763,6 +763,26 @@ regions' side is [`[InventoryService]`](#inventoryservice) above and the protoco
 | `LibrariesXMLFile` | `./inventory/Libraries.xml` | The library inventory definition, relative to the working directory; the same files as the simulator and the user server read, so the three agree on the library's IDs. |
 | `LibraryName` | `Library` | The library folder's name. |
 
+## The offline message service
+
+The offline message service (`Halcyon.OfflineMessages`, ADR 0033, handoff brief 37; the names are provisional) is built on the
+shared service host ([service-host.md](service-host.md)) and reads `offlinemessages.toml` (`-config=PATH`, default
+`Util.configDir()`; a missing file is one warning, since everything can come from the environment). The layers are the file, then
+`HALCYON__OFFLINEMESSAGES__KEY` variables, then the command line (`-port=`, `-listen_address=`, `-shutdown_drain_seconds=`; the token
+never, since a process listing shows a command line). The file is [`bin/offlinemessages.sample.toml`](../bin/offlinemessages.sample.toml).
+There is **no `enabled` key**: a grid turns the feature off by not starting the process. Every problem is a fatal log line naming the
+setting and the exit code is 1. So far the service has only the keys below; the limits and expiry of the brief's stage 2 join them.
+
+`[OfflineMessages]`:
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `listen_address` | `*` | The address it binds to; `*` is every address. |
+| `port` | `8008` | The port the regions call and the health endpoints answer on. Internal: never publish it. |
+| `token` | none | The token every region sends as `Authorization: Bearer`; equal to each region's `[Messaging] OfflineMessageToken`. Required, at least 16 characters; the service does not start without it. Never logged, never in a URL. |
+| `core_connection_string` | none | The MySQL connection string of the core database (where `offlines` is). Required. |
+| `shutdown_drain_seconds` | `0` | How long it keeps serving after SIGTERM with readiness already `503`, before the listeners stop: a few seconds more than the balancer's poll interval when there are several copies. |
+
 ## The grid servers
 
 The user, grid and messaging servers are configured by `UserServer_Config.xml`, `GridServer_Config.xml` and

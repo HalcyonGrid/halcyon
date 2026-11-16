@@ -11,7 +11,7 @@ code with a grid running, the developer grid runs the same grid from your build 
 
 ## The images
 
-All seven are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
+All eight are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
 and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
 
 | Image | Runs | Default port | Reads from `/config` |
@@ -22,6 +22,7 @@ and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<
 | `halcyon-messagingserver` | presence and instant messages | 8006 | `MessagingServer_Config.xml` |
 | `halcyon-aperture` | textures and meshes for viewers, one per region host | 8000 | `aperture.toml` |
 | `halcyon-inventoryserver` | the viewer's inventory capabilities (AISv3), one per grid | 8004 (viewers), 8005 (regions and health; do not publish) | `inventoryserver.toml`, optionally |
+| `halcyon-offlinemessages` | instant messages for agents who are not logged in, one per grid or several behind a balancer ([service-host.md](service-host.md)) | 8008 (regions and health; **never publish it**) | `offlinemessages.toml`, optionally |
 | `halcyon-tools` | `hc-database` (`halcyon-admin` joins it later); a one-shot command, not a server | none | none |
 
 Every image has the same base, so a node pulls it once:
@@ -39,7 +40,7 @@ Every image has the same base, so a node pulls it once:
   configuration is mounted read-only at **`/config`**, there is one writable volume **`/data`**, and `/tmp`. The images
   are meant to run with a **read-only root filesystem**; the survey below lists everything a process writes.
 - **Run-time data** the release archives carry beside the executables is in `/app` (`assets`, `inventory`, `data`
-  for the simulator, `inventory` for the user server and the inventory service), as are `Halcyon.sample.toml`, `aperture.sample.toml` and `inventoryserver.sample.toml`.
+  for the simulator, `inventory` for the user server and the inventory service), as are `Halcyon.sample.toml`, `aperture.sample.toml` and `inventoryserver.sample.toml` (and `offlinemessages.sample.toml` in the offline message service's image).
   Licences are in `/licenses`.
 - **Labels:** `org.opencontainers.image.source`, `version`, `revision`, `licenses`. **Tags:** the version and
   `sha-<commit>`, never `latest`; `dev` for a local build.
@@ -51,7 +52,7 @@ Every image has the same base, so a node pulls it once:
 | `HALCYON_CONFIG_DIR` | `/config` | Where configuration files are read from (default: the working directory). |
 | `HALCYON_DATA_DIR` | `/data` | Where files the process writes go (default: the working directory). |
 | `HALCYON_HEALTHCHECK_URL` | `http://127.0.0.1:<port>/health/ready` | What `--health-check` asks; set per image. |
-| `HALCYON__SECTION__KEY` | none | Overrides a setting of the simulator, the user server, Aperture or the inventory service ([configuration](configuration.md)); logged by name, never by value. |
+| `HALCYON__SECTION__KEY` | none | Overrides a setting of the simulator, the user server, Aperture, the inventory service or the offline message service ([configuration](configuration.md)); logged by name, never by value. |
 | `DOTNET_EnableDiagnostics` | `0` | Keeps the runtime from opening its diagnostics sockets in `/tmp`. |
 
 ### Signals, shutdown and grace periods
@@ -111,7 +112,7 @@ dotnet /app/Halcyon.dll --health-check [url]
 
 It is handled first in `Main`, reads no configuration and writes no file, asks `HALCYON_HEALTHCHECK_URL` when no URL is
 given, times out after 3 seconds, uses no proxy and follows no redirects, accepts only `http` and `https` URLs without
-credentials, prints nothing, and exits 0 only on `200`. All six servers (the four above, Aperture and the inventory service) have it.
+credentials, prints nothing, and exits 0 only on `200`. All seven servers (the four above, Aperture, the inventory service and the offline message service) have it.
 `halcyon-tools` is a one-shot tool and has no health check. The `HEALTHCHECK` is `--interval=30s --timeout=5s
 --retries=3` with a start period of 30 minutes for the simulator (its first start stores the default assets) and 10
 minutes for the others; the Compose file overrides the interval to 5 seconds so that `up --wait` returns promptly.
@@ -151,9 +152,21 @@ balancer does as well if it sends requests in turn with no affinity and polls th
 `mise run test:containers` includes `InventoryScaleComposeTests`: MySQL, the two copies and the balancer, under a project name of
 its own and a shifted port, so it can run beside a grid that holds 8004.
 
+## The offline message service in a grid
+
+`halcyon-offlinemessages` (ADR 0033, handoff brief 37; "Halcyon.OfflineMessages" is a working name) is the first process built on
+`Halcyon.ServiceHost` ([service-host.md](service-host.md)), and the template for the ones after it. It has **one port, 8008**, which
+the regions call and the health endpoints answer on; **never publish it** (the Compose file does not). It reads
+`/config/offlinemessages.toml` and `HALCYON__OFFLINEMESSAGES__*` variables over it; the token (`HALCYON_OFFLINE_TOKEN`, the same
+secret the regions get as `HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`) and the core database's connection string are the two settings
+it cannot default, and it will not start without them (exit code 1, one fatal log line each). It starts after the schema step and
+**no region waits for it**: a region starts without it and its offline message module copes with it being away. A grid that does not want
+the feature leaves the service out. So far (stage 1 of the brief) the service is empty: it answers the health endpoints and
+`GET /offline/v1/status` behind the token, and stores nothing yet.
+
 ## Configuration in containers
 
-- **The simulator, the user server, Aperture and the inventory service** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
+- **The simulator, the user server, Aperture, the inventory service and the offline message service** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
   top, so connection strings, keys and tokens need not be in a file. The Compose grid uses the sample that ships in the
   image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs.
   Region definitions are `/config/Regions/*.toml`; a value that starts with `$` in them is read from that environment

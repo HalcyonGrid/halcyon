@@ -51,6 +51,10 @@ x-simulator-environment: &simulator-environment
   HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8004
   HALCYON__INVENTORYSERVICE__CONTROL_URLS: http://127.0.0.1:8005
   HALCYON__INVENTORYSERVICE__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
+  # The offline message service (brief 37): the regions call it on 127.0.0.1, which is the same namespace, with the token it
+  # was started with. No region waits for it: a region starts without it, and its module copes with it being away.
+  HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: http://127.0.0.1:8008
+  HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
 
 services:
   # ---- the network the Halcyon processes share --------------------------------------------------
@@ -251,6 +255,25 @@ services:
         condition: service_completed_successfully
       messagingserver:
         condition: service_healthy
+
+  # ---- the offline message service: instant messages for agents who are not logged in -----------------
+  # Shared-state (the core database), so any number of copies may run behind a balancer (ADR 0032). Internal: its one port,
+  # 8008, is not published. The regions do not depend on it (docs/service-host.md); a grid that does not want it leaves this
+  # service out.
+  offlinemessages:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-offlinemessages:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+      HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/offlinemessages/offlinemessages.toml:/config/offlinemessages.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
 
   # ---- the regions: two adjacent regions, one per process ------------------------------------------
   # The grace period is set from the measured time a region takes to stop (docs/containers.md).

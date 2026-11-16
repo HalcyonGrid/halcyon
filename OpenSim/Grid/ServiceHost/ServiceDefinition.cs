@@ -1,0 +1,37 @@
+using System;
+using System.Collections.Generic;
+using Halcyon.Configuration;
+
+namespace Halcyon.ServiceHost
+{
+    /// <summary>
+    /// What a service tells <see cref="ServiceProgram"/> about itself: its name in configuration and in the log, the file it reads,
+    /// how its settings are read from the configuration layers, and what it adds to the host (routes, start-up checks, services).
+    /// </summary>
+    public sealed class ServiceDefinition<TSettings> where TSettings : ServiceSettings
+    {
+        /// <param name="section">The configuration section and the settings' <see cref="ServiceSettings.Section"/> (<c>OfflineMessages</c>).</param>
+        /// <param name="logTag">The tag every log line of the host carries, upper case (<c>OFFLINE MESSAGES</c>).</param>
+        /// <param name="configFileName">The file read from <c>Util.configDir()</c> unless <c>-config=</c> names another (<c>offlinemessages.toml</c>).</param>
+        /// <param name="readSettings">Reads the settings from the merged configuration.</param>
+        /// <param name="configure">Adds the service's routes and checks to the builder. Runs after the settings are known to be valid.</param>
+        public ServiceDefinition(string section, string logTag, string configFileName, Func<IConfigSource, TSettings> readSettings,
+            Action<ServiceAppBuilder, TSettings> configure)
+        {
+            Section = section ?? throw new ArgumentNullException(nameof(section));
+            LogTag = logTag ?? throw new ArgumentNullException(nameof(logTag));
+            ConfigFileName = configFileName ?? throw new ArgumentNullException(nameof(configFileName));
+            ReadSettings = readSettings ?? throw new ArgumentNullException(nameof(readSettings));
+            Configure = configure ?? throw new ArgumentNullException(nameof(configure));
+        }
+
+        public string Section { get; }
+        public string LogTag { get; }
+        public string ConfigFileName { get; }
+        public Func<IConfigSource, TSettings> ReadSettings { get; }
+        public Action<ServiceAppBuilder, TSettings> Configure { get; }
+
+        /// <summary>The service's own keys the command line may set, beyond <c>listen_address</c>, <c>port</c> and <c>shutdown_drain_seconds</c>. Never a secret.</summary>
+        public IReadOnlyList<string> CommandLineKeys { get; init; } = Array.Empty<string>();
+    }
+}

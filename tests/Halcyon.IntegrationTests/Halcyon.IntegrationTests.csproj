@@ -27,8 +27,15 @@
     <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the scaling tests can start two copies of it; not referenced as code. -->
     <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the offline message service's scaling test can start two copies of it; not referenced as code. -->
+    <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->
     <ProjectReference Include="../../tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The viewer tests' balancer stand-in, used here for the offline message service's two copies. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ViewerTests/RoundRobinProxy.cs" Link="Shared/RoundRobinProxy.cs" />
   </ItemGroup>
 
   <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The service host (ADR 0033 point 4): what every grid-side service built on Halcyon repeats, written once. The order of
+    Main (health probe, log4net, configuration layers, settings, exit codes), a Kestrel host that logs no path, header or
+    body, the ADR 0028 health endpoints and the SIGTERM drain, the region token guard, a start-up check list, an optional
+    admin API listener, and a seam for services to add their own. Not a service and not a process: a library, with no
+    database access of its own. docs/service-host.md says how to build a service on it.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Halcyon.ServiceHost</RootNamespace>
+    <Description>The shared host of Halcyon's grid-side services: health, shutdown, configuration, the region token.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../../InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.ServiceHost.Tests" />
+  </ItemGroup>
+
+</Project>

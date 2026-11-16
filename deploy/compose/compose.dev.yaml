@@ -18,7 +18,7 @@
 # (Settings, Resources, Network); docs/developing.md says how.
 #
 #   login (user server) 8002   grid server 8001   messaging server 8006   Aperture 8000
-#   inventory service 8004 (viewers) and 8005 (regions)   Test Region A 9000 (TCP and UDP)   Test Region B 9001
+#   inventory service 8004 (viewers) and 8005 (regions)   offline message service 8008   Test Region A 9000 (TCP and UDP)   Test Region B 9001
 #   MySQL 3306   WHIP 32700
 #
 # It cannot run beside the Compose test grid (the same ports). The data lives in named volumes (database, assets) and in
@@ -213,6 +213,33 @@ services:
       watch:
         - action: restart
           path: ../../artifacts/bin/Halcyon.InventoryServer/debug
+          ignore: ["**/*.pdb"]
+
+  offlinemessages:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.OfflineMessages.dll"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8008/health/ready
+      HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+      HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ../../artifacts/bin/Halcyon.OfflineMessages/debug:/app:ro
+      - ../docker/log4net.offlinemessages.config:/app/Halcyon.OfflineMessages.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/offlinemessages/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.OfflineMessages.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.OfflineMessages/debug
           ignore: ["**/*.pdb"]
 
   region-a:

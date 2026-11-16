@@ -21,3 +21,4 @@ bin/*
 !bin/Halcyon.sample.toml
 !bin/aperture.sample.toml
 !bin/inventoryserver.sample.toml
+!bin/offlinemessages.sample.toml

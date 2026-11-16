@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.AdminApi;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using OpenSim.Framework.Health;
+
+namespace Halcyon.ServiceHost
+{
+    /// <summary>
+    /// A service's HTTP side, built by <see cref="ServiceAppBuilder"/>: Kestrel on the configured address and port, the health endpoints,
+    /// and the admin API's listener when the service hosts one. <see cref="Start"/> opens the listeners; <see cref="Stop"/> closes them.
+    /// The order of a shutdown is <see cref="ServiceProgram"/>'s: readiness to 503, the drain, then <see cref="Stop"/>.
+    /// </summary>
+    public sealed class ServiceApp : IAsyncDisposable, IDisposable
+    {
+        private readonly WebApplication m_app;
+        private readonly HealthFlag m_listening;
+        private bool m_disposed;
+
+        internal ServiceApp(WebApplication app, HealthState health, HealthFlag listening, AdminApiServer adminApi)
+        {
+            m_app = app;
+            Health = health;
+            m_listening = listening;
+            AdminApiServer = adminApi;
+        }
+
+        /// <summary>What the health endpoints report. <see cref="Start"/> completes start-up; <c>Health.BeginShutdown()</c> turns readiness to 503.</summary>
+        public HealthState Health { get; }
+
+        /// <summary>The admin API listener the service hosts, or null when it hosts none or <c>[AdminApi] enabled</c> is not set in the environment.</summary>
+        public AdminApiServer AdminApiServer { get; }
+
+        /// <summary>The base addresses the service listens on, once started (with the real port when the port was 0).</summary>
+        public IReadOnlyCollection<string> Addresses
+        {
+            get { return m_app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? new List<string>(); }
+        }
+
+        /// <summary>The services of the container, for a test that wants to read what the service registered.</summary>
+        public IServiceProvider Services { get { return m_app.Services; } }
+
+        /// <exception cref="System.IO.IOException">The address is in use.</exception>
+        /// <exception cref="Halcyon.Configuration.ConfigException">The admin API cannot listen where it was told to.</exception>
+        public void Start()
+        {
+            if (m_disposed)
+                return;
+
+            m_app.StartAsync().GetAwaiter().GetResult();
+            AdminApiServer?.Start();
+            m_listening.Set();
+        }
+
+        public void Stop()
+        {
+            if (m_disposed)
+                return;
+
+            AdminApiServer?.Stop();
+            m_app.StopAsync().GetAwaiter().GetResult();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (m_disposed)
+                return;
+
+            m_disposed = true;
+            if (AdminApiServer != null)
+                await AdminApiServer.DisposeAsync();
+            await m_app.DisposeAsync();
+        }
+
+        public void Dispose()
+        {
+            DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+}

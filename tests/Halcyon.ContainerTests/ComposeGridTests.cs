@@ -65,7 +65,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "region-a", "region-b" })
+            foreach (string name in new[] { "mysql", "whip", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "region-a", "region-b" })
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));
@@ -121,7 +121,37 @@ namespace Halcyon.ContainerTests
                 ProcessResult internalHealth = Run(TimeSpan.FromSeconds(30), "docker", "exec", ContainerOf("inventoryserver"),
                     "dotnet", "/app/Halcyon.InventoryServer.dll", "--health-check");
                 Assert.That(internalHealth.ExitCode, Is.EqualTo(0), "The inventory service's own probe failed.\n" + Logs("inventoryserver"));
+
+                // The offline message service is internal: its one port (8008) is not published, so its own probe is the way in.
+                ProcessResult offlineHealth = Run(TimeSpan.FromSeconds(30), "docker", "exec", ContainerOf("offlinemessages"),
+                    "dotnet", "/app/Halcyon.OfflineMessages.dll", "--health-check");
+                Assert.That(offlineHealth.ExitCode, Is.EqualTo(0), "The offline message service's own probe failed.\n" + Logs("offlinemessages"));
             }
+        }
+
+        [Test, Order(6)]
+        public void TheOfflineMessageServiceIsNotPublishedAndAnswersItsStatusToTheGridsTokenAndToNoOneElse()
+        {
+            string ports = Run(TimeSpan.FromSeconds(30), "docker", "port", ContainerOf("net")).Output;
+            Assert.That(ports, Does.Not.Contain("8008"), "The offline message service's port is internal and must not be published.\n" + ports);
+
+            // From inside the grid's network namespace, as a region reaches it: curl, pinned by digest (curl 8.23.0, 2026-10-28).
+            string[] curl =
+            {
+                "run", "--rm", "--network", "container:" + ContainerOf("net"),
+                "curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93", "-s", "-m", "20", "-w", "\n%{http_code}",
+            };
+            string url = "http://127.0.0.1:8008/offline/v1/status";
+
+            ProcessResult good = Run(TimeSpan.FromMinutes(3), "docker", curl.Concat(new[] { "-H", "Authorization: Bearer halcyon-test-offline-token", url }).ToArray());
+            Assert.That(good.Output.Trim(), Does.EndWith("200"), good.Output + "\n" + Logs("offlinemessages"));
+            Assert.That(good.Output, Does.Contain("\"service\":\"offline-messages\""));
+
+            ProcessResult none = Run(TimeSpan.FromMinutes(1), "docker", curl.Concat(new[] { url }).ToArray());
+            Assert.That(none.Output.Trim(), Does.EndWith("401"), none.Output);
+
+            ProcessResult wrong = Run(TimeSpan.FromMinutes(1), "docker", curl.Concat(new[] { "-H", "Authorization: Bearer not-the-grids-token-at-all", url }).ToArray());
+            Assert.That(wrong.Output.Trim(), Does.EndWith("401"), wrong.Output);
         }
 
         [Test, Order(4)]

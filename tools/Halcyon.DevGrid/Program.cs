@@ -90,7 +90,7 @@ namespace Halcyon.DevGrid
         private static string Service(List<string> words)
         {
             if (words.Count < 2)
-                throw new ArgumentException("name a service (userserver, gridserver, messagingserver, aperture, inventoryserver, region-a, region-b)");
+                throw new ArgumentException("name a service (userserver, gridserver, messagingserver, aperture, inventoryserver, offlinemessages, region-a, region-b)");
             return words[1];
         }
 
