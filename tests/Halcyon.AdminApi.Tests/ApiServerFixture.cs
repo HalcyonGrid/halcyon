@@ -11,12 +11,12 @@ namespace Halcyon.AdminApi.Tests
     /// <summary>An admin API server on a free loopback port, and a client for it.</summary>
     internal sealed class ApiServerFixture : IDisposable
     {
-        public ApiServerFixture(Action<AdminApiSettings> configure = null, IEnumerable<AdminApiRouteGroup> groups = null, HttpMessageHandler handler = null, Func<bool> isUp = null)
+        public ApiServerFixture(Action<AdminApiSettings> configure = null, IEnumerable<AdminApiRouteGroup> groups = null, HttpMessageHandler handler = null, Func<bool> isUp = null, Halcyon.AdminApi.Tokens.ITokenStore tokenStore = null)
         {
             Settings = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" };
             configure?.Invoke(Settings);
 
-            Server = new AdminApiServer(Settings, groups, isUp);
+            Server = new AdminApiServer(Settings, groups, isUp, tokenStore);
             Server.Start();
 
             BaseAddress = new Uri(Server.Addresses.First());

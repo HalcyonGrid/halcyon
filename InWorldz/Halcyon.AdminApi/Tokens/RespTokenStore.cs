@@ -1,0 +1,471 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the owner nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.Configuration;
+using StackExchange.Redis;
+
+namespace Halcyon.AdminApi.Tokens
+{
+    /// <summary>
+    /// The token store on a RESP server (ADR 0019 point 4; <c>[AdminApi] token_store = "resp"</c>): Valkey, Garnet or
+    /// Redis, shared by every process of a grid, through StackExchange.Redis. Plain commands only (strings, sorted sets,
+    /// <c>MULTI</c>/<c>EXEC</c>, <c>TIME</c>): no scripting and no modules, so each server's default configuration works.
+    ///
+    /// Keys:
+    /// <list type="bullet">
+    /// <item><c>halcyon:token:&lt;sha256 hex&gt;</c>: the principal document, with the sliding lifetime as its TTL, never past the cap.</item>
+    /// <item><c>halcyon:notbefore:&lt;user id&gt;</c>: the user's not-valid-before marker, Unix milliseconds, no TTL.</item>
+    /// <item><c>halcyon:tokenid:&lt;token id&gt;</c>: the token's record (hash, user, last use), with the cap as its TTL.</item>
+    /// <item><c>halcyon:tokens:&lt;user id&gt;</c>: a sorted set of the user's token ids scored by cap, trimmed lazily; for display only.</item>
+    /// <item><c>halcyon:throttle:&lt;key&gt;</c>: a login-throttle counter with its window as TTL.</item>
+    /// </list>
+    /// Issue times and markers come from the server's clock (<c>TIME</c>), so processes whose clocks differ agree on them.
+    /// </summary>
+    public sealed class RespTokenStore : ITokenStore
+    {
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        public const string KeyPrefix = "halcyon:";
+
+        private readonly ConnectionMultiplexer m_connection;
+        private readonly IDatabase m_db;
+        private bool m_disposed;
+
+        private RespTokenStore(ConnectionMultiplexer connection)
+        {
+            m_connection = connection;
+            m_db = connection.GetDatabase();
+            m_connection.ConnectionFailed += (sender, e) =>
+                m_log.WarnFormat("[ADMIN API]: Lost the connection to the RESP token store ({0}); admin requests are refused until it is back.", e.FailureType);
+            m_connection.ConnectionRestored += (sender, e) =>
+                m_log.Info("[ADMIN API]: The RESP token store is reachable again.");
+        }
+
+        /// <summary>
+        /// Connects to the server and checks that it answers the commands the store uses.
+        /// </summary>
+        /// <param name="connection">A StackExchange.Redis configuration string (<c>host:6379,password=...</c>). A secret: it is never logged or quoted.</param>
+        /// <exception cref="ConfigException">The string does not parse, or the server cannot be reached or refuses a command. The message names the server's address, never the password.</exception>
+        public static RespTokenStore Connect(string connection)
+        {
+            if (String.IsNullOrWhiteSpace(connection))
+                throw new ConfigException("[AdminApi] token_store is \"resp\" but no RESP server is configured.");
+
+            ConfigurationOptions options;
+            try
+            {
+                options = ConfigurationOptions.Parse(connection);
+            }
+            catch (Exception e) when (e is ArgumentException || e is FormatException || e is NotSupportedException)
+            {
+                // The parser's message can quote the string, password and all.
+                throw new ConfigException("[AdminApi] resp_connection is not a StackExchange.Redis configuration string (" + e.GetType().Name + ").");
+            }
+
+            // Exceptions without key names (a key holds a hash) and nothing the library logs on its own.
+            options.IncludeDetailInExceptions = false;
+            options.IncludePerformanceCountersInExceptions = false;
+            options.LoggerFactory = null;
+            options.AbortOnConnectFail = true;
+
+            // Fail closed at once while the server is away, rather than holding admin requests until a timeout.
+            options.BacklogPolicy = BacklogPolicy.FailFast;
+            if (String.IsNullOrEmpty(options.ClientName))
+                options.ClientName = "halcyon-admin-api";
+
+            string servers = options.EndPoints.Count == 0 ? "(no address)" : String.Join(", ", options.EndPoints.Select(Format));
+
+            ConnectionMultiplexer multiplexer;
+            try
+            {
+                multiplexer = ConnectionMultiplexer.Connect(options);
+            }
+            catch (Exception e) when (IsStoreFailure(e))
+            {
+                throw new ConfigException("[AdminApi] the RESP token store at " + servers + " cannot be reached (" + e.GetType().Name + "). "
+                    + "The admin API does not start without its token store; check resp_connection and that the server is running.");
+            }
+
+            RespTokenStore store = new RespTokenStore(multiplexer);
+            try
+            {
+                // Every command family the store uses, against a key of its own that expires at once.
+                RedisKey probe = KeyPrefix + "probe:" + Guid.NewGuid().ToString("N");
+                IDatabase db = store.m_db;
+                store.ServerNow().GetAwaiter().GetResult();
+                db.StringSet(probe, "1", TimeSpan.FromSeconds(10));
+                db.StringGet(new RedisKey[] { probe, probe });
+                db.KeyExpire(probe, TimeSpan.FromSeconds(10));
+                db.KeyDelete(probe);
+                db.SortedSetAdd(probe, "probe", Double.PositiveInfinity);
+                db.SortedSetRemoveRangeByScore(probe, Double.NegativeInfinity, 0);
+                db.KeyDelete(probe);
+                ITransaction transaction = db.CreateTransaction();
+                _ = transaction.StringIncrementAsync(probe);
+                _ = transaction.KeyDeleteAsync(probe);
+                if (!transaction.Execute())
+                    throw new RedisException("The probe transaction did not run.");
+            }
+            catch (Exception e) when (IsStoreFailure(e))
+            {
+                store.Dispose();
+                throw new ConfigException("[AdminApi] the RESP token store at " + servers + " refused a command the admin API needs (" + e.GetType().Name + "). "
+                    + "It needs strings, sorted sets, MULTI/EXEC and TIME, which Valkey, Garnet and Redis all have by default.");
+            }
+
+            m_log.InfoFormat("[ADMIN API]: Token store: the RESP server at {0}.", servers);
+            return store;
+        }
+
+        private static string Format(System.Net.EndPoint endpoint)
+        {
+            return endpoint is System.Net.DnsEndPoint dns ? dns.Host + ":" + dns.Port : endpoint.ToString();
+        }
+
+        public bool IsAvailable
+        {
+            get { return !m_disposed && m_connection.IsConnected; }
+        }
+
+        private static RedisKey DocumentKey(string hash)
+        {
+            return KeyPrefix + "token:" + hash;
+        }
+
+        private static RedisKey RecordKey(string tokenId)
+        {
+            return KeyPrefix + "tokenid:" + tokenId;
+        }
+
+        private static RedisKey NotBeforeKey(Guid userId)
+        {
+            return KeyPrefix + "notbefore:" + userId.ToString("D");
+        }
+
+        private static RedisKey ListKey(Guid userId)
+        {
+            return KeyPrefix + "tokens:" + userId.ToString("D");
+        }
+
+        private static RedisKey ThrottleKey(string key)
+        {
+            return KeyPrefix + "throttle:" + key;
+        }
+
+        public Task<IssuedToken> CreateAsync(NewPrincipal principal)
+        {
+            TokenRules.Check(principal);
+            return Guard(async () =>
+            {
+                string token = TokenRules.NewToken(principal.UserId);
+                Guid userId;
+                string hash;
+                string tokenId;
+                if (!TokenRules.TryParse(token, out userId, out hash, out tokenId))
+                    throw new InvalidOperationException("A new token does not parse.");
+
+                DateTimeOffset now = await ServerNow();
+                PrincipalDocument document = TokenRules.Build(principal, tokenId, now);
+                string json = TokenRules.Serialize(document);
+
+                // One transaction: the record that lets it be revoked by identifier exists whenever the document does.
+                ITransaction transaction = m_db.CreateTransaction();
+                Task<bool> record = transaction.StringSetAsync(RecordKey(tokenId), TokenRules.Serialize(new TokenRecord { Hash = hash, UserId = userId }),
+                    TokenRules.RecordLifetime(document, now), When.Always);
+                Task<bool> listed = transaction.SortedSetAddAsync(ListKey(userId), tokenId, TokenRules.ListScore(document));
+                Task<long> trimmed = transaction.SortedSetRemoveRangeByScoreAsync(ListKey(userId), Double.NegativeInfinity, now.ToUnixTimeMilliseconds());
+                Task<bool> stored = transaction.StringSetAsync(DocumentKey(hash), json, TokenRules.DocumentLifetime(document, now), When.Always);
+                if (!await transaction.ExecuteAsync())
+                    throw new RedisException("The token transaction did not run.");
+                await Task.WhenAll(record, listed, trimmed, stored);
+                if (!stored.Result || !record.Result)
+                    throw new RedisException("The token was not stored.");
+
+                return new IssuedToken(token, TokenRules.DeserializeDocument(json));
+            });
+        }
+
+        public Task<TokenCheck> ValidateAsync(string token)
+        {
+            Guid userId;
+            string hash;
+            string tokenId;
+            if (!TokenRules.TryParse(token, out userId, out hash, out tokenId))
+            {
+                ThrowIfDisposed();
+                return Task.FromResult(TokenCheck.Refused(TokenRefusal.Malformed));
+            }
+
+            return Guard(async () =>
+            {
+                // One read: the document, the user's marker and the token's record.
+                RedisValue[] values = await m_db.StringGetAsync(new[] { DocumentKey(hash), NotBeforeKey(userId), RecordKey(tokenId) });
+                DateTimeOffset now = TokenRules.Truncate(DateTimeOffset.UtcNow);
+
+                PrincipalDocument document = TokenRules.DeserializeDocument(values[0].IsNull ? null : values[0].ToString());
+                if (document == null && !values[0].IsNull)
+                    m_log.Warn("[ADMIN API]: A token's document in the store is not one the admin API wrote; the token is refused.");
+
+                TokenRefusal refusal = TokenRules.Judge(document, userId, tokenId, ReadMarker(values[1]), now);
+                if (refusal != TokenRefusal.None)
+                    return TokenCheck.Refused(refusal);
+
+                TokenRecord record = TokenRules.DeserializeRecord(values[2].IsNull ? null : values[2].ToString());
+                if (TokenRules.RefreshDue(record?.LastUsedAt, document.IdleTimeout, now))
+                {
+                    IBatch batch = m_db.CreateBatch();
+                    Task<bool> extended = document.IdleTimeout == null
+                        ? Task.FromResult(true)
+                        : batch.KeyExpireAsync(DocumentKey(hash), TokenRules.DocumentLifetime(document, now));
+                    Task<bool> touched = record == null
+                        ? Task.FromResult(true)
+                        : batch.StringSetAsync(RecordKey(tokenId), TokenRules.Serialize(new TokenRecord { Hash = record.Hash, UserId = record.UserId, LastUsedAt = now }),
+                            TokenRules.RecordLifetime(document, now), When.Exists);
+                    batch.Execute();
+                    await Task.WhenAll(extended, touched);
+
+                    // EXPIRE on a key that is gone does not bring it back: the token was revoked or lapsed while this read it.
+                    if (!extended.Result)
+                        return TokenCheck.Refused(TokenRefusal.Unknown);
+                }
+
+                return TokenCheck.Valid(document);
+            });
+        }
+
+        public Task<bool> RevokeAsync(string tokenId)
+        {
+            if (!TokenRules.IsTokenId(tokenId))
+            {
+                ThrowIfDisposed();
+                return Task.FromResult(false);
+            }
+
+            return Guard(async () =>
+            {
+                RedisValue value = await m_db.StringGetAsync(RecordKey(tokenId));
+                TokenRecord record = TokenRules.DeserializeRecord(value.IsNull ? null : value.ToString());
+                if (record == null)
+                    return false;
+
+                ITransaction transaction = m_db.CreateTransaction();
+                Task<bool> deleted = transaction.KeyDeleteAsync(DocumentKey(record.Hash));
+                Task<bool> forgotten = transaction.KeyDeleteAsync(RecordKey(tokenId));
+                Task<bool> unlisted = transaction.SortedSetRemoveAsync(ListKey(record.UserId), tokenId);
+                if (!await transaction.ExecuteAsync())
+                    throw new RedisException("The revocation transaction did not run.");
+                await Task.WhenAll(deleted, forgotten, unlisted);
+                return deleted.Result;
+            });
+        }
+
+        public Task<DateTimeOffset> RevokeAllAsync(Guid userId)
+        {
+            return Guard(async () =>
+            {
+                long marker = TokenRules.NotBeforeFor(await ServerNow());
+                await m_db.StringSetAsync(NotBeforeKey(userId), marker);
+                return DateTimeOffset.FromUnixTimeMilliseconds(marker);
+            });
+        }
+
+        public Task<TokenSummary> FindAsync(string tokenId)
+        {
+            if (!TokenRules.IsTokenId(tokenId))
+            {
+                ThrowIfDisposed();
+                return Task.FromResult<TokenSummary>(null);
+            }
+
+            return Guard(async () =>
+            {
+                RedisValue value = await m_db.StringGetAsync(RecordKey(tokenId));
+                TokenRecord record = TokenRules.DeserializeRecord(value.IsNull ? null : value.ToString());
+                if (record == null)
+                    return null;
+                RedisValue[] values = await m_db.StringGetAsync(new[] { DocumentKey(record.Hash), NotBeforeKey(record.UserId) });
+                return Summary(record, tokenId, values[0], values[1]);
+            });
+        }
+
+        public Task<IReadOnlyList<TokenSummary>> ListAsync(Guid userId)
+        {
+            return Guard<IReadOnlyList<TokenSummary>>(async () =>
+            {
+                DateTimeOffset now = TokenRules.Truncate(DateTimeOffset.UtcNow);
+                RedisKey list = ListKey(userId);
+                await m_db.SortedSetRemoveRangeByScoreAsync(list, Double.NegativeInfinity, now.ToUnixTimeMilliseconds());
+                RedisValue[] ids = await m_db.SortedSetRangeByScoreAsync(list, take: TokenRules.MaxListed);
+                string[] tokenIds = ids.Select(id => id.ToString()).Where(TokenRules.IsTokenId).ToArray();
+                if (tokenIds.Length == 0)
+                    return Array.Empty<TokenSummary>();
+
+                RedisValue[] recordValues = await m_db.StringGetAsync(tokenIds.Select(RecordKey).ToArray());
+                TokenRecord[] records = recordValues.Select(v => TokenRules.DeserializeRecord(v.IsNull ? null : v.ToString())).ToArray();
+
+                List<RedisKey> keys = new List<RedisKey> { NotBeforeKey(userId) };
+                keys.AddRange(records.Where(r => r != null).Select(r => DocumentKey(r.Hash)));
+                RedisValue[] values = await m_db.StringGetAsync(keys.ToArray());
+
+                List<TokenSummary> summaries = new List<TokenSummary>();
+                List<RedisValue> gone = new List<RedisValue>();
+                int next = 1;
+                for (int i = 0; i < tokenIds.Length; i++)
+                {
+                    if (records[i] == null)
+                    {
+                        gone.Add(tokenIds[i]);
+                        continue;
+                    }
+
+                    TokenSummary summary = Summary(records[i], tokenIds[i], values[next++], values[0]);
+                    if (summary != null && summary.Principal.UserId == userId)
+                        summaries.Add(summary);
+                }
+
+                // Lazy trimming: identifiers whose record has gone (revoked elsewhere, or lapsed).
+                if (gone.Count > 0)
+                    await m_db.SortedSetRemoveAsync(list, gone.ToArray());
+
+                return summaries.OrderBy(s => s.Principal.IssuedAt).ToList();
+            });
+        }
+
+        public Task<ThrottleCount> IncrementThrottleAsync(string key, TimeSpan window)
+        {
+            TokenRules.CheckThrottle(key, window);
+            return Guard(async () =>
+            {
+                RedisKey redisKey = ThrottleKey(key);
+                IBatch batch = m_db.CreateBatch();
+                Task<long> counted = batch.StringIncrementAsync(redisKey);
+                Task<TimeSpan?> left = batch.KeyTimeToLiveAsync(redisKey);
+                batch.Execute();
+                long count = await counted;
+                TimeSpan? ttl = await left;
+
+                // Not atomic with the increment, but self-healing: whichever attempt finds the counter without an expiry
+                // gives it one, so a counter can never lock anyone out for good.
+                if (ttl == null)
+                {
+                    await m_db.KeyExpireAsync(redisKey, window);
+                    ttl = window;
+                }
+
+                return new ThrottleCount(count, ttl.Value);
+            });
+        }
+
+        public Task<long> GetThrottleAsync(string key)
+        {
+            TokenRules.CheckThrottle(key, null);
+            return Guard(async () =>
+            {
+                RedisValue value = await m_db.StringGetAsync(ThrottleKey(key));
+                long count;
+                return !value.IsNull && value.TryParse(out count) ? count : 0L;
+            });
+        }
+
+        public Task ResetThrottleAsync(string key)
+        {
+            TokenRules.CheckThrottle(key, null);
+            return Guard(async () =>
+            {
+                await m_db.KeyDeleteAsync(ThrottleKey(key));
+                return true;
+            });
+        }
+
+        private static TokenSummary Summary(TokenRecord record, string tokenId, RedisValue documentValue, RedisValue markerValue)
+        {
+            PrincipalDocument document = TokenRules.DeserializeDocument(documentValue.IsNull ? null : documentValue.ToString());
+            DateTimeOffset now = TokenRules.Truncate(DateTimeOffset.UtcNow);
+            if (TokenRules.Judge(document, record.UserId, tokenId, ReadMarker(markerValue), now) != TokenRefusal.None)
+                return null;
+            return new TokenSummary(document, record.LastUsedAt);
+        }
+
+        private static long? ReadMarker(RedisValue value)
+        {
+            long marker;
+            if (value.IsNull)
+                return null;
+
+            // A marker that is not a number cannot be trusted to be in the past: refuse everything for that user.
+            return value.TryParse(out marker) ? marker : Int64.MaxValue;
+        }
+
+        /// <summary>The server's clock (<c>TIME</c>), whole milliseconds.</summary>
+        private async Task<DateTimeOffset> ServerNow()
+        {
+            RedisResult result = await m_db.ExecuteAsync("TIME");
+            RedisResult[] parts = (RedisResult[])result;
+            long seconds = (long)parts[0];
+            long microseconds = (long)parts[1];
+            return DateTimeOffset.FromUnixTimeMilliseconds(seconds * 1000 + microseconds / 1000);
+        }
+
+        private async Task<T> Guard<T>(Func<Task<T>> operation)
+        {
+            ThrowIfDisposed();
+            try
+            {
+                return await operation();
+            }
+            catch (Exception e) when (IsStoreFailure(e))
+            {
+                // The type only: the library's messages can name keys, and a key holds a hash.
+                m_log.WarnFormat("[ADMIN API]: The RESP token store failed ({0}); the request is refused.", e.GetType().Name);
+                throw new TokenStoreUnavailableException();
+            }
+        }
+
+        private static bool IsStoreFailure(Exception e)
+        {
+            return e is RedisException || e is TimeoutException || e is ObjectDisposedException || e is InvalidCastException
+                || (e is AggregateException aggregate && aggregate.InnerExceptions.All(IsStoreFailure));
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (m_disposed)
+                throw new TokenStoreUnavailableException();
+        }
+
+        public void Dispose()
+        {
+            if (m_disposed)
+                return;
+            m_disposed = true;
+            m_connection.Dispose();
+        }
+    }
+}

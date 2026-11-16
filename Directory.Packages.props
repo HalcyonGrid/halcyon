@@ -41,6 +41,8 @@
   <ItemGroup Label="Admin API">
     <!-- OpenAPI document generation for the admin API (ADR 0019, 0031). 11.0.0 released 2026-11-10, with the shared framework it matches. -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <!-- The RESP token store (ADR 0019 point 4): Valkey, Garnet or Redis. 3.4.35 released 2026-11-12, MIT; seredis/StackExchange.Redis is active. -->
+    <PackageVersion Include="StackExchange.Redis" Version="3.4.35" />
   </ItemGroup>
 
   <ItemGroup Label="Physics">
@@ -68,6 +70,7 @@
     <PackageVersion Include="CompareNETObjects" Version="4.84.0" />
     <PackageVersion Include="Testcontainers" Version="4.16.0" />
     <PackageVersion Include="Testcontainers.MySql" Version="4.16.0" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.16.0" />
   </ItemGroup>
 
 </Project>

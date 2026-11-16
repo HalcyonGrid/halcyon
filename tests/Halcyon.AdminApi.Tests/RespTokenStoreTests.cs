@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
+using Halcyon.AdminApi.Tokens;
+using NUnit.Framework;
+using StackExchange.Redis;
+using Testcontainers.Redis;
+
+namespace Halcyon.AdminApi.Tests
+{
+    /// <summary>
+    /// The contract against <see cref="RespTokenStore"/> on the two servers ADR 0019 recommends, each in its default
+    /// configuration (no scripting, no modules), started by Testcontainers (ADR 0015). Needs Docker: category Integration.
+    /// </summary>
+    [TestFixture(Valkey)]
+    [TestFixture(Garnet)]
+    [Category("Integration")]
+    public class RespTokenStoreTests : TokenStoreContract
+    {
+        public const string Valkey = "valkey/valkey:9.1";
+        public const string Garnet = "ghcr.io/microsoft/garnet:2.2.12";
+
+        /// <summary>Short timeouts so a server that is gone is noticed within the test.</summary>
+        private const string Timeouts = ",connectTimeout=3000,syncTimeout=3000,asyncTimeout=3000";
+
+        private readonly string m_image;
+        private IContainer m_server;
+        private string m_connection;
+        private ConnectionMultiplexer m_inspector;
+
+        public RespTokenStoreTests(string image)
+        {
+            m_image = image;
+        }
+
+        internal static IContainer BuildServer(string image)
+        {
+            if (image == Garnet)
+            {
+                // Garnet's image has no redis-cli for the Redis module's readiness check; it logs the same line Redis does.
+                return new ContainerBuilder(image)
+                    .WithPortBinding(6379, true)
+                    .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+                    .WithLabel("halcyon.integration-tests", "resp")
+                    .Build();
+            }
+
+            return new RedisBuilder(image)
+                .WithLabel("halcyon.integration-tests", "resp")
+                .Build();
+        }
+
+        internal static string ConnectionOf(IContainer server)
+        {
+            return server.Hostname + ":" + server.GetMappedPublicPort(6379);
+        }
+
+        [OneTimeSetUp]
+        public async Task StartServer()
+        {
+            m_server = BuildServer(m_image);
+            await m_server.StartAsync();
+            m_connection = ConnectionOf(m_server);
+            m_inspector = await ConnectionMultiplexer.ConnectAsync(m_connection);
+        }
+
+        [OneTimeTearDown]
+        public async Task StopServer()
+        {
+            m_inspector?.Dispose();
+            if (m_server != null)
+                await m_server.DisposeAsync();
+        }
+
+        protected override ITokenStore OpenStore()
+        {
+            return RespTokenStore.Connect(m_connection + Timeouts);
+        }
+
+        protected override async Task<(ITokenStore Store, Func<Task> TakeDown)> OpenStoreToTakeDown()
+        {
+            IContainer server = BuildServer(m_image);
+            await server.StartAsync();
+            RespTokenStore store = RespTokenStore.Connect(ConnectionOf(server) + Timeouts);
+            return (store, async () => await server.DisposeAsync());
+        }
+
+        private IDatabase Inspect
+        {
+            get { return m_inspector.GetDatabase(); }
+        }
+
+        private List<RedisKey> HalcyonKeys()
+        {
+            IServer server = m_inspector.GetServer(m_inspector.GetEndPoints().Single());
+            return server.Keys(pattern: "halcyon:*").ToList();
+        }
+
+        [Test]
+        public async Task Keys_AreTheDocumentedOnesAndHoldNoToken()
+        {
+            Guid user = Guid.NewGuid();
+            IssuedToken issued = await Store.CreateAsync(Login(user));
+            await Store.ValidateAsync(issued.Token);
+            await Store.RevokeAllAsync(Guid.NewGuid());
+            string hash = HashOf(issued.Token);
+
+            Assert.That((string)await Inspect.StringGetAsync("halcyon:token:" + hash), Is.Not.Null, "the document is under the token's SHA-256");
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:token:" + hash), Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromMinutes(60)));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:tokenid:" + issued.Principal.TokenId), Is.Not.Null.And.GreaterThan(TimeSpan.FromHours(11)));
+            Assert.That(await Inspect.SortedSetScoreAsync("halcyon:tokens:" + user.ToString("D"), issued.Principal.TokenId),
+                Is.EqualTo(issued.Principal.ExpiresAt.Value.ToUnixTimeMilliseconds()));
+
+            foreach (RedisKey key in HalcyonKeys())
+            {
+                string name = key.ToString();
+                Assert.That(name, Does.Match("^halcyon:(token|tokenid|tokens|notbefore|throttle):"), name);
+                Assert.That(name, Does.Not.Contain(issued.Token));
+                RedisType type = await Inspect.KeyTypeAsync(key);
+                string value = type == RedisType.String
+                    ? (string)await Inspect.StringGetAsync(key)
+                    : String.Join(",", (await Inspect.SortedSetRangeByRankAsync(key)).Select(v => v.ToString()));
+                Assert.That(value, Does.Not.Contain(issued.Token), name);
+            }
+        }
+
+        [Test]
+        public async Task Validate_RefusesADocumentThatDoesNotMatchItsToken()
+        {
+            Guid user = Guid.NewGuid();
+            IssuedToken issued = await Store.CreateAsync(Login(user));
+            string key = "halcyon:token:" + HashOf(issued.Token);
+
+            // Something with write access to the store puts another user's id in the document: refused, not trusted.
+            string forged = ((string)await Inspect.StringGetAsync(key)).Replace(user.ToString("D"), Guid.NewGuid().ToString("D"));
+            await Inspect.StringSetAsync(key, forged, TimeSpan.FromMinutes(5));
+            Assert.That((await Store.ValidateAsync(issued.Token)).Refusal, Is.EqualTo(TokenRefusal.Unknown));
+
+            using (LogCapture log = new LogCapture())
+            {
+                await Inspect.StringSetAsync(key, "{not json", TimeSpan.FromMinutes(5));
+                Assert.That((await Store.ValidateAsync(issued.Token)).Refusal, Is.EqualTo(TokenRefusal.Unknown));
+                Assert.That(log.Lines, Has.Some.Contains("not one the admin API wrote"));
+                Assert.That(String.Join("\n", log.Lines), Does.Not.Contain(HashOf(issued.Token)));
+            }
+        }
+
+        [Test]
+        public async Task Validate_AMarkerThatIsNotANumberRefusesEverything()
+        {
+            Guid user = Guid.NewGuid();
+            IssuedToken issued = await Store.CreateAsync(Login(user));
+
+            await Inspect.StringSetAsync("halcyon:notbefore:" + user.ToString("D"), "garbage");
+
+            Assert.That((await Store.ValidateAsync(issued.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked));
+        }
+
+        [Test]
+        public async Task Throttle_ACounterLeftWithoutAnExpiryGetsOne()
+        {
+            string key = "name:" + Guid.NewGuid().ToString("N");
+            await Inspect.StringSetAsync("halcyon:throttle:" + key, 4);
+
+            ThrottleCount count = await Store.IncrementThrottleAsync(key, TimeSpan.FromSeconds(30));
+
+            Assert.That(count.Count, Is.EqualTo(5));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:throttle:" + key), Is.Not.Null);
+        }
+
+        [Test]
+        public async Task Settings_OpenTheRespStoreFromTheConnection()
+        {
+            AdminApiSettings settings = new AdminApiSettings { Enabled = true, TokenStore = "resp", RespConnection = m_connection };
+            Assert.That(settings.Problems(), Is.Empty);
+
+            using ITokenStore store = AdminApiServer.OpenTokenStore(settings);
+
+            Assert.That(store, Is.InstanceOf<RespTokenStore>());
+            IssuedToken issued = await store.CreateAsync(Login(Guid.NewGuid()));
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True, "another connection to the same server sees it");
+        }
+    }
+}

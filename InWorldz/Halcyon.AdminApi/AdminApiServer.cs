@@ -34,6 +34,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -72,13 +73,24 @@ namespace Halcyon.AdminApi
         private readonly WebApplication m_app;
         private readonly ListenEndpoint m_endpoint;
         private readonly X509Certificate2 m_certificate;
+        private readonly ITokenStore m_tokenStore;
+        private readonly bool m_ownsTokenStore;
         private bool m_disposed;
 
         /// <param name="settings">The <c>[AdminApi]</c> section; its <see cref="AdminApiSettings.Problems"/> must be empty.</param>
         /// <param name="groups">The route groups this process serves.</param>
-        /// <param name="isUp">What <c>GET /v1/health</c> reports; null is always up. A check that throws is down.</param>
-        /// <exception cref="ConfigException">The settings have a problem, or the TLS certificate cannot be loaded.</exception>
-        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null)
+        /// <param name="isUp">
+        /// Whether the process is up; null is always up. A check that throws is down. <c>GET /v1/health</c> reports up only
+        /// while this is true and the token store can be reached.
+        /// </param>
+        /// <param name="tokenStore">
+        /// The token store, owned by the caller. Null: the server opens the one <c>[AdminApi] token_store</c> names
+        /// (<see cref="OpenTokenStore"/>) and disposes it with itself. Routes get it from the services (<see cref="ITokenStore"/>).
+        /// </param>
+        /// <exception cref="ConfigException">
+        /// The settings have a problem, the TLS certificate cannot be loaded, or the RESP token store cannot be reached.
+        /// </exception>
+        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, ITokenStore tokenStore = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -94,8 +106,32 @@ namespace Halcyon.AdminApi
 
             RouteGroups = groupList.Select(g => g.Name).ToArray();
             m_endpoint = settings.Endpoint;
-            X509Certificate2 certificate = settings.TlsEnabled ? LoadCertificate(settings) : null;
-            m_certificate = certificate;
+
+            m_ownsTokenStore = tokenStore == null;
+            m_tokenStore = tokenStore ?? OpenTokenStore(settings);
+            try
+            {
+                m_certificate = settings.TlsEnabled ? LoadCertificate(settings) : null;
+                m_app = Build(settings, groupList, isUp);
+            }
+            catch
+            {
+                if (m_ownsTokenStore)
+                    m_tokenStore.Dispose();
+                m_certificate?.Dispose();
+                throw;
+            }
+
+            if (!settings.TlsEnabled && !m_endpoint.IsLoopback)
+            {
+                m_log.WarnFormat("[ADMIN API]: Listening on {0} without TLS: passwords and tokens cross the network in the clear "
+                    + "unless a proxy in front terminates TLS. Set [AdminApi] tls_certificate, or keep the listener on loopback.", m_endpoint);
+            }
+        }
+
+        private WebApplication Build(AdminApiSettings settings, List<AdminApiRouteGroup> groupList, Func<bool> isUp)
+        {
+            X509Certificate2 certificate = m_certificate;
 
             WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
             {
@@ -139,9 +175,11 @@ namespace Halcyon.AdminApi
                     .WithHeaders("Authorization", "Content-Type", "Last-Event-ID")));
             }
 
-            m_app = builder.Build();
+            builder.Services.AddSingleton<ITokenStore>(m_tokenStore);
 
-            m_app.Use(async (context, next) =>
+            WebApplication app = builder.Build();
+
+            app.Use(async (context, next) =>
             {
                 context.Response.OnStarting(() =>
                 {
@@ -174,22 +212,43 @@ namespace Halcyon.AdminApi
                 }
             });
 
-            m_app.UseStatusCodePages(context => WriteError(context.HttpContext, context.HttpContext.Response.StatusCode));
-            m_app.UseRouting();
+            app.UseStatusCodePages(context => WriteError(context.HttpContext, context.HttpContext.Response.StatusCode));
+            app.UseRouting();
             if (origins.Count > 0)
-                m_app.UseCors();
+                app.UseCors();
 
-            m_app.MapOpenApi("/{documentName}/openapi.json");
-            CoreEndpoints.Map(m_app, RouteGroups, isUp);
+            // Fail closed: the API reports down while its token store cannot be reached (ADR 0019 point 5).
+            ITokenStore store = m_tokenStore;
+            app.MapOpenApi("/{documentName}/openapi.json");
+            CoreEndpoints.Map(app, RouteGroups, () => (isUp == null || isUp()) && store.IsAvailable);
 
             foreach (AdminApiRouteGroup group in groupList)
-                group.Map(m_app.MapGroup("/" + Version + "/" + group.Name));
+                group.Map(app.MapGroup("/" + Version + "/" + group.Name));
 
-            if (!settings.TlsEnabled && !m_endpoint.IsLoopback)
-            {
-                m_log.WarnFormat("[ADMIN API]: Listening on {0} without TLS: passwords and tokens cross the network in the clear "
-                    + "unless a proxy in front terminates TLS. Set [AdminApi] tls_certificate, or keep the listener on loopback.", m_endpoint);
-            }
+            return app;
+        }
+
+        /// <summary>The token store the API uses; routes get the same one from the services as <see cref="ITokenStore"/>.</summary>
+        public ITokenStore TokenStore
+        {
+            get { return m_tokenStore; }
+        }
+
+        /// <summary>
+        /// The token store <c>[AdminApi] token_store</c> names: in this process, or on the RESP server, connected and checked.
+        /// </summary>
+        /// <exception cref="ConfigException">The RESP server cannot be reached or refuses a command it needs. The message never holds the connection's password.</exception>
+        public static ITokenStore OpenTokenStore(AdminApiSettings settings)
+        {
+            if (settings == null)
+                throw new ArgumentNullException(nameof(settings));
+
+            if (settings.TokenStoreKind == TokenStoreKind.Resp)
+                return RespTokenStore.Connect(settings.EffectiveRespConnection());
+
+            m_log.Info("[ADMIN API]: Token store: in this process. Tokens vanish when it stops and no other process sees them; "
+                + "a grid with several processes hosting the API needs [AdminApi] token_store = \"resp\".");
+            return new MemoryTokenStore();
         }
 
         /// <summary>The route groups this process serves, in the order given.</summary>
@@ -321,6 +380,8 @@ namespace Halcyon.AdminApi
             m_disposed = true;
             await m_app.DisposeAsync();
             m_certificate?.Dispose();
+            if (m_ownsTokenStore)
+                m_tokenStore.Dispose();
         }
 
         public void Dispose()
