@@ -126,31 +126,64 @@ namespace Halcyon.AdminApi.Tokens
             }
 
             RespTokenStore store = new RespTokenStore(multiplexer, localClock);
-            DateTimeOffset serverNow;
+            DateTimeOffset serverNow = default;
+            string family = "TIME";
             try
             {
-                // Every command family the store uses, against a key of its own that expires at once.
-                RedisKey probe = KeyPrefix + "probe:" + Guid.NewGuid().ToString("N");
+                // Every command the store uses, each family once (review L5), against keys of its own that expire at once, so a
+                // server with a command filter or an ACL refuses at start-up rather than at the first login. A refusal names the
+                // family, never a key.
+                string probeId = Guid.NewGuid().ToString("N");
+                RedisKey probe = KeyPrefix + "probe:" + probeId;
+                RedisKey other = KeyPrefix + "probe:" + probeId + ":other";
+                RedisKey set = KeyPrefix + "probe:" + probeId + ":set";
                 IDatabase db = store.m_db;
+                TimeSpan brief = TimeSpan.FromSeconds(10);
+
                 serverNow = store.ServerNow().GetAwaiter().GetResult();
-                db.StringSet(probe, "1", TimeSpan.FromSeconds(10));
-                db.StringGet(new RedisKey[] { probe, probe });
-                db.KeyExpire(probe, TimeSpan.FromSeconds(10));
-                db.KeyDelete(probe);
-                db.SortedSetAdd(probe, "probe", Double.PositiveInfinity);
-                db.SortedSetRemoveRangeByScore(probe, Double.NegativeInfinity, 0);
-                db.KeyDelete(probe);
+
+                family = "strings (SET PX, SET XX, MGET of two keys, PEXPIRE, PEXPIREAT, PTTL, DEL)";
+                db.StringSet(probe, "1", brief);
+                db.StringSet(other, "2", brief);
+                if (!db.StringSet(probe, "3", brief, When.Exists))
+                    throw new RedisException("SET XX did not write.");
+                RedisValue[] both = db.StringGet(new[] { probe, other });
+                if (both.Length != 2 || both[0] != "3" || both[1] != "2")
+                    throw new RedisException("MGET did not read both keys.");
+                db.KeyExpire(probe, brief);
+                db.KeyExpire(other, (serverNow + brief).UtcDateTime);
+                if (db.KeyTimeToLive(probe) == null)
+                    throw new RedisException("PTTL did not see the expiry.");
+                db.KeyDelete(new[] { probe, other });
+
+                family = "sorted sets (ZADD, ZRANGEBYSCORE LIMIT, ZREM, ZREMRANGEBYSCORE)";
+                db.SortedSetAdd(set, "probe", Double.PositiveInfinity);
+                db.KeyExpire(set, brief);
+                db.SortedSetRangeByScore(set, take: 1);
+                db.SortedSetRemove(set, "probe");
+                db.SortedSetRemoveRangeByScore(set, Double.NegativeInfinity, 0);
+                db.KeyDelete(set);
+
+                family = "transactions (MULTI/EXEC with INCR, SET NX, PTTL)";
                 ITransaction transaction = db.CreateTransaction();
+                _ = transaction.StringSetAsync(probe, 0, brief, When.NotExists);
                 _ = transaction.StringIncrementAsync(probe);
-                _ = transaction.KeyDeleteAsync(probe);
+                _ = transaction.KeyTimeToLiveAsync(probe);
                 if (!transaction.Execute())
                     throw new RedisException("The probe transaction did not run.");
+
+                family = "WATCH (a transaction with a condition)";
+                ITransaction conditional = db.CreateTransaction();
+                conditional.AddCondition(Condition.StringEqual(probe, 1));
+                _ = conditional.KeyDeleteAsync(probe);
+                if (!conditional.Execute())
+                    throw new RedisException("The conditional probe transaction did not run.");
             }
-            catch (Exception e) when (IsStoreFailure(e))
+            catch (Exception e) when (IsStoreFailure(e) || e is IndexOutOfRangeException || e is NullReferenceException)
             {
                 store.Dispose();
-                throw new ConfigException("[AdminApi] the RESP token store at " + servers + " refused a command the admin API needs (" + e.GetType().Name + "). "
-                    + "It needs strings, sorted sets, MULTI/EXEC and TIME, which Valkey, Garnet and Redis all have by default.");
+                throw new ConfigException("[AdminApi] the RESP token store at " + servers + " refused a command the admin API needs: " + family
+                    + " (" + e.GetType().Name + "). Valkey, Garnet and Redis all have them by default; check the server's ACL or command filters.");
             }
 
             WarnIfKeysCanBeLost(options);
@@ -335,6 +368,9 @@ namespace Halcyon.AdminApi.Tokens
                 TokenRecord record = TokenRules.DeserializeRecord(values[2].IsNull ? null : values[2].ToString());
                 if (TokenRules.RefreshDue(record?.LastUsedAt, document.IdleTimeout, now))
                 {
+                    if (BeforeWriteBack != null)
+                        await BeforeWriteBack();
+
                     IBatch batch = m_db.CreateBatch();
                     // An absolute deadline on the server's clock (PEXPIREAT), so not even the round trip is added to the cap.
                     TimeSpan? lifetime = TokenRules.DocumentLifetime(document, now);
@@ -412,6 +448,9 @@ namespace Halcyon.AdminApi.Tokens
         }
 
         private const int MaxMarkerAttempts = 32;
+
+        /// <summary>Tests only: runs between a validation's read and its write-back, to race a revocation into that gap.</summary>
+        internal Func<Task> BeforeWriteBack { get; set; }
 
         public Task<TokenSummary> FindAsync(string tokenId)
         {

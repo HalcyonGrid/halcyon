@@ -196,6 +196,41 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task WriteBack_ARevocationBetweenTheReadAndTheWriteBackRefusesTheRequestAndRecreatesNothing()
+        {
+            using RespTokenStore store = RespTokenStore.Connect(m_connection + Timeouts);
+            IssuedToken issued = await store.CreateAsync(Login(Guid.NewGuid()));
+            store.BeforeWriteBack = async () => Assert.That(await Store.RevokeAsync(issued.Principal.TokenId), Is.True);
+
+            TokenCheck check = await store.ValidateAsync(issued.Token);
+
+            Assert.That(check.IsValid, Is.False, "the write-back's EXPIRE found the document gone");
+            Assert.That(await Inspect.KeyExistsAsync("halcyon:token:" + HashOf(issued.Token)), Is.False);
+            Assert.That(await Inspect.KeyExistsAsync("halcyon:tokenid:" + issued.Principal.TokenId), Is.False, "SET XX did not bring the record back");
+            store.BeforeWriteBack = null;
+            Assert.That((await store.ValidateAsync(issued.Token)).Refusal, Is.EqualTo(TokenRefusal.Unknown));
+        }
+
+        [Test]
+        public async Task WriteBack_WithTheDefaultHourHappensOnceAMinuteNotOnEveryRequest()
+        {
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid()));
+            string key = "halcyon:token:" + HashOf(issued.Token);
+            Assert.That(await Inspect.KeyTimeToLiveAsync(key), Is.GreaterThan(TimeSpan.FromMinutes(59)).And.LessThanOrEqualTo(TimeSpan.FromMinutes(60)));
+
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True, "the first use writes back");
+            DateTimeOffset? first = (await Store.FindAsync(issued.Principal.TokenId)).LastUsedAt;
+            Assert.That(first, Is.Not.Null);
+
+            // Shorten the stored expiry by hand: a use within the minute must not write it back up to an hour.
+            await Inspect.KeyExpireAsync(key, TimeSpan.FromMinutes(30));
+            await Task.Delay(20);
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True);
+            Assert.That((await Store.FindAsync(issued.Principal.TokenId)).LastUsedAt, Is.EqualTo(first), "not due: no write");
+            Assert.That(await Inspect.KeyTimeToLiveAsync(key), Is.LessThanOrEqualTo(TimeSpan.FromMinutes(30)));
+        }
+
+        [Test]
         public async Task RevokeAll_NeverLowersAMarkerAlreadyAhead()
         {
             // The marker another call wrote, or one written before the server's clock stepped back (review M1).

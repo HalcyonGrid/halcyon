@@ -306,15 +306,22 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void Validate_TheStoreHasNoWayToBeHandedADocument()
+        public async Task Validate_WhatATokenHoldsComesFromTheStoreNeverFromTheToken()
         {
-            // Tampering is impossible by construction: the only way in is a raw token, and the document is only ever read
-            // from the store. No method of the contract takes a document.
-            foreach (MethodInfo method in typeof(ITokenStore).GetMethods())
-            {
-                foreach (ParameterInfo parameter in method.GetParameters())
-                    Assert.That(parameter.ParameterType, Is.Not.EqualTo(typeof(PrincipalDocument)), method.Name);
-            }
+            // Two tokens of one user with different scopes each come back with their own; a token in the right format for
+            // that user that the store never issued holds nothing; the user id in a token grants nothing by itself.
+            Guid user = Guid.NewGuid();
+            IssuedToken narrow = await Store.CreateAsync(Service(user));
+            IssuedToken wide = await Store.CreateAsync(Login(user));
+
+            Assert.That((await Store.ValidateAsync(narrow.Token)).Principal.Scopes, Is.EqualTo(new[] { "console:execute" }));
+            Assert.That((await Store.ValidateAsync(wide.Token)).Principal.Scopes, Is.EqualTo(new[] { "console:execute", "console:read", "tokens:admin" }));
+
+            string invented = TokenRules.NewToken(user);
+            TokenCheck check = await Store.ValidateAsync(invented);
+            Assert.That(check.IsValid, Is.False);
+            Assert.That(check.Refusal, Is.EqualTo(TokenRefusal.Unknown));
+            Assert.That(check.Principal, Is.Null);
         }
 
         // ---- revoke ----
