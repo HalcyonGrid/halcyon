@@ -240,6 +240,22 @@ namespace Halcyon.Data.Inventory.MySQL
             return _impl.getInventoryItem(itemId);
         }
 
+        public InventoryItemBase FindItem(UUID itemId)
+        {
+            try
+            {
+                return _impl.getInventoryItemOrThrow(itemId);
+            }
+            catch (InventoryStorageException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                throw new InventoryStorageException(String.Format("[MySqlInventoryStorage]: Unable to read item {0}", itemId), e);
+            }
+        }
+
         public List<InventoryItemBase> GetItems(IEnumerable<UUID> itemIds, bool throwOnNotFound)
         {
             m_log.ErrorFormat("[Inventory]: GetItems NOT IMPLEMENTED");

@@ -123,10 +123,17 @@ namespace Halcyon.IntegrationTests
 
         private InventoryItemBase SendersNotecard(string name, uint permissions = (uint)(PermissionMask.All | PermissionMask.Export))
         {
-            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_sender.AgentId)
+            return SendersNotecardOf(m_sender, name, permissions);
+        }
+
+        private InventoryItemBase SendersNotecardOf(MockClientAPI owner, string name, uint permissions = (uint)(PermissionMask.All | PermissionMask.Export))
+        {
+            InventoryFolderBase root = m_storage.GetAllFolders(owner.AgentId).Single(f => f.ParentID == UUID.Zero);
+            InventoryFolderBase notecards = m_storage.GetAllFolders(owner.AgentId).Single(f => f.ParentID == root.ID && f.Type == 7);
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), owner.AgentId)
             {
-                AssetID = UUID.Random(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = m_senderNotecards.ID,
-                Name = name, Description = "", CreatorId = m_sender.AgentId.ToString(),
+                AssetID = UUID.Random(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = notecards.ID,
+                Name = name, Description = "", CreatorId = owner.AgentId.ToString(),
                 BasePermissions = permissions, CurrentPermissions = permissions, NextPermissions = permissions, EveryOnePermissions = 0,
             };
             m_storage.CreateItem(item);
@@ -288,6 +295,119 @@ namespace Halcyon.IntegrationTests
             Assert.That(Notices(), Is.Empty, "no notice that points at nothing");
             Assert.That(m_sender.Alerts, Is.EqualTo(new[] { "Attachment could not be saved to the group's inventory." }));
             Assert.That(m_transfer.Sent, Is.Empty);
+        }
+
+        [Test]
+        public void AMemberWhoMayNotSendNoticesCannotPutAnItemInTheGroupsInventory()
+        {
+            // Review of brief 33, finding 3: the permission was checked when the notice was stored, after the item was
+            // copied, so any avatar able to send the IM left a copy of a copyable item in the group's inventory.
+            m_sender = m_member;                       // an ordinary member: the Everyone role has no SendNotices
+            InventoryItemBase notecard = SendersNotecardOf(m_member, "Planted");
+            Assert.That(GroupInventoryItems(), Is.Zero);
+
+            SendNotice(NoticeIM("Hello", "World", AttachmentBucket(m_member.AgentId, notecard.ID)));
+
+            Assert.That(GroupInventoryItems(), Is.Zero, "nothing was copied into the group's inventory");
+            Assert.That(m_transfer.Sent, Is.Empty);
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "You do not have permission to send notices to this group." }));
+        }
+
+        [Test]
+        public void ANoticeThatCannotBeStoredAfterItsItemWasCopiedRemovesTheItemAndTheSenderIsTold()
+        {
+            // The group's inventory took the item, then the notice's row was refused (a trigger raises an error, the way a
+            // value too long for its column or a lock timeout would): the item must not stay without a notice.
+            InventoryItemBase notecard = SendersNotecard("Wedding photo");
+            string trigger = "fail_notices_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            Execute("CREATE TRIGGER " + trigger + " BEFORE INSERT ON osgroupnotice FOR EACH ROW " +
+                    "BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refused for the test'; END");
+            try
+            {
+                Assert.That(() => SendNotice(NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID))), Throws.Nothing,
+                    "a failed write is an alert to the sender, not an exception in the IM pipeline");
+            }
+            finally
+            {
+                Execute("DROP TRIGGER " + trigger);
+            }
+
+            Assert.That(Notices(), Is.Empty);
+            Assert.That(GroupInventoryItems(), Is.Zero, "the item copied for the notice was removed again");
+            Assert.That(m_sender.Alerts, Is.EqualTo(new[] { "Notice could not be saved." }));
+            Assert.That(m_transfer.Sent, Is.Empty);
+        }
+
+        /// <summary>The real storage with the read-back of an item made to fail the first N times, as a dropped connection would.</summary>
+        private sealed class FlakyReads : MySqlInventoryStorage, IInventoryStorage
+        {
+            public int FailuresLeft;
+            public FlakyReads(string connectionString) : base(connectionString) { }
+            public new InventoryItemBase FindItem(UUID itemId)
+            {
+                if (FailuresLeft > 0)
+                {
+                    FailuresLeft--;
+                    throw new InventoryStorageException("The database dropped the connection (test).");
+                }
+                return base.FindItem(itemId);
+            }
+        }
+
+        /// <summary>
+        /// Sends the notice with the group's storage reading through <paramref name="storage"/>. The registry keeps the first
+        /// InventoryProviders registered in the process (another fixture's, perhaps), so the groups' storage is swapped in
+        /// that one for the call and put back.
+        /// </summary>
+        private void SendNoticeWithGroupStorage(IInventoryStorage storage, GridInstantMessage im)
+        {
+            InventoryProviders providers = ProviderRegistry.Instance.Get<InventoryProviders>();
+            FieldInfo field = typeof(InventoryProviders).GetField("_groupsStorage", BindingFlags.NonPublic | BindingFlags.Instance);
+            object original = field.GetValue(providers);
+            field.SetValue(providers, new CheckedInventoryStorage(storage, false));
+            try
+            {
+                SendNotice(im);
+            }
+            finally
+            {
+                field.SetValue(providers, original);
+            }
+        }
+
+        [Test]
+        public void FindItemAnswersNullForAnItemThatIsNotThereAndThrowsWhenTheDatabaseCannotBeRead()
+        {
+            Assert.That(m_storage.FindItem(UUID.Random()), Is.Null, "not found is null");
+
+            var unreachable = new MySqlInventoryStorage("Server=127.0.0.1;Port=1;Database=none;User ID=none;Password=none;Connection Timeout=2");
+            Assert.That(() => unreachable.FindItem(UUID.Random()), Throws.TypeOf<InventoryStorageException>(), "a read that failed is not 'not found'");
+            Assert.That(unreachable.GetItem(UUID.Random(), UUID.Zero), Is.Null, "GetItem cannot tell the two apart");
+        }
+
+        [Test]
+        public void AReadErrorRightAfterAGoodWriteDoesNotMakeTheNoticeFail()
+        {
+            InventoryItemBase notecard = SendersNotecard("Wedding photo");
+            var flaky = new FlakyReads(HalcyonDatabase.CoreConnectionString) { FailuresLeft = 1 };
+            SendNoticeWithGroupStorage(flaky, NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
+
+            Assert.That(flaky.FailuresLeft, Is.Zero, "the first read failed");
+            Assert.That(m_sender.Alerts, Is.Empty);
+            Assert.That(Notices().Single().Attachment, Is.EqualTo("Wedding photo"));
+            Assert.That(GroupInventoryItems(), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReadsThatKeepFailingAfterTheWriteRefuseTheNoticeAndRemoveTheItemItMayHaveLeft()
+        {
+            InventoryItemBase notecard = SendersNotecard("Wedding photo");
+            var flaky = new FlakyReads(HalcyonDatabase.CoreConnectionString) { FailuresLeft = 100 };
+            SendNoticeWithGroupStorage(flaky, NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
+
+            Assert.That(Notices(), Is.Empty);
+            Assert.That(m_sender.Alerts, Is.EqualTo(new[] { "Attachment could not be saved to the group's inventory." }));
+            Assert.That(GroupInventoryItems(), Is.Zero, "the item the write left was removed: it is not known to be good, and no notice points at it");
         }
 
         private static void Execute(string sql)

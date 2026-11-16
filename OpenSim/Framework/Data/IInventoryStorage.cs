@@ -173,6 +173,13 @@ namespace OpenSim.Data
         InventoryItemBase GetItem(UUID itemId, UUID parentFolderHint);
 
         /// <summary>
+        /// Returns the item with the given id, or null when there is none. Unlike <see cref="GetItem"/>, which answers null
+        /// for a database failure too, this throws <see cref="InventoryStorageException"/> on one, so a caller that has to
+        /// tell an item that is not there from a read that failed can (a group notice reads back the item it stored).
+        /// </summary>
+        InventoryItemBase FindItem(UUID itemId);
+
+        /// <summary>
         /// Retrieves the given items by ID
         /// </summary>
         /// <param name="itemIds">A list of item ids to retrieve</param>
