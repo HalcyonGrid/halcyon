@@ -310,6 +310,18 @@ namespace OpenSim.Data
             return subjectItem;
         }
 
+        public InventoryItemBase FindItem(UUID userId, UUID itemId)
+        {
+            InventoryItemBase subjectItem = _storage.FindItem(itemId);
+
+            if (subjectItem != null && subjectItem.Owner != userId)
+            {
+                throw new InventorySecurityException(String.Format("Not retrieving item {0} for user {1}. User does not own the item", subjectItem.ID, userId));
+            }
+
+            return subjectItem;
+        }
+
         public List<InventoryItemBase> GetItems(UUID userId, List<UUID> itemIds, bool throwOnNotFound)
         {
             //verify this user owns the item

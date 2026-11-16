@@ -433,10 +433,29 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     storage.CreateItem(groupId, item);
 
                     // The MySQL storage logs a write that failed and returns as if it had worked (MysqlStorageImpl.Write), so
-                    // look for the item: a notice must never point at an item that is not there (issue #77).
-                    if (storage.GetItem(groupId, item.ID, UUID.Zero) != null)
-                        return true;
-                    m_log.ErrorFormat("[INVENTORY] Item {0} was not found in the inventory of group {1} after it was written", item.ID, groupId);
+                    // look for the item: a notice must never point at an item that is not there (issue #77). FindItem says
+                    // "not there" (null) and "could not read" (an exception) apart; GetItem answers null for both, which
+                    // reported a failure for an item that had been written well.
+                    for (int attempt = 1; attempt <= 2; attempt++)
+                    {
+                        try
+                        {
+                            if (storage.FindItem(groupId, item.ID) != null)
+                                return true;
+
+                            m_log.ErrorFormat("[INVENTORY] Item {0} was not found in the inventory of group {1} after it was written", item.ID, groupId);
+                            return false;   // the write did not happen: nothing to clean up
+                        }
+                        catch (InventoryStorageException e)
+                        {
+                            // A transient error after a good write: read again before calling the write failed.
+                            m_log.WarnFormat("[INVENTORY] Could not read back item {0} of group {1} (attempt {2} of 2): {3}", item.ID, groupId, attempt, e.Message);
+                        }
+                    }
+
+                    // Neither read worked, so it is not known whether the item is there. Report the failure and take the item
+                    // out if it is, so that a refused notice never leaves one in the group's inventory.
+                    PurgeGroupItem(groupId, item.ID);
                     return false;
                 }
                 m_log.ErrorFormat("[INVENTORY] No inventory root for group {0}; item {1} not stored", groupId, item.ID);
@@ -446,6 +465,26 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 m_log.ErrorFormat("[INVENTORY] Exception adding new group inventory item for group {0}: {1}\n{2}", groupId.ToString(), e.Message, e.StackTrace);
             }
             return false;
+        }
+
+        /// <summary>Removes an item from the group's inventory, for a notice that was not created; logged when it cannot be.</summary>
+        private void PurgeGroupItem(UUID groupId, UUID itemId)
+        {
+            try
+            {
+                ProviderRegistry.Instance.Get<InventoryProviders>().GetGroupsProvider().PurgeItem(groupId, itemId);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY] Could not remove item {0} from the inventory of group {1}; it may remain there without a notice: {2}", itemId, groupId, e.Message);
+            }
+        }
+
+        /// <summary>Whether the agent's roles in the group let them send notices.</summary>
+        private bool CanSendNotices(GroupRequestID requestID, UUID agentId, UUID groupId)
+        {
+            GroupMembershipData membership = m_groupData.GetAgentGroupMembership(requestID, agentId, groupId);
+            return membership != null && (membership.GroupPowers & (ulong)GroupPowers.SendNotices) != 0;
         }
 
         private InventoryItemBase FetchGroupItem(UUID groupId, UUID itemId)
@@ -581,11 +620,32 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     return;
                 }
 
+                // Before anything is copied or stored: only a member whose role may send notices gets to put an item in the
+                // group's inventory (the provider checks again when it stores the notice, which is too late for the item).
+                if (!CanSendNotices(GetClientGroupRequestID(remoteClient), remoteClient.AgentId, GroupID))
+                {
+                    m_log.WarnFormat("[GROUPS]: {0} has no permission to send notices for group {1}; notice refused", remoteClient.AgentId, GroupID);
+                    remoteClient.SendAgentAlertMessage("You do not have permission to send notices to this group.", false);
+                    return;
+                }
+
                 UUID NoticeID = UUID.Random();
-                string Subject = im.message.Substring(0, im.message.IndexOf('|'));
-                string Message = im.message.Substring(Subject.Length + 1);
+                // The viewer sends "subject|message". Input from the viewer: a message without the bar is refused, never thrown on.
+                int bar = im.message == null ? -1 : im.message.IndexOf('|');
+                if (bar < 0)
+                {
+                    // Ids and the length only: an IM can be private.
+                    m_log.ErrorFormat("[GROUPS]: Notice for group {0} from {1} has no subject separator ({2} characters); refused",
+                        GroupID, im.fromAgentID, im.message == null ? 0 : im.message.Length);
+                    if (remoteClient != null)
+                        remoteClient.SendAgentAlertMessage("Notice could not be read.", false);
+                    return;
+                }
+                string Subject = im.message.Substring(0, bar);
+                string Message = im.message.Substring(bar + 1);
 
                 byte[] bucket;
+                InventoryItemBase groupItem = null;
 
                 UUID itemId, ownerID;
                 GroupNoticeBuckets.ViewerBucketKind bucketKind = GroupNoticeBuckets.ParseViewerBucket(im.binaryBucket, out itemId, out ownerID);
@@ -638,7 +698,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     }
 
                     // Clone the item for storage as a group-owned item in the db that is NOT in any user's inventory.
-                    InventoryItemBase groupItem = AddToGroupInventory(remoteClient, group, item);
+                    groupItem = AddToGroupInventory(remoteClient, group, item);
                     if (groupItem == null)
                     {
                         // No notice that points at an item that is not there (the recipient would be told "item not found").
@@ -650,7 +710,26 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     // format for database storage
                     bucket = GroupNoticeBuckets.FormatStored(true, (byte)groupItem.AssetType, GroupID, groupItem.ID, NoticeID, item.Name);
                 }
-                if (m_groupData.AddGroupNotice(GetClientGroupRequestID(remoteClient), GroupID, NoticeID, im.fromAgentName, Subject, Message, bucket))
+                bool noticeAdded = false;
+                try
+                {
+                    noticeAdded = m_groupData.AddGroupNotice(GetClientGroupRequestID(remoteClient), GroupID, NoticeID, im.fromAgentName, Subject, Message, bucket);
+                }
+                catch (Exception e)
+                {
+                    // Ids and the reason: the text of the notice is not logged.
+                    m_log.ErrorFormat("[GROUPS]: Notice {0} for group {1} from {2} could not be stored: {3}", NoticeID, GroupID, remoteClient.AgentId, e.Message);
+                }
+                if (!noticeAdded && groupItem != null)
+                {
+                    // The item was copied for this notice and nothing points at it now: take it out again, and say so.
+                    PurgeGroupItem(GroupID, groupItem.ID);
+                }
+                if (!noticeAdded)
+                {
+                    remoteClient.SendAgentAlertMessage("Notice could not be saved.", false);
+                }
+                else
                 {
                     // Once added to the DB above with owner ID, replace that with the GroupID that the viewers need
                     GroupID.ToBytes(bucket, 2);         // 16-byte UUID

@@ -34,3 +34,7 @@ Facts found while reading the toolkit (see 0017 for the detail and its correctio
 - `halcyon-setuptools/HalcyonSetuptools/hc-database/{Program,DatabaseOperation,SqlFileRunner}.cs` (360 lines in all) and its `res/halcyon-core-base.sql`.
 - The toolkit's `HalcyonGridSetup.txt` (the replacement-tag table, the `hc-database` command, the launch line) and `RegXML.aspx.vb`, read 2026-11-12.
 - Related: 0016, 0017, handoff briefs 05, 07, 09.
+
+## Amendment (2026-11-16): a deliberate non-additive schema change, `offlines.binaryBucket`
+
+Point 2 keeps schema changes additive "unless an ADR says otherwise", and point 1 asks that a deliberate break come with an ADR line, a release note and an update to the upgrade guide. Brief 33 widened `offlines.binaryBucket` from `varchar(45)` to `text` (core upgrade 2, after the owner's 2026-11-16 stored-data decision), because a group notice's offline bucket is 56 base64 characters or more and was refused or cut. A type change is not additive, and this line is the ADR record of it: the canary (`SchemaContract.tsv`, with its comment) and `docs/compatibility.md` were updated in the same commit, the change is a widening that touches no row, and the toolkit's own insert and select work on `text` unchanged. The release note and the upgrade guide carry it through `docs/compatibility.md`, which lists it (with the known loss of a bare `&` in an offline message, found in the review of the same brief) as an item for `docs/upgrading.md`.

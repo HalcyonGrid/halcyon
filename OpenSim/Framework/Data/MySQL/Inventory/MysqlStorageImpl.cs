@@ -587,6 +587,31 @@ namespace Halcyon.Data.Inventory.MySQL
         }
 
         /// <summary>
+        /// Returns a specified inventory item, null when there is none. Throws on a database failure or a row that cannot
+        /// be read, where <see cref="getInventoryItem"/> logs it and answers null.
+        /// </summary>
+        public InventoryItemBase getInventoryItemOrThrow(UUID itemID)
+        {
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                string query = "SELECT * FROM inventoryitems WHERE inventoryID = ?uuid";
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?uuid", itemID.ToString());
+
+                using (IDataReader reader = conn.QueryAndUseReader(query, parms))
+                {
+                    if (!reader.Read())
+                        return null;
+
+                    InventoryItemBase item = readInventoryItem(reader);
+                    if (item == null)
+                        throw new InvalidOperationException("The row of item " + itemID + " could not be read");
+                    return item;
+                }
+            }
+        }
+
+        /// <summary>
         /// Reads a list of inventory folders returned by a query.
         /// </summary>
         /// <param name="reader">A MySQL Data Reader</param>

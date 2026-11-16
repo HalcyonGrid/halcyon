@@ -311,6 +311,13 @@ namespace Halcyon.InventoryServer.Tests
                 return m_items.TryGetValue(itemId, out var i) ? Copy(i) : null;
         }
 
+        public InventoryItemBase FindItem(UUID itemId)
+        {
+            ThrowIfReadsFail();
+            lock (m_lock)
+                return m_items.TryGetValue(itemId, out var i) ? Copy(i) : null;
+        }
+
         public List<InventoryItemBase> GetItems(IEnumerable<UUID> itemIds, bool throwOnNotFound)
         {
             throw new NotSupportedException();

@@ -45,6 +45,55 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(read.Name, Is.EqualTo(name));
         }
 
+        [TestCase("")]
+        [TestCase(null)]
+        public void AnAttachmentWithAnEmptyOrNullNameStaysAnAttachmentWithAnEmptyName(string name)
+        {
+            // Review of brief 33, finding 2: StringToBytes of "" or null gives no bytes, so the stored bucket was 52
+            // bytes and the reader took it for the old layout with the name read out of the sign and the notice id.
+            byte[] stored = GroupNoticeBuckets.FormatStored(true, 7, Group, Item, Notice, name);
+
+            var read = GroupNoticeBuckets.ReadStored(stored);
+
+            Assert.That(stored, Has.Length.EqualTo(GroupNoticeBuckets.NameOffset + 1), "the writer always ends the name with a NUL");
+            Assert.That(read.HasAttachment, Is.True);
+            Assert.That(read.AssetType, Is.EqualTo((byte)7));
+            Assert.That(read.OwnerId, Is.EqualTo(Group));
+            Assert.That(read.ItemId, Is.EqualTo(Item));
+            Assert.That(read.NoticeId, Is.EqualTo(Notice));
+            Assert.That(read.Name, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void AStoredRowOfFiftyTwoBytesWrittenBeforeThatFixStillReadsWithAnEmptyName()
+        {
+            // Rows already in osgroupnotice: the layout with the sign and the notice id and no name bytes at all.
+            byte[] stored = new byte[GroupNoticeBuckets.NameOffset];
+            stored[0] = 1;
+            stored[1] = 7;
+            Group.ToBytes(stored, 2);
+            Item.ToBytes(stored, 18);
+            stored[34] = 1;
+            stored[35] = 0;
+            Notice.ToBytes(stored, 36);
+
+            var read = GroupNoticeBuckets.ReadStored(stored);
+
+            Assert.That(read.HasAttachment, Is.True);
+            Assert.That(read.ItemId, Is.EqualTo(Item));
+            Assert.That(read.NoticeId, Is.EqualTo(Notice));
+            Assert.That(read.Name, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void AnOldLayoutBucketWithAnEmptyNameIsStillReadAsNoAttachment()
+        {
+            // The old writer's empty name: 34 bytes, nothing after the item id. Unchanged by the fix.
+            var read = GroupNoticeBuckets.ReadStored(OldLayout(string.Empty).Take(34).ToArray());
+
+            Assert.That(read.HasAttachment, Is.False);
+        }
+
         [Test]
         public void AWrittenNameKeepsTheNulTheWriterAppendsButTheReaderRemovesIt()
         {
@@ -275,8 +324,47 @@ namespace Halcyon.Region.Tests.CoreModules
             Bytes("<llsd><map><key>item_id</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>owner_id</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map></llsd>"),
             new byte[] { 0xFF, 0xFE, 0x3C, 0x00, 0x6C, 0x00 },                                                // not UTF-8
             Enumerable.Range(0, 300).Select(i => (byte)(i * 7)).ToArray(),                                     // noise
-            Bytes("<!DOCTYPE x [<!ENTITY a \"b\">]><llsd><map/></llsd>"),
         };
+
+        // ---- a DOCTYPE (review of brief 33, finding 9) ---------------------------------------------------------
+
+        [Test]
+        public void ADoctypeBeforeAMapWithBothIdsIsIgnoredAndTheAttachmentIsRead()
+        {
+            // The text is cut to start at "<llsd", so a DOCTYPE in front never reaches the parser.
+            byte[] bucket = Bytes("<?xml version=\"1.0\"?><!DOCTYPE llsd [<!ENTITY a \"b\">]>" + LlsdXml(Item, Owner));
+
+            var kind = GroupNoticeBuckets.ParseViewerBucket(bucket, out UUID item, out UUID owner);
+
+            Assert.That(kind, Is.EqualTo(GroupNoticeBuckets.ViewerBucketKind.Attachment));
+            Assert.That(item, Is.EqualTo(Item));
+            Assert.That(owner, Is.EqualTo(Owner));
+        }
+
+        [Test]
+        public void AnEntityADoctypeDefinesIsNeverExpandedIntoAnId()
+        {
+            // An id given as an entity the DOCTYPE defines: no entity is expanded, so the ids are not there and the notice is refused.
+            string xml = "<!DOCTYPE llsd [<!ENTITY id \"" + Item + "\">]><llsd><map><key>item_id</key><uuid>&id;</uuid><key>owner_id</key><uuid>" + Owner + "</uuid></map></llsd>";
+
+            var kind = GroupNoticeBuckets.ParseViewerBucket(Bytes(xml), out UUID item, out UUID owner);
+
+            Assert.That(kind, Is.EqualTo(GroupNoticeBuckets.ViewerBucketKind.Unreadable));
+            Assert.That(item, Is.EqualTo(UUID.Zero));
+            Assert.That(owner, Is.EqualTo(UUID.Zero));
+        }
+
+        [Test]
+        public void ADoctypeInsideTheLlsdElementIsRefusedWithoutThrowing()
+        {
+            // A DOCTYPE the parser does see (after the start of the llsd element) is not allowed there: Unreadable, no throw.
+            string xml = "<llsd><!DOCTYPE x [<!ENTITY a \"b\">]><map><key>item_id</key><uuid>" + Item + "</uuid><key>owner_id</key><uuid>" + Owner + "</uuid></map></llsd>";
+
+            var kind = GroupNoticeBuckets.ParseViewerBucket(Bytes(xml), out UUID item, out UUID owner);
+
+            Assert.That(kind, Is.EqualTo(GroupNoticeBuckets.ViewerBucketKind.Unreadable));
+            Assert.That(item, Is.EqualTo(UUID.Zero));
+        }
 
         [Test]
         public void AnUnreadableBucketIsReportedAndNeverThrows([ValueSource(nameof(Unreadable))] byte[] bucket)

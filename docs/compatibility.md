@@ -49,6 +49,25 @@ reset and login were its safety net. The behaviour it added is in `PasswordStora
 Reading the toolkit's source to build them showed the following; none of it is a promise, it is what
 `docs/upgrading.md` has to account for.
 
+- **WARNING for the upgrade guide: on a toolkit grid, one offline message with a bare `&` destroys every offline
+  message of the agent it was for (found in the review of brief 33, 2026-11-16).** The toolkit's offline page
+  (`offline.aspx.vb`) stores a message in `offlines.offlineMessage` replacing only `<` by `&lt;`, and writes the stored text
+  into its reply to `RetrieveMessages` as it is. A `&lt;` in the reply reads back as `<`, so that direction is right; a bare
+  `&` makes the reply malformed XML. The region's reader then throws, `RetrieveMessages` gives up on the whole reply, and the
+  toolkit deletes that agent's `offlines` rows after writing it: every offline message of the agent is lost for good, not
+  only the one with the `&`. This is the toolkit's behaviour for any ordinary IM that contains `&`. It matters more since
+  core upgrade 2: a **group notice** whose text has a `&` (any URL with a query string) failed to be stored for an offline
+  member on the 45-character column, and is now stored, so it now reaches this path (the replay rebuilds the notice from
+  `osgroupnotice`, but only after the reply was read). Halcyon does not mitigate this yet; the owner chooses between
+  (a) escaping `&` as `&amp;` in the message of every IM the region posts to `OfflineMessageURL` (the toolkit then stores
+  and returns `&amp;`, which reads back as `&`; it breaks any other service behind that URL that expects the raw text), and
+  (b) a `OfflineMessageURL` service Halcyon provides itself. Until then the guide must say that a `&` in an offline message
+  can wipe the agent's offline queue, and that group notices with `&` are the likeliest way to cause it.
+- **The IM bucket of a group notice now ends with one NUL (a deliberate wire change, 2026-11-16, brief 33).** The bucket a
+  viewer receives with a group notice is the flag, the type, the group id, then a space, the item's name and a NUL. The old
+  writer stored a NUL after the name and then added a second when it built the IM, so viewers got `" name\0\0"`; the one
+  terminator is the canonical form. A notice without an attachment is the 20-byte bucket (`" \0"`) viewers always got. The
+  stored bucket of a notice (`osgroupnotice.BinaryBucket`) is read in both its old and its current layout.
 - **The table list in ADR 0017 was incomplete and miscounted.** Re-deriving it from the website's SQL
   (every `from`, `join`, `into`, `update`, `delete from` target, intersected with the tables in its
   `the toolkit's schema dump`) gives 22 tables, not the 17 the ADR says: it also uses `estate_map` and `estate_settings`.
