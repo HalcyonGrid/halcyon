@@ -219,6 +219,7 @@ services:
     environment:
       HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
       HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
+      HALCYON__ASSETSREAD__CACHEPATH: /data/aperture-cache
     volumes:
       - ./config/aperture/aperture.toml:/config/aperture.toml:ro
       - aperture-cache:/data

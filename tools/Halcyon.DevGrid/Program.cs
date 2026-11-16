@@ -60,7 +60,8 @@ namespace Halcyon.DevGrid
 
             string repositoryRoot = FindRepositoryRoot();
             composeDirectory = Path.GetFullPath(composeDirectory ?? Path.Combine(repositoryRoot, "deploy", "compose"));
-            string runRoot = Path.GetFullPath(Path.Combine(composeDirectory, "..", "..", "run"));
+            // Where the services' run directories are: run/ in the repository, or HALCYON_DEV_RUN (which compose.dev.yaml honours too).
+            string runRoot = Path.GetFullPath(System.Environment.GetEnvironmentVariable("HALCYON_DEV_RUN") ?? Path.Combine(composeDirectory, "..", "..", "run"));
             Compose compose = new Compose(composeDirectory);
 
             switch (words[0])

@@ -22,7 +22,7 @@
 #   MySQL 3306   WHIP 32700
 #
 # It cannot run beside the Compose test grid (the same ports). The data lives in named volumes (database, assets) and in
-# run/<service>/var; `mise run grid:dev:reset` deletes both.
+# run/<service>/var (HALCYON_DEV_RUN names another directory); `mise run grid:dev:reset` deletes both.
 #
 # EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml.
 
@@ -97,7 +97,7 @@ services:
       - ../../artifacts/bin/Halcyon.UserServer/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.UserServer.dll.config:ro
       - ../../bin/inventory:/work/inventory:ro
-      - ../../run/userserver/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/userserver/var:/data
     healthcheck:
       test: ["CMD", "dotnet", "/app/Halcyon.UserServer.dll", "--health-check"]
       interval: 5s
@@ -123,7 +123,7 @@ services:
     volumes:
       - ../../artifacts/bin/Halcyon.GridServer/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.GridServer.dll.config:ro
-      - ../../run/gridserver/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/gridserver/var:/data
     healthcheck:
       test: ["CMD", "dotnet", "/app/Halcyon.GridServer.dll", "--health-check"]
       interval: 5s
@@ -146,7 +146,7 @@ services:
     volumes:
       - ../../artifacts/bin/Halcyon.MessagingServer/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.MessagingServer.dll.config:ro
-      - ../../run/messagingserver/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/messagingserver/var:/data
     healthcheck:
       test: ["CMD", "dotnet", "/app/Halcyon.MessagingServer.dll", "--health-check"]
       interval: 5s
@@ -168,11 +168,12 @@ services:
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8000/health/ready
       HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
       HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
+      # WHIP is published on the host's loopback address.
+      HALCYON__ASSETWHIP1__HOST: 127.0.0.1
     volumes:
       - ../../artifacts/bin/Halcyon.Aperture/debug:/app:ro
       - ../docker/log4net.aperture.config:/app/aperture.dll.config:ro
-      - ./config/dev/aperture.toml:/config/aperture.toml:ro
-      - ../../run/aperture/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/aperture/var:/data
     healthcheck:
       test: ["CMD", "dotnet", "/app/aperture.dll", "--health-check"]
       interval: 5s
@@ -197,7 +198,7 @@ services:
       - ../../artifacts/bin/Halcyon.InventoryServer/debug:/app:ro
       - ../docker/log4net.inventoryserver.config:/app/Halcyon.InventoryServer.dll.config:ro
       - ../../bin/inventory:/work/inventory:ro
-      - ../../run/inventoryserver/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/inventoryserver/var:/data
     healthcheck:
       test: ["CMD", "dotnet", "/app/Halcyon.InventoryServer.dll", "--health-check"]
       interval: 5s
@@ -229,7 +230,7 @@ services:
       - ../../bin/inventory:/work/inventory:ro
       - ../../bin/data:/work/data:ro
       - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
-      - ../../run/region-a/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/region-a/var:/data
     healthcheck: &dev-healthcheck-region
       test: ["CMD", "dotnet", "/app/Halcyon.dll", "--health-check"]
       interval: 5s
@@ -261,7 +262,7 @@ services:
       - ../../bin/inventory:/work/inventory:ro
       - ../../bin/data:/work/data:ro
       - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
-      - ../../run/region-b/var:/data
+      - ${HALCYON_DEV_RUN:-../../run}/region-b/var:/data
     healthcheck: *dev-healthcheck-region
     depends_on: *dev-region-dependencies
     develop:
