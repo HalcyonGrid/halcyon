@@ -1,6 +1,6 @@
 # 0002. `iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable
 
-- Status: Accepted 2026-11-16 with the owner's answers below (the design is accepted; nothing is implemented yet)
+- Status: Implemented 2026-11-16 (commits 37f36456, 04fffee4, 5865a9f2 and the documentation commit after them; accepted the same day with the owner's answers below). The fresh-context security review of test plan item 7 has not been done yet
 - Date: 2026-11-16
 - Issue: HalcyonGrid/halcyon#105 ("Insecure AES in iwStringCodec")
 - Relies on: root 0018 (breaking changes are allowed in this release, announced and documented)
@@ -50,7 +50,7 @@ What encryption in LSL can protect is a secret a script holds (a key in its sour
 
 For password-derived keys there is no option in the base library better than PBKDF2 (Argon2 is not in it). PBKDF2-HMAC-SHA256 at the 600,000 iterations OWASP recommends took 95 ms here; on the scheduler thread that is unacceptable, so a stronger `aes-key` is only possible as a long-running syscall (the pattern `Shim_llRezObject` uses: the script is set to `Status.Syscall` and the work runs on the async pool).
 
-## Decision (proposed)
+## Decision
 
 1. **New ciphertext format, version 2.** Encryption with `"aes"` produces:
 
@@ -134,6 +134,22 @@ stated, and the implementation follows it until the owner corrects it.
 7. Do you want the hourly log line when the old decryption is used (point 4)?
 8. Is a dedicated pair of functions (`halEncrypt`/`halDecrypt`) wanted in place of parameters on `halStringCodec`? Recommended no: one place, and the alias needs nothing.
 9. Mixed-version grids: is it enough that the upgrade notes tell grids to upgrade all regions before scripts rely on version 2?
+
+## Implementation notes (2026-11-16)
+
+The design above was implemented as written. Where the record was silent the code chose as follows; each is a detail of the same design, and the owner can overrule any of them.
+
+- **Where.** `InWorldz/InWorldz.Phlox.Engine/IwAesV2.cs` (the version 2 construction, with the one internal overload that takes `N`), `IwAesCbc.cs` (the old format), `LSLSystemAPI.IwStringCodecAes` and the `CodecUtil` helpers in `LSLSystemAPI.cs`. No Phlox table or glue changed (the function is the same, so `halStringCodec` of brief 23 needs nothing). The tests are `IwStringCodecAesV1Tests`, `IwStringCodecAesV2Tests` and `IwStringCodecAesLegacyTests` in `tests/Halcyon.Scripting.Tests`, with fixtures `iwstringcodec-aes-v1.txt` (recorded from the unmodified code first, commit 37f36456) and `iwstringcodec-aes-v2.txt` (computed by `make-iwstringcodec-aes-v2.py` with Python `cryptography` 46.0.5).
+- **One spelling.** A version 2 body is accepted only in the exact text the codec writes for its bytes (hexadecimal in either case). The old decoders drop a trailing odd digit, skip whitespace, ignore dashes and read base4096 loosely, so without this an authenticated message could be extended or reshaped in its encoding. The old-format path keeps the old decoders' leniency.
+- **Reserved prefixes.** Text that starts with `HAL`, digits and a colon, other than `HAL2:`, gives `""` and never reaches the old path, even when the call passes a vector (no old ciphertext has a colon). `hal2:`, `Hal2:` and the like are not prefixes: they are unprefixed text, read as the old format if there is a vector and failing there.
+- **`"vector"` is optional** for version 2, both ways; given, it must be 32 hexadecimal characters after the dashes. `"input codec"` is ignored when decrypting a `HAL2:` text (it applies to old-format ciphertext, as before).
+- **Empty plaintext.** An `"input codec"` that reads `str` to zero bytes encrypts to `""`, so `""` is still never a successful result.
+- **A key** is decoded as before (the old decoders' leniency kept, so existing keys work) and must then be 16, 24 or 32 bytes.
+- **`"mode"`** accepts only `"cbc"` (any case); any other value is a call mistake. `"mode", "cbc"` needs a `"vector"`. It changes encryption only; decryption of unprefixed text with a vector is the same with or without it.
+- **`aes-key`**: a password with an unpaired surrogate is a call mistake (it stopped the script before; `Pbkdf2` refuses to encode it) rather than being written with U+FFFD.
+- **The notice** goes through `ScriptShoutError`, the way the other script warnings reach an owner (the debug channel, sent to the object's owner only), at most once an hour per script (per `LSLSystemAPI` instance, so a script reset starts the hour over). It names the script and what to do and shows no key, vector, text or ciphertext.
+
+The test plan was followed in its order. Item 7, the fresh-context review, is the one thing left.
 
 ## Evidence
 
