@@ -117,6 +117,10 @@ run = [
 description = "Run one service of the developer grid on the host under dotnet watch (hot reload): mise run grid:host -- <service>"
 run = "dotnet run --project tools/Halcyon.DevGrid -- host"
 
+[tasks."grid:stage"]
+description = "Step a service's container aside and write run/<service>/ for a debugger launch (.vscode/launch.json uses it): mise run grid:stage -- <service>"
+run = "dotnet run --project tools/Halcyon.DevGrid -- stage"
+
 [tasks."grid:container"]
 description = "Put a service back in its container after grid:host: mise run grid:container -- <service>"
 run = "dotnet run --project tools/Halcyon.DevGrid -- container"

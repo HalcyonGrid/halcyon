@@ -39,6 +39,94 @@
             "cwd": "${workspaceFolder}/run",
             "console": "integratedTerminal"
         },
+        // The developer grid (docs/developing.md): `mise run grid:dev` runs the grid in containers from your build output.
+        // Each entry below stops one service's container, writes run/<service>/ from the same compose definition the container
+        // uses (configuration, environment), and runs that service here under the debugger; ending the session puts the
+        // container back. The grid must be up first. A breakpoint works against the grid; the other services stay in containers.
+        {
+            "name": "Dev grid: User Server (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:userserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.UserServer/debug/Halcyon.UserServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/userserver",
+            "envFile": "${workspaceFolder}/run/userserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:userserver"
+        },
+        {
+            "name": "Dev grid: Grid Server (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:gridserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.GridServer/debug/Halcyon.GridServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/gridserver",
+            "envFile": "${workspaceFolder}/run/gridserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:gridserver"
+        },
+        {
+            "name": "Dev grid: Messaging Server (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:messagingserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.MessagingServer/debug/Halcyon.MessagingServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/messagingserver",
+            "envFile": "${workspaceFolder}/run/messagingserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:messagingserver"
+        },
+        {
+            "name": "Dev grid: Inventory Service (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:inventoryserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.InventoryServer/debug/Halcyon.InventoryServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/inventoryserver",
+            "envFile": "${workspaceFolder}/run/inventoryserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:inventoryserver"
+        },
+        {
+            "name": "Dev grid: Aperture (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:aperture",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.Aperture/debug/aperture.dll",
+            "args": ["-config=${workspaceFolder}/run/aperture/config/aperture.toml"],
+            "cwd": "${workspaceFolder}/run/aperture",
+            "envFile": "${workspaceFolder}/run/aperture/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:aperture"
+        },
+        {
+            "name": "Dev grid: Region A (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-a",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-a/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-a",
+            "envFile": "${workspaceFolder}/run/region-a/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-a"
+        },
+        {
+            "name": "Dev grid: Region B (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-b",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-b/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-b",
+            "envFile": "${workspaceFolder}/run/region-b/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-b"
+        },
         {
             "name": "Attach to process",
             "type": "coreclr",

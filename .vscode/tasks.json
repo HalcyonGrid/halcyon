@@ -32,6 +32,111 @@
             "command": "mise run test:integration",
             "group": "test",
             "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "grid:stage:userserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- userserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:userserver",
+            "type": "shell",
+            "command": "mise run grid:container -- userserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:gridserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- gridserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:gridserver",
+            "type": "shell",
+            "command": "mise run grid:container -- gridserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:messagingserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- messagingserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:messagingserver",
+            "type": "shell",
+            "command": "mise run grid:container -- messagingserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:inventoryserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- inventoryserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:inventoryserver",
+            "type": "shell",
+            "command": "mise run grid:container -- inventoryserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:aperture",
+            "type": "shell",
+            "command": "mise run grid:stage -- aperture",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:aperture",
+            "type": "shell",
+            "command": "mise run grid:container -- aperture",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-a",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-a",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-a",
+            "type": "shell",
+            "command": "mise run grid:container -- region-a",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-b",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-b",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-b",
+            "type": "shell",
+            "command": "mise run grid:container -- region-b",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
         }
     ]
 }
