@@ -84,10 +84,10 @@ namespace Halcyon.Configuration.Tests
             }
         }
 
-        /// <summary>Settings that choose a DLL and select nothing now (<see cref="ObsoleteSettings"/>); the samples no longer carry them.</summary>
+        /// <summary>Settings that choose a DLL, or switch off Aperture, and select nothing now (<see cref="ObsoleteSettings"/>); the samples no longer carry them.</summary>
         private static readonly HashSet<string> RemovedFromTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin",
+            "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin", "Startup.use_aperture_server",
         };
 
         [Test]

@@ -89,9 +89,8 @@ How the process starts and the settings that belong to no one module.
 | `permissionmodules` | `DefaultPermissionsModule` | Which permissions module runs; the default is the only one. |
 | `HttpProxy` | none | A proxy `llHTTPRequest` and dynamic textures go through. |
 | `HttpProxyExceptions` | none | Regular expressions, separated by `;`, of URLs that bypass `HttpProxy`. |
-| `use_aperture_server` | `false` | Hand textures and meshes to [Aperture](aperture/README.md) (`true`; `yes` in an old file). The sample turns it on. |
 | `aperture_server_port` | `8000` | Aperture's port, which the simulator reaches at the region's host name. It must be Aperture's `[Server] Port`. |
-| `aperture_server_caps_token` | none | The token sent with every control request to Aperture; must equal Aperture's `[Server] AdminToken`. |
+| `aperture_server_caps_token` | none: **required** | The token sent with every control request to [Aperture](aperture/README.md); must equal Aperture's `[Server] AdminToken`. Aperture is mandatory (it sends every texture and mesh; the simulator serves none), so the simulator does not start without this setting and says so in its log. |
 | `rdb_connection_template` | none | Connection string for the region database used by places search and parcel lookups; the server part is filled in per region. |
 | `rdb_connection_template_debug` | none | As above, used instead when debugging search. |
 | `emailmodule` | `DefaultEmailModule` | Which email module sends `llEmail` mail. |
@@ -649,6 +648,7 @@ Ignored settings do no harm and are not an error, except where noted.
 | Setting | What happens |
 | --- | --- |
 | `[Startup] physics`, `meshing` | One warning at start-up; Jolt and Meshmerizer are the only choices (ADR physics/0003). |
+| `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used now (ADR 0027, amendment of 2026-11-16); `false` no longer makes the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is not read at all in the release after this one. |
 | `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
 | `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
 | `[Startup] StrictAccessControl` | Read into the scene and consulted by nothing. |

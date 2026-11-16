@@ -109,6 +109,11 @@ overriding it. (Aperture takes `-config` too; `-inifile` still works there.)
   (`region_info_source = "webserver"`, `regionload_webserver_url`) works as it always has**, and so do region XML
   files on disk.
 - Nini's `Include` and `${section|key}` expansion. Nothing shipped used them.
+- `[Startup] use_aperture_server`. Aperture is always used and the simulator no longer serves textures and meshes (ADR 0027,
+  2026-11-16). The converter carries the key over like any other, and the simulator ignores it with one warning for one
+  release; delete it, and set `[Startup] aperture_server_caps_token` (the simulator does not start without it) and, if
+  Aperture is not on port 8000, `aperture_server_port`. A grid that ran with `use_aperture_server = no` has to run Aperture
+  on every region server host.
 
 **Region definitions on disk.** `Regions/*.toml` is the form now, one region per file, in a `[Region]` section with the
 same settings the XML file had as attributes. `Regions/*.xml` is still read (there is no date for removing it); if a `.toml`

@@ -41,8 +41,8 @@ namespace Halcyon.IntegrationTests.Viewer
     /// test fails, and the change is made by running it with HALCYON_UPDATE_CAPABILITIES=1, which rewrites the file,
     /// and committing the file with the change and the matching row of docs/viewer-support.md.
     ///
-    /// The list is for the test world's configuration (Aperture on, mesh enabled, the sample's modules). A name that a
-    /// configuration switch adds, such as GetTexture and GetMesh with Aperture, is in it for that reason.
+    /// The list is for the test world's configuration (Aperture, which is always used, with mesh enabled and the
+    /// sample's modules). GetTexture, GetMesh and ViewerAsset are in it because Aperture serves them.
     /// </summary>
     [TestFixture]
     public class CapabilityCanaryTests

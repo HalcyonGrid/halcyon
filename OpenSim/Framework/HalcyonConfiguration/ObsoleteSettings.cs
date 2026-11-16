@@ -5,7 +5,7 @@ namespace Halcyon.Configuration
 {
     /// <summary>
     /// Settings that used to choose a plug-in DLL or a cache class, and now choose nothing: nothing is loaded by name
-    /// any more. A configuration that still has one keeps working, and gets one warning per key that says so.
+    /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch). A configuration that still has one keeps working, and gets one warning per key that says so.
     /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names.)
     /// </summary>
     public static class ObsoleteSettings
@@ -21,6 +21,7 @@ namespace Halcyon.Configuration
             ("StandAlone", "userDatabase_plugin", "user data is always stored in MySQL"),
             ("StandAlone", "asset_plugin", "assets are always read and written through Chattel"),
             ("Inventory", "inventory_plugin", "inventory is always stored in MySQL"),
+            ("Startup", "use_aperture_server", "Aperture is always used (ADR 0027); set aperture_server_caps_token, and aperture_server_port if it is not 8000"),
         };
 
         /// <summary>Logs one warning for each obsolete setting present in <paramref name="source"/>. Returns how many there were.</summary>

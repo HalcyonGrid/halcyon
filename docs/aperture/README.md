@@ -97,13 +97,14 @@ In the simulator's `Halcyon.toml`, `[Startup]`:
 
 ```toml
 [Startup]
-use_aperture_server = true
-aperture_server_port = 8000                  # the Port in aperture.toml
-aperture_server_caps_token = "2960079"       # the AdminToken in aperture.toml
+aperture_server_port = 8000                  # the Port in aperture.toml; 8000 when left out
+aperture_server_caps_token = "2960079"       # the AdminToken in aperture.toml; required
 ```
 
-With `use_aperture_server = no` the simulator sends textures and meshes itself, as it always could; Aperture is not
-contacted. (Making Aperture the only way is not decided: ADR 0027 point 9.)
+Aperture is mandatory (ADR 0027, amendment of 2026-11-16): the simulator serves no textures or meshes itself, and does
+not start when `aperture_server_caps_token` is not set. The old `use_aperture_server` switch is gone; a file that still
+has it starts, with a warning that the key is ignored. If Aperture is down when an avatar arrives, the simulator logs it
+and the avatar gets no `GetTexture`, `GetMesh` or `ViewerAsset` capability (there is no fallback).
 
 ## Running it as a service
 

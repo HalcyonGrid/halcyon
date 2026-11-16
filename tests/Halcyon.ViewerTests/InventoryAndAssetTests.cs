@@ -83,7 +83,7 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount account = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
-                // With Aperture on, GetTexture is Aperture's URL (AssetCapsModule): the viewer adds /?texture_id=.
+                // GetTexture is Aperture's URL (AssetCapsModule): the viewer adds /?texture_id=.
                 Uri getTexture = await viewer.Capability("GetTexture");
                 Assert.That(getTexture, Is.Not.Null, "The region did not offer GetTexture.");
 

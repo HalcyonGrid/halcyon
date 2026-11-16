@@ -32,6 +32,7 @@ A canary that fails and was not meant to is a bug in the change, not in the test
 | 6 | **The grid servers and their `*_Config.xml` files**, run from the same release | not tested here; the grid-mode boot test in `tests/Halcyon.IntegrationTests` starts all three |
 | 7 | **`hc-database --init --type=core …`**, with every spelling of its options (`--host=h`, `--host h`, `-h h`) | `tests/Halcyon.Database.Tests` and `HalcyonDatabaseToolTests` ([database.md](database.md)) |
 | 8 | **`aperture` and WHIP**, configured by `aperture.cfg`; `aperture.cfg` is still read for one release (ADR 0027) | `tests/Halcyon.Aperture.Tests`, `ApertureTests` |
+| 9 | **Aperture is mandatory** (breaking, 2026-11-16, ADR 0027): `[Startup] use_aperture_server` is gone (ignored with a warning for one release), the simulator serves no `GetTexture` or `GetMesh` of its own, and it does not start without `[Startup] aperture_server_caps_token`. A grid that ran with `use_aperture_server = no` must run an `aperture` per region server host | `AssetCapsModuleTests`, `ObsoleteSettingsTests`, `ViewerAssetTests` |
 
 Where they live: the database, account and economy canaries are integration tests (Docker) in
 `tests/Halcyon.IntegrationTests/OperatorTooling/`; the region loader's are unit tests in

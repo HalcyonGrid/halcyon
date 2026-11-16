@@ -93,6 +93,25 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
+        /// Aperture is mandatory (ADR 0027 point 9): a simulator whose configuration has no
+        /// aperture_server_caps_token stops at start-up and the log names the setting.
+        /// </summary>
+        [Test]
+        public async Task TheSimulatorRefusesToStartWithoutAnApertureToken()
+        {
+            int httpPort = ChildProcess.FreeTcpPort();
+            int regionPort = ChildProcess.FreeUdpPort();
+
+            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), null,
+                config => config.Configs["Startup"].Remove("aperture_server_caps_token"));
+            m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
+
+            Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
+            Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
+            Assert.That(m_simulator.Output(), Does.Contain("[Startup] aperture_server_caps_token is not set"), m_simulator.OutputTail());
+        }
+
+        /// <summary>
         /// The way a container is run: Halcyon.toml holds no database settings, and every connection string
         /// arrives as a HALCYON__SECTION__KEY environment variable. The simulator has to reach the databases with them.
         /// </summary>

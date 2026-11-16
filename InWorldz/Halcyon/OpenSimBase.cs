@@ -277,6 +277,14 @@ namespace OpenSim
 
             base.StartupSpecific();
 
+            // Aperture sends every texture and mesh (ADR 0027 point 9), so a region without it configured does not start.
+            string apertureProblem = OpenSim.Region.CoreModules.Capabilities.AssetCapsModule.ApertureConfigurationProblem(m_config.Source);
+            if (apertureProblem != null)
+            {
+                m_log.FatalFormat("[STARTUP]: {0}", apertureProblem);
+                Environment.Exit(1);
+            }
+
             m_stats = StatsManager.StartCollectingSimExtraStats();
 
             // Create a ModuleLoader instance

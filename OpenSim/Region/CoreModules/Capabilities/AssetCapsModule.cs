@@ -57,7 +57,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private Scene m_Scene;
         private AssetStore m_AssetCache;
 
-        private bool m_useAperture;
         private string m_apPort;
         private string m_apToken;
 
@@ -76,25 +75,36 @@ namespace OpenSim.Region.CoreModules.Capabilities
             get { return null; }
         }
 
+        /// <summary>The setting the region cannot do without: Aperture refuses to run without the same token.</summary>
+        public const string TokenSetting = "aperture_server_caps_token";
+
+        /// <summary>
+        /// Says what is missing from the configuration for the region to drive Aperture, or null when nothing is. Aperture
+        /// is mandatory (ADR 0027 point 9): the simulator serves no textures or meshes itself, so a region that cannot
+        /// register capabilities with Aperture is a region nobody can see anything in.
+        /// </summary>
+        public static string ApertureConfigurationProblem(IConfigSource source)
+        {
+            IConfig startupConfig = source.Configs["Startup"];
+            if (startupConfig == null || String.IsNullOrEmpty(startupConfig.GetString(TokenSetting, String.Empty)))
+            {
+                return "Aperture is required and [Startup] " + TokenSetting + " is not set. Set it to the AdminToken of the " +
+                    "Aperture that runs on this host (and [Startup] aperture_server_port if that Aperture does not listen on 8000); " +
+                    "see docs/aperture/README.md.";
+            }
+
+            return null;
+        }
+
         public void Initialize(IConfigSource source)
         {
-            m_useAperture = false;
-            IConfig startupConfig = source.Configs["Startup"];
-            if (startupConfig == null)
-                return;
+            string problem = ApertureConfigurationProblem(source);
+            if (problem != null)
+                throw new InvalidOperationException("[APERTURE] " + problem);
 
-            // A boolean: true and false in a TOML file, yes and no in a file that is still INI, or on the command line.
-            if (startupConfig.GetBoolean("use_aperture_server", false))
-            {
-                m_useAperture = true;
-                m_apPort = startupConfig.GetString("aperture_server_port", "8000");
-                m_apToken = startupConfig.GetString("aperture_server_caps_token", String.Empty);
-            }
-            else
-            {
-                m_useAperture = false;
-                m_log.InfoFormat("[APERTURE] Not contacting server, configuration for use_aperture_server={0}", m_useAperture);
-            }
+            IConfig startupConfig = source.Configs["Startup"];
+            m_apPort = startupConfig.GetString("aperture_server_port", "8000");
+            m_apToken = startupConfig.GetString(TokenSetting, String.Empty);
         }
 
         public void AddRegion(Scene pScene)
@@ -132,83 +142,50 @@ namespace OpenSim.Region.CoreModules.Capabilities
         {
             UUID capID = UUID.Random();
 
+            // One Aperture capability serves GetTexture, GetMesh and ViewerAsset (ADR 0027 point 8): Aperture's asset
+            // route reads which asset type a viewer wants from the query ("?animatn_id=", "?texture_id=", "?mesh_id="), so
+            // one capability, one pause queue and one bandwidth limit cover all three. The simulator serves none of it,
+            // and when Aperture cannot be reached none of them is offered.
             try
             {
-                if (m_useAperture == true)
+                string externalBaseURL = GetApertureBaseURL(caps);
+                string externalURL = GetApertureHttUrl(caps, capID);
+                string addCapURL = externalBaseURL + ADD_CAPS_TOKEN_URL + m_apToken + "/" + capID.ToString();
+
+                WebRequest req = WebRequest.Create(addCapURL);
+                HttpWebResponse response = (HttpWebResponse)req.GetResponse();
+
+                if (response.StatusCode != HttpStatusCode.OK)
                 {
-                    string externalBaseURL = GetApertureBaseURL(caps);
-                    string externalURL = GetApertureHttUrl(caps, capID);
-                    string addCapURL = externalBaseURL + ADD_CAPS_TOKEN_URL + m_apToken + "/" + capID.ToString();
+                    throw new Exception("Got response '" + response.StatusDescription + "' while trying to register CAPS with HTT");
+                }
 
-                    WebRequest req = WebRequest.Create(addCapURL);
-                    HttpWebResponse response = (HttpWebResponse)req.GetResponse();
+                //register this cap url with the server
+                caps.RegisterHandler("GetTexture", externalURL,
+                    () => this.PauseAperture(caps, capID),
+                    () => this.ResumeAperture(caps, capID),
+                    (int bwMax) => this.SetApertureBandwidth(caps, capID, bwMax));
 
-                    if (response.StatusCode != HttpStatusCode.OK)
-                    {
-                        throw new Exception("Got response '" + response.StatusDescription + "' while trying to register CAPS with HTT");
-                    }
+                // Registered whether or not meshes are enabled, because a viewer with ViewerAsset fetches sounds,
+                // animations and the rest through it.
+                caps.RegisterHandler("ViewerAsset", externalURL);
 
-                    //register this cap url with the server
-                    caps.RegisterHandler("GetTexture", externalURL, 
-                        () => this.PauseAperture(caps, capID), 
-                        () => this.ResumeAperture(caps, capID),
-                        (int bwMax) => this.SetApertureBandwidth(caps, capID, bwMax));
-
-                    // ViewerAsset is the same URL (ADR 0027 point 8): Aperture's asset route reads which asset type a
-                    // viewer wants from the query ("?animatn_id=", "?texture_id="), so one capability, one pause queue
-                    // and one bandwidth limit cover GetTexture, GetMesh and ViewerAsset. The simulator serves none of
-                    // it: without Aperture this capability is not offered. Registered whether or not meshes are
-                    // enabled, because a viewer with ViewerAsset fetches sounds, animations and the rest through it.
-                    caps.RegisterHandler("ViewerAsset", externalURL);
+                ISimulatorFeaturesModule SimulatorFeatures = m_Scene.RequestModuleInterface<ISimulatorFeaturesModule>();
+                if ((SimulatorFeatures != null) && (SimulatorFeatures.MeshEnabled == true))
+                {
+                    // The same cap ID for mesh and textures: the token bucket in Aperture balances the available
+                    // bandwidth between them, and pausing the texture capability pauses meshes as well.
+                    caps.RegisterHandler("GetMesh", externalURL);
                 }
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat(
-                    "[APERTURE] Could not contact the aperture texture server to register caps on region {0}. Server returned error {1}", 
+                    "[APERTURE] Could not contact the aperture texture server to register caps on region {0}. Server returned error {1}",
                     caps.RegionName, e.Message);
             }
 
             IRequestHandler requestHandler;
-
-            ISimulatorFeaturesModule SimulatorFeatures = m_Scene.RequestModuleInterface<ISimulatorFeaturesModule>();
-            if ((SimulatorFeatures != null) && (SimulatorFeatures.MeshEnabled == true))
-            {
-                //use the same cap ID for mesh and HTT. That way the token bucket in aperture will balance the 
-                //available bandwidth between mesh and http textures
-                //capID = UUID.Random();
-                
-                bool getMeshCapRegistered = false;
-
-                try
-                {
-                    if (m_useAperture == true)
-                    {
-                        string externalBaseURL = GetApertureBaseURL(caps);
-                        string externalURL = GetApertureHttUrl(caps, capID);
-
-                        //register this cap url with the server
-                        caps.RegisterHandler("GetMesh", externalURL); //caps control for the texture server will apply to pause mesh as well
-                        getMeshCapRegistered = true;
-                    }
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat(
-                        "[APERTURE] Could not contact the aperture texture server to register caps on region {0}. Server returned error {1}",
-                        caps.RegionName, e.Message);
-                }
-
-                if (getMeshCapRegistered == false)
-                {
-                    // m_log.DebugFormat("[GETMESH]: /CAPS/{0} in region {1}", capID, m_scene.RegionInfo.RegionName);
-                    GetMeshHandler gmeshHandler = new GetMeshHandler(m_Scene, agentID, caps);
-                    requestHandler = new RestHTTPHandler(
-                            "GET", "/CAPS/" + UUID.Random(),
-                            httpMethod => gmeshHandler.ProcessGetMesh(httpMethod, UUID.Zero, null));
-                    caps.RegisterHandler("GetMesh", requestHandler);
-                }
-            }
 
             // Upload Baked Texture
             UploadBakedTextureHandler uploadHandler = new UploadBakedTextureHandler(m_Scene, caps);
@@ -281,14 +258,13 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void DeregisterCaps(UUID agentID, Caps caps)
         {
-            if (m_useAperture == true)
-            {
-                string[] deregister = {"GetTexture", "GetMesh"};
+            string[] deregister = {"GetTexture", "GetMesh"};
 
-                foreach (string which in deregister)
-                {
+            foreach (string which in deregister)
+            {
+                // GetMesh is not offered when meshes are disabled, and neither is offered when Aperture was down at login.
+                if (caps.CapsHandlers.ContainsCap(which))
                     DoDeregisterSingleApertureCap(caps, which);
-                }
             }
         }
 
@@ -561,73 +537,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
             string response = OSDParser.SerializeLLSDXmlString(resp);
             // m_log.DebugFormat("[ASSETCAPS] Sending a GetObjectPhysicsData Response {0}.", response);
             return response;
-        }
-
-        protected class GetMeshHandler
-        {
-            //        private static readonly ILog m_log =
-            //            LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-
-            private Scene m_Scene;
-            private UUID m_AgentID;
-            private Caps m_Caps;
-            private AssetStore m_AssetCache;
-
-            public GetMeshHandler(Scene scene, UUID agentID, Caps caps)
-            {
-                m_Scene = scene;
-                m_AgentID = agentID;
-                m_Caps = caps;
-                m_AssetCache = m_Scene.CommsManager.AssetCache;
-            }
-
-            public Hashtable ProcessGetMesh(Hashtable request, UUID AgentId, Caps cap)
-            {
-                Hashtable responsedata = new Hashtable();
-                responsedata["int_response_code"] = 400; //501; //410; //404;
-                responsedata["content_type"] = "text/plain";
-                responsedata["keepalive"] = false;
-                responsedata["str_response_string"] = "Request wasn't what was expected";
-
-                UUID meshID = UUID.Zero;
-
-                if ((request.ContainsKey("mesh_id")) && 
-                    (UUID.TryParse(request["mesh_id"].ToString(), out meshID)))
-                {
-                    if (m_AssetCache == null)
-                    {
-                        responsedata["int_response_code"] = 404; //501; //410; //404;
-                        responsedata["str_response_string"] = "The asset service is unavailable.  So is your mesh.";
-                        return responsedata;
-                    }
-
-                    AssetBase mesh = m_AssetCache.GetAsset(meshID, AssetRequestInfo.GenericNetRequest());
-                    if (mesh != null)
-                    {
-                        if (mesh.Type == (SByte)AssetType.Mesh)
-                        {
-                            responsedata["str_response_string"] = Convert.ToBase64String(mesh.Data);
-                            responsedata["content_type"] = "application/vnd.ll.mesh";
-                            responsedata["int_response_code"] = 200;
-                        }
-                        // Optionally add additional mesh types here
-                        else
-                        {
-                            responsedata["int_response_code"] = 404; //501; //410; //404;
-                            responsedata["str_response_string"] = "Unfortunately, this asset isn't a mesh.";
-                            return responsedata;
-                        }
-                    }
-                    else
-                    {
-                        responsedata["int_response_code"] = 404; //501; //410; //404;
-                        responsedata["str_response_string"] = "Your Mesh wasn't found.  Sorry!";
-                        return responsedata;
-                    }
-                }
-
-                return responsedata;
-            }
         }
 
     }
