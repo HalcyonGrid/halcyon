@@ -429,8 +429,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 }
 
                 // The permission masks are the creator's preferences and nothing more: only the bits that exist, and the creator
-                // made it, so the item is theirs in full (as a script rezzed from nothing is over UDP). The group mask is not
-                // taken, as there.
+                // made it, so the item is theirs in full (as a script rezzed from nothing is over UDP). The group mask is the
+                // viewer's "share with group" default for new scripts and notecards (the request's "group", sent whenever the
+                // viewer sends permissions); a request with no such field leaves it 0.
                 OSDMap permissions = body["permissions"] as OSDMap ?? new OSDMap();
                 uint all = (uint)PermissionMask.All;
 
@@ -449,7 +450,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 item.EveryonePermissions = unchecked((uint)permissions["everyone"].AsInteger()) & all;
                 item.NextPermissions = unchecked((uint)permissions["next_owner"].AsInteger()) & all;
                 item.GroupID = part.GroupID;
-                item.GroupPermissions = 0;
+                item.GroupPermissions = unchecked((uint)permissions["group"].AsInteger()) & all;
                 item.Flags = 0;
                 item.PermsGranter = UUID.Zero;
                 item.PermsMask = 0;
