@@ -157,6 +157,9 @@ Local storage beside the asset server (Chattel). The simulator keeps no asset ca
 | `LocalStoragePath` | none | A folder in which Chattel keeps a permanent copy of every asset it reads or writes, and serves reads from it. With no `asset_server_url`, the only store. |
 | `WriteCacheFile` | none | With local storage on, a file that journals writes not yet confirmed by the asset server so they are re-sent after a crash. |
 | `WriteCacheRecordCount` | `0` | How many records that journal holds. |
+| `NotSentToAssetServer` | none | Opt-in. A comma-separated list of filters; an asset matching any one is kept in local storage and **not sent to the asset server**. A filter is `local` or `temporary` (the asset's flag of that name) or both joined by `+` (`local+temporary`: both flags). Needs `LocalStoragePath` (the simulator refuses to start without it). With no asset server it is ignored. Read the warning below before using it. |
+
+**Warning for `NotSentToAssetServer`.** An asset kept off the asset server exists only in this simulator's local storage: another region server, Aperture and the asset server itself will not have it, and losing the local storage loses it. These are the assets the simulator writes with the flags set (found in the code, 2026-11-16): *baked textures* (the baked-texture upload capability) are `local` and **not** `temporary`, and the baked-texture cache hands them to other regions and Aperture through the asset server, so `local` alone would leave avatars unbaked for everyone on another host: do not use `local` by itself. *Scripted dynamic textures* are `temporary` and not `local`, and Aperture serves them from the asset server, so `temporary` alone would stop them showing from another host. *Viewer uploads* get whatever `store_local` and `temp_file` the viewer asked for (temporary uploads, snapshots and the like). A generated test animation (`local` and `temporary`) is the only asset with both flags. So `local+temporary` is the narrowest useful filter, and `temporary` the next; both leave baked textures alone.
 
 ## [Communications]
 
@@ -626,7 +629,7 @@ The script engine (the section is named by `[Startup] DefaultScriptEngine`).
 | `MinTimerInterval` | `0.01` | The shortest interval `llSetTimerEvent` honours, in seconds. |
 | `AutomaticLinkPermission` | `false` | Grant link permission automatically. |
 | `NotecardLineReadCharsMax` | `255` | Characters `llGetNotecardLine` returns. |
-| `AllowGodFunctions` | `false` | Allow the god-mode functions. |
+| `AllowGodFunctions` | `false` | Allow the god-mode functions `llSetObjectPermMask`, `llSetInventoryPermMask` and `llGodLikeRezObject`. **Leave it off unless you mean it.** They change permissions without the owner's say-so and rez any object asset by its id; a script may call them only when this is `true` and the scene's god check passes for the prim's owner (the permissions module's `allow_grid_gods` is on and the owner's account has a god level of 200 or more). With it off, or when the owner is not a god, they do nothing and say nothing. |
 
 ## [Jolt]
 

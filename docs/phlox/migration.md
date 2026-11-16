@@ -37,17 +37,20 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
   `funcs.txt`, `Shim.stg`) had stopped matching the tables long before and was removed in
   brief 22. New LSL functions go into `Types/Defaults.cs`, `Glue/SyscallShim.cs` and
   `Glue/ISystemAPI.cs` in step, with the next `TableIndex`; `FullTests/FunctionTables.cs` checks
-  they agree. Five disagreements it found are listed there as known and await a decision: the
-  Defaults key `"Shim_botRemoveBot"`, `llGetMassMKS` running `llGetMass`'s shim, and
-  `llGet/Set/ResetAnimationOverride` having no shim.
+  they agree. Two disagreements it found are listed there as known and await a decision: the
+  Defaults key `"Shim_botRemoveBot"` and `llGetMassMKS` running `llGetMass`'s shim. The
+  `llGet/Set/ResetAnimationOverride` shims existed but were missing from the shim map; they were
+  added to it (brief 23 item 2), which a new function at index 531 needs, so that those three
+  calls now reach the engine's "not implemented" notice instead of indexing past the map.
 - **Defects kept for compatibility** (pinned by the corpus, not fixed): the type checker
   accepts `key < key`, `vector < vector`, `rotation < rotation`, `list < list` (and the
   `<=`, `>`, `>=` forms) but no code is emitted for them, operands included; `TRUE = 1;` and
   `TRUE++;` compile (to a store at global index -1); see `tests/Halcyon.Phlox.Tests/Corpus/quirks`.
-- **Unmerged Phlox branches.** `phlox/hal_prefixes` (HAL* names for the `IW*` constants and
-  `iw*` functions, aliased) and `phlox/euler-rotation-functions` (the Phlox half of an Euler
-  rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) were
-  kept as local branches, not merged. See the handoff status log for why.
+- **Unmerged Phlox branches.** `phlox/euler-rotation-functions` (the Phlox half of an Euler
+  rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) was
+  kept as a local branch, not merged. See the handoff status log for why. The other,
+  `phlox/hal_prefixes`, was adopted as compiler aliases (ADR phlox/0010): `hal*` and `HAL_*`
+  are other spellings of the `iw*` functions and `IW_*` constants.
 
 ## Compatibility checklist
 

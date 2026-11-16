@@ -208,15 +208,14 @@ namespace Halcyon.Phlox.Compiler
             {
                 foreach (FunctionSig fn in systemFunctions)
                 {
-                    MethodSymbol sysMethod = new MethodSymbol(fn.FunctionName, indexToType[(int)fn.ReturnType], _globals);
-                    sysMethod.IsSyscall = true;
+                    DefineSystemMethod(fn.FunctionName, fn);
 
-                    for (int i = 0; i < fn.ParamNames.Length; i++)
+                    // iwName is also halName (ADR phlox/0010): the same signature under the alias, called the same way
+                    string alias = HalAliases.ForFunction(fn.FunctionName);
+                    if (alias != null)
                     {
-                        sysMethod.Members.Add(fn.ParamNames[i], new VariableSymbol(fn.ParamNames[i], indexToType[(int)fn.ParamTypes[i]]));
+                        DefineSystemMethod(alias, fn);
                     }
-
-                    _globals.Define(sysMethod);
                 }
             }
 
@@ -225,8 +224,28 @@ namespace Halcyon.Phlox.Compiler
                 foreach (ConstantSymbol var in constants)
                 {
                     _globals.Define(var);
+
+                    // IW_NAME is also HAL_NAME (ADR phlox/0010): the same type and value
+                    string alias = HalAliases.ForConstant(var.Name);
+                    if (alias != null)
+                    {
+                        _globals.Define(new ConstantSymbol(alias, var.Type, var.ConstValue));
+                    }
                 }
             }
+        }
+
+        private void DefineSystemMethod(string name, FunctionSig fn)
+        {
+            MethodSymbol sysMethod = new MethodSymbol(name, indexToType[(int)fn.ReturnType], _globals);
+            sysMethod.IsSyscall = true;
+
+            for (int i = 0; i < fn.ParamNames.Length; i++)
+            {
+                sysMethod.Members.Add(fn.ParamNames[i], new VariableSymbol(fn.ParamNames[i], indexToType[(int)fn.ParamTypes[i]]));
+            }
+
+            _globals.Define(sysMethod);
         }
 
         public Symbol EnsureResolve(LSLAst node, IScope scope, string symName)

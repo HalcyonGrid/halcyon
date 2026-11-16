@@ -22,6 +22,37 @@ namespace Halcyon.Phlox.VM
         [ProtoMember(1)]
         public int MemoryUsed;
 
+        /// <summary>
+        /// True between llScriptProfiler(PROFILE_SCRIPT_MEMORY) and llScriptProfiler(PROFILE_NONE). Run-time only: not
+        /// serialized, so a saved and restored script is not profiling (as in Second Life, where profiling stops on rez).
+        /// </summary>
+        public bool Profiling;
+
+        /// <summary>
+        /// The most memory in use at any one time while profiling was on (llGetSPMaxMemory). Kept after profiling stops;
+        /// 0 until profiling has been on. Run-time only, not serialized.
+        /// </summary>
+        public int PeakMemory;
+
+        public void StartProfiling()
+        {
+            Profiling = true;
+            PeakMemory = MemoryUsed;
+        }
+
+        public void StopProfiling()
+        {
+            Profiling = false;
+        }
+
+        private void TrackPeak()
+        {
+            if (Profiling && MemoryUsed > PeakMemory)
+            {
+                PeakMemory = MemoryUsed;
+            }
+        }
+
         public int MemoryFree
         {
             get
@@ -38,6 +69,8 @@ namespace Halcyon.Phlox.VM
             {
                 throw new VMException("Out of memory");
             }
+
+            TrackPeak();
         }
 
         public void OperandStackPush(object obj)
@@ -48,6 +81,8 @@ namespace Halcyon.Phlox.VM
             {
                 throw new VMException("Out of memory");
             }
+
+            TrackPeak();
         }
 
         public void ReplaceStored(object lOld, object lNew)
@@ -58,6 +93,8 @@ namespace Halcyon.Phlox.VM
             {
                 throw new VMException("Out of memory");
             }
+
+            TrackPeak();
         }
 
         public void AddCall(StackFrame f)
@@ -69,6 +106,8 @@ namespace Halcyon.Phlox.VM
             {
                 throw new VMException("Out of memory");
             }
+
+            TrackPeak();
         }
 
         public void CompleteCall(StackFrame f)

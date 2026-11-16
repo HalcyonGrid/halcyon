@@ -1723,6 +1723,97 @@ namespace InWorldz.Phlox.Engine
             return new LSL_Vector(m_host.Scale.X, m_host.Scale.Y, m_host.Scale.Z);
         }
 
+        /// <summary>
+        /// The factors llScaleByFactor accepts for this linkset: every dimension of every part, multiplied by the
+        /// factor, must stay within [SceneObjectPart.MIN_PART_SCALE, Scene.m_maxNonphys] (Halcyon's own limits from the
+        /// configuration, not Second Life's). Halcyon has no link-distance limit, so no other rule narrows the range.
+        /// A physical linkset cannot be scaled (the LSL wiki: "the linkset is physical"), so both limits are 1.0.
+        /// Returns false when nothing can be scaled.
+        /// </summary>
+        private bool TryGetScaleFactorRange(out float min, out float max)
+        {
+            min = 1.0f;
+            max = 1.0f;
+
+            SceneObjectGroup group = m_host.ParentGroup;
+            if (group == null || group.IsDeleted)
+                return false;
+
+            JoltPrim rootActor = group.RootPart.PhysActor;
+            if (rootActor != null && rootActor.IsPhysical)
+                return false;
+
+            float lo = 0.0f;
+            float hi = float.MaxValue;
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                Vector3 size = part.Scale;
+                foreach (float dimension in new[] { size.X, size.Y, size.Z })
+                {
+                    if (dimension <= 0.0f)
+                        return false;
+                    lo = Math.Max(lo, SceneObjectPart.MIN_PART_SCALE / dimension);
+                    hi = Math.Min(hi, World.m_maxNonphys / dimension);
+                }
+            }
+
+            if (lo > hi)
+                return false;   // a part already outside the limits: nothing consistent to offer
+
+            min = lo;
+            max = hi;
+            return true;
+        }
+
+        public float llGetMaxScaleFactor()
+        {
+            float min, max;
+            TryGetScaleFactorRange(out min, out max);
+            return max;
+        }
+
+        public float llGetMinScaleFactor()
+        {
+            float min, max;
+            TryGetScaleFactorRange(out min, out max);
+            return min;
+        }
+
+        public int llScaleByFactor(float scaling_factor)
+        {
+            // zero, negative and not-a-number are refused (the wiki's own equivalent code does the same)
+            if (!(scaling_factor > 0.0f) || float.IsInfinity(scaling_factor))
+                return 0;
+
+            float min, max;
+            if (!TryGetScaleFactorRange(out min, out max))
+                return 0;
+            if (scaling_factor < min || scaling_factor > max)
+                return 0;   // nothing is changed unless every part stays within the limits
+
+            SceneObjectGroup group = m_host.ParentGroup;
+            SceneObjectPart root = group.RootPart;
+
+            // Every part's size scales, and every child's offset from the root: the size-to-position ratios stay.
+            // The root does not move. Resize keeps the part's own update scheduling and CHANGED_SCALE.
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                Vector3 size = part.Scale;
+                float limit = World.m_maxNonphys;
+                part.Resize(new Vector3(
+                    Util.Clip(size.X * scaling_factor, SceneObjectPart.MIN_PART_SCALE, limit),
+                    Util.Clip(size.Y * scaling_factor, SceneObjectPart.MIN_PART_SCALE, limit),
+                    Util.Clip(size.Z * scaling_factor, SceneObjectPart.MIN_PART_SCALE, limit)));
+
+                if (part != root)
+                    part.UpdateOffSet(part.OffsetPosition * scaling_factor);
+            }
+
+            group.HasGroupChanged = true;
+            group.ScheduleGroupForTerseUpdate();
+            return 1;
+        }
+
         public void llSetClickAction(int action)
         {
             m_host.ClickAction = (byte)action;
@@ -4382,7 +4473,52 @@ namespace InWorldz.Phlox.Engine
 
         public void llGodLikeRezObject(string inventory, LSL_Vector pos)
         {
-            NotImplemented("llGodLikeRezObject");
+            if (!GodFunctionsAllowed())
+                return;
+
+            // Second Life: the first argument is the ASSET id of an object, not a name in the prim's inventory, and no
+            // inventory item is needed or created. The object is rezzed at pos, owned by the prim's owner, with every
+            // permission, through the normal rez path (parcel, land impact and grey-goo checks still apply).
+            UUID assetId;
+            if (!UUID.TryParse(inventory, out assetId) || assetId == UUID.Zero)
+            {
+                ScriptShoutError("llGodLikeRezObject: '" + inventory + "' is not an asset id.");
+                return;
+            }
+
+            const uint FULL = 0x7FFFFFFF;
+            var item = new TaskInventoryItem
+            {
+                ItemID = UUID.Random(),
+                AssetID = assetId,
+                Name = "God-like rez",
+                Description = String.Empty,
+                OwnerID = m_host.OwnerID,
+                CreatorID = m_host.OwnerID,
+                InvType = (int)InventoryType.Object,
+                Type = (int)AssetType.Object,
+                BasePermissions = FULL,
+                CurrentPermissions = FULL,
+                GroupPermissions = 0,
+                EveryonePermissions = 0,
+                NextPermissions = FULL,
+            };
+
+            string reason;
+            try
+            {
+                if (World.RezObject(m_host, item, true, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z),
+                        Quaternion.Identity, Vector3.Zero, 0, out reason) == null)
+                {
+                    ScriptShoutError("llGodLikeRezObject: could not rez asset " + assetId + " (" + reason + ").");
+                }
+            }
+            catch (Exception e)
+            {
+                // an asset that is not an object, or a damaged one
+                m_log.WarnFormat("[Phlox]: llGodLikeRezObject of asset {0} failed: {1}", assetId, e.Message);
+                ScriptShoutError("llGodLikeRezObject: asset " + assetId + " could not be rezzed.");
+            }
         }
 
         private IMuteListModule m_muteListModule = null;
@@ -8039,6 +8175,27 @@ namespace InWorldz.Phlox.Engine
         public int llGetUsedMemory()
         {
             return m_ScriptEngine.GetUsedMemory(m_itemID);
+        }
+
+        /// <summary>
+        /// llScriptProfiler: PROFILE_SCRIPT_MEMORY (bit 1) starts recording the peak of this script's memory use,
+        /// anything else (PROFILE_NONE) stops it. The peak is kept after profiling stops and cleared when the script is
+        /// reset. Phlox's memory is the VM's own accounting (MemoryInfo), not Mono's, so the numbers are not Second Life's.
+        /// </summary>
+        public void llScriptProfiler(int flags)
+        {
+            if (_thisScript == null)
+                return;
+
+            if ((flags & ScriptBaseClass.PROFILE_SCRIPT_MEMORY) != 0)
+                _thisScript.ScriptState.MemInfo.StartProfiling();
+            else
+                _thisScript.ScriptState.MemInfo.StopProfiling();
+        }
+
+        public int llGetSPMaxMemory()
+        {
+            return _thisScript == null ? 0 : _thisScript.ScriptState.MemInfo.PeakMemory;
         }
 
         public int LIMIT_128K = 128 * 1024;
@@ -12599,11 +12756,21 @@ namespace InWorldz.Phlox.Engine
             return permmask;
         }
 
+        /// <summary>
+        /// The one gate of the god functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject): the engine
+        /// setting AllowGodFunctions (default false) and the scene's god check on the prim's owner. Both must pass; when
+        /// either does not, the functions do nothing, silently, as llSetObjectPermMask always did.
+        /// </summary>
+        private bool GodFunctionsAllowed()
+        {
+            return m_ScriptEngine.Config.GetBoolean("AllowGodFunctions", false)
+                && World.Permissions.CanRunConsoleCommand(m_host.OwnerID);
+        }
+
         public void llSetObjectPermMask(int mask, int value)
         {
-            if (m_ScriptEngine.Config.GetBoolean("AllowGodFunctions", false))
+            if (GodFunctionsAllowed())
             {
-                if (World.Permissions.CanRunConsoleCommand(m_host.OwnerID))
                 {
                     if (mask == ScriptBaseClass.MASK_BASE)//0
                     {
@@ -12677,7 +12844,45 @@ namespace InWorldz.Phlox.Engine
 
         public void llSetInventoryPermMask(string item, int mask, int value)
         {
-            NotImplemented("llSetInventoryPermMask");
+            if (!GodFunctionsAllowed())
+                return;
+
+            // The mask numbers are llGetInventoryPermMask's (MASK_BASE to MASK_NEXT); a name that matches several items
+            // sets the first, as llGetInventoryPermMask reads the first.
+            lock (m_host.TaskInventory)
+            {
+                foreach (KeyValuePair<UUID, TaskInventoryItem> inv in m_host.TaskInventory)
+                {
+                    if (inv.Value.Name != item)
+                        continue;
+
+                    switch (mask)
+                    {
+                        case ScriptBaseClass.MASK_BASE:
+                            inv.Value.BasePermissions = (uint)value;
+                            break;
+                        case ScriptBaseClass.MASK_OWNER:
+                            inv.Value.CurrentPermissions = (uint)value;
+                            break;
+                        case ScriptBaseClass.MASK_GROUP:
+                            inv.Value.GroupPermissions = (uint)value;
+                            break;
+                        case ScriptBaseClass.MASK_EVERYONE:
+                            inv.Value.EveryonePermissions = (uint)value;
+                            break;
+                        case ScriptBaseClass.MASK_NEXT:
+                            inv.Value.NextPermissions = (uint)value;
+                            break;
+                        default:
+                            return;
+                    }
+
+                    m_host.Inventory.ForceInventoryPersistence();
+                    if (m_host.ParentGroup != null)
+                        m_host.ParentGroup.HasGroupChanged = true;
+                    return;
+                }
+            }
         }
 
         public string GetInventoryCreator(SceneObjectPart part, string item)

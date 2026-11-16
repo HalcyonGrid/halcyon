@@ -53,10 +53,6 @@ namespace CompilerTests.FullTests
             "key Shim_botRemoveBot names botRemoveBot",
             // llGetMassMKS (kilograms) runs llGetMass's shim (lindograms).
             "407 llGetMassMKS: Shim_llGetMass",
-            // Known to the compiler but no shim: a script calling one indexes past the shim map.
-            "528 llGetAnimationOverride: (no shim: the map has 528)",
-            "529 llSetAnimationOverride: (no shim: the map has 528)",
-            "530 llResetAnimationOverride: (no shim: the map has 528)",
         };
 
         private static void AssertOnlyKnown(List<string> problems) =>

@@ -1,0 +1,12 @@
+<Project>
+
+  <!--
+    Code coverage on demand (brief 23 item 8): every test project carries the coverlet data collector, which does nothing
+    unless a run asks for it. `mise run test:coverage` asks for it and writes Cobertura reports under artifacts/coverage.
+    The version is in Directory.Packages.props. A developer tool, not part of CI.
+  -->
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

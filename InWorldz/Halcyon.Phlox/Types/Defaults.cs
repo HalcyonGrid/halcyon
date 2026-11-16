@@ -3725,6 +3725,41 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"anim_state"},
                 TableIndex = 530
             }},
+            {"llGetMaxScaleFactor", new FunctionSig {
+                FunctionName =  "llGetMaxScaleFactor",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 531
+            }},
+            {"llGetMinScaleFactor", new FunctionSig {
+                FunctionName =  "llGetMinScaleFactor",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 532
+            }},
+            {"llScaleByFactor", new FunctionSig {
+                FunctionName =  "llScaleByFactor",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Float},
+                ParamNames = new string[] {"scaling_factor"},
+                TableIndex = 533
+            }},
+            {"llScriptProfiler", new FunctionSig {
+                FunctionName =  "llScriptProfiler",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"flags"},
+                TableIndex = 534
+            }},
+            {"llGetSPMaxMemory", new FunctionSig {
+                FunctionName =  "llGetSPMaxMemory",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 535
+            }},
      };
 	}
 }

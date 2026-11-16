@@ -277,6 +277,8 @@ namespace Halcyon.Phlox.VM
         public void Reset()
         {
             MemInfo.MemoryUsed = 0;
+            MemInfo.Profiling = false;
+            MemInfo.PeakMemory = 0;
             RunState = Status.Running;
             GeneralEnable = true;
             IP = 0;

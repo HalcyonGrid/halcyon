@@ -859,6 +859,10 @@ namespace Halcyon.Phlox.Compiler
 			{ "ERR_RUNTIME_PERMISSIONS",    new ConstantSymbol("ERR_RUNTIME_PERMISSIONS",       SymbolTable.INT, "-4") },
 			{ "ERR_THROTTLED",              new ConstantSymbol("ERR_THROTTLED",                 SymbolTable.INT, "-5") },
 
+            // llScriptProfiler
+            { "PROFILE_NONE",           new ConstantSymbol("PROFILE_NONE",          SymbolTable.INT, "0") },
+            { "PROFILE_SCRIPT_MEMORY",  new ConstantSymbol("PROFILE_SCRIPT_MEMORY", SymbolTable.INT, "1") },
+
         };
     }
 }

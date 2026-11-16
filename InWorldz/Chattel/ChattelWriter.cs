@@ -158,7 +158,14 @@ namespace Chattel {
 
 		private async Task StoreUpstreamAsync(StratusAsset asset, List<Exception> exceptions) {
 			foreach (var servers in _config.SerialParallelAssetServers) {
-				var errors = await Task.WhenAll(servers.Select(async server => {
+				// Servers this asset is configured not to go to (ChattelConfiguration.SetUploadExclusions) are left out. A group
+				// with every server left out is done: the asset is, by the configuration, not for this group.
+				var targets = servers.Where(server => !_config.IsExcludedFrom(server, asset)).ToList();
+				if (targets.Count == 0) {
+					LOG.Log(Logging.LogLevel.Debug, () => $"Asset {asset.Id} is excluded from every server of a group, not sending it.");
+					return;
+				}
+				var errors = await Task.WhenAll(targets.Select(async server => {
 					try {
 						await AssetServerTasks.StoreAsync(server, asset).ConfigureAwait(false);
 						return (Exception?)null;
