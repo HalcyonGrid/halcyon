@@ -414,6 +414,214 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             Assert.That(reason, Is.Null);
         }
 
+        // What a bot may wear is decided again when it wears it (finding 3): a stored row may not have come from botOutfitAdd.
+
+        [Test]
+        public void ARowFromAPrimGivesAnItemWithEveryPermissionOnlyForAnObjectThatPassesTheAddTimeChecks()
+        {
+            AssetBase wings = ObjectAsset("Wings");
+            var row = PrimRow(wings, "Wings");
+
+            InventoryItemBase item = m_manager.GetAttachmentItem(row, row.ItemID, m_owner, out string refusal);
+
+            Assert.That(refusal, Is.Null);
+            Assert.That(item, Is.Not.Null);
+            Assert.That(item.AssetID, Is.EqualTo(wings.FullID));
+            Assert.That(item.Name, Is.EqualTo("Wings"));
+            Assert.That(item.Owner, Is.EqualTo(m_owner));
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Copy, Is.EqualTo((uint)PermissionMask.Copy));
+        }
+
+        [Test]
+        public void ARowFromAPrimWhoseObjectCannotBeCopiedGivesNoItemWhateverTheRowSays()
+        {
+            var row = PrimRow(NoCopyObjectAsset(), "Sealed");
+
+            InventoryItemBase item = m_manager.GetAttachmentItem(row, row.ItemID, m_owner, out string refusal);
+
+            Assert.That(item, Is.Null, "the item the row makes would say Copy; the object does not");
+            Assert.That(refusal, Does.Contain("Sealed").And.Contain("copied"));
+        }
+
+        [Test]
+        public void ARowFromAPrimThatIsNotAnObjectOrNotThereGivesNoItem()
+        {
+            var junk = new AssetBase(UUID.Random(), "junk") { Type = (sbyte)AssetType.Object, Data = Encoding.UTF8.GetBytes("this is not an object") };
+            m_scene.CommsManager.AssetCache.AddAsset(junk, AssetRequestInfo.InternalRequest());
+
+            var damaged = m_manager.GetAttachmentItem(PrimRow(junk, "Junk"), UUID.Random(), m_owner, out string damagedRefusal);
+            var missing = m_manager.GetAttachmentItem(new AvatarAttachment(6, UUID.Random(), UUID.Random()) { Source = AvatarAttachment.SourcePrimAsset, Name = "Gone" }, UUID.Random(), m_owner, out string missingRefusal);
+
+            Assert.That(damaged, Is.Null);
+            Assert.That(damagedRefusal, Does.Contain("object"));
+            Assert.That(missing, Is.Null);
+            Assert.That(missingRefusal, Does.Contain("Gone"));
+        }
+
+        [Test]
+        public void ARowFromAPrimWhoseObjectIsTooHeavyGivesNoItem()
+        {
+            m_manager = Manager(settings => settings.Set("MaxLandImpactAllowedByBotOutfitAttachments", 0));
+
+            InventoryItemBase item = m_manager.GetAttachmentItem(PrimRow(ObjectAsset(), "Wings"), UUID.Random(), m_owner, out string refusal);
+
+            Assert.That(item, Is.Null);
+            Assert.That(refusal, Does.Contain("land impact"));
+        }
+
+        [Test]
+        public void AnAttachmentFromTheOwnersInventoryIsTheInventoryItemAndAMissingOneIsNullWithNoRefusal()
+        {
+            var kept = new InventoryItemBase(UUID.Random(), m_owner) { Name = "Hat" };
+            m_inventory[kept.ID] = kept;
+
+            var found = m_manager.GetAttachmentItem(new AvatarAttachment(2, kept.ID, UUID.Random()), kept.ID, m_owner, out string foundRefusal);
+            var gone = m_manager.GetAttachmentItem(new AvatarAttachment(2, UUID.Random(), UUID.Random()), UUID.Random(), m_owner, out string goneRefusal);
+
+            Assert.That(found, Is.SameAs(kept));
+            Assert.That(foundRefusal, Is.Null);
+            Assert.That(gone, Is.Null);
+            Assert.That(goneRefusal, Is.Null, "a deleted inventory item is not a refusal: it is skipped, as it always was");
+        }
+
+        /// <summary>A bot manager whose rez only records what reaches it: the unit scene has no avatar to attach anything to.</summary>
+        private sealed class RecordingBotManager : BotManager
+        {
+            public List<AvatarAttachment> Rezzed { get; } = new List<AvatarAttachment>();
+            public List<InventoryItemBase> Items { get; } = new List<InventoryItemBase>();
+
+            protected override void RezAndAttach(ScenePresence sp, IClientAPI remoteClient, AvatarAttachment attachment, UUID origItemID, InventoryItemBase item)
+            {
+                Rezzed.Add(attachment);
+                Items.Add(item);
+            }
+        }
+
+        private RecordingBotManager RecordingManager(Action<IConfig> settings = null)
+        {
+            var source = new ConfigSource();
+            IConfig bots = source.AddConfig("BotSettings");
+            settings?.Invoke(bots);
+            var manager = new RecordingBotManager();
+            manager.Initialize(m_scene, source);
+            return manager;
+        }
+
+        /// <summary>A bot's presence as far as the attachment rez needs one.</summary>
+        private static ScenePresence BotPresence(Scene scene, UUID bot)
+        {
+            return new ScenePresence(scene, 256f, new MockClientAPI { AgentId = bot }) { Appearance = new AvatarAppearance(bot) { IsBotAppearance = true } };
+        }
+
+        private static void WearStored(RecordingBotManager manager, ScenePresence presence, UUID owner, params AvatarAttachment[] stored)
+        {
+            // what botCreateBot hands the rez: the outfit as read, with every item id remapped to the bot's own
+            var appearance = new AvatarAppearance(owner);
+            appearance.SetAttachments(stored.Select(a => new AvatarAttachment(a)).ToList());
+            BotManager.RemapWornItems(presence.UUID, appearance);
+            manager.InitialAttachmentRez(presence, appearance.GetAttachments(), owner, true);
+        }
+
+        [Test]
+        public void TheRezAttachesAStoredPrimAttachmentFromItsAsset()
+        {
+            RecordingBotManager manager = RecordingManager();
+            ScenePresence bot = BotPresence(m_scene, UUID.Random());
+            AssetBase wings = ObjectAsset("Wings");
+
+            WearStored(manager, bot, m_owner, PrimRow(wings, "Wings"));
+
+            Assert.That(manager.Rezzed.Select(a => a.Name), Is.EqualTo(new[] { "Wings" }));
+            Assert.That(manager.Items.Single().AssetID, Is.EqualTo(wings.FullID), "the object is rezzed from the stored asset");
+        }
+
+        [Test]
+        public void AnAttachmentWhoseInventoryItemIsGoneIsSkippedAndTheRestAreStillWorn()
+        {
+            RecordingBotManager manager = RecordingManager();
+            ScenePresence bot = BotPresence(m_scene, UUID.Random());
+            var kept = new InventoryItemBase(UUID.Random(), m_owner) { Name = "Hat", CurrentPermissions = (uint)PermissionMask.All };
+            m_inventory[kept.ID] = kept;
+
+            WearStored(manager, bot, m_owner,
+                new AvatarAttachment(2, UUID.Random(), UUID.Random()) { Name = "Deleted" },   // an inventory item that has been deleted
+                PrimRow(ObjectAsset("Wings"), "Wings"),
+                new AvatarAttachment(3, kept.ID, UUID.Random()) { Name = "Hat" });
+
+            Assert.That(manager.Rezzed.Select(a => a.Name), Is.EquivalentTo(new[] { "Wings", "Hat" }), "it used to throw and stop the rest");
+        }
+
+        [Test]
+        public void ARowThatWasNotWrittenByBotOutfitAddRezzesNothingItsChecksWouldRefuse()
+        {
+            RecordingBotManager manager = RecordingManager();
+            ScenePresence bot = BotPresence(m_scene, UUID.Random());
+            var junk = new AssetBase(UUID.Random(), "junk") { Type = (sbyte)AssetType.Object, Data = Encoding.UTF8.GetBytes("this is not an object") };
+            m_scene.CommsManager.AssetCache.AddAsset(junk, AssetRequestInfo.InternalRequest());
+
+            WearStored(manager, bot, m_owner,
+                PrimRow(NoCopyObjectAsset(), "Sealed"),     // another account's no-copy object, written by hand
+                PrimRow(junk, "Junk"),
+                PrimRow(ObjectAsset("Wings"), "Wings"));
+
+            Assert.That(manager.Rezzed.Select(a => a.Name), Is.EqualTo(new[] { "Wings" }));
+        }
+
+        [Test]
+        public void ARowHeavierThanTheLimitIsNotRezzedEither()
+        {
+            RecordingBotManager manager = RecordingManager(settings => settings.Set("MaxLandImpactAllowedByBotOutfitAttachments", 0));
+            ScenePresence bot = BotPresence(m_scene, UUID.Random());
+
+            WearStored(manager, bot, m_owner, PrimRow(ObjectAsset("Wings"), "Wings"));
+
+            Assert.That(manager.Rezzed, Is.Empty);
+        }
+
+        [Test]
+        public void AnAttachmentFromTheOwnersInventoryThatCannotBeCopiedIsStillRefusedAtTheRez()
+        {
+            RecordingBotManager manager = RecordingManager();
+            ScenePresence bot = BotPresence(m_scene, UUID.Random());
+            var sealedItem = new InventoryItemBase(UUID.Random(), m_owner) { Name = "Sealed", CurrentPermissions = (uint)(PermissionMask.All & ~PermissionMask.Copy) };
+            m_inventory[sealedItem.ID] = sealedItem;
+
+            WearStored(manager, bot, m_owner, new AvatarAttachment(3, sealedItem.ID, UUID.Random()) { Name = "Sealed" });
+
+            Assert.That(manager.Rezzed, Is.Empty);
+        }
+
+        [Test]
+        public void AnAttachmentThatFailsToRezDoesNotEndTheThreadThatRezzesTheOthers()
+        {
+            // the thread body CreateBot and ChangeBotOutfit start must not let anything escape: it would end the simulator
+            ScenePresence bot = BotPresence(m_scene, UUID.Random());
+            var throwing = new ThrowingBotManager();
+            throwing.Initialize(m_scene, new ConfigSource());
+
+            var row = PrimRow(ObjectAsset("Wings"), "Wings");
+            row.ItemID ^= bot.UUID;
+
+            Assert.DoesNotThrow(() => throwing.RunAttachmentRezAsTheThreadDoes(bot, new List<AvatarAttachment> { row }, m_owner));
+            Assert.That(throwing.Reached, Is.True, "the rez was reached, and threw");
+        }
+
+        private sealed class ThrowingBotManager : BotManager
+        {
+            public bool Reached { get; private set; }
+
+            public void RunAttachmentRezAsTheThreadDoes(ScenePresence sp, List<AvatarAttachment> attachments, UUID owner)
+            {
+                RunAttachmentRez(sp, attachments, owner, true);
+            }
+
+            protected override void RezAndAttach(ScenePresence sp, IClientAPI remoteClient, AvatarAttachment attachment, UUID origItemID, InventoryItemBase item)
+            {
+                Reached = true;
+                throw new InvalidOperationException("the asset store is down");
+            }
+        }
+
         [Test]
         public void AWearableReplacesTheOutfitsWearableOfItsType()
         {

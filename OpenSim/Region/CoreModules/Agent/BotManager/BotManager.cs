@@ -44,11 +44,15 @@ using OpenSim.Region.Framework;
 using OpenSim.Data;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Reflection;
+using log4net;
 
 namespace OpenSim.Region.CoreModules.Agent.BotManager
 {
     public class BotManager : IRegionModule, IBotManager
     {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
         #region Declares
 
         private Scene m_scene;
@@ -282,10 +286,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
                     sp.CompleteMovement();
 
-                    new Thread(() =>
-                    {
-                        InitialAttachmentRez(sp, appearance.GetAttachments(), originalOwner, isSavedOutfit);
-                    }).Start();
+                    StartAttachmentRez(sp, appearance.GetAttachments(), originalOwner, isSavedOutfit);
 
                     BotRegisterForPathUpdateEvents(client.AgentID, itemID, owner);
 
@@ -335,16 +336,32 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         }
 
         /// <summary>
-        /// The item an attachment of a saved outfit is rezzed from: the owner's inventory item for an ordinary attachment,
-        /// and for one added from a prim's inventory (which has no item in the owner's inventory) a transient item made
-        /// from the stored asset, which only has to be rezzable: its permissions were checked when it was added.
+        /// The item an attachment of a saved outfit is rezzed from: the owner's inventory item for an ordinary attachment
+        /// (null when it is gone from the inventory, with no refusal), and for one added from a prim's inventory (which has
+        /// no item in the owner's inventory) a transient item made from the stored asset, with every permission, so that
+        /// it only has to be rezzable. Because that item has them all, nothing but this method stands between a stored row and a
+        /// rez, and it does not trust who wrote the row: the object is read and must still be one, may be copied (its own
+        /// effective permissions) and weigh less than <c>MaxLandImpactAllowedByBotOutfitAttachments</c>, the checks
+        /// <see cref="AddOutfitItem"/> makes. When it is not, the answer is null and <paramref name="refusal"/> says why.
         /// </summary>
-        private static InventoryItemBase GetAttachmentItem(AvatarAttachment attachment, UUID origItemID, UUID owner)
+        public InventoryItemBase GetAttachmentItem(AvatarAttachment attachment, UUID origItemID, UUID owner, out string refusal)
         {
+            return ResolveAttachment(attachment, origItemID, owner, out _, out refusal);
+        }
+
+        /// <summary>
+        /// <see cref="GetAttachmentItem"/>, and for a prim attachment the object it read to check it (so a caller that
+        /// needs its land impact does not read it twice).
+        /// </summary>
+        private InventoryItemBase ResolveAttachment(AvatarAttachment attachment, UUID origItemID, UUID owner, out SceneObjectGroup group, out string refusal)
+        {
+            group = null;
+            refusal = null;
+
             if (attachment.Source == AvatarAttachment.SourcePrimAsset)
             {
                 const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
-                return new InventoryItemBase(origItemID, owner)
+                var item = new InventoryItemBase(origItemID, owner)
                 {
                     AssetID = attachment.AssetID,
                     AssetType = (int)AssetType.Object,
@@ -358,6 +375,27 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     EveryOnePermissions = 0,
                     GroupPermissions = 0,
                 };
+
+                group = LoadAttachmentObject(item);
+                if (group == null)
+                {
+                    refusal = "'" + item.Name + "' does not hold an object that can be attached.";
+                    return null;
+                }
+
+                if ((group.GetEffectivePermissions(true) & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
+                {
+                    refusal = "'" + item.Name + "' cannot be copied, so a bot cannot wear it.";
+                    return null;
+                }
+
+                if (group.LandImpact >= m_maxLandImpactAllowedByOutfitAttachments)
+                {
+                    refusal = "'" + item.Name + "' has a land impact of " + group.LandImpact + ", more than a bot outfit's attachments may have.";
+                    return null;
+                }
+
+                return item;
             }
 
             InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
@@ -389,25 +427,28 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 if (origItemID == UUID.Zero)
                     continue;
 
-                InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner);
+                SceneObjectGroup grp;
+                string refusal;
+                InventoryItemBase item = ResolveAttachment(attachment, origItemID, originalOwner, out grp, out refusal);
                 if (item == null)
+                {
+                    if (refusal != null)
+                    {
+                        // a stored prim attachment that does not pass what botOutfitAdd checks: it got here another way
+                        reason = refusal;
+                        return false;
+                    }
                     continue;//the item is gone from the owner's inventory
+                }
 
-                SceneObjectGroup grp = LoadAttachmentObject(item);
+                if (grp == null)
+                    grp = LoadAttachmentObject(item);
                 if (grp != null)
                 {
+                    // (an attachment from the owner's inventory that may not be copied is left out here, and refused with a
+                    // message to the owner when it is rezzed: the item's own permissions say no)
                     if ((grp.GetEffectivePermissions(true) & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
-                    {
-                        if (attachment.Source == AvatarAttachment.SourcePrimAsset)
-                        {
-                            // Nothing but botOutfitAdd writes these rows, and it refuses a no-copy object: this one got here
-                            // another way, and is not worn. (An attachment from the owner's inventory is still left out here and
-                            // refused, with a message to the owner, when it is rezzed: the item's own permissions say no.)
-                            reason = "'" + (attachment.Name ?? String.Empty) + "' cannot be copied, so a bot cannot wear it.";
-                            return false;
-                        }
                         continue;//No copy objects cannot be attached
-                    }
                     landImpact += grp.LandImpact;
                 }
             }
@@ -442,6 +483,29 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
         }
 
+        /// <summary>
+        /// Rezzes the attachments on a thread of its own, as the bot is made (the rez takes a while). Nothing may escape the
+        /// thread: an exception on a raw thread ends the whole simulator, and this one now reads an asset for every
+        /// attachment from a prim, so the asset store or the rez can throw.
+        /// </summary>
+        private void StartAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
+        {
+            new Thread(() => RunAttachmentRez(sp, attachments, originalOwner, isSavedOutfit)).Start();
+        }
+
+        /// <summary>The body of that thread: <see cref=InitialAttachmentRez/>, with whatever it throws logged and swallowed.</summary>
+        protected void RunAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
+        {
+            try
+            {
+                InitialAttachmentRez(sp, attachments, originalOwner, isSavedOutfit);
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[BOTS]: Attaching the outfit to bot " + sp.UUID + " failed: " + e);
+            }
+        }
+
         public void InitialAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
         {
             ScenePresence ownerSP = null;
@@ -458,9 +522,21 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 // Are we already attached?
                 if (sp.Appearance.GetAttachmentForItem(origItemID) == null)
                 {
-                    InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner);
+                    string refusal;
+                    InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner, out refusal);
                     if (item == null)
+                    {
+                        if (refusal != null)
+                        {
+                            // a stored row that botOutfitAdd would have refused (or an object that has since gone bad): not rezzed
+                            m_log.WarnFormat("[BOTS]: Not attaching '{0}' to bot {1}: {2}", attachment.Name, sp.Name, refusal);
+                            if (ownerSP == null)
+                                ownerSP = m_scene.GetScenePresence(originalOwner);
+                            if (ownerSP != null)
+                                ownerSP.ControllingClient.SendAgentAlertMessage("Bot cannot wear '" + attachment.Name + "': " + refusal, true);
+                        }
                         continue;//the item is gone from the owner's inventory
+                    }
 
                     if ((item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
                     {
@@ -476,40 +552,49 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     if (remoteClient == null)
                         return;
 
-                    SceneObjectGroup grp = m_scene.RezObject(remoteClient, remoteClient.ActiveGroupId,
-                        origItemID, Vector3.Zero, Vector3.Zero, UUID.Zero, (byte)1, true,
-                        false, false, sp.UUID, true, (uint)attachment.AttachPoint, 0, null, item, false);
-
-                    if (grp != null)
-                    {
-                        grp.OwnerID = sp.UUID; //Force UUID to botID, this should probably update the parts too, but right now they are separate
-                        grp.SetOwnerId(grp.OwnerID);  // let's do this for safety and consistency. In case childpart.OwnerID is referenced, or rootpart.OwnerID
-                        bool tainted = false;
-                        if (attachment.AttachPoint != 0 && attachment.AttachPoint != grp.GetBestAttachmentPoint())
-                            tainted = true;
-
-                        m_scene.SceneGraph.AttachObject(remoteClient, grp.LocalId, (uint)attachment.AttachPoint, true, false, AttachFlags.None);
-
-                        if (tainted)
-                            grp.HasGroupChanged = true;
-
-                        // Fire after attach, so we don't get messy perms dialogs
-                        //
-                        grp.CreateScriptInstances(0, ScriptStartFlags.PostOnRez, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
-
-                        attachment.AttachPoint = grp.RootPart.AttachmentPoint;
-                        // An attachment of the owner's inventory records the rezzed object's id here (as it always has); one
-                        // rezzed from a prim's asset keeps the asset, which is all botOutfitSaveAs has to rez it again from.
-                        UUID assetId = attachment.Source == AvatarAttachment.SourcePrimAsset ? attachment.AssetID : grp.UUID;
-                        sp.Appearance.SetAttachment(new AvatarAttachment((int)attachment.AttachPoint, attachment.ItemID, assetId)
-                        {
-                            Source = attachment.Source,
-                            Name = attachment.Name,
-                        }, true);
-                        grp.DisableUpdates = false;
-                        grp.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
-                    }
+                    RezAndAttach(sp, remoteClient, attachment, origItemID, item);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Rezzes one attachment on the bot, attaches it and records it in the bot's appearance. A seam for the tests, which
+        /// have no avatar to attach to: they record the attachments that get this far.
+        /// </summary>
+        protected virtual void RezAndAttach(ScenePresence sp, IClientAPI remoteClient, AvatarAttachment attachment, UUID origItemID, InventoryItemBase item)
+        {
+            SceneObjectGroup grp = m_scene.RezObject(remoteClient, remoteClient.ActiveGroupId,
+                origItemID, Vector3.Zero, Vector3.Zero, UUID.Zero, (byte)1, true,
+                false, false, sp.UUID, true, (uint)attachment.AttachPoint, 0, null, item, false);
+
+            if (grp != null)
+            {
+                grp.OwnerID = sp.UUID; //Force UUID to botID, this should probably update the parts too, but right now they are separate
+                grp.SetOwnerId(grp.OwnerID);  // let's do this for safety and consistency. In case childpart.OwnerID is referenced, or rootpart.OwnerID
+                bool tainted = false;
+                if (attachment.AttachPoint != 0 && attachment.AttachPoint != grp.GetBestAttachmentPoint())
+                    tainted = true;
+
+                m_scene.SceneGraph.AttachObject(remoteClient, grp.LocalId, (uint)attachment.AttachPoint, true, false, AttachFlags.None);
+
+                if (tainted)
+                    grp.HasGroupChanged = true;
+
+                // Fire after attach, so we don't get messy perms dialogs
+                //
+                grp.CreateScriptInstances(0, ScriptStartFlags.PostOnRez, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
+
+                attachment.AttachPoint = grp.RootPart.AttachmentPoint;
+                // An attachment of the owner's inventory records the rezzed object's id here (as it always has); one
+                // rezzed from a prim's asset keeps the asset, which is all botOutfitSaveAs has to rez it again from.
+                UUID assetId = attachment.Source == AvatarAttachment.SourcePrimAsset ? attachment.AssetID : grp.UUID;
+                sp.Appearance.SetAttachment(new AvatarAttachment((int)attachment.AttachPoint, attachment.ItemID, assetId)
+                {
+                    Source = attachment.Source,
+                    Name = attachment.Name,
+                }, true);
+                grp.DisableUpdates = false;
+                grp.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
             }
         }
 
@@ -854,8 +939,10 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             {
                 foreach (AvatarAttachment existing in kept)
                 {
-                    InventoryItemBase item = GetAttachmentItem(existing, existing.ItemID, ownerID);
-                    SceneObjectGroup group = item == null ? null : LoadAttachmentObject(item);
+                    SceneObjectGroup group;
+                    InventoryItemBase item = ResolveAttachment(existing, existing.ItemID, ownerID, out group, out _);
+                    if (item != null && group == null)
+                        group = LoadAttachmentObject(item);
                     if (group != null)
                         total += group.LandImpact;
                 }
@@ -1090,10 +1177,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     m_scene.DeleteSceneObject(group, false);
                 }
 
-                new Thread(() =>
-                {
-                    InitialAttachmentRez(sp, attachments, originalOwner, true);
-                }).Start();
+                StartAttachmentRez(sp, attachments, originalOwner, true);
 
                 return true;
             }

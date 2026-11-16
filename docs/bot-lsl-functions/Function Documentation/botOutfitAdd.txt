@@ -12,7 +12,7 @@ An outfit holds at most MaximumNumberOfBotOutfitAttachments attachments (38 unle
 
 An object is attached by name, so adding an item that has the same name as an attachment already in the outfit replaces that attachment, and different items may share an attach point.
 
-The checks are made when the item is added and not again. The outfit keeps working if the item is deleted from the prim, the prim is deleted or the object is given away; botOutfitRemove (or botRemoveOutfit) is how it leaves the outfit.
+The object itself is checked when the item is added and again each time a bot wears the outfit (it must still read as an object, be copyable and be within the land impact limits), so an outfit never makes a bot wear what the checks would refuse. The item and the prim are not checked again: the outfit keeps working if the item is deleted from the prim, the prim is deleted or the object is given away; botOutfitRemove (or botRemoveOutfit) is how it leaves the outfit.
 
 Note: a bot's body and clothes are the baked textures saved in the outfit, and Halcyon does not bake them for a bot, so clothing and body parts added this way are recorded in the outfit but do not change how the bot looks. Objects attach and show.
 
