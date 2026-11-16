@@ -682,21 +682,41 @@ namespace Halcyon.Data.Inventory.MySQL
         private Dictionary<UUID, int> Write(string what, Action<ISimpleDB, Dictionary<UUID, int>> write)
         {
             Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
-            try
+            for (int attempt = 1; ; attempt++)
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                using (ITransaction transaction = conn.BeginTransaction())
+                try
                 {
-                    write(conn, versions);
-                    transaction.Commit();
+                    using (ISimpleDB conn = _connFactory.GetConnection())
+                    using (ITransaction transaction = conn.BeginTransaction())
+                    {
+                        write(conn, versions);
+                        transaction.Commit();
+                    }
+                    return versions;
+                }
+                catch (MySqlConnector.MySqlException e) when (IsDeadlock(e) && attempt < MaxDeadlockAttempts)
+                {
+                    // Two writers (a region, a copy of the inventory service) took the same two folder rows in opposite
+                    // orders, and MySQL rolled one of them back, all of it. The writer that lost runs the whole write again.
+                    m_log.WarnFormat("[Inventory]: {0} was the deadlock victim (attempt {1}); running it again", what, attempt);
+                    versions.Clear();
+                    System.Threading.Thread.Sleep(Random.Shared.Next(5, 40) * attempt);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[Inventory]: {0} failed: {1}", what, e);
+                    versions.Clear();
+                    return versions;
                 }
             }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[Inventory]: {0} failed: {1}", what, e);
-                versions.Clear();
-            }
-            return versions;
+        }
+
+        private const int MaxDeadlockAttempts = 8;
+
+        private static bool IsDeadlock(MySqlConnector.MySqlException e)
+        {
+            // 1213, ER_LOCK_DEADLOCK.
+            return e.Number == 1213 || (e.InnerException != null && e.InnerException.Message.Contains("deadlock", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
