@@ -87,6 +87,12 @@ namespace Halcyon.AdminApi.Auth
                 return Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many login attempts for this name or from this address; try again later.");
             }
 
+            if (outcome.Raced)
+            {
+                context.Response.Headers.RetryAfter = "1";
+                return Unavailable();
+            }
+
             if (outcome.Issued == null)
                 return Error(StatusCodes.Status401Unauthorized, ApiErrors.InvalidCredentials, "The name or password is wrong, or the account may not use the admin API.");
 

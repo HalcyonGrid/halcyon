@@ -110,7 +110,7 @@ Neither needs a token, nor does `GET /v1/health`.
 
 | Route | Needs | What it does |
 | --- | --- | --- |
-| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}` |
+| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}`. If the account's permissions changed while the token was being issued (an operator changed its god level at that moment), the token would be born revoked, so nothing is issued: `503` with `Retry-After: 1`, and logging in again reads the new permissions |
 | `POST /v1/auth/logout` | a token | Revokes the token the request carries |
 | `GET /v1/auth/whoami` | a token | What the token holds: `tokenId`, `kind`, `userId`, `userName`, `scopes`, `godLevel`, `estateRoles`, `issuedAt`, `expiresAt`, `idleTimeoutSeconds`, `label`, `origin` |
 | `POST /v1/tokens` `{"label": "...", "scopes": [...], "expiresAt": "2027-01-01T00:00:00Z"}` | `tokens:admin` | Makes a service token (`201`, the token shown this once). `expiresAt` at least a minute and at most ten years ahead, or left out |

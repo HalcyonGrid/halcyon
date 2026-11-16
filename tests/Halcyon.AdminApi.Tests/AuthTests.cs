@@ -363,6 +363,31 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(me.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
+        [Test]
+        public async Task Login_ThatRacedAPermissionChangeOfItsOwnAccountIsRefusedNotGivenADeadToken()
+        {
+            // Review F9: a permission change lands between the password check and the issue; the token is born revoked. The login says
+            // so (503, try again) instead of answering 200 with a token that is refused at its first use.
+            using AuthFixture auth = new AuthFixture();
+            Guid admin = auth.Admin.ID.Guid;
+            auth.Store.AfterCreate = () => auth.Store.RevokeAllAsync(admin).GetAwaiter().GetResult();
+
+            using HttpResponseMessage response = await auth.PostLogin("Grid Owner", AuthFixture.Password);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(response.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(1)));
+            (string error, string _) = await ApiServerFixture.ReadError(response);
+            Assert.That(error, Is.EqualTo(ApiError.Unavailable));
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Not.Contain(auth.Store.LastCreated.Token));
+            Assert.That((await auth.Store.ValidateAsync(auth.Store.LastCreated.Token)).IsValid, Is.False);
+            Assert.That(await auth.Store.FindAsync(auth.Store.LastCreated.Principal.TokenId), Is.Null, "and it is not left behind in the store");
+
+            // The next login sees the new state and succeeds.
+            auth.Store.AfterCreate = null;
+            await Task.Delay(5);
+            Assert.That(await auth.TokenFor("Grid Owner"), Is.Not.Null);
+        }
+
         // ---- the bearer token ----
 
         [Test]

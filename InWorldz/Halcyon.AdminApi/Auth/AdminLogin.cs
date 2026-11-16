@@ -165,11 +165,14 @@ namespace Halcyon.AdminApi.Auth
 
             public bool Throttled { get; init; }
 
+            /// <summary>The password was right, but a permission change of the account landed while the token was being issued, so the token was born revoked: nothing was issued, and the login should be tried again.</summary>
+            public bool Raced { get; init; }
+
             public TimeSpan RetryAfter { get; init; }
 
             public override string ToString()
             {
-                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : "Outcome(refused)";
+                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Raced ? "Outcome(raced)" : "Outcome(refused)";
             }
         }
 
@@ -235,6 +238,16 @@ namespace Halcyon.AdminApi.Auth
             });
 
             await throttle.SucceededAsync(decision.Subject, from);
+
+            // Review F9: the issue time is the hydration time, so a permission change that landed since the floor was read has
+            // already revoked this token. Say so now (the caller is told to log in again, which reads the new permissions) rather
+            // than hand out a token that is refused at its first use.
+            if (!(await store.ValidateAsync(issued.Token)).IsValid)
+            {
+                await store.RevokeAsync(issued.Principal.TokenId);
+                m_log.InfoFormat("[ADMIN API]: A login of {0} from {1} was refused: the account's permissions changed while the token was being issued; it should log in again.", userId, address);
+                return new Outcome { Raced = true };
+            }
             m_log.InfoFormat("[ADMIN API]: {0} logged in from {1} (token {2}; {3}).", profile.Name, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };
