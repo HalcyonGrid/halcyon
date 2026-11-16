@@ -183,6 +183,25 @@
     #  serves: choose your own and keep it secret.
     aperture_server_caps_token = 90923847
 
+    # Running several aperture instances behind a load balancer (see
+    #  "Running several Aperture instances" in docs/aperture/README.md). All
+    #  three are optional; left out, this region uses the one aperture on its
+    #  own host, as above.
+    # The base URL viewers are handed: the capability URL is
+    #  {aperture_server_url}/CAPS/HTT/{capability}. Point it at the load
+    #  balancer. An absolute http or https URL, no query. Default: this
+    #  region's host name and aperture_server_port.
+    #aperture_server_url = "https://assets.example.com"
+    # Every aperture instance, directly (not through the load balancer): each
+    #  control call (ADDCAP, REMCAP, PAUSE, RESUME, LIMIT) goes to all of them.
+    #  A list, or one string with commas. Each one's AdminToken must be the
+    #  aperture_server_caps_token above. Default: the one aperture on this host.
+    #aperture_server_control_urls = ["http://10.0.0.5:8000", "http://10.0.0.6:8000"]
+    # Seconds between re-sends of each logged-in avatar's capability, limit and
+    #  pause state to every instance, so a restarted instance catches up.
+    #  0 turns it off.
+    #aperture_server_resync_seconds = 60
+
     # Connection string for the MySQL user inventory system and too many
     #  other things as well...
     core_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"

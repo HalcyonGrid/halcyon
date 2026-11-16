@@ -86,6 +86,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_PUBLIC_HOST` | `127.0.0.1` | The address regions advertise to viewers. |
 | `HALCYON_BIND` | `127.0.0.1` | The host address the ports are published on. |
 | `HALCYON_LOGIN_PORT` | `8002` | The host port of the login. |
+| `HALCYON_APERTURE_PORT`, `HALCYON_INVENTORY_PORT`, `HALCYON_REGION_A_PORT`, `HALCYON_REGION_B_PORT` | `8000`, `8004`, `9000`, `9001` | The host port of Aperture, the inventory service's viewer port and the two regions (TCP and UDP). The grid still advertises 9000, 9001 and 8004, so moving them is for a client that is told the ports (the tests that run beside a developer's grid), not for a viewer. |
 | `HALCYON_REGISTRY`, `HALCYON_TAG` | `ghcr.io/halcyongrid`, `dev` | Which images to run. |
 | `HALCYON_REGION_GRACE` | `60s` | How long a region has to stop before it is killed. |
 | `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
@@ -119,6 +120,21 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
 - **The user server's console** runs with `TERM=dumb`, which gives it the plain line-by-line console: the cursor-moving
   one needs a real terminal at the other end, and a container with nobody attached has none.
 
+## Two Aperture instances behind a load balancer (optional)
+
+`compose.aperture-scale.yaml` is an overlay that is not part of the default grid: a second Aperture (`aperture-2`, port 8007),
+an HAProxy (`aperture-balancer`, port 8010) that sends each capability to one instance, and the regions told to hand viewers
+the balancer's address, send every control call to both instances and re-send their registrations every 60 seconds
+(`HALCYON_APERTURE_RESYNC_SECONDS`). Use both files, the overlay last:
+
+```sh
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.aperture-scale.yaml up --wait
+```
+
+Its host ports are `HALCYON_APERTURE_LB_PORT` (8010) and `HALCYON_APERTURE_2_PORT` (8007). Why it works, the routing rule and
+what a load balancer in front of Aperture must do: [docs/aperture/README.md](../../docs/aperture/README.md#running-several-aperture-instances).
+It is for the image-based grid; the developer grid overlay does not combine with it.
+
 ## Running it from your build output
 
 To work on the code with a grid running, use the developer grid, an overlay on this file that runs the services from
@@ -130,3 +146,5 @@ To work on the code with a grid running, use the developer grid, an overlay on t
 service is healthy, both regions are in the grid database and answer their three health endpoints, makes an account on
 the console, logs it in, reads its inventory through the AISv3 capability the login's seed offers on port 8004, stops a region and checks it exited 0 inside its grace period, and takes everything down.
 It needs ports 8000, 8002, 8004, 9000 and 9001 on 127.0.0.1 free, so stop this grid first.
+`ApertureScaleTests` does the same for the two-instance overlay above, in a project of its own with every published port
+moved (18000 to 18010, 19000, 19001), so it can run beside a grid you have up.

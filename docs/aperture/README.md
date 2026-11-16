@@ -16,7 +16,8 @@ works with it. [api.md](api.md) is the protocol, and lists the few places it dif
 On every host that runs region simulators. The simulator contacts Aperture at *its own region's host name* and Aperture's
 port (`caps.HostName` and `aperture_server_port`), and viewers are handed URLs on that host, so a viewer must be able to
 reach the port (open it in the host's firewall) and the simulator must be able to reach it too. One Aperture serves all the
-regions of the host.
+regions of the host. A grid that needs more than one can run several behind a load balancer
+([below](#running-several-aperture-instances)).
 
 It needs the shared ASP.NET Core runtime of .NET 11 (the same one the simulator needs). It reads from WHIP and, if you
 ask, keeps what it has read in a folder.
@@ -103,8 +104,121 @@ aperture_server_caps_token = "2960079"       # the AdminToken in aperture.toml; 
 
 Aperture is mandatory (ADR 0027, amendment of 2026-11-16): the simulator serves no textures or meshes itself, and does
 not start when `aperture_server_caps_token` is not set. The old `use_aperture_server` switch is gone; a file that still
-has it starts, with a warning that the key is ignored. If Aperture is down when an avatar arrives, the simulator logs it
-and the avatar gets no `GetTexture`, `GetMesh` or `ViewerAsset` capability (there is no fallback).
+has it starts, with a warning that the key is ignored. If no Aperture answers when an avatar arrives, the simulator tries
+for about two seconds (a few tries with a short pause between them; the login is not refused), then logs an error and the
+avatar gets no `GetTexture`, `GetMesh` or `ViewerAsset` capability (there is no fallback).
+
+The simulator also re-sends what it has told Aperture (every registered avatar's capability, bandwidth limit and pause
+state) every 60 seconds (`aperture_server_resync_seconds`), so an Aperture that was restarted serves the avatars who are
+logged in again within a minute, instead of answering 404 to their textures until they log out and in.
+
+## Running several Aperture instances
+
+One Aperture is enough for most grids. A region server host with many avatars, or a grid that wants a spare, can run
+several instances behind a load balancer (HAProxy, nginx, a cloud load balancer). Nothing changes unless you ask: with
+none of the settings below the simulator talks to the one Aperture on its own host, exactly as before.
+
+### What is stateful
+
+Aperture keeps, per capability and in memory, whether it is registered, its **bandwidth limit** (the viewer's slider: a
+token bucket that all of one avatar's requests share) and whether it is **paused** (held during a region crossing). It
+keeps nothing else: assets come from WHIP or the disk cache, which any instance can read. So an instance that restarts
+forgets every capability, and an instance knows only the capabilities the simulator has told it about. Scaling out
+therefore needs three things, the three settings in the simulator's `[Startup]` ([configuration.md](../configuration.md)):
+
+```toml
+[Startup]
+aperture_server_url = "https://assets.example.com"        # what viewers are handed; default: this host and aperture_server_port
+aperture_server_control_urls = ["http://10.0.0.5:8000", "http://10.0.0.6:8000"]   # every instance; default: the one on this host
+aperture_server_resync_seconds = 60                       # how often the region re-sends its capabilities; 0 = never
+```
+
+1. **`aperture_server_url`** is the public base URL in the capability URLs viewers receive: the load balancer's address.
+   The capability URL is always `{aperture_server_url}/CAPS/HTT/{capability}`. A trailing slash on the setting is
+   dropped; it must be an absolute `http` or `https` URL with no query, fragment or user name, or the simulator does not
+   start. Left out, it is `http://{region host}:{aperture_server_port}`, as before.
+2. **`aperture_server_control_urls`** lists the base address of **every** instance (a TOML list, or one string with
+   commas; the same validation). The simulator sends each control verb (`ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT`) to
+   all of them, directly and never through the load balancer. At login a capability is offered to the viewer when at
+   least one instance acknowledged `ADDCAP`; an instance that failed is logged (one line per instance per 30 seconds,
+   never the token) and brought up to date by the re-sync. `PAUSE`, `RESUME`, `LIMIT` and `REMCAP` are queued and sent in
+   the background, in order, so the scene never waits for an instance. Left out, the list is the one Aperture on the
+   region's host.
+3. **`aperture_server_resync_seconds`** (default 60, `0` = off) makes the simulator re-send, to every instance, `ADDCAP`
+   for each avatar it has registered, with the current bandwidth limit (as `LIMIT`, so Aperture's rule for the slider's
+   maximum applies) and `PAUSE` if the avatar is paused. `ADDCAP` is idempotent, so an instance that has everything is
+   unchanged; one that was restarted learns the capabilities within one interval. A capability the simulator has
+   removed is never re-sent: removal and re-sync go through the same ordered queue per capability. The pass walks the
+   avatars four at a time and never overlaps itself, so a region with hundreds of avatars sends a steady trickle, not
+   a burst, and an instance that is down costs one timeout and is then skipped for 15 seconds.
+
+The instances need not be on the simulator's host (the control URLs are real addresses). All of them must have the
+`AdminToken` the simulator is configured with and read assets from the same WHIP servers. An avatar's capability is
+registered with the instances listed when the avatar logs in, so after adding an instance to the list restart the
+simulator (avatars already logged in will not be re-registered with the new one).
+
+### The routing rule
+
+**The load balancer must send every request for one capability to the same instance.** Otherwise one avatar's requests
+spread over the instances, each instance's token bucket allows the full limit, and the avatar gets a multiple of what the
+slider says. The rule is *a consistent hash of the capability in the URL path, `/CAPS/HTT/{capability}`, and not of the
+query*, which carries the asset ID and differs on every request. Three things to get right:
+
+- Hash the **path without the query**. A balancer that hashes the whole URI spreads one avatar over every instance.
+- Hash the capability and **not the slash after it**: Firestorm sends `/CAPS/HTT/{capability}/?texture_id=...` and Cool VL
+  Viewer sends `/CAPS/HTT/{capability}?texture_id=...`.
+- Use a **consistent** hash, so that when an instance leaves or joins only its share of the capabilities moves. A
+  capability that moves is not lost: every instance has every capability (the simulator sends each verb to all of them),
+  so the instance it moves to serves it, with a fresh token bucket.
+
+HAProxy, which the overlay below uses:
+
+```text
+backend aperture
+    balance hash path,field(4,/)
+    hash-type consistent
+    option httpchk
+    http-check send meth GET uri /health/ready
+    http-check expect status 200
+    default-server check inter 2s fall 2 rise 2
+    server aperture1 10.0.0.5:8000
+    server aperture2 10.0.0.6:8000
+```
+
+`path` is the path without the query and `field(4,/)` its fourth `/`-separated piece, the capability, with or without the
+trailing slash. (HAProxy's plain `balance uri` also leaves the query out, but it hashes the trailing slash, which sends the
+two spellings of one capability to different instances; this was checked, see the ADR 0027 amendment.) With another
+balancer, use its consistent hash on the capability piece of the path, and test it: send requests for one capability with
+different queries and check that the same instance answers each (`ApertureScaleTests` does this, below). A viewer sends
+nothing else that identifies it, so there is no session or cookie to keep.
+
+### Health checking
+
+Poll **`GET /health/ready`** on each instance's own port. It is the endpoint every Halcyon process has
+([containers.md](../containers.md)): `200` with `{"status":"Healthy"}` once the instance is listening and not shutting
+down, `503` while it stops. It looks at nothing outside the process, so a WHIP outage does not take instances out of
+rotation. Take an instance out after a couple of failures and put it back after a couple of good answers. A restarted
+instance is ready before the simulator has re-registered its avatars, and answers `404` for them until the next re-sync
+(at most `aperture_server_resync_seconds`; a viewer retries a failed request). `/CAPS/HTT/TEST` (answers `OK`) also
+works as a plain liveness probe.
+
+### Trying it in Compose
+
+`deploy/compose/compose.aperture-scale.yaml` is an optional overlay on the Compose test grid: a second Aperture
+(`aperture-2`, port 8007), an HAProxy (`aperture-balancer`, port 8010) in front of both, and the regions configured with
+the three settings. It is not part of the default grid:
+
+```sh
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.aperture-scale.yaml up --wait
+```
+
+The balancer adds an `X-Aperture-Instance` header (`aperture1` or `aperture2`) to every answer, so you can see where a
+request went, and answers `/lb-health` itself (200 while an instance is up). `mise run test:containers` includes
+`ApertureScaleTests`, which brings the overlay up under a project name of its own with every host port moved, and proves
+that one capability's requests (with and without the slash, other assets, ranges) always reach one instance while other
+capabilities reach the other; that a viewer's Range request works through the balancer; and that with a capability's
+instance stopped the other serves it, and after the instance is started again (knowing nothing) the re-sync gives it the
+capability back.
 
 ## Running it as a service
 

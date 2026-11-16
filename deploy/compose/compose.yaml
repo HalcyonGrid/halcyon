@@ -72,14 +72,17 @@ services:
       # Login (the user server): the viewer's login URI.
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}:8002"
       # Textures and meshes (Aperture).
-      - "${HALCYON_BIND:-127.0.0.1}:8000:8000"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_APERTURE_PORT:-8000}:8000"
       # The inventory capabilities (the inventory service's viewer port; its internal port 8005 is not published).
-      - "${HALCYON_BIND:-127.0.0.1}:8004:8004"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_INVENTORY_PORT:-8004}:8004"
       # Region A and region B: HTTP, and the UDP port viewers connect to.
-      - "${HALCYON_BIND:-127.0.0.1}:9000:9000"
-      - "${HALCYON_BIND:-127.0.0.1}:9000:9000/udp"
-      - "${HALCYON_BIND:-127.0.0.1}:9001:9001"
-      - "${HALCYON_BIND:-127.0.0.1}:9001:9001/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001/udp"
+      # The host side of each port can be moved, which the tests that run beside a developer's grid do. The regions
+      # still advertise 9000 and 9001 (and the inventory capabilities 8004), so a moved grid is for a client that is
+      # told its ports, not for a viewer.
 
   # ---- the databases and the asset server ------------------------------------------------------
   mysql:
