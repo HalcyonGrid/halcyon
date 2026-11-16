@@ -24,7 +24,7 @@ grid and keeps its database and assets, `mise run grid:dev:reset` stops it and d
 The tasks run `docker compose` through `hc-devgrid compose`, which sets `HALCYON_DEV_UID` and `HALCYON_DEV_GID` to your
 user and group (the containers run as you, so the files under `run/` and your build output are yours; both default to
 1000) and creates `run/<service>/var` first (Docker would make a missing directory as root). To run the two files by
-hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,region-a,region-b}/var`,
+hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b}/var`,
 then `HALCYON_DEV_UID=$(id -u) HALCYON_DEV_GID=$(id -g) docker compose -f deploy/compose/compose.yaml -f
 deploy/compose/compose.dev.yaml up --wait`.
 
@@ -52,12 +52,13 @@ cannot be shared with the Compose test grid, which uses some of the same ones. S
 | 8006 | messaging server |
 | 8000 | Aperture, textures and meshes |
 | 8004, 8005 | the inventory service: viewers (8004), the regions' control routes and health (8005) |
+| 8008 | the offline message service: the regions' calls and health |
 | 9000 TCP and UDP | Test Region A (1000, 1000) |
 | 9001 TCP and UDP | Test Region B (1001, 1000) |
 | 3306 | MySQL (published on `127.0.0.1` only; `HALCYON_DEV_MYSQL_PORT` moves it) |
 | 32700 | the WHIP test server (published on `127.0.0.1` only) |
 
-Every service answers `http://127.0.0.1:<port>/health/ready` (the inventory service on 8005). The processes listen on
+Every service answers `http://127.0.0.1:<port>/health/ready` (the inventory service on 8005, the offline message service on 8008). The processes listen on
 every address, because host networking gives them the host's; do not run a developer grid on a machine whose network you
 do not trust, or put a firewall in front of it. MySQL and WHIP are published on the loopback address only.
 
@@ -122,7 +123,7 @@ files (they are read at start) and it does not reach a service that is in a cont
 ### Attaching the debugger
 
 `.vscode/launch.json` has a **Dev grid: ... (host)** entry per service (user server, grid server, messaging server,
-inventory service, Aperture, Region A, Region B). It is the same thing for a debugger: before it launches, a task builds
+inventory service, offline message service, Aperture, Region A, Region B). It is the same thing for a debugger: before it launches, a task builds
 and runs `mise run grid:stage -- <service>` (the container steps aside and `run/<service>/` is written); it then launches
 the build output with `cwd` and `envFile` set to that directory, so breakpoints work against the running grid; when the
 session ends the container comes back. The grid has to be up first. These entries pass no `-background=true`, so the

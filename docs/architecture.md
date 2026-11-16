@@ -15,13 +15,14 @@ A grid is these programs, each started on its own, plus two things Halcyon does 
 | **Messaging server** (`Halcyon.MessagingServer`) | [`OpenSim/Grid/MessagingServer/`](../OpenSim/Grid/MessagingServer/) | Presence, and routing of instant messages between region servers. |
 | **Aperture** (`aperture`) | [`InWorldz/Halcyon.Aperture/`](../InWorldz/Halcyon.Aperture/) | Sends textures and meshes to viewers over HTTP. Mandatory: the simulator serves none. One per region server host, or several behind a load balancer that routes by capability (stateful per instance; see [aperture/README.md](aperture/README.md#running-several-aperture-instances)). |
 | **Inventory service** (`Halcyon.InventoryServer`) | [`OpenSim/Grid/InventoryServer/`](../OpenSim/Grid/InventoryServer/) | The viewer's inventory capabilities: AISv3 (`InventoryAPIv3`, `LibraryAPIv3`) and the four fetch capabilities. One per grid, or several behind a balancer ([inventory/scaling.md](inventory/scaling.md)): its capability registrations are in memory, sent to every copy by each region; reads and writes the inventory tables the regions and the user server also write. Ports 8004 (viewers) and 8005 (regions, health). ADR inventory/0002; protocol in [inventory/api.md](inventory/api.md). |
+| **Offline message service** (`Halcyon.OfflineMessages`) | [`OpenSim/Grid/OfflineMessages/`](../OpenSim/Grid/OfflineMessages/) | Instant messages for agents who are not logged in (ADR 0033, brief 37; the name is provisional). The first process built on the shared service host, [`OpenSim/Grid/ServiceHost/`](../OpenSim/Grid/ServiceHost/) (`Halcyon.ServiceHost`, a library: health endpoints, the shutdown drain, TOML and environment configuration, the region token; [service-host.md](service-host.md)). Scaling position `shared-state` (MySQL). One port, 8008, internal. So far it is empty: the health endpoints and `GET /offline/v1/status`; storage and the protocol come with the next stages of the brief. |
 | **MySQL** | not built here | The core database (users, inventory, grid, economy) and a region database per simulator. Schema in [`database/`](../database/), created by `hc-database` ([database.md](database.md)). |
 | **WHIP server** | not built here | The asset store. A simulator can use local disk instead, for development. |
 
 The three grid servers are configured by XML files of their own (`UserServer_Config.xml` and so on) and the simulator by
 `Halcyon.toml` ([configuration.md](configuration.md)). Defaults for the ports are in
 [`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
-a region's HTTP listener 9000; Aperture's own default is 8000, and the inventory service's are 8004 (viewers) and 8005 (regions, health).
+a region's HTTP listener 9000; Aperture's own default is 8000, the inventory service's are 8004 (viewers) and 8005 (regions, health), and the offline message service's is 8008 (regions, health; never published).
 The admin API (ADR 0019), when a process enables it, has a listener of its own, `127.0.0.1:9701` by default (`[AdminApi]`,
 [configuration.md](configuration.md#adminapi)).
 
