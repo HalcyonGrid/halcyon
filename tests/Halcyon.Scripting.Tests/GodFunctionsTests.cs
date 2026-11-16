@@ -18,8 +18,8 @@ namespace InWorldz.Phlox.Engine.Tests
     /// </summary>
     /// <remarks>
     /// Not covered here: the enabled llGodLikeRezObject path (parse the asset id, rez through <c>Scene.RezObject</c>). It ends
-    /// in chat and region modules the unit scene does not have (<c>ChatFromObject</c> needs IWorldComm), so it needs a region
-    /// with an object asset in the store: an integration test, not written.
+    /// in chat and region modules the unit scene does not have (<c>ChatFromObject</c> needs IWorldComm), so it is tested with
+    /// scripts that run in real regions: <c>GodRezObjectTests</c> in Halcyon.ViewerTests.
     /// </remarks>
     [TestFixture]
     public class GodFunctionsTests
