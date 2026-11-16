@@ -16383,82 +16383,6 @@ namespace InWorldz.Phlox.Engine
                 }
             }
 
-            
-            //Encrypt Data with AES encryption
-            public static byte[] AesEncrypt(byte[] valueBytes, byte[] keyBytes, string _vector)
-            {
-            //    return AesEncrypt<AesManaged>(valueBytes, keyBytes, _vector);
-            //}
-            //public static byte[] AesEncrypt<T>(byte[] valueBytes, byte[] keyBytes, string _vector)
-            //        where T : SymmetricAlgorithm, new()
-            //{
-                byte[] vectorBytes = DecodeBase16(_vector);
-
-                byte[] encrypted;
-                using (Aes cipher = Aes.Create())
-                {
-
-                    cipher.Mode = CipherMode.CBC;
-
-                    using (ICryptoTransform encryptor = cipher.CreateEncryptor(keyBytes, vectorBytes))
-                    {
-                        using (MemoryStream to = new MemoryStream())
-                        {
-                            using (CryptoStream writer = new CryptoStream(to, encryptor, CryptoStreamMode.Write))
-                            {
-                                writer.Write(valueBytes, 0, valueBytes.Length);
-                                writer.FlushFinalBlock();
-                                encrypted = to.ToArray();
-                            }
-                        }
-                    }
-                    cipher.Clear();
-                }
-                vectorBytes = null;
-                return encrypted;
-            }
-
-            //Decrypt data with AES decryption
-            public static string AesDecrypt(byte[] valueBytes, byte[] keyBytes, string _vector)
-            {
-            //    return AesDecrypt<AesManaged>(value, keyBytes, _vector);
-            //}
-            //public static string AesDecrypt<T>(byte[] valueBytes, byte[] keyBytes, string _vector) where T : SymmetricAlgorithm, new()
-            //{
-                byte[] vectorBytes = DecodeBase16(_vector);
-
-                byte[] decrypted;
-                int decryptedByteCount = 0;
-
-                using (Aes cipher = Aes.Create())
-                {
-
-                    cipher.Mode = CipherMode.CBC;
-
-                    try
-                    {
-                        using (ICryptoTransform decryptor = cipher.CreateDecryptor(keyBytes, vectorBytes))
-                        {
-                            using (MemoryStream from = new MemoryStream(valueBytes))
-                            {
-                                using (CryptoStream reader = new CryptoStream(from, decryptor, CryptoStreamMode.Read))
-                                {
-                                    decrypted = new byte[valueBytes.Length];
-                                    decryptedByteCount = reader.Read(decrypted, 0, decrypted.Length);
-                                }
-                            }
-                        }
-                    }
-                    catch
-                    {
-                        return String.Empty;
-                    }
-
-                    cipher.Clear();
-                }
-                vectorBytes = null;
-                return Encoding.Unicode.GetString(decrypted, 0, decryptedByteCount);
-            }
 
             //Escape non-ascii characters in a string
             public static string StringToAscii(string str)
@@ -16872,6 +16796,7 @@ namespace InWorldz.Phlox.Engine
             string key = String.Empty;
             string vector = String.Empty;
             string context = String.Empty;
+            string mode = String.Empty;
 
             for (int i = 0; i < extraParams.Length; i += 2)
             {
@@ -16894,6 +16819,9 @@ namespace InWorldz.Phlox.Engine
                     case "context":
                         context = val;
                         break;
+                    case "mode":
+                        mode = val.ToLower();
+                        break;
                     default:
                         break;
                 }
@@ -16907,6 +16835,11 @@ namespace InWorldz.Phlox.Engine
             if (vector.Length > 0 && !CodecUtil.IsAesVector(vector))
             {
                 LSLError("AES vectors require a 32-character hexadecimal string.");
+                return String.Empty;
+            }
+            if (mode.Length > 0 && mode != "cbc")
+            {
+                LSLError("Error: unknown mode for AES encryption: \"" + mode + "\" (the only one is \"cbc\", which is insecure).");
                 return String.Empty;
             }
             if (CodecUtil.HasCodec(outputCodec) == false)
@@ -16930,13 +16863,42 @@ namespace InWorldz.Phlox.Engine
                 LSLError("Error: an AES key is 16, 24 or 32 bytes long, this one is " + keyBytes.Length + ".");
                 return String.Empty;
             }
-            if (!IwAesV2.IsSupported)
+
+            byte[] contextBytes = Encoding.UTF8.GetBytes(context);
+
+            if (operation == OP_ENCODE && mode == "cbc")
+            {
+                // the opt-in for software outside Halcyon that still decrypts the old format; unauthenticated, see IwAesCbc
+                if (vector.Length == 0)
+                {
+                    LSLError("Error: mode \"cbc\" for AES encryption needs a \"vector\".");
+                    return String.Empty;
+                }
+                byte[] cbcPlain = inputCodec != null ? CodecUtil.TryDecode(str, inputCodec) : Encoding.Unicode.GetBytes(str);
+                if (cbcPlain == null) return String.Empty;
+                return CodecUtil.Encode(IwAesCbc.Encrypt(cbcPlain, keyBytes, Convert.FromHexString(vector)), outputCodec);
+            }
+
+            if (operation == OP_DECODE && !str.StartsWith(AesV2Prefix, StringComparison.Ordinal))
+            {
+                // HAL3: and the like are later versions, which this one cannot read; no old ciphertext has a ':'. Without
+                // a vector the old format is not read at all.
+                if (CodecUtil.IsVersionPrefix(str) || vector.Length == 0)
+                    return String.Empty;
+
+                byte[] oldBytes = CodecUtil.TryDecode(str, inputCodec ?? outputCodec);
+                byte[] oldPlain;
+                if (oldBytes == null || !IwAesCbc.TryDecrypt(oldBytes, keyBytes, Convert.FromHexString(vector), out oldPlain) || oldPlain.Length == 0)
+                    return String.Empty;
+                NoticeOldAesDecrypt();
+                return Encoding.Unicode.GetString(oldPlain);
+            }
+
+            if ((operation == OP_ENCODE || operation == OP_DECODE) && !IwAesV2.IsSupported)
             {
                 LSLError("Error: AES-GCM encryption is not available on this region.");
                 return String.Empty;
             }
-
-            byte[] contextBytes = Encoding.UTF8.GetBytes(context);
 
             if (operation == OP_ENCODE)
             {
@@ -16955,26 +16917,35 @@ namespace InWorldz.Phlox.Engine
             }
             else if (operation == OP_DECODE)
             {
-                if (str.StartsWith(AesV2Prefix, StringComparison.Ordinal))
-                {
-                    // the input codec reads old-format ciphertext only; a version 2 body is in the output codec
-                    byte[] sealedBytes = CodecUtil.DecodeStrict(str.Substring(AesV2Prefix.Length), outputCodec);
-                    byte[] plain;
-                    if (sealedBytes == null || !IwAesV2.TryDecrypt(sealedBytes, keyBytes, contextBytes, out plain) || plain.Length == 0)
-                        return String.Empty;
-                    return Encoding.UTF8.GetString(plain);
-                }
-                // HAL3: and the like are later versions, which this one cannot read; no old ciphertext has a ':'
-                if (CodecUtil.IsVersionPrefix(str) || vector.Length == 0)
+                // the input codec reads old-format ciphertext only; a version 2 body is in the output codec
+                byte[] sealedBytes = CodecUtil.DecodeStrict(str.Substring(AesV2Prefix.Length), outputCodec);
+                byte[] plain;
+                if (sealedBytes == null || !IwAesV2.TryDecrypt(sealedBytes, keyBytes, contextBytes, out plain) || plain.Length == 0)
                     return String.Empty;
-
-                byte[] oldBytes = CodecUtil.TryDecode(str, inputCodec ?? outputCodec);
-                if (oldBytes == null)
-                    return String.Empty;
-                return CodecUtil.AesDecrypt(oldBytes, keyBytes, vector);
+                return Encoding.UTF8.GetString(plain);
             }
 
             return String.Empty;
+        }
+
+        private DateTime m_aesOldDecryptNoticeAt = DateTime.MinValue;
+
+        /// <summary>For tests: the clock the hourly notice below goes by.</summary>
+        internal Func<DateTime> UtcNow = () => DateTime.UtcNow;
+
+        /// <summary>
+        /// Tells the owner of the script, in the way the other script warnings reach an owner (ScriptShoutError: debug channel,
+        /// sent to the owner only), that it just read old-format AES-CBC text, at most once an hour per script. Never the
+        /// key, vector, plaintext or ciphertext. Not the region log (ADR scripting/0002, the owner's answer 7).
+        /// </summary>
+        private void NoticeOldAesDecrypt()
+        {
+            DateTime now = UtcNow();
+            if (m_aesOldDecryptNoticeAt != DateTime.MinValue && now - m_aesOldDecryptNoticeAt < TimeSpan.FromHours(1))
+                return;
+            m_aesOldDecryptNoticeAt = now;
+            ScriptShoutError("Script '" + llGetScriptName() + "' decrypted old-format AES-CBC text with iwStringCodec. That format is not authenticated and will "
+                + "stop being read in a later release: decrypt it once, encrypt it again (the result is HAL2: text), then remove the \"vector\" parameter.");
         }
 
         public LSL_List llCastRay(Vector3 start, Vector3 end, LSL_List options)

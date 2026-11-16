@@ -24,11 +24,13 @@ namespace InWorldz.Phlox.Engine.Tests
     internal sealed class IwStringCodecHarness : IDisposable
     {
         private readonly Scene world;
+        private readonly MockScriptEngine engine;
+        private readonly SceneObjectPart host;
 
         /// <summary>The owner of the object the script is in: the one person who sees warnings.</summary>
         public static readonly UUID Owner = UUID.Parse("11111111-2222-3333-4444-555555555555");
 
-        public LSLSystemAPI Api { get; }
+        public LSLSystemAPI Api { get; private set; }
 
         /// <summary>What the script has said on the debug channel since the last <see cref="ClearMessages"/>, with who it was sent to.</summary>
         public List<(string Text, UUID To)> DebugMessages { get; } = new List<(string, UUID)>();
@@ -46,7 +48,15 @@ namespace InWorldz.Phlox.Engine.Tests
             };
             var group = new SceneObjectGroup(Owner, new Vector3(128, 128, 30), Quaternion.Identity, PrimitiveBaseShape.CreateBox(), false);
             group.RootPart.Name = "Cipher box";
-            Api = new LSLSystemAPI(new MockScriptEngine(world, configSource), group.RootPart, 1, UUID.Random());
+            engine = new MockScriptEngine(world, configSource);
+            host = group.RootPart;
+            NewApi();
+        }
+
+        /// <summary>Another script in the same object: a fresh API (its own limits and clocks) with its own item id.</summary>
+        public void NewApi()
+        {
+            Api = new LSLSystemAPI(engine, host, 1, UUID.Random());
             Api.Script = NewScript();
         }
 

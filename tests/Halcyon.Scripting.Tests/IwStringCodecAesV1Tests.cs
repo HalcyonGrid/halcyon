@@ -9,9 +9,10 @@ namespace InWorldz.Phlox.Engine.Tests
     /// <summary>
     /// iwStringCodec "aes" (the CBC format) and "aes-key" as recorded in Fixtures/iwstringcodec-aes-v1.txt,
     /// the output of the code as it stood before ADR scripting/0002. The expected decryption of every line is
-    /// the original plaintext, so the decryption test is red for every line the .NET 11 decryption truncated
-    /// (CryptoStream.Read returns the last block late); that is the bug of the ADR's item 5, kept on record
-    /// until the old-format decryption is replaced.
+    /// the original plaintext, not what the .NET 11 decryption returned when this was recorded: that one truncated
+    /// (CryptoStream.Read returns the last block late), the bug of the ADR's item 5, and the decryption test below was
+    /// red for 69 of the 101 lines until the old-format decryption was rewritten. The old format's other tests, and the
+    /// encryption that reproduces these lines ("mode", "cbc"), are in IwStringCodecAesLegacyTests.
     /// </summary>
     [TestFixture]
     public class IwStringCodecAesV1Tests
@@ -106,8 +107,7 @@ namespace InWorldz.Phlox.Engine.Tests
             Assert.That(h.Call(c[2], "aes-key", 1, p.ToArray()), Is.EqualTo(c[6]));
         }
 
-        // Red on purpose for every line whose plaintext does not end on a block boundary of the truncating
-        // decryption (see the class comment): it returns a prefix of the plaintext.
+        // With a vector, unprefixed text is read as the old format. (Red for 69 lines before the rewrite: see the class comment.)
         [TestCaseSource(nameof(AesLines))]
         public void DecryptReturnsTheOriginalPlaintext(string[] columns)
         {
