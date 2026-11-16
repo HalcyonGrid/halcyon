@@ -148,6 +148,12 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheStartUpLogSaysWhichModeTheUserServerRuns()
+        {
+            Assert.That(m_grid.UserServer.Output(), Does.Contain("sessions are read from storage on every check; profile cache off (0 seconds)"));
+        }
+
+        [Test]
         public async Task AProfileChangeMadeBehindTheCopysBackIsSeenAtOnce()
         {
             var account = await NewAccount();
