@@ -156,7 +156,7 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 
 ### Brief 14: ViewerAsset and task inventory
 
-- [ ] **Assets come through `ViewerAsset`.** With Aperture on, log in with Firestorm's OpenSim build (or Linden Lab's
+- [ ] **Assets come through `ViewerAsset`.** Log in with Firestorm's OpenSim build (or Linden Lab's
       viewer): the viewer's log lists `ViewerAsset` among the region's capabilities with a URL on Aperture's port (8000
       by default), the same URL as `GetTexture`. Sounds, animations, gestures, landmarks and clothing you wear or play
       load (an animation plays, a gesture runs, a worn shirt shows); none of it logs a failed `ViewerAsset` request.
@@ -164,8 +164,9 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
       and a mesh object appears at full detail.
 - [ ] **Cool VL Viewer.** The same: it takes textures and meshes from `GetTexture` and `GetMesh` and other assets
       from `ViewerAsset` (its setting `UseViewerAssetCap`).
-- [ ] **Aperture off.** With `use_aperture_server` off the region offers no `ViewerAsset` (nor `GetTexture`); the viewer
-      falls back to UDP for assets.
+- [ ] **Aperture down.** Stop Aperture, then log in: the region offers no `ViewerAsset`, `GetTexture` or `GetMesh` and its
+      log says it could not contact Aperture (the simulator serves none of them itself); start Aperture and log in again:
+      all three are back. A region configured with no `aperture_server_caps_token` does not start and says so.
 - [ ] **New Script in a prim.** Rez a box, open Edit > Content, press New Script: a script named "New Script" appears at
       once (no wait for the contents to load), the viewer's log shows a request to `CreateTaskInventoryItem` and none to
       `RezScript`, the script is running ("Script running" in local chat), and it is still there after reselecting the box.
