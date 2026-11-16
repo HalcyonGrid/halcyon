@@ -1,0 +1,32 @@
+# Configuration for the offline message service (Halcyon.OfflineMessages, ADR 0033, handoff brief 37): the grid process that
+# stores instant messages for agents who are not logged in and hands them over when they next log in. "Halcyon.OfflineMessages"
+# and [OfflineMessages] are working names. One copy is enough for a grid; several run behind a load balancer with no affinity
+# (ADR 0032): give each the same token and database, and point each region's [Messaging] OfflineMessageService at the balancer.
+# Copy this file to offlinemessages.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory)
+# or pass -config=PATH, and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for
+# example HALCYON__OFFLINEMESSAGES__TOKEN, which is where secrets belong in a container.
+# The file is TOML: text goes in "quotes", numbers do not, and a # starts a comment.
+# Everything that is commented out shows the default.
+#
+# A grid that does not want offline messages from Halcyon does not start this process (there is no "enabled" key); a grid that
+# keeps the website toolkit's page sets the region's [Messaging] OfflineMessageURL instead and runs no copy of this.
+
+[OfflineMessages]
+    # What IP address to bind to. "*" means every address.
+    #listen_address = "*"
+
+    # The port the regions call. Internal: do not publish it.
+    #port = 8008
+
+    # The token every region sends with each call, as "Authorization: Bearer <token>"; it must match [Messaging] OfflineMessageToken
+    # in each region's Halcyon.toml. Required, at least 16 characters. Anyone who knows it can store a message for any account.
+    token = ""
+
+    # The MySQL connection string of the grid's core database (where the offlines table is): the regions' [Startup]
+    # core_connection_string. Required.
+    core_connection_string = ""
+
+    # How long, in seconds, the process keeps serving after SIGTERM or SIGINT, with /health/ready already answering 503,
+    # before it stops its listeners: the time a load balancer needs to notice and stop sending it requests. Leave 0 with one
+    # copy; with several, a few seconds more than the balancer's poll interval.
+    #shutdown_drain_seconds = 0
