@@ -522,7 +522,7 @@ namespace Halcyon.IntegrationTests
                 "XmlSerializer escapes and restores & and <; an XML reader turns CR LF into LF, as for every XML message of Halcyon's");
             Assert.That(GroupNoticeBuckets.TryUnwrapOffline(viaXml.binaryBucket, out UUID noticeId, out _), Is.True);
             Assert.That(m_module.CreateGroupNoticeIM(UUID.Zero, noticeId, (byte)InstantMessageDialog.GroupNotice).message, Is.EqualTo(Subject + "|" + Message),
-                "the replayed notice is rebuilt from osgroupnotice, so what the toolkit's page stored of the message does not matter");
+                "the replayed notice is rebuilt from osgroupnotice; but only after the toolkit's reply was read, and that page returns a stored bare '&' unescaped, which breaks the reply for the whole agent (docs/compatibility.md)");
         }
 
         // ---- helpers for the offline table ----
