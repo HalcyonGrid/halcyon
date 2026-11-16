@@ -47,8 +47,15 @@ namespace Halcyon.AdminApi.Tokens
         /// <summary>Whether the store can be reached as far as this process knows, without a round trip. What <c>/v1/health</c> reports.</summary>
         bool IsAvailable { get; }
 
+        /// <summary>
+        /// The store's clock, whole milliseconds: what issue times and not-valid-before markers are measured by. Whoever hydrates
+        /// a principal reads it <b>before</b> reading the account and passes it as <see cref="NewPrincipal.HydratedAt"/>, so a
+        /// revoke-all written while the account was being read refuses the token (ADR 0019 point 3).
+        /// </summary>
+        Task<DateTimeOffset> NowAsync();
+
         /// <summary>Issues a token for a principal and returns it, the only time it is ever available.</summary>
-        /// <exception cref="ArgumentException">The principal is not one a token can be issued for.</exception>
+        /// <exception cref="ArgumentException">The principal is not one a token can be issued for, or its hydration time is in the future or too old.</exception>
         Task<IssuedToken> CreateAsync(NewPrincipal principal);
 
         /// <summary>

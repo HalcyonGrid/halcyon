@@ -179,10 +179,20 @@ namespace Halcyon.AdminApi.Tokens
             return KeyPrefix + "throttle:" + key;
         }
 
-        public Task<IssuedToken> CreateAsync(NewPrincipal principal)
+        public Task<DateTimeOffset> NowAsync()
+        {
+            return Guard(ServerNow);
+        }
+
+        public async Task<IssuedToken> CreateAsync(NewPrincipal principal)
         {
             TokenRules.Check(principal);
-            return Guard(async () =>
+            DateTimeOffset now = await Guard(ServerNow);
+
+            // Outside the guard: a hydration time that is not usable is the caller's mistake, not the store's failure.
+            DateTimeOffset issuedAt = TokenRules.IssueTime(principal, now);
+
+            return await Guard(async () =>
             {
                 string token = TokenRules.NewToken(principal.UserId);
                 Guid userId;
@@ -191,8 +201,7 @@ namespace Halcyon.AdminApi.Tokens
                 if (!TokenRules.TryParse(token, out userId, out hash, out tokenId))
                     throw new InvalidOperationException("A new token does not parse.");
 
-                DateTimeOffset now = await ServerNow();
-                PrincipalDocument document = TokenRules.Build(principal, tokenId, now);
+                PrincipalDocument document = TokenRules.Build(principal, tokenId, issuedAt);
                 string json = TokenRules.Serialize(document);
 
                 // One transaction: the record that lets it be revoked by identifier exists whenever the document does.

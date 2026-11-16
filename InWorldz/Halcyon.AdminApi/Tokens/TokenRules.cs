@@ -199,7 +199,25 @@ namespace Halcyon.AdminApi.Tokens
                 throw new ArgumentException("The origin is longer than " + NewPrincipal.MaxOriginLength + " characters.", nameof(principal));
         }
 
-        /// <param name="issuedAt">The store's clock, whole milliseconds.</param>
+        /// <summary>The oldest a <see cref="NewPrincipal.HydratedAt"/> may be when the token is issued.</summary>
+        public static readonly TimeSpan MaxHydrationAge = TimeSpan.FromMinutes(5);
+
+        /// <summary>The token's issue time: the hydration's when given (checked against the store's clock), else now.</summary>
+        /// <exception cref="ArgumentException">The hydration time is in the future or older than <see cref="MaxHydrationAge"/>.</exception>
+        internal static DateTimeOffset IssueTime(NewPrincipal principal, DateTimeOffset now)
+        {
+            if (principal.HydratedAt == null)
+                return now;
+
+            DateTimeOffset hydrated = Truncate(principal.HydratedAt.Value);
+            if (hydrated > now)
+                throw new ArgumentException("The hydration time is after the store's clock; take it from NowAsync.", nameof(principal));
+            if (now - hydrated > MaxHydrationAge)
+                throw new ArgumentException("The hydration time is more than " + MaxHydrationAge.TotalMinutes + " minutes old.", nameof(principal));
+            return hydrated;
+        }
+
+        /// <param name="issuedAt">The issue time from <see cref="IssueTime"/>, on the store's clock, whole milliseconds.</param>
         internal static PrincipalDocument Build(NewPrincipal principal, string tokenId, DateTimeOffset issuedAt)
         {
             return new PrincipalDocument

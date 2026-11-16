@@ -45,7 +45,7 @@ namespace Halcyon.AdminApi.Tests
             m_opened.Clear();
         }
 
-        protected static NewPrincipal Login(Guid userId, TimeSpan? idle = null, TimeSpan? lifetime = null)
+        protected static NewPrincipal Login(Guid userId, TimeSpan? idle = null, TimeSpan? lifetime = null, DateTimeOffset? hydratedAt = null)
         {
             return new NewPrincipal
             {
@@ -59,6 +59,7 @@ namespace Halcyon.AdminApi.Tests
                 Origin = "login",
                 IdleTimeout = idle ?? TimeSpan.FromMinutes(60),
                 Lifetime = lifetime ?? TimeSpan.FromHours(12),
+                HydratedAt = hydratedAt,
             };
         }
 
@@ -372,6 +373,49 @@ namespace Halcyon.AdminApi.Tests
             // A second revocation catches the new one too.
             await Store.RevokeAllAsync(user);
             Assert.That((await Store.ValidateAsync(after.Token)).IsValid, Is.False);
+        }
+
+        // ---- the issue floor (review M2) ----
+
+        [Test]
+        public async Task Now_IsTheStoresClockInWholeMilliseconds()
+        {
+            DateTimeOffset now = await Store.NowAsync();
+
+            Assert.That(now, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromSeconds(30)));
+            Assert.That(now.Ticks % TimeSpan.TicksPerMillisecond, Is.EqualTo(0));
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid()));
+            Assert.That(issued.Principal.IssuedAt, Is.GreaterThanOrEqualTo(now));
+        }
+
+        [Test]
+        public async Task Create_ATokenHydratedBeforeARevokeAllIsBornRevoked()
+        {
+            // A login takes the floor, reads the account; an administrator changes it and the hook revokes everything; the
+            // login then issues its token. That token carries what was read before the change, so it must not be valid.
+            Guid user = Guid.NewGuid();
+            DateTimeOffset floor = await Store.NowAsync();
+            await Store.RevokeAllAsync(user);
+
+            IssuedToken raced = await Store.CreateAsync(Login(user, hydratedAt: floor));
+
+            Assert.That(raced.Principal.IssuedAt, Is.EqualTo(floor), "the issue time is the hydration's");
+            Assert.That(raced.Principal.ExpiresAt, Is.EqualTo(floor + TimeSpan.FromHours(12)), "the cap counts from it too");
+            Assert.That((await Store.ValidateAsync(raced.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked));
+
+            // A login that read the account after the revocation is valid.
+            await Task.Delay(5);
+            IssuedToken fresh = await Store.CreateAsync(Login(user, hydratedAt: await Store.NowAsync()));
+            Assert.That((await Store.ValidateAsync(fresh.Token)).IsValid, Is.True);
+        }
+
+        [Test]
+        public async Task Create_RefusesAHydrationTimeInTheFutureOrLongPast()
+        {
+            DateTimeOffset now = await Store.NowAsync();
+
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(Login(Guid.NewGuid(), hydratedAt: now + TimeSpan.FromMinutes(5))));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(Login(Guid.NewGuid(), hydratedAt: now - TokenRules.MaxHydrationAge - TimeSpan.FromMinutes(1))));
         }
 
         [Test]
