@@ -518,7 +518,7 @@ The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units
 | `MinDebugMoney` | `Int32.MinValue` | Debt a debug account may run to. |
 | `ObjectCapacity` | `45000` | Default prim limit of a region, used for pricing. |
 | `PriceUpload` | `0` | Fee to upload textures, animations and so on. |
-| `PriceGroupCreate` | `-1` | Fee to create a group; -1 refuses. |
+| `PriceGroupCreate` | `-1` | Fee to create a group. Zero and below (the default, `-1`, included) mean free; only a value above 0 charges, and with no money anywhere in the grid yet nobody can then create a group. |
 | `PriceEnergyUnit` | `100` | Price of an energy unit. |
 | `PriceObjectClaim` | `10` | Fee to claim an object. |
 | `PricePublicObjectDecay` | `4` | Fee when a public object decays. |
@@ -535,20 +535,20 @@ The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units
 
 ## [Groups]
 
-Groups, by the FlexiGroups module.
+Groups, by the FlexiGroups module. **No setting is needed**: with no `[Groups]` section groups are on, and their data is in the core database (`[Startup] core_connection_string`), the same database the region already needs. A group database that cannot be opened when the region starts stops the region, with one line that names the setting and the cause (and never the connection string): `Groups are enabled but the group database cannot be opened`. Set `Enabled = false` to run without groups. After start-up, a database that goes away is logged at Error once a minute, and creating a group, inviting, accepting an invitation, joining and sending a notice tell the resident "Groups are temporarily unavailable. Please try again later."; a read (the group list, a profile, the notices) simply shows nothing until the database is back.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `Enabled` | `false` | Turn groups on. |
-| `Module` | `Default` | `Default` runs the built-in groups module; `FlexiGroups` runs FlexiGroups instead. |
-| `Provider` | none | Where group data lives: `XmlRpc` or `Native`. |
+| `Enabled` | `true` | `false` turns groups off. |
+| `Module` | `FlexiGroups` | `FlexiGroups` runs the groups module; `Default` runs a stub with one fake group ("Halcyon Testing"), kept for tests and never the default. Any other value logs an error and turns groups off. |
+| `Provider` | `Native` | Where group data lives: `Native` (MySQL) or `XmlRpc`. Any other value stops the region. |
 | `XmlRpcServiceURL` | none | The XML-RPC groups service (provider `XmlRpc`). |
 | `XmlRpcDisableKeepAlive` | `false` | Do not reuse connections to that service. |
 | `XmlRpcServiceReadKey` | none | Key for read requests. |
 | `XmlRpcServiceWriteKey` | none | Key for write requests. |
-| `NativeProviderDBType` | none | Database type for provider `Native`. |
-| `NativeProviderConnString` | none | Its connection string. |
-| `XmlRpcDebugEnabled` | `true` | Log group traffic on the console (chatty). |
+| `NativeProviderDBType` | `MySQL` | Database type for provider `Native`; `MySQL` is the only one, any other value stops the region. |
+| `NativeProviderConnString` | the core database | Its connection string. Unset or empty means `[Startup] core_connection_string`. |
+| `XmlRpcDebugEnabled` | `true` with a `[Groups]` section, `false` without | Log group traffic on the console (chatty). |
 | `XmlRpcNoticesEnabled` | `true` | Group notices. |
 | `XmlRpcMessagingEnabled` | `true` | Group chat. |
 

@@ -59,23 +59,10 @@ namespace OpenSim.Region.CoreModules.Avatar.Groups
 
         public void Initialize(Scene scene, IConfigSource config)
         {
-            IConfig groupsConfig = config.Configs["Groups"];
-
-            if (groupsConfig == null)
-            {
-                m_log.Info("[GROUPS]: No configuration found. Using defaults");
-            }
-            else
-            {
-                if (!groupsConfig.GetBoolean("Enabled", false))
-                {
-                    m_log.Info("[GROUPS]: Groups disabled in configuration");
-                    return;
-                }
-
-                if (groupsConfig.GetString("Module", "Default") != "Default")
-                    return;
-            }
+            // The stub with its one fake group runs only when [Groups] Module = "Default" asks for it (kept for tests); the
+            // groups module is the default (GroupsSettings, brief 38).
+            if (!OpenSim.Region.OptionalModules.Avatar.FlexiGroups.GroupsSettings.RunsStub(config))
+                return;
 
             lock (m_SceneList)
             {

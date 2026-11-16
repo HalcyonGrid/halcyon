@@ -84,10 +84,11 @@ namespace Halcyon.Configuration.Tests
             }
         }
 
-        /// <summary>Settings that choose a DLL, or switch off Aperture, and select nothing now (<see cref="ObsoleteSettings"/>); the samples no longer carry them.</summary>
+        /// <summary>Settings that choose a DLL, or switch off Aperture, and select nothing now (<see cref="ObsoleteSettings"/>); the samples no longer carry them. The three [Groups] store settings are shown commented, with their defaults, so that groups work with none of them set (brief 38).</summary>
         private static readonly HashSet<string> RemovedFromTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin", "Startup.use_aperture_server",
+            "Groups.Provider", "Groups.NativeProviderDBType", "Groups.NativeProviderConnString",
         };
 
         [Test]

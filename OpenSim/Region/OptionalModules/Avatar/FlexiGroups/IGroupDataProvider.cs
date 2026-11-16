@@ -77,6 +77,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         bool AddGroupNotice(GroupRequestID requestID, UUID groupID, UUID noticeID, string fromName, string subject, string message, byte[] binaryBucket);
         GroupNoticeInfo GetGroupNotice(GroupRequestID requestID, UUID noticeID);
         List<GroupNoticeData> GetGroupNotices(GroupRequestID requestID, UUID GroupID);
+
+        /// <summary>
+        /// Whether a data call on the calling thread failed because the data store could not be reached, since the last time this was
+        /// asked (and so it is asked once before an action, to clear what an earlier request left, and once after a refusal).
+        /// </summary>
+        bool TakeConnectionFailure();
     }
 
     public class GroupInviteInfo
