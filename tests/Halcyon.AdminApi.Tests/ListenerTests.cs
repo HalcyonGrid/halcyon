@@ -238,6 +238,50 @@ namespace Halcyon.AdminApi.Tests
         [TestCase(false, TestName = "TlsWithTheKeyInTheCertificateFile")]
         public async Task TlsIsOnWhenACertificateIsConfigured(bool separateKey)
         {
+            await TlsIsOn(separateKey);
+        }
+
+        [Test]
+        public async Task TheLoginWorksOverTlsAndAnswersAPreflightOnlyForAnAllowedOrigin()
+        {
+            // Brief 10 stage 3 item 5: TLS on when configured, CORS only for the allowed origins, on the auth routes themselves.
+            (string certificatePath, string keyPath, string thumbprint) = WriteSelfSignedCertificate(true);
+            HttpClientHandler handler = new HttpClientHandler
+            {
+                ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) => certificate.Thumbprint == thumbprint,
+            };
+            TestAccounts accounts = new TestAccounts();
+            accounts.Add("Grid", "Owner", AuthFixture.Password, 255);
+            AdminLogin login = new AdminLogin(accounts.Accounts(), new AdminApiSettings());
+
+            using ApiServerFixture api = new ApiServerFixture(s =>
+            {
+                s.TlsCertificate = certificatePath;
+                s.TlsKey = keyPath;
+                s.AllowedOrigins = new[] { "https://admin.example.org" };
+            }, new[] { AuthRoutes.Group(login) }, handler);
+
+            Assert.That(api.BaseAddress.Scheme, Is.EqualTo("https"));
+            using (HttpResponseMessage response = await api.Http.PostAsync("/v1/auth/login",
+                Json("{\"name\":\"Grid Owner\",\"password\":\"" + AuthFixture.Password + "\"}")))
+            {
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }
+
+            foreach ((string origin, bool allowed) in new[] { ("https://admin.example.org", true), ("https://elsewhere.example.org", false) })
+            {
+                using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Options, "/v1/auth/login");
+                request.Headers.Add("Origin", origin);
+                request.Headers.Add("Access-Control-Request-Method", "POST");
+                request.Headers.Add("Access-Control-Request-Headers", "content-type");
+                using HttpResponseMessage preflight = await api.Http.SendAsync(request);
+                Assert.That(preflight.Headers.Contains("Access-Control-Allow-Origin"), Is.EqualTo(allowed), origin);
+                Assert.That(preflight.Headers.Contains("Access-Control-Allow-Credentials"), Is.False, "bearer tokens, never cookies");
+            }
+        }
+
+        private async Task TlsIsOn(bool separateKey)
+        {
             (string certificatePath, string keyPath, string thumbprint) = WriteSelfSignedCertificate(separateKey);
             HttpClientHandler handler = new HttpClientHandler
             {
