@@ -46,6 +46,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0028 | [Container images, health endpoints and Kubernetes](0028-container-images-health-endpoints-and-kubernetes.md) | Accepted | 2026-11-14 |
 | 0029 | [What runs in the region process, and what may move out](0029-what-runs-in-the-region-process.md) | Accepted; point 8 (client stack stays whole) Proposed | 2026-11-15 |
 | 0031 | [The admin API is its own assembly, shared by the simulator and the grid servers](0031-admin-api-assembly.md) | Accepted (0030 is reserved for handoff brief 31) | 2026-11-15 |
+| 0032 | [Every grid-side service other than a region scales horizontally](0032-grid-services-scale-horizontally.md) | Accepted | 2026-11-16 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -58,7 +59,7 @@ Records from 0008 onward document the 2026 modernization.
 | [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
 | [chattel](../chattel/adr/README.md) | The Chattel asset library (`InWorldz/Chattel`, `InWorldz/Chattel-AssetTools`), imported with its own records. | 12 |
 | [whip-client](../whip-client/adr/README.md) | The WHIP .NET client (`InWorldz/Halcyon.Whip.Client`), imported with its own records. | 8 |
-| [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement) and the inventory service (AISv3). | 2 |
+| [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement) and the inventory service (AISv3). | 3 |
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
 | [scripting](../scripting/adr/README.md) | The LSL API that scripts see (`InWorldz/InWorldz.Phlox.Engine`): behaviour of its functions. | 2 |
 

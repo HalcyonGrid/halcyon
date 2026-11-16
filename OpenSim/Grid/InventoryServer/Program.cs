@@ -129,6 +129,15 @@ namespace Halcyon.InventoryServer
                     String.Join(", ", server.ViewerAddresses), String.Join(", ", server.InternalAddresses));
 
                 stop.Wait();
+
+                // Readiness is already 503 (the signal handler turned it); a balancer needs a moment to notice, and until it
+                // does, requests it sends here are still answered (ADR 0032 point 6).
+                if (settings.ShutdownDrain > TimeSpan.Zero)
+                {
+                    m_log.InfoFormat("[INVENTORY SERVER]: Draining for {0} s before the listeners stop", settings.ShutdownDrain.TotalSeconds);
+                    Thread.Sleep(settings.ShutdownDrain);
+                }
+
                 server.Stop();
             }
 

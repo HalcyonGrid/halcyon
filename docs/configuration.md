@@ -190,7 +190,7 @@ offers no inventory capabilities and logs a warning at start-up. The service's o
 | Key | Default | What it does |
 | --- | --- | --- |
 | `public_url` | none | The service's viewer port as viewers reach it, for example `http://inventory.example.org:8004`. |
-| `control_urls` | none | The internal port of each copy of the service (a TOML array, or text with commas), for example `["http://10.0.0.5:8005"]`. |
+| `control_urls` | none | The internal port of **each** copy of the service (a TOML array, or text with commas), for example `["http://10.0.0.5:8005"]`; with several copies behind a balancer list every one and not the balancer (a control call must reach each). A copy that restarts is sent every live registration again within about ten seconds. [inventory/scaling.md](inventory/scaling.md). |
 | `token` | none | The token sent with every control call; must equal the service's `[InventoryServer] token`. |
 
 ## [Security]

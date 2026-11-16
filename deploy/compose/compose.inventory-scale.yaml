@@ -1,0 +1,122 @@
+# Two copies of the inventory service behind a load balancer (ADR 0032, docs/inventory/scaling.md, docs/containers.md).
+#
+# An overlay on compose.yaml (use both files, the overlay last):
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventory-scale.yaml up --wait
+#
+# What it changes:
+#   * `inventoryserver` is not started. Two copies take its place, `inventoryserver-1` and `inventoryserver-2`, each in a
+#     container (and so a network namespace) of its own, because every other Halcyon container shares the `net`
+#     container's, where two copies would both want ports 8004 and 8005.
+#   * `inventory-lb` (HAProxy, config/inventory/haproxy.cfg) takes viewers' requests on port 8004 and sends them to the
+#     copies in turn, with no affinity, polling each copy's /health/ready. It is published where `net` published 8004.
+#   * The regions hand viewers the balancer's address (`public_url`) and send every capability to both copies
+#     (`control_urls`), each region's registrar keeping a queue of its own for each copy and sending a copy that restarts
+#     every live capability again within ten seconds (docs/inventory/scaling.md).
+#   * The copies keep serving for 5 seconds after SIGTERM with /health/ready already 503, so the balancer has noticed
+#     before they stop (`shutdown_drain_seconds`).
+#
+# It does not combine with compose.dev.yaml (the developer grid has no `net` container).
+#
+# Ports (HALCYON_BIND changes the address for all of them, as in compose.yaml):
+#   HALCYON_INVENTORY_PORT   the balancer's published port, default 8004; the regions' public_url uses it
+#   HALCYON_LOGIN_PORT       the login port, as in compose.yaml
+# The other ports are the grid's own (8000, 9000, 9001) and are republished here because the `net` container's list has to
+# be replaced to drop 8004; to run beside another grid, use a project of your own (`-p`) and expect the same clashes
+# compose.yaml has on those ports.
+#
+# EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml.
+
+x-inventory-copy: &inventory-copy
+  image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_TAG:-dev}
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  environment:
+    HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
+    HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    HALCYON__INVENTORYSERVER__SHUTDOWN_DRAIN_SECONDS: "5"
+  volumes:
+    - ./config/inventory/inventoryserver.toml:/config/inventoryserver.toml:ro
+  healthcheck:
+    interval: 5s
+  # The drain, then the listeners' own graceful stop.
+  stop_grace_period: 30s
+  depends_on:
+    db-init-core:
+      condition: service_completed_successfully
+
+x-inventory-regions: &inventory-regions
+  environment:
+    HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_INVENTORY_PORT:-8004}
+    HALCYON__INVENTORYSERVICE__CONTROL_URLS: http://inventoryserver-1:8005,http://inventoryserver-2:8005
+  depends_on: !override
+    aperture:
+      condition: service_healthy
+    inventoryserver-1:
+      condition: service_healthy
+    inventoryserver-2:
+      condition: service_healthy
+    inventory-lb:
+      condition: service_started
+
+services:
+  # Without the single copy. (It stays defined, so the base file's references to it resolve; the profile keeps it from starting.)
+  inventoryserver:
+    profiles: ["inventory-single"]
+
+  inventoryserver-1:
+    <<: *inventory-copy
+
+  inventoryserver-2:
+    <<: *inventory-copy
+
+  inventory-lb:
+    # HAProxy 3.4 is the project's long-term-support line (3.4.7 of 2026-11-05 in this image; the Alpine build of 2026-11-09).
+    image: haproxy:3.4.7-alpine3.24@sha256:b9fe316f718d5015c5cfebd8ca019591f3e44656f61d93cb8b59a1028961e530
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_INVENTORY_PORT:-8004}:8004"
+    volumes:
+      - ./config/inventory/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    healthcheck:
+      # HAProxy answers its own status page (busybox wget is in the image).
+      test: ["CMD-SHELL", "wget -q -O /dev/null --spider http://127.0.0.1:8404/stats || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    stop_grace_period: 15s
+    depends_on:
+      inventoryserver-1:
+        condition: service_started
+      inventoryserver-2:
+        condition: service_started
+
+  # The `net` container published 8004 for the single copy; the balancer publishes it now. The rest of the list is the
+  # base file's, because a list in an overlay is replaced and not added to.
+  net:
+    ports: !override
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}:8002"
+      - "${HALCYON_BIND:-127.0.0.1}:8000:8000"
+      - "${HALCYON_BIND:-127.0.0.1}:9000:9000"
+      - "${HALCYON_BIND:-127.0.0.1}:9000:9000/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9001:9001"
+      - "${HALCYON_BIND:-127.0.0.1}:9001:9001/udp"
+
+  region-a:
+    <<: *inventory-regions
+
+  region-b:
+    <<: *inventory-regions

@@ -31,6 +31,10 @@ for each live capability every 60 seconds, so a restarted service has its regist
 region's capabilities stop within the lease. Registrations are kept in memory only. A renewal for the same agent and session
 keeps what the service remembers for the capability; one naming another agent or session replaces it.
 
+Every answer on the internal port (these routes and the health endpoints) carries **`X-Halcyon-Instance`**, a GUID chosen when the
+process starts. A region that sends its registrations to several copies tells a restarted copy by it, and sends that copy every live
+registration again (ADR inventory/0003). The header is additive: a copy without it is never judged restarted.
+
 An incompatible change adds a route and keeps this one for a release; `TEST` says which version a service speaks.
 
 ### The region's side
@@ -43,8 +47,11 @@ An incompatible change adds a route and keeps this one for a release; `TEST` say
 | `control_urls` | The internal port of every copy of the service, a TOML array or a comma-separated text, for example `["http://10.0.0.5:8005"]`. Every control call goes to each. |
 | `token` | The shared token. |
 
-The region queues the calls and sends them from one background thread, each with a 5-second timeout and never while it holds a
-lock. A copy that failed is skipped for 30 seconds; the next renewal catches up. A queued renewal for a capability removed in the
+The region queues the calls and sends them from a background thread **for each copy** (a copy that does not answer delays only
+itself), each with a 5-second timeout and never while it holds a lock. A copy that failed is skipped for 30 seconds. Every 10
+seconds the region asks each copy `TEST`; a copy that answers with a different `X-Halcyon-Instance` than before (it restarted, and
+knows nothing) or that answers after having failed is sent every live registration at once, so a new or restarted copy is complete
+within about 10 seconds of becoming reachable and not after the next renewal. [scaling.md](scaling.md) has the bounds. A queued renewal for a capability removed in the
 meantime is dropped, so a renewal cannot bring a removed capability back. A region without the section, or with any key empty,
 offers no inventory capabilities and says so at start-up.
 

@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -41,9 +42,15 @@ namespace OpenSim.Region.CoreModules.Capabilities
     /// Tells the inventory service which capability belongs to which agent (ADR inventory/0002 point 4): ADDCAP when a
     /// region makes an agent's capabilities, ADDCAP again for every live one each minute (the renewal of the lease), REMCAP
     /// when they go. Aperture's control protocol, but not the way the region calls Aperture: nothing here is sent on the
-    /// caller's thread. Calls are queued and sent in order by one background thread, each with a 5-second timeout, so no
-    /// lock a caller holds is held across a network call. A copy of the service that failed is skipped for 30 seconds;
-    /// what it missed, the next renewal brings back, or the lease ends.
+    /// caller's thread. Calls are queued and sent in order, each with a 5-second timeout, so no lock a caller holds is held
+    /// across a network call.
+    ///
+    /// A grid that runs several copies of the service behind a balancer lists every copy (ADR 0032 point 7, ADR
+    /// inventory/0003), and each copy has a queue and a thread of its own, so a copy that does not answer delays only its
+    /// own calls. A copy that failed is skipped for 30 seconds. A copy that comes back, or that restarted and so forgot
+    /// every registration (it names itself in <see cref="InstanceHeader"/> on every answer, and a probe asks every
+    /// <see cref="ProbeInterval"/>), is sent every live registration at once, so a new or restarted copy is complete within
+    /// one probe interval of becoming reachable and not after the next renewal.
     /// </summary>
     public sealed class InventoryServiceRegistrar : IDisposable
     {
@@ -52,6 +59,10 @@ namespace OpenSim.Region.CoreModules.Capabilities
         public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(5);
         public static readonly TimeSpan PeerBackoff = TimeSpan.FromSeconds(30);
         public static readonly TimeSpan RenewInterval = TimeSpan.FromSeconds(60);
+        public static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(10);
+
+        /// <summary>The header on every answer from the internal port of a copy of the service: names that process.</summary>
+        public const string InstanceHeader = "X-Halcyon-Instance";
 
         private sealed class Registration
         {
@@ -59,33 +70,44 @@ namespace OpenSim.Region.CoreModules.Capabilities
             public UUID SecureSession;
         }
 
+        private enum Kind { Add, Remove, Probe }
+
         private struct Call
         {
-            public bool Add;
+            public Kind Kind;
             public UUID Capability;
         }
 
-        private readonly string[] m_peers;
+        /// <summary>One copy of the service: its queue, its thread, and what is known of it. Only its own thread touches the state.</summary>
+        private sealed class Peer
+        {
+            public string Url;
+            public BlockingCollection<Call> Queue = new BlockingCollection<Call>();
+            public Thread Worker;
+            public DateTime SkipUntil;
+            public string InstanceId;
+            public bool NeedsResync;
+        }
+
+        private readonly Peer[] m_peers;
         private readonly string m_token;
         private readonly HttpClient m_http;
         private readonly Func<DateTime> m_clock;
         private readonly ConcurrentDictionary<UUID, Registration> m_live = new ConcurrentDictionary<UUID, Registration>();
-        private readonly BlockingCollection<Call> m_queue = new BlockingCollection<Call>();
-        private readonly Dictionary<string, DateTime> m_skipUntil = new Dictionary<string, DateTime>();   // the worker thread's only
-        private readonly Thread m_worker;
         private readonly Timer m_renewal;
+        private readonly Timer m_probe;
         private int m_pending;
 
         /// <param name="controlUrls">The internal port of each copy of the service, for example http://10.0.0.5:8005.</param>
         /// <param name="handler">The HTTP stack, for tests; null for the real one.</param>
-        /// <param name="renew">False to leave renewal to the caller (<see cref="RenewAll"/>), for tests.</param>
+        /// <param name="renew">False to leave renewal and probing to the caller (<see cref="RenewAll"/>, <see cref="ProbeAll"/>), for tests.</param>
         public InventoryServiceRegistrar(IEnumerable<string> controlUrls, string token, HttpMessageHandler handler = null, Func<DateTime> clock = null, bool renew = true)
         {
-            List<string> peers = new List<string>();
+            List<Peer> peers = new List<Peer>();
             foreach (string url in controlUrls)
             {
                 if (!String.IsNullOrWhiteSpace(url))
-                    peers.Add(url.Trim().TrimEnd('/'));
+                    peers.Add(new Peer { Url = url.Trim().TrimEnd('/') });
             }
             m_peers = peers.ToArray();
             m_token = token;
@@ -95,12 +117,15 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 : new HttpClient(handler, false);
             m_http.Timeout = CallTimeout;
 
-            m_worker = new Thread(Run) { IsBackground = true, Name = "Inventory service registrar" };
-            m_worker.Start();
+            foreach (Peer peer in m_peers)
+            {
+                Peer mine = peer;
+                mine.Worker = new Thread(() => Run(mine)) { IsBackground = true, Name = "Inventory service registrar " + mine.Url };
+                mine.Worker.Start();
+            }
 
-            m_renewal = renew
-                ? new Timer(_ => RenewAll(), null, RenewInterval, RenewInterval)
-                : null;
+            m_renewal = renew ? new Timer(_ => RenewAll(), null, RenewInterval, RenewInterval) : null;
+            m_probe = renew ? new Timer(_ => ProbeAll(), null, TimeSpan.Zero, ProbeInterval) : null;
         }
 
         /// <summary>How many capabilities this region has registered and not removed.</summary>
@@ -110,7 +135,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
         public void Register(UUID capability, UUID agent, UUID secureSession)
         {
             m_live[capability] = new Registration { Agent = agent, SecureSession = secureSession };
-            Enqueue(new Call { Add = true, Capability = capability });
+            EnqueueAll(new Call { Kind = Kind.Add, Capability = capability });
         }
 
         /// <summary>Removes a capability (queued; returns at once). From this moment no renewal of it is sent.</summary>
@@ -118,14 +143,20 @@ namespace OpenSim.Region.CoreModules.Capabilities
         {
             Registration gone;
             m_live.TryRemove(capability, out gone);
-            Enqueue(new Call { Add = false, Capability = capability });
+            EnqueueAll(new Call { Kind = Kind.Remove, Capability = capability });
         }
 
         /// <summary>Queues an ADDCAP for every live capability: the renewal, every minute.</summary>
         public void RenewAll()
         {
             foreach (UUID capability in m_live.Keys)
-                Enqueue(new Call { Add = true, Capability = capability });
+                EnqueueAll(new Call { Kind = Kind.Add, Capability = capability });
+        }
+
+        /// <summary>Asks every copy of the service which process it is (TEST): the probe, every 10 seconds.</summary>
+        public void ProbeAll()
+        {
+            EnqueueAll(new Call { Kind = Kind.Probe });
         }
 
         /// <summary>Waits until every queued call has been sent or given up on. For tests and an orderly stop.</summary>
@@ -141,12 +172,18 @@ namespace OpenSim.Region.CoreModules.Capabilities
             return true;
         }
 
-        private void Enqueue(Call call)
+        private void EnqueueAll(Call call)
+        {
+            foreach (Peer peer in m_peers)
+                Enqueue(peer, call);
+        }
+
+        private void Enqueue(Peer peer, Call call)
         {
             Interlocked.Increment(ref m_pending);
             try
             {
-                m_queue.Add(call);
+                peer.Queue.Add(call);
             }
             catch (InvalidOperationException)
             {
@@ -154,17 +191,17 @@ namespace OpenSim.Region.CoreModules.Capabilities
             }
         }
 
-        private void Run()
+        private void Run(Peer peer)
         {
-            foreach (Call call in m_queue.GetConsumingEnumerable())
+            foreach (Call call in peer.Queue.GetConsumingEnumerable())
             {
                 try
                 {
-                    Send(call);
+                    Send(peer, call);
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[INVENTORY SERVICE]: A control call failed: {0}", e.Message);
+                    m_log.ErrorFormat("[INVENTORY SERVICE]: A control call to {0} failed: {1}", peer.Url, e.Message);
                 }
                 finally
                 {
@@ -173,61 +210,100 @@ namespace OpenSim.Region.CoreModules.Capabilities
             }
         }
 
-        private void Send(Call call)
+        private void Send(Peer peer, Call call)
         {
-            string path;
-            if (call.Add)
+            string path, verb;
+            switch (call.Kind)
             {
-                // A renewal queued before the capability was removed must not bring it back.
-                Registration registration;
-                if (!m_live.TryGetValue(call.Capability, out registration))
-                    return;
-                path = "/CAPS/INV/ADDCAP/" + m_token + "/" + call.Capability + "/" + registration.Agent + "/" + registration.SecureSession;
-            }
-            else
-            {
-                path = "/CAPS/INV/REMCAP/" + m_token + "/" + call.Capability;
+                case Kind.Add:
+                    // A renewal queued before the capability was removed must not bring it back.
+                    Registration registration;
+                    if (!m_live.TryGetValue(call.Capability, out registration))
+                        return;
+                    path = "/CAPS/INV/ADDCAP/" + m_token + "/" + call.Capability + "/" + registration.Agent + "/" + registration.SecureSession;
+                    verb = "ADDCAP";
+                    break;
+                case Kind.Remove:
+                    path = "/CAPS/INV/REMCAP/" + m_token + "/" + call.Capability;
+                    verb = "REMCAP";
+                    break;
+                default:
+                    path = "/CAPS/INV/TEST";
+                    verb = "TEST";
+                    break;
             }
 
-            foreach (string peer in m_peers)
-            {
-                DateTime now = m_clock();
-                DateTime until;
-                if (m_skipUntil.TryGetValue(peer, out until) && now < until)
-                    continue;
+            DateTime now = m_clock();
+            if (now < peer.SkipUntil)
+                return;
 
-                string verb = call.Add ? "ADDCAP" : "REMCAP";
-                try
+            try
+            {
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, peer.Url + path))
+                using (HttpResponseMessage response = m_http.Send(request))
                 {
-                    using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, peer + path))
-                    using (HttpResponseMessage response = m_http.Send(request))
+                    if (response.StatusCode == HttpStatusCode.OK)
                     {
-                        if (response.StatusCode == HttpStatusCode.OK)
-                        {
-                            m_skipUntil.Remove(peer);
-                            continue;
-                        }
-
-                        // The path carries the token, so it is never logged: the peer and the verb are.
-                        m_log.WarnFormat("[INVENTORY SERVICE]: {0} {1} answered {2}; skipping it for {3} s", peer, verb, (int)response.StatusCode, PeerBackoff.TotalSeconds);
+                        peer.SkipUntil = default(DateTime);
+                        Observe(peer, response);
+                        if (peer.NeedsResync)
+                            Resync(peer);
+                        return;
                     }
-                }
-                catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException || e is System.IO.IOException)
-                {
-                    // A timeout is a TaskCanceledException, an OperationCanceledException.
-                    m_log.WarnFormat("[INVENTORY SERVICE]: {0} {1} failed ({2}); skipping it for {3} s", peer, verb, e.GetType().Name, PeerBackoff.TotalSeconds);
-                }
 
-                m_skipUntil[peer] = now + PeerBackoff;
+                    // The path carries the token, so it is never logged: the peer and the verb are.
+                    m_log.WarnFormat("[INVENTORY SERVICE]: {0} {1} answered {2}; skipping it for {3} s", peer.Url, verb, (int)response.StatusCode, PeerBackoff.TotalSeconds);
+                }
             }
+            catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException || e is System.IO.IOException)
+            {
+                // A timeout is a TaskCanceledException, an OperationCanceledException.
+                m_log.WarnFormat("[INVENTORY SERVICE]: {0} {1} failed ({2}); skipping it for {3} s", peer.Url, verb, e.GetType().Name, PeerBackoff.TotalSeconds);
+            }
+
+            // What this copy missed while it was skipped (or down), it is sent in full when it answers again.
+            peer.SkipUntil = now + PeerBackoff;
+            peer.NeedsResync = true;
+        }
+
+        /// <summary>
+        /// Notes which process answered. A copy that answers with another name than before restarted, and has forgotten
+        /// every registration. A copy that sends no name (an older one) is never judged restarted.
+        /// </summary>
+        private void Observe(Peer peer, HttpResponseMessage response)
+        {
+            if (!response.Headers.TryGetValues(InstanceHeader, out IEnumerable<string> values))
+                return;
+
+            string id = values.FirstOrDefault();
+            if (String.IsNullOrEmpty(id))
+                return;
+
+            if (peer.InstanceId != null && peer.InstanceId != id)
+            {
+                m_log.InfoFormat("[INVENTORY SERVICE]: {0} restarted; sending it the {1} live registrations again", peer.Url, m_live.Count);
+                peer.NeedsResync = true;
+            }
+            peer.InstanceId = id;
+        }
+
+        private void Resync(Peer peer)
+        {
+            peer.NeedsResync = false;
+            foreach (UUID capability in m_live.Keys)
+                Enqueue(peer, new Call { Kind = Kind.Add, Capability = capability });
         }
 
         public void Dispose()
         {
             if (m_renewal != null)
                 m_renewal.Dispose();
-            m_queue.CompleteAdding();
-            m_worker.Join(CallTimeout + CallTimeout);
+            if (m_probe != null)
+                m_probe.Dispose();
+            foreach (Peer peer in m_peers)
+                peer.Queue.CompleteAdding();
+            foreach (Peer peer in m_peers)
+                peer.Worker.Join(CallTimeout + CallTimeout);
             m_http.Dispose();
         }
     }

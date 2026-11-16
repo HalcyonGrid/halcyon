@@ -232,6 +232,12 @@ namespace OpenSim.Data.SimpleDB
             }
         }
 
+        // ThrowsDeadlockInTransaction: when MySQL finds a deadlock it rolls back the whole transaction, not just the statement
+        // that was waiting. Running that one statement again would run it outside the transaction (the connection is back in
+        // autocommit), so every statement before it would be lost and the transaction's Commit would commit nothing. A
+        // deadlock inside a transaction is therefore thrown, and whoever owns the transaction runs all of it again (the
+        // inventory storage does: MySqlStorageImpl.Write). Lock wait timeouts roll back only the statement, and a
+        // statement outside a transaction is a transaction of its own, so both are still retried here.
         private int ExecuteNonQueryRetryable(MySqlCommand cmd)
         {
             int retryCount = 0;
@@ -253,6 +259,9 @@ namespace OpenSim.Data.SimpleDB
                         containsDeadlock = e.InnerException.Message.ToLower().Contains("deadlock");
                         containsTimeout = e.InnerException.Message.ToLower().Contains("timeout");
                     }
+
+                    if (ActiveTransaction != null && (e.Number == (int)RetryableErrors.ER_LOCK_DEADLOCK || containsDeadlock))
+                        throw;   // see ThrowsDeadlockInTransaction
 
                     if (retryCount == MAX_RETRIES ||
                         (e.Number != (int)RetryableErrors.ER_LOCK_DEADLOCK &&
@@ -306,6 +315,9 @@ namespace OpenSim.Data.SimpleDB
                         containsDeadlock = e.InnerException.Message.ToLower().Contains("deadlock");
                         containsTimeout = e.InnerException.Message.ToLower().Contains("timeout");
                     }
+
+                    if (ActiveTransaction != null && (e.Number == (int)RetryableErrors.ER_LOCK_DEADLOCK || containsDeadlock))
+                        throw;   // see ThrowsDeadlockInTransaction
 
                     if (retryCount == MAX_RETRIES ||
                         (e.Number != (int) RetryableErrors.ER_LOCK_DEADLOCK &&

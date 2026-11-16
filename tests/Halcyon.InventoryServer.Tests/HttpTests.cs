@@ -138,6 +138,27 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public async Task EveryAnswerOnTheInternalPortNamesTheProcessAndTheViewerPortNeverDoes()
+        {
+            // A region that sends its registrations to several copies tells a restarted copy by this name (ADR inventory/0003).
+            string name = null;
+            foreach (string path in new[] { "/CAPS/INV/TEST", "/health/ready", "/CAPS/INV/ADDCAP/" + Token + "/" + UUID.Random() + "/" + m_agent + "/" + m_session, "/CAPS/INV/ADDCAP/wrong/x/y/z" })
+            {
+                using (HttpResponseMessage response = await m_internal.GetAsync(path))
+                {
+                    Assert.That(response.Headers.TryGetValues(InventoryServer.InstanceHeader, out var values), Is.True, path);
+                    string seen = values.Single();
+                    Assert.That(seen, Is.EqualTo(m_server.InstanceId.ToString("N")));
+                    Assert.That(name == null || name == seen, Is.True, "the same on every answer of one process");
+                    name = seen;
+                }
+            }
+
+            using (HttpResponseMessage response = await m_viewer.GetAsync("/CAPS/INV/" + UUID.Random() + "/InventoryAPIv3/category/root"))
+                Assert.That(response.Headers.Contains(InventoryServer.InstanceHeader), Is.False);
+        }
+
+        [Test]
         public async Task ReadinessTurnsUnhealthyWhenShutdownBegins()
         {
             m_server.Health.BeginShutdown();

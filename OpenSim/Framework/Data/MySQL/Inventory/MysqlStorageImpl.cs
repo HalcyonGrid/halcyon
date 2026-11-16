@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
@@ -682,21 +683,41 @@ namespace Halcyon.Data.Inventory.MySQL
         private Dictionary<UUID, int> Write(string what, Action<ISimpleDB, Dictionary<UUID, int>> write)
         {
             Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
-            try
+            for (int attempt = 1; ; attempt++)
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                using (ITransaction transaction = conn.BeginTransaction())
+                try
                 {
-                    write(conn, versions);
-                    transaction.Commit();
+                    using (ISimpleDB conn = _connFactory.GetConnection())
+                    using (ITransaction transaction = conn.BeginTransaction())
+                    {
+                        write(conn, versions);
+                        transaction.Commit();
+                    }
+                    return versions;
+                }
+                catch (MySqlConnector.MySqlException e) when (IsDeadlock(e) && attempt < MaxDeadlockAttempts)
+                {
+                    // Two writers (a region, a copy of the inventory service) took the same two folder rows in opposite
+                    // orders, and MySQL rolled one of them back, all of it. The writer that lost runs the whole write again.
+                    m_log.WarnFormat("[Inventory]: {0} was the deadlock victim (attempt {1}); running it again", what, attempt);
+                    versions.Clear();
+                    System.Threading.Thread.Sleep(Random.Shared.Next(5, 40) * attempt);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[Inventory]: {0} failed: {1}", what, e);
+                    versions.Clear();
+                    return versions;
                 }
             }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[Inventory]: {0} failed: {1}", what, e);
-                versions.Clear();
-            }
-            return versions;
+        }
+
+        private const int MaxDeadlockAttempts = 8;
+
+        private static bool IsDeadlock(MySqlConnector.MySqlException e)
+        {
+            // 1213, ER_LOCK_DEADLOCK.
+            return e.Number == 1213 || (e.InnerException != null && e.InnerException.Message.Contains("deadlock", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -721,6 +742,17 @@ namespace Halcyon.Data.Inventory.MySQL
                 if (reader.Read())
                     versions[folderId] = Convert.ToInt32(reader.GetValue(0));
             }
+        }
+
+        /// <summary>
+        /// Raises several folders, in ascending order of ID whatever order the caller names them. Two writers that raise the
+        /// same two folders (an item moved from A to B and another from B to A) would otherwise take the two rows in opposite
+        /// orders, and MySQL would roll one of them back as a deadlock; in one order, the second waits for the first.
+        /// </summary>
+        private static void IncrementFolderVersions(ISimpleDB conn, Dictionary<UUID, int> versions, params UUID[] folders)
+        {
+            foreach (UUID folder in folders.OrderBy(f => f.ToString(), StringComparer.Ordinal))
+                IncrementFolderVersion(conn, folder, versions);
         }
 
         /// <summary>The stored parent of a folder, locked for the rest of the transaction; null when the folder does not exist.</summary>
@@ -795,9 +827,10 @@ namespace Halcyon.Data.Inventory.MySQL
                 UUID? oldFolder = LockItemFolder(conn, item.ID);
                 conn.QueryNoResults(query, ItemParameters(item));
 
-                IncrementFolderVersion(conn, item.Folder, versions);
                 if (oldFolder.HasValue && oldFolder.Value != item.Folder)
-                    IncrementFolderVersion(conn, oldFolder.Value, versions);
+                    IncrementFolderVersions(conn, versions, item.Folder, oldFolder.Value);
+                else
+                    IncrementFolderVersion(conn, item.Folder, versions);
             });
         }
 
@@ -890,12 +923,10 @@ namespace Halcyon.Data.Inventory.MySQL
 
                 conn.QueryNoResults(query, parms);
 
-                IncrementFolderVersion(conn, folder.ID, versions);
                 if (oldParent.Value != folder.ParentID)
-                {
-                    IncrementFolderVersion(conn, oldParent.Value, versions);
-                    IncrementFolderVersion(conn, folder.ParentID, versions);
-                }
+                    IncrementFolderVersions(conn, versions, folder.ID, oldParent.Value, folder.ParentID);
+                else
+                    IncrementFolderVersion(conn, folder.ID, versions);
             });
         }
 
@@ -920,8 +951,7 @@ namespace Halcyon.Data.Inventory.MySQL
 
                 conn.QueryNoResults(query, parms);
 
-                IncrementFolderVersion(conn, oldParent.Value, versions);
-                IncrementFolderVersion(conn, parentId, versions);
+                IncrementFolderVersions(conn, versions, oldParent.Value, parentId);
             });
 
             if (result.Count > 0)

@@ -1,5 +1,7 @@
 # Configuration for the inventory service (Halcyon.InventoryServer, ADR inventory/0002): the grid process that serves
-# the viewer's inventory capabilities from the inventory database. One copy is enough for a grid.
+# the viewer's inventory capabilities from the inventory database. One copy is enough for a grid; several run behind a
+# load balancer with no affinity (docs/inventory/scaling.md): give each the same token and database, and list every copy's
+# internal port in each region's [InventoryService] control_urls.
 # Copy this file to inventoryserver.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory)
 # or pass -config=PATH, and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for
 # example HALCYON__INVENTORYSERVER__TOKEN, which is where secrets belong in a container.
@@ -25,6 +27,11 @@
     # How long, in seconds, a registered capability lives after the region last renewed it. Regions renew every
     # 60 seconds, so this bounds how long a crashed region's capabilities keep working.
     #lease_seconds = 180
+
+    # How long, in seconds, the process keeps serving after SIGTERM or SIGINT, with /health/ready already answering 503,
+    # before it stops its listeners: the time a load balancer needs to notice and stop sending it requests. Leave 0 with one
+    # copy; with several, a few seconds more than the balancer's poll interval.
+    #shutdown_drain_seconds = 0
 
     # The MySQL connection string of the inventory database: the regions' [Inventory] inventory_connection_string,
     # or their core_connection_string when inventory has no database of its own. Required.

@@ -77,6 +77,18 @@ MySQL and WHIP are not published. A region advertises the address in **`HALCYON_
 and the same port numbers (the inventory capability URLs it hands out use that address and port 8004), so a viewer on another machine needs `HALCYON_BIND=0.0.0.0` and `HALCYON_PUBLIC_HOST` set
 to this machine's address, before you start the grid: the regions register that address in the database when they start.
 
+## Two copies of the inventory service behind a balancer
+
+An optional overlay runs the inventory service as two copies behind HAProxy, the way a grid that wants it scaled would
+(ADR 0032, [docs/inventory/scaling.md](../../docs/inventory/scaling.md)):
+
+```sh
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventory-scale.yaml up --wait
+```
+
+`inventoryserver` is not started; `inventoryserver-1`, `inventoryserver-2` and `inventory-lb` are, and the balancer publishes 8004
+(`HALCYON_INVENTORY_PORT` changes the host side). [docs/containers.md](../../docs/containers.md) describes it.
+
 ## Settings you may change
 
 Set them in the environment or in a `.env` file beside `compose.yaml`.

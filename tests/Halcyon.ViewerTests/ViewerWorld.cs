@@ -60,20 +60,31 @@ namespace Halcyon.IntegrationTests.Viewer
         private TestGrid m_grid;
         private ChildProcess m_aperture;
         private ChildProcess m_inventory;
+        private ChildProcess m_inventorySecond;
+        private RoundRobinProxy m_inventoryProxy;
         private int m_nextAccount;
 
         public ChildProcess Simulator { get; private set; }
         public ChildProcess Aperture { get { return m_aperture; } }
         public ChildProcess InventoryServer { get { return m_inventory; } }
 
+        /// <summary>The second copy of the inventory service. Viewers reach both through <see cref="InventoryProxy"/>.</summary>
+        public ChildProcess InventoryServerSecond { get { return m_inventorySecond; } }
+
+        /// <summary>The round-robin proxy in front of the two copies; its address is <see cref="InventoryPublicUrl"/>.</summary>
+        public RoundRobinProxy InventoryProxy { get { return m_inventoryProxy; } }
+
         /// <summary>The user server, with its console open: tests type operator commands into it.</summary>
         public ChildProcess UserServer { get { return m_grid.UserServer; } }
 
-        /// <summary>The inventory service's viewer port, as the region gives it to viewers.</summary>
+        /// <summary>The address the region gives viewers for the inventory service: the proxy in front of both copies.</summary>
         public string InventoryPublicUrl { get; private set; }
 
-        /// <summary>The inventory service's internal port: control routes and health.</summary>
+        /// <summary>The first copy's internal port: control routes and health.</summary>
         public string InventoryControlUrl { get; private set; }
+
+        /// <summary>The internal port of each copy, as the region is given them.</summary>
+        public string[] InventoryControlUrls { get; private set; }
         public int SimulatorPort { get; private set; }
         public Guid RegionId { get; private set; }
 
@@ -111,25 +122,41 @@ namespace Halcyon.IntegrationTests.Viewer
             m_aperture = m_grid.Own(new ChildProcess("Halcyon.Aperture", "aperture", apertureDirectory, new[] { "-config=" + configPath }));
             await m_aperture.WaitForHttp("http://127.0.0.1:" + aperturePort + "/CAPS/HTT/TEST", TimeSpan.FromSeconds(60));
 
-            // The inventory service, from its sample (bin/inventoryserver.sample.toml), run where the library files are.
-            int inventoryViewerPort = ChildProcess.FreeTcpPort();
-            int inventoryInternalPort = ChildProcess.FreeTcpPort();
-            string inventoryDirectory = m_grid.NewDirectory("inventory-viewer-");
-            TestGrid.CopyDirectory(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory"), Path.Combine(inventoryDirectory, "inventory"));
-            string inventoryText = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventoryserver.sample.toml"));
-            inventoryText = Replace(inventoryText, "#listen_address = \"*\"", "listen_address = \"127.0.0.1\"", "inventoryserver.sample.toml");
-            inventoryText = Replace(inventoryText, "#viewer_port = 8004", "viewer_port = " + inventoryViewerPort, "inventoryserver.sample.toml");
-            inventoryText = Replace(inventoryText, "#internal_port = 8005", "internal_port = " + inventoryInternalPort, "inventoryserver.sample.toml");
-            inventoryText = Replace(inventoryText, "token = \"\"", "token = \"" + InventoryToken + "\"", "inventoryserver.sample.toml");
-            inventoryText = Replace(inventoryText, "inventory_connection_string = \"\"",
-                "inventory_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"", "inventoryserver.sample.toml");
-            string inventoryConfig = Path.Combine(inventoryDirectory, "inventoryserver.toml");
-            File.WriteAllText(inventoryConfig, inventoryText);
+            // The inventory service, from its sample (bin/inventoryserver.sample.toml), run where the library files are. Two copies
+            // of it, behind a round-robin proxy that sends each request to the next copy: every inventory test of every
+            // viewer in this suite runs against a service that is scaled out (ADR 0032, docs/inventory/scaling.md). The
+            // region gives viewers the proxy's address and registers every capability with both copies.
+            ChildProcess[] inventoryCopies = new ChildProcess[2];
+            string[] inventoryViewerUrls = new string[2];
+            string[] inventoryControlUrls = new string[2];
+            for (int copy = 0; copy < 2; copy++)
+            {
+                int inventoryViewerPort = ChildProcess.FreeTcpPort();
+                int inventoryInternalPort = ChildProcess.FreeTcpPort();
+                string inventoryDirectory = m_grid.NewDirectory("inventory-viewer-");
+                TestGrid.CopyDirectory(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory"), Path.Combine(inventoryDirectory, "inventory"));
+                string inventoryText = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventoryserver.sample.toml"));
+                inventoryText = Replace(inventoryText, "#listen_address = \"*\"", "listen_address = \"127.0.0.1\"", "inventoryserver.sample.toml");
+                inventoryText = Replace(inventoryText, "#viewer_port = 8004", "viewer_port = " + inventoryViewerPort, "inventoryserver.sample.toml");
+                inventoryText = Replace(inventoryText, "#internal_port = 8005", "internal_port = " + inventoryInternalPort, "inventoryserver.sample.toml");
+                inventoryText = Replace(inventoryText, "token = \"\"", "token = \"" + InventoryToken + "\"", "inventoryserver.sample.toml");
+                inventoryText = Replace(inventoryText, "inventory_connection_string = \"\"",
+                    "inventory_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"", "inventoryserver.sample.toml");
+                string inventoryConfig = Path.Combine(inventoryDirectory, "inventoryserver.toml");
+                File.WriteAllText(inventoryConfig, inventoryText);
 
-            m_inventory = m_grid.Own(new ChildProcess("Halcyon.InventoryServer", inventoryDirectory, "-config=" + inventoryConfig));
-            await m_inventory.WaitForReady(inventoryInternalPort, TimeSpan.FromSeconds(60));
-            InventoryPublicUrl = "http://127.0.0.1:" + inventoryViewerPort;
-            InventoryControlUrl = "http://127.0.0.1:" + inventoryInternalPort;
+                inventoryCopies[copy] = m_grid.Own(new ChildProcess("Halcyon.InventoryServer", inventoryDirectory, "-config=" + inventoryConfig));
+                await inventoryCopies[copy].WaitForReady(inventoryInternalPort, TimeSpan.FromSeconds(60));
+                inventoryViewerUrls[copy] = "http://127.0.0.1:" + inventoryViewerPort;
+                inventoryControlUrls[copy] = "http://127.0.0.1:" + inventoryInternalPort;
+            }
+
+            m_inventory = inventoryCopies[0];
+            m_inventorySecond = inventoryCopies[1];
+            m_inventoryProxy = new RoundRobinProxy(ChildProcess.FreeTcpPort(), inventoryViewerUrls);
+            InventoryPublicUrl = m_inventoryProxy.Url;
+            InventoryControlUrl = inventoryControlUrls[0];
+            InventoryControlUrls = inventoryControlUrls;
 
             SimulatorPort = ChildProcess.FreeTcpPort();
             RegionId = Guid.NewGuid();
@@ -141,7 +168,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 IConfig inventory = config.Configs["InventoryService"] ?? config.AddConfig("InventoryService");
                 inventory.Set("public_url", InventoryPublicUrl);
-                inventory.Set("control_urls", InventoryControlUrl);
+                inventory.Set("control_urls", String.Join(",", inventoryControlUrls));
                 inventory.Set("token", InventoryToken);
             });
             await Simulator.WaitForReady(SimulatorPort, TimeSpan.FromSeconds(180));
@@ -151,6 +178,7 @@ namespace Halcyon.IntegrationTests.Viewer
         public void StopWorld()
         {
             Current = null;
+            m_inventoryProxy?.Dispose();
             m_grid?.Dispose();
             m_grid = null;
         }
@@ -158,7 +186,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The ends of the logs of every process, for a failure message.</summary>
         public string Logs()
         {
-            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail();
+            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail() + "\n" + m_inventorySecond.OutputTail();
         }
 
         /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>
