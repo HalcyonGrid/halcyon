@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
@@ -743,6 +744,17 @@ namespace Halcyon.Data.Inventory.MySQL
             }
         }
 
+        /// <summary>
+        /// Raises several folders, in ascending order of ID whatever order the caller names them. Two writers that raise the
+        /// same two folders (an item moved from A to B and another from B to A) would otherwise take the two rows in opposite
+        /// orders, and MySQL would roll one of them back as a deadlock; in one order, the second waits for the first.
+        /// </summary>
+        private static void IncrementFolderVersions(ISimpleDB conn, Dictionary<UUID, int> versions, params UUID[] folders)
+        {
+            foreach (UUID folder in folders.OrderBy(f => f.ToString(), StringComparer.Ordinal))
+                IncrementFolderVersion(conn, folder, versions);
+        }
+
         /// <summary>The stored parent of a folder, locked for the rest of the transaction; null when the folder does not exist.</summary>
         private static UUID? LockFolderParent(ISimpleDB conn, UUID folderId)
         {
@@ -815,9 +827,10 @@ namespace Halcyon.Data.Inventory.MySQL
                 UUID? oldFolder = LockItemFolder(conn, item.ID);
                 conn.QueryNoResults(query, ItemParameters(item));
 
-                IncrementFolderVersion(conn, item.Folder, versions);
                 if (oldFolder.HasValue && oldFolder.Value != item.Folder)
-                    IncrementFolderVersion(conn, oldFolder.Value, versions);
+                    IncrementFolderVersions(conn, versions, item.Folder, oldFolder.Value);
+                else
+                    IncrementFolderVersion(conn, item.Folder, versions);
             });
         }
 
@@ -910,12 +923,10 @@ namespace Halcyon.Data.Inventory.MySQL
 
                 conn.QueryNoResults(query, parms);
 
-                IncrementFolderVersion(conn, folder.ID, versions);
                 if (oldParent.Value != folder.ParentID)
-                {
-                    IncrementFolderVersion(conn, oldParent.Value, versions);
-                    IncrementFolderVersion(conn, folder.ParentID, versions);
-                }
+                    IncrementFolderVersions(conn, versions, folder.ID, oldParent.Value, folder.ParentID);
+                else
+                    IncrementFolderVersion(conn, folder.ID, versions);
             });
         }
 
@@ -940,8 +951,7 @@ namespace Halcyon.Data.Inventory.MySQL
 
                 conn.QueryNoResults(query, parms);
 
-                IncrementFolderVersion(conn, oldParent.Value, versions);
-                IncrementFolderVersion(conn, parentId, versions);
+                IncrementFolderVersions(conn, versions, oldParent.Value, parentId);
             });
 
             if (result.Count > 0)
