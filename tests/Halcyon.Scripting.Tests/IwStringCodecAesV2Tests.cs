@@ -334,6 +334,52 @@ namespace InWorldz.Phlox.Engine.Tests
             AssertSilent();
         }
 
+        // ---- culture ---------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void ACulturalSettingOfTheRegionDoesNotChangeWhatNamesMean()
+        {
+            // OpenSim/Framework/Culture.cs sets the thread culture from configuration. In Turkish the upper case of i is not
+            // I once lower-cased with the current culture ("UUID" becomes "uuid" with a dotless i, which names no codec).
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+                Assert.That("I".ToLower(), Is.EqualTo("\u0131"), "the culture is Turkish");
+
+                string key = h.Encode(Convert.FromHexString(Key32), "uuid");
+                string sealedText = h.Call("balance=100", "aes", 1, "KEY", key, "KEY CODEC", "UUID", "OUTPUT CODEC", "UUID", "CONTEXT", "purse");
+                Assert.That(sealedText, Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+                Assert.That(h.Call(sealedText, "aes", 0, "KEY", key, "KEY CODEC", "UUID", "OUTPUT CODEC", "UUID", "CONTEXT", "purse"), Is.EqualTo("balance=100"));
+
+                // the same text in the codecs, the input codec and the old format's mode, all by upper-case names
+                string input = h.Encode(Encoding.UTF8.GetBytes("bytes"), "uuid");
+                string fromInput = h.Call(input, "aes", 1, "key", Key32, "INPUT CODEC", "UUID");
+                Assert.That(h.Call(fromInput, "aes", 0, "key", Key32), Is.EqualTo("bytes"));
+                string old = h.Call("old text", "aes", 1, "key", Key32, "vector", Vector, "MODE", "CBC", "OUTPUT CODEC", "BASE64");
+                Assert.That(h.Call(old, "aes", 0, "key", Key32, "vector", Vector, "OUTPUT CODEC", "BASE64"), Is.EqualTo("old text"));
+                Assert.That(h.Call("password", "aes-key", 1, "salt", "saltsalt", "OUTPUT CODEC", "UUID"), Is.EqualTo("465a78ac43f54af013fbb9a7f6bd150a402367233e65d4df971ffbf93a4bd125"), "a key is 32 bytes: 64 hexadecimal characters, no dashes");
+                Assert.That(h.DebugMessages.Select(m => m.Text), Has.All.Contain("old-format"), "the only thing said is the notice that the old format was read");
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        [Test]
+        public void Base4096PaddingIsReadAsTheCharacterEqualsSignAndNothingCultureDependent()
+        {
+            // The decoder looks for "=" or "==" at the end of the text. With the current culture's comparison an ignorable
+            // character after the padding (a soft hyphen) hides it and the padding is still taken as padding; compared as the
+            // characters they are, the padding is in the middle and the soft hyphen is part of the text. (Texts like these are
+            // not ciphertext: a version 2 body is compared with what the writer writes, and fails there either way.)
+            string x = h.Call("0102", "base4096", 1, "input codec", "base16");
+            Assert.That(x, Does.EndWith("==").Using(StringComparison.Ordinal));
+            Assert.That(h.Call(x, "base16", 1, "input codec", "base4096"), Is.EqualTo("0102"));
+            Assert.That(h.Call(x + "­", "base16", 1, "input codec", "base4096"), Is.EqualTo("010200"));
+        }
+
         // ---- mistakes in the call: an error on the debug channel, "", and the script goes on --------------------------------
 
         public static IEnumerable<TestCaseData> CallMistakes()

@@ -15961,7 +15961,7 @@ namespace InWorldz.Phlox.Engine
             //Returns true if a codec is available for conversions
             public static bool HasCodec(string codec)
             {
-                switch (codec.ToLower())
+                switch (codec.ToLowerInvariant())
                 {
                     case "base16":
                     case "uuid":
@@ -16011,7 +16011,7 @@ namespace InWorldz.Phlox.Engine
             //
             public static string Encode(byte[] bytes, string codec)
             {
-                switch (codec.ToLower())
+                switch (codec.ToLowerInvariant())
                 {
                     case "base16":
                         return EncodeBase16(bytes);
@@ -16052,7 +16052,7 @@ namespace InWorldz.Phlox.Engine
             //
             public static byte[] Decode(string str, string codec)
             {
-                switch (codec.ToLower())
+                switch (codec.ToLowerInvariant())
                 {
                     case "base16":
                         return DecodeBase16(str);
@@ -16144,7 +16144,7 @@ namespace InWorldz.Phlox.Engine
             //
             public static int Validate(string str, string codec)
             {
-                switch (codec.ToLower())
+                switch (codec.ToLowerInvariant())
                 {
                     case "base16":
                         return ValidateBase16(str);
@@ -16199,7 +16199,7 @@ namespace InWorldz.Phlox.Engine
                 {
                     output.AppendFormat("{0:X2}", b);
                 }
-                string ret = output.ToString().ToLower();
+                string ret = output.ToString().ToLowerInvariant();
                 output.Clear();
                 return ret;
             }
@@ -16307,8 +16307,8 @@ namespace InWorldz.Phlox.Engine
             private static byte[] DecodeBase4k(string str)
             {
                 int extra = 0;
-                if (str.EndsWith("==")) extra = 2;
-                else if (str.EndsWith("=")) extra = 1;
+                if (str.EndsWith("==", StringComparison.Ordinal)) extra = 2;
+                else if (str.EndsWith("=", StringComparison.Ordinal)) extra = 1;
 
                 str = Uri.EscapeDataString(str.Replace("=", String.Empty));
                 //byte[] bytes = Encoding.Unicode.GetBytes(str.Replace("%", String.Empty).ToLower());
@@ -16556,12 +16556,12 @@ namespace InWorldz.Phlox.Engine
             byte[] cBytes = null;
             bool useBytes = false;
             string inputCodec = null;
-            codec = codec.ToLower();
+            codec = codec.ToLowerInvariant();
             for (int i = 0; i < pLen; i += 2)
             {
                 string k = extraParams.GetLSLStringItem(i);
                 string v = extraParams.GetLSLStringItem(i+1);
-                k = k.ToLower(); v = v.ToLower();
+                k = k.ToLowerInvariant(); v = v.ToLowerInvariant();
                 if (k == "input codec")
                 {
                     if (CodecUtil.HasCodec(v) == false)
@@ -16574,7 +16574,7 @@ namespace InWorldz.Phlox.Engine
                     // "aes-key" takes a password, which no input codec applies to
                     if (codec != "aes" && codec != "aes-key")
                     {
-                        cBytes = CodecUtil.Decode(str, v.ToLower());
+                        cBytes = CodecUtil.Decode(str, v.ToLowerInvariant());
                         useBytes = true;
                     }
                 }
@@ -16610,7 +16610,7 @@ namespace InWorldz.Phlox.Engine
                         int len = extraParams.Length;
                         for (int i = 0; i < len; i += 2)
                         {
-                            if (extraParams.GetLSLStringItem(i).ToLower() == "output codec")
+                            if (extraParams.GetLSLStringItem(i).ToLowerInvariant() == "output codec")
                             {
                                 outputCodec = extraParams.GetLSLStringItem(i + 1);
                                 break;
@@ -16650,7 +16650,7 @@ namespace InWorldz.Phlox.Engine
                         int len = extraParams.Length;
                         for (int i = 0; i < len; i += 2)
                         {
-                            string k = extraParams.GetLSLStringItem(i).ToLower();
+                            string k = extraParams.GetLSLStringItem(i).ToLowerInvariant();
                             string val = extraParams.GetLSLStringItem(i + 1);
                             switch (k)
                             {
@@ -16684,7 +16684,7 @@ namespace InWorldz.Phlox.Engine
                         int len = extraParams.Length;
                         for (int i = 0; i < len; i += 2)
                         {
-                            string k = extraParams.GetLSLStringItem(i).ToLower();
+                            string k = extraParams.GetLSLStringItem(i).ToLowerInvariant();
                             string val = extraParams.GetLSLStringItem(i + 1);
                             switch (k)
                             {
@@ -16800,7 +16800,7 @@ namespace InWorldz.Phlox.Engine
 
             for (int i = 0; i < extraParams.Length; i += 2)
             {
-                string k = extraParams.GetLSLStringItem(i).ToLower();
+                string k = extraParams.GetLSLStringItem(i).ToLowerInvariant();
                 string val = extraParams.GetLSLStringItem(i + 1);
                 switch (k)
                 {
@@ -16820,7 +16820,7 @@ namespace InWorldz.Phlox.Engine
                         context = val;
                         break;
                     case "mode":
-                        mode = val.ToLower();
+                        mode = val.ToLowerInvariant();
                         break;
                     default:
                         break;
