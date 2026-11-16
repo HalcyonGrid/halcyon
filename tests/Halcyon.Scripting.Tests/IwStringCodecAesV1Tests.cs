@@ -106,14 +106,6 @@ namespace InWorldz.Phlox.Engine.Tests
             Assert.That(h.Call(c[2], "aes-key", 1, p.ToArray()), Is.EqualTo(c[6]));
         }
 
-        // Encryption is unchanged and byte for byte what the fixture holds.
-        [TestCaseSource(nameof(AesLines))]
-        public void EncryptReproducesTheFixture(string[] columns)
-        {
-            AesLine line = AesLine.From(columns);
-            Assert.That(h.Call(line.Str, "aes", 1, line.Params(true)), Is.EqualTo(line.Ciphertext));
-        }
-
         // Red on purpose for every line whose plaintext does not end on a block boundary of the truncating
         // decryption (see the class comment): it returns a prefix of the plaintext.
         [TestCaseSource(nameof(AesLines))]

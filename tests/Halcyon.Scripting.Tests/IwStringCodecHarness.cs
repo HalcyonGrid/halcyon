@@ -6,7 +6,10 @@ using Halcyon.Phlox.VM;
 using InWorldz.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
+using OpenSim.Framework;
+using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
+using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
@@ -22,15 +25,34 @@ namespace InWorldz.Phlox.Engine.Tests
     {
         private readonly Scene world;
 
+        /// <summary>The owner of the object the script is in: the one person who sees warnings.</summary>
+        public static readonly UUID Owner = UUID.Parse("11111111-2222-3333-4444-555555555555");
+
         public LSLSystemAPI Api { get; }
+
+        /// <summary>What the script has said on the debug channel since the last <see cref="ClearMessages"/>, with who it was sent to.</summary>
+        public List<(string Text, UUID To)> DebugMessages { get; } = new List<(string, UUID)>();
 
         public IwStringCodecHarness(ushort port)
         {
             var configSource = new ConfigSource();
             configSource.AddConfig("InWorldz.Phlox");
             world = SceneHelper.CreateScene(port, 1000, 1000);
-            Api = new LSLSystemAPI(new MockScriptEngine(world, configSource), null, 0, UUID.Zero);
+            world.RegisterModuleInterface<IWorldComm>(new SilentWorldComm());
+            world.EventManager.OnChatFromWorld += (sender, chat) =>
+            {
+                if (chat.Channel == ScriptBaseClass.DEBUG_CHANNEL)
+                    DebugMessages.Add((chat.Message, chat.DestinationUUID));
+            };
+            var group = new SceneObjectGroup(Owner, new Vector3(128, 128, 30), Quaternion.Identity, PrimitiveBaseShape.CreateBox(), false);
+            group.RootPart.Name = "Cipher box";
+            Api = new LSLSystemAPI(new MockScriptEngine(world, configSource), group.RootPart, 1, UUID.Random());
             Api.Script = NewScript();
+        }
+
+        public void ClearMessages()
+        {
+            DebugMessages.Clear();
         }
 
         public void Dispose()
@@ -73,6 +95,22 @@ namespace InWorldz.Phlox.Engine.Tests
         public byte[] Decode(string text, string codec)
         {
             return Convert.FromHexString(Call(text, "base16", 1, "input codec", codec));
+        }
+
+        // The chat module's listener side, which a bare test scene does not have; messages are seen through the scene event.
+        private sealed class SilentWorldComm : IWorldComm
+        {
+            public void SetWorkArrivedDelegate(OpenSim.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
+            public int Listen(uint LocalID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg) { return 0; }
+            public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, UUID DestID) { }
+            public bool HasMessages() { return false; }
+            public IWorldCommListenerInfo GetNextMessage() { return null; }
+            public void ListenControl(UUID itemID, int handle, int active) { }
+            public void ListenRemove(UUID itemID, int handle) { }
+            public void DeleteListener(UUID itemID) { }
+            public object[] GetSerializationData(UUID itemID) { return null; }
+            public void CreateFromData(uint localID, UUID itemID, UUID hostID, object[] data) { }
+            public bool UUIDIsPrim(UUID id) { return false; }
         }
 
         private sealed class Collector : ILSLListener

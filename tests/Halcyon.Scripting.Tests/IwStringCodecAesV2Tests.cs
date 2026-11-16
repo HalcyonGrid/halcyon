@@ -1,0 +1,416 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using NUnit.Framework;
+
+namespace InWorldz.Phlox.Engine.Tests
+{
+    /// <summary>
+    /// iwStringCodec "aes" as ADR scripting/0002 defines it: AES-256-GCM with a per-message key, "HAL2:" prefix, UTF-8 plaintext.
+    /// Known answers come from Fixtures/iwstringcodec-aes-v2.txt (computed by an independent Python implementation).
+    /// Data that fails returns "" and says nothing; a mistake in the call returns "" and says so on the debug channel;
+    /// neither stops the script (an exception out of iwStringCodec would).
+    /// </summary>
+    [TestFixture]
+    public class IwStringCodecAesV2Tests
+    {
+        private const string Fixture = "iwstringcodec-aes-v2.txt";
+        private const string Key32 = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        private const string Key24 = "101112131415161718191a1b1c1d1e1f2021222324252627";
+        private const string Key16 = "202122232425262728292a2b2c2d2e2f";
+        private const string Vector = "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf";
+
+        private IwStringCodecHarness h;
+
+        [OneTimeSetUp]
+        public void OneTimeSetUp()
+        {
+            h = new IwStringCodecHarness(9004);
+        }
+
+        [OneTimeTearDown]
+        public void OneTimeTearDown()
+        {
+            h.Dispose();
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            h.ClearMessages();
+        }
+
+        private string Encrypt(string text, params string[] extra) =>
+            h.Call(text, "aes", 1, new[] { "key", Key32 }.Concat(extra).ToArray());
+
+        private string Decrypt(string text, params string[] extra) =>
+            h.Call(text, "aes", 0, new[] { "key", Key32 }.Concat(extra).ToArray());
+
+        private static string Pangram(int n)
+        {
+            const string unit = "The quick brown fox jumps over the lazy dog. 0123456789 ";
+            var sb = new StringBuilder();
+            while (sb.Length < n) sb.Append(unit);
+            return sb.ToString(0, n);
+        }
+
+        private void AssertSilent()
+        {
+            Assert.That(h.DebugMessages, Is.Empty, "a data failure says nothing");
+        }
+
+        private void AssertOneError(string result)
+        {
+            Assert.That(result, Is.EqualTo(""));
+            Assert.That(h.DebugMessages, Has.Count.EqualTo(1));
+            Assert.That(h.DebugMessages[0].Text, Does.StartWith("LSL Runtime Error: "));
+            Assert.That(h.DebugMessages[0].To, Is.EqualTo(IwStringCodecHarness.Owner), "only the owner hears it");
+        }
+
+        // ---- known answers --------------------------------------------------------------------------------------------
+
+        public static IEnumerable<TestCaseData> KnownAnswerLines()
+        {
+            foreach (var (number, c) in IwStringCodecFixtureFile.Lines(Fixture))
+                if (c[0] == "v2")
+                    yield return new TestCaseData((object)c).SetName("v2 " + c[1]);
+        }
+
+        [TestCaseSource(nameof(KnownAnswerLines))]
+        public void EncryptsToTheKnownAnswer(string[] c)
+        {
+            byte[] sealedBytes = IwAesV2.Encrypt(Convert.FromHexString(c[5]), Convert.FromHexString(c[2]), Encoding.UTF8.GetBytes(c[4]), Convert.FromHexString(c[3]));
+            Assert.That(Convert.ToHexString(sealedBytes).ToLowerInvariant(), Is.EqualTo(c[6]));
+            Assert.That(Convert.ToBase64String(sealedBytes), Is.EqualTo(c[7]));
+        }
+
+        [TestCaseSource(nameof(KnownAnswerLines))]
+        public void DecryptsTheKnownAnswerInEveryCodec(string[] c)
+        {
+            string expected = Encoding.UTF8.GetString(Convert.FromHexString(c[5]));
+            byte[] sealedBytes = Convert.FromHexString(c[6]);
+            foreach (string codec in new[] { "base16", "base64", "base64-safe", "base4096", "uuid" })
+            {
+                string text = "HAL2:" + (codec == "base64" ? c[7] : h.Encode(sealedBytes, codec));
+                Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", codec, "context", c[4]), Is.EqualTo(expected), codec);
+            }
+            AssertSilent();
+        }
+
+        [TestCaseSource(nameof(KnownAnswerLines))]
+        public void TheKnownAnswerIsRefusedUnderAnotherContext(string[] c)
+        {
+            string text = "HAL2:" + c[7];
+            Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", "base64", "context", c[4] + "x"), Is.EqualTo(""));
+            if (c[4].Length > 0)
+                Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", "base64"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void OutputStartsWithThePrefixAndCarriesFortyBytesMore()
+        {
+            // the compatibility statement: 5 characters 16 -> 45 bytes, 100 characters 208 -> 140
+            Assert.That(Convert.FromBase64String(Encrypt(Pangram(5), "output codec", "base64").Substring(5)), Has.Length.EqualTo(45));
+            Assert.That(Convert.FromBase64String(Encrypt(Pangram(100), "output codec", "base64").Substring(5)), Has.Length.EqualTo(140));
+            Assert.That(Encrypt("x"), Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+            Assert.That(Encrypt("x", "output codec", "base16"), Does.StartWith("HAL2:").Using(StringComparison.Ordinal).And.Length.EqualTo(5 + 2 * 41));
+        }
+
+        // ---- round trips -----------------------------------------------------------------------------------------------
+
+        [Test]
+        public void EveryLengthFrom1To2000RoundTrips()
+        {
+            for (int n = 1; n <= 2000; n++)
+            {
+                string text = Pangram(n);
+                string sealedText = Encrypt(text, "output codec", "base64");
+                Assert.That(Decrypt(sealedText, "output codec", "base64"), Is.EqualTo(text), "length " + n);
+            }
+            AssertSilent();
+        }
+
+        [Test]
+        public void RoundTripsInEveryOutputCodecAndKeyLength()
+        {
+            string text = "Hi \U0001F600 ☃ café " + Pangram(30);
+            var keys = new[] { (Key16, "base16"), (Key24, "base16"), (Key32, "base16"), (h.Encode(Convert.FromHexString(Key32), "base64"), "base64"), (h.Encode(Convert.FromHexString(Key16), "uuid"), "uuid") };
+            foreach (var (key, keyCodec) in keys)
+                foreach (string codec in new[] { "base16", "uuid", "base64", "base64-safe", "base4096" })
+                    foreach (string context in new[] { null, "purse", "café \U0001F600" })
+                    {
+                        var p = new List<string> { "key", key, "key codec", keyCodec, "output codec", codec };
+                        if (context != null) { p.Add("context"); p.Add(context); }
+                        string sealedText = h.Call(text, "aes", 1, p.ToArray());
+                        Assert.That(sealedText, Does.StartWith("HAL2:").Using(StringComparison.Ordinal), codec);
+                        Assert.That(h.Call(sealedText, "aes", 0, p.ToArray()), Is.EqualTo(text), keyCodec + " " + codec + " " + context);
+                    }
+            AssertSilent();
+        }
+
+        [Test]
+        public void RoundTripsWithAnInputCodec()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("Bytes read through an input codec ☃ \U0001F600");
+            foreach (string ic in new[] { "base16", "base64", "base64-safe", "base4096" })
+            {
+                string sealedText = Encrypt(h.Encode(bytes, ic), "input codec", ic);
+                Assert.That(sealedText, Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+                Assert.That(Decrypt(sealedText), Is.EqualTo(Encoding.UTF8.GetString(bytes)), ic);
+                // the input codec does not apply to a version 2 text, which carries its own prefix
+                Assert.That(Decrypt(sealedText, "input codec", ic), Is.EqualTo(Encoding.UTF8.GetString(bytes)), ic);
+            }
+            AssertSilent();
+        }
+
+        [Test]
+        public void TwoEncryptionsOfTheSameTextDiffer()
+        {
+            string a = Encrypt("same text"), b = Encrypt("same text");
+            Assert.That(a, Is.Not.EqualTo(b));
+            Assert.That(Decrypt(a), Is.EqualTo("same text"));
+            Assert.That(Decrypt(b), Is.EqualTo("same text"));
+        }
+
+        [Test]
+        public void TheVectorIsValidatedButNotUsed()
+        {
+            string withVector = Encrypt("hello", "vector", Vector);
+            Assert.That(withVector, Does.StartWith("HAL2:").Using(StringComparison.Ordinal));
+            Assert.That(Decrypt(withVector), Is.EqualTo("hello"), "no vector to decrypt");
+            Assert.That(Decrypt(withVector, "vector", "b0b1b2b3-b4b5-b6b7-b8b9-babbbcbdbebf"), Is.EqualTo("hello"), "another vector, as a UUID");
+            AssertSilent();
+        }
+
+        [Test]
+        public void LoneSurrogatesComeBackAsReplacementCharacters()
+        {
+            Assert.That(Decrypt(Encrypt("ab\uD800cd")), Is.EqualTo("ab�cd"));
+            Assert.That(Decrypt(Encrypt("x\uDC00y")), Is.EqualTo("x�y"));
+            Assert.That(Decrypt(Encrypt("\uD83D")), Is.EqualTo("�"));
+            Assert.That(Decrypt(Encrypt("a", "context", "k\uD800")), Is.Empty, "a context is its UTF-8 too: the replaced text is not the same context as a plain one");
+            Assert.That(Decrypt(Encrypt("a", "context", "k\uD800"), "context", "k�"), Is.EqualTo("a"));
+            AssertSilent();
+        }
+
+        [Test]
+        public void EmptyInIsEmptyOut()
+        {
+            Assert.That(Encrypt(""), Is.EqualTo(""));
+            Assert.That(Decrypt(""), Is.EqualTo(""));
+            // and before any check of the parameters, as it always was
+            Assert.That(h.Call("", "aes", 1), Is.EqualTo(""));
+            Assert.That(h.Call("", "aes", 0, "key", "zz"), Is.EqualTo(""));
+            // an input codec that reads to nothing encrypts nothing, so a non-empty result is never an empty plaintext
+            Assert.That(Encrypt("----", "input codec", "uuid"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void Base4096OutputHasNoNulAndNoSurrogates()
+        {
+            for (int n = 1; n <= 300; n++)
+            {
+                string sealedText = Encrypt(Pangram(n));
+                Assert.That(sealedText.Any(ch => ch == '\0' || char.IsSurrogate(ch)), Is.False, "length " + n);
+            }
+        }
+
+        // ---- tampering: every one returns "", says nothing, throws nothing ---------------------------------------------
+
+        [Test]
+        public void EveryBitOfNonceCiphertextAndTagIsAuthenticated()
+        {
+            byte[] sealedBytes = h.Decode(Encrypt("hi there", "output codec", "base64").Substring(5), "base64");
+            Assert.That(sealedBytes, Has.Length.EqualTo(24 + 8 + 16));
+            for (int bit = 0; bit < sealedBytes.Length * 8; bit++)
+            {
+                byte[] copy = (byte[])sealedBytes.Clone();
+                copy[bit / 8] ^= (byte)(1 << (bit % 8));
+                Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(copy), "output codec", "base64"), Is.EqualTo(""), "bit " + bit);
+            }
+            AssertSilent();
+        }
+
+        [Test]
+        public void TruncationAndExtensionAreRefused()
+        {
+            byte[] sealedBytes = h.Decode(Encrypt("hi there", "output codec", "base64").Substring(5), "base64");
+            for (int length = 0; length < sealedBytes.Length; length++)
+                Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(sealedBytes, 0, length), "output codec", "base64"), Is.EqualTo(""), "length " + length);
+            foreach (byte extra in new byte[] { 0, 1, 255 })
+                Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(sealedBytes.Append(extra).ToArray()), "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(sealedBytes.Concat(sealedBytes).ToArray()), "output codec", "base64"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void TheTextOfACiphertextHasOneSpelling()
+        {
+            string sealedText = Encrypt("hi there", "output codec", "base16").Substring(5);
+            Assert.That(Decrypt("HAL2:" + sealedText, "output codec", "base16"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt("HAL2:" + sealedText.ToUpperInvariant(), "output codec", "base16"), Is.EqualTo("hi there"), "hexadecimal in either case");
+            Assert.That(Decrypt("HAL2:" + sealedText + "0", "output codec", "base16"), Is.EqualTo(""), "a trailing digit the decoder would drop");
+            Assert.That(Decrypt("HAL2:" + sealedText + "00", "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + sealedText + "\n", "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + sealedText.Substring(0, 10) + "-" + sealedText.Substring(10), "output codec", "uuid"), Is.EqualTo(""), "dashes");
+
+            string b64 = Encrypt("hi there", "output codec", "base64").Substring(5);
+            Assert.That(Decrypt("HAL2:" + b64, "output codec", "base64"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt("HAL2:" + b64.Substring(0, 8) + "\r\n" + b64.Substring(8), "output codec", "base64"), Is.EqualTo(""), "line breaks");
+            Assert.That(Decrypt("HAL2:" + b64 + " ", "output codec", "base64"), Is.EqualTo(""));
+
+            string b4k = Encrypt("hi there", "output codec", "base4096").Substring(5);
+            Assert.That(Decrypt("HAL2:" + b4k, "output codec", "base4096"), Is.EqualTo("hi there"));
+            Assert.That(Decrypt("HAL2:" + b4k + "x", "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + b4k + b4k.Substring(0, 3), "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + b4k.Substring(0, b4k.Length - 1), "output codec", "base4096"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void TheWrongKeyAndTheWrongContextAreRefused()
+        {
+            string sealedText = Encrypt("secret", "context", "purse");
+            Assert.That(Decrypt(sealedText, "context", "purse"), Is.EqualTo("secret"));
+            Assert.That(Decrypt(sealedText), Is.EqualTo(""), "no context");
+            Assert.That(Decrypt(sealedText, "context", "Purse"), Is.EqualTo(""));
+            Assert.That(Decrypt(sealedText, "context", "purse "), Is.EqualTo(""));
+            Assert.That(h.Call(sealedText, "aes", 0, "key", Key16 + Key16, "context", "purse"), Is.EqualTo(""), "another key of the same length");
+            byte[] flipped = Convert.FromHexString(Key32); flipped[31] ^= 1;
+            Assert.That(h.Call(sealedText, "aes", 0, "key", Convert.ToHexString(flipped), "context", "purse"), Is.EqualTo(""), "one bit of the key");
+            Assert.That(h.Call(sealedText, "aes", 0, "key", Key16, "context", "purse"), Is.EqualTo(""), "a shorter key");
+            Assert.That(Decrypt(Encrypt("secret"), "context", ""), Is.EqualTo("secret"), "an empty context is no context");
+            AssertSilent();
+        }
+
+        [Test]
+        public void TheWrongOutputCodecAndCharactersOutsideTheCodecAreRefused()
+        {
+            string b64 = Encrypt("hi there", "output codec", "base64");
+            Assert.That(Decrypt(b64, "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt(b64, "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt(b64), Is.EqualTo(""), "base4096 by default");
+            string b4k = Encrypt("hi there");
+            Assert.That(Decrypt(b4k, "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt(b4k, "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:!!!!", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:zz", "output codec", "base16"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:\uD800\uD800", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:\uD800", "output codec", "base4096"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:" + new string('☃', 100), "output codec", "base4096"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void AnEmptyBodyAndTextThatIsNotACiphertextAreRefused()
+        {
+            Assert.That(Decrypt("HAL2:"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("hello"), Is.EqualTo(""));
+            Assert.That(Decrypt("hello world, not a ciphertext", "output codec", "base64"), Is.EqualTo(""));
+            Assert.That(Decrypt("HAL2:HAL2:"), Is.EqualTo(""));
+            AssertSilent();
+        }
+
+        [Test]
+        public void ADifferentPrefixOrNoneIsRefusedWithoutAVector()
+        {
+            string body = Encrypt("hi there", "output codec", "base64").Substring(5);
+            foreach (string prefix in new[] { "HAL3:", "hal2:", "Hal2:", "HAL1:", "HAL22:", "HAL2", "HAL2;", "HAL:", " HAL2:", "", "HAL0:" })
+                Assert.That(Decrypt(prefix + body, "output codec", "base64"), Is.EqualTo(""), "'" + prefix + "'");
+            AssertSilent();
+        }
+
+        // ---- mistakes in the call: an error on the debug channel, "", and the script goes on --------------------------------
+
+        public static IEnumerable<TestCaseData> CallMistakes()
+        {
+            // name, parameters
+            yield return new TestCaseData("no key", new[] { "output codec", "base64" });
+            yield return new TestCaseData("blank key", new[] { "key", "" });
+            yield return new TestCaseData("key of 15 bytes", new[] { "key", "000102030405060708090a0b0c0d0e" });
+            yield return new TestCaseData("key of 33 bytes", new[] { "key", Key32 + "00" });
+            yield return new TestCaseData("key of 8 bytes", new[] { "key", "0001020304050607" });
+            yield return new TestCaseData("key that is not hex", new[] { "key", "zz" + Key32.Substring(2) });
+            yield return new TestCaseData("key not in its codec", new[] { "key", Key32, "key codec", "base64" });
+            yield return new TestCaseData("key in the wrong codec (base4096)", new[] { "key", Key32, "key codec", "base4096" });
+            yield return new TestCaseData("unknown key codec", new[] { "key", Key32, "key codec", "rot13" });
+            yield return new TestCaseData("unknown output codec", new[] { "key", Key32, "output codec", "rot13" });
+            yield return new TestCaseData("blank output codec", new[] { "key", Key32, "output codec", "" });
+            yield return new TestCaseData("unknown input codec", new[] { "key", Key32, "input codec", "rot13" });
+            yield return new TestCaseData("vector too short", new[] { "key", Key32, "vector", "a0a1" });
+            yield return new TestCaseData("vector too long", new[] { "key", Key32, "vector", Vector + "00" });
+            yield return new TestCaseData("vector not hex", new[] { "key", Key32, "vector", "zz" + Vector.Substring(2) });
+        }
+
+        [TestCaseSource(nameof(CallMistakes))]
+        public void AMistakeInTheCallReportsAndReturnsEmptyOnEncrypt(string name, string[] parameters)
+        {
+            AssertOneError(h.Call("some text", "aes", 1, parameters));
+        }
+
+        [TestCaseSource(nameof(CallMistakes))]
+        public void AMistakeInTheCallReportsAndReturnsEmptyOnDecrypt(string name, string[] parameters)
+        {
+            AssertOneError(h.Call(Encrypt("some text") /* made with a good key */, "aes", 0, parameters));
+        }
+
+        [Test]
+        public void KeysAreCheckedBeforeTheDataIsLookedAt()
+        {
+            // junk to decrypt with a bad key is still a bad key
+            AssertOneError(h.Call("junk", "aes", 0, "key", "00"));
+        }
+
+        [Test]
+        public void AesKeyMistakesReportAndDoNotStopTheScript()
+        {
+            AssertOneError(h.Call("password", "aes-key", 1));
+            h.ClearMessages();
+            AssertOneError(h.Call("password", "aes-key", 1, "rounds", "8"));
+            h.ClearMessages();
+            foreach (string rounds in new[] { "abc", "", "1.5", "99999999999", "0x10" })
+            {
+                AssertOneError(h.Call("password", "aes-key", 1, "salt", "saltsalt", "rounds", rounds));
+                h.ClearMessages();
+            }
+            foreach (string rounds in new[] { "0", "-1", "1025" })
+            {
+                AssertOneError(h.Call("password", "aes-key", 1, "salt", "saltsalt", "rounds", rounds));
+                h.ClearMessages();
+            }
+            AssertOneError(h.Call("", "aes-key", 1, "salt", "saltsalt"));
+            h.ClearMessages();
+            AssertOneError(h.Call("password", "aes-key", 1, "salt", ""));
+            h.ClearMessages();
+            AssertOneError(h.Call("password", "aes-key", 1, "salt", "saltsalt", "output codec", "rot13"));
+            h.ClearMessages();
+            // the answer is unchanged for good calls
+            Assert.That(h.Call("password", "aes-key", 1, "salt", "saltsalt"), Is.EqualTo("465a78ac43f54af013fbb9a7f6bd150a402367233e65d4df971ffbf93a4bd125"));
+            AssertSilent();
+        }
+
+        [Test]
+        public void ALoneSurrogateInAPasswordIsAMistakeNotAStoppedScript()
+        {
+            AssertOneError(h.Call("pass\uD800word", "aes-key", 1, "salt", "saltsalt"));
+        }
+
+        [Test]
+        public void ADataFailureNeverStopsTheScriptWhatTheCodec()
+        {
+            // inputs that make the codecs' own decoders throw
+            foreach (string codec in new[] { "base16", "uuid", "base64", "base64-safe", "base4096" })
+                foreach (string junk in new[] { "x", "zz", "%", "\uD800", "====", "\u0000", new string('☃', 7), "HAL2:" + new string('~', 9) })
+                {
+                    Assert.DoesNotThrow(() => h.Call("HAL2:" + junk, "aes", 0, "key", Key32, "output codec", codec), codec + junk);
+                    Assert.DoesNotThrow(() => h.Call(junk, "aes", 0, "key", Key32, "output codec", codec, "vector", Vector), codec + junk);
+                    Assert.DoesNotThrow(() => h.Call(junk, "aes", 1, "key", Key32, "input codec", codec), codec + junk);
+                }
+            AssertSilent();
+        }
+    }
+}

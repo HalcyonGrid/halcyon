@@ -16086,6 +16086,58 @@ namespace InWorldz.Phlox.Engine
             }
 
             //
+            // Decode, for data that may be anybody's: null instead of an exception when the text is not in the codec.
+            //
+            public static byte[] TryDecode(string str, string codec)
+            {
+                try
+                {
+                    return Decode(str, codec);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+
+            //
+            // Decode, accepting only the text Encode writes for those bytes (base16 and uuid in either case), so a
+            // ciphertext has exactly one spelling: the decoders drop a trailing odd digit, skip whitespace, ignore
+            // dashes, and read base4096 loosely, and an authenticated message must not be extendable in its encoding.
+            //
+            public static byte[] DecodeStrict(string str, string codec)
+            {
+                byte[] bytes = TryDecode(str, codec);
+                if (bytes == null) return null;
+                string again = Encode(bytes, codec);
+                if (again == null) return null;
+                string lower = codec.ToLower();
+                bool ignoreCase = lower == "base16" || lower == "uuid";
+                return String.Equals(again, str, ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? bytes : null;
+            }
+
+            //32 hexadecimal characters, a vector once its dashes are gone.
+            public static bool IsAesVector(string vector)
+            {
+                if (vector.Length != 32) return false;
+                foreach (char c in vector)
+                {
+                    if (!Uri.IsHexDigit(c)) return false;
+                }
+                return true;
+            }
+
+            //"HAL", digits and a colon: the prefix of a ciphertext version. No old ciphertext has one, since a colon is in
+            //none of the codecs' alphabets.
+            public static bool IsVersionPrefix(string str)
+            {
+                if (!str.StartsWith("HAL", StringComparison.Ordinal)) return false;
+                int i = 3;
+                while (i < str.Length && str[i] >= '0' && str[i] <= '9') i++;
+                return i > 3 && i < str.Length && str[i] == ':';
+            }
+
+            //
             // Returns 1, 0, or -1, depending on whether or not the input string conforms to the specified codec.
             // 1 : Valid
             // 0 : Invalid
@@ -16580,6 +16632,7 @@ namespace InWorldz.Phlox.Engine
             int pLen = extraParams.Length;
             byte[] cBytes = null;
             bool useBytes = false;
+            string inputCodec = null;
             codec = codec.ToLower();
             for (int i = 0; i < pLen; i += 2)
             {
@@ -16593,8 +16646,13 @@ namespace InWorldz.Phlox.Engine
                         LSLError("Invalid input codec: " + v);
                         return String.Empty;
                     }
-                    cBytes = CodecUtil.Decode(str, v.ToLower());
-                    useBytes = true;
+                    inputCodec = v;
+                    // "aes" reads str itself, and a str that is not in the codec is data (an empty result), not a stopped script
+                    if (codec != "aes")
+                    {
+                        cBytes = CodecUtil.Decode(str, v.ToLower());
+                        useBytes = true;
+                    }
                 }
             }
 
@@ -16722,7 +16780,12 @@ namespace InWorldz.Phlox.Engine
                                     _aesKeyCodec = val;
                                     break;
                                 case "rounds":
-                                    int iterTest = Convert.ToInt32(val);
+                                    int iterTest;
+                                    if (!int.TryParse(val, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out iterTest))
+                                    {
+                                        LSLError("Rounds for AES encryption key must be a whole number from 1 to 1024");
+                                        return String.Empty;
+                                    }
                                     if (iterTest < 1 || iterTest > 1024) {
                                         LSLError("Rounds for AES encryption key cannot be more than 1024 or less than 1");
                                         return String.Empty;
@@ -16735,99 +16798,30 @@ namespace InWorldz.Phlox.Engine
                         }
                     }
 
-                    string aesKeyNew = CodecUtil.Encode(Rfc2898DeriveBytes.Pbkdf2(str, _aesKeySalt, _aesKeyIter, HashAlgorithmName.SHA1, 32), _aesKeyCodec);
+                    if (_aesKeySalt == null)
+                    {
+                        LSLError("A salt is required to generate an AES encryption key.");
+                        return String.Empty;
+                    }
+
+                    byte[] aesKeyPassword;
+                    try
+                    {
+                        // the password's UTF-8, as Pbkdf2(string, ...) reads it, but a lone surrogate is a mistake in the call, not a stopped script
+                        aesKeyPassword = new UTF8Encoding(false, true).GetBytes(str);
+                    }
+                    catch (EncoderFallbackException)
+                    {
+                        LSLError("The password for an AES encryption key contains an unpaired surrogate and is not valid text.");
+                        return String.Empty;
+                    }
+                    string aesKeyNew = CodecUtil.Encode(Rfc2898DeriveBytes.Pbkdf2(aesKeyPassword, _aesKeySalt, _aesKeyIter, HashAlgorithmName.SHA1, 32), _aesKeyCodec);
 
                     this.ScriptSleep(Math.Max(100, _aesKeyIter));
 
                     return aesKeyNew;
                 case "aes":
-                    if (String.IsNullOrEmpty(str)) return str;
-                    string aesCodec = "base4096";
-                    string aesKeyCodec = "base16";
-                    string aesKey = String.Empty;
-                    string aesVector = String.Empty;
-                    
-                    if (extraParams.Length >= 0)
-                    {
-                        int len = extraParams.Length;
-                        for (int i = 0; i < len; i+=2)
-                        {
-                            string k = extraParams.GetLSLStringItem(i).ToLower();
-                            string val = extraParams.GetLSLStringItem(i+1);
-                            switch (k)
-                            {
-                                case "key":
-                                    aesKey = val;
-                                    break;
-                                case "vector":
-                                    if (!String.IsNullOrEmpty(val)) aesVector = val.Replace("-",null);
-                                    break;
-                                case "key codec":
-                                    aesKeyCodec = val;
-                                    break;
-                                case "output codec":
-                                    aesCodec = val;
-                                    break;
-                                default:
-                                    break;
-                            }
-                        }
-                    }
-                    if (String.IsNullOrEmpty(aesKey) || String.IsNullOrEmpty(aesVector) || String.IsNullOrEmpty(aesCodec))
-                    {
-                        LSLError("Error: some parameters for AES encryption are blank or missing!");
-                        return String.Empty;
-                    }
-                    if (aesVector.Length != 32)
-                    {
-                        LSLError("AES vectors require a 32-character hexadecimal string.");
-                        return String.Empty;
-                    }
-                    if (CodecUtil.HasCodec(aesCodec) == false)
-                    {
-                        LSLError("Error: invalid codec for AES encryption: " + aesCodec);
-                        return String.Empty;
-                    }
-                    if(CodecUtil.HasCodec(aesKeyCodec) == false) {
-                        LSLError("Error: invalid input codec for AES encryption key: " + aesKeyCodec);
-                        return String.Empty;
-                    }
-                    byte[] aesKeyBytes = CodecUtil.Decode(aesKey, aesKeyCodec);
-
-                    if (operation == OP_ENCODE)
-                    {
-                        if (!useBytes)
-                        {
-                            return CodecUtil.Encode(
-                                CodecUtil.AesEncrypt(Encoding.Unicode.GetBytes(str), aesKeyBytes, aesVector),
-                                aesCodec
-                            );
-                        }
-                        else
-                        {
-                            //bytes = CodecUtil.AesEncrypt(cBytes, aesKeyBytes, aesVector);
-                            return CodecUtil.Encode(
-                                CodecUtil.AesEncrypt(cBytes, aesKeyBytes, aesVector),
-                                aesCodec
-                            );
-                        }
-                        //string ret = CodecUtil.Encode(bytes, aesCodec);
-
-                    }
-                    else if (operation == OP_DECODE)
-                    {
-                        if (!useBytes)
-                        {
-                            return CodecUtil.AesDecrypt(CodecUtil.Decode(str, aesCodec), aesKeyBytes, aesVector);
-                        }
-                        else
-                        {
-                            return CodecUtil.AesDecrypt(cBytes, aesKeyBytes, aesVector);
-                        }
-                        
-                    }
-
-                    break;
+                    return IwStringCodecAes(str, operation, extraParams, inputCodec);
                 case "":
                     LSLError("Error: No codec specified for iwStringCodec!");
                     break;
@@ -16854,6 +16848,132 @@ namespace InWorldz.Phlox.Engine
                     }
                     return ret;
             }
+            return String.Empty;
+        }
+
+        private const string AesV2Prefix = "HAL2:";
+
+        /// <summary>
+        /// iwStringCodec "aes" (ADR scripting/0002, docs/lsl-string-codec.md). Encrypting gives
+        /// "HAL2:" + codec(N || C || T), AES-256-GCM (IwAesV2). Decrypting reads that. Data that fails (tampered, wrong
+        /// key or context, the wrong codec, not a ciphertext) returns "" and says nothing, because the input is often
+        /// somebody else's; a mistake in the call (no key, a key of the wrong length, an unknown codec, a malformed
+        /// vector) is an LSLError on the debug channel and "". Neither stops the script.
+        /// </summary>
+        private string IwStringCodecAes(string str, int operation, LSL_List extraParams, string inputCodec)
+        {
+            const int OP_DECODE = 0;
+            const int OP_ENCODE = 1;
+
+            if (String.IsNullOrEmpty(str)) return str;
+
+            string outputCodec = "base4096";
+            string keyCodec = "base16";
+            string key = String.Empty;
+            string vector = String.Empty;
+            string context = String.Empty;
+
+            for (int i = 0; i < extraParams.Length; i += 2)
+            {
+                string k = extraParams.GetLSLStringItem(i).ToLower();
+                string val = extraParams.GetLSLStringItem(i + 1);
+                switch (k)
+                {
+                    case "key":
+                        key = val;
+                        break;
+                    case "vector":
+                        if (!String.IsNullOrEmpty(val)) vector = val.Replace("-", String.Empty);
+                        break;
+                    case "key codec":
+                        keyCodec = val;
+                        break;
+                    case "output codec":
+                        outputCodec = val;
+                        break;
+                    case "context":
+                        context = val;
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            if (String.IsNullOrEmpty(key) || String.IsNullOrEmpty(outputCodec))
+            {
+                LSLError("Error: some parameters for AES encryption are blank or missing!");
+                return String.Empty;
+            }
+            if (vector.Length > 0 && !CodecUtil.IsAesVector(vector))
+            {
+                LSLError("AES vectors require a 32-character hexadecimal string.");
+                return String.Empty;
+            }
+            if (CodecUtil.HasCodec(outputCodec) == false)
+            {
+                LSLError("Error: invalid codec for AES encryption: " + outputCodec);
+                return String.Empty;
+            }
+            if (CodecUtil.HasCodec(keyCodec) == false)
+            {
+                LSLError("Error: invalid input codec for AES encryption key: " + keyCodec);
+                return String.Empty;
+            }
+            byte[] keyBytes = CodecUtil.TryDecode(key, keyCodec);
+            if (keyBytes == null)
+            {
+                LSLError("Error: the AES key is not valid in its key codec (" + keyCodec + ").");
+                return String.Empty;
+            }
+            if (!IwAesV2.IsValidKeyLength(keyBytes.Length))
+            {
+                LSLError("Error: an AES key is 16, 24 or 32 bytes long, this one is " + keyBytes.Length + ".");
+                return String.Empty;
+            }
+            if (!IwAesV2.IsSupported)
+            {
+                LSLError("Error: AES-GCM encryption is not available on this region.");
+                return String.Empty;
+            }
+
+            byte[] contextBytes = Encoding.UTF8.GetBytes(context);
+
+            if (operation == OP_ENCODE)
+            {
+                byte[] plain;
+                if (inputCodec != null)
+                {
+                    plain = CodecUtil.TryDecode(str, inputCodec);
+                    if (plain == null) return String.Empty;
+                }
+                else
+                {
+                    plain = Encoding.UTF8.GetBytes(str);
+                }
+                if (plain.Length == 0) return String.Empty;
+                return AesV2Prefix + CodecUtil.Encode(IwAesV2.Encrypt(plain, keyBytes, contextBytes), outputCodec);
+            }
+            else if (operation == OP_DECODE)
+            {
+                if (str.StartsWith(AesV2Prefix, StringComparison.Ordinal))
+                {
+                    // the input codec reads old-format ciphertext only; a version 2 body is in the output codec
+                    byte[] sealedBytes = CodecUtil.DecodeStrict(str.Substring(AesV2Prefix.Length), outputCodec);
+                    byte[] plain;
+                    if (sealedBytes == null || !IwAesV2.TryDecrypt(sealedBytes, keyBytes, contextBytes, out plain) || plain.Length == 0)
+                        return String.Empty;
+                    return Encoding.UTF8.GetString(plain);
+                }
+                // HAL3: and the like are later versions, which this one cannot read; no old ciphertext has a ':'
+                if (CodecUtil.IsVersionPrefix(str) || vector.Length == 0)
+                    return String.Empty;
+
+                byte[] oldBytes = CodecUtil.TryDecode(str, inputCodec ?? outputCodec);
+                if (oldBytes == null)
+                    return String.Empty;
+                return CodecUtil.AesDecrypt(oldBytes, keyBytes, vector);
+            }
+
             return String.Empty;
         }
 
