@@ -143,6 +143,46 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void TheExportBitInEveryoneNeedsExportInBaseAndCurrentAndFullPermissionsForTheNextOwner()
+        {
+            // The in-world rule (SceneObjectPart.UpdatePermissions, Everyone and NextOwner), applied to an item (review finding 5).
+            const uint export = (uint)PermissionMask.Export;
+            const uint mct = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
+            const uint withExport = 0x7FFFFFFF;   // a creator's full item: export in base and current
+            const uint noSlam = ~InventoryItemRules.SlamBit;
+
+            InventoryItemBase stored = Stored(InventoryType.Object, withExport & noSlam);
+            InventoryItemBase ask = (InventoryItemBase)stored.Clone();
+            ask.EveryOnePermissions = export;
+            ask.NextPermissions = mct | (uint)PermissionMask.Move;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, ask, false).Item.EveryOnePermissions, Is.EqualTo(export), "full for the next owner: kept");
+
+            ask.NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, ask, false).Item.EveryOnePermissions, Is.EqualTo(0u), "next owner not full: cleared");
+
+            InventoryItemBase noExportInBase = Stored(InventoryType.Object, (withExport & ~export) & noSlam);
+            InventoryItemBase askNoBase = (InventoryItemBase)noExportInBase.Clone();
+            askNoBase.EveryOnePermissions = export;
+            askNoBase.NextPermissions = mct;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, noExportInBase, askNoBase, false).Item.EveryOnePermissions & export, Is.EqualTo(0u), "no export in base: cleared");
+
+            InventoryItemBase noExportInCurrent = Stored(InventoryType.Object, withExport & noSlam);
+            noExportInCurrent.CurrentPermissions &= ~export;
+            InventoryItemBase askNoCurrent = (InventoryItemBase)noExportInCurrent.Clone();
+            askNoCurrent.EveryOnePermissions = export;
+            askNoCurrent.NextPermissions = mct;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, noExportInCurrent, askNoCurrent, false).Item.EveryOnePermissions & export, Is.EqualTo(0u), "no export in current: cleared");
+
+            // Reducing the next owner's permissions clears an export that was set.
+            InventoryItemBase exported = Stored(InventoryType.Object, withExport & noSlam);
+            exported.EveryOnePermissions = export;
+            exported.NextPermissions = mct;
+            InventoryItemBase reduce = (InventoryItemBase)exported.Clone();
+            reduce.NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Transfer);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, exported, reduce, false).Item.EveryOnePermissions & export, Is.EqualTo(0u), "reduced next owner: export cleared");
+        }
+
+        [Test]
         public void TheInventoryTypeIsKeptFromTheStoredItem()
         {
             // Review finding 4 of brief 28: an update naming another type would otherwise be stored, and a later give or

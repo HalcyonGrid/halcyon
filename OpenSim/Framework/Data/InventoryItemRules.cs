@@ -113,6 +113,16 @@ namespace OpenSim.Data
             uint group = requested.GroupPermissions & stored.BasePermissions;
             uint next = requested.NextPermissions & stored.BasePermissions;
 
+            // The export rule of the in-world edit (SceneObjectPart.UpdatePermissions): anyone may be given the export bit only
+            // while the owner's current and the base permissions have it and the next owner may modify, copy and transfer; a
+            // reduced next-owner mask clears it again. (In-world the next-owner test is "all bits"; an item's masks as a viewer
+            // sends them are tested for the three permissions a viewer shows.)
+            const uint export = (uint)PermissionMask.Export;
+            const uint modifyCopyTransfer = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
+            if ((everyone & export) != 0 &&
+                ((stored.CurrentPermissions & export) == 0 || (stored.BasePermissions & export) == 0 || (next & modifyCopyTransfer) != modifyCopyTransfer))
+                everyone &= ~export;
+
             bool permissionsChanged = everyone != stored.EveryOnePermissions
                 || group != stored.GroupPermissions
                 || next != stored.NextPermissions;
