@@ -92,9 +92,12 @@ namespace InWorldz.Testing
             return null;
         }
 
+        /// <summary>The groups this client is in; null (the default) means every group.</summary>
+        public System.Collections.Generic.HashSet<LibreMetaverse.UUID> MemberOfGroups { get; set; }
+
         public bool IsGroupMember(LibreMetaverse.UUID GroupID)
         {
-            return true;
+            return MemberOfGroups == null || MemberOfGroups.Contains(GroupID);
         }
 
         public string FirstName

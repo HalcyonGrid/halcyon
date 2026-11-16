@@ -406,7 +406,12 @@ namespace OpenSim.Region.Framework.Scenes
             // object's permissions change, and no permission change on a worn item. No check of the object asset: an item
             // given and not yet rezzed may have its permissions changed, because the first rez applies the item's
             // permissions, not its next-owner mask (point 12). A move (the folder) is a separate request.
-            InventoryItemUpdate decision = InventoryItemRules.CheckUpdate(remoteClient.AgentId, item, itemUpd, InventoryItemIsAttached(remoteClient, itemID));
+            // The agent's own client knows which groups they are in (the same test the rest of the region uses for "member of").
+            InventoryItemUpdate decision = InventoryItemRules.CheckUpdate(remoteClient.AgentId, item, itemUpd, InventoryItemIsAttached(remoteClient, itemID),
+                groupId => FastConfirmGroupMember(remoteClient, remoteClient.AgentId, groupId));
+            if (decision.GroupKept)
+                m_log.InfoFormat("[AGENT INVENTORY]: User {0} asked to change the group of item {1} to one they are not in; the item keeps its group",
+                    remoteClient.AgentId, itemID);
             if (decision.Refused == InventoryItemRule.ItemNotOwned)
             {
                 m_log.ErrorFormat("[AGENT INVENTORY]: User {0} does not own item {1}, not updating",

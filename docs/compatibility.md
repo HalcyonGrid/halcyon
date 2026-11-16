@@ -109,7 +109,20 @@ Reading the toolkit's source to build them showed the following; none of it is a
 - **A viewer's item update keeps the item's type and coalesced flag.** An update that names another inventory type, or
   clears the multiple-items flag bit, no longer changes the stored item (a changed type stopped the slam and a give
   treating an object as one; a cleared bit made a coalesced item rez as a single object and fail). The viewer's other
-  flags still apply. The group and group-owned fields still come from the update, unchecked, as before.
+  flags still apply.
+- **A viewer sets an item's group only to a group the agent is in.** `InventoryItemRules` takes the group and the
+  group-owned flag from a viewer's item update only for a group the agent belongs to. (Firestorm's item properties
+  floater has no control for either: "Share with group" changes only the group mask bits, and the floater sends the
+  item's stored group and flag back on every update, which needs no check. The check is for clients that are not
+  viewers.) Clearing the group, or the
+  flag, is always allowed; the flag is set only for a group the agent is in, and a group-owned item with no group is
+  not group-owned. A change to a group the agent is not in is not made: the item keeps its stored group and flag
+  together, the rest of the update applies, and the region logs it. The region asks the agent's own client
+  (`IsGroupMember`, as the rest of the region does). **The inventory service has no group service**, so it passes no
+  membership test and keeps the stored group and flag for any change to another group (clearing still works); a
+  group set from a viewer that uses AISv3 therefore does not take until the service has a membership source (an
+  owner's question, see the brief 28 review fixes). The region's object `ObjectGroup` handler and the task-inventory
+  update (`UpdateTaskInventory`) still take a group from the viewer unchecked, as before.
 - **The export bit in an item's everyone mask follows the in-world rule.** It is kept only while the item's current and
   base permissions have it and its next-owner mask allows modify, copy and transfer, and is cleared when the
   next-owner mask is reduced (as `SceneObjectPart.UpdatePermissions` does); an item edit could set it with
