@@ -87,6 +87,13 @@ Reading the toolkit's source to build them showed the following; none of it is a
   now written into its parts at that rez, with or without a slam. The region no longer refuses a permission change
   on an object it has not yet rezzed ("until it has been rezzed in-world by you at least once"). Nothing stored
   changes format (ADR inventory/0002 point 12).
+- **A viewer's UDP upload is stored when it completes**, under `UUID.Combine(transaction, secure session)`, whether or not
+  the viewer asked for `StoreLocal`; the item update that follows uses that asset instead of storing a copy under a random
+  ID. An upload no item ever names is now kept in the asset store. This is what lets a wearable saved through AISv3 find its
+  asset (ADR inventory/0002 point 9).
+- **An item can no longer be created in another agent's folder.** `CheckedInventoryStorage.CreateItem` refuses a
+  destination folder the agent does not own (a viewer could name another agent's folder in `CopyInventoryItem` or
+  `CreateInventoryItem`).
 - **Folder versions are raised by the database and returned.** A folder move raises the folder it left once
   (it never did) and the folder it entered once (it raised it twice); an item move raises the folder it left too.
   Versions are read as 32-bit numbers, as the column is. Viewers refetch less; the schema is unchanged (ADR

@@ -55,11 +55,13 @@ namespace OpenSim.Region.CoreModules.Capabilities
         public const string ConfigSection = "InventoryService";
 
         /// <summary>
-        /// The capabilities the service serves and the region hands out. AISv3 (<c>InventoryAPIv3</c>, <c>LibraryAPIv3</c>)
-        /// is added here when the service serves it: a viewer offered AIS uses it, so the URL must not be handed out before.
+        /// The capabilities the service serves and the region hands out: AISv3 (<c>InventoryAPIv3</c>, <c>LibraryAPIv3</c>),
+        /// which a viewer uses as soon as it is offered, and the four fetch capabilities.
         /// </summary>
         public static readonly IReadOnlyList<string> Served = new[]
         {
+            "InventoryAPIv3",
+            "LibraryAPIv3",
             "FetchInventoryDescendents2",
             "FetchLibDescendents2",
             "FetchInventory2",

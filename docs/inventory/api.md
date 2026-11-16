@@ -58,10 +58,49 @@ is `404`.
 | `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, as the region served them before the move (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library |
 | `FetchInventory2` | POST | LLSD `items`: `item_id`; the reply's `agent_id` is the capability's agent |
 | `FetchLib2` | POST | LLSD `items`: `item_id`, answered from the library |
-| `InventoryAPIv3`, `LibraryAPIv3` | | not served yet: AISv3 is the next step (ADR inventory/0002 point 2). The region does not hand out their URLs until it is |
+| `InventoryAPIv3`, `LibraryAPIv3` | see below | AISv3 |
 
 Answers are `200` with `application/llsd+xml` and **no UTF-8 byte-order mark** (the region's `FetchInventoryDescendents2` sent
 one; viewers read through it, LibreMetaverse does not). That is the one difference from the region. Each capability runs at
 most two fetches at once; a fetch that waits more than 60 seconds for its turn is answered `504`, and one that throws `500`, as
 in the region. A folder or item that failed five times recently is not tried again for a while (15 minutes for a folder, which
 is then answered as an empty folder named `[unable to load folder]`; 5 minutes for an item, which is left out), as in the region.
+
+## AISv3 (viewer port)
+
+`{public_url}/CAPS/INV/{cap}/InventoryAPIv3/...` acts on the capability's agent's inventory, and
+`{public_url}/CAPS/INV/{cap}/LibraryAPIv3/...` on the library, which is read-only (every write there is `403`) except for
+`COPY`. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
+(`docs/inventory/inventory-service-survey.md` section 1). Bodies are LLSD XML both ways, `application/llsd+xml`, no
+byte-order mark. A folder may be named by its ID or by `root`, `current` (the current outfit), `trash` or `lost_and_found`.
+
+| Method and path | Does |
+| --- | --- |
+| `GET /category/{id}` and `GET /category/{id}/children?depth={n}[&children={id},{id}]` | The folder with its contents to `n` levels (0 by default, at most 50, `*` is 50): each folder within the depth carries `_embedded` with all of `categories`, `links` and `items`, keyed by ID (so the viewer trusts its version); the folders one level further come without. `children` limits the first level to the IDs named. More than `ais_max_objects` folders, items and links is `403`, and the viewer asks again with less depth |
+| `GET /category/{id}/links` | The folder with `_embedded.links` only, each link with its target in `_embedded.item` or `_embedded.category`: the current outfit and outfits |
+| `GET /item/{id}` | The item at the top level (a link with its target embedded) |
+| `GET /orphans` | `_embedded.items` and `.links`: the agent's items whose folder does not exist, each with a zero `parent_id`, which makes the viewer move it to Lost And Found |
+| `POST /category/{parent}?tid=...` | Body `categories` and `links` arrays. Creates the folders (the service assigns their IDs; `name`, `type_default`) and the links (`linked_id`, `type` 24 or 25, `inv_type`, `name`, `desc`), as the UDP path makes them: the agent's, full permissions, no link to a default wearable, and a folder link in the current outfit replaces the folder links there. `items` is refused (`400`): no target viewer creates items through AIS. Answers the parent with `_embedded` of what was made, `_created_categories`, `_created_items`, `_updated_category_versions`, and `_category_items_removed` for replaced folder links |
+| `PUT /category/{id}/links?tid=...` | Body `links`. Replaces every link in the folder (the current outfit, when an outfit is worn); other items stay. Answers `_created_items`, `_category_items_removed`, `_updated_category_versions` |
+| `PATCH /category/{id}` | `name`, `type_default` (or `type`) and `parent_id`, applied together through `InventoryFolderRules.CheckUpdate`; when the type or parent is refused the name alone is applied. Answers the folder as stored, `_updated_categories`, `_updated_category_versions` |
+| `PATCH /item/{id}` | The item's LLSD, whole or only what changed, decided by `InventoryItemRules`: name, description, the everyone, group and next-owner masks (limited by base; 0 means none), group, sale, flags, inventory type, creation date. An object whose permissions change gets the slam bit and flag. A worn item's permissions do not change (`403` with the item as stored; "worn" is the region's stored attachment list, `avatarattachments`). A different `parent_id` moves the item. `hash_id` sets the asset to `UUID.Combine(hash_id, secure session)`, the upload the region stored (`403` when the item cannot be modified). Answers the item as stored, `_updated_items`, `_updated_category_versions` |
+| `DELETE /category/{id}` | Removes the folder and everything in it (`InventoryFolderRules.CheckRemove`). Answers `_categories_removed`, `_category_items_removed`, `_updated_category_versions`; `410` when it is already gone |
+| `DELETE /category/{id}/children` | Empties the folder, the Trash included (`CheckPurgeContents`). Answers the folder, `_categories_removed`, `_category_items_removed`, `_updated_category_versions` |
+| `DELETE /item/{id}` | Removes the item or link. Answers `_removed_items`, `_updated_category_versions`; `410` when it is already gone |
+| `COPY /category/{library folder}?tid=...[,depth=0]` with `Destination: {folder}`, on `LibraryAPIv3` | Copies the library folder, and its folders unless `depth=0`, into the agent's folder: the copies are the agent's, with the library item's next-owner permissions; a system folder type becomes an ordinary folder. Answers the new folder at the top level with `_embedded`, `_created_categories`, `_created_items`, `_updated_category_versions` |
+
+Not served, because no target viewer sends them: `/category/{id}/categories`, `COPY` within the inventory, `PUT` or `COPY`
+of a folder's children, and creating items. A request for them is `404` or `405`.
+
+**Versions.** `_updated_category_versions` maps each folder the request raised to the version the database's own increment
+returned (ADR inventory/0002 point 8), so they only go up; a fetch reads them from the store. Region writes (UDP moves,
+creates, rez, take) raise the same folders the same way.
+
+**Statuses.** `200` with the body above; `400` for a malformed request or body; `403` for a fetch too big, a write the folder
+or item rules refuse, or any write to the library; `404` for an unknown capability, or a folder or item that is not the
+agent's; `405` for a method a path does not serve; `410` for a delete of something already gone; `503` when the store cannot
+be read, when a write's version increment does not come back (the store logs and swallows a failed write), or when the request
+is not answered within 60 seconds. An error body is an LLSD map with `error` (the status) and `message`.
+
+**Settings** (`inventoryserver.toml`, `[InventoryServer]`): `ais_max_objects` (20000) and `core_connection_string`, the core
+database where the regions store attachment lists (the inventory connection string when empty).

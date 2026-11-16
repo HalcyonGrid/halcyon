@@ -123,3 +123,17 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
 - [ ] **Without the service.** Stop `Halcyon.InventoryServer`: folders already open stay; folders not yet fetched stay empty
       ("Fetching") until it is back, and within a minute of its return they fill (the region renews its registrations every
       60 seconds).
+- [ ] **AISv3 is used.** With Firestorm 7 (or any viewer with AIS), log in: the viewer's log shows requests to
+      `.../InventoryAPIv3/category/...` on the service's port, and a large inventory (thousands of items) opens and fills
+      within a minute.
+- [ ] **Create a folder.** Create a folder in Objects, rename it, create a folder inside it, then log out and in: both are
+      there with their names. (Firestorm 6.6.16 and later create folders only through AISv3.)
+- [ ] **Wear and take off.** Wear a shirt and an attachment, then take them off: the Current Outfit folder shows the links
+      come and go, and after a relog the viewer wears what it wore at logout.
+- [ ] **Save an outfit; the other outfits survive (#153).** Save two outfits under different names, change what you wear,
+      save a third: My Outfits lists all three, each with its own items, and they are still there after a relog.
+- [ ] **Edit and save a wearable.** Change a shirt's colour in the appearance editor and save: the change is kept after
+      taking the shirt off and on, and after a relog (the save is an AISv3 update naming the region's upload).
+- [ ] **Copy a library outfit.** Wear an outfit from the Library: a copy appears in Clothing and is worn.
+- [ ] **A worn object's permissions.** Try to change the next-owner permissions of a worn attachment in inventory: the viewer
+      is told to detach it first; detach it (wait a few seconds) and the change is allowed.

@@ -231,25 +231,12 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
                     return;
                 }
 
-                // Assets never get updated, new ones get created
-                UUID oldID = asset.FullID;
-                asset.FullID = UUID.Random();
-                asset.Name = item.Name;
-                asset.Description = item.Description;
-                asset.Type = (sbyte)item.AssetType;
-
-                try
-                {
-                    m_log.DebugFormat("[ASSETS]: RequestUpdateInventoryItem for transaction {0}, new asset {1} -> {2}", transactionID, oldID, asset.FullID);
-                    Manager.MyScene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
-                }
-                catch (AssetServerException e)
-                {
-                    remoteClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
-                    m_log.ErrorFormat("[ASSET TRANSACTIONS] Creation of asset failed {0}", e);
+                // The upload was stored under this transaction's own ID when it completed (ADR inventory/0002 point 9), the
+                // ID an AISv3 update through the inventory service also derives; each transaction is a new asset.
+                if (!uploader.StoreUploadedAsset())
                     return;
-                }
 
+                m_log.DebugFormat("[ASSETS]: RequestUpdateInventoryItem for transaction {0}, asset {1}", transactionID, asset.FullID);
                 item.AssetID = asset.FullID;
 
                 //wait for completion of the write to avoid reversion

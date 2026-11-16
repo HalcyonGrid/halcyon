@@ -241,6 +241,7 @@ namespace Halcyon.InventoryServer
             public readonly Dictionary<UUID, InventoryFolderBase> Folders = new Dictionary<UUID, InventoryFolderBase>();
             public readonly Dictionary<UUID, List<InventoryFolderBase>> Children = new Dictionary<UUID, List<InventoryFolderBase>>();
             public readonly Dictionary<UUID, List<InventoryItemBase>> Items = new Dictionary<UUID, List<InventoryItemBase>>();
+            public readonly Dictionary<UUID, InventoryItemBase> ItemsById = new Dictionary<UUID, InventoryItemBase>();
             public InventoryFolderBase Root;
 
             /// <summary>Loads the items of these folders, when they are not loaded already.</summary>
@@ -338,18 +339,18 @@ namespace Halcyon.InventoryServer
                 {
                     List<InventoryItemBase> list;
                     if (tree.Items.TryGetValue(item.Folder, out list))
+                    {
                         list.Add(item);
+                        tree.ItemsById[item.ID] = item;
+                    }
                 }
             };
 
             tree.FindItem = id =>
             {
-                foreach (List<InventoryItemBase> items in tree.Items.Values)
-                {
-                    InventoryItemBase found = items.FirstOrDefault(i => i.ID == id);
-                    if (found != null)
-                        return found;
-                }
+                InventoryItemBase found;
+                if (tree.ItemsById.TryGetValue(id, out found))
+                    return found;
                 try
                 {
                     return m_storage.GetItem(agentId, id, UUID.Zero);

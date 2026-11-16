@@ -51,6 +51,7 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
         private bool m_finished = false;
         private string m_name = String.Empty;
         private bool m_storeLocal;
+        private bool m_stored;
         private AgentAssetTransactions m_userTransactions;
         private uint nextPerm = 0;
         private IClientAPI ourClient;
@@ -191,6 +192,32 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
             m_lastAccess = DateTime.Now;
         }
 
+        /// <summary>
+        /// Stores the uploaded asset under its own ID, <c>UUID.Combine(transaction, secure session)</c>, once. Every upload is
+        /// stored when it completes (ADR inventory/0002 point 9): a viewer that saves a wearable or a gesture through AISv3
+        /// names the upload to the inventory service by its transaction (<c>hash_id</c>), and the service sets the item's
+        /// asset to that ID without ever seeing the upload. The UDP update and create paths use the same stored asset.
+        /// </summary>
+        /// <returns>False when the asset service refused it; the viewer has been told.</returns>
+        public bool StoreUploadedAsset()
+        {
+            if (m_stored)
+                return true;
+
+            try
+            {
+                m_userTransactions.Manager.MyScene.CommsManager.AssetCache.AddAsset(m_asset, AssetRequestInfo.GenericNetRequest());
+                m_stored = true;
+                return true;
+            }
+            catch (AssetServerException e)
+            {
+                m_log.ErrorFormat("[ASSET TRANSACTIONS]: Error uploading asset data for transaction {0}", e);
+                ourClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
+                return false;
+            }
+        }
+
         protected void SendCompleteMessage()
         {
             m_finished = true;
@@ -198,19 +225,10 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
             {
                 DoCreateItem(m_createItemCallback);
             }
-            else if (m_storeLocal)
+            else if (!StoreUploadedAsset())
             {
-                try
-                {
-                    m_userTransactions.Manager.MyScene.CommsManager.AssetCache.AddAsset(m_asset, AssetRequestInfo.GenericNetRequest());
-                }
-                catch (AssetServerException e)
-                {
-                    m_log.ErrorFormat("[ASSET TRANSACTIONS]: Error uploading asset data for transaction {0}", e);
-                    ourClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
-                    ourClient.SendAssetUploadCompleteMessage(m_asset.Type, false, UUID.Zero);
-                    return;
-                }
+                ourClient.SendAssetUploadCompleteMessage(m_asset.Type, false, UUID.Zero);
+                return;
             }
 
             ourClient.SendAssetUploadCompleteMessage(m_asset.Type, true, m_asset.FullID);
@@ -278,16 +296,9 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
         {
             m_createItem = false;   // don't create or bill for the same item more than once
 
-            try
-            {
-                m_userTransactions.Manager.MyScene.CommsManager.AssetCache.AddAsset(m_asset, AssetRequestInfo.GenericNetRequest());
-            }
-            catch (AssetServerException e)
-            {
-                ourClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
-                m_log.ErrorFormat("[ASSET TRANSACTIONS] Asset storage failed: {0}", e);
+            // Stored at completion unless the create arrived first; either way only once.
+            if (!StoreUploadedAsset())
                 return;
-            }
 
             CachedUserInfo userInfo =
                 m_userTransactions.Manager.MyScene.CommsManager.UserService.GetUserDetails(

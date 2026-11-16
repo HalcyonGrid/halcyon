@@ -12,6 +12,8 @@ GetObjectPhysicsData
 GetTexture
 GroupMemberData
 HomeLocation
+InventoryAPIv3
+LibraryAPIv3
 MapLayer
 MeshUploadFlag
 NewFileAgentInventory

@@ -39,8 +39,8 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The inventory service through a region (ADR inventory/0002): the region hands out the service's URLs for the four
-    /// fetch capabilities, the service answers them as the agent the region registered, and a capability stops working when
+    /// The inventory service through a region (ADR inventory/0002): the region hands out the service's URLs for AISv3 and the
+    /// four fetch capabilities, the service answers them as the agent the region registered, and a capability stops working when
     /// the agent's circuit closes.
     /// </summary>
     [TestFixture]
@@ -65,7 +65,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task TheRegionHandsOutTheServicesUrlsForTheFourFetchCapabilitiesWithOneCapabilityId()
+        public async Task TheRegionHandsOutTheServicesUrlsForAisAndTheFourFetchCapabilitiesWithOneCapabilityId()
         {
             ViewerAccount account = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
@@ -82,7 +82,12 @@ namespace Halcyon.IntegrationTests.Viewer
                     ids.Add(caps[name].Segments[3]);
                 }
                 Assert.That(ids.Count, Is.EqualTo(1), "one capability ID covers all of them");
-                Assert.That(caps.ContainsKey("InventoryAPIv3"), Is.False, "not offered until the service serves it");
+                IDictionary<string, Uri> ais = await viewer.Capabilities("InventoryAPIv3", "LibraryAPIv3");
+                foreach (string name in new[] { "InventoryAPIv3", "LibraryAPIv3" })
+                {
+                    Assert.That(ais.ContainsKey(name), Is.True, name + " is offered now that the service serves it");
+                    Assert.That(ais[name].Segments[3], Is.EqualTo(ids.Single()), name + " has the same capability ID");
+                }
             }
         }
 

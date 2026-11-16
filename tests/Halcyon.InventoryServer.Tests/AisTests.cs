@@ -200,6 +200,29 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void AFetchAtTheDefaultLimitIsAnsweredInASecondOrTwo()
+        {
+            // The measurement behind ais_max_objects' default: 20000 objects (200 folders of 98 items) rendered and
+            // serialized as the endpoint does. Measured 2026-11-15 at about 0.5 s and 25 MB of LLSD XML (1.2 KB an item) on a developer machine.
+            for (int f = 0; f < 200; f++)
+            {
+                InventoryFolderBase folder = Folder("f" + f, -1, m_objects);
+                for (int i = 0; i < 98; i++)
+                    Item("item " + i, folder, AssetType.Notecard, InventoryType.Notecard);
+            }
+            m_ais = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => m_worn, InventoryServerSettings.DefaultAisMaxObjects);
+
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            AisResult result = Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=50");
+            byte[] bytes = OSDParser.SerializeLLSDXmlBytes(result.Body);
+            watch.Stop();
+
+            AssertOk(result);
+            TestContext.Out.WriteLine("{0} objects: {1} ms, {2} bytes", 200 * 99 + 4, watch.ElapsedMilliseconds, bytes.Length);
+            Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
+        }
+
+        [Test]
         public void AFetchOfASubsetEmbedsOnlyTheChildrenNamed()
         {
             OSDMap root = Map(Ais("GET", "category/" + m_root.ID + "/children", query: "depth=0&children=" + m_clothing.ID + "," + m_trash.ID));
