@@ -70,6 +70,7 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
             // Standalone viewer logins are throttled here (throttle_viewer_logins, default on); AdminApiStartup moves the counters
             // to the admin API's token store when it has one.
             Halcyon.Security.LoginThrottle.ConfigureViewer(openSim.ConfigSource.Source.Configs["Security"], null);
+            Halcyon.Security.LoginGate.Configure(openSim.ConfigSource.Source.Configs["Security"]);
 
             InitializeCommsManager(openSim);
             if (m_commsManager != null)

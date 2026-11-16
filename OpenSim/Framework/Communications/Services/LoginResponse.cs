@@ -258,6 +258,15 @@ namespace OpenSim.Framework.Communications.Services
                                          "false"));
         }
 
+        /// <summary>Too many logins are being checked at once (review F10); said before anything about the account is looked at.</summary>
+        public XmlRpcResponse CreateServerBusyResponse()
+        {
+            return
+                (GenerateFailureResponse("key",
+                                         "The login server is busy. Please try again in a moment.",
+                                         "false"));
+        }
+
         public XmlRpcResponse CreateViewerNotAllowedResponse()
         {
             return

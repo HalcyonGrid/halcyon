@@ -247,6 +247,7 @@ namespace OpenSim.Grid.UserServer
             // admin API, if enabled, hands over its shared token store (below).
             m_securityConfig = defaultConfig.Configs["Security"];
             Halcyon.Security.LoginThrottle.ConfigureViewer(m_securityConfig, null);
+            Halcyon.Security.LoginGate.Configure(m_securityConfig);
             IConfig jwtConfig = defaultConfig.Configs["JWT"];
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;

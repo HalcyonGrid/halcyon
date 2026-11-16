@@ -213,6 +213,7 @@ and, in standalone mode, the simulator.
 | `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts it: the user server, and a standalone simulator). |
 | `throttle_admin_address_failures` | `30` | |
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits. 1 to 1440. |
+| `login_max_pending` | eight per processor (at least 4) | How many logins, viewer and admin API together, may be checking a password or waiting for a hash slot at once in this process. A login past it is refused at once (a viewer is told the login server is busy; the admin API answers `503` with `Retry-After: 1`) and is not counted as a failure. 1 to 100000. See [security.md](security.md#bounding-logins-checked-at-once). |
 | `throttle_slowing_max_seconds` | `3` | The longest the answer to a failed login is held back as failures against its name pile up (a slowing, never a refusal). 0 to 30; 0 switches it off. |
 | `legacy_password_hashes` | `allow` | `deny` refuses accounts that still have only the old MD5 hash until their password is reset. |
 

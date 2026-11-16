@@ -320,19 +320,40 @@ namespace OpenSim.Framework.Communications.Services
                         "[LOGIN]: XMLRPC Client is {0} {1} on {2} {3}, start location is {4}",
                             clientChannel, clientVersion, clientPlatform, clientPlatformVer, startLocationRequest);
 
+                    // A slot while the login is counted and its password checked (review F10): past the bound a login is refused at once
+                    // rather than holding this thread blocked on the hasher. Given back before any wait for a failure's delay.
+                    IDisposable slot = Gate.TryEnter();
+                    if (slot == null)
+                    {
+                        m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: {1} logins are already being checked.", IPstr, Gate.Capacity);
+                        return logResponse.CreateServerBusyResponse();
+                    }
+
                     // Throttled before the password is looked at, so the answer says nothing about the account.
                     // The throttle counts by the account the name resolves to (the user table's idea of a name: accents and case do not
                     // matter), found once and used again by the authentication below.
                     LoginThrottle throttle = Throttle;
                     Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
-                    ThrottleDecision throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, firstname + " " + lastname), IPaddr);
-                    if (!throttled.Allowed)
+                    ThrottleDecision throttled;
+                    bool authenticated;
+                    PasswordOutcome passwordOutcome;
+                    try
                     {
-                        m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
-                        return logResponse.CreateTooManyAttemptsResponse(throttled.RetryAfter);
+                        throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, firstname + " " + lastname), IPaddr);
+                        if (!throttled.Allowed)
+                        {
+                            m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
+                            return logResponse.CreateTooManyAttemptsResponse(throttled.RetryAfter);
+                        }
+
+                        authenticated = TryAuthenticateXmlRpcLogin(request, firstname, lastname, account, out userProfile, out passwordOutcome);
+                    }
+                    finally
+                    {
+                        slot.Dispose();
                     }
 
-                    if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, account, out userProfile, out PasswordOutcome passwordOutcome))
+                    if (!authenticated)
                     {
                         ThrottleFailed(throttle, throttled.Subject, IPaddr);
                         if (passwordOutcome == PasswordOutcome.LegacyDenied)
@@ -501,6 +522,14 @@ namespace OpenSim.Framework.Communications.Services
 
         private LoginThrottle m_throttle;
         private bool m_throttleSet;
+        private LoginGate m_gate;
+
+        /// <summary>Bounds the logins being checked at once (<c>[Security] login_max_pending</c>): the process's (<see cref="LoginGate.Shared"/>) unless one was set here.</summary>
+        public LoginGate Gate
+        {
+            get { return m_gate ?? LoginGate.Shared; }
+            set { m_gate = value; }
+        }
 
         /// <summary>
         /// The viewer login's throttle (<c>[Security] throttle_viewer_logins</c>): the process's (<see cref="LoginThrottle.Viewer"/>)

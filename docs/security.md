@@ -81,6 +81,7 @@ The `[Security]` section of `Halcyon.toml`, read by the user server (where a gri
 | `throttle_admin_name_failures`, `throttle_admin_address_failures` | `10`, `30` | The same for the admin API's login. |
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits (1 to 1440). |
 | `throttle_slowing_max_seconds` | `3` | The most a failed login's answer is held back (0 to 30; 0 is off). |
+| `login_max_pending` | eight per processor, at least 4 | Logins checking a password or waiting for a hash slot at once, viewer and admin API together; more are refused at once as busy (below). |
 | `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
 
 The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
@@ -161,6 +162,23 @@ proxy's address, so the failures of everyone count together: someone guessing pa
 wait for the window, and, because the pair (name, address) is then the same for everyone, *an attacker behind the same proxy
 can lock the owner out of that name*. Until the real client address is read (handoff brief 35 stage 2) this is the
 residual of the design behind a proxy; rate-limit at the proxy as well.
+
+## Bounding logins checked at once
+
+Checking a password costs an Argon2id hash, and only `argon2_max_concurrent` of them run at once; the others wait, each on a thread
+of its own. Without a bound, someone who opens a few hundred connections at once, each logging in as a different name, holds that
+many threads blocked and starves the process, which on the user server also serves every viewer. So a process lets at most
+`login_max_pending` logins (viewer logins and admin API logins together, because both use the same processors) be counted and
+have their password checked at once. Another one is refused at once, **without being counted as a failure**: a viewer is told
+"The login server is busy. Please try again in a moment", and the admin API answers `503 unavailable` with `Retry-After: 1`
+(after the same one-second floor as every other non-success answer). A slot is held while the login is counted and its password
+checked and given back before the answer to a failed login is held back, so waiting for a delay cannot fill the bound.
+
+The residual is the same as for any bound: someone who can hold `login_max_pending` logins open at once can make everyone else
+get "busy" while they keep it up. They could already make every login wait behind their hashes; this turns the wait into a
+quick, honest refusal and keeps the process answering everything else (a viewer already logged in, the regions). Size it above
+the logins you expect to arrive together (an event, a region restart bringing everyone back) and below what the host can hold
+blocked.
 
 ## If a website works with your grid
 

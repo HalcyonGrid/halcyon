@@ -58,6 +58,9 @@ as usual. See [security.md](security.md#throttled-logins) for the design, the vi
 it does not stop: **guessing spread over many addresses is slowed by the delay and by the cost of checking an Argon2id
 password, not stopped**, so an administrator's password must be long and not guessable.
 
+A process also bounds how many logins it checks at once (`login_max_pending`, shared with the viewer login): past it a login gets
+`503 unavailable` with `Retry-After: 1` at once, without counting as a failure ([security.md](security.md#bounding-logins-checked-at-once)).
+
 The limits are `[Security]` settings (`throttle_admin_name_failures` 10, `throttle_admin_address_failures` 30,
 `throttle_window_minutes` 15 and `throttle_slowing_max_seconds` 3; see [configuration.md](configuration.md)), read by the process
 that serves the login. **If the API is behind a reverse proxy or a load balancer**, the address Halcyon sees is the proxy's,

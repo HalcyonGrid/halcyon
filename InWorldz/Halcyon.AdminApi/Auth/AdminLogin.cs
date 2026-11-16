@@ -150,6 +150,17 @@ namespace Halcyon.AdminApi.Auth
 
         public ThrottleLimits Limits { get; set; } = ThrottleLimits.AdminApi;
 
+        /// <summary>
+        /// Bounds the logins checking a password at once (review F10): past it a login is refused at once, <see cref="Outcome.Busy"/>.
+        /// The process's gate, which the viewer login shares, unless a test sets one.
+        /// </summary>
+        public LoginGate Gate { get; set; } = null;
+
+        private LoginGate CurrentGate
+        {
+            get { return Gate ?? LoginGate.Shared; }
+        }
+
         /// <summary>Waits until <see cref="FailureFloor"/> has passed since <paramref name="started"/>; no wait when it already has.</summary>
         public async Task HoldToFloorAsync(Stopwatch started)
         {
@@ -165,6 +176,9 @@ namespace Halcyon.AdminApi.Auth
 
             public bool Throttled { get; init; }
 
+            /// <summary>Too many logins were being checked at once (review F10): refused at once, not counted as a failure; try again.</summary>
+            public bool Busy { get; init; }
+
             /// <summary>The password was right, but a permission change of the account landed while the token was being issued, so the token was born revoked: nothing was issued, and the login should be tried again.</summary>
             public bool Raced { get; init; }
 
@@ -172,7 +186,7 @@ namespace Halcyon.AdminApi.Auth
 
             public override string ToString()
             {
-                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Raced ? "Outcome(raced)" : "Outcome(refused)";
+                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Busy ? "Outcome(busy)" : Raced ? "Outcome(raced)" : "Outcome(refused)";
             }
         }
 
@@ -182,26 +196,46 @@ namespace Halcyon.AdminApi.Auth
             Stopwatch started = Stopwatch.StartNew();
             string address = from == null ? "an unknown address" : from.ToString();
 
+            // A slot, held while the login is counted and its password checked, and given back before any wait: past the bound a login is
+            // refused at once instead of holding a thread blocked on the hasher (review F10).
+            IDisposable slot = CurrentGate.TryEnter();
+            if (slot == null)
+            {
+                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: {1} logins are already being checked.", address, CurrentGate.Capacity);
+                return new Outcome { Busy = true };
+            }
+
             // The account the name resolves to (the user table's idea of a name: accents and case do not matter) is what the
             // throttle counts; looked up once, after the address has passed its own check, and used again by the check below.
             string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             UserProfileData found = null;
             LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
-            ThrottleDecision decision = await throttle.AttemptAsync(async () =>
+            ThrottleDecision decision;
+            DateTimeOffset hydratedAt;
+            Checked account;
+            try
             {
-                found = await Task.Run(() => parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null);
-                return LoginSubject.For(found?.ID.Guid, name);
-            }, from);
-            if (!decision.Allowed)
+                decision = await throttle.AttemptAsync(async () =>
+                {
+                    found = await Task.Run(() => parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null);
+                    return LoginSubject.For(found?.ID.Guid, name);
+                }, from);
+                if (!decision.Allowed)
+                {
+                    m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: too many attempts for that name or from that address.", address);
+                    return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
+                }
+
+                // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
+                hydratedAt = await store.NowAsync();
+
+                account = await Task.Run(() => Check(found, password));
+            }
+            finally
             {
-                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: too many attempts for that name or from that address.", address);
-                return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
+                slot.Dispose();
             }
 
-            // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
-            DateTimeOffset hydratedAt = await store.NowAsync();
-
-            Checked account = await Task.Run(() => Check(found, password));
             if (account.Profile == null)
             {
                 if (account.Known != null)

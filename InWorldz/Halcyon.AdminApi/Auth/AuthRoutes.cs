@@ -87,7 +87,7 @@ namespace Halcyon.AdminApi.Auth
                 return Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many login attempts for this name or from this address; try again later.");
             }
 
-            if (outcome.Raced)
+            if (outcome.Busy || outcome.Raced)
             {
                 context.Response.Headers.RetryAfter = "1";
                 return Unavailable();

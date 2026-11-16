@@ -785,6 +785,32 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AViewerLoginPastTheBoundOnLoginsBeingCheckedIsToldTheServerIsBusyAndIsNotCountedAsAFailure()
+        {
+            // Review F10: every slot taken; the login is refused at once, whatever its password, and costs its address nothing.
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = ViewerThrottle(new SpyCounters(), 1);
+            login.Gate = new LoginGate(1);
+
+            using (login.Gate.TryEnter())
+            {
+                Assert.That(IsBusy(TryLogin(login, account, "wrong", s_homeAddress)), Is.True);
+                Assert.That(IsBusy(TryLogin(login, account, Password, s_homeAddress)), Is.True);
+            }
+
+            Assert.That(login.Gate.InUse, Is.EqualTo(0));
+            Assert.That(IsBusy(TryLogin(login, account, "wrong", s_homeAddress)), Is.False, "and the refusals above used none of this address's one try");
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.True, "(its one try is used now)");
+            Assert.That(login.Gate.InUse, Is.EqualTo(0), "a login gives its slot back whether it was throttled, failed or ended some other way");
+        }
+
+        private static bool IsBusy(string message)
+        {
+            return message != null && message.StartsWith("The login server is busy");
+        }
+
+        [Test]
         public void ANullThrottleMeansNoLimit()
         {
             Account account = Register();

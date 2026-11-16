@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
@@ -163,6 +164,76 @@ namespace Halcyon.AdminApi.Tests
 
             auth.Store.Down = true;
             await Time(() => auth.PostLogin("Someone Else", "x"), HttpStatusCode.ServiceUnavailable, "the store is down");
+        }
+
+        [Test]
+        public async Task Login_WhenEveryCheckingSlotIsTakenIsToldBusyAndIsNotCountedAsAFailure()
+        {
+            // Review F10: past the bound a login is refused at once (503, try again), whatever its password, and costs the caller nothing.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(1, 100));
+            auth.Login.Gate = new LoginGate(1);
+            TimeSpan floor = auth.Login.FailureFloor;
+
+            using (auth.Login.Gate.TryEnter())
+            {
+                foreach (string password in new[] { AuthFixture.Password, "wrong" })
+                {
+                    Stopwatch timer = Stopwatch.StartNew();
+                    using HttpResponseMessage busy = await auth.PostLogin("Grid Owner", password);
+                    Assert.That(busy.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable), password);
+                    Assert.That(busy.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(1)));
+                    (string error, string _) = await ApiServerFixture.ReadError(busy);
+                    Assert.That(error, Is.EqualTo(ApiError.Unavailable));
+                    Assert.That(timer.Elapsed, Is.GreaterThanOrEqualTo(floor - TimeSpan.FromMilliseconds(20)), "held to the floor like every non-success answer");
+                }
+            }
+
+            // The refusals above made no attempt count: the limit here is one attempt per name and address.
+            Assert.That(await auth.TokenFor("Grid Owner"), Is.Not.Null);
+            Assert.That(auth.Login.Gate.InUse, Is.EqualTo(0), "and every slot was given back");
+        }
+
+        [Test]
+        public async Task Login_NoMoreChecksRunAtOnceThanTheBoundAndTheRestAreToldBusyWithoutWaiting()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 1000));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+            LoginGate gate = new LoginGate(2);
+            ManualResetEventSlim release = new ManualResetEventSlim(false);
+            int checking = 0;
+            AdminAccounts blocking = new AdminAccounts(
+                (first, last) => auth.Admin,
+                id => auth.Admin,
+                (profile, password) =>
+                {
+                    Interlocked.Increment(ref checking);
+                    release.Wait();
+                    return PasswordOutcome.Rejected;
+                },
+                () => { },
+                _ => null);
+            AdminLogin login = new AdminLogin(blocking, new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" }) { Gate = gate, Limits = AuthFixture.NoSlowing(100, 1000) };
+
+            Task<AdminLogin.Outcome>[] attempts = Enumerable.Range(0, 6)
+                .Select(i => login.LoginAsync("Grid Owner", "guess " + i, IPAddress.Parse("203.0.113." + (i + 1)), auth.Store))
+                .ToArray();
+
+            // Four of the six come back at once, busy; two are inside the check, held up.
+            await Task.WhenAny(Task.Delay(5000), Task.Run(async () =>
+            {
+                while (attempts.Count(a => a.IsCompleted) < 4 || Volatile.Read(ref checking) < 2)
+                    await Task.Delay(10);
+            }));
+            Assert.That(attempts.Count(a => a.IsCompleted && a.Result.Busy), Is.EqualTo(4));
+            Assert.That(Volatile.Read(ref checking), Is.EqualTo(2), "no more than the bound were checking at once");
+            Assert.That(gate.InUse, Is.EqualTo(2));
+
+            release.Set();
+            AdminLogin.Outcome[] all = await Task.WhenAll(attempts);
+
+            Assert.That(all.Count(o => o.Busy), Is.EqualTo(4));
+            Assert.That(all.Count(o => !o.Busy && o.Issued == null && !o.Throttled), Is.EqualTo(2), "the two that were checked were refused as wrong");
+            Assert.That(gate.InUse, Is.EqualTo(0));
         }
 
         private static readonly IPAddress Attacker = IPAddress.Parse("203.0.113.7");
