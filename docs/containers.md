@@ -5,7 +5,9 @@ stage of the work, Kubernetes) instead of from an archive or a package. The deci
 [ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md). **Grid mode only**: there is no image for a
 standalone simulator, and no `.deb`, PPA or installer.
 
-To try them, start with the Compose test grid: [deploy/compose/README.md](../deploy/compose/README.md).
+To try them, start with the Compose test grid: [deploy/compose/README.md](../deploy/compose/README.md). To work on the
+code with a grid running, the developer grid runs the same grid from your build output:
+[developing.md](developing.md).
 
 ## The images
 
@@ -141,6 +143,13 @@ internal port on `127.0.0.1:8005`, and the `net` container publishes 8004 on the
   Secret (or the container's environment) and not in the file. **A file that holds a secret itself is a secret**: mount
   it as a Compose secret or a Kubernetes Secret, not a plain bind mount or ConfigMap. This goes away when the grid
   servers move to TOML (there is no brief for that yet).
+- **The test account.** The Compose grids' user server runs a command file at start-up (`[UserServer]
+  startup_console_commands_file`, [configuration](configuration.md)): `ensure user Test User ${HALCYON_TEST_PASSWORD} ...`
+  at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`, so a grid comes up with one account to log in as and nothing
+  has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing.
+- **Aperture's cache directory and WHIP host** are `HALCYON__ASSETSREAD__CACHEPATH` and `HALCYON__ASSETWHIP1__HOST`
+  in the Compose files, not in `aperture.toml`: a path of the container has no place in a file the developer grid also
+  runs on the host.
 - **Trusted networks.** The servers decide who may call their internal routes from `trustednetworks.txt`. If it is not
   in `/config` the built-in list applies (`127.0.0.1`, `192.168.`, `10.0.` and a few more), which does not cover Docker's
   `172.16.0.0/12` default networks or most pod networks. Where the services talk across such a network, put the

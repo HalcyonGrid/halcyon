@@ -49,9 +49,14 @@ mise run images:build
 mise run grid:up        # returns when every service is healthy
 ```
 
-[deploy/compose/README.md](deploy/compose/README.md) says how to make an account and log in with a viewer, and
+[deploy/compose/README.md](deploy/compose/README.md) says how to log in with a viewer (the grid comes with a `Test User`
+account), and
 [docs/containers.md](docs/containers.md) describes the images, the health endpoints every process answers and how
 configuration works in a container. Grid mode only; every password in the test grid is a throwaway.
+
+To work on the code with a grid running, `mise run grid:dev` runs the same grid from your build output: a build restarts
+the services it changed, and one service can be run on your machine under `dotnet watch` or a debugger. See
+[docs/developing.md](docs/developing.md).
 
 ### Running a simulator
 
@@ -99,7 +104,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), Phlox's command-line compiler and function-table generator |
 | `InWorldz/Halcyon/` | The simulator executable |
 | `OpenSim/Grid/` | The User, Grid and Messaging servers |
-| `deploy/` | Container images (`docker/`) and the Compose test grid (`compose/`); see [docs/containers.md](docs/containers.md) |
+| `deploy/` | Container images (`docker/`) and the Compose test grid and developer grid (`compose/`); see [docs/containers.md](docs/containers.md) and [docs/developing.md](docs/developing.md) |
 | `bin/` | Run-time data: sample configuration, default assets, library inventory |
 | `database/` | The MySQL schema dumps `hc-database` embeds and loads |
 | `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
@@ -108,6 +113,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
 | `doc/` | The JWT setup notes and the remote admin and remote console specs, which go with those interfaces (ADR 0019) |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
+| `docs/developing.md` | Running a grid while you work: the developer grid, one service on the host, the debugger, hot reload |
 | `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
 | `docs/security.md` | How account passwords are stored (Argon2id), the `[Security]` settings, TLS on the login URL, and what a website that shares the database must know |
 | `docs/bot-lsl-functions/`, `docs/transit/` | The bot LSL function reference and examples; developer notes on teleports and region crossings |

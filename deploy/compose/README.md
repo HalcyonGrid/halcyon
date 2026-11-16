@@ -28,20 +28,25 @@ mise run grid:down         # stop it, keep its data
 mise run grid:down -- -v   # stop it and delete the databases and assets
 ```
 
-## Make an account and log in
+## Log in
 
-The user server runs with a terminal, so you can attach to its console and use `create user` (until `halcyon-admin`
-does this):
+The grid comes with one account, **Test User**, password **`halcyon-test-pass`** (`HALCYON_TEST_PASSWORD` changes it
+before the first start), at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`. The user server makes it on every
+start if no account has that name (`ensure user` in [config/userserver-startup-commands.txt](config/userserver-startup-commands.txt),
+run before the server reports it has started), so it is there when `up --wait` returns.
+
+More accounts: the user server runs with a terminal, so you can attach to its console and use `create user` (until
+`halcyon-admin` does this):
 
 ```sh
 docker attach halcyon-testgrid-userserver-1
-User# create user Test User my-password 1000 1000 me@example.com
+User# create user Another User my-password 1000 1000 me@example.com
 ```
 
 Detach with **Ctrl-P Ctrl-Q**. (Ctrl-C would stop the server; Ctrl-D closes its input and leaves it running.)
 
 In the viewer (Firestorm, OpenSim version), add a grid with the login URI **`http://127.0.0.1:8002/`**, then log in as
-the account you made. A viewer on the same machine reaches the regions at `127.0.0.1`.
+Test User or the account you made. A viewer on the same machine reaches the regions at `127.0.0.1`.
 
 ### An account from before the system folders (brief 27)
 
@@ -84,6 +89,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_REGISTRY`, `HALCYON_TAG` | `ghcr.io/halcyongrid`, `dev` | Which images to run. |
 | `HALCYON_REGION_GRACE` | `60s` | How long a region has to stop before it is killed. |
 | `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
+| `HALCYON_TEST_PASSWORD` | `halcyon-test-pass` | The password of the Test User account. |
 | `HALCYON_GRID_KEY` | a throwaway | The key the grid servers and simulators share. |
 | `HALCYON_APERTURE_TOKEN` | a throwaway | The token between the simulators and Aperture. |
 | `HALCYON_INVENTORY_TOKEN` | a throwaway | The token between the simulators and the inventory service. |
@@ -112,6 +118,11 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
   because the core schema's trigger needs `SUPER` ([docs/database.md](../../docs/database.md)).
 - **The user server's console** runs with `TERM=dumb`, which gives it the plain line-by-line console: the cursor-moving
   one needs a real terminal at the other end, and a container with nobody attached has none.
+
+## Running it from your build output
+
+To work on the code with a grid running, use the developer grid, an overlay on this file that runs the services from
+`artifacts/bin` and restarts them when you build: `mise run grid:dev`, [docs/developing.md](../../docs/developing.md).
 
 ## Checking it
 

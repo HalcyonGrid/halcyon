@@ -1,0 +1,163 @@
+# Running a grid while you work
+
+A developer grid is the [Compose test grid](../deploy/compose/README.md) run **from your build output**: no image is
+built, a service restarts when you build, and any one service can be taken out of its container and run on your machine
+under `dotnet watch` or a debugger. It is one definition of the grid, not a second one: `deploy/compose/compose.dev.yaml`
+is an overlay on `deploy/compose/compose.yaml`. The decisions are in [ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md)
+(11 and 12). Grid mode only, like everything that is containerised.
+
+You need Docker with **Compose 2.32 or later** (the `restart` action of `develop.watch`; v5.7.0 was used), `mise
+install` done, and nothing else on the grid's ports (below). Nothing is pulled but MySQL, the runtime image the
+Halcyon images are built on, and the WHIP test server, which `compose` builds the first time (a few minutes; it
+compiles the C++ server).
+
+```sh
+mise run grid:dev          # build, start the grid, wait until it is ready, then watch the build output
+```
+
+`grid:dev` is `mise run build`, then `docker compose -f compose.yaml -f compose.dev.yaml up --wait`, then `docker
+compose watch`. (`up --wait` and `up --watch` cannot be combined in Compose 5.7, so they are two steps.) When it prints
+that the grid is ready, log in (below). **Ctrl-C stops the watching, not the grid**; `mise run grid:dev:down` stops the
+grid and keeps its database and assets, `mise run grid:dev:reset` stops it and deletes both and the state under
+`run/<service>/var`.
+
+## Logging in
+
+In Firestorm (the OpenSim build), open Preferences, Opensim, Grid Manager, add a grid with the login URI
+**`http://127.0.0.1:8002/`**, choose it on the login screen and log in as **Test User** with the password
+**`halcyon-test-pass`** (`HALCYON_TEST_PASSWORD` changes it, before the first start). The account is made by the user
+server on every start if it does not exist (`ensure user`, from a start-up command file, with the fixed UUID
+`5d8a2c10-0000-4000-8000-000000ac0001`), so it is there when `up --wait` returns, and `grid:dev:reset` makes it afresh.
+The Compose test grid has the same account. More accounts: `docker attach halcyon-devgrid-userserver-1`, then `create user
+First Last password 1000 1000 you@example.com` (detach with Ctrl-P Ctrl-Q).
+
+If the viewer's Audio crashes after you arrive, that is FMOD, not the grid: turn the audio off.
+
+## Ports
+
+The developer grid shares the host's network, so its ports are fixed (the sample's defaults where there are any) and
+cannot be shared with the Compose test grid, which uses some of the same ones. Stop one before starting the other.
+
+| Port | What |
+| --- | --- |
+| 8002 | login (the user server) |
+| 8001 | grid server |
+| 8006 | messaging server |
+| 8000 | Aperture, textures and meshes |
+| 8004, 8005 | the inventory service: viewers (8004), the regions' control routes and health (8005) |
+| 9000 TCP and UDP | Test Region A (1000, 1000) |
+| 9001 TCP and UDP | Test Region B (1001, 1000) |
+| 3306 | MySQL (published on `127.0.0.1` only; `HALCYON_DEV_MYSQL_PORT` moves it) |
+| 32700 | the WHIP test server (published on `127.0.0.1` only) |
+
+Every service answers `http://127.0.0.1:<port>/health/ready` (the inventory service on 8005). The processes listen on
+every address, because host networking gives them the host's; do not run a developer grid on a machine whose network you
+do not trust, or put a firewall in front of it. MySQL and WHIP are published on the loopback address only.
+
+## The loop: edit, build, the services restart
+
+Every Halcyon service runs the shared runtime image (no shell, no SDK) with `artifacts/bin/<Project>/debug` mounted
+read-only at `/app`, and the run-time data (`bin/assets`, `bin/inventory`, `bin/data`) at `/work`. A Compose
+`develop.watch` rule per service restarts it when its output directory changes, so:
+
+1. Edit.
+2. `mise run build` (or your IDE's build).
+3. The services whose output changed restart, and come back through their health checks.
+
+Which services depend on which output is what the build copies: a change to `Halcyon.Framework` is copied into the
+output of every project that references it, so the user, grid, messaging and inventory servers and both regions restart
+(Aperture does not reference it); a change to the simulator restarts the two regions only; a change to a grid server
+restarts that server. The restarts are not ordered, so after a change to `Halcyon.Framework` a region can come up
+while the messaging server is still restarting, and log `Failed to notify message server of region startup`. If that
+matters (instant messages, presence), `docker compose ... restart region-a`.
+
+Two things to know:
+
+- **A commit rebuilds everything.** The first build after a commit rewrites every project's output (something in the
+  build changes with the commit; an empty commit does it), so every service restarts. Correct, and a little surprising.
+- **`dotnet watch` and the watched containers share the output.** While a service runs on the host under `dotnet watch`
+  (below), its rebuilds also restart the containers that run the same project (region B, when region A is on the host).
+  That is useful (the neighbour gets the same code) and can be surprising.
+
+Measured on one machine (Linux, Docker Desktop), see "What was measured" below.
+
+## One service on the host
+
+```sh
+mise run grid:host -- region-a        # stop region A's container, run it on the host under dotnet watch
+mise run grid:container -- region-a   # put the container back (after Ctrl-C)
+```
+
+`hc-devgrid` (`tools/Halcyon.DevGrid`, run by the tasks) reads the compose definition (`docker compose config --format
+json`), writes **`run/<service>/`**, and runs the project with `dotnet watch run`:
+
+- `config/`: the files the container mounts at `/config`, copied (so edit the files under `deploy/compose/config/`, not
+  these; they are rewritten on every start);
+- `assets`, `inventory`, `data`, `Halcyon.sample.toml`: links to the run-time data, where the process looks for it (the
+  container's `/work`);
+- `var/`: what the process writes (the container's `/data`; the container and the host process share it, so a service
+  keeps its state when you move it);
+- `.env`: the environment the container has, with `/config`, `/data` and `/work` replaced by these directories, minus
+  `DOTNET_EnableDiagnostics` and `TERM`, which a debugger and a terminal do not want.
+
+The host process therefore reads the same settings as its container twin. `run/` is not in git. A service with an
+interactive console (the user server) gets your terminal; the rest run as in the container (`-background=true` for the
+grid servers).
+
+**Hot reload** applies what .NET can apply while the process runs: an edit to a method body, mostly, and it says
+`C# and Razor changes applied`. A change it cannot apply (a changed signature, a new base class, a field's modifiers)
+restarts the process, an orderly shutdown and a start, because `DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1` is set; if the new
+code does not start, `dotnet watch` waits for the next edit and starts it again. It does not help with the XML and TOML
+files (they are read at start) and it does not reach a service that is in a container.
+
+`mise run grid:host -- region-a --no-watch` runs it with plain `dotnet run`.
+
+### Attaching the debugger
+
+`.vscode/launch.json` has a **Dev grid: ... (host)** entry per service (user server, grid server, messaging server,
+inventory service, Aperture, Region A, Region B). It is the same thing for a debugger: before it launches, a task builds
+and runs `mise run grid:stage -- <service>` (the container steps aside and `run/<service>/` is written); it then launches
+the build output with `cwd` and `envFile` set to that directory, so breakpoints work against the running grid; when the
+session ends the container comes back. The grid has to be up first. These entries pass no `-background=true`, so the
+console is in the terminal.
+The existing entries (Simulator, User Server, ...) still run from `run/` as before.
+
+To attach to something already running, "Attach to process" works on a host process (not one in a container: the runtime
+image has diagnostics off, `DOTNET_EnableDiagnostics=0`, so that nothing in a container opens sockets in `/tmp`).
+
+## Resetting, and ports that are taken
+
+`mise run grid:dev:reset` deletes the grid's volumes (MySQL, WHIP's assets) and `run/<service>/var`; the next
+`grid:dev` creates both schemas and the test account again. If `up` fails with "address already in use", something has
+the port: the Compose test grid (`mise run grid:down`), another developer grid, or a process from `grid:host` that was
+not stopped.
+
+## Docker Desktop, macOS and Windows
+
+Host networking is native on Linux with Docker Engine. **Docker Desktop** runs containers in a virtual machine, and its
+"host" network is the VM's unless **host networking** is switched on: Settings, Resources, Network, "Enable host
+networking" (in recent versions of Docker Desktop; it needs a restart). Without it the containers still work with one another
+(they share the VM's network, and everything came up healthy that way), but your viewer and your host processes cannot
+reach them, so `grid:host` does not work and the grid is not logged into. With it on, containers' ports on `127.0.0.1` are
+the machine's.
+This was **not tested on macOS or Windows**; on Linux with Docker Desktop the setting was left off, the containers were
+checked from the VM (`docker run --network host curlimages/curl ...`), and `grid:host` was exercised with every Halcyon
+service on the host and only MySQL and WHIP in containers.
+
+## What was measured
+
+On one Linux machine (Docker Desktop 29, Compose 5.7.0, all images present), to give a sense of the loop and not as a
+promise:
+
+| Step | Time |
+| --- | --- |
+| `mise run build` from nothing | 1 min 58 s |
+| `docker compose up --wait` from empty volumes (MySQL initializes, both schemas load) | 67 s |
+| a build that changes a grid server's output, to that server healthy again | 7.5 s |
+| a build that changes the simulator's output, to both regions healthy again | 7.8 s |
+| `grid:host -- region-a` from the command to `/health/ready` | 13 s |
+| a method-body edit applied by hot reload (edit to new behaviour) | 1.0 s, no restart |
+| an edit hot reload cannot apply (a field made `readonly`), to the region serving again | about 9 s |
+
+`mise run test:containers` checks the Compose test grid; the developer grid's own check is `DeveloperGridTests` in the
+same project (it needs `mise run build` first and the ports free).

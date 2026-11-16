@@ -55,7 +55,7 @@ How the process starts and the settings that belong to no one module.
 | `background` | `false` | Run without a console prompt (service mode). Command line: `-background`. |
 | `console` | `local` | `local` is display-only; `basic` has a command prompt; `rest` serves the console over HTTP (going away with the remote console, ADR 0019). |
 | `gui` | `false` | Driven by an external GUI: a command console without a prompt. Command line only. |
-| `startup_console_commands_file` | `startup_commands.txt` | A file of console commands to run once start-up has finished; a missing file is skipped. |
+| `startup_console_commands_file` | `startup_commands.txt` | A file of console commands to run once start-up has finished; a missing file is skipped. A `${NAME}` in a line is replaced by the environment variable of that name (so a command need not hold a secret), and only a command's first two words are logged. |
 | `shutdown_console_commands_file` | `shutdown_commands.txt` | Console commands to run at shutdown. |
 | `timer_Script` | `disabled` | A file of console commands to run every 20 minutes; `disabled` turns it off. |
 | `PIDFile` | none | Path of a PID file to write once running. (The `-pidfile` switch does the same and also records the state.) |
@@ -203,6 +203,14 @@ and, in standalone mode, the simulator.
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
 | `legacy_password_hashes` | `allow` | `deny` refuses accounts that still have only the old MD5 hash until their password is reset. |
+
+## [UserServer]
+
+Read by the user server only (ADR 0028).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `startup_console_commands_file` | none | A file of console commands the user server runs once its modules have registered them and before it reports it has started: `ensure user <first> <last> <pass> <x> <y> <email> [<uuid>]` makes an account if no account has that name and leaves an existing one alone. The Compose grids make their test account this way. `${NAME}` in a line is replaced by the environment variable of that name. A different key from `[Startup]`'s, because the simulator reads the same `Halcyon.toml`. |
 
 ## [Health]
 
