@@ -44,6 +44,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.OpenApi;
 
 namespace Halcyon.AdminApi
 {
@@ -61,6 +62,12 @@ namespace Halcyon.AdminApi
 
         /// <summary>The largest request body any route takes.</summary>
         public const long MaxRequestBodyBytes = 1024 * 1024;
+
+        /// <summary>The API's version, the first segment of every route, and the name of its OpenAPI document.</summary>
+        public const string Version = "v1";
+
+        /// <summary>Where the OpenAPI document is served.</summary>
+        public const string OpenApiPath = "/" + Version + "/openapi.json";
 
         private readonly WebApplication m_app;
         private readonly ListenEndpoint m_endpoint;
@@ -109,6 +116,18 @@ namespace Halcyon.AdminApi
                 // A request with a field the route does not know is refused rather than half-read.
                 json.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
             });
+
+            // The framework's own generator describes every route from its typed results and declared errors (RouteMetadata).
+            builder.Services.AddOpenApi(Version, openApi => openApi.AddDocumentTransformer((document, context, cancel) =>
+            {
+                document.Info = new OpenApiInfo
+                {
+                    Title = "Halcyon admin API",
+                    Version = Version,
+                    Description = "Administration of a Halcyon process (ADR 0019). Every error answers { \"error\": \"code\", \"message\": \"...\" }.",
+                };
+                return Task.CompletedTask;
+            }));
 
             IReadOnlyList<string> origins = settings.NormalizedOrigins;
             if (origins.Count > 0)
@@ -159,8 +178,10 @@ namespace Halcyon.AdminApi
             if (origins.Count > 0)
                 m_app.UseCors();
 
+            m_app.MapOpenApi("/{documentName}/openapi.json");
+
             foreach (AdminApiRouteGroup group in groupList)
-                group.Map(m_app.MapGroup("/v1/" + group.Name));
+                group.Map(m_app.MapGroup("/" + Version + "/" + group.Name));
 
             if (!settings.TlsEnabled && !m_endpoint.IsLoopback)
             {
