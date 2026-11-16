@@ -47,7 +47,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0029 | [What runs in the region process, and what may move out](0029-what-runs-in-the-region-process.md) | Accepted; point 8 (client stack stays whole) Proposed | 2026-11-15 |
 | 0031 | [The admin API is its own assembly, shared by the simulator and the grid servers](0031-admin-api-assembly.md) | Accepted (0030 is reserved for handoff brief 31) | 2026-11-15 |
 | 0032 | [Every grid-side service other than a region scales horizontally](0032-grid-services-scale-horizontally.md) | Accepted | 2026-11-16 |
-| 0033 | [Halcyon is a complete grid without the website toolkit](0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) | Proposed | 2026-11-16 |
+| 0033 | [Halcyon is a complete grid without the website toolkit](0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) | Accepted | 2026-11-16 |
 
 Records from 0008 onward document the 2026 modernization.
 
@@ -63,7 +63,7 @@ Records from 0008 onward document the 2026 modernization.
 | [inventory](../inventory/adr/README.md) | Inventory storage (`InWorldz/InWorldz.Data.Inventory.Cassandra` and its MySQL replacement) and the inventory service (AISv3). | 3 |
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
 | [scripting](../scripting/adr/README.md) | The LSL API that scripts see (`InWorldz/InWorldz.Phlox.Engine`): behaviour of its functions. | 2 |
-| [messaging](../messaging/adr/README.md) | In-world instant messages on a resident's phone: a stock XMPP server and a Halcyon bridge (`Halcyon.ImBridge`, proposed). | 1 |
+| [messaging](../messaging/adr/README.md) | In-world instant messages on a resident's phone: a stock XMPP server and a Halcyon bridge (`Halcyon.ImBridge`). | 1 |
 
 ## Records that changed number
 

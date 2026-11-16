@@ -6,4 +6,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 
 | # | Decision | Status | Decided |
 | --- | --- | --- | --- |
-| 0001 | [In-world IMs reach a resident's phone through a stock XMPP server and a Halcyon bridge](0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md) | Proposed | 2026-11-16 |
+| 0001 | [In-world IMs reach a resident's phone through a stock XMPP server and a Halcyon bridge](0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md) | Accepted | 2026-11-16 |

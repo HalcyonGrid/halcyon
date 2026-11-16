@@ -1,6 +1,6 @@
 # 0001. In-world IMs reach a resident's phone through a stock XMPP server and a Halcyon bridge
 
-- Status: Proposed
+- Status: Accepted 2026-11-16 (the owner; the owner also accepted the recommended answers to its eight questions: the viewer wins with a mirror later, in-world pairing, the server defaults, a spike first for the single component connection, no group IM on the phone for now)
 - Date: 2026-11-16
 - Decided by: the owner set the direction on 2026-11-16 (an off-the-shelf instant-messaging capability on an open standard, instead of email or SMS); the choice of standard and the design below are a proposal awaiting the owner's decision
 - Refines: 0029 (a new grid-side service and the rules it follows), 0032 (its scaling position)

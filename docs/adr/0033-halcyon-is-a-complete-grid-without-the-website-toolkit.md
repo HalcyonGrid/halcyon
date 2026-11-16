@@ -1,6 +1,6 @@
 # 0033. Halcyon is a complete grid without the website toolkit
 
-- Status: Proposed (for the owner's review)
+- Status: Accepted 2026-11-16 (the owner, with one change: one process per responsibility, see point 4 below)
 - Date: 2026-11-16
 - Direction from: the owner, 2026-11-16 (the goal in the Context); the decisions below are proposals
 - Refines: 0018 (point 4's open question about which setup features Halcyon should own), 0020 (accounts, regions, bootstrap), 0029 (a new grid-side process), 0032 (every grid-side service scales)
