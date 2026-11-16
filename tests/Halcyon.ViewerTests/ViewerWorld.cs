@@ -136,7 +136,6 @@ namespace Halcyon.IntegrationTests.Viewer
             Simulator = m_grid.StartSimulator(SimulatorPort, RegionId, WhipServer.Url, config =>
             {
                 IConfig startup = config.Configs["Startup"];
-                startup.Set("use_aperture_server", true);
                 startup.Set("aperture_server_port", aperturePort);
                 startup.Set("aperture_server_caps_token", ApertureToken);
 

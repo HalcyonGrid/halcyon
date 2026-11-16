@@ -93,6 +93,8 @@ namespace Halcyon.Simulator.Tests
         [TestCase("StandAlone", "userDatabase_plugin", "OpenSim.Data.MySQL.dll")]
         [TestCase("StandAlone", "asset_plugin", "OpenSim.Data.SQLite.dll")]
         [TestCase("Inventory", "inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll")]
+        [TestCase("Startup", "use_aperture_server", "false")]
+        [TestCase("Startup", "use_aperture_server", "true")]
         public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
         {
             Load("[" + section + "]\n" + key + " = \"" + value + "\"\n");

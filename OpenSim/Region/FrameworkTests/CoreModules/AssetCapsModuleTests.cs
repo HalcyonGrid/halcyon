@@ -1,7 +1,6 @@
 using System;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using Halcyon.Configuration;
 using InWorldz.Testing;
 using LibreMetaverse;
@@ -13,67 +12,51 @@ using OpenSim.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Whether the simulator hands textures and meshes to Aperture is one setting, and every way an operator writes
-    /// it must mean the same thing: the sample file has <c>use_aperture_server = true</c>, which the module once read
-    /// as text equal to "yes", so a configuration copied from the sample silently turned Aperture off.
+    /// Aperture is mandatory (ADR 0027 point 9): the simulator serves no textures or meshes, so a region without
+    /// Aperture's token configured does not start, and a region with it always offers the capabilities Aperture serves.
     /// </summary>
     [TestFixture]
     public class AssetCapsModuleTests
     {
-        private static bool UsesAperture(IConfigSource source)
-        {
-            AssetCapsModule module = new AssetCapsModule();
-            module.Initialize(source);
-            return (bool)typeof(AssetCapsModule).GetField("m_useAperture", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(module);
-        }
-
         private static IConfigSource With(string toml)
         {
-            TomlConfigSource source = TomlConfigSource.Parse(toml, "test");
-
-            // The simulator's configuration is the merge of its layers with the aliases Application.CreateArgumentSource
-            // registers, which is what lets "yes" and "on" be read as booleans.
-            source.Alias.AddAlias("On", true);
-            source.Alias.AddAlias("Off", false);
-            source.Alias.AddAlias("True", true);
-            source.Alias.AddAlias("False", false);
-            source.Alias.AddAlias("Yes", true);
-            source.Alias.AddAlias("No", false);
-            return source;
+            return TomlConfigSource.Parse(toml, "test");
         }
 
         [Test]
-        public void ATomlBooleanTrueTurnsItOn()
+        public void ATokenIsEnoughToConfigureAperture()
         {
-            Assert.That(UsesAperture(With("[Startup]\nuse_aperture_server = true\n")), Is.True);
+            Assert.That(AssetCapsModule.ApertureConfigurationProblem(With("[Startup]\naperture_server_caps_token = \"t\"\n")), Is.Null);
+        }
+
+        [TestCase("[Startup]\n")]
+        [TestCase("[Other]\nx = 1\n")]
+        [TestCase("[Startup]\naperture_server_port = 8000\n")]
+        [TestCase("[Startup]\naperture_server_caps_token = \"\"\n")]
+        [TestCase("[Startup]\nuse_aperture_server = true\n")]
+        public void WithoutATokenTheProblemNamesTheSetting(string toml)
+        {
+            string problem = AssetCapsModule.ApertureConfigurationProblem(With(toml));
+
+            Assert.That(problem, Does.Contain("aperture_server_caps_token"));
+            Assert.That(problem, Does.Contain("Aperture is required"));
         }
 
         [Test]
-        public void ATomlBooleanFalseTurnsItOff()
+        public void TheModuleRefusesToInitializeWithoutAToken()
         {
-            Assert.That(UsesAperture(With("[Startup]\nuse_aperture_server = false\n")), Is.False);
-        }
+            AssetCapsModule module = new AssetCapsModule();
 
-        [TestCase("yes")]
-        [TestCase("true")]
-        [TestCase("on")]
-        public void TheOldSpellingsStillTurnItOn(string value)
-        {
-            Assert.That(UsesAperture(With("[Startup]\nuse_aperture_server = \"" + value + "\"\n")), Is.True);
-        }
-
-        [TestCase("no")]
-        [TestCase("false")]
-        public void TheOldSpellingsStillTurnItOff(string value)
-        {
-            Assert.That(UsesAperture(With("[Startup]\nuse_aperture_server = \"" + value + "\"\n")), Is.False);
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => module.Initialize(With("[Startup]\n")));
+            Assert.That(e.Message, Does.Contain("[Startup] aperture_server_caps_token"));
         }
 
         [Test]
-        public void ItIsOffWhenNothingSaysOtherwise()
+        public void TheOldSwitchIsNotNeededAndDoesNothing()
         {
-            Assert.That(UsesAperture(With("[Startup]\n")), Is.False);
-            Assert.That(UsesAperture(With("[Other]\nx = 1\n")), Is.False);
+            AssetCapsModule module = new AssetCapsModule();
+
+            Assert.DoesNotThrow(() => module.Initialize(With("[Startup]\nuse_aperture_server = false\naperture_server_caps_token = \"t\"\n")));
         }
 
         /// <summary>
@@ -127,17 +110,19 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void WithApertureOnViewerAssetIsTheSameUrlAsGetTextureAndGetMesh()
+        public void ViewerAssetIsTheSameUrlAsGetTextureAndGetMesh()
         {
             Scene scene;
             HttpListener aperture;
-            Caps caps = RegisterCapsFor("[Startup]\nuse_aperture_server = true\naperture_server_port = {port}\naperture_server_caps_token = \"t\"\n", out scene, out aperture);
+            Caps caps = RegisterCapsFor("[Startup]\naperture_server_port = {port}\naperture_server_caps_token = \"t\"\n", out scene, out aperture);
             try
             {
                 Assert.That(caps.CapsHandlers.ContainsCap("ViewerAsset"), Is.True);
                 string viewerAsset = caps.CapsHandlers["ViewerAsset"].ExternalHandlerURL;
                 Assert.That(viewerAsset, Does.Contain("/CAPS/HTT/"));
                 Assert.That(viewerAsset, Is.EqualTo(caps.CapsHandlers["GetTexture"].ExternalHandlerURL));
+                if (caps.CapsHandlers.ContainsCap("GetMesh"))
+                    Assert.That(caps.CapsHandlers["GetMesh"].ExternalHandlerURL, Is.EqualTo(viewerAsset));
             }
             finally
             {
@@ -147,19 +132,31 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void WithApertureOffTheSimulatorDoesNotOfferViewerAsset()
+        public void WhenApertureCannotBeReachedNoAssetCapabilityIsOfferedAndTheSimulatorServesNone()
         {
-            Scene scene;
-            HttpListener aperture;
-            Caps caps = RegisterCapsFor("[Startup]\nuse_aperture_server = false\n", out scene, out aperture);
+            Scene scene = SceneHelper.CreateScene(9159, 1000, 1000);
             try
             {
-                Assert.That(caps.CapsHandlers.ContainsCap("ViewerAsset"), Is.False, "The simulator does not serve assets (ADR 0027).");
+                ((OpenSim.Framework.Servers.HttpServer.BaseHttpServer)scene.CommsManager.HttpServer).HostName = "127.0.0.1";
+                // A port nothing listens on: the loopback refuses the connection.
+                TcpListener probe = new TcpListener(IPAddress.Loopback, 0);
+                probe.Start();
+                int closedPort = ((IPEndPoint)probe.LocalEndpoint).Port;
+                probe.Stop();
+
+                AssetCapsModule module = new AssetCapsModule();
+                module.Initialize(With("[Startup]\naperture_server_port = " + closedPort + "\naperture_server_caps_token = \"t\"\n"));
+                module.AddRegion(scene);
+                Caps caps = new Caps(scene.CommsManager.HttpServer, "caps-path", UUID.Random(), "localhost");
+
+                Assert.DoesNotThrow(() => module.RegisterCaps(caps.AgentID, caps));
+                Assert.That(caps.CapsHandlers.ContainsCap("ViewerAsset"), Is.False);
                 Assert.That(caps.CapsHandlers.ContainsCap("GetTexture"), Is.False);
+                Assert.That(caps.CapsHandlers.ContainsCap("GetMesh"), Is.False, "the simulator has no GetMesh of its own to fall back to");
+                Assert.DoesNotThrow(() => module.DeregisterCaps(caps.AgentID, caps));
             }
             finally
             {
-                aperture.Close();
                 SceneHelper.TearDownScene(scene);
             }
         }

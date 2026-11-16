@@ -167,10 +167,11 @@
     # Do you wish to have users that can bypass the permissions system?
     #allow_grid_gods = false
 
-    # Do you have an aperture texture/mesh server set up? Aperture is part of
-    #  Halcyon (InWorldz/Halcyon.Aperture, docs/aperture/README.md): it serves
-    #  textures and meshes to viewers, one per region server host.
-    use_aperture_server = true
+    # Aperture is required: it sends every texture and mesh to viewers, and
+    #  the simulator serves none itself (docs/aperture/README.md). Run one per
+    #  region server host (InWorldz/Halcyon.Aperture). The region does not
+    #  start without aperture_server_caps_token below. The old use_aperture_server
+    #  switch is gone; a file that still has it is read, with a warning.
 
     # Port aperture listens on, which is the Port in [Server] of aperture.toml.
     #  The simulator reaches it at this region's host name, so aperture is
