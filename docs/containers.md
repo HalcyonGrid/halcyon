@@ -123,12 +123,33 @@ viewers'**: it serves capability URLs only and is the one to publish or put behi
 public_url` is the address viewers reach it at. **8005 is the regions'**: the control routes, which carry the shared token,
 and the health endpoints (`HALCYON_HEALTHCHECK_URL` points at it). Never publish 8005; nothing outside the grid needs it.
 It reads `/config/inventoryserver.toml` and `HALCYON__INVENTORYSERVER__*` variables over it, so the token and the
-connection string go in the environment (a Secret in Kubernetes). It is stateless: registrations are in its memory and
-come back within a minute of a restart, when each region renews them. Its health looks at nothing outside the process
+connection string go in the environment (a Secret in Kubernetes). Its only state of consequence is the registrations, in its memory: each region sends them to every copy and sends a
+restarted copy all of them again within about ten seconds (a minute at the outside, by the renewal). Its health looks at nothing outside the process
 (a database outage restarts nothing). The regions need `[InventoryService]` `public_url`, `control_urls` and `token`
 (the Compose file sets them with `HALCYON__INVENTORYSERVICE__*`); a region without them offers no inventory capabilities.
 In the Compose grid the service shares the network namespace of the other Halcyon containers, so the regions reach its
 internal port on `127.0.0.1:8005`, and the `net` container publishes 8004 on the host like the other viewer-facing ports.
+
+### Several copies behind a balancer
+
+The service is made to run as several copies (ADR 0032, ADR inventory/0003; what an operator configures, the bounds and what was changed are in
+[inventory/scaling.md](inventory/scaling.md)). `deploy/compose/compose.inventory-scale.yaml` is an optional overlay that shows how:
+
+```sh
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventory-scale.yaml up --wait
+```
+
+It does not start `inventoryserver`; it starts `inventoryserver-1` and `inventoryserver-2`, each in a container (and so a network
+namespace) of its own, because every other Halcyon container shares the `net` container's, where two copies would both want 8004
+and 8005, and `inventory-lb`, HAProxy 3.4 (the long-term-support line; `haproxy:3.4.7-alpine3.24` pinned by digest), which
+takes 8004 from the `net` container's published list and sends each request to the next copy, polling each copy's `/health/ready`
+on its internal port every two seconds. The regions are given the balancer's address as `public_url` and both copies in
+`control_urls`. The copies drain for 5 seconds on `docker stop` (`HALCYON__INVENTORYSERVER__SHUTDOWN_DRAIN_SECONDS`). Another
+balancer does as well if it sends requests in turn with no affinity and polls the same endpoint. It does not combine with
+`compose.dev.yaml`. Ports: `HALCYON_INVENTORY_PORT` (default 8004) is the balancer's published port.
+
+`mise run test:containers` includes `InventoryScaleComposeTests`: MySQL, the two copies and the balancer, under a project name of
+its own and a shifted port, so it can run beside a grid that holds 8004.
 
 ## Configuration in containers
 

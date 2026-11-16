@@ -108,6 +108,31 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task EveryCapabilityWorksWhicheverCopyTheBalancerSendsTheRequestTo()
+        {
+            // The world runs two copies of the service behind a proxy that sends each request to the next one (ADR 0032,
+            // docs/inventory/scaling.md). The region told both about the capability, so a viewer's consecutive requests,
+            // answered by different copies, all succeed, and both copies answered.
+            ViewerAccount account = await World.CreateAccount();
+            int[] before = World.InventoryProxy.Served;
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Uri fetch = await viewer.Capability("FetchInventoryDescendents2");
+                OSDMap request = RootRequest(viewer, account);
+                for (int i = 0; i < 8; i++)
+                {
+                    LlsdResponse response = await ViewerSession.PostLlsd(fetch, request);
+                    Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), "request " + i + "\n" + World.Logs());
+                    Assert.That(((OSDMap)((OSDArray)((OSDMap)response.Body)["folders"])[0])["owner_id"].AsUUID(), Is.EqualTo(account.Id));
+                }
+            }
+
+            int[] after = World.InventoryProxy.Served;
+            Assert.That(after[0] - before[0], Is.GreaterThanOrEqualTo(4), "the first copy answered its share");
+            Assert.That(after[1] - before[1], Is.GreaterThanOrEqualTo(4), "and so did the second");
+        }
+
+        [Test]
         public async Task ACapabilityIsRefusedOnceTheAgentHasLoggedOut()
         {
             ViewerAccount account = await World.CreateAccount();
