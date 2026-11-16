@@ -14,7 +14,7 @@ namespace Halcyon.ServiceHost.Tests
     {
         [TestCase("")]
         [TestCase("   ")]
-        [TestCase("short")]
+        [TestCase("abc12345")]
         [TestCase("exactly-15-char")]
         public void ATokenThatIsEmptyOrShorterThanSixteenCharactersIsAProblemAtStartUp(string token)
         {

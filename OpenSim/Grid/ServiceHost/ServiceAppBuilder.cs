@@ -1,48 +1,162 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Net;
 using Halcyon.AdminApi;
 using Halcyon.Configuration;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using OpenSim.Framework.Health;
 
 namespace Halcyon.ServiceHost
 {
-    /// <summary>Collects what a service adds to the host, then builds it.</summary>
+    /// <summary>
+    /// Collects what a service adds to the host, then builds it. A service's <see cref="ServiceDefinition{TSettings}.Configure"/> is
+    /// handed one. What the host already does is not configurable: the health endpoints, the token guard on every other path, the
+    /// catch-all, no logging providers but log4net.
+    /// </summary>
     public sealed class ServiceAppBuilder
     {
+        /// <summary>The largest request body a route takes unless the service says otherwise: 1 MiB.</summary>
+        public const long DefaultMaxRequestBodyBytes = 1024 * 1024;
+
+        private readonly string m_logTag;
+        private readonly List<Action<IServiceCollection>> m_services = new List<Action<IServiceCollection>>();
+        private readonly List<Action<IEndpointRouteBuilder>> m_routes = new List<Action<IEndpointRouteBuilder>>();
+        private IEnumerable<AdminApiRouteGroup> m_adminGroups;
+        private IConfigSource m_adminEnvironment;
+        private bool m_adminApi;
+        private bool m_built;
+
         public ServiceAppBuilder(ServiceSettings settings, string logTag)
         {
-            throw new NotImplementedException();
+            Settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            m_logTag = logTag ?? throw new ArgumentNullException(nameof(logTag));
         }
 
-        public ServiceSettings Settings { get { throw new NotImplementedException(); } }
-        public HealthState Health { get { throw new NotImplementedException(); } }
-        public long MaxRequestBodyBytes { get; set; }
+        public ServiceSettings Settings { get; }
 
+        /// <summary>What <c>/health/live</c>, <c>/health/startup</c> and <c>/health/ready</c> report. Checks added to it look at this process only (AGENTS.md rule 10).</summary>
+        public HealthState Health { get; } = new HealthState();
+
+        /// <summary>The largest request body a route takes; a bigger one is answered 413 by the host, before the route sees it.</summary>
+        public long MaxRequestBodyBytes { get; set; } = DefaultMaxRequestBodyBytes;
+
+        /// <summary>
+        /// A check that holds <c>/health/startup</c> and readiness back until the service has done what it must do before it serves (its own
+        /// in-process set-up). Not a check of the database or another service: an outage must restart nothing (ADR 0028 point 2).
+        /// </summary>
         public HealthFlag AddStartupCheck(string name)
         {
-            throw new NotImplementedException();
+            return Health.AddFlag(name, HealthCheckKind.Startup);
         }
 
+        /// <summary>
+        /// The seam for everything the host does not provide: a service adds its own services to the container here. Where the shared
+        /// store of ADR 0032 (brief 34) goes when it exists: <c>builder.ConfigureServices(services =&gt; services.AddSharedStore(...))</c>.
+        /// The settings object is registered under its own type, and <see cref="HealthState"/> as itself.
+        /// </summary>
         public ServiceAppBuilder ConfigureServices(Action<IServiceCollection> configure)
         {
-            throw new NotImplementedException();
+            m_services.Add(configure ?? throw new ArgumentNullException(nameof(configure)));
+            return this;
         }
 
+        /// <summary>Maps the service's routes. Every one needs the region token (the host checks it first); only the health endpoints are open.</summary>
         public ServiceAppBuilder MapRoutes(Action<IEndpointRouteBuilder> map)
         {
-            throw new NotImplementedException();
+            m_routes.Add(map ?? throw new ArgumentNullException(nameof(map)));
+            return this;
         }
 
+        /// <summary>
+        /// Hosts the admin API of ADR 0019 beside the service, as the grid servers do: its <c>[AdminApi]</c> settings are read from the
+        /// <b>environment only</b> (where one installation shares a file between processes, one process's section must not start a second
+        /// listener on the same address), it is off unless <c>HALCYON__ADMINAPI__ENABLED=true</c>, it reports down while the host drains,
+        /// starts with the host and stops with it.
+        /// </summary>
+        /// <param name="groups">The route groups this service serves (<see cref="AdminApiRouteGroup.Names"/>); none is fine.</param>
+        /// <param name="environment">The environment as configuration; null is the process's. A test passes its own.</param>
         public ServiceAppBuilder AdminApi(IEnumerable<AdminApiRouteGroup> groups, IConfigSource environment = null)
         {
-            throw new NotImplementedException();
+            m_adminApi = true;
+            m_adminGroups = groups ?? Array.Empty<AdminApiRouteGroup>();
+            m_adminEnvironment = environment;
+            return this;
         }
 
+        /// <exception cref="ConfigException">The admin API is enabled and cannot start.</exception>
         public ServiceApp Build()
         {
-            throw new NotImplementedException();
+            if (m_built)
+                throw new InvalidOperationException("The builder builds once.");
+            m_built = true;
+
+            AdminApiServer admin = null;
+            if (m_adminApi)
+            {
+                admin = AdminApiServer.FromConfig(m_adminEnvironment ?? new EnvironmentConfigSource(), m_adminGroups, () => !Health.IsShuttingDown);
+            }
+
+            try
+            {
+                WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+                {
+                    ContentRootPath = AppContext.BaseDirectory,
+                });
+
+                // The service logs through log4net and only what it chooses to: the framework's logging could write a path or a header.
+                builder.Logging.ClearProviders();
+
+                string address = Settings.ListenAddress;
+                int port = Settings.Port;
+                long maxBody = MaxRequestBodyBytes;
+                builder.WebHost.ConfigureKestrel(kestrel =>
+                {
+                    kestrel.AddServerHeader = false;
+                    kestrel.Limits.MaxRequestBodySize = maxBody;
+                    ListenOn(kestrel, address, port);
+                });
+
+                builder.Services.AddSingleton(Health);
+                builder.Services.AddSingleton(Settings.GetType(), Settings);
+                foreach (Action<IServiceCollection> configure in m_services)
+                    configure(builder.Services);
+
+                WebApplication app = builder.Build();
+                new HostPipeline(m_logTag, Settings.Token).Use(app, Health);
+                foreach (Action<IEndpointRouteBuilder> map in m_routes)
+                    map(app);
+
+                return new ServiceApp(app, Health, Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup), admin);
+            }
+            catch
+            {
+                admin?.Dispose();
+                throw;
+            }
+        }
+
+        private static void ListenOn(KestrelServerOptions kestrel, string address, int port)
+        {
+            if (String.IsNullOrWhiteSpace(address) || address == "*")
+            {
+                kestrel.ListenAnyIP(port);
+                return;
+            }
+
+            IPAddress ip;
+            if (!IPAddress.TryParse(address, out ip))
+            {
+                ip = Dns.GetHostAddresses(address).FirstOrDefault()
+                    ?? throw new ArgumentException("Cannot resolve the listen address '" + address + "'.", nameof(address));
+            }
+
+            kestrel.Listen(ip, port);
         }
     }
 }
