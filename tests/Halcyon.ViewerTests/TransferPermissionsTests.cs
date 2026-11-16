@@ -660,6 +660,34 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// Brief 28 review finding 1: a recipient's next-owner edit of a coalesced item is not ignored at the first rez (the slam
+        /// bit is on the item, the objects' stored blocks never have it), and it only narrows each object's own block.
+        /// </summary>
+        [Test]
+        public async Task ARecipientsNextOwnerEditOfACoalescedItemReachesEachObject()
+        {
+            await using Avatar creator = await Avatar.LogIn(await World.CreateAccount());
+            await using Avatar recipient = await Avatar.LogIn(await World.CreateAccount());
+
+            Primitive first = await creator.BuildBox(Unique("coalesced edit a"), Mct);
+            Primitive second = await creator.BuildBox(Unique("coalesced edit b"), Mct);
+            StoredItem given = await creator.Give(await creator.Take(first, second), recipient);
+
+            // Transfer only for whoever gets them next: the objects' blocks say copy, modify and transfer.
+            recipient.Update(given, b => b.NextOwnerMask = T);
+            given = await StoredWhen(recipient.Account, given.Id, i => (i.Next & Mct) == T, "the recipient's next-owner edit to be stored");
+            Assert.That(given.Current & SlamBit, Is.Not.EqualTo(0u), "the edit set the slam bit on the item");
+
+            List<Primitive> rezzed = await recipient.Rez(given, 2);
+            foreach (Primitive part in rezzed)
+            {
+                ObjectMasks masks = await recipient.PropertiesOf(part);
+                Assert.That(masks.Owner & Mct, Is.EqualTo(Mct), "the recipient keeps their own permissions: " + masks);
+                Assert.That(masks.Next & Mct, Is.EqualTo(T), "the edit reached the object (before the fix the block's copy, modify and transfer was kept): " + masks);
+            }
+        }
+
         [Test]
         public async Task AWornItemsPermissionChangeIsRefusedAndAllowedAfterTakingItOff()
         {

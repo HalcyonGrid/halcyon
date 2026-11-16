@@ -146,6 +146,42 @@ namespace OpenSim.Region.FrameworkTests
         }
 
         [Test]
+        public void ACoalescedObjectsBlockNarrowerThanTheItemIsNeverWidenedByTheItemsEdit()
+        {
+            // One object of a coalesced item: its own stored block lets the next owner copy and transfer only, and shows no
+            // everyone permissions. The recipient edited the item's next owner to full and everyone to copy (the item's base
+            // is the intersection of the objects', so it allows it); the edit sets the slam bit on the item.
+            PartPermissionMasks block = Part(Full | E, Full | E, 0, C | T | Move);
+            uint itemBase = Full | E, itemCurrent = Full | E, itemNext = Full, itemEveryone = C;
+
+            PartPermissionMasks single = FirstRezPermissions.Apply(block, itemBase, itemCurrent, true, itemEveryone, itemNext);
+            Assert.That(single.Next, Is.EqualTo(itemNext), "an object that is not part of a coalesced item takes the item's next owner mask");
+
+            PartPermissionMasks coalesced = FirstRezPermissions.Apply(block, itemBase, itemCurrent, true, itemEveryone, itemNext, coalesced: true);
+            Assert.That(coalesced.Next, Is.EqualTo(C | T | Move), "the object's own next-owner mask is intersected with the item's, never replaced");
+            Assert.That(coalesced.Everyone, Is.EqualTo(0u), "likewise everyone");
+            Assert.That(coalesced.Group, Is.EqualTo(0u));
+        }
+
+        [Test]
+        public void ACoalescedObjectsNextOwnerMaskIsCutByTheItemsWithOrWithoutTheSlam()
+        {
+            PartPermissionMasks block = Part(Full | E, Full | E, 0, Full);
+            uint itemBase = (Full | E) & (C | T | Move), itemCurrent = itemBase, itemNext = C | T | Move;
+
+            Assert.That(FirstRezPermissions.Apply(block, itemBase, itemCurrent, false, 0, itemNext, coalesced: true).Next, Is.EqualTo(C | T | Move));
+            Assert.That(FirstRezPermissions.Apply(block, itemBase, itemCurrent, true, 0, itemNext, coalesced: true).Next, Is.EqualTo(C | T | Move));
+        }
+
+        [Test]
+        public void TheSlamOfACoalescedItemIsInTheItemOrInTheObjectsBlock()
+        {
+            Assert.That(FirstRezPermissions.IsSlammed(0x8 | Mct, 0), Is.True, "the item has it");
+            Assert.That(FirstRezPermissions.IsSlammed(Mct, 0x8 | Mct), Is.True, "the object's block has it");
+            Assert.That(FirstRezPermissions.IsSlammed(Mct, Mct), Is.False);
+        }
+
+        [Test]
         public void TheExportBitKeepsTheRuleTheRezAlwaysHad()
         {
             PartPermissionMasks exported = Part(Full | E, Full | E, E, Full);

@@ -5043,11 +5043,11 @@ namespace OpenSim.Region.Framework.Scenes
         /// (<see cref="FirstRezPermissions"/>, ADR inventory/0002 point 12), and its contents their own next-owner
         /// permissions, as before.
         /// </summary>
-        public void ApplyItemPermissionsAfterTransfer(uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext)
+        public void ApplyItemPermissionsAfterTransfer(uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext, bool coalesced = false)
         {
             PartPermissionMasks masks = FirstRezPermissions.Apply(
                 new PartPermissionMasks { Base = _baseMask, Owner = _ownerMask, Group = _groupMask, Everyone = _everyoneMask, Next = _nextOwnerMask },
-                itemBase, itemCurrent, slam, itemEveryone, itemNext);
+                itemBase, itemCurrent, slam, itemEveryone, itemNext, coalesced);
 
             _baseMask = masks.Base;
             _ownerMask = masks.Owner;

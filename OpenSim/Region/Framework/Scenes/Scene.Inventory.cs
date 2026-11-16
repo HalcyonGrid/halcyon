@@ -3356,7 +3356,7 @@ namespace OpenSim.Region.Framework.Scenes
             UUID RayTargetID, byte BypassRayCast, byte bRayEndIsIntersection,
             bool RezSelected, bool attachment, Vector3 pos, string name,
             string description, IInventoryItem item, ItemPermissionBlock itemPermissions,
-            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID)
+            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID, bool coalesced = false)
         {
             bool ownerChanged = false;  // record this for the CHANGED_OWNER changed event
 
@@ -3439,11 +3439,12 @@ namespace OpenSim.Region.Framework.Scenes
                     // point 12). The transfer already reduced the item; its next-owner mask is the recipient's own choice
                     // for the next owner and no longer cuts the recipient's object. For one object of a coalesced set, its
                     // own stored permissions (set when it was taken, not reduced by a give) are cut by the item's too.
-                    bool slam = (itemPermissions.CurrentPermissions & ScenePermBits.SLAM) != 0;
+                    // A viewer's edit sets the slam bit on the item, never in an object's block, so the slam is read from both.
+                    bool slam = FirstRezPermissions.IsSlammed(item.CurrentPermissions, itemPermissions.CurrentPermissions);
                     uint itemBase = item.BasePermissions & itemPermissions.BasePermissions;
                     uint itemCurrent = item.CurrentPermissions & itemPermissions.CurrentPermissions;
                     foreach (SceneObjectPart part in partList)
-                        part.ApplyItemPermissionsAfterTransfer(itemBase, itemCurrent, slam, item.EveryOnePermissions, item.NextPermissions);
+                        part.ApplyItemPermissionsAfterTransfer(itemBase, itemCurrent, slam, item.EveryOnePermissions, item.NextPermissions, coalesced);
                 }
             }
 
@@ -3969,7 +3970,7 @@ namespace OpenSim.Region.Framework.Scenes
                 (this.RezSingleObjectToWorld(remoteClient, itemID, group, RayEnd, RayStart, RayTargetID,
                     BypassRayCast, bRayEndIsIntersection, RezSelected, false, group.AbsolutePosition+rezAtRootOffset,
                     group.RootPart.Name, group.RootPart.Description, item, obj.FindPermissions(group.UUID),
-                    startParam, newAvatarGroupId, rezzedByObjectUUID)) != null;
+                    startParam, newAvatarGroupId, rezzedByObjectUUID, coalesced: true)) != null;
             }
 
             return success;
