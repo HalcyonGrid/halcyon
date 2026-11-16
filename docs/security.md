@@ -106,21 +106,22 @@ plain port off the internet.
 
 Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API
 ([admin-api.md](admin-api.md)). Each attempt is counted **before** the password is checked, against the account name (as
-the user table compares names: case and spacing do not matter; only a hash of the name is kept) and against the address it
-comes from (an IPv6 address by its /64). Over the limit, the viewer is told "Too many login attempts. Please wait N minutes"
-whatever the password, so the answer says nothing about the account. A successful login forgets the attempts against its
-name, not those against the address.
+the user table compares names: case and spacing do not matter; only a hash of the name is kept), and each failed attempt
+against the address it comes from (an IPv6 address by its /64). A successful login forgets the attempts against its name and
+costs its address nothing, so a household, an event or a reverse proxy that every viewer comes through is not locked out by
+people logging in. Over a limit, the viewer is told "Too many login attempts. Please wait N minutes" whatever the password,
+so the answer says nothing about the account.
 
-| Login | Per name | Per address | Window |
+| Login | Attempts per name | Failures per address | Window |
 | --- | --- | --- | --- |
-| Viewer | 20 | 120 (every attempt, right or wrong, so that a household or an event behind one address is not locked out) | 15 minutes |
+| Viewer | 20 | 120 | 15 minutes |
 | Admin API | 10 | 30 | 15 minutes |
 
 The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
 every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
 never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy every login comes from the
-proxy's address, so the per-address limit then counts everyone together: a flood from one place can make
-others wait. Rate-limit at the proxy as well.
+proxy's address, so the failures of everyone count together: someone guessing passwords through the proxy can make others
+wait for the window. Rate-limit at the proxy as well.
 
 ## If a website works with your grid
 

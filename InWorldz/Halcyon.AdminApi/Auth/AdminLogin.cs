@@ -100,6 +100,11 @@ namespace Halcyon.AdminApi.Auth
             return (count.Count, count.RetryAfter);
         }
 
+        public Task<long> GetAsync(string key)
+        {
+            return m_store.GetThrottleAsync(key);
+        }
+
         public Task ResetAsync(string key)
         {
             return m_store.ResetThrottleAsync(key);
@@ -178,6 +183,7 @@ namespace Halcyon.AdminApi.Auth
                 else
                     m_log.InfoFormat("[ADMIN API]: Refused a login from {0}: no such account.", address);
 
+                await throttle.FailedAsync(from);
                 TimeSpan left = FailureFloor - started.Elapsed;
                 if (left > TimeSpan.Zero)
                     await Task.Delay(left);

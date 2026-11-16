@@ -204,7 +204,7 @@ and, in standalone mode, the simulator.
 | `argon2_iterations` | `2` | Passes over that memory. |
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
-| `throttle_viewer_logins` | `true` | Throttle viewer logins by name and by address (20 and 120 attempts in 15 minutes); see [security.md](security.md#throttled-logins). |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins: 20 attempts per name and 120 failures per address in 15 minutes; see [security.md](security.md#throttled-logins). |
 | `legacy_password_hashes` | `allow` | `deny` refuses accounts that still have only the old MD5 hash until their password is reset. |
 
 ## [UserServer]

@@ -62,29 +62,38 @@ namespace OpenSim.Framework.Tests.Security
         }
 
         [Test]
-        public async Task ASuccessForgetsTheNameButNotTheAddress()
+        public async Task ASuccessForgetsTheNameAndCostsTheAddressNothing()
         {
-            LoginThrottle throttle = Throttle(new ManualClock(), perName: 2, perAddress: 4);
+            LoginThrottle throttle = Throttle(new ManualClock(), perName: 2, perAddress: 2);
 
             await throttle.AttemptAsync("Test Admin", Home);
             await throttle.AttemptAsync("Test Admin", Home);
             await throttle.SucceededAsync("Test Admin");
-
             Assert.That((await throttle.AttemptAsync("Test Admin", Home)).Allowed, Is.True, "the name starts again");
-            Assert.That((await throttle.AttemptAsync("Test Admin", Home)).Allowed, Is.True);
-            Assert.That((await throttle.AttemptAsync("Someone Else", Home)).Allowed, Is.False, "the address has had its four");
+
+            // A reverse proxy: every viewer comes from one address, and logging in many times locks nobody out.
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.That((await throttle.AttemptAsync("Resident " + i, Home)).Allowed, Is.True, "success " + i);
+                await throttle.SucceededAsync("Resident " + i);
+            }
+
+            await throttle.FailedAsync(Home);
+            await throttle.FailedAsync(Home);
+            Assert.That((await throttle.AttemptAsync("Someone Else", Home)).Allowed, Is.False, "the address has had its two failures");
+            Assert.That((await throttle.AttemptAsync("Someone Else", IPAddress.Parse("198.51.100.4"))).Allowed, Is.True);
         }
 
         [Test]
         public async Task AnAddressOverItsLimitAddsNoCounterForAName()
         {
             // Review L3: an address spraying names makes at most its limit of name counters in a window.
-            ManualClock clock = new ManualClock();
-            MemoryThrottleCounters counters = new MemoryThrottleCounters(clock);
-            LoginThrottle throttle = new LoginThrottle(counters, new ThrottleLimits(1, 2, TimeSpan.FromMinutes(15)), "test");
+            LoginThrottle throttle = new LoginThrottle(new MemoryThrottleCounters(new ManualClock()), new ThrottleLimits(1, 2, TimeSpan.FromMinutes(15)), "test");
 
             await throttle.AttemptAsync("One Name", Home);
+            await throttle.FailedAsync(Home);
             await throttle.AttemptAsync("Two Name", Home);
+            await throttle.FailedAsync(Home);
             Assert.That((await throttle.AttemptAsync("Three Name", Home)).Allowed, Is.False);
 
             // Had the refused attempt counted against "Three Name", this would be its second attempt and refused.

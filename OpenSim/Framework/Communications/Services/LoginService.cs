@@ -330,6 +330,7 @@ namespace OpenSim.Framework.Communications.Services
 
                     if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, out userProfile, out PasswordOutcome passwordOutcome))
                     {
+                        ThrottleFailed(throttle, IPaddr);
                         if (passwordOutcome == PasswordOutcome.LegacyDenied)
                             return logResponse.CreatePasswordResetRequiredResponse();
 
@@ -527,6 +528,20 @@ namespace OpenSim.Framework.Communications.Services
             {
                 m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); the attempt goes ahead unthrottled.", e.GetType().Name);
                 return ThrottleDecision.Allow;
+            }
+        }
+
+        private static void ThrottleFailed(LoginThrottle throttle, IPAddress address)
+        {
+            if (throttle == null)
+                return;
+            try
+            {
+                throttle.FailedAsync(address).GetAwaiter().GetResult();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot count a failure ({0}).", e.GetType().Name);
             }
         }
 

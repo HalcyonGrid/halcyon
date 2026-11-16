@@ -89,8 +89,9 @@ Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi
 - **Every route declares its access** (one scope, any token, or none) and the server does not start if one does not.
 - **One answer for every refusal**: one `401` for every refused token, one `401 invalid_credentials` for every failed login,
   no sooner than a second after the request. A token in a URL is refused and, if valid, revoked.
-- **Logins are throttled** by name and by address in the token store (10 and 30 in 15 minutes for the API; 20 and 120 for
-  viewers, which fail open when the store is away), counted before the password is checked, the address first.
+- **Logins are throttled** in the token store: attempts per name, counted before the password is checked and forgotten on a
+  success, and failures per address, checked first (10 and 30 in 15 minutes for the API; 20 and 120 for viewers, which fail
+  open when the store is away). A success costs an address nothing, so a reverse proxy in front of a busy grid is not locked out.
 - **The permission-change hook** writes the marker after a god-level change, an estate manager change and an operator's
   password reset. Blocking has no code path in Halcyon (the website toolkit writes the `users` table), so it cannot fire for
   it; the docs tell operators to revoke by hand. A process whose API is off has no store and writes no marker.

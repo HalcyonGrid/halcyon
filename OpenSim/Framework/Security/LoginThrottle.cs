@@ -20,6 +20,9 @@ namespace Halcyon.Security
         /// <summary>Counts one attempt against a key; the count lapses <paramref name="window"/> after the key's first attempt.</summary>
         Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window);
 
+        /// <summary>A key's count in its current window; 0 when none.</summary>
+        Task<long> GetAsync(string key);
+
         /// <summary>Forgets a key's count.</summary>
         Task ResetAsync(string key);
     }
@@ -70,6 +73,16 @@ namespace Halcyon.Security
             }
         }
 
+        public Task<long> GetAsync(string key)
+        {
+            lock (m_lock)
+            {
+                if (key == null || !m_counters.TryGetValue(key, out (long Count, DateTimeOffset Deadline) counter) || counter.Deadline <= m_clock.GetUtcNow())
+                    return Task.FromResult(0L);
+                return Task.FromResult(counter.Count);
+            }
+        }
+
         public Task ResetAsync(string key)
         {
             lock (m_lock)
@@ -78,16 +91,17 @@ namespace Halcyon.Security
         }
     }
 
-    /// <summary>How many attempts a throttle allows in its window, by account name and by remote address.</summary>
+    /// <summary>
+    /// How much a throttle allows in its window: attempts per account name (forgotten when its owner logs in), and failed
+    /// attempts per remote address (a successful login from an address costs it nothing, so a household, an event or a reverse
+    /// proxy that all viewers come through is not locked out by logging in).
+    /// </summary>
     public sealed record ThrottleLimits(int PerName, int PerAddress, TimeSpan Window)
     {
         /// <summary>The admin API's login: few people, and a wrong guess matters more.</summary>
         public static readonly ThrottleLimits AdminApi = new ThrottleLimits(10, 30, TimeSpan.FromMinutes(15));
 
-        /// <summary>
-        /// Viewer logins: generous, so that a household or an event behind one address is not locked out. Every attempt from an
-        /// address counts, the right ones too; the count for a name is forgotten when its owner logs in.
-        /// </summary>
+        /// <summary>Viewer logins: generous.</summary>
         public static readonly ThrottleLimits Viewer = new ThrottleLimits(20, 120, TimeSpan.FromMinutes(15));
     }
 
@@ -99,9 +113,11 @@ namespace Halcyon.Security
 
     /// <summary>
     /// Limits login attempts by account name and by remote address (ADR 0019 point 6; ADR 0021 point 9 extends it to viewers).
-    /// Each attempt is counted <b>before</b> the password is checked, so attempts made at once cannot pass the limit together,
-    /// and the address is counted first: an address over its limit adds no counter for a name, which bounds how many keys one
-    /// address can make in a window. A name's key is a hash of the name as the user table compares it (trimmed, spaces
+    /// An attempt is counted against its name <b>before</b> the password is checked, so attempts made at once cannot pass the
+    /// limit together; a success forgets the name's count. An address counts only its <b>failures</b>
+    /// (<see cref="FailedAsync"/>), and is checked first: an address over its limit adds no counter for a name, which bounds
+    /// how many keys one address can make in a window. (Failures that race each other can pass the address limit by as many
+    /// as run at once; the name's limit is the strict one.) A name's key is a hash of the name as the user table compares it (trimmed, spaces
     /// collapsed, case folded), so no name is kept in the counters and <c>Admin</c> and <c>admin </c> are one counter. An IPv6
     /// address counts by its /64, which one subscriber usually holds whole.
     /// </summary>
@@ -128,9 +144,9 @@ namespace Halcyon.Security
         /// <exception cref="Exception">Whatever the counters throw (the token store down): the caller decides whether to fail open or closed.</exception>
         public async Task<ThrottleDecision> AttemptAsync(string name, IPAddress address)
         {
-            (long Count, TimeSpan RetryAfter) byAddress = await m_counters.IncrementAsync(AddressKey(address), Limits.Window);
-            if (byAddress.Count > Limits.PerAddress)
-                return new ThrottleDecision(false, byAddress.RetryAfter);
+            // The address's failures so far; its window's end is not known from here, so a refusal says the whole window.
+            if (await m_counters.GetAsync(AddressKey(address)) >= Limits.PerAddress)
+                return new ThrottleDecision(false, Limits.Window);
 
             (long Count, TimeSpan RetryAfter) byName = await m_counters.IncrementAsync(NameKey(name), Limits.Window);
             if (byName.Count > Limits.PerName)
@@ -139,7 +155,13 @@ namespace Halcyon.Security
             return ThrottleDecision.Allow;
         }
 
-        /// <summary>The account logged in: forget the attempts against its name (not against the address).</summary>
+        /// <summary>The attempt failed (any reason): count it against the address.</summary>
+        public async Task FailedAsync(IPAddress address)
+        {
+            await m_counters.IncrementAsync(AddressKey(address), Limits.Window);
+        }
+
+        /// <summary>The account logged in: forget the attempts against its name (not the address's failures).</summary>
         public Task SucceededAsync(string name)
         {
             return m_counters.ResetAsync(NameKey(name));

@@ -34,9 +34,9 @@ password is wrong, the account is blocked or its god level is too low, gets the 
 second after it was sent. A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
 every request that needs a token is refused with `503 unavailable` (fail closed); viewers and regions are not affected.
 
-**Logins are throttled** by account name and by address, before the password is looked at: 10 attempts per name and 30 per
-address in 15 minutes, then `429` with `Retry-After` until the window ends, whatever the password. A successful login forgets
-the name's count. See [security.md](security.md#throttled-logins), which also covers viewer logins.
+**Logins are throttled**, before the password is looked at: 10 attempts per account name and 30 failures per address in 15
+minutes, then `429` with `Retry-After`, whatever the password. A successful login forgets the name's count and costs its
+address nothing. See [security.md](security.md#throttled-logins), which also covers viewer logins.
 
 ## Scopes
 
