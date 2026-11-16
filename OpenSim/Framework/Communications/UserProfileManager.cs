@@ -725,8 +725,18 @@ namespace OpenSim.Framework.Communications
 
         public virtual bool UpdateUserProfile(UserProfileData profile)
         {
+            // A god-level change revokes the account's admin API tokens (ADR 0019 point 3), after it is stored. The stored level is
+            // read only where an admin API token store exists, so other processes pay nothing for it.
+            int? storedGodLevel = null;
+            if (Halcyon.Security.PrincipalInvalidation.Current != null && profile != null)
+                storedGodLevel = m_storage.GetUserProfileData(profile.ID)?.GodLevel;
+
             ReplaceUserData(profile);
-            return m_storage.UpdateUserProfileData(profile);
+            bool updated = m_storage.UpdateUserProfileData(profile);
+
+            if (updated && storedGodLevel != null && storedGodLevel.Value != profile.GodLevel)
+                Halcyon.Security.PrincipalInvalidation.User(profile.ID, "god level changed from " + storedGodLevel.Value + " to " + profile.GodLevel);
+            return updated;
         }
 
         public virtual CachedUserInfo GetUserInfo(UUID uuid)
@@ -1347,6 +1357,9 @@ namespace OpenSim.Framework.Communications
             profile.PasswordHash2 = phc;
             profile.PasswordScheme = 1;
             profile.PasswordMarker = placeholder;
+
+            // Whoever held the old password may hold a token from it: a reset ends those too.
+            Halcyon.Security.PrincipalInvalidation.User(profile.ID, "password reset");
             return true;
         }
 

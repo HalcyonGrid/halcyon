@@ -536,6 +536,52 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(await auth.Store.FindAsync(auth.Store.LastCreated.Principal.TokenId), Is.Null, "the token made in the race was revoked");
         }
 
+        // ---- the permission-change hook (item 4) ----
+
+        [Test]
+        public async Task APermissionChangeRevokesEveryTokenAndTheNextLoginSeesTheNewLevel()
+        {
+            using AuthFixture auth = new AuthFixture(s => s.AdminMinGodLevel = 200);
+            UserProfileData demoted = auth.Accounts.Add("Soon", "Admin", AuthFixture.Password, 250);
+            string login = await auth.TokenFor("Soon Admin");
+            string service = await CreateService(auth, login, ServiceToken("made before", Scopes.ConsoleRead));
+
+            IPrincipalInvalidator before = PrincipalInvalidation.Current;
+            PrincipalInvalidation.Current = new TokenStorePrincipalInvalidator(auth.Store);
+            try
+            {
+                using LogCapture log = new LogCapture();
+                demoted.GodLevel = 200;   // stored first, then the hook, as UserProfileManager.UpdateUserProfile does
+                PrincipalInvalidation.User(demoted.ID, "god level changed from 250 to 200");
+                Assert.That(log.Lines, Has.Some.Contains("Revoked the tokens of " + demoted.ID));
+            }
+            finally
+            {
+                PrincipalInvalidation.Current = before;
+            }
+
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", login)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+            await Task.Delay(5);
+            using HttpResponseMessage again = await auth.PostLogin("Soon Admin", AuthFixture.Password);
+            using JsonDocument body = await Json(again);
+            Assert.That(body.RootElement.GetProperty("details").GetProperty("scopes").EnumerateArray().Select(s => s.GetString()), Is.EquivalentTo(Scopes.Observer));
+        }
+
+        [Test]
+        public async Task AHookWithTheStoreDownSaysSoAndDoesNotThrow()
+        {
+            using AuthFixture auth = new AuthFixture();
+            auth.Store.Down = true;
+            using LogCapture log = new LogCapture();
+
+            new TokenStorePrincipalInvalidator(auth.Store).InvalidateUser(auth.Admin.ID, "estate manager removed");
+
+            Assert.That(log.Lines, Has.Some.Contains("cannot be reached").And.Contains("revoke-all?user=" + auth.Admin.ID));
+            await Task.CompletedTask;
+        }
+
         // ---- deny by default ----
 
         [Test]
