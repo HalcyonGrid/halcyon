@@ -25,6 +25,8 @@
     <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the scaling tests can start two copies of it; not referenced as code. -->
+    <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->
     <ProjectReference Include="../../tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

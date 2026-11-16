@@ -44,6 +44,7 @@ namespace Halcyon.InventoryServer
         public const int DefaultInternalPort = 8005;
         public const int DefaultLeaseSeconds = 180;
         public const int DefaultAisMaxObjects = 20000;
+        public const int DefaultShutdownDrainSeconds = 0;
 
         /// <summary>An IP address or host name to listen on, or "*" for every address.</summary>
         public string ListenAddress { get; set; } = "*";
@@ -59,6 +60,14 @@ namespace Halcyon.InventoryServer
 
         /// <summary>How long a registration lives after its last ADDCAP.</summary>
         public TimeSpan Lease { get; set; } = TimeSpan.FromSeconds(DefaultLeaseSeconds);
+
+        /// <summary>
+        /// How long the process keeps serving after SIGTERM or SIGINT, with /health/ready already answering 503, before it stops
+        /// its listeners. A balancer that polls readiness every few seconds needs that long to stop sending requests to a copy
+        /// that is going away (ADR 0032 point 6). Zero, the default, stops at once: right for one copy and for a proxy that
+        /// retries a refused connection on another copy.
+        /// </summary>
+        public TimeSpan ShutdownDrain { get; set; } = TimeSpan.FromSeconds(DefaultShutdownDrainSeconds);
 
         /// <summary>The MySQL connection string of the inventory database (the core database, unless inventory has its own).</summary>
         public string InventoryConnectionString { get; set; } = String.Empty;
@@ -99,6 +108,7 @@ namespace Halcyon.InventoryServer
                 settings.InventoryConnectionString = server.GetString("inventory_connection_string", settings.InventoryConnectionString);
                 settings.CoreConnectionString = server.GetString("core_connection_string", settings.CoreConnectionString);
                 settings.AisMaxObjects = server.GetInt("ais_max_objects", settings.AisMaxObjects);
+                settings.ShutdownDrain = TimeSpan.FromSeconds(server.GetInt("shutdown_drain_seconds", DefaultShutdownDrainSeconds));
             }
 
             IConfig library = source.Configs[LibrarySection];
@@ -128,6 +138,8 @@ namespace Halcyon.InventoryServer
                 yield return "[InventoryServer] ais_max_objects must be at least 1.";
             if (Lease <= TimeSpan.Zero)
                 yield return "[InventoryServer] lease_seconds must be more than 0.";
+            if (ShutdownDrain < TimeSpan.Zero)
+                yield return "[InventoryServer] shutdown_drain_seconds must not be negative.";
         }
     }
 }

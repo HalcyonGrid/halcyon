@@ -66,6 +66,16 @@ namespace Halcyon.InventoryServer
 
         public CapabilityRegistry Registry { get; }
 
+        /// <summary>
+        /// Names this process for as long as it runs (a new one at every start). Every answer on the internal port carries it
+        /// in <see cref="InstanceHeader"/>, so a region that sends the same registrations to several copies sees at its next
+        /// call, or at its next probe, that a copy has restarted and knows nothing, and sends them again (ADR inventory/0003).
+        /// </summary>
+        public Guid InstanceId { get; } = Guid.NewGuid();
+
+        /// <summary>The header that carries <see cref="InstanceId"/> on the internal port.</summary>
+        public const string InstanceHeader = "X-Halcyon-Instance";
+
         /// <param name="storage">The inventory storage, checked: every read and write is as the capability's agent.</param>
         /// <param name="library">The library inventory, or null for none.</param>
         /// <param name="wornItems">The item IDs an agent's stored attachment list names (<see cref="WornAttachments"/>), or null for none.</param>
@@ -85,6 +95,11 @@ namespace Halcyon.InventoryServer
             ViewerEndpoints.Map(m_viewer, Registry, fetch, ais);
 
             m_internal = Build(settings.ListenAddress, settings.InternalPort);
+            m_internal.Use(async (context, next) =>
+            {
+                context.Response.Headers[InstanceHeader] = InstanceId.ToString("N");
+                await next();
+            });
             HealthEndpoints.Map(m_internal, Health);
             ControlEndpoints.Map(m_internal, Registry, settings.Token);
 

@@ -135,6 +135,7 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(settings.ViewerPort, Is.EqualTo(8004));
             Assert.That(settings.InternalPort, Is.EqualTo(8005));
             Assert.That(settings.Lease, Is.EqualTo(TimeSpan.FromSeconds(180)));
+            Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.Zero), "one copy, or a proxy that retries: stop at once");
             Assert.That(settings.LibrariesXmlFile, Is.EqualTo("./inventory/Libraries.xml"));
             Assert.That(settings.Problems().Count(), Is.EqualTo(2), "no token and no connection string");
         }
@@ -149,6 +150,7 @@ namespace Halcyon.InventoryServer.Tests
                 "internal_port = 9105\n" +
                 "token = \"secret\"\n" +
                 "lease_seconds = 90\n" +
+                "shutdown_drain_seconds = 7\n" +
                 "inventory_connection_string = \"Server=db\"\n" +
                 "[Library]\n" +
                 "LibrariesXMLFile = \"/srv/inventory/Libraries.xml\"\n" +
@@ -161,9 +163,18 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(settings.InternalPort, Is.EqualTo(9105));
             Assert.That(settings.Token, Is.EqualTo("secret"));
             Assert.That(settings.Lease, Is.EqualTo(TimeSpan.FromSeconds(90)));
+            Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.FromSeconds(7)));
             Assert.That(settings.InventoryConnectionString, Is.EqualTo("Server=db"));
             Assert.That(settings.LibrariesXmlFile, Is.EqualTo("/srv/inventory/Libraries.xml"));
             Assert.That(settings.Problems(), Is.Empty);
+        }
+
+        [Test]
+        public void ANegativeDrainIsAProblem()
+        {
+            InventoryServerSettings settings = new InventoryServerSettings { Token = "t", InventoryConnectionString = "c", ShutdownDrain = TimeSpan.FromSeconds(-1) };
+
+            Assert.That(settings.Problems().Single(), Does.Contain("shutdown_drain_seconds"));
         }
 
         [Test]
