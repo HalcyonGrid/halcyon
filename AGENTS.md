@@ -11,6 +11,7 @@ The toolchain is pinned in `mise.toml`. There is no system .NET to rely on.
 mise install            # once
 mise run build          # dotnet build Halcyon.slnx
 mise run test           # unit tests, no containers
+mise run test:coverage      # the unit tests with coverage: Cobertura reports under artifacts/coverage (not in CI)
 mise run test:integration   # needs Docker
 mise run test:containers    # builds the images and the Compose test grid; needs Docker, takes minutes
 mise run grid:dev           # a grid in containers run from your build output; a build restarts what it changed

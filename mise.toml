@@ -34,6 +34,10 @@ run = "dotnet build Halcyon.slnx -c Release"
 description = "Run the fast unit tests (no containers needed)"
 run = "dotnet test Halcyon.slnx --filter 'Category!=Integration&Category!=Containers'"
 
+[tasks."test:coverage"]
+description = "Run the fast unit tests with code coverage; Cobertura reports under artifacts/coverage (a developer tool, not run in CI)"
+run = "dotnet test Halcyon.slnx --filter 'Category!=Integration&Category!=Containers' --collect 'XPlat Code Coverage' --results-directory artifacts/coverage"
+
 [tasks."test:integration"]
 description = "Run the Testcontainers-backed integration tests and the headless viewer tests (needs Docker); keeps the MySQL container for the next run"
 env = { HALCYON_TEST_REUSE_DB = "1" }
