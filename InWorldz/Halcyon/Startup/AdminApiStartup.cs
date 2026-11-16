@@ -28,27 +28,45 @@
 using System;
 using System.Collections.Generic;
 using Halcyon.AdminApi;
+using Halcyon.AdminApi.Auth;
+using OpenSim.Framework.Communications;
 
 namespace OpenSim
 {
     /// <summary>
     /// Hosts the admin API (ADR 0019, 0031) when <c>[AdminApi] enabled = true</c>; otherwise does nothing. The settings are
     /// checked when the step initializes, so a mistake stops start-up with its reason in the log, and the listener starts
-    /// once every step has initialized.
+    /// once every step has initialized. Once it exists, its token store backs the permission-change hook and the viewer
+    /// login's throttle in this process (<see cref="AdminApiHosting"/>).
     /// </summary>
     public sealed class AdminApiStartup : IStartupStep, IDisposable
     {
         private AdminApiServer m_server;
+        private Halcyon.Configuration.IConfig m_security;
 
         public void Initialize(OpenSimBase openSim)
         {
+            m_security = openSim.ConfigSource.Source.Configs["Security"];
             m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim), () => !openSim.Health.IsShuttingDown);
+            AdminApiHosting.Attach(m_server, m_security);
         }
 
-        /// <summary>The route groups the simulator serves. None until the token store and the console routes exist (brief 10 stages 2 to 4).</summary>
+        /// <summary>
+        /// The route groups the simulator serves: <c>tokens</c> always; <c>auth</c> in standalone mode, where the accounts are
+        /// this process's (in a grid they are the user server's, which serves <c>auth</c>, and a token from it works here when
+        /// both share a RESP store).
+        /// </summary>
         private static IEnumerable<AdminApiRouteGroup> RouteGroups(OpenSimBase openSim)
         {
-            return Array.Empty<AdminApiRouteGroup>();
+            List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>();
+            if (openSim.ConfigurationSettings.Standalone && openSim.CommunicationsManager?.UserAdminService is UserProfileManager users)
+            {
+                AdminApiSettings settings = AdminApiSettings.FromConfig(openSim.ConfigSource.Source);
+                AdminAccounts accounts = AdminAccounts.From(users, AdminApiHosting.EstateRolesFrom(openSim.ConfigurationSettings.StandaloneUserSource));
+                groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings)));
+            }
+            groups.Add(TokenRoutes.Group());
+            return groups;
         }
 
         public void PostInitialize()
@@ -58,6 +76,8 @@ namespace OpenSim
 
         public void Dispose()
         {
+            if (m_server != null)
+                AdminApiHosting.Detach(m_security);
             m_server?.Dispose();
             m_server = null;
         }

@@ -613,6 +613,7 @@ namespace OpenSim.Region.CoreModules.World.Estate
                 {
                     m_scene.RegionInfo.EstateSettings.AddEstateManager(user);
                     SaveEstateDataAndUpdateRegions((uint)EstateSettings.EstateSaveOptions.EstateSaveManagers);
+                    Halcyon.Security.PrincipalInvalidation.User(user, "added as a manager of estate " + m_scene.RegionInfo.EstateSettings.EstateID);
                     if (!noReply)
                         remote_client.SendEstateUUIDList(invoice, (int)Constants.EstateAccessDeltaResponse.EstateManagers,
                                 m_scene.RegionInfo.EstateSettings.EstateManagers, m_scene.RegionInfo.EstateSettings.EstateID);
@@ -629,6 +630,7 @@ namespace OpenSim.Region.CoreModules.World.Estate
                 {
                     m_scene.RegionInfo.EstateSettings.RemoveEstateManager(user);
                     SaveEstateDataAndUpdateRegions((uint)EstateSettings.EstateSaveOptions.EstateSaveManagers);
+                    Halcyon.Security.PrincipalInvalidation.User(user, "removed as a manager of estate " + m_scene.RegionInfo.EstateSettings.EstateID);
 
                     if (!noReply)
                         remote_client.SendEstateUUIDList(invoice, (int)Constants.EstateAccessDeltaResponse.EstateManagers,

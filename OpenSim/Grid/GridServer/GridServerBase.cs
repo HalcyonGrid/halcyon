@@ -97,8 +97,11 @@ namespace OpenSim.Grid.GridServer
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
-            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new Halcyon.Configuration.EnvironmentConfigSource(), Array.Empty<Halcyon.AdminApi.AdminApiRouteGroup>(),
-                () => !Health.IsShuttingDown);
+            // It serves tokens (no accounts here: logging in is the user server's).
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new Halcyon.Configuration.EnvironmentConfigSource(),
+                new[] { Halcyon.AdminApi.Auth.TokenRoutes.Group() }, () => !Health.IsShuttingDown);
+            if (m_adminApi != null)
+                Halcyon.Security.PrincipalInvalidation.Current = new Halcyon.AdminApi.Auth.TokenStorePrincipalInvalidator(m_adminApi.TokenStore);
             m_adminApi?.Start();
 
             base.StartupSpecific();
@@ -148,6 +151,8 @@ namespace OpenSim.Grid.GridServer
 
         public override void ShutdownSpecific()
         {
+            if (m_adminApi != null)
+                Halcyon.Security.PrincipalInvalidation.Current = null;
             m_adminApi?.Dispose();
             foreach (IGridPlugin plugin in m_plugins) plugin.Dispose();
         }

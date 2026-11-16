@@ -107,6 +107,12 @@ namespace Halcyon.AdminApi.Tokens
         public const int MaxOriginLength = 200;
         public const int MaxScopes = 64;
         public const int MaxScopeLength = 64;
+        public const int MaxUserNameLength = 256;
+        public const int MaxEstateRoles = 1000;
+        public const int MaxRoleLength = 32;
+
+        /// <summary>The longest a token may live, by idle timeout or by cap: ten years (review L2).</summary>
+        public static readonly TimeSpan MaxLifetime = TimeSpan.FromDays(3650);
 
         public PrincipalKind Kind { get; init; }
 
@@ -129,6 +135,14 @@ namespace Halcyon.AdminApi.Tokens
 
         /// <summary>The absolute cap from the moment of issue (<c>session_absolute_hours</c> for a login). Null: none.</summary>
         public TimeSpan? Lifetime { get; init; }
+
+        /// <summary>
+        /// When the caller began reading what this principal holds (its god level, estate roles), from
+        /// <see cref="ITokenStore.NowAsync"/>; it becomes the token's issue time, so a not-valid-before marker written after it
+        /// (a permission change while the account was read) refuses the token. Null: the moment of issue, for a principal that
+        /// copies nothing from the database. At most <see cref="TokenRules.MaxHydrationAge"/> old and never in the future.
+        /// </summary>
+        public DateTimeOffset? HydratedAt { get; init; }
     }
 
     /// <summary>A token as listings show it: its document and when it was last used. Never the token or its hash.</summary>

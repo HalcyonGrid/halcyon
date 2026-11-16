@@ -83,6 +83,7 @@ namespace OpenSim.Grid.UserServer
         protected JWTAuthenticator m_jwtAuthenticator;
 
         protected Halcyon.AdminApi.AdminApiServer m_adminApi;
+        private IConfig m_securityConfig;
 
         private bool m_useJwt;
 
@@ -187,8 +188,19 @@ namespace OpenSim.Grid.UserServer
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
-            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new EnvironmentConfigSource(), Array.Empty<Halcyon.AdminApi.AdminApiRouteGroup>(),
+            // It serves auth (the accounts are here) and tokens; its token store then backs the permission-change hook and the
+            // viewer login's throttle.
+            EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
+            Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
+            Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
+                Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect));
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, new[]
+                {
+                    Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings)),
+                    Halcyon.AdminApi.Auth.TokenRoutes.Group(),
+                },
                 () => !Health.IsShuttingDown);
+            Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig);
             m_adminApi?.Start();
 
 
@@ -219,6 +231,11 @@ namespace OpenSim.Grid.UserServer
 
             // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
             Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));
+
+            // Viewer logins are throttled by name and address (throttle_viewer_logins, default on), in this process until the
+            // admin API, if enabled, hands over its shared token store (below).
+            m_securityConfig = defaultConfig.Configs["Security"];
+            Halcyon.Security.LoginThrottle.ConfigureViewer(m_securityConfig, null);
             IConfig jwtConfig = defaultConfig.Configs["JWT"];
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;
@@ -386,6 +403,8 @@ namespace OpenSim.Grid.UserServer
 
         public override void ShutdownSpecific()
         {
+            if (m_adminApi != null)
+                Halcyon.AdminApi.Auth.AdminApiHosting.Detach(m_securityConfig);
             m_adminApi?.Dispose();
             m_eventDispatcher.Close();
         }

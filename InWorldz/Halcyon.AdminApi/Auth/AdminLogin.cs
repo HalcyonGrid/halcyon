@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Threading.Tasks;
+using Halcyon.AdminApi.Tokens;
+using Halcyon.Security;
+using LibreMetaverse;
+using OpenSim.Framework;
+using OpenSim.Framework.Communications;
+
+namespace Halcyon.AdminApi.Auth
+{
+    /// <summary>
+    /// Where the admin API's login finds accounts: the user data layer of the process (the user server's, or a standalone
+    /// simulator's), through four calls, and the estate roles of an account. Built from a <see cref="UserProfileManager"/> by
+    /// <see cref="From"/>; tests give it accounts in memory with the real password verifier.
+    /// </summary>
+    public sealed class AdminAccounts
+    {
+        private readonly Func<string, string, UserProfileData> m_findByName;
+        private readonly Func<UUID, UserProfileData> m_readFresh;
+        private readonly Func<UserProfileData, string, PasswordOutcome> m_verify;
+        private readonly Action m_spendUnknown;
+        private readonly Func<Guid, IReadOnlyList<EstateRole>> m_estateRoles;
+
+        /// <param name="findByName">The account with this first and last name, or null (a cached copy will do: only its id is used).</param>
+        /// <param name="readFresh">The account as storage has it now, or null.</param>
+        /// <param name="verify">Checks a password against the account and stores an upgrade (ADR 0021): <see cref="UserProfileManager.AuthenticatePassword"/>.</param>
+        /// <param name="spendUnknown">Spends the time of a check, for a name that does not exist.</param>
+        /// <param name="estateRoles">The estates the account owns or manages; null: none are looked up.</param>
+        public AdminAccounts(Func<string, string, UserProfileData> findByName, Func<UUID, UserProfileData> readFresh,
+            Func<UserProfileData, string, PasswordOutcome> verify, Action spendUnknown, Func<Guid, IReadOnlyList<EstateRole>> estateRoles)
+        {
+            m_findByName = findByName ?? throw new ArgumentNullException(nameof(findByName));
+            m_readFresh = readFresh ?? throw new ArgumentNullException(nameof(readFresh));
+            m_verify = verify ?? throw new ArgumentNullException(nameof(verify));
+            m_spendUnknown = spendUnknown ?? throw new ArgumentNullException(nameof(spendUnknown));
+            m_estateRoles = estateRoles ?? (_ => Array.Empty<EstateRole>());
+        }
+
+        /// <summary>The accounts of a process's user data layer, with the password verifier of ADR 0021.</summary>
+        public static AdminAccounts From(UserProfileManager users, Func<Guid, IReadOnlyList<EstateRole>> estateRoles)
+        {
+            if (users == null)
+                throw new ArgumentNullException(nameof(users));
+
+            return new AdminAccounts(
+                (first, last) => users.GetUserProfile(first, last, true),
+                users.GetUserProfileFromStorage,
+                (profile, password) =>
+                {
+                    users.AuthenticatePassword(profile, password, out PasswordOutcome outcome);
+                    return outcome;
+                },
+                users.AuthenticateUnknownAccount,
+                estateRoles);
+        }
+
+        internal UserProfileData FindByName(string first, string last)
+        {
+            return m_findByName(first, last);
+        }
+
+        internal UserProfileData ReadFresh(UUID id)
+        {
+            return m_readFresh(id);
+        }
+
+        internal PasswordOutcome Verify(UserProfileData profile, string password)
+        {
+            return m_verify(profile, password);
+        }
+
+        internal void SpendUnknown()
+        {
+            m_spendUnknown();
+        }
+
+        internal IReadOnlyList<EstateRole> EstateRolesOf(Guid userId)
+        {
+            return m_estateRoles(userId) ?? Array.Empty<EstateRole>();
+        }
+    }
+
+    /// <summary>The token store as the counters of a <see cref="LoginThrottle"/>: every process of a grid counts together.</summary>
+    public sealed class TokenStoreThrottleCounters : IThrottleCounters
+    {
+        private readonly ITokenStore m_store;
+
+        public TokenStoreThrottleCounters(ITokenStore store)
+        {
+            m_store = store ?? throw new ArgumentNullException(nameof(store));
+        }
+
+        public async Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window)
+        {
+            ThrottleCount count = await m_store.IncrementThrottleAsync(key, window);
+            return (count.Count, count.RetryAfter);
+        }
+
+        public Task<long> GetAsync(string key)
+        {
+            return m_store.GetThrottleAsync(key);
+        }
+
+        public Task ResetAsync(string key)
+        {
+            return m_store.ResetThrottleAsync(key);
+        }
+    }
+
+    /// <summary>
+    /// <c>POST /v1/auth/login</c> (ADR 0019 point 6, brief 10 stage 3 item 1): checks an avatar's name and password with the
+    /// verifier of ADR 0021, refuses blocked accounts and accounts below <c>admin_min_god_level</c>, hydrates the principal
+    /// (scopes by <see cref="Scopes.ForLogin"/>, estate roles) and issues a token with the session's sliding and absolute
+    /// lifetimes. Throttled by name and address in the token store before the password is looked at. Every failure (no such
+    /// name, a wrong password, a blocked account, a god level too low, a legacy hash refused) gets the same answer, no sooner
+    /// than <see cref="FailureFloor"/> after the request began; the log says which, naming only an account that exists.
+    /// </summary>
+    public sealed class AdminLogin
+    {
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>The least a failed login takes, so its time says nothing about why (replaces the old interfaces' fixed two-second sleep).</summary>
+        public static readonly TimeSpan DefaultFailureFloor = TimeSpan.FromSeconds(1);
+
+        public const int MaxNameLength = 128;
+        public const int MaxPasswordLength = 1024;
+
+        private readonly AdminAccounts m_accounts;
+        private readonly AdminApiSettings m_settings;
+
+        public AdminLogin(AdminAccounts accounts, AdminApiSettings settings)
+        {
+            m_accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
+            m_settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        }
+
+        /// <summary>The least a failed login takes. Tests shorten it.</summary>
+        public TimeSpan FailureFloor { get; set; } = DefaultFailureFloor;
+
+        public ThrottleLimits Limits { get; set; } = ThrottleLimits.AdminApi;
+
+        /// <summary>What a login came to. <see cref="Issued"/> is set on success; otherwise <see cref="Throttled"/> says whether it was counted out.</summary>
+        public sealed class Outcome
+        {
+            public IssuedToken Issued { get; init; }
+
+            public bool Throttled { get; init; }
+
+            public TimeSpan RetryAfter { get; init; }
+
+            public override string ToString()
+            {
+                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : "Outcome(refused)";
+            }
+        }
+
+        /// <exception cref="TokenStoreUnavailableException">The token store cannot be reached: the login is refused (fail closed).</exception>
+        public async Task<Outcome> LoginAsync(string name, string password, IPAddress from, ITokenStore store)
+        {
+            Stopwatch started = Stopwatch.StartNew();
+            string address = from == null ? "an unknown address" : from.ToString();
+
+            LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
+            ThrottleDecision decision = await throttle.AttemptAsync(name, from);
+            if (!decision.Allowed)
+            {
+                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: too many attempts for that name or from that address.", address);
+                return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
+            }
+
+            // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
+            DateTimeOffset hydratedAt = await store.NowAsync();
+
+            Checked account = await Task.Run(() => Check(name, password));
+            if (account.Profile == null)
+            {
+                if (account.Known != null)
+                    m_log.InfoFormat("[ADMIN API]: Refused a login as {0} from {1}: {2}.", account.Known, address, account.Reason);
+                else
+                    m_log.InfoFormat("[ADMIN API]: Refused a login from {0}: no such account.", address);
+
+                await throttle.FailedAsync(from);
+                TimeSpan left = FailureFloor - started.Elapsed;
+                if (left > TimeSpan.Zero)
+                    await Task.Delay(left);
+                return new Outcome();
+            }
+
+            UserProfileData profile = account.Profile;
+            Guid userId = profile.ID.Guid;
+            IReadOnlyList<EstateRole> roles = m_accounts.EstateRolesOf(userId);
+            IReadOnlyList<string> scopes = Scopes.ForLogin(profile.GodLevel, m_settings.AdminMinGodLevel, roles);
+
+            IssuedToken issued = await store.CreateAsync(new NewPrincipal
+            {
+                Kind = PrincipalKind.User,
+                UserId = userId,
+                UserName = profile.Name,
+                Scopes = scopes,
+                GodLevel = profile.GodLevel,
+                EstateRoles = roles.Take(NewPrincipal.MaxEstateRoles).ToArray(),
+                Label = "login",
+                Origin = "login from " + address,
+                IdleTimeout = m_settings.SessionIdle,
+                Lifetime = m_settings.SessionAbsolute,
+                HydratedAt = hydratedAt,
+            });
+
+            await throttle.SucceededAsync(name);
+            m_log.InfoFormat("[ADMIN API]: {0} logged in from {1} (token {2}; {3}).", profile.Name, address, issued.Principal.TokenId,
+                scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
+            return new Outcome { Issued = issued };
+        }
+
+        private readonly record struct Checked(UserProfileData Profile, string Known, string Reason);
+
+        /// <summary>The account if the login may go ahead; otherwise why not. Blocks while the password hash waits for a slot (ADR 0021 point 8).</summary>
+        private Checked Check(string name, string password)
+        {
+            string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            UserProfileData found = parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null;
+            UserProfileData profile = found == null ? null : m_accounts.ReadFresh(found.ID);
+            if (profile == null)
+            {
+                m_accounts.SpendUnknown();
+                return new Checked(null, null, null);
+            }
+
+            // The password first, so that nothing about the account is decided for someone who does not know it.
+            PasswordOutcome outcome = m_accounts.Verify(profile, password);
+            switch (outcome)
+            {
+                case PasswordOutcome.Accepted:
+                    break;
+                case PasswordOutcome.Blocked:
+                    return new Checked(null, profile.Name, "the account is blocked");
+                case PasswordOutcome.LegacyDenied:
+                    return new Checked(null, profile.Name, "the account has only a legacy password hash and legacy_password_hashes is deny");
+                default:
+                    return new Checked(null, profile.Name, "wrong password");
+            }
+
+            // The verifier refuses the blocked markers already; stated again so this path cannot lose it.
+            if (PasswordVerifier.IsBlocked(profile))
+                return new Checked(null, profile.Name, "the account is blocked");
+
+            if (profile.GodLevel < m_settings.AdminMinGodLevel)
+                return new Checked(null, profile.Name, "god level " + profile.GodLevel + " is below admin_min_god_level " + m_settings.AdminMinGodLevel);
+
+            return new Checked(profile, profile.Name, null);
+        }
+    }
+}

@@ -248,6 +248,16 @@ namespace OpenSim.Framework.Communications.Services
                                          "false"));
         }
 
+        /// <summary>Too many attempts for this name or from this address (the viewer login's throttle); said before any password is checked.</summary>
+        public XmlRpcResponse CreateTooManyAttemptsResponse(TimeSpan retryAfter)
+        {
+            int minutes = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalMinutes));
+            return
+                (GenerateFailureResponse("key",
+                                         "Too many login attempts. Please wait " + minutes + (minutes == 1 ? " minute" : " minutes") + " and try again.",
+                                         "false"));
+        }
+
         public XmlRpcResponse CreateViewerNotAllowedResponse()
         {
             return

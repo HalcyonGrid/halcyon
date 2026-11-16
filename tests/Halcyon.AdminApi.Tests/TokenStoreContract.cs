@@ -45,7 +45,7 @@ namespace Halcyon.AdminApi.Tests
             m_opened.Clear();
         }
 
-        protected static NewPrincipal Login(Guid userId, TimeSpan? idle = null, TimeSpan? lifetime = null)
+        protected static NewPrincipal Login(Guid userId, TimeSpan? idle = null, TimeSpan? lifetime = null, DateTimeOffset? hydratedAt = null)
         {
             return new NewPrincipal
             {
@@ -59,13 +59,15 @@ namespace Halcyon.AdminApi.Tests
                 Origin = "login",
                 IdleTimeout = idle ?? TimeSpan.FromMinutes(60),
                 Lifetime = lifetime ?? TimeSpan.FromHours(12),
+                HydratedAt = hydratedAt,
             };
         }
 
-        protected static NewPrincipal Service(Guid userId)
+        protected static NewPrincipal Service(Guid userId, TimeSpan? lifetime = null)
         {
             return new NewPrincipal
             {
+                Lifetime = lifetime,
                 Kind = PrincipalKind.Service,
                 UserId = userId,
                 UserName = "grid manager",
@@ -133,6 +135,32 @@ namespace Halcyon.AdminApi.Tests
             await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Lifetime = TimeSpan.Zero }));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Scopes = new[] { "has space" } }));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Label = new string('x', 201) }));
+        }
+
+        [Test]
+        public async Task Create_RefusesPrincipalsTooLargeOrTooLongLived()
+        {
+            // Review L2: one principal must not write a document every validation reads in megabytes, or a lifetime that overflows.
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), UserName = new string('n', NewPrincipal.MaxUserNameLength + 1) }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal
+            {
+                UserId = Guid.NewGuid(),
+                EstateRoles = Enumerable.Range(0, NewPrincipal.MaxEstateRoles + 1).Select(i => new EstateRole((uint)i, "manager")).ToArray(),
+            }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), EstateRoles = new[] { new EstateRole(1, new string('r', 33)) } }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), EstateRoles = new[] { new EstateRole(1, "") } }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Lifetime = TimeSpan.MaxValue }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Lifetime = NewPrincipal.MaxLifetime + TimeSpan.FromDays(1) }));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal
+            {
+                UserId = Guid.NewGuid(),
+                IdleTimeout = TimeSpan.MaxValue,
+                Lifetime = TimeSpan.FromHours(1),
+            }));
+
+            // The largest allowed is fine.
+            IssuedToken longest = await Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), Kind = PrincipalKind.Service, Lifetime = NewPrincipal.MaxLifetime });
+            Assert.That((await Store.ValidateAsync(longest.Token)).IsValid, Is.True);
         }
 
         // ---- validate ----
@@ -278,15 +306,22 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void Validate_TheStoreHasNoWayToBeHandedADocument()
+        public async Task Validate_WhatATokenHoldsComesFromTheStoreNeverFromTheToken()
         {
-            // Tampering is impossible by construction: the only way in is a raw token, and the document is only ever read
-            // from the store. No method of the contract takes a document.
-            foreach (MethodInfo method in typeof(ITokenStore).GetMethods())
-            {
-                foreach (ParameterInfo parameter in method.GetParameters())
-                    Assert.That(parameter.ParameterType, Is.Not.EqualTo(typeof(PrincipalDocument)), method.Name);
-            }
+            // Two tokens of one user with different scopes each come back with their own; a token in the right format for
+            // that user that the store never issued holds nothing; the user id in a token grants nothing by itself.
+            Guid user = Guid.NewGuid();
+            IssuedToken narrow = await Store.CreateAsync(Service(user));
+            IssuedToken wide = await Store.CreateAsync(Login(user));
+
+            Assert.That((await Store.ValidateAsync(narrow.Token)).Principal.Scopes, Is.EqualTo(new[] { "console:execute" }));
+            Assert.That((await Store.ValidateAsync(wide.Token)).Principal.Scopes, Is.EqualTo(new[] { "console:execute", "console:read", "tokens:admin" }));
+
+            string invented = TokenRules.NewToken(user);
+            TokenCheck check = await Store.ValidateAsync(invented);
+            Assert.That(check.IsValid, Is.False);
+            Assert.That(check.Refusal, Is.EqualTo(TokenRefusal.Unknown));
+            Assert.That(check.Principal, Is.Null);
         }
 
         // ---- revoke ----
@@ -372,6 +407,71 @@ namespace Halcyon.AdminApi.Tests
             // A second revocation catches the new one too.
             await Store.RevokeAllAsync(user);
             Assert.That((await Store.ValidateAsync(after.Token)).IsValid, Is.False);
+        }
+
+        [Test]
+        public async Task RevokeAll_ConcurrentCallsNeverLowerTheMarker()
+        {
+            // Two writers of the marker at once (an administrator's revoke-all and the permission-change hook): whichever
+            // lands last must not write an older marker over a newer one (review M1).
+            Guid user = Guid.NewGuid();
+            for (int round = 0; round < 5; round++)
+            {
+                DateTimeOffset[] markers = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Run(() => Store.RevokeAllAsync(user))));
+                DateTimeOffset highest = markers.Max();
+
+                // A token issued just before the highest marker any call returned must be refused: the marker in force is at least that.
+                DateTimeOffset now = await Store.NowAsync();
+                DateTimeOffset justBefore = highest - TimeSpan.FromMilliseconds(1);
+                if (justBefore > now)
+                    justBefore = now;
+                IssuedToken token = await Store.CreateAsync(Login(user, hydratedAt: justBefore));
+                Assert.That((await Store.ValidateAsync(token.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked), "round " + round);
+                Assert.That(await Store.RevokeAllAsync(user), Is.GreaterThanOrEqualTo(highest), "round " + round);
+            }
+        }
+
+        // ---- the issue floor (review M2) ----
+
+        [Test]
+        public async Task Now_IsTheStoresClockInWholeMilliseconds()
+        {
+            DateTimeOffset now = await Store.NowAsync();
+
+            Assert.That(now, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromSeconds(30)));
+            Assert.That(now.Ticks % TimeSpan.TicksPerMillisecond, Is.EqualTo(0));
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid()));
+            Assert.That(issued.Principal.IssuedAt, Is.GreaterThanOrEqualTo(now));
+        }
+
+        [Test]
+        public async Task Create_ATokenHydratedBeforeARevokeAllIsBornRevoked()
+        {
+            // A login takes the floor, reads the account; an administrator changes it and the hook revokes everything; the
+            // login then issues its token. That token carries what was read before the change, so it must not be valid.
+            Guid user = Guid.NewGuid();
+            DateTimeOffset floor = await Store.NowAsync();
+            await Store.RevokeAllAsync(user);
+
+            IssuedToken raced = await Store.CreateAsync(Login(user, hydratedAt: floor));
+
+            Assert.That(raced.Principal.IssuedAt, Is.EqualTo(floor), "the issue time is the hydration's");
+            Assert.That(raced.Principal.ExpiresAt, Is.EqualTo(floor + TimeSpan.FromHours(12)), "the cap counts from it too");
+            Assert.That((await Store.ValidateAsync(raced.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked));
+
+            // A login that read the account after the revocation is valid.
+            await Task.Delay(5);
+            IssuedToken fresh = await Store.CreateAsync(Login(user, hydratedAt: await Store.NowAsync()));
+            Assert.That((await Store.ValidateAsync(fresh.Token)).IsValid, Is.True);
+        }
+
+        [Test]
+        public async Task Create_RefusesAHydrationTimeInTheFutureOrLongPast()
+        {
+            DateTimeOffset now = await Store.NowAsync();
+
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(Login(Guid.NewGuid(), hydratedAt: now + TimeSpan.FromMinutes(5))));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(Login(Guid.NewGuid(), hydratedAt: now - TokenRules.MaxHydrationAge - TimeSpan.FromMinutes(1))));
         }
 
         [Test]
@@ -507,6 +607,8 @@ namespace Halcyon.AdminApi.Tests
             await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("", TimeSpan.FromSeconds(1)));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync(new string('k', TokenRules.MaxThrottleKeyLength + 1), TimeSpan.FromSeconds(1)));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("k", TimeSpan.Zero));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("k", TokenRules.MaxThrottleWindow + TimeSpan.FromSeconds(1)));
+            await Assert.ThrowsAsync<ArgumentException>(() => Store.IncrementThrottleAsync("k", TimeSpan.MaxValue));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.GetThrottleAsync(null));
         }
 

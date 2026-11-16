@@ -99,7 +99,8 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task EveryRouteOfTheRealServerIsDescribed()
         {
-            IEnumerable<AdminApiRouteGroup> groups = Array.Empty<AdminApiRouteGroup>();
+            Auth.AdminLogin login = new Auth.AdminLogin(new TestAccounts().Accounts(), new AdminApiSettings());
+            IEnumerable<AdminApiRouteGroup> groups = new[] { Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group() };
             using ApiServerFixture api = new ApiServerFixture(groups: groups);
             using JsonDocument document = await OpenApiTests.FetchDocument(api);
 
@@ -128,7 +129,12 @@ namespace Halcyon.AdminApi.Tests
                 }
             }
 
-            Assert.That(operations, Is.SupersetOf(new[] { "get /v1/health", "get /v1/capabilities" }));
+            Assert.That(operations, Is.SupersetOf(new[]
+            {
+                "get /v1/health", "get /v1/capabilities",
+                "post /v1/auth/login", "post /v1/auth/logout", "get /v1/auth/whoami",
+                "post /v1/tokens", "get /v1/tokens", "delete /v1/tokens/{id}", "post /v1/tokens/revoke-all",
+            }));
         }
     }
 }

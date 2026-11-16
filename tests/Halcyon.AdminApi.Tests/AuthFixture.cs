@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Halcyon.AdminApi.Auth;
+using Halcyon.AdminApi.Tokens;
+using Halcyon.Security;
+using LibreMetaverse;
+using OpenSim.Framework;
+
+namespace Halcyon.AdminApi.Tests
+{
+    /// <summary>Accounts in memory, checked by the real password verifier of ADR 0021 (cheap Argon2 parameters).</summary>
+    internal sealed class TestAccounts
+    {
+        public static readonly PasswordVerifier Verifier = new PasswordVerifier(new Argon2idHasher(new Argon2Settings
+        {
+            MemoryKib = 256,
+            Iterations = 1,
+            Parallelism = 1,
+            MaxConcurrent = 8,
+        }));
+
+        private readonly ConcurrentDictionary<UUID, UserProfileData> m_byId = new ConcurrentDictionary<UUID, UserProfileData>();
+
+        public Dictionary<Guid, IReadOnlyList<EstateRole>> EstateRoles { get; } = new Dictionary<Guid, IReadOnlyList<EstateRole>>();
+
+        public UserProfileData Add(string first, string last, string password, int godLevel)
+        {
+            Verifier.HashNewPassword(password, out string phc, out string placeholder);
+            UserProfileData profile = new UserProfileData
+            {
+                ID = UUID.Random(),
+                FirstName = first,
+                SurName = last,
+                Email = first.ToLowerInvariant() + "@example.org",
+                PasswordHash = placeholder,
+                PasswordMarker = placeholder,
+                PasswordHash2 = phc,
+                PasswordScheme = 1,
+                PasswordSalt = String.Empty,
+                GodLevel = godLevel,
+            };
+            m_byId[profile.ID] = profile;
+            return profile;
+        }
+
+        /// <summary>The website toolkit's block: the salt set to the email.</summary>
+        public void Block(UserProfileData profile)
+        {
+            profile.PasswordSalt = profile.Email;
+        }
+
+        private UserProfileData Copy(UserProfileData profile)
+        {
+            if (profile == null)
+                return null;
+            return new UserProfileData
+            {
+                ID = profile.ID,
+                FirstName = profile.FirstName,
+                SurName = profile.SurName,
+                Email = profile.Email,
+                PasswordHash = profile.PasswordHash,
+                PasswordMarker = profile.PasswordMarker,
+                PasswordHash2 = profile.PasswordHash2,
+                PasswordScheme = profile.PasswordScheme,
+                PasswordSalt = profile.PasswordSalt,
+                GodLevel = profile.GodLevel,
+            };
+        }
+
+        public AdminAccounts Accounts()
+        {
+            return new AdminAccounts(
+                (first, last) => Copy(m_byId.Values.FirstOrDefault(p =>
+                    String.Equals(p.FirstName, first, StringComparison.OrdinalIgnoreCase) && String.Equals(p.SurName, last, StringComparison.OrdinalIgnoreCase))),
+                id => Copy(m_byId.TryGetValue(id, out UserProfileData p) ? p : null),
+                (profile, password) => Verifier.Check(profile, password).Outcome,
+                () => Verifier.CheckUnknownAccount(),
+                id => EstateRoles.TryGetValue(id, out IReadOnlyList<EstateRole> roles) ? roles : Array.Empty<EstateRole>());
+        }
+    }
+
+    /// <summary>A token store that refuses chosen tokens for a chosen reason, so a test can reach every <see cref="TokenRefusal"/>.</summary>
+    internal sealed class SteeredTokenStore : ITokenStore
+    {
+        private readonly ITokenStore m_inner;
+
+        public SteeredTokenStore(ITokenStore inner)
+        {
+            m_inner = inner;
+        }
+
+        public ConcurrentDictionary<string, TokenRefusal> Refuse { get; } = new ConcurrentDictionary<string, TokenRefusal>(StringComparer.Ordinal);
+
+        public bool Down { get; set; }
+
+        private void ThrowIfDown()
+        {
+            if (Down)
+                throw new TokenStoreUnavailableException();
+        }
+
+        public bool IsAvailable => !Down && m_inner.IsAvailable;
+
+        public Task<DateTimeOffset> NowAsync() { ThrowIfDown(); return m_inner.NowAsync(); }
+
+        /// <summary>Runs after each token is made, to race something into the gap after it.</summary>
+        public Action AfterCreate { get; set; }
+
+        public IssuedToken LastCreated { get; private set; }
+
+        public async Task<IssuedToken> CreateAsync(NewPrincipal principal)
+        {
+            ThrowIfDown();
+            IssuedToken issued = await m_inner.CreateAsync(principal);
+            LastCreated = issued;
+            AfterCreate?.Invoke();
+            return issued;
+        }
+
+        public Task<TokenCheck> ValidateAsync(string token)
+        {
+            ThrowIfDown();
+            if (token != null && Refuse.TryGetValue(token, out TokenRefusal refusal))
+                return Task.FromResult(TokenCheck.Refused(refusal));
+            return m_inner.ValidateAsync(token);
+        }
+
+        public Task<bool> RevokeAsync(string tokenId) { ThrowIfDown(); return m_inner.RevokeAsync(tokenId); }
+
+        public Task<DateTimeOffset> RevokeAllAsync(Guid userId) { ThrowIfDown(); return m_inner.RevokeAllAsync(userId); }
+
+        public Task<TokenSummary> FindAsync(string tokenId) { ThrowIfDown(); return m_inner.FindAsync(tokenId); }
+
+        public Task<IReadOnlyList<TokenSummary>> ListAsync(Guid userId) { ThrowIfDown(); return m_inner.ListAsync(userId); }
+
+        public Task<ThrottleCount> IncrementThrottleAsync(string key, TimeSpan window) { ThrowIfDown(); return m_inner.IncrementThrottleAsync(key, window); }
+
+        public Task<long> GetThrottleAsync(string key) { ThrowIfDown(); return m_inner.GetThrottleAsync(key); }
+
+        public Task ResetThrottleAsync(string key) { ThrowIfDown(); return m_inner.ResetThrottleAsync(key); }
+
+        public void Dispose()
+        {
+            m_inner.Dispose();
+        }
+    }
+
+    /// <summary>A server with the auth and tokens groups, accounts in memory and a store a test can steer.</summary>
+    internal sealed class AuthFixture : IDisposable
+    {
+        public const string Password = "correct horse battery";
+
+        public AuthFixture(Action<AdminApiSettings> configure = null, ThrottleLimits limits = null)
+        {
+            Accounts = new TestAccounts();
+            Admin = Accounts.Add("Grid", "Owner", Password, 255);
+            Store = new SteeredTokenStore(new MemoryTokenStore());
+
+            AdminApiSettings settings = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" };
+            configure?.Invoke(settings);
+            Login = new AdminLogin(Accounts.Accounts(), settings) { FailureFloor = TimeSpan.FromMilliseconds(250) };
+            if (limits != null)
+                Login.Limits = limits;
+
+            Api = new ApiServerFixture(s =>
+            {
+                configure?.Invoke(s);
+            }, new[] { AuthRoutes.Group(Login), TokenRoutes.Group() }, tokenStore: Store);
+        }
+
+        public TestAccounts Accounts { get; }
+
+        public UserProfileData Admin { get; }
+
+        public SteeredTokenStore Store { get; }
+
+        public AdminLogin Login { get; }
+
+        public ApiServerFixture Api { get; }
+
+        public HttpClient Http => Api.Http;
+
+        public Task<HttpResponseMessage> PostLogin(string name, string password)
+        {
+            return Http.PostAsJsonAsync("/v1/auth/login", new { name, password });
+        }
+
+        /// <summary>Logs in and returns the token.</summary>
+        public async Task<string> TokenFor(string name, string password = Password)
+        {
+            using HttpResponseMessage response = await PostLogin(name, password);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException("Login of " + name + " gave " + (int)response.StatusCode + ": " + await response.Content.ReadAsStringAsync());
+            using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return body.RootElement.GetProperty("token").GetString();
+        }
+
+        public static HttpRequestMessage With(HttpMethod method, string path, string token, object json = null)
+        {
+            HttpRequestMessage request = new HttpRequestMessage(method, path);
+            if (token != null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (json != null)
+                request.Content = JsonContent.Create(json);
+            return request;
+        }
+
+        public async Task<HttpResponseMessage> Send(HttpMethod method, string path, string token, object json = null)
+        {
+            using HttpRequestMessage request = With(method, path, token, json);
+            return await Http.SendAsync(request);
+        }
+
+        public void Dispose()
+        {
+            Api.Dispose();
+            Store.Dispose();
+        }
+    }
+}

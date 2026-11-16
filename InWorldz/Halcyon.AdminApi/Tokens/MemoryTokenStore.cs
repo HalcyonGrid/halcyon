@@ -82,6 +82,15 @@ namespace Halcyon.AdminApi.Tokens
             get { return TokenRules.Truncate(m_clock.GetUtcNow()); }
         }
 
+        public Task<DateTimeOffset> NowAsync()
+        {
+            lock (m_lock)
+            {
+                ThrowIfDisposed();
+                return Task.FromResult(Now);
+            }
+        }
+
         public Task<IssuedToken> CreateAsync(NewPrincipal principal)
         {
             TokenRules.Check(principal);
@@ -97,7 +106,7 @@ namespace Halcyon.AdminApi.Tokens
             {
                 ThrowIfDisposed();
                 DateTimeOffset now = Now;
-                PrincipalDocument document = TokenRules.Build(principal, tokenId, now);
+                PrincipalDocument document = TokenRules.Build(principal, tokenId, TokenRules.IssueTime(principal, now));
 
                 m_records[tokenId] = new Entry(TokenRules.Serialize(new TokenRecord { Hash = hash, UserId = userId }), Deadline(now, TokenRules.RecordLifetime(document, now)));
                 Dictionary<string, double> list;

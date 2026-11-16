@@ -242,6 +242,7 @@
     # "allow" (default): an account that still has only the old MD5 hash can log in, and is upgraded by doing so.
     #  "deny": such an account is refused until its password is reset; use it once the active users have logged in.
     #legacy_password_hashes = "allow"
+    #throttle_viewer_logins = true
 
 # The admin API (ADR 0019, docs/configuration.md): HTTP/JSON under /v1 on a listener of its own. Off by default. Every
 #  process that serves it needs its own listen address. The user and grid servers read these keys from the environment

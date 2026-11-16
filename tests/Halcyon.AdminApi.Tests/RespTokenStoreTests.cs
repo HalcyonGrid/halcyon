@@ -160,6 +160,91 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Validate_AProcessClockBehindTheServerDoesNotExtendTheCap()
+        {
+            // Review M4: lifetimes are on the server's clock, so a process ten minutes behind must neither refresh a token's
+            // expiry past its cap nor accept it after the cap.
+            using RespTokenStore behind = RespTokenStore.Connect(m_connection + Timeouts, new SkewedClock(TimeSpan.FromMinutes(-10)));
+            IssuedToken capped = await behind.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMinutes(60), lifetime: TimeSpan.FromMinutes(30)));
+
+            Assert.That((await behind.ValidateAsync(capped.Token)).IsValid, Is.True);
+            TimeSpan? ttl = await Inspect.KeyTimeToLiveAsync("halcyon:token:" + HashOf(capped.Token));
+            Assert.That(ttl, Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromMinutes(30)), "the write-back's expiry is the cap's, not cap + skew");
+
+            IssuedToken shortLived = await behind.CreateAsync(Service(Guid.NewGuid(), lifetime: TimeSpan.FromSeconds(1)));
+            await Task.Delay(1500);
+            await Inspect.KeyPersistAsync("halcyon:token:" + HashOf(shortLived.Token));
+            Assert.That((await behind.ValidateAsync(shortLived.Token)).IsValid, Is.False, "past its cap by the server's clock");
+        }
+
+        [Test]
+        public async Task Validate_AProcessClockAheadOfTheServerDoesNotSkipWriteBacks()
+        {
+            // A process ten minutes ahead records a last use in the future; another process must still write back on time.
+            using RespTokenStore ahead = RespTokenStore.Connect(m_connection + Timeouts, new SkewedClock(TimeSpan.FromMinutes(10)));
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromSeconds(3), lifetime: TimeSpan.FromMinutes(5)));
+            Assert.That((await ahead.ValidateAsync(issued.Token)).IsValid, Is.True);
+
+            for (int i = 0; i < 5; i++)
+            {
+                await Task.Delay(1000);
+                Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True, "used every second, its 3 s idle timeout keeps sliding");
+            }
+
+            TokenSummary summary = await Store.FindAsync(issued.Principal.TokenId);
+            Assert.That(summary.LastUsedAt, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromSeconds(30)), "last use on the server's clock");
+        }
+
+        [Test]
+        public async Task WriteBack_ARevocationBetweenTheReadAndTheWriteBackRefusesTheRequestAndRecreatesNothing()
+        {
+            using RespTokenStore store = RespTokenStore.Connect(m_connection + Timeouts);
+            IssuedToken issued = await store.CreateAsync(Login(Guid.NewGuid()));
+            store.BeforeWriteBack = async () => Assert.That(await Store.RevokeAsync(issued.Principal.TokenId), Is.True);
+
+            TokenCheck check = await store.ValidateAsync(issued.Token);
+
+            Assert.That(check.IsValid, Is.False, "the write-back's EXPIRE found the document gone");
+            Assert.That(await Inspect.KeyExistsAsync("halcyon:token:" + HashOf(issued.Token)), Is.False);
+            Assert.That(await Inspect.KeyExistsAsync("halcyon:tokenid:" + issued.Principal.TokenId), Is.False, "SET XX did not bring the record back");
+            store.BeforeWriteBack = null;
+            Assert.That((await store.ValidateAsync(issued.Token)).Refusal, Is.EqualTo(TokenRefusal.Unknown));
+        }
+
+        [Test]
+        public async Task WriteBack_WithTheDefaultHourHappensOnceAMinuteNotOnEveryRequest()
+        {
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid()));
+            string key = "halcyon:token:" + HashOf(issued.Token);
+            Assert.That(await Inspect.KeyTimeToLiveAsync(key), Is.GreaterThan(TimeSpan.FromMinutes(59)).And.LessThanOrEqualTo(TimeSpan.FromMinutes(60)));
+
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True, "the first use writes back");
+            DateTimeOffset? first = (await Store.FindAsync(issued.Principal.TokenId)).LastUsedAt;
+            Assert.That(first, Is.Not.Null);
+
+            // Shorten the stored expiry by hand: a use within the minute must not write it back up to an hour.
+            await Inspect.KeyExpireAsync(key, TimeSpan.FromMinutes(30));
+            await Task.Delay(20);
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True);
+            Assert.That((await Store.FindAsync(issued.Principal.TokenId)).LastUsedAt, Is.EqualTo(first), "not due: no write");
+            Assert.That(await Inspect.KeyTimeToLiveAsync(key), Is.LessThanOrEqualTo(TimeSpan.FromMinutes(30)));
+        }
+
+        [Test]
+        public async Task RevokeAll_NeverLowersAMarkerAlreadyAhead()
+        {
+            // The marker another call wrote, or one written before the server's clock stepped back (review M1).
+            Guid user = Guid.NewGuid();
+            long ahead = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+            await Inspect.StringSetAsync("halcyon:notbefore:" + user.ToString("D"), ahead);
+
+            DateTimeOffset marker = await Store.RevokeAllAsync(user);
+
+            Assert.That(marker.ToUnixTimeMilliseconds(), Is.EqualTo(ahead), "the marker in force is returned");
+            Assert.That((long)await Inspect.StringGetAsync("halcyon:notbefore:" + user.ToString("D")), Is.EqualTo(ahead));
+        }
+
+        [Test]
         public async Task Throttle_ACounterLeftWithoutAnExpiryGetsOne()
         {
             string key = "name:" + Guid.NewGuid().ToString("N");
@@ -169,6 +254,81 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(count.Count, Is.EqualTo(5));
             Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:throttle:" + key), Is.Not.Null);
+        }
+
+        [Test]
+        public async Task Throttle_AReadOfACounterWithoutAnExpiryDoesNotKeepItForever()
+        {
+            // A counter that lost its expiry (an older version, or a write cut short) must not lock a name out for good
+            // when the caller only reads it at the limit (review M3).
+            string key = "name:" + Guid.NewGuid().ToString("N");
+            await Inspect.StringSetAsync("halcyon:throttle:" + key, 50);
+
+            Assert.That(await Store.GetThrottleAsync(key), Is.EqualTo(0), "a counter with no window is not trusted");
+            TimeSpan? ttl = await Inspect.KeyTimeToLiveAsync("halcyon:throttle:" + key);
+            bool exists = await Inspect.KeyExistsAsync("halcyon:throttle:" + key);
+            Assert.That(!exists || ttl != null, Is.True, "gone, or given an expiry");
+        }
+
+        [Test]
+        public async Task Throttle_TheFirstIncrementCreatesTheCounterWithItsExpiry()
+        {
+            string key = "address:" + Guid.NewGuid().ToString("N");
+
+            ThrottleCount count = await Store.IncrementThrottleAsync(key, TimeSpan.FromMinutes(15));
+
+            Assert.That(count.Count, Is.EqualTo(1));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:throttle:" + key), Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromMinutes(15)));
+            Assert.That(count.RetryAfter, Is.GreaterThan(TimeSpan.FromMinutes(14)).And.LessThanOrEqualTo(TimeSpan.FromMinutes(15)));
+        }
+
+        [Test]
+        public async Task Connect_WarnsWhenTheServerMayEvictMarkers()
+        {
+            // Review M5: an evicted not-valid-before marker un-revokes tokens, so a server that evicts keys is worth a warning.
+            using ConnectionMultiplexer admin = await ConnectionMultiplexer.ConnectAsync(m_connection + ",allowAdmin=true");
+            IServer server = admin.GetServer(admin.GetEndPoints().Single());
+            string before = null;
+            try
+            {
+                before = (await server.ConfigGetAsync("maxmemory-policy")).Select(p => p.Value).FirstOrDefault();
+                if (before != null)
+                    await server.ConfigSetAsync("maxmemory-policy", "allkeys-lru");
+            }
+            catch (RedisException)
+            {
+                before = null;
+            }
+
+            if (before == null)
+            {
+                // Garnet has no maxmemory-policy; the store then says nothing, which the next test covers.
+                Assert.Ignore(m_image + " has no maxmemory-policy a client can read or set.");
+                return;
+            }
+
+            try
+            {
+                using LogCapture log = new LogCapture();
+                using (RespTokenStore.Connect(m_connection + Timeouts))
+                {
+                }
+                Assert.That(log.Lines, Has.Some.Contains("maxmemory-policy").And.Contains("allkeys-lru"));
+            }
+            finally
+            {
+                await server.ConfigSetAsync("maxmemory-policy", before);
+            }
+        }
+
+        [Test]
+        public void Connect_SaysNothingAboutEvictionOnAServerThatDoesNotEvict()
+        {
+            using LogCapture log = new LogCapture();
+            using (RespTokenStore.Connect(m_connection + Timeouts))
+            {
+            }
+            Assert.That(log.Lines, Has.None.Contains("maxmemory-policy"));
         }
 
         [Test]

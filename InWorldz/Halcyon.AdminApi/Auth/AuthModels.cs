@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Halcyon.AdminApi.Tokens;
+
+namespace Halcyon.AdminApi.Auth
+{
+    /// <summary>The body of <c>POST /v1/auth/login</c>: an avatar's name (<c>First Last</c>) and password.</summary>
+    public sealed record LoginRequest(string Name, string Password);
+
+    /// <summary>The body of <c>POST /v1/tokens</c>: what the service token is for, what it may do, and when it ends (none: when revoked).</summary>
+    public sealed record CreateTokenRequest(string Label, IReadOnlyList<string> Scopes, DateTimeOffset? ExpiresAt);
+
+    /// <summary>A token as the API shows it: everything its principal holds, and never the token or its hash.</summary>
+    public sealed record TokenView(
+        string TokenId,
+        string Kind,
+        Guid UserId,
+        string UserName,
+        IReadOnlyList<string> Scopes,
+        int GodLevel,
+        IReadOnlyList<EstateRole> EstateRoles,
+        DateTimeOffset IssuedAt,
+        DateTimeOffset? ExpiresAt,
+        int? IdleTimeoutSeconds,
+        string Label,
+        string Origin,
+        DateTimeOffset? LastUsedAt)
+    {
+        public static TokenView Of(PrincipalDocument principal, DateTimeOffset? lastUsedAt = null)
+        {
+            return new TokenView(
+                principal.TokenId,
+                principal.Kind.ToString().ToLowerInvariant(),
+                principal.UserId,
+                principal.UserName,
+                principal.Scopes,
+                principal.GodLevel,
+                principal.EstateRoles,
+                principal.IssuedAt,
+                principal.ExpiresAt,
+                principal.IdleTimeout == null ? null : (int)principal.IdleTimeout.Value.TotalSeconds,
+                principal.Label,
+                principal.Origin,
+                lastUsedAt);
+        }
+    }
+
+    /// <summary>A token just issued (login, or a new service token): the token itself, shown this once, and what it holds.</summary>
+    public sealed record NewTokenResult(string Token, string TokenType, TokenView Details)
+    {
+        public static NewTokenResult Of(IssuedToken issued)
+        {
+            return new NewTokenResult(issued.Token, BearerHandler.SchemeName, TokenView.Of(issued.Principal));
+        }
+
+        /// <summary>Leaves the token out, so logging this does not leak it.</summary>
+        public override string ToString()
+        {
+            return "NewTokenResult(" + Details.TokenId + ")";
+        }
+    }
+
+    /// <summary>The answer of <c>GET /v1/tokens</c>: a user's live tokens, oldest first, best effort.</summary>
+    public sealed record TokenListResult(Guid UserId, IReadOnlyList<TokenView> Tokens);
+
+    /// <summary>The answer of a revocation of one token (<c>DELETE /v1/tokens/{id}</c>, <c>POST /v1/auth/logout</c>).</summary>
+    public sealed record RevokeResult(string TokenId, bool Revoked);
+
+    /// <summary>The answer of <c>POST /v1/tokens/revoke-all</c>: every token of the user issued before this moment is refused.</summary>
+    public sealed record RevokeAllResult(Guid UserId, DateTimeOffset NotValidBefore);
+
+    internal static class ApiErrors
+    {
+        public const string InvalidCredentials = "invalid_credentials";
+        public const string InvalidRequest = "invalid_request";
+        public const string ScopeNotHeld = "scope_not_held";
+    }
+}
