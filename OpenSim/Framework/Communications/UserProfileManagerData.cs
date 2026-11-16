@@ -214,6 +214,17 @@ namespace OpenSim.Framework.Communications
             return allPickerList;
         }
         
+        /// <summary>Sets a password in the first plugin that can (the user database; the region-side plugin cannot).</summary>
+        public virtual bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.SetUserPassword(user, passwordHash, passwordSalt, passwordHash2, passwordScheme, passwordMarker))
+                    return true;
+            }
+            return false;
+        }
+
         public virtual bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
         {
             foreach (IUserDataPlugin plugin in m_plugins)

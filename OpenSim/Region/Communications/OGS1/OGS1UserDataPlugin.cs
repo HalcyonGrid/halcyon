@@ -245,6 +245,11 @@ namespace OpenSim.Region.Communications.OGS1
         }
 
         // Passwords are stored and checked on the user server (ADR 0021); a region asks it for nothing of the kind.
+        public bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
+        {
+            return false;
+        }
+
         public bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
         {
             return false;

@@ -125,6 +125,12 @@ namespace OpenSim.Data
         bool UpdateUserProfile(UserProfileData user);
 
         /// <summary>
+        /// Sets an account's password: all five password columns in one statement, unconditionally (a new password from an operator
+        /// or an account API). <see cref="UpdateUserProfile"/> never writes them.
+        /// </summary>
+        bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker);
+
+        /// <summary>
         /// Stores Argon2id for an account that logged in with its legacy hash: one UPDATE that sets passwordHash2, passwordScheme,
         /// passwordMarker and passwordHash (to the same placeholder) <b>only while passwordHash is still the legacy hash that was
         /// verified</b>, so that a website's password reset in between is not overwritten.

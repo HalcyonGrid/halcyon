@@ -1250,9 +1250,6 @@ namespace OpenSim.Framework.Communications
         /// <returns>The UUID of the created user profile.  On failure, returns UUID.Zero</returns>
         public virtual UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid)
         {
-            string salt = Util.RandomString(32);
-            string md5PasswdHash = Util.Md5Hash(Util.Md5Hash(password) + ":" + salt);
-
             UserProfileData userProf = GetUserProfile(firstName, lastName);
             if (userProf != null)
             {
@@ -1265,8 +1262,13 @@ namespace OpenSim.Framework.Communications
             user.ID = uuid;
             user.FirstName = firstName;
             user.SurName = lastName;
-            user.PasswordHash = md5PasswdHash;
-            user.PasswordSalt = salt;
+            // Argon2id from the start, with a placeholder in the old column and no salt (ADR 0021): nothing here writes the MD5 formula.
+            Passwords.HashNewPassword(password, out string phc, out string placeholder);
+            user.PasswordHash = placeholder;
+            user.PasswordSalt = String.Empty;
+            user.PasswordHash2 = phc;
+            user.PasswordScheme = 1;
+            user.PasswordMarker = placeholder;
             user.Created = Util.UnixTimeSinceEpoch();
             user.HomeLookAt = new Vector3(100, 100, 100);
             user.HomeRegionX = regX;
@@ -1308,9 +1310,6 @@ namespace OpenSim.Framework.Communications
         /// <returns>true if the update was successful, false otherwise</returns>
         public virtual bool ResetUserPassword(string firstName, string lastName, string newPassword)
         {
-            string salt = Util.RandomString(32);
-            string md5PasswdHash = Util.Md5Hash(Util.Md5Hash(newPassword) + ":" + salt);
-
             UserProfileData profile = GetUserProfile(firstName, lastName);
 
             if (null == profile)
@@ -1319,11 +1318,21 @@ namespace OpenSim.Framework.Communications
                 return false;
             }
 
-            profile.PasswordHash = md5PasswdHash;
-            profile.PasswordSalt = salt;
+            Passwords.HashNewPassword(newPassword, out string phc, out string placeholder);
 
-            UpdateUserProfile(profile);
+            // Unconditional, and all five columns at once: a password an operator sets replaces whatever is there, including a
+            // website's. The salt is cleared because nothing reads it for an upgraded account but the blocked-account test.
+            if (!m_storage.SetUserPassword(profile.ID, placeholder, String.Empty, phc, 1, placeholder))
+            {
+                m_log.ErrorFormat("[USER CACHE]: Could not store the new password of {0} {1}", firstName, lastName);
+                return false;
+            }
 
+            profile.PasswordHash = placeholder;
+            profile.PasswordSalt = String.Empty;
+            profile.PasswordHash2 = phc;
+            profile.PasswordScheme = 1;
+            profile.PasswordMarker = placeholder;
             return true;
         }
 

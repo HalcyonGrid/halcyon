@@ -426,6 +426,87 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void DenyThenAWebsiteResetIsDeniedAgainButAnOperatorResetFixesIt()
+        {
+            Account account = Register();
+            TestUserManager manager = new TestUserManager(s_users, Cheap(allowLegacy: false));
+            TestLoginService login = new TestLoginService(manager);
+
+            Assert.That(manager.ResetUserPassword(account.First, account.Last, "operator's choice"), Is.True);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("operator's choice")), Is.True, "Argon2id, so deny does not apply");
+
+            WebsiteResets(account, "website's choice");
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("website's choice"), out PasswordOutcome outcome), Is.False);
+            Assert.That(outcome, Is.EqualTo(PasswordOutcome.LegacyDenied));
+        }
+
+        // ---- setting passwords ----
+
+        [Test]
+        public void ResetUserPasswordWritesArgon2idAndAPlaceholderNeverTheLegacyFormula()
+        {
+            Account account = Register();
+            TestUserManager manager = new TestUserManager(s_users, Cheap());
+            TestLoginService login = new TestLoginService(manager);
+            string legacyHash = ReadRow(account).Hash;
+
+            Assert.That(manager.ResetUserPassword(account.First, account.Last, "reset by an operator"), Is.True);
+
+            AssertUpgraded(account, legacyHash);
+            Row row = ReadRow(account);
+            Assert.That(row.Salt, Is.EqualTo(""));
+            Assert.That(row.Hash, Is.Not.EqualTo(Md5(Md5("reset by an operator") + ":")), "not the legacy formula with an empty salt");
+            Assert.That(row.Hash, Is.Not.EqualTo(Md5(Md5("reset by an operator") + ":" + row.Salt)));
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("reset by an operator")), Is.True);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.False);
+            Assert.That(manager.ResetUserPassword(account.First, "Nobody" + Guid.NewGuid().ToString("N"), "x"), Is.False);
+        }
+
+        [Test]
+        public void AddUserWritesArgon2idAndAPlaceholderNeverTheLegacyFormula()
+        {
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString)));
+            TestUserManager manager = new TestUserManager(s_users, Cheap());
+            TestLoginService login = new TestLoginService(manager);
+            string last = WebsiteAccountTests.UniqueSurname();
+
+            UUID id = manager.AddUser("Pw", last, "a brand new account", "added@example.org", 1000, 1000);
+
+            Assert.That(id, Is.Not.EqualTo(UUID.Zero));
+            Account account = new Account { Id = id, Last = last };
+            Row row = ReadRow(account);
+            Assert.That(row.Hash, Has.Length.EqualTo(32).And.Match("^[0-9a-f]{32}$"));
+            Assert.That(row.Marker, Is.EqualTo(row.Hash));
+            Assert.That(row.Hash2, Does.StartWith("$argon2id$v=19$"));
+            Assert.That(row.Scheme, Is.EqualTo(1));
+            Assert.That(row.Salt, Is.EqualTo(""));
+            Assert.That(row.Hash, Is.Not.EqualTo(Md5(Md5("a brand new account") + ":")));
+            Assert.That(login.LogIn("Pw", last, AsViewerSends("a brand new account")), Is.True);
+            Assert.That(login.LogIn("Pw", last, "a brand new account"), Is.True);
+            Assert.That(login.LogIn("Pw", last, AsViewerSends("another")), Is.False);
+        }
+
+        [Test]
+        public void SavingAStaleProfileDoesNotWriteBackAnOldPassword()
+        {
+            // Profile updates used to write passwordHash and passwordSalt from the profile in memory, undoing a website's reset or the upgrade.
+            Account account = Register();
+            UserProfileData stale = s_users.GetUserByUUID(account.Id);
+            TestLoginService login = Login();
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);   // upgrades the row; `stale` is from before
+            Row upgraded = ReadRow(account);
+
+            s_users.UpdateUserProfile(stale);
+
+            Row after = ReadRow(account);
+            Assert.That(after.Hash, Is.EqualTo(upgraded.Hash));
+            Assert.That(after.Hash2, Is.EqualTo(upgraded.Hash2));
+            WebsiteResets(account, "after the upgrade");
+            s_users.UpdateUserProfile(stale);
+            Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("after the upgrade")), Is.True);
+        }
+
+        [Test]
         public void ADatabaseWithoutTheColumnsIsRefusedWithTheCommandToRun()
         {
             string schema = "halcyon_old_" + Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -523,6 +604,7 @@ namespace Halcyon.IntegrationTests
                 allow.LogIn(account.First, account.Last, "$1$not-hex");                        // malformed
                 Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", account);
                 allow.LogIn(account.First, account.Last, AsViewerSends(password));              // blocked
+                new TestUserManager(s_users, Cheap()).ResetUserPassword(account.First, account.Last, password + "-again");
 
                 seen.AddRange(log.Text);
             }

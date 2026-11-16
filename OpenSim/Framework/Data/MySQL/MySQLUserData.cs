@@ -764,7 +764,8 @@ namespace OpenSim.Data.MySQL
                                   string passwordSalt, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
                                   float homeLookAtX, float homeLookAtY, float homeLookAtZ, int created, int lastlogin,
                                   string inventoryURI, string assetURI, string aboutText, string firstText,
-                                  UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner, string ProfileURL)
+                                  UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner, string ProfileURL,
+                                  string passwordHash2 = null, int? passwordScheme = null, string passwordMarker = null)
         {
             m_log.Debug("[MySQLManager]: Inserting profile for " + uuid.ToString());
             string sql =
@@ -773,14 +774,14 @@ namespace OpenSim.Data.MySQL
                 "`homeLocationX`, `homeLocationY`, `homeLocationZ`, `homeLookAtX`, `homeLookAtY`, `homeLookAtZ`, `created`, ";
             sql +=
                 "`lastLogin`, `userInventoryURI`, `userAssetURI`, ";
-            sql += "`profileFirstText`, `profileImage`, `profileFirstImage`, `webLoginKey`, `userFlags`, `godLevel`, `customType`, `partner`, `profileURL`) VALUES ";
+            sql += "`profileFirstText`, `profileImage`, `profileFirstImage`, `webLoginKey`, `userFlags`, `godLevel`, `customType`, `partner`, `profileURL`, `passwordHash2`, `passwordScheme`, `passwordMarker`) VALUES ";
 
             sql += "(?UUID, ?username, ?lastname, ?email, ?passwordHash, ?passwordSalt, ?homeRegion, ?homeRegionID, ";
             sql +=
                 "?homeLocationX, ?homeLocationY, ?homeLocationZ, ?homeLookAtX, ?homeLookAtY, ?homeLookAtZ, ?created, ";
             sql +=
                 "?lastLogin, ?userInventoryURI, ?userAssetURI, ";
-            sql += "?profileFirstText, ?profileImage, ?profileFirstImage, ?webLoginKey, ?userFlags, ?godLevel, ?customType, ?partner, ?profileURL)";
+            sql += "?profileFirstText, ?profileImage, ?profileFirstImage, ?webLoginKey, ?userFlags, ?godLevel, ?customType, ?partner, ?profileURL, ?passwordHash2, ?passwordScheme, ?passwordMarker)";
 
             Dictionary<string, object> parameters = new Dictionary<string, object>();
             parameters["?UUID"] = uuid.ToString();
@@ -789,6 +790,9 @@ namespace OpenSim.Data.MySQL
             parameters["?email"] = email;
             parameters["?passwordHash"] = passwordHash;
             parameters["?passwordSalt"] = passwordSalt;
+            parameters["?passwordHash2"] = (object)passwordHash2 ?? DBNull.Value;
+            parameters["?passwordScheme"] = passwordScheme.HasValue ? (object)passwordScheme.Value : DBNull.Value;
+            parameters["?passwordMarker"] = (object)passwordMarker ?? DBNull.Value;
             parameters["?homeRegion"] = homeRegion;
             parameters["?homeRegionID"] = homeRegionID.ToString();
             parameters["?homeLocationX"] = homeLocX;
@@ -850,7 +854,8 @@ namespace OpenSim.Data.MySQL
                                       user.HomeLookAt.X, user.HomeLookAt.Y, user.HomeLookAt.Z, user.Created,
                                       user.LastLogin, user.UserInventoryURI, user.UserAssetURI,
                                       user.AboutText, user.FirstLifeAboutText, user.Image,
-                                      user.FirstLifeImage, user.WebLoginKey, user.UserFlags, user.GodLevel, user.CustomType, user.Partner, user.ProfileURL);
+                                      user.FirstLifeImage, user.WebLoginKey, user.UserFlags, user.GodLevel, user.CustomType, user.Partner, user.ProfileURL,
+                                      user.PasswordHash2, user.PasswordScheme, user.PasswordMarker);
             }
             catch (Exception e)
             {
@@ -983,8 +988,6 @@ namespace OpenSim.Data.MySQL
         /// <param name="uuid">User ID</param>
         /// <param name="username">First part of the login</param>
         /// <param name="lastname">Second part of the login</param>
-        /// <param name="passwordHash">A salted hash of the users password</param>
-        /// <param name="passwordSalt">The salt used for the password hash</param>
         /// <param name="homeRegion">A regionHandle of the users home region</param>
         /// <param name="homeLocX">Home region position vector</param>
         /// <param name="homeLocY">Home region position vector</param>
@@ -1005,14 +1008,15 @@ namespace OpenSim.Data.MySQL
         /// <param name="webLoginKey">UUID for weblogin Key</param>
         /// <param name="profileURL">Profile  URL text</param>
         /// <returns>Success?</returns>
-        private bool updateUserRow(UUID uuid, string username, string lastname, string email, string passwordHash,
-                                  string passwordSalt, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
+        private bool updateUserRow(UUID uuid, string username, string lastname, string email, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
                                   float homeLookAtX, float homeLookAtY, float homeLookAtZ, int created, int lastlogin,
                                   string inventoryURI, string assetURI, string profileURL, string aboutText, string firstText,
                                   UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner)
         {
             string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = ?email ";
-            sql += ", `passwordHash` = ?passwordHash , `passwordSalt` = ?passwordSalt , ";
+            // The password columns are not written here: a profile read before a login upgraded the account, or before a website
+            // reset its password, would write the old values back. SetUserPassword and the two conditional writes below own them.
+            sql += ", ";
             sql += "`homeRegion` = ?homeRegion , `homeRegionID` = ?homeRegionID, `homeLocationX` = ?homeLocationX , ";
             sql += "`homeLocationY`  = ?homeLocationY , `homeLocationZ` = ?homeLocationZ , ";
             sql += "`homeLookAtX` = ?homeLookAtX , `homeLookAtY` = ?homeLookAtY , ";
@@ -1030,8 +1034,6 @@ namespace OpenSim.Data.MySQL
             parameters["?username"] = username;
             parameters["?lastname"] = lastname;
             parameters["?email"] = email;
-            parameters["?passwordHash"] = passwordHash;
-            parameters["?passwordSalt"] = passwordSalt;
             parameters["?homeRegion"] = homeRegion;
             parameters["?homeRegionID"] = homeRegionID.ToString();
             parameters["?homeLocationX"] = homeLocX;
@@ -1079,7 +1081,7 @@ namespace OpenSim.Data.MySQL
         public override bool UpdateUserProfile(UserProfileData user)
         {
 
-            this.updateUserRow(user.ID, user.FirstName, user.SurName, user.Email, user.PasswordHash, user.PasswordSalt,
+            this.updateUserRow(user.ID, user.FirstName, user.SurName, user.Email,
                               user.HomeRegion, user.HomeRegionID, user.HomeLocation.X, user.HomeLocation.Y,
                               user.HomeLocation.Z, user.HomeLookAt.X,
                               user.HomeLookAt.Y, user.HomeLookAt.Z, user.Created, user.LastLogin,
@@ -1090,6 +1092,33 @@ namespace OpenSim.Data.MySQL
 
 
             return true;
+        }
+
+        public override bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters["?UUID"] = user.ToString();
+            parameters["?passwordHash"] = passwordHash;
+            parameters["?passwordSalt"] = passwordSalt;
+            parameters["?passwordHash2"] = passwordHash2;
+            parameters["?passwordScheme"] = passwordScheme;
+            parameters["?passwordMarker"] = passwordMarker;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    // Not logged with its values: they are credentials.
+                    return conn.QueryNoResults(
+                        "UPDATE users SET `passwordHash` = ?passwordHash, `passwordSalt` = ?passwordSalt, `passwordHash2` = ?passwordHash2, " +
+                        "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker WHERE `UUID` = ?UUID", parameters) > 0;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not set the password of " + user + ": " + e.GetType().Name);
+                return false;
+            }
         }
 
         public override bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
