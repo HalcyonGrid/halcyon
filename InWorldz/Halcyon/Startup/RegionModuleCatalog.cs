@@ -83,6 +83,7 @@ namespace OpenSim
             new RegionModuleEntry("RemoteUserServicesConnector", typeof(OpenSim.Region.CoreModules.ServiceConnectors.User.RemoteUserServicesConnector)),
             new RegionModuleEntry("EnvironmentModule", typeof(OpenSim.Region.CoreModules.World.LightShare.EnvironmentModule)),
             new RegionModuleEntry("MoapModule", typeof(OpenSim.Region.CoreModules.World.Media.Moap.MoapModule)),
+            new RegionModuleEntry("OpenSim.Region.CoreModules.Capabilities.TaskInventoryCapsModule", typeof(OpenSim.Region.CoreModules.Capabilities.TaskInventoryCapsModule)),
             new RegionModuleEntry("TerrainModule", typeof(OpenSim.Region.CoreModules.World.Terrain.TerrainModule)),
             new RegionModuleEntry("WorldMapModule", typeof(OpenSim.Region.CoreModules.World.WorldMap.WorldMapModule)),
             new RegionModuleEntry("FlexiGroups", typeof(OpenSim.Region.OptionalModules.Avatar.FlexiGroups.FlexiGroupsModule)),

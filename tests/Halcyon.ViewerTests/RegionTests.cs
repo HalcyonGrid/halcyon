@@ -40,7 +40,7 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
 
-        private static Primitive.ConstructionData Box()
+        internal static Primitive.ConstructionData Box()
         {
             return new Primitive.ConstructionData
             {

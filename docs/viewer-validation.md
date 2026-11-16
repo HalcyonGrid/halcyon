@@ -153,3 +153,12 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
       from `ViewerAsset` (its setting `UseViewerAssetCap`).
 - [ ] **Aperture off.** With `use_aperture_server` off the region offers no `ViewerAsset` (nor `GetTexture`); the viewer
       falls back to UDP for assets.
+- [ ] **New Script in a prim.** Rez a box, open Edit > Content, press New Script: a script named "New Script" appears at
+      once (no wait for the contents to load), the viewer's log shows a request to `CreateTaskInventoryItem` and none to
+      `RezScript`, the script is running ("Script running" in local chat), and it is still there after reselecting the box.
+- [ ] **New Notecard in a prim.** The same with New Notecard (a newer viewer; Firestorm 7 where the button exists): the notecard is
+      there and opens empty.
+- [ ] **Contents of someone else's object.** Select an object another avatar owns that has items in it and open Content: the
+      items are listed (the viewer's log shows `RequestTaskInventory`), and their descriptions read "(not owner)".
+- [ ] **Contents stay current.** With the Content tab open, add and remove items by dragging: the list follows with no
+      "loading" left on it; reselecting the object does not refetch what has not changed.

@@ -1,5 +1,6 @@
 AgentPreferences
 CopyInventoryFromNotecard
+CreateTaskInventoryItem
 EnvironmentSettings
 EventQueueGet
 FetchInventory2
@@ -22,6 +23,7 @@ ObjectMediaNavigate
 ParcelPropertiesUpdate
 RemoteParcelRequest
 RenderMaterials
+RequestTaskInventory
 ResourceCostSelected
 SimulatorFeatures
 UpdateAgentInformation
