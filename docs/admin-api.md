@@ -1,0 +1,98 @@
+# The admin API
+
+For grid operators and whoever writes a grid website or a script against Halcyon. The `/v1` HTTP/JSON API that replaces the
+remote console, the XML-RPC remote admin and their JWTs (decision: [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md); the
+assembly: [ADR 0031](adr/0031-admin-api-assembly.md)). Its settings are `[AdminApi]` in [configuration.md](configuration.md#adminapi),
+which also says what the RESP server must be. This page grows with the API: the console routes, setting up a store on each
+platform and the examples come with later stages of the work.
+
+## Concepts
+
+**A token** is 64 characters (base64url) that a client sends in every request as `Authorization: Bearer <token>`, and
+**only** there: a request with a token in its URL is refused (`400`, `token_in_query`), and a valid token found in a URL is
+revoked, because URLs end up in proxy and browser logs. A token is shown once, in the answer that issues it; nothing keeps it
+(the store keys a hash of it) and no answer, log line or listing ever shows it again. A token's **identifier** (32 hex
+characters) is what listings show and what `DELETE /v1/tokens/{id}` takes; it is not a credential.
+
+Two kinds of token come from this API:
+
+- **A login** (`POST /v1/auth/login`): an avatar's name and password, checked as the viewer login checks them
+  ([security.md](security.md)). It lapses after `session_idle_minutes` (60) unused, and in any case `session_absolute_hours` (12)
+  after the login. Only accounts with at least `admin_min_god_level` (250) may log in.
+- **A service token** (`POST /v1/tokens`), for automation such as a grid website: made by someone holding `tokens:admin`, with
+  a label, chosen scopes and, if wanted, an absolute expiry; with none it lasts until revoked. It never lapses by idling.
+
+**What a token holds** is fixed when it is issued: its user, its scopes, the god level and estate roles read at that moment.
+It is never changed afterwards. When an account's permissions change (its god level, its estate manager roles, its password
+reset by an operator) Halcyon **revokes every token of that account**, service tokens it made included, in every process at
+once; the next login reads the new permissions. A website that blocks an account by writing the `users` table directly is not
+seen by Halcyon: revoke that account's tokens as well (`POST /v1/tokens/revoke-all?user=`).
+
+**Refusals say nothing.** Every refused token, whether malformed, unknown, revoked or expired, and a request without one, gets
+the same `401` with `WWW-Authenticate: Bearer` and the same body. Every failed login, whether the name does not exist, the
+password is wrong, the account is blocked or its god level is too low, gets the same `401 invalid_credentials`, no sooner than a
+second after it was sent. A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
+every request that needs a token is refused with `503 unavailable` (fail closed); viewers and regions are not affected.
+
+**Logins are throttled** by account name and by address, before the password is looked at: 10 attempts per name and 30 per
+address in 15 minutes, then `429` with `Retry-After` until the window ends, whatever the password. A successful login forgets
+the name's count. See [security.md](security.md#throttled-logins), which also covers viewer logins.
+
+## Scopes
+
+| Scope | Allows |
+| --- | --- |
+| `console:execute` | Running console commands (`POST /v1/console/commands`, a later stage) |
+| `console:read` | Reading console output (`GET /v1/console/stream`, a later stage) |
+| `regions:read`, `regions:write` | Region definitions (a later brief) |
+| `users:read`, `users:write` | Accounts (a later brief) |
+| `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
+| `region:self` | A region process reading its own definition (ADR 0020). Never from a login, never in a service token made here |
+
+Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
+`whoami` need only a valid token.
+
+### What a login gets
+
+Read top to bottom; the first row that applies wins. This is `Scopes.LoginTable` in
+`InWorldz/Halcyon.AdminApi/Auth/Scopes.cs`, and a test holds the two to each other.
+
+| Account | Scopes |
+| --- | --- |
+| God level below `admin_min_god_level` | none: the login is refused |
+| God level 250 or more | `console:execute`, `console:read`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin` |
+| God level from `admin_min_god_level` to 249 (only when the operator sets the minimum below 250) | `console:read`, `regions:read`, `users:read` |
+
+**Estate roles add no scope.** Owning or managing an estate is a right over that estate, not over the grid, so the estates a
+login owns or manages travel in its token (`estateRoles` in `whoami`) for a route that acts on one estate to check, and grant
+nothing grid-wide.
+
+### What a service token gets
+
+The scopes asked for, each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
+lot), from the first seven above (`region:self` is refused). A service token carries **its creator's user id**: revoking
+everything of that administrator, or a change to their permissions, ends the service tokens they made too. A service token
+holding `tokens:admin` can make service tokens with no more than its own scopes.
+
+## Routes
+
+The OpenAPI document of a process's routes is `GET /v1/openapi.json`; `GET /v1/capabilities` lists the route groups it serves.
+Neither needs a token, nor does `GET /v1/health`.
+
+| Route | Needs | What it does |
+| --- | --- | --- |
+| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}` |
+| `POST /v1/auth/logout` | a token | Revokes the token the request carries |
+| `GET /v1/auth/whoami` | a token | What the token holds: `tokenId`, `kind`, `userId`, `userName`, `scopes`, `godLevel`, `estateRoles`, `issuedAt`, `expiresAt`, `idleTimeoutSeconds`, `label`, `origin` |
+| `POST /v1/tokens` `{"label": "...", "scopes": [...], "expiresAt": "2027-01-01T00:00:00Z"}` | `tokens:admin` | Makes a service token (`201`, the token shown this once). `expiresAt` at least a minute and at most ten years ahead, or left out |
+| `GET /v1/tokens[?user=<id>]` | `tokens:admin` | A user's live tokens (the caller's own by default), oldest first: labels, scopes, expiry, last use (to within a minute). For display: best effort |
+| `DELETE /v1/tokens/{id}` | `tokens:admin` | Revokes one token by its identifier; `404` when no live token has it |
+| `POST /v1/tokens/revoke-all?user=<id>` | `tokens:admin` | Revokes every token of that user issued until now, service tokens they made included; logins afterwards work |
+
+Which process serves what: the **user server** serves `auth` and `tokens` (the accounts are there); the **grid server** and a
+**grid region** serve `tokens`; a **standalone simulator** serves `auth` and `tokens`. With `token_store = "resp"` shared by
+all of them, a token from the user server's login works on every process.
+
+Every error is `{"error": "code", "message": "..."}`: `invalid_request` (`400`), `token_in_query` (`400`),
+`unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden` and `scope_not_held` (`403`), `not_found` (`404`),
+`too_many_requests` (`429`), `unavailable` (`503`).

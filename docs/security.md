@@ -76,6 +76,7 @@ The `[Security]` section of `Halcyon.toml`, read by the user server (where a gri
 | `argon2_iterations` | `2` | Passes over that memory, 1 to 64. |
 | `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
 | `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins by account name and by address (below). |
 | `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
 
 The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
@@ -99,7 +100,27 @@ numbers are written to the log at debug level when the server starts. `halcyon-a
 The login secret is what the viewer sends, so **anyone who can read a login on the network can replay it**: that has always been
 true of the viewer protocol and no storage scheme changes it. Serve the login URL over HTTPS (a reverse proxy such as Caddy,
 nginx or HAProxy in front of the user server's port, and an `https://` login URI in the viewers) and keep the user server's
-plain port off the internet. Halcyon does not throttle viewer logins; the proxy is the place to rate-limit them.
+plain port off the internet.
+
+## Throttled logins
+
+Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API
+([admin-api.md](admin-api.md)). Each attempt is counted **before** the password is checked, against the account name (as
+the user table compares names: case and spacing do not matter; only a hash of the name is kept) and against the address it
+comes from (an IPv6 address by its /64). Over the limit, the viewer is told "Too many login attempts. Please wait N minutes"
+whatever the password, so the answer says nothing about the account. A successful login forgets the attempts against its
+name, not those against the address.
+
+| Login | Per name | Per address | Window |
+| --- | --- | --- | --- |
+| Viewer | 20 | 120 (every attempt, right or wrong, so that a household or an event behind one address is not locked out) | 15 minutes |
+| Admin API | 10 | 30 | 15 minutes |
+
+The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
+every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
+never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy every login comes from the
+proxy's address, so the per-address limit then counts everyone together: a flood from one place can make
+others wait. Rate-limit at the proxy as well.
 
 ## If a website works with your grid
 

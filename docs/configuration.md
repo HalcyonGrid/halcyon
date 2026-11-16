@@ -204,6 +204,7 @@ and, in standalone mode, the simulator.
 | `argon2_iterations` | `2` | Passes over that memory. |
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins by name and by address (20 and 120 attempts in 15 minutes); see [security.md](security.md#throttled-logins). |
 | `legacy_password_hashes` | `allow` | `deny` refuses accounts that still have only the old MD5 hash until their password is reset. |
 
 ## [UserServer]
@@ -243,7 +244,7 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `token_store` | `memory` | Where tokens are kept: `memory` (this process only; they vanish on restart) or `resp` (a Valkey, Garnet or Redis server, which every process of a grid that serves the API must share). Each server's default configuration works: the store needs no scripting and no modules. With `resp`, a server that cannot be reached at start-up stops start-up; one that goes away later makes every admin request fail (fail closed) until it is back, and does not affect viewers or regions. |
 | `resp_connection` | none | The RESP server, as StackExchange.Redis writes it (`valkey:6379`, or `valkey:6379,password=...`). One that carries a password is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`, never from a file of settings. Required when `token_store = "resp"`. |
 | `resp_connection_file` | none | Instead of `resp_connection`: a file whose content is the connection (a mounted Kubernetes or Compose secret). Relative to the configuration directory. |
-| `admin_min_god_level` | `250` | The lowest god level that may log in to the API with a password (1 to 255). |
+| `admin_min_god_level` | `250` | The lowest god level that may log in to the API with a password (1 to 255). What a login may do then follows the scope table in [admin-api.md](admin-api.md#scopes). |
 | `session_idle_minutes` | `60` | A login's token lapses after this long unused. |
 | `session_absolute_hours` | `12` | A login's token lapses this long after it was issued, used or not. |
 
@@ -252,8 +253,8 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 The server holds, besides the tokens, each user's **not-valid-before marker**: the record of a revoke-all, which has no expiry.
 If the server loses that key, every token it revoked is valid again. So:
 
-- **It must not evict keys.** Set `maxmemory-policy noeviction` (the default of Valkey and Redis when `maxmemory` is set by
-  you, not by a managed service), or set no `maxmemory`. A full server then refuses writes, which the API reports as unavailable
+- **It must not evict keys.** Keep `maxmemory-policy noeviction` (Valkey's and Redis's default; managed services often
+  change it), or set no `maxmemory`. A full server then refuses writes, which the API reports as unavailable
   (fail closed), instead of quietly dropping a marker. At start-up the API reads the policy (`CONFIG GET`, on a short connection
   of its own) and logs a warning when it is any other; a server that refuses `CONFIG`, as managed ones often do, is not checked.
   Garnet has no eviction of this kind.

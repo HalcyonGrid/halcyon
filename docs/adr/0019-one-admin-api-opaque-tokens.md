@@ -72,3 +72,25 @@ said they agreed only on issue times and markers). **A throttle counter is creat
 counter found without one is dropped. **The server must not lose a marker**: it must not evict keys (`maxmemory-policy
 noeviction`) and should keep an append-only file; the API warns at start-up when the server says otherwise, and
 `docs/configuration.md` says so.
+
+## Implementation note (2026-11-16, handoff brief 10 stage 3; for the owner to confirm)
+
+Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi/Auth/`, [docs/admin-api.md](../admin-api.md)):
+
+- **A service token carries its creator's user id**, not one of its own. So revoking everything of that administrator, and
+  every permission change of theirs (which writes their marker), ends the service tokens they made; the cost is that an
+  administrator who leaves takes the website's token with them, which is the safer failure.
+- **The login scope table** (point 7 gave the scopes, not who gets them): god level 250 or more gets every administrative scope;
+  from `admin_min_god_level` to 249, possible only when an operator lowers the minimum, only `console:read`, `regions:read` and
+  `users:read`. **Estate roles grant no scope**: they travel in the token for a route that acts on one estate to check.
+  `region:self` never comes from a login or a service token made here.
+- **A service token can be given only scopes its creator holds**, and the creator's token is checked again after the new one
+  exists, so a revocation in between leaves nothing behind.
+- **Every route declares its access** (one scope, any token, or none) and the server does not start if one does not.
+- **One answer for every refusal**: one `401` for every refused token, one `401 invalid_credentials` for every failed login,
+  no sooner than a second after the request. A token in a URL is refused and, if valid, revoked.
+- **Logins are throttled** by name and by address in the token store (10 and 30 in 15 minutes for the API; 20 and 120 for
+  viewers, which fail open when the store is away), counted before the password is checked, the address first.
+- **The permission-change hook** writes the marker after a god-level change, an estate manager change and an operator's
+  password reset. Blocking has no code path in Halcyon (the website toolkit writes the `users` table), so it cannot fire for
+  it; the docs tell operators to revoke by hand. A process whose API is off has no store and writes no marker.
