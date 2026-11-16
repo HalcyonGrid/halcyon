@@ -4171,6 +4171,18 @@ namespace OpenSim.Region.Framework.Scenes
             return (groups == null) ? false : groups.Contains(groupId);
         }
 
+        /// <summary>
+        /// Whether a viewer's request to change the group of an object or of an item in a prim from <paramref name="storedGroup"/> to
+        /// <paramref name="requestedGroup"/> is to be believed: clearing it, sending the stored group back and any group the agent
+        /// is in (<see cref="FastConfirmGroupMember(IClientAPI, UUID, UUID)"/>) are; the same rule as for an item in the agent's
+        /// inventory (<see cref="OpenSim.Data.InventoryItemRules.GroupChangeAllowed"/>).
+        /// </summary>
+        public bool MayChangeGroup(IClientAPI client, UUID storedGroup, UUID requestedGroup)
+        {
+            return OpenSim.Data.InventoryItemRules.GroupChangeAllowed(storedGroup, requestedGroup,
+                groupId => FastConfirmGroupMember(client, client.AgentId, groupId));
+        }
+
         public bool FastConfirmGroupMember(UUID agentId, UUID groupId)
         {
             ScenePresence sp = GetScenePresence(agentId);

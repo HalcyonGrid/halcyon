@@ -193,6 +193,18 @@ namespace OpenSim.Data
         }
 
         /// <summary>
+        /// The one rule for a viewer's change of the group of a thing (an item in an agent's inventory, an object, an item in a
+        /// prim): clearing the group is always allowed, sending the stored group back is no change, and any other group only if the
+        /// agent is a member of it. With no way to tell (<paramref name="isGroupMember"/> null) a different group is refused.
+        /// </summary>
+        public static bool GroupChangeAllowed(UUID storedGroup, UUID requestedGroup, Func<UUID, bool> isGroupMember)
+        {
+            return requestedGroup == UUID.Zero
+                || requestedGroup == storedGroup
+                || (isGroupMember != null && isGroupMember(requestedGroup));
+        }
+
+        /// <summary>
         /// The group and group-owned flag to store. The viewer's group picker lists only the groups the agent is in, and a viewer
         /// echoes the stored group and flag on every update, so a request naming any other group is not a viewer's: it is not
         /// believed. The pair is decided together: a group change that cannot be verified keeps both stored values. Returns true
@@ -216,7 +228,7 @@ namespace OpenSim.Data
 
             if (requested.GroupID != stored.GroupID)
             {
-                if (!isMember(requested.GroupID))
+                if (!GroupChangeAllowed(stored.GroupID, requested.GroupID, isGroupMember))
                     return true;   // keep the stored group and flag
                 group = requested.GroupID;
                 groupOwned = false;

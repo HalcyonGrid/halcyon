@@ -1967,6 +1967,13 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     // Enforce the item update contents (fixes exploit, Mantis #611)
                     LimitItemUpdate(itemInfo, currentItem);
+                    // The group too: only one the agent is in (as for an inventory item); the rest of the update applies.
+                    if (!MayChangeGroup(remoteClient, currentItem.GroupID, itemInfo.GroupID))
+                    {
+                        m_log.InfoFormat("[PRIM INVENTORY]: User {0} asked to set the group of item {1} to one they are not in; the item keeps its group",
+                            remoteClient.AgentId, itemID);
+                        itemInfo.GroupID = currentItem.GroupID;
+                    }
                     if (transactionID != UUID.Zero)
                     {
                         IAgentAssetTransactions agentTransactions = this.RequestModuleInterface<IAgentAssetTransactions>();

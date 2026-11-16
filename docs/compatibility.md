@@ -122,8 +122,16 @@ Reading the toolkit's source to build them showed the following; none of it is a
   (`IsGroupMember`, as the rest of the region does). **The inventory service has no group service**, so it passes no
   membership test and keeps the stored group and flag for any change to another group (clearing still works); a
   group set from a viewer that uses AISv3 therefore does not take until the service has a membership source (an
-  owner's question, see the brief 28 review fixes). The region's object `ObjectGroup` handler and the task-inventory
-  update (`UpdateTaskInventory`) still take a group from the viewer unchecked, as before.
+  owner's question, see the brief 28 review fixes).
+- **The same rule applies to an object's group and to a task-inventory item's group (behaviour change).** The region's
+  `ObjectGroup` handler (the object's group, owner only as before) and `UpdateTaskInventory` (the group of an item in a
+  prim) used to set whatever group the packet named, so a modified client could set any group, one the agent is not in.
+  They now follow the item rule, through one helper (`InventoryItemRules.GroupChangeAllowed`, asked of the agent's own
+  client by `Scene.MayChangeGroup`): clearing the group is always allowed, sending the stored group back is no change, and
+  any other group is set only if the agent is in it. A refused group is logged and the object or item keeps its group; the
+  rest of a task item's update applies. Neither packet carries a group-owned flag the region honours (the object
+  has no such flag, and the region ignores the one in `UpdateTaskInventory`), so there is nothing more to check. Firestorm's
+  group picker lists only the agent's groups, so a viewer user sees no change.
 - **The export bit in an item's everyone mask follows the in-world rule.** It is kept only while the item's current and
   base permissions have it and its next-owner mask allows modify, copy and transfer, and is cleared when the
   next-owner mask is reduced (as `SceneObjectPart.UpdatePermissions` does); an item edit could set it with
