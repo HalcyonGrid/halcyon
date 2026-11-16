@@ -596,6 +596,63 @@ namespace Halcyon.IntegrationTests
             Assert.That(stored.Flags & (uint)InventoryItemFlags.ObjectSlamPerm, Is.Not.EqualTo(0u), "and the slam flag with it");
         }
 
+        /// <summary>Stands in for the asset transaction module: takes the item the region hands it and says it was handled.</summary>
+        private sealed class CapturingTransactions : OpenSim.Region.Framework.Interfaces.IAgentAssetTransactions
+        {
+            public InventoryItemBase Item;
+
+            public bool HandleItemUpdateFromTransaction(IClientAPI remoteClient, UUID transactionID, InventoryItemBase item)
+            {
+                Item = item;
+                return true;
+            }
+
+            public void HandleItemCreationFromTransaction(IClientAPI remoteClient, UUID transactionID, UUID folderID, uint callbackID,
+                string description, string name, sbyte invType, sbyte type, byte wearableType, uint nextOwnerMask) { }
+
+            public void HandleTaskItemUpdateFromTransaction(IClientAPI remoteClient, SceneObjectPart part, UUID transactionID, TaskInventoryItem item) { }
+
+            public void RemoveAgentAssetTransactions(UUID userID) { }
+        }
+
+        [Test]
+        public void TheTransactionPathGetsTheItemTheRulesDecided()
+        {
+            // Review finding 8 of brief 28: a notecard saved over UDP with a transaction is stored by the asset transaction module
+            // from the item the region decided (the rules applied), not from the viewer's block.
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
+            {
+                AssetID = UUID.Random(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = Objects.ID,
+                Name = "note", Description = "", CreatorId = m_agent.ToString(),
+                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = (uint)PermissionMask.Copy,
+            };
+            m_storage.CreateItem(item);
+
+            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
+            update.Name = "note, saved";
+            update.EveryOnePermissions = 0;
+            update.BasePermissions = 0;                           // a viewer cannot change the base
+            update.InvType = (int)InventoryType.Object;           // nor the type
+
+            CapturingTransactions transactions = new CapturingTransactions();
+            m_scene.RegisterModuleInterface<OpenSim.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
+            try
+            {
+                m_scene.UpdateInventoryItemAsset(m_client, UUID.Random(), item.ID, update);
+            }
+            finally
+            {
+                m_scene.UnregisterModuleInterface<OpenSim.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
+            }
+
+            Assert.That(transactions.Item, Is.Not.Null, "the transaction module was asked");
+            Assert.That(transactions.Item.Name, Is.EqualTo("note, saved"));
+            Assert.That(transactions.Item.EveryOnePermissions, Is.EqualTo(0u), "a mask of 0 is none");
+            Assert.That(transactions.Item.BasePermissions, Is.EqualTo(full), "the base is the stored one");
+            Assert.That(transactions.Item.InvType, Is.EqualTo((int)InventoryType.Notecard), "and the type");
+        }
+
         [Test]
         public void TheGroupsStorageMakesItsOwnRootAndAnAccountsDoesNot()
         {

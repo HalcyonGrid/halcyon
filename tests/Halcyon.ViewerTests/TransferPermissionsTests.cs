@@ -688,6 +688,50 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// Brief 28 review finding 8: a recipient's edit of the everyone mask before the first rez (the slam path for everyone) reaches
+        /// the rezzed object, limited by what the item's current mask allows.
+        /// </summary>
+        [Test]
+        public async Task TheRecipientEditsEveryoneBeforeRezzingAndTheObjectGetsIt()
+        {
+            await using Avatar creator = await Avatar.LogIn(await World.CreateAccount());
+            await using Avatar recipient = await Avatar.LogIn(await World.CreateAccount());
+
+            StoredItem given = await creator.Give(await MakeObject(creator, Unique("everyone edit"), Mct), recipient);
+            Assert.That(given.Everyone, Is.EqualTo(0u), "a give clears everyone");
+
+            recipient.Update(given, b => b.EveryoneMask = C);
+            given = await StoredWhen(recipient.Account, given.Id, i => i.Everyone == C, "the recipient's everyone edit to be stored");
+
+            ObjectMasks masks = await recipient.PropertiesOf((await recipient.Rez(given)).Single());
+            Assert.That(masks.Everyone & Mct, Is.EqualTo(C), "anyone can copy, as the recipient set: " + masks);
+            Assert.That(masks.Owner & Mct, Is.EqualTo(Mct), masks.ToString());
+        }
+
+        /// <summary>
+        /// The possible UDP rename bug the first review could not settle (STATUS, Brief 28 review): name a box over UDP, take it, rename
+        /// the item over UDP, asserting the name at each step so a failure says which step drops it.
+        /// </summary>
+        [Test]
+        public async Task ANameSentOverUdpIsKeptByTheObjectTheTakenItemAndAnItemRename()
+        {
+            await using Avatar owner = await Avatar.LogIn(await World.CreateAccount());
+
+            string name = Unique("named box");
+            Primitive box = await owner.BuildBox(name, Mct);
+            // Asked again until the name shows (the properties BuildBox waited on may predate the name), so a name that never arrives fails here.
+            ObjectMasks properties = await owner.PropertiesOf(box, m => m.Name == name, "step 1: the box named " + name + " (ObjectName then ObjectProperties)");
+            Assert.That(properties.Name, Is.EqualTo(name), "step 1: ObjectName then ObjectProperties");
+
+            StoredItem item = await owner.Take(box);
+            Assert.That(item.Name, Is.EqualTo(name), "step 2: the item taken from the named box");
+
+            string renamed = Unique("renamed item");
+            owner.Update(item, b => b.Name = Utils.StringToBytes(renamed));
+            await StoredWhen(owner.Account, item.Id, i => i.Name == renamed, "step 3: the item renamed over UDP");
+        }
+
         [Test]
         public async Task AWornItemsPermissionChangeIsRefusedAndAllowedAfterTakingItOff()
         {

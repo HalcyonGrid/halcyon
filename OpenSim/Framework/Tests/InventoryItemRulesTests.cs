@@ -230,6 +230,24 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void ARenameOfAWornItemThatCarriesAnEveryoneMaskOfZeroIsRefusedWhileTheStoredOneIsNotZero()
+        {
+            // A consequence of "a mask of 0 is none": viewers send every mask on every update, so a rename that carries everyone 0
+            // changes a worn item's permissions when the stored everyone mask is not 0 (review finding 7, compatibility.md).
+            InventoryItemBase stored = Stored();
+            stored.EveryOnePermissions = (uint)PermissionMask.Copy;
+            InventoryItemBase rename = (InventoryItemBase)stored.Clone();
+            rename.Name = "renamed";
+            rename.EveryOnePermissions = 0;
+
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, true).Refused, Is.EqualTo(InventoryItemRule.WornPermissions));
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, false).Item.Name, Is.EqualTo("renamed"), "not worn: allowed");
+
+            rename.EveryOnePermissions = stored.EveryOnePermissions;
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, stored, rename, true).Item.Name, Is.EqualTo("renamed"), "carrying the stored mask: allowed");
+        }
+
+        [Test]
         public void AnotherAgentsItemIsRefusedAndACreationDateOfZeroIsNow()
         {
             InventoryItemBase stored = Stored();
