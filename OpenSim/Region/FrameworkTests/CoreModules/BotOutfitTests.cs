@@ -83,10 +83,10 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             return asset;
         }
 
-        private AssetBase WearableAsset(int type, AssetType assetType = AssetType.Clothing, bool withType = true)
+        private AssetBase WearableAsset(int type, AssetType assetType = AssetType.Clothing)
         {
             string text = "LLWearable version 22\nA shirt\n\n\tpermissions 0\n\t{\n\t\tbase_mask\t7fffffff\n\t}\n"
-                + (withType ? "type " + type + "\n" : "")
+                + "type " + type + "\n"
                 + "parameters 0\ntextures 0\n";
             var asset = new AssetBase(UUID.Random(), "wearable") { Type = (sbyte)assetType, Data = Encoding.UTF8.GetBytes(text) };
             m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
@@ -202,7 +202,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         [Test]
-        public void AnAssetThatIsNeitherAnObjectNorAWearableIsRefused()
+        public void AnAssetThatIsNotAnObjectIsRefused()
         {
             SaveOutfit("Guard");
             var texture = new AssetBase(UUID.Random(), "texture") { Type = (sbyte)AssetType.Texture, Data = new byte[] { 1, 2, 3 } };
@@ -211,7 +211,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             var result = Add("Guard", "Picture", texture, 6, out string reason);
 
             Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
-            Assert.That(reason, Does.Contain("clothing").And.Contain("object"));
+            Assert.That(reason, Does.Contain("not an object"));
         }
 
         [Test]
@@ -622,50 +622,22 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             }
         }
 
-        [Test]
-        public void AWearableReplacesTheOutfitsWearableOfItsType()
+        [TestCase(AssetType.Clothing)]
+        [TestCase(AssetType.Bodypart)]
+        public void AWearableIsRefusedBecauseABotsLooksAreItsBakedTexturesAndNothingBakesForABot(AssetType type)
         {
+            // Recording it in the outfit would say success for something no viewer shows, and store an asset id whose own
+            // permissions nobody checked (owner's decision, 2026-11-16). It can come back when something bakes for bots.
             SaveOutfit("Guard");
-            AssetBase shirt = WearableAsset(AvatarWearable.SHIRT);
-            UUID item = UUID.Random();
+            AssetBase wearable = WearableAsset(AvatarWearable.SHIRT, type);
+            int writes = m_comms.Outfits.Writes;
 
-            var result = m_manager.AddOutfitItem(m_owner, "Guard", item, "Shirt", shirt.FullID, 0, out string reason);
+            var result = m_manager.AddOutfitItem(m_owner, "Guard", UUID.Random(), "Shirt", wearable.FullID, 0, out string reason);
 
-            Assert.That(result, Is.EqualTo(BotOutfitResult.Success), reason);
-            AvatarWearable worn = m_comms.Outfits.GetBotOutfit(m_owner, "Guard").GetWearableOfType(AvatarWearable.SHIRT);
-            Assert.That(worn.AssetID, Is.EqualTo(shirt.FullID));
-            Assert.That(worn.ItemID, Is.EqualTo(item));
-
-            AssetBase second = WearableAsset(AvatarWearable.SHIRT);
-            m_manager.AddOutfitItem(m_owner, "Guard", UUID.Random(), "Other shirt", second.FullID, 0, out _);
-            Assert.That(m_comms.Outfits.GetBotOutfit(m_owner, "Guard").GetWearableOfType(AvatarWearable.SHIRT).AssetID, Is.EqualTo(second.FullID));
-            Assert.That(Attachments("Guard"), Is.Empty, "a wearable is not an attachment");
-        }
-
-        [Test]
-        public void ABodyPartIsAWearableToo()
-        {
-            SaveOutfit("Guard");
-            AssetBase skin = WearableAsset(AvatarWearable.SKIN, AssetType.Bodypart);
-
-            var result = m_manager.AddOutfitItem(m_owner, "Guard", UUID.Random(), "Skin", skin.FullID, 0, out string reason);
-
-            Assert.That(result, Is.EqualTo(BotOutfitResult.Success), reason);
-            Assert.That(m_comms.Outfits.GetBotOutfit(m_owner, "Guard").GetWearableOfType(AvatarWearable.SKIN).AssetID, Is.EqualTo(skin.FullID));
-        }
-
-        [Test]
-        public void AWearableAssetWithNoTypeOrAnImpossibleOneIsRefused()
-        {
-            SaveOutfit("Guard");
-
-            var noType = m_manager.AddOutfitItem(m_owner, "Guard", UUID.Random(), "Odd", WearableAsset(0, withType: false).FullID, 0, out string reason1);
-            var tooHigh = m_manager.AddOutfitItem(m_owner, "Guard", UUID.Random(), "Odd", WearableAsset(99).FullID, 0, out string reason2);
-
-            Assert.That(noType, Is.EqualTo(BotOutfitResult.Error));
-            Assert.That(reason1, Does.Contain("type"));
-            Assert.That(tooHigh, Is.EqualTo(BotOutfitResult.Error));
-            Assert.That(reason2, Does.Contain("type"));
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("baked textures").And.Contain("not supported"));
+            Assert.That(m_comms.Outfits.Writes, Is.EqualTo(writes));
+            Assert.That(m_comms.Outfits.GetBotOutfit(m_owner, "Guard").GetWearableOfType(AvatarWearable.SHIRT).AssetID, Is.Not.EqualTo(wearable.FullID), "the outfit's shirt is not the one refused");
         }
 
         [Test]
@@ -775,19 +747,6 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
 
             Assert.That(result, Is.EqualTo(BotOutfitResult.Error), "an empty name matches nothing: it is refused, not a wildcard");
             Assert.That(Attachments("Guard"), Has.Count.EqualTo(1));
-        }
-
-        [Test]
-        public void AWearableCannotBeRemovedOnlyReplaced()
-        {
-            SaveOutfit("Guard");
-            AssetBase shirt = WearableAsset(AvatarWearable.SHIRT);
-            m_manager.AddOutfitItem(m_owner, "Guard", UUID.Random(), "Shirt", shirt.FullID, 0, out _);
-
-            var result = m_manager.RemoveOutfitItem(m_owner, "Guard", "Shirt", out _);
-
-            Assert.That(result, Is.EqualTo(BotOutfitResult.NotFound));
-            Assert.That(m_comms.Outfits.GetBotOutfit(m_owner, "Guard").GetWearableOfType(AvatarWearable.SHIRT).AssetID, Is.EqualTo(shirt.FullID));
         }
 
         [Test]

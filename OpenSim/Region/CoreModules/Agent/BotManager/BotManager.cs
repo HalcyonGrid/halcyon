@@ -892,30 +892,22 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
 
             // What is added is checked before the outfit is read, so a refusal never touches it.
-            AvatarAttachment attachment = null;
-            AvatarWearable wearable = null;
-            int newLandImpact = 0;
-            if (asset.Type == (sbyte)AssetType.Object)
+            if (asset.Type == (sbyte)AssetType.Clothing || asset.Type == (sbyte)AssetType.Bodypart)
             {
-                if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out newLandImpact, out reason))
-                    return BotOutfitResult.Error;
-                attachment = new AvatarAttachment(attachPoint, itemID, assetID) { Source = AvatarAttachment.SourcePrimAsset, Name = itemName };
-            }
-            else if (asset.Type == (sbyte)AssetType.Clothing || asset.Type == (sbyte)AssetType.Bodypart)
-            {
-                int type;
-                if (!TryReadWearableType(asset.Data, out type))
-                {
-                    reason = "'" + itemName + "' does not hold a wearable of a type this grid knows (it has no type, or one out of range).";
-                    return BotOutfitResult.Error;
-                }
-                wearable = new AvatarWearable(type, itemID, assetID);
-            }
-            else
-            {
-                reason = "'" + itemName + "' is not clothing, a body part or an object.";
+                reason = "'" + itemName + "' is clothing or a body part: a bot's looks are its baked textures and nothing bakes for a bot, so wearables are not supported (objects are).";
                 return BotOutfitResult.Error;
             }
+
+            if (asset.Type != (sbyte)AssetType.Object)
+            {
+                reason = "'" + itemName + "' is not an object.";
+                return BotOutfitResult.Error;
+            }
+
+            int newLandImpact;
+            if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out newLandImpact, out reason))
+                return BotOutfitResult.Error;
+            AvatarAttachment attachment = new AvatarAttachment(attachPoint, itemID, assetID) { Source = AvatarAttachment.SourcePrimAsset, Name = itemName };
 
             lock (m_outfitEditLock)
             {
@@ -927,20 +919,13 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 }
 
                 outfit.Owner = ownerID;
-                if (attachment != null)
-                {
-                    List<AvatarAttachment> attachments = outfit.GetAttachments()
-                        .Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal))   // the same item again replaces it
-                        .ToList();
-                    if (!CheckOutfitTotals(ownerID, attachments, newLandImpact, itemName, out reason))
-                        return BotOutfitResult.Error;
-                    attachments.Add(attachment);
-                    outfit.SetAttachments(attachments);
-                }
-                else
-                {
-                    outfit.SetWearable(wearable);
-                }
+                List<AvatarAttachment> attachments = outfit.GetAttachments()
+                    .Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal))   // the same item again replaces it
+                    .ToList();
+                if (!CheckOutfitTotals(ownerID, attachments, newLandImpact, itemName, out reason))
+                    return BotOutfitResult.Error;
+                attachments.Add(attachment);
+                outfit.SetAttachments(attachments);
 
                 if (!StoreOutfit(ownerID, outfitName, outfit, out reason))
                     return BotOutfitResult.Error;
@@ -1026,28 +1011,6 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
             reason = null;
             return true;
-        }
-
-        /// <summary>The wearable type a clothing or body part asset says it is (its "type" line), if it is one a bot outfit can hold.</summary>
-        private static bool TryReadWearableType(byte[] data, out int type)
-        {
-            type = -1;
-            if (data == null)
-                return false;
-
-            using (System.IO.StringReader reader = new System.IO.StringReader(Encoding.UTF8.GetString(data)))
-            {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    if (!line.StartsWith("type ", StringComparison.Ordinal))
-                        continue;
-
-                    return Int32.TryParse(line.Substring(5).Trim(), out type) && type >= 0 && type < AvatarWearable.MAX_WEARABLES;
-                }
-            }
-
-            return false;
         }
 
         public BotOutfitResult RemoveOutfitItem(UUID ownerID, string outfitName, string itemName, out string reason)

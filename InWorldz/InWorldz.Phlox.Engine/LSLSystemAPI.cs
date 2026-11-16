@@ -17704,9 +17704,11 @@ namespace InWorldz.Phlox.Engine
         /// botOutfitAdd (HalcyonGrid/phlox#9): add an item of this prim's inventory to a saved bot outfit, without copying it
         /// anywhere. A Halcyon function, so there is no Second Life behaviour to follow. Returns BOT_SUCCESS, BOT_NOT_FOUND
         /// (no such item here, or no such outfit) or BOT_ERROR, with the reason shouted to the owner as the other bot
-        /// functions do. The item must be in this prim (not another link), be owned by the prim's owner, be a clothing, body
-        /// part or object item, and be copyable; the outfit is the owner's. These are checked now and only now: the outfit
-        /// keeps the asset and goes on working if the item or the prim is deleted or given away.
+        /// functions do. The item must be in this prim (not another link), be owned by the prim's owner, be an object, and be
+        /// copyable; the outfit is the owner's. Clothing and body parts are refused (BOT_ERROR): a bot's looks are its baked
+        /// textures and nothing bakes for a bot, so a wearable would be recorded and change nothing. The item and the prim are
+        /// checked now and only now: the outfit keeps the asset and goes on working if the item or the prim is deleted or
+        /// given away (the object is checked again when a bot wears it).
         /// </summary>
         public int BotOutfitAddCore(string outfitName, string itemName, int attachPoint, out string reason)
         {
@@ -17742,9 +17744,15 @@ namespace InWorldz.Phlox.Engine
                 return ScriptBaseClass.BOT_ERROR;
             }
 
-            if (item.Type != (int)AssetType.Object && item.Type != (int)AssetType.Clothing && item.Type != (int)AssetType.Bodypart)
+            if (item.Type == (int)AssetType.Clothing || item.Type == (int)AssetType.Bodypart)
             {
-                reason = "'" + itemName + "' is not clothing, a body part or an object.";
+                reason = "'" + itemName + "' is clothing or a body part: a bot's looks are its baked textures and nothing bakes for a bot, so wearables are not supported (objects are).";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            if (item.Type != (int)AssetType.Object)
+            {
+                reason = "'" + itemName + "' is not an object.";
                 return ScriptBaseClass.BOT_ERROR;
             }
 

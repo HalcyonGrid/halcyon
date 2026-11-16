@@ -7,8 +7,6 @@ itemName - the name of the attachment. The match is exact, including the case. A
 
 Returns BOT_SUCCESS, BOT_NOT_FOUND (no such outfit, or no attachment of that name in it) or BOT_ERROR (an empty name). The reason is said on the debug channel.
 
-Only attachments are removed. Clothing and body parts can only be replaced (botOutfitAdd of another item of the same type).
-
 The bots that already wear the outfit are not changed; botChangeOutfit applies it again.
 
 Example: bot Outfit From Prim.lsl
