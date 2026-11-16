@@ -217,6 +217,7 @@ Read by the user server only (ADR 0028).
 | Key | Default | What it does |
 | --- | --- | --- |
 | `startup_console_commands_file` | none | A file of console commands the user server runs once its modules have registered them and before it reports it has started: `ensure user <first> <last> <pass> <x> <y> <email> [<uuid>]` makes an account if no account has that name and leaves an existing one alone. The Compose grids make their test account this way. `${NAME}` in a line is replaced by the environment variable of that name. A different key from `[Startup]`'s, because the simulator reads the same `Halcyon.toml`. |
+| `profile_cache_seconds` | `0` | How long the user server may serve a profile, a name or a name lookup from memory without reading MySQL again, from 0 to 60 (more stops the start-up). `0` keeps none: every read is from the database, so every copy of the user server sees a change at once, which is what a grid with more than one copy needs (ADR 0032). A value above 0 lowers the load on the database and means a profile field, a name or a god level changed by another copy or by the website toolkit shows up on every copy at most that many seconds late. A session is never kept, whatever this is set to. Environment: `HALCYON__USERSERVER__PROFILE_CACHE_SECONDS`. |
 
 ## [Health]
 

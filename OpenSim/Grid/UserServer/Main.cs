@@ -90,6 +90,9 @@ namespace OpenSim.Grid.UserServer
         /// <summary>[UserServer] startup_console_commands_file: a file of console commands to run at start-up.</summary>
         private string m_startupCommandsFile;
 
+        /// <summary>[UserServer] profile_cache_seconds: how long a profile may be served without reading storage again (0 to 60, default 0).</summary>
+        private int m_profileCacheSeconds;
+
         public static void Main(string[] args)
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).
@@ -229,6 +232,14 @@ namespace OpenSim.Grid.UserServer
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
 
+            // A copy of the user server keeps no session, and by default no profile, so that every copy answers from the database
+            // (ADR 0032). An operator whose database cannot take the reads may allow a few seconds; that is then how stale a profile
+            // can be on every copy.
+            m_profileCacheSeconds = defaultConfig.Configs["UserServer"]?.GetInt("profile_cache_seconds", 0) ?? 0;
+            if (m_profileCacheSeconds < 0 || m_profileCacheSeconds > UserDataCaching.MaxUserServerProfileSeconds)
+                throw new InvalidOperationException("[UserServer] profile_cache_seconds is " + m_profileCacheSeconds
+                    + "; it must be from 0 to " + UserDataCaching.MaxUserServerProfileSeconds + " (0 keeps no profile in memory).");
+
             // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
             Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));
 
@@ -267,7 +278,9 @@ namespace OpenSim.Grid.UserServer
             CommunicationsManager commsManager = new UserServerCommsManager();
 
             //setup database access service, for now this has to be created before the other modules.
-            m_userDataBaseService = new UserDataBaseService(commsManager);
+            m_userDataBaseService = new UserDataBaseService(commsManager, UserDataCaching.UserServer(m_profileCacheSeconds));
+            m_log.InfoFormat("[STARTUP]: User data: sessions are read from storage on every check; profile cache {0}",
+                m_profileCacheSeconds == 0 ? "off (0 seconds)" : m_profileCacheSeconds + " seconds");
             m_userDataBaseService.Initialize(this);
             RegisterInterface<UserDataBaseService>(m_userDataBaseService);
 
