@@ -92,10 +92,22 @@ namespace InWorldz.Phlox.Engine.Tests
             byte[] sealedBytes = Convert.FromHexString(c[6]);
             foreach (string codec in new[] { "base16", "base64", "base64-safe", "base4096", "uuid" })
             {
-                string text = "HAL2:" + (codec == "base64" ? c[7] : h.Encode(sealedBytes, codec));
+                // base64 and base4096 texts come from the fixture (the script's own implementations), the others from the codec
+                string body = codec == "base64" ? c[7] : codec == "base4096" ? c[8] : h.Encode(sealedBytes, codec);
+                string text = "HAL2:" + body;
                 Assert.That(h.Call(text, "aes", 0, "key", c[2], "output codec", codec, "context", c[4]), Is.EqualTo(expected), codec);
             }
             AssertSilent();
+        }
+
+        [TestCaseSource(nameof(KnownAnswerLines))]
+        public void TheCodecsWriteTheFixtureTextForTheKnownAnswer(string[] c)
+        {
+            // the base4096 text of the fixture is the script's implementation of the codec's definition: the encoder agrees with it
+            byte[] sealedBytes = Convert.FromHexString(c[6]);
+            Assert.That(h.Encode(sealedBytes, "base4096"), Is.EqualTo(c[8]));
+            Assert.That(h.Encode(sealedBytes, "base64"), Is.EqualTo(c[7]));
+            Assert.That(h.Decode(c[8], "base4096"), Is.EqualTo(sealedBytes));
         }
 
         [TestCaseSource(nameof(KnownAnswerLines))]
@@ -220,16 +232,23 @@ namespace InWorldz.Phlox.Engine.Tests
 
         // ---- tampering: every one returns "", says nothing, throws nothing ---------------------------------------------
 
+        // the codecs a ciphertext can be written in; the authentication is of the bytes, so each is tried the same way
+        private static readonly string[] Codecs = { "base64", "base64-safe", "base16", "uuid", "base4096" };
+
         [Test]
         public void EveryBitOfNonceCiphertextAndTagIsAuthenticated()
         {
             byte[] sealedBytes = h.Decode(Encrypt("hi there", "output codec", "base64").Substring(5), "base64");
             Assert.That(sealedBytes, Has.Length.EqualTo(24 + 8 + 16));
-            for (int bit = 0; bit < sealedBytes.Length * 8; bit++)
+            foreach (string codec in Codecs)
             {
-                byte[] copy = (byte[])sealedBytes.Clone();
-                copy[bit / 8] ^= (byte)(1 << (bit % 8));
-                Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(copy), "output codec", "base64"), Is.EqualTo(""), "bit " + bit);
+                Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes, codec), "output codec", codec), Is.EqualTo("hi there"), codec);
+                for (int bit = 0; bit < sealedBytes.Length * 8; bit++)
+                {
+                    byte[] copy = (byte[])sealedBytes.Clone();
+                    copy[bit / 8] ^= (byte)(1 << (bit % 8));
+                    Assert.That(Decrypt("HAL2:" + h.Encode(copy, codec), "output codec", codec), Is.EqualTo(""), codec + " bit " + bit);
+                }
             }
             AssertSilent();
         }
@@ -238,11 +257,14 @@ namespace InWorldz.Phlox.Engine.Tests
         public void TruncationAndExtensionAreRefused()
         {
             byte[] sealedBytes = h.Decode(Encrypt("hi there", "output codec", "base64").Substring(5), "base64");
-            for (int length = 0; length < sealedBytes.Length; length++)
-                Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(sealedBytes, 0, length), "output codec", "base64"), Is.EqualTo(""), "length " + length);
-            foreach (byte extra in new byte[] { 0, 1, 255 })
-                Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(sealedBytes.Append(extra).ToArray()), "output codec", "base64"), Is.EqualTo(""));
-            Assert.That(Decrypt("HAL2:" + Convert.ToBase64String(sealedBytes.Concat(sealedBytes).ToArray()), "output codec", "base64"), Is.EqualTo(""));
+            foreach (string codec in Codecs)
+            {
+                for (int length = 0; length < sealedBytes.Length; length++)
+                    Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes.Take(length).ToArray(), codec), "output codec", codec), Is.EqualTo(""), codec + " length " + length);
+                foreach (byte extra in new byte[] { 0, 1, 255 })
+                    Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes.Append(extra).ToArray(), codec), "output codec", codec), Is.EqualTo(""), codec);
+                Assert.That(Decrypt("HAL2:" + h.Encode(sealedBytes.Concat(sealedBytes).ToArray(), codec), "output codec", codec), Is.EqualTo(""), codec);
+            }
             AssertSilent();
         }
 

@@ -37,6 +37,31 @@ def escape(text: str) -> str:
     return "".join(out)
 
 
+def base4096(data: bytes) -> str:
+    """The base4096 codec of iwStringCodec, written again from the definition of the codec in
+    LSLSystemAPI.CodecUtil.EncodeBase4k (the public-domain LSL "Base 4096" of Adam Wozniak and Doran Zemlja), not
+    from its code: the bytes are read as nibbles, three nibbles A, B, C make one character, and the character is the
+    UTF-8 sequence E<A'> <D><B> B<C> (hex nibbles of the three bytes), where D is 0xB and A' is A, except that
+    A = 0, 0xD and 0xF become A' = 0xE with D = 8, 9 and 0xA. A last group of fewer than three nibbles is filled with
+    zero nibbles, and one "=" is written for a group that lacks one nibble, two for a group that lacks two.
+    This is an independent implementation of that definition, not an independent source for it: there is none."""
+    nibbles = []
+    for byte in data:
+        nibbles += [byte >> 4, byte & 0xF]
+    out = []
+    padding = 0
+    for i in range(0, len(nibbles), 3):
+        group = nibbles[i:i + 3]
+        padding = 3 - len(group)
+        a, b, c = (group + [0, 0])[:3]
+        d = 0xB
+        if a in (0x0, 0xD, 0xF):
+            d = {0x0: 0x8, 0xD: 0x9, 0xF: 0xA}[a]
+            a = 0xE
+        out.append(bytes([0xE0 | a, (d << 4) | b, 0xB0 | c]).decode("utf-8"))
+    return "".join(out) + "=" * padding
+
+
 def seq(start: int, length: int) -> bytes:
     return bytes((start + i) & 0xFF for i in range(length))
 
@@ -65,10 +90,11 @@ print("# make-iwstringcodec-aes-v2.py with the Python `cryptography` package, ve
     importlib.metadata.version("cryptography"), ".".join(map(str, sys.version_info[:3]))))
 print("# Regenerate only when the format changes on purpose (that is a new version, HAL3:).")
 print("#")
-print("# v2  id  key(hex)  nonce(hex)  context  plaintext(UTF-8 hex)  sealed(hex)  base64")
-print("#   sealed is nonce || ciphertext || tag; base64 is the text after the HAL2: prefix with the base64 codec.")
+print("# v2  id  key(hex)  nonce(hex)  context  plaintext(UTF-8 hex)  sealed(hex)  base64  base4096")
+print("#   sealed is nonce || ciphertext || tag; base64 and base4096 are sealed in those codecs (the text after the HAL2: prefix).")
+print("#   base4096 is written by the script's own implementation of the codec's definition (see base4096() there), escaped as below.")
 print("#   context is written as in IwStringCodecFixtureFile (ASCII, \\uXXXX for everything else).")
 for case_id, key, nonce, context, plaintext in CASES:
     sealed = seal(key, nonce, context, plaintext)
     print("\t".join(["v2", case_id, key.hex(), nonce.hex(), escape(context), plaintext.hex(), sealed.hex(),
-                     base64.b64encode(sealed).decode()]))
+                     base64.b64encode(sealed).decode(), escape(base4096(sealed))]))
