@@ -409,15 +409,18 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await Store.ValidateAsync(after.Token)).IsValid, Is.False);
         }
 
-        [Test]
-        public async Task RevokeAll_ConcurrentCallsNeverLowerTheMarker()
+        [TestCase(24)]
+        [TestCase(64)]
+        [TestCase(200)]
+        public async Task RevokeAll_ManyConcurrentCallsAllSucceedAndTheMarkerNeverGoesBack(int callers)
         {
-            // Two writers of the marker at once (an administrator's revoke-all and the permission-change hook): whichever
-            // lands last must not write an older marker over a newer one (review M1).
+            // Review F6: contention between callers must not make a call give up and report the store as down (it used to, past
+            // about 30 callers). That the marker never goes back is held by the deterministic RESP test
+            // (RevokeAll_AMarkerWrittenBetweenTheReadAndTheWriteIsNotLowered): a race of this kind is too rarely lost to be a test.
             Guid user = Guid.NewGuid();
-            for (int round = 0; round < 5; round++)
+            for (int round = 0; round < 3; round++)
             {
-                DateTimeOffset[] markers = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Run(() => Store.RevokeAllAsync(user))));
+                DateTimeOffset[] markers = await Task.WhenAll(Enumerable.Range(0, callers).Select(i => Task.Run(() => Store.RevokeAllAsync(user))));
                 DateTimeOffset highest = markers.Max();
 
                 // A token issued just before the highest marker any call returned must be refused: the marker in force is at least that.
