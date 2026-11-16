@@ -212,6 +212,28 @@ The health endpoints (ADR 0028).
 | --- | --- | --- |
 | `heartbeat_stall_seconds` | `120` | A region whose frame loop has not finished a frame for this long makes the liveness check fail. |
 
+## [AdminApi]
+
+The admin API (ADR 0019, 0031): one HTTP/JSON API under `/v1`, on a Kestrel listener of its own. Read by the simulator
+from its configuration, and by the user and grid servers **from the environment only** (`HALCYON__ADMINAPI__ENABLED=true`
+and so on), so that a `Halcyon.toml` shared with a simulator does not start a second listener on the same address. Every
+process that enables it needs its own `listen` address. When it is enabled, a problem in this section stops start-up with
+the reason in the log.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Serve the API. |
+| `listen` | `127.0.0.1:9701` | Where: `host:port`, an IPv6 address in brackets (`[::1]:9701`), or `*:9701` for every address, which a container needs (`HALCYON__ADMINAPI__LISTEN=*:9701`). Off loopback without TLS it logs a warning: passwords and tokens would cross the network in the clear unless a proxy in front terminates TLS. |
+| `tls_certificate` | none | A PEM certificate file (with its chain). Set, the listener speaks only HTTPS. Relative to the configuration directory. |
+| `tls_key` | none | Its private key, an unencrypted PEM file. Leave it out when the key is in the certificate's file. |
+| `allowed_origins` | none | The web origins (`https://host[:port]`) whose pages may call the API from a browser (CORS); a list, or one string with commas. `*` is refused. None: no cross-origin calls. Takes over from `[Network] ConsoleAllowedOrigin` when the remote console goes. |
+| `token_store` | `memory` | Where tokens are kept: `memory` (this process only; they vanish on restart) or `resp` (a Valkey, Garnet or Redis server, which every process of a grid that serves the API must share). |
+| `resp_connection` | none | The RESP server, as StackExchange.Redis writes it (`valkey:6379`, or `valkey:6379,password=...`). One that carries a password is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`, never from a file of settings. Required when `token_store = "resp"`. |
+| `resp_connection_file` | none | Instead of `resp_connection`: a file whose content is the connection (a mounted Kubernetes or Compose secret). Relative to the configuration directory. |
+| `admin_min_god_level` | `250` | The lowest god level that may log in to the API with a password (1 to 255). |
+| `session_idle_minutes` | `60` | A login's token lapses after this long unused. |
+| `session_absolute_hours` | `12` | A login's token lapses this long after it was issued, used or not. |
+
 ## [Chat]
 
 | Key | Default | What it does |
@@ -700,7 +722,8 @@ The user, grid and messaging servers are configured by `UserServer_Config.xml`, 
 `MessagingServer_Config.xml`, read at start-up and asked for interactively when absent; their keys (`http_port`,
 `database_connect`, the server URLs and keys) are `ConfigurationMember` options in `UserConfig.cs`, `GridConfig.cs` and
 `MessageServerConfig.cs` in [`OpenSim/Framework/`](../OpenSim/Framework/). The user server also reads `[Startup]
-core_connection_string` and `[Inventory]` from `Halcyon.toml`. These files stay XML (ADR 0018).
+core_connection_string` and `[Inventory]` from `Halcyon.toml`. These files stay XML (ADR 0018). The user and grid servers
+read [`[AdminApi]`](#adminapi) from `HALCYON__ADMINAPI__*` environment variables only.
 
 ## The sample and the code
 

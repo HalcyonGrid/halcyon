@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../../InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
   </ItemGroup>
 
 </Project>

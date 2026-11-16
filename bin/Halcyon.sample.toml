@@ -223,6 +223,28 @@
     #  "deny": such an account is refused until its password is reset; use it once the active users have logged in.
     #legacy_password_hashes = "allow"
 
+# The admin API (ADR 0019, docs/configuration.md): HTTP/JSON under /v1 on a listener of its own. Off by default. Every
+#  process that serves it needs its own listen address. The user and grid servers read these keys from the environment
+#  only (HALCYON__ADMINAPI__ENABLED and so on).
+#[AdminApi]
+    #enabled = false
+    # host:port; "*:9701" listens on every address (a container). Off loopback, use TLS or a proxy that terminates it.
+    #listen = "127.0.0.1:9701"
+    # PEM files, relative to the configuration directory. With a certificate the listener speaks only HTTPS.
+    #tls_certificate = "admin-api.crt"
+    #tls_key = "admin-api.key"
+    # Web pages from these origins may call the API from a browser (CORS).
+    #allowed_origins = ["https://admin.example.org"]
+    # "memory" (this process only) or "resp" (Valkey, Garnet or Redis, shared by every process of a grid).
+    #token_store = "memory"
+    # The RESP server. One with a password goes in HALCYON__ADMINAPI__RESP_CONNECTION or in a file named by
+    #  resp_connection_file, never here.
+    #resp_connection = "127.0.0.1:6379"
+    #resp_connection_file = "resp-connection.secret"
+    #admin_min_god_level = 250
+    #session_idle_minutes = 60
+    #session_absolute_hours = 12
+
 [Inventory]
     # Connection string for the user inventory plugin.
     #  Defaults to the value of Startup/core_connection_string

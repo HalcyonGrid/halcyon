@@ -22,6 +22,8 @@ The three grid servers are configured by XML files of their own (`UserServer_Con
 `Halcyon.toml` ([configuration.md](configuration.md)). Defaults for the ports are in
 [`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
 a region's HTTP listener 9000; Aperture's own default is 8000, and the inventory service's are 8004 (viewers) and 8005 (regions, health).
+The admin API (ADR 0019), when a process enables it, has a listener of its own, `127.0.0.1:9701` by default (`[AdminApi]`,
+[configuration.md](configuration.md#adminapi)).
 
 ### Who talks to whom
 
@@ -60,8 +62,9 @@ Arrows read "references". Nothing references upward.
 | `Halcyon.Physics` | `Halcyon.Framework` | Jolt Physics, the mesher, the decomposer. The only project that references JoltPhysicsSharp. |
 | `Halcyon.Region` | `Halcyon.Framework`, `Halcyon.Physics` | The scene graph, region modules, the viewer client stack, region persistence. **Region references Physics; Physics does not reference Region.** |
 | `Halcyon.Scripting` | `Halcyon.Phlox`, `Halcyon.Region` | Hosts Phlox in a region and implements the LSL API (`LSLSystemAPI.cs`). |
-| `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics` | The composition root: `Application`, `OpenSimBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
-| `Halcyon.UserServer`, `.GridServer`, `.MessagingServer` | `Halcyon.Framework` | Three executables, no reference to the region or the simulator. |
+| `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `OpenSimBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
+| `Halcyon.AdminApi` | `Halcyon.Framework` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store and the route groups as they are built. A library the simulator, the user server and the grid server host. |
+| `Halcyon.UserServer`, `.GridServer`, `.MessagingServer` | `Halcyon.Framework`; the user and grid servers also `Halcyon.AdminApi` | Three executables, no reference to the region or the simulator. |
 | `aperture` | `Chattel`, `Halcyon.Whip.Client` | Own executable; shares no code with the simulator beyond the configuration layer and the health-endpoint files, compiled in as links. |
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |
 
@@ -98,6 +101,7 @@ Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged (
    | `CommunicationsStartup` | Builds the library folder and the communications manager (standalone or grid, above) and registers `IUserService`. | Subscribes to region creation. |
    | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, or the web server), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. |
    | `RemoteAdminStartup` | The XML-RPC remote admin (to be replaced by the admin API, ADR 0019). | Registers its commands. |
+   | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |
 
 6. **`CreateRegion`** (`OpenSimBase.CreateRegion` and `SetupScene`), once per region, in this order: the UDP client
@@ -109,7 +113,7 @@ Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged (
    register with the grid ends the process with exit code 1.
 
 Shutdown (`BaseOpenSimServer.Shutdown`, from the console, SIGTERM or SIGINT) turns readiness unhealthy first; then
-`OpenSimBase.ShutdownSpecific` closes the scene manager, which shuts each scene down (and removes it from its region
+`OpenSimBase.ShutdownSpecific` stops the admin API's listener and closes the scene manager, which shuts each scene down (and removes it from its region
 modules), and the process exits with 0 after SIGTERM or SIGINT, 64 for an explicit shutdown, 63 for the console's restart.
 
 ## How a region module attaches to a scene, and how to add one

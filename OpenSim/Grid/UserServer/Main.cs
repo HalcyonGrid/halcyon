@@ -82,6 +82,8 @@ namespace OpenSim.Grid.UserServer
 
         protected JWTAuthenticator m_jwtAuthenticator;
 
+        protected Halcyon.AdminApi.AdminApiServer m_adminApi;
+
         private bool m_useJwt;
 
         public static void Main(string[] args)
@@ -173,6 +175,12 @@ namespace OpenSim.Grid.UserServer
             m_log.Info("[STARTUP]: Starting HTTP process");
             RegisterHttpHandlers();
             m_httpServer.Start();
+
+            // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
+            // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
+            // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new EnvironmentConfigSource(), Array.Empty<Halcyon.AdminApi.AdminApiRouteGroup>());
+            m_adminApi?.Start();
 
 
 
@@ -368,6 +376,7 @@ namespace OpenSim.Grid.UserServer
 
         public override void ShutdownSpecific()
         {
+            m_adminApi?.Dispose();
             m_eventDispatcher.Close();
         }
 

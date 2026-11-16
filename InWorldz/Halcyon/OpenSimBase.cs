@@ -102,6 +102,9 @@ namespace OpenSim
 
         protected List<IStartupStep> m_startupSteps = new List<IStartupStep>();
 
+        /// <summary>The admin API's step (ADR 0019), kept to stop the listener first at shutdown.</summary>
+        private AdminApiStartup m_adminApiStartup;
+
         /// <value>
         /// The config information passed into the OpenSim region server.
         /// </value>        
@@ -227,12 +230,14 @@ namespace OpenSim
         {
             // The startup sequence, in order. Each step is initialized here and gets a
             // PostInitialize call once all of them exist.
+            m_adminApiStartup = new AdminApiStartup();
             m_startupSteps = new List<IStartupStep>
             {
                 new RegionModulesStartup(),
                 new CommunicationsStartup(),
                 new LoadRegionsStartup(),
                 new RemoteAdminStartup(),
+                m_adminApiStartup,
                 new ChatLogFileBackend(),
             };
 
@@ -807,6 +812,16 @@ namespace OpenSim
             if (!String.IsNullOrEmpty(proxyUrl))
             {
                 Util.XmlRpcCommand(proxyUrl, "Stop");
+            }
+
+            try
+            {
+                // No admin requests while the regions close.
+                m_adminApiStartup?.Dispose();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SHUTDOWN]: Ignoring failure during shutdown - {0}", e);
             }
 
             try

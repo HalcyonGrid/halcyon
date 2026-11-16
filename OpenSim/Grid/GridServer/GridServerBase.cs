@@ -53,6 +53,7 @@ namespace OpenSim.Grid.GridServer
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         protected GridConfig m_config;
         private InWorldz.RemoteAdmin.RemoteAdmin m_radmin;
+        private Halcyon.AdminApi.AdminApiServer m_adminApi;
 
         public GridConfig Config
         {
@@ -92,6 +93,12 @@ namespace OpenSim.Grid.GridServer
             m_radmin = new InWorldz.RemoteAdmin.RemoteAdmin(m_config.SSLPublicCertFile);
             m_radmin.AddCommand("GridService", "Shutdown", GridServerShutdownHandler);
             m_radmin.AddHandler(m_httpServer);
+
+            // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
+            // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
+            // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new Halcyon.Configuration.EnvironmentConfigSource(), Array.Empty<Halcyon.AdminApi.AdminApiRouteGroup>());
+            m_adminApi?.Start();
 
             base.StartupSpecific();
         }
@@ -140,6 +147,7 @@ namespace OpenSim.Grid.GridServer
 
         public override void ShutdownSpecific()
         {
+            m_adminApi?.Dispose();
             foreach (IGridPlugin plugin in m_plugins) plugin.Dispose();
         }
 
