@@ -6809,51 +6809,50 @@ namespace InWorldz.Phlox.Engine
             if (end > src.Length)
                 end = src.Length;
 
-            //  There may be one or two ranges to be considered
-            if (start != end)
+            //  There may be one or two ranges to be considered. The range
+            //  is inclusive, so start == end is the one index (a list of one
+            //  element with start 0 and end -1 is this case; HalcyonGrid/halcyon#113)
+            if (start <= end)
             {
-                if (start <= end)
-                {
-                    si[0] = start;
-                    ei[0] = end;
-                }
-                else
-                {
-                    si[1] = start;
-                    ei[1] = src.Length;
-                    si[0] = 0;
-                    ei[0] = end;
-                    twopass = true;
-                }
+                si[0] = start;
+                ei[0] = end;
+            }
+            else
+            {
+                si[1] = start;
+                ei[1] = src.Length;
+                si[0] = 0;
+                ei[0] = end;
+                twopass = true;
+            }
 
-                //  The scan always starts from the beginning of the
-                //  source list, but members are only selected if they
-                //  fall within the specified sub-range. The specified
-                //  range values are inclusive.
-                //  A negative stride reverses the direction of the
-                //  scan producing an inverted list as a result.
-                if (stride == 0)
-                    stride = 1;
+            //  The scan always starts from the beginning of the
+            //  source list, but members are only selected if they
+            //  fall within the specified sub-range. The specified
+            //  range values are inclusive.
+            //  A negative stride reverses the direction of the
+            //  scan producing an inverted list as a result.
+            if (stride == 0)
+                stride = 1;
 
-                if (stride > 0)
+            if (stride > 0)
+            {
+                for (int i = 0; i < src.Length; i += stride)
                 {
-                    for (int i = 0; i < src.Length; i += stride)
-                    {
-                        if (i <= ei[0] && i >= si[0])
-                            result.Add(src.Data[i]);
-                        if (twopass && i >= si[1] && i <= ei[1])
-                            result.Add(src.Data[i]);
-                    }
+                    if (i <= ei[0] && i >= si[0])
+                        result.Add(src.Data[i]);
+                    if (twopass && i >= si[1] && i <= ei[1])
+                        result.Add(src.Data[i]);
                 }
-                else if (stride < 0)
+            }
+            else if (stride < 0)
+            {
+                for (int i = src.Length - 1; i >= 0; i += stride)
                 {
-                    for (int i = src.Length - 1; i >= 0; i += stride)
-                    {
-                        if (i <= ei[0] && i >= si[0])
-                            result.Add(src.Data[i]);
-                        if (twopass && i >= si[1] && i <= ei[1])
-                            result.Add(src.Data[i]);
-                    }
+                    if (i <= ei[0] && i >= si[0])
+                        result.Add(src.Data[i]);
+                    if (twopass && i >= si[1] && i <= ei[1])
+                        result.Add(src.Data[i]);
                 }
             }
 

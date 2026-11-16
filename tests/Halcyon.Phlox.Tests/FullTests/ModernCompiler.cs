@@ -66,6 +66,24 @@ namespace CompilerTests.FullTests
             Assert.That(script.ConstPool.OfType<string>(), Does.Contain(expected));
         }
 
+        // HalcyonGrid/halcyon#3 and #5: a string literal that spans lines is one line feed whether the source has LF or
+        // CRLF line endings, because the emitter drops every carriage return written in the source
+        // (AssemblyEmitter.Emit, "Kept"), so a CRLF script already compiles as Second Life would. The region also
+        // stores scripts with LF only (TextAssetLineEndings), so the stored text agrees with what runs.
+        [TestCase("\n", "Halo\nWhirld", TestName = "Multi-line literal: an LF source holds one line feed")]
+        [TestCase("\r\n", "Halo\nWhirld", TestName = "Multi-line literal: a CRLF source holds one line feed too")]
+        public void AStringLiteralSpanningLinesKeepsTheLineBreakAsWritten(string eol, string expected)
+        {
+            TestListener listener = new TestListener();
+            MCompilerFrontend compiler = new MCompilerFrontend(listener);
+
+            var script = compiler.Compile("string str = \"Halo" + eol + "Whirld\";" + eol + "default" + eol + "{" + eol + "    state_entry()" + eol + "    {" + eol + "        llOwnerSay(str);" + eol + "    }" + eol + "}" + eol);
+
+            Assert.That(listener.ErrorCount, Is.Zero, listener.ErrorMessages());
+            Assert.That(script, Is.Not.Null);
+            Assert.That(script.ConstPool.OfType<string>(), Does.Contain(expected));
+        }
+
         [Test]
         public void EmbeddedCompilerTemplatesWorkOutsideApplicationDirectory()
         {

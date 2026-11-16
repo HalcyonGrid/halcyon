@@ -40,3 +40,10 @@ Key facts from it:
 - Viewer source read on 2026-11-12: `secondlife/viewer` `develop` and `FirestormViewer/phoenix-firestorm` `master`; in Firestorm, the `[Legacy Bake]`, `[UDP Assets]`, "Only OpenSim still might support old UDP fetch", "OpenSim legacy Windlight setting support" and "Keep Vivox only for OpenSim viewers" branches.
 - Halcyon: `OpenSim/Framework/Communications/Capabilities/Caps.cs` and the modules that register capabilities; `OpenSim/Region/CoreModules/Capabilities/SimulatorFeaturesModule.cs`; `OpenSim/Framework/AvatarAppearance.cs` (`BAKE_INDICES`); `OpenSim/Region/CoreModules/World/Environment/EnvironmentModule.cs`.
 - Related: thoosa/0001 (stored formats), 0011 (LibreMetaverse 3), 0015 (Testcontainers), 0018 (breaking changes allowed), briefs 14 to 20.
+
+## Amendment (2026-11-15, the owner)
+
+Point 6 says existing stored formats keep reading and writing what they do today. For one item the owner overruled it: scripts and notecards are now
+stored with LF line endings only (HalcyonGrid/halcyon#3 and #5). `AssetStore.AddAsset` rewrites `\r\n` as `\n` in an asset of either type and a
+notecard's `Text length` to match; the formats are otherwise the same, assets already stored are not converted, and everything that read the old
+ones still does. Listed in `docs/compatibility.md`. Point 6 stands for everything else.

@@ -86,6 +86,10 @@ namespace Halcyon.Phlox.Util
                 s = s.Remove(0, 1);
             }
 
+            // C99 hexadecimal floats, 0x1.8p3, are read as well, as Second Life reads them (the LSL wiki's Float page; HalcyonGrid/halcyon#64).
+            if (TryCastHexFloat(s, out value))
+                return value;
+
             Regex r = new Regex("^ *(\\+|-)?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE](\\+|-)?[0-9]+)?");
             Match m = r.Match(s);
             string v = m.Groups[0].Value;
@@ -110,6 +114,71 @@ namespace Halcyon.Phlox.Util
             }
 
             return value;
+        }
+
+        private static readonly Regex _hexFloat = new Regex("^ *(\\+|-)?0[xX]([0-9A-Fa-f]*)(?:\\.([0-9A-Fa-f]*))?(?:[pP]([+-]?[0-9]+))?");
+
+        /// <summary>
+        /// The C99 strtod form of a hexadecimal number at the start of the text: an optional sign, 0x, hex digits with an
+        /// optional point, and an optional binary exponent (p, then decimal digits). At least one hex digit is needed; with
+        /// none the text is "0" followed by something else, which the decimal reader takes. Rounds to a double, as strtod does,
+        /// and then to a float.
+        /// </summary>
+        private static bool TryCastHexFloat(string s, out float value)
+        {
+            value = 0.0f;
+            Match m = _hexFloat.Match(s);
+            if (!m.Success)
+                return false;
+
+            string whole = m.Groups[2].Value;
+            string fraction = m.Groups[3].Value;
+            if (whole.Length == 0 && fraction.Length == 0)
+                return false;
+
+            // 15 hex digits (60 bits) fit a ulong with room to spare; any digit beyond that only counts as a sticky low bit.
+            ulong mantissa = 0;
+            long exponent = 0;
+            bool sticky = false;
+            foreach (char c in whole)
+            {
+                int digit = Convert.ToInt32(c.ToString(), 16);
+                if (mantissa >> 60 == 0)
+                    mantissa = mantissa * 16 + (ulong)digit;
+                else
+                {
+                    exponent += 4;
+                    sticky |= digit != 0;
+                }
+            }
+            foreach (char c in fraction)
+            {
+                int digit = Convert.ToInt32(c.ToString(), 16);
+                if (mantissa >> 60 == 0)
+                {
+                    mantissa = mantissa * 16 + (ulong)digit;
+                    exponent -= 4;
+                }
+                else
+                {
+                    sticky |= digit != 0;
+                }
+            }
+            if (sticky)
+                mantissa |= 1;
+
+            if (m.Groups[4].Success)
+            {
+                string digits = m.Groups[4].Value.TrimStart('+', '-').TrimStart('0');
+                long binary = digits.Length > 6 ? 1000000 : (digits.Length == 0 ? 0 : long.Parse(digits, _cultureInfo));
+                exponent += m.Groups[4].Value[0] == '-' ? -binary : binary;
+            }
+
+            double result = Math.ScaleB((double)mantissa, (int)Math.Clamp(exponent, -100000, 100000));
+            value = (float)result;
+            if (m.Groups[1].Value == "-")
+                value = -value;
+            return true;
         }
 
         public static string Vector3ToStringWith5FractionalDigits(Vector3 vPrimitive)

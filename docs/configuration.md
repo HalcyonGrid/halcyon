@@ -496,7 +496,7 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 | `platform` | `1` when the software is Halcyon, otherwise none | The platform identifier. |
 | `login` | none | The login (user server) URI. Also sent in the SimulatorFeatures OpenSimExtras as `GridURL`, with `gridname` as `GridName` and `gridnick` as `GridNick`. |
 | `economy` | none | The economy helper URI. Also sent in the OpenSimExtras as `currency-base-uri`. |
-| `slurl_base` | `http://places.inworldz.com/` | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. |
+| `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host (HalcyonGrid/halcyon#139). |
 
 ## [Concierge]
 

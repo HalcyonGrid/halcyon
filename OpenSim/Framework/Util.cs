@@ -2085,8 +2085,9 @@ namespace OpenSim.Framework
 
         /// <summary>
         /// The prefix to the URL links.  Set by the GridInfoService, and is also known to the viewer as "slurl_base".
+        /// Empty unless the grid sets it: no other grid's web site is named by default (HalcyonGrid/halcyon#139).
         /// </summary>
-        public static string LocationURLPrefix = "http://places.inworldz.com/"; // use InWorldz default until override works throughout all code modules
+        public static string LocationURLPrefix = String.Empty;
         /// <summary>
         /// Builds a teleport URL.
         /// </summary>
@@ -2096,6 +2097,11 @@ namespace OpenSim.Framework
         public static string LocationURL(string regionName, Vector3 positionInRegion)
         {
             string separator = String.Empty;
+
+            if (String.IsNullOrEmpty(LocationURLPrefix)) // no slurl_base: the location alone, with no host
+            {
+                return LocationShortCode(regionName, positionInRegion);
+            }
 
             if (!LocationURLPrefix.EndsWith("/")) // Fix it without side effects.
             {
