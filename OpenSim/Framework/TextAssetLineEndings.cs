@@ -37,8 +37,9 @@ namespace OpenSim.Framework
     /// lines then held a carriage return that Second Life's does not (a two-character newline).
     /// <see cref="AssetStore.AddAsset"/> calls <see cref="Normalise"/> on every asset it is given, so every save path
     /// (UDP and Xfer upload, the upload and update capabilities, task inventory updates, archive loads) shares it.
-    /// Only "\r\n" is changed; a lone "\r" is left alone, and so is an escape written as the two characters
-    /// backslash and r in a string literal. Assets already stored are not touched.
+    /// Only a line break is changed (carriage returns directly before a line feed are dropped); a lone "\r" is left
+    /// alone, and so is an escape written as the two characters backslash and r in a string literal. Assets already
+    /// stored are not touched: nothing converts on read.
     /// </summary>
     public static class TextAssetLineEndings
     {
@@ -144,8 +145,19 @@ namespace OpenSim.Framework
             int written = 0;
             for (int i = start; i < end; i++)
             {
-                if (data[i] == (byte)'\r' && i + 1 < end && data[i + 1] == (byte)'\n')
-                    continue;
+                if (data[i] == (byte)'\r')
+                {
+                    // Every carriage return in a run that ends at a line feed goes ("\r\r\n" is a line break twice
+                    // converted), so the result has no "\r\n" left and normalising it again changes nothing.
+                    int run = i;
+                    while (run < end && data[run] == (byte)'\r')
+                        run++;
+                    if (run < end && data[run] == (byte)'\n')
+                    {
+                        i = run - 1;
+                        continue;
+                    }
+                }
                 result[written++] = data[i];
             }
 

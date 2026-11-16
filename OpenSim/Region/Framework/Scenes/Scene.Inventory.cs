@@ -205,7 +205,7 @@ namespace OpenSim.Region.Framework.Scenes
                         //compile script and return results to the user
                         using (MessageStoringCompilationListener compListener = new MessageStoringCompilationListener())
                         {
-                            EventManager.TriggerCompileScript(Utils.BytesToString(data), compListener);
+                            EventManager.TriggerCompileScript(Utils.BytesToString(asset.Data), compListener);
 
                             if (compListener.HasErrors())
                             {

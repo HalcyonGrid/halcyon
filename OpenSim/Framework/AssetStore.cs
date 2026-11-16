@@ -236,7 +236,8 @@ namespace OpenSim.Framework
 
         /// <summary>
         /// Stores an asset. Storing an asset that already exists is not an error: assets are
-        /// immutable, so the stored copy is the same data.
+        /// immutable, so the stored copy is the same data. A script's or a notecard's line endings
+        /// are first made "\n" (<see cref="TextAssetLineEndings"/>), in the asset the caller passed.
         /// </summary>
         public void AddAsset(AssetBase asset, AssetRequestInfo reqInfo)
         {
@@ -247,6 +248,9 @@ namespace OpenSim.Framework
                 throw new NotSupportedException(String.Format("Not allowing asset storage ID:{0} Type:{1} Source:{2}",
                     asset.ID, asset.Type, reqInfo.Origin));
             }
+
+            // Scripts and notecards hold "\n" only, whichever path they came in by (HalcyonGrid/halcyon#3, #5).
+            asset.Data = TextAssetLineEndings.Normalise(asset.Type, asset.Data);
 
             Store(asset);
         }

@@ -59,9 +59,9 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
-        public void ACarriageReturnBeforeAnotherPairLosesOnlyThePair()
+        public void ARunOfCarriageReturnsBeforeALineFeedIsOneLineBreak()
         {
-            Assert.That(Text(TextAssetLineEndings.Normalise((sbyte)AssetType.LSLText, Bytes("a\r\r\nb"))), Is.EqualTo("a\rb"));
+            Assert.That(Text(TextAssetLineEndings.Normalise((sbyte)AssetType.LSLText, Bytes("a\r\r\nb\rc"))), Is.EqualTo("a\nb\rc"));
         }
 
         [Test]
