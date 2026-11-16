@@ -48,14 +48,14 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
 
-        private static OSDMap Permissions(int everyone = 0, int nextOwner = 0)
+        private static OSDMap Permissions(int everyone = 0, int nextOwner = 0, int group = 0)
         {
             return new OSDMap
             {
                 ["base"] = OSD.FromInteger(0x7fffffff),
                 ["owner"] = OSD.FromInteger(0x7fffffff),
                 ["everyone"] = OSD.FromInteger(everyone),
-                ["group"] = OSD.FromInteger(0),
+                ["group"] = OSD.FromInteger(group),
                 ["next_owner"] = OSD.FromInteger(nextOwner),
             };
         }
@@ -390,6 +390,48 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 string text = System.Text.Encoding.UTF8.GetString(file);
                 Assert.That(text, Does.Match(@"everyone_mask\s+0*" + copy.ToString("x")), "the Xfer file: " + text);
+            }
+        }
+
+        [Test]
+        public async Task ANewItemsGroupMaskIsTheViewersShareWithGroupPreferenceLimitedToTheBaseMask()
+        {
+            // Firestorm's "Default permissions for new scripts/notecards: share with group" is the "group" of the request's
+            // permissions (llpanelcontents.cpp createTaskInventoryItemHelper sends base, owner, everyone, group and next_owner).
+            // The region used to take it for neither and stored 0.
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Primitive box = await RezBox(viewer, account);
+
+                const int modifyCopy = 0x4000 | 0x8000;   // PermissionMask.Modify | Copy
+                OSDMap script = NewScript(box.ID, "shared script");
+                script["permissions"] = Permissions(nextOwner: 0x2000 | 0x8000, group: modifyCopy);
+                LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", script);
+                Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+
+                OSDMap note = NewNotecard(box.ID, "shared note");
+                note["name"] = OSD.FromString("shared note");
+                note["permissions"] = Permissions(group: unchecked((int)0x80000000) | modifyCopy);   // a bit that is not a permission
+                created = await viewer.PostCapability("CreateTaskInventoryItem", note);
+                Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+
+                OSDMap unshared = NewNotecard(box.ID, "not shared");
+                unshared["name"] = OSD.FromString("unshared note");
+                created = await viewer.PostCapability("CreateTaskInventoryItem", unshared);
+                Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+
+                OSDMap noGroupField = NewNotecard(box.ID, "no group field");
+                noGroupField["name"] = OSD.FromString("old client note");
+                ((OSDMap)noGroupField["permissions"]).Remove("group");
+                created = await viewer.PostCapability("CreateTaskInventoryItem", noGroupField);
+                Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+
+                LlsdResponse contents = await Request(viewer, box.ID);
+                Assert.That(((OSDMap)Entry(contents, "shared script")["permissions"])["group_mask"].AsInteger(), Is.EqualTo(modifyCopy), "a script");
+                Assert.That(((OSDMap)Entry(contents, "shared note")["permissions"])["group_mask"].AsInteger(), Is.EqualTo(modifyCopy), "a notecard, without the bit that is no permission");
+                Assert.That(((OSDMap)Entry(contents, "unshared note")["permissions"])["group_mask"].AsInteger(), Is.EqualTo(0), "no preference");
+                Assert.That(((OSDMap)Entry(contents, "old client note")["permissions"])["group_mask"].AsInteger(), Is.EqualTo(0), "no group field");
             }
         }
 

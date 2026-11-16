@@ -660,6 +660,13 @@ namespace OpenSim.Region.Framework.Scenes
                 if (group.OwnerID == remoteClient.AgentId)
                 {
                     UUID oldId = group.GroupID;
+                    // The group picker lists only the agent's groups, so another is not from a viewer (as for an inventory item).
+                    if (!m_parentScene.MayChangeGroup(remoteClient, oldId, GroupID))
+                    {
+                        m_log.InfoFormat("[SCENE GRAPH]: User {0} asked to set the group of object {1} to one they are not in; the object keeps its group",
+                            remoteClient.AgentId, group.UUID);
+                        return;
+                    }
                     group.SetGroup(GroupID, remoteClient);
                     m_parentScene.InspectForAutoReturn(group);
 
