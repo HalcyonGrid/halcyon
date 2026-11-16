@@ -58,9 +58,12 @@ namespace Halcyon.AdminApi.Tokens
         private readonly IDatabase m_db;
         private bool m_disposed;
 
-        private RespTokenStore(ConnectionMultiplexer connection)
+        private readonly TimeProvider m_localClock;
+
+        private RespTokenStore(ConnectionMultiplexer connection, TimeProvider localClock)
         {
             m_connection = connection;
+            m_localClock = localClock ?? TimeProvider.System;
             m_db = connection.GetDatabase();
             m_connection.ConnectionFailed += (sender, e) =>
                 m_log.WarnFormat("[ADMIN API]: Lost the connection to the RESP token store ({0}); admin requests are refused until it is back.", e.FailureType);
@@ -74,6 +77,15 @@ namespace Halcyon.AdminApi.Tokens
         /// <param name="connection">A StackExchange.Redis configuration string (<c>host:6379,password=...</c>). A secret: it is never logged or quoted.</param>
         /// <exception cref="ConfigException">The string does not parse, or the server cannot be reached or refuses a command. The message names the server's address, never the password.</exception>
         public static RespTokenStore Connect(string connection)
+        {
+            return Connect(connection, TimeProvider.System);
+        }
+
+        /// <param name="localClock">
+        /// This process's clock, only to warn when it differs from the server's: no token is ever judged by it. Tests pass a
+        /// wrong one to show that.
+        /// </param>
+        internal static RespTokenStore Connect(string connection, TimeProvider localClock)
         {
             if (String.IsNullOrWhiteSpace(connection))
                 throw new ConfigException("[AdminApi] token_store is \"resp\" but no RESP server is configured.");
@@ -113,13 +125,14 @@ namespace Halcyon.AdminApi.Tokens
                     + "The admin API does not start without its token store; check resp_connection and that the server is running.");
             }
 
-            RespTokenStore store = new RespTokenStore(multiplexer);
+            RespTokenStore store = new RespTokenStore(multiplexer, localClock);
+            DateTimeOffset serverNow;
             try
             {
                 // Every command family the store uses, against a key of its own that expires at once.
                 RedisKey probe = KeyPrefix + "probe:" + Guid.NewGuid().ToString("N");
                 IDatabase db = store.m_db;
-                store.ServerNow().GetAwaiter().GetResult();
+                serverNow = store.ServerNow().GetAwaiter().GetResult();
                 db.StringSet(probe, "1", TimeSpan.FromSeconds(10));
                 db.StringGet(new RedisKey[] { probe, probe });
                 db.KeyExpire(probe, TimeSpan.FromSeconds(10));
@@ -139,6 +152,13 @@ namespace Halcyon.AdminApi.Tokens
                 throw new ConfigException("[AdminApi] the RESP token store at " + servers + " refused a command the admin API needs (" + e.GetType().Name + "). "
                     + "It needs strings, sorted sets, MULTI/EXEC and TIME, which Valkey, Garnet and Redis all have by default.");
             }
+
+            // The store judges every token by the server's clock, so a process whose own clock is off is still right; but its
+            // log times will not match the store's, which is worth knowing when reading them.
+            TimeSpan skew = store.m_localClock.GetUtcNow() - serverNow;
+            if (skew.Duration() > TimeSpan.FromMinutes(1))
+                m_log.WarnFormat("[ADMIN API]: This process's clock is {0:F0} s {1} the RESP token store's; tokens are judged by the store's clock, "
+                    + "but check the time synchronisation of this host.", skew.Duration().TotalSeconds, skew > TimeSpan.Zero ? "ahead of" : "behind");
 
             m_log.InfoFormat("[ADMIN API]: Token store: the RESP server at {0}.", servers);
             return store;
@@ -234,9 +254,17 @@ namespace Halcyon.AdminApi.Tokens
 
             return Guard(async () =>
             {
-                // One read: the document, the user's marker and the token's record.
-                RedisValue[] values = await m_db.StringGetAsync(new[] { DocumentKey(hash), NotBeforeKey(userId), RecordKey(tokenId) });
-                DateTimeOffset now = TokenRules.Truncate(DateTimeOffset.UtcNow);
+                // One read: the document, the user's marker and the token's record, pipelined with the server's clock. Every
+                // time a token is judged by, its issue, cap and last use, is on that clock, so a process whose own clock is
+                // behind or ahead neither keeps a token past its cap nor skips a write-back (review M4).
+                IBatch read = m_db.CreateBatch();
+                Task<RedisValue[]> reading = read.StringGetAsync(new[] { DocumentKey(hash), NotBeforeKey(userId), RecordKey(tokenId) });
+                Task<RedisResult> clock = read.ExecuteAsync("TIME");
+                read.Execute();
+                RedisValue[] values = await reading;
+                DateTimeOffset now = ParseTime(await clock);
+                if (values == null || values.Length != 3)
+                    throw new RedisException("The token read came back short.");
 
                 PrincipalDocument document = TokenRules.DeserializeDocument(values[0].IsNull ? null : values[0].ToString());
                 if (document == null && !values[0].IsNull)
@@ -250,9 +278,11 @@ namespace Halcyon.AdminApi.Tokens
                 if (TokenRules.RefreshDue(record?.LastUsedAt, document.IdleTimeout, now))
                 {
                     IBatch batch = m_db.CreateBatch();
-                    Task<bool> extended = document.IdleTimeout == null
+                    // An absolute deadline on the server's clock (PEXPIREAT), so not even the round trip is added to the cap.
+                    TimeSpan? lifetime = TokenRules.DocumentLifetime(document, now);
+                    Task<bool> extended = document.IdleTimeout == null || lifetime == null
                         ? Task.FromResult(true)
-                        : batch.KeyExpireAsync(DocumentKey(hash), TokenRules.DocumentLifetime(document, now));
+                        : batch.KeyExpireAsync(DocumentKey(hash), (now + lifetime.Value).UtcDateTime);
                     Task<bool> touched = record == null
                         ? Task.FromResult(true)
                         : batch.StringSetAsync(RecordKey(tokenId), TokenRules.Serialize(new TokenRecord { Hash = hash, UserId = userId, LastUsedAt = now }),
@@ -339,8 +369,14 @@ namespace Halcyon.AdminApi.Tokens
                 TokenRecord record = TokenRules.DeserializeRecord(value.IsNull ? null : value.ToString());
                 if (record == null)
                     return null;
-                RedisValue[] values = await m_db.StringGetAsync(new[] { DocumentKey(record.Hash), NotBeforeKey(record.UserId) });
-                return Summary(record, tokenId, values[0], values[1]);
+                IBatch read = m_db.CreateBatch();
+                Task<RedisValue[]> reading = read.StringGetAsync(new[] { DocumentKey(record.Hash), NotBeforeKey(record.UserId) });
+                Task<RedisResult> clock = read.ExecuteAsync("TIME");
+                read.Execute();
+                RedisValue[] values = await reading;
+                if (values == null || values.Length != 2)
+                    throw new RedisException("The token read came back short.");
+                return Summary(record, tokenId, values[0], values[1], ParseTime(await clock));
             });
         }
 
@@ -348,7 +384,7 @@ namespace Halcyon.AdminApi.Tokens
         {
             return Guard<IReadOnlyList<TokenSummary>>(async () =>
             {
-                DateTimeOffset now = TokenRules.Truncate(DateTimeOffset.UtcNow);
+                DateTimeOffset now = await ServerNow();
                 RedisKey list = ListKey(userId);
                 await m_db.SortedSetRemoveRangeByScoreAsync(list, Double.NegativeInfinity, now.ToUnixTimeMilliseconds());
                 RedisValue[] ids = await m_db.SortedSetRangeByScoreAsync(list, take: TokenRules.MaxListed);
@@ -362,6 +398,8 @@ namespace Halcyon.AdminApi.Tokens
                 List<RedisKey> keys = new List<RedisKey> { NotBeforeKey(userId) };
                 keys.AddRange(records.Where(r => r != null).Select(r => DocumentKey(r.Hash)));
                 RedisValue[] values = await m_db.StringGetAsync(keys.ToArray());
+                if (recordValues == null || recordValues.Length != tokenIds.Length || values == null || values.Length != keys.Count)
+                    throw new RedisException("The listing read came back short.");
 
                 List<TokenSummary> summaries = new List<TokenSummary>();
                 List<RedisValue> gone = new List<RedisValue>();
@@ -374,7 +412,7 @@ namespace Halcyon.AdminApi.Tokens
                         continue;
                     }
 
-                    TokenSummary summary = Summary(records[i], tokenIds[i], values[next++], values[0]);
+                    TokenSummary summary = Summary(records[i], tokenIds[i], values[next++], values[0], now);
                     if (summary != null && summary.Principal.UserId == userId)
                         summaries.Add(summary);
                 }
@@ -452,10 +490,10 @@ namespace Halcyon.AdminApi.Tokens
             });
         }
 
-        private static TokenSummary Summary(TokenRecord record, string tokenId, RedisValue documentValue, RedisValue markerValue)
+        /// <param name="now">The server's clock.</param>
+        private static TokenSummary Summary(TokenRecord record, string tokenId, RedisValue documentValue, RedisValue markerValue, DateTimeOffset now)
         {
             PrincipalDocument document = TokenRules.DeserializeDocument(documentValue.IsNull ? null : documentValue.ToString());
-            DateTimeOffset now = TokenRules.Truncate(DateTimeOffset.UtcNow);
             if (TokenRules.Judge(document, record.UserId, tokenId, ReadMarker(markerValue), now) != TokenRefusal.None)
                 return null;
             return new TokenSummary(document, record.LastUsedAt);
@@ -474,10 +512,19 @@ namespace Halcyon.AdminApi.Tokens
         /// <summary>The server's clock (<c>TIME</c>), whole milliseconds.</summary>
         private async Task<DateTimeOffset> ServerNow()
         {
-            RedisResult result = await m_db.ExecuteAsync("TIME");
-            RedisResult[] parts = (RedisResult[])result;
+            return ParseTime(await m_db.ExecuteAsync("TIME"));
+        }
+
+        /// <summary>A <c>TIME</c> reply as whole milliseconds; anything else is a failed store.</summary>
+        private static DateTimeOffset ParseTime(RedisResult result)
+        {
+            RedisResult[] parts = result == null || result.IsNull ? null : (RedisResult[])result;
+            if (parts == null || parts.Length != 2 || parts[0] == null || parts[1] == null)
+                throw new RedisException("The server's TIME reply is not two numbers.");
             long seconds = (long)parts[0];
             long microseconds = (long)parts[1];
+            if (seconds < 0 || seconds > 253402300799L || microseconds < 0 || microseconds >= 1000000)
+                throw new RedisException("The server's TIME reply is out of range.");
             return DateTimeOffset.FromUnixTimeMilliseconds(seconds * 1000 + microseconds / 1000);
         }
 

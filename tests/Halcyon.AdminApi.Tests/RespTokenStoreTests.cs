@@ -160,6 +160,42 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Validate_AProcessClockBehindTheServerDoesNotExtendTheCap()
+        {
+            // Review M4: lifetimes are on the server's clock, so a process ten minutes behind must neither refresh a token's
+            // expiry past its cap nor accept it after the cap.
+            using RespTokenStore behind = RespTokenStore.Connect(m_connection + Timeouts, new SkewedClock(TimeSpan.FromMinutes(-10)));
+            IssuedToken capped = await behind.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMinutes(60), lifetime: TimeSpan.FromMinutes(30)));
+
+            Assert.That((await behind.ValidateAsync(capped.Token)).IsValid, Is.True);
+            TimeSpan? ttl = await Inspect.KeyTimeToLiveAsync("halcyon:token:" + HashOf(capped.Token));
+            Assert.That(ttl, Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromMinutes(30)), "the write-back's expiry is the cap's, not cap + skew");
+
+            IssuedToken shortLived = await behind.CreateAsync(Service(Guid.NewGuid(), lifetime: TimeSpan.FromSeconds(1)));
+            await Task.Delay(1500);
+            await Inspect.KeyPersistAsync("halcyon:token:" + HashOf(shortLived.Token));
+            Assert.That((await behind.ValidateAsync(shortLived.Token)).IsValid, Is.False, "past its cap by the server's clock");
+        }
+
+        [Test]
+        public async Task Validate_AProcessClockAheadOfTheServerDoesNotSkipWriteBacks()
+        {
+            // A process ten minutes ahead records a last use in the future; another process must still write back on time.
+            using RespTokenStore ahead = RespTokenStore.Connect(m_connection + Timeouts, new SkewedClock(TimeSpan.FromMinutes(10)));
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromSeconds(3), lifetime: TimeSpan.FromMinutes(5)));
+            Assert.That((await ahead.ValidateAsync(issued.Token)).IsValid, Is.True);
+
+            for (int i = 0; i < 5; i++)
+            {
+                await Task.Delay(1000);
+                Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True, "used every second, its 3 s idle timeout keeps sliding");
+            }
+
+            TokenSummary summary = await Store.FindAsync(issued.Principal.TokenId);
+            Assert.That(summary.LastUsedAt, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromSeconds(30)), "last use on the server's clock");
+        }
+
+        [Test]
         public async Task RevokeAll_NeverLowersAMarkerAlreadyAhead()
         {
             // The marker another call wrote, or one written before the server's clock stepped back (review M1).

@@ -63,10 +63,11 @@ namespace Halcyon.AdminApi.Tests
             };
         }
 
-        protected static NewPrincipal Service(Guid userId)
+        protected static NewPrincipal Service(Guid userId, TimeSpan? lifetime = null)
         {
             return new NewPrincipal
             {
+                Lifetime = lifetime,
                 Kind = PrincipalKind.Service,
                 UserId = userId,
                 UserName = "grid manager",
