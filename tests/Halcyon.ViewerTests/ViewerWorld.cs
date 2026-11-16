@@ -190,6 +190,19 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// Puts an asset of any type in the asset server, with the given bytes (a random UUID), and returns it. Aperture
+        /// checks the type, never the content, so a mesh or an animation need only be recognisable bytes.
+        /// </summary>
+        public AssetBase AddAsset(AssetType type, byte[] data, string name = "viewer test asset")
+        {
+            AssetBase asset = new AssetBase(UUID.Random(), name);
+            asset.Type = (sbyte)type;
+            asset.Data = data;
+            Assets.AddAsset(asset, AssetRequestInfo.InternalRequest());
+            return asset;
+        }
+
         private static string Replace(string text, string from, string to, string file = "aperture.sample.toml")
         {
             Assert.That(text, Does.Contain(from), file + " no longer has the line this fixture edits: " + from);

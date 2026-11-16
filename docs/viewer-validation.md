@@ -153,3 +153,25 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 - [ ] **Contents.** Put a notecard that is no-copy for the next owner into a box, take it and give it: the recipient's rezzed
       box is no-copy, and stays no-copy after the notecard is deleted from it.
 - [ ] **Everyone.** In an item's Properties tick "Anyone can copy", then untick it: after a relog it is still unticked.
+
+### Brief 14: ViewerAsset and task inventory
+
+- [ ] **Assets come through `ViewerAsset`.** With Aperture on, log in with Firestorm's OpenSim build (or Linden Lab's
+      viewer): the viewer's log lists `ViewerAsset` among the region's capabilities with a URL on Aperture's port (8000
+      by default), the same URL as `GetTexture`. Sounds, animations, gestures, landmarks and clothing you wear or play
+      load (an animation plays, a gesture runs, a worn shirt shows); none of it logs a failed `ViewerAsset` request.
+- [ ] **Textures and meshes keep loading.** Textures resolve from blurry to sharp (partial downloads by discard level)
+      and a mesh object appears at full detail.
+- [ ] **Cool VL Viewer.** The same: it takes textures and meshes from `GetTexture` and `GetMesh` and other assets
+      from `ViewerAsset` (its setting `UseViewerAssetCap`).
+- [ ] **Aperture off.** With `use_aperture_server` off the region offers no `ViewerAsset` (nor `GetTexture`); the viewer
+      falls back to UDP for assets.
+- [ ] **New Script in a prim.** Rez a box, open Edit > Content, press New Script: a script named "New Script" appears at
+      once (no wait for the contents to load), the viewer's log shows a request to `CreateTaskInventoryItem` and none to
+      `RezScript`, the script is running ("Script running" in local chat), and it is still there after reselecting the box.
+- [ ] **New Notecard in a prim.** The same with New Notecard (a newer viewer; Firestorm 7 where the button exists): the notecard is
+      there and opens empty.
+- [ ] **Contents of someone else's object.** Select an object another avatar owns that has items in it and open Content: the
+      items are listed (the viewer's log shows `RequestTaskInventory`), and their descriptions read "(not owner)".
+- [ ] **Contents stay current.** With the Content tab open, add and remove items by dragging: the list follows with no
+      "loading" left on it; reselecting the object does not refetch what has not changed.
