@@ -128,6 +128,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (hasAttachment)
             {
                 byte[] nameBytes = Utils.StringToBytes(attachmentName);
+                if (nameBytes.Length == 0)
+                    nameBytes = new byte[1];            // StringToBytes gives nothing for "" or null: still end the name with its NUL
                 bucket = new byte[NameOffset + nameBytes.Length];
                 bucket[0] = 1;                          // HasAttachment boolean
                 bucket[1] = assetType;                  // attachment asset/inventory type
@@ -146,8 +148,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         }
 
         /// <summary>
-        /// Reads a stored bucket in either layout. A bucket of 53 bytes or more with 01 00 at bytes 34 and 35 is the
-        /// longer layout (the name at 52); a longer-than-34 bucket that has an attachment and no such sign is the old
+        /// Reads a stored bucket in either layout. A bucket of 52 bytes or more with 01 00 at bytes 34 and 35 is the
+        /// longer layout (the name at 52; 52 bytes is a row written before an empty name got its NUL); a longer-than-34 bucket that has an attachment and no such sign is the old
         /// layout (the name at 34); anything else has no attachment. Never throws.
         /// </summary>
         public static StoredNotice ReadStored(byte[] bucket)
@@ -157,7 +159,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 return notice;
 
             int nameOffset = OldNameOffset;
-            if (bucket.Length >= NameOffset + 1 && bucket[SignOffset] == 1 && bucket[VersionOffset] == 0)
+            if (bucket.Length >= NameOffset && bucket[SignOffset] == 1 && bucket[VersionOffset] == 0)
             {
                 nameOffset = NameOffset;
                 notice.NoticeId = new UUID(bucket, NoticeIdOffset);

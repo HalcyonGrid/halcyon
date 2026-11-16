@@ -45,6 +45,55 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(read.Name, Is.EqualTo(name));
         }
 
+        [TestCase("")]
+        [TestCase(null)]
+        public void AnAttachmentWithAnEmptyOrNullNameStaysAnAttachmentWithAnEmptyName(string name)
+        {
+            // Review of brief 33, finding 2: StringToBytes of "" or null gives no bytes, so the stored bucket was 52
+            // bytes and the reader took it for the old layout with the name read out of the sign and the notice id.
+            byte[] stored = GroupNoticeBuckets.FormatStored(true, 7, Group, Item, Notice, name);
+
+            var read = GroupNoticeBuckets.ReadStored(stored);
+
+            Assert.That(stored, Has.Length.EqualTo(GroupNoticeBuckets.NameOffset + 1), "the writer always ends the name with a NUL");
+            Assert.That(read.HasAttachment, Is.True);
+            Assert.That(read.AssetType, Is.EqualTo((byte)7));
+            Assert.That(read.OwnerId, Is.EqualTo(Group));
+            Assert.That(read.ItemId, Is.EqualTo(Item));
+            Assert.That(read.NoticeId, Is.EqualTo(Notice));
+            Assert.That(read.Name, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void AStoredRowOfFiftyTwoBytesWrittenBeforeThatFixStillReadsWithAnEmptyName()
+        {
+            // Rows already in osgroupnotice: the layout with the sign and the notice id and no name bytes at all.
+            byte[] stored = new byte[GroupNoticeBuckets.NameOffset];
+            stored[0] = 1;
+            stored[1] = 7;
+            Group.ToBytes(stored, 2);
+            Item.ToBytes(stored, 18);
+            stored[34] = 1;
+            stored[35] = 0;
+            Notice.ToBytes(stored, 36);
+
+            var read = GroupNoticeBuckets.ReadStored(stored);
+
+            Assert.That(read.HasAttachment, Is.True);
+            Assert.That(read.ItemId, Is.EqualTo(Item));
+            Assert.That(read.NoticeId, Is.EqualTo(Notice));
+            Assert.That(read.Name, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void AnOldLayoutBucketWithAnEmptyNameIsStillReadAsNoAttachment()
+        {
+            // The old writer's empty name: 34 bytes, nothing after the item id. Unchanged by the fix.
+            var read = GroupNoticeBuckets.ReadStored(OldLayout(string.Empty).Take(34).ToArray());
+
+            Assert.That(read.HasAttachment, Is.False);
+        }
+
         [Test]
         public void AWrittenNameKeepsTheNulTheWriterAppendsButTheReaderRemovesIt()
         {
