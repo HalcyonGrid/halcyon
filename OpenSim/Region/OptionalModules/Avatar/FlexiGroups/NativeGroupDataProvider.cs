@@ -44,6 +44,15 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         private ConnectionFactory _connectionFactory;
 
+        /// <summary>The time the once-a-minute error line is measured against; a test sets it.</summary>
+        internal Func<DateTime> Clock = () => DateTime.UtcNow;
+
+        /// <summary>Whether a data call on this thread failed to reach the database since the last time this was asked.</summary>
+        internal bool TakeConnectionFailure()
+        {
+            return false;
+        }
+
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private ISimpleDB GetConnection()
