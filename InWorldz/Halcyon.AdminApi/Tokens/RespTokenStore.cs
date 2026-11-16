@@ -246,7 +246,7 @@ namespace Halcyon.AdminApi.Tokens
                         : batch.KeyExpireAsync(DocumentKey(hash), TokenRules.DocumentLifetime(document, now));
                     Task<bool> touched = record == null
                         ? Task.FromResult(true)
-                        : batch.StringSetAsync(RecordKey(tokenId), TokenRules.Serialize(new TokenRecord { Hash = record.Hash, UserId = record.UserId, LastUsedAt = now }),
+                        : batch.StringSetAsync(RecordKey(tokenId), TokenRules.Serialize(new TokenRecord { Hash = hash, UserId = userId, LastUsedAt = now }),
                             TokenRules.RecordLifetime(document, now), When.Exists);
                     batch.Execute();
                     await Task.WhenAll(extended, touched);

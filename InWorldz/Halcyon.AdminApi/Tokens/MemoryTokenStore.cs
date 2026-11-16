@@ -142,7 +142,7 @@ namespace Halcyon.AdminApi.Tokens
                         m_documents[hash] = m_documents[hash].WithDeadline(Deadline(now, TokenRules.DocumentLifetime(document, now)));
                     if (record != null)
                     {
-                        m_records[tokenId] = new Entry(TokenRules.Serialize(new TokenRecord { Hash = record.Hash, UserId = record.UserId, LastUsedAt = now }),
+                        m_records[tokenId] = new Entry(TokenRules.Serialize(new TokenRecord { Hash = hash, UserId = userId, LastUsedAt = now }),
                             Deadline(now, TokenRules.RecordLifetime(document, now)));
                     }
                 }
