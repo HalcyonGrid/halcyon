@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Halcyon.Region.Tests" />
+    <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -41,6 +41,23 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheSecondCoreUpgradeWidensTheOfflineBucketAndDropsNothing()
+        {
+            UpgradeScript second = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 2);
+            string text = second.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(second.Name, Is.EqualTo("offline-bucket-text"));
+            // One lookup, the statement built from it, and the three that run it.
+            Assert.That(statements, Has.Length.EqualTo(5));
+            Assert.That(statements.Count(s => s.StartsWith("PREPARE ")), Is.EqualTo(1));
+            Assert.That(statements.Count(s => s.StartsWith("EXECUTE ")), Is.EqualTo(1));
+            Assert.That(statements.Single(s => s.StartsWith("SET @halcyon_sql")), Does.Contain("ALTER TABLE `offlines` MODIFY COLUMN `binaryBucket` text NOT NULL"));
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -51,6 +68,7 @@ namespace Halcyon.Database.Tests
 
             Assert.That(recorded, Is.EqualTo(SchemaUpgrader.Scripts(SchemaKind.Core).Select(s => s.Version).ToArray()));
             Assert.That(dump, Does.Contain("`passwordHash2` varchar(255) DEFAULT NULL").And.Contain("`passwordScheme` tinyint(4) DEFAULT NULL").And.Contain("`passwordMarker` char(32) DEFAULT NULL"));
+            Assert.That(dump, Does.Contain("`binaryBucket` text NOT NULL,\n  `parentEstateId`"), "offlines.binaryBucket is text in the dump (core upgrade 2)");
         }
 
         [Test]

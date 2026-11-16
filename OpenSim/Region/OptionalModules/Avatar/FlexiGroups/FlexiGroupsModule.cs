@@ -73,9 +73,6 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         /// XmlRpcDisableKeepAlive = false
         /// </summary>
 
-        private const int ATTACH_NAME_OFFSET = 52;
-        private const byte OFFLINE_SIGN = 0xFF;
-
         private static readonly ILog m_log =
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -375,13 +372,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
                 // need to reformat this with db storage bucket, not the viewer IM bucket
                 // format for database storage
-                int bucketLen = msg.binaryBucket.Length;
-                byte[] OfflineBucket = new byte[bucketLen + 4 + 16];
-                OfflineBucket[0] = 0xFF; // sign, would be 00 or 01 here in a normal viewer IM bucket
-                OfflineBucket[1] = 0x00; OfflineBucket[2] = 0x00; OfflineBucket[3] = 0x00; // Spare bytes
-                NoticeID.ToBytes(OfflineBucket, 4);    // 16-byte UUID
-                msg.binaryBucket.CopyTo(OfflineBucket, 20);
-                msg.binaryBucket = OfflineBucket;
+                msg.binaryBucket = GroupNoticeBuckets.WrapOffline(NoticeID, msg.binaryBucket);
                 if (m_debugEnabled) m_log.InfoFormat("[GROUPS]: Recipient ({0}) is not local, delivering group notice via TransferModule", msg.toAgentID);
                 m_msgTransferModule.SendInstantMessage(msg, delegate(bool success) { if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Message Sent: {0}", success ? "Succeeded" : "Failed"); });
             }
@@ -423,7 +414,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return null;
         }
 
-        private  void StoreGroupItem(UUID groupId, InventoryItemBase item)
+        /// <summary>Stores the item in the group's inventory; false (and logged) when it could not be.</summary>
+        private bool StoreGroupItem(UUID groupId, InventoryItemBase item)
         {
             try
             {
@@ -439,13 +431,21 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     item.GroupID = item.Owner;
                     item.Owner = groupId;   // required by the Cassandra group storage
                     storage.CreateItem(groupId, item);
+
+                    // The MySQL storage logs a write that failed and returns as if it had worked (MysqlStorageImpl.Write), so
+                    // look for the item: a notice must never point at an item that is not there (issue #77).
+                    if (storage.GetItem(groupId, item.ID, UUID.Zero) != null)
+                        return true;
+                    m_log.ErrorFormat("[INVENTORY] Item {0} was not found in the inventory of group {1} after it was written", item.ID, groupId);
+                    return false;
                 }
-                return;
+                m_log.ErrorFormat("[INVENTORY] No inventory root for group {0}; item {1} not stored", groupId, item.ID);
             }
             catch (InventoryStorageException e)
             {
                 m_log.ErrorFormat("[INVENTORY] Exception adding new group inventory item for group {0}: {1}\n{2}", groupId.ToString(), e.Message, e.StackTrace);
             }
+            return false;
         }
 
         private InventoryItemBase FetchGroupItem(UUID groupId, UUID itemId)
@@ -455,13 +455,17 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetGroupsProvider();
                 item = storage.GetItem(groupId, itemId, UUID.Zero);
-                // owner field is the group, let's restore the owner ID we stored in the group field
-                item.Owner = item.GroupID;
-                item.GroupID = UUID.Zero;
+                if (item != null)   // the storage returns null for an item that is not there
+                {
+                    // owner field is the group, let's restore the owner ID we stored in the group field
+                    item.Owner = item.GroupID;
+                    item.GroupID = UUID.Zero;
+                }
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e)
             {
-//                m_log.ErrorFormat("[INVENTORY] Exception fetching inventory item {0} for group {1}: {2}\n{3}", itemId.ToString(), groupId.ToString(), e.Message, e.StackTrace);
+                // Seen by an operator when a recipient is told "item not found" (brief 33): ids and the reason, nothing of the notice.
+                m_log.WarnFormat("[INVENTORY] Could not fetch inventory item {0} for group {1}: {2}", itemId, groupId, e.Message);
                 item = null;
             }
             return item;
@@ -471,10 +475,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             Scene scene = (Scene)remoteClient.Scene;
             InventoryItemBase itemCopy = scene.InventoryItemForGroup(group.GroupID, remoteClient.AgentId, item.ID);
-            if (itemCopy != null)
-                StoreGroupItem(group.GroupID, itemCopy);
+            if (itemCopy != null && StoreGroupItem(group.GroupID, itemCopy))
+                return itemCopy;
 
-            return itemCopy;
+            return null;
         }
 
         private InventoryItemBase DeliverGroupInventory(IClientAPI remoteClient, UUID groupId, InventoryItemBase item)
@@ -583,23 +587,26 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 byte[] bucket;
 
-                if ((im.binaryBucket.Length == 1) && (im.binaryBucket[0] == 0))
+                UUID itemId, ownerID;
+                GroupNoticeBuckets.ViewerBucketKind bucketKind = GroupNoticeBuckets.ParseViewerBucket(im.binaryBucket, out itemId, out ownerID);
+                if (bucketKind == GroupNoticeBuckets.ViewerBucketKind.Unreadable)
+                {
+                    // Not logged with its content: an IM can be private. The length is enough to recognise it.
+                    m_log.ErrorFormat("[GROUPS]: Notice for group {0} from {1} has an attachment bucket that cannot be read ({2} bytes); refused",
+                        GroupID, im.fromAgentID, im.binaryBucket == null ? 0 : im.binaryBucket.Length);
+                    if (remoteClient != null)
+                        remoteClient.SendAgentAlertMessage("Notice attachment could not be read.", false);
+                    return;
+                }
+
+                if (bucketKind == GroupNoticeBuckets.ViewerBucketKind.NoAttachment)
                 {
                     // Sending a notice without an attachment
-                    bucket = new byte[19];
-                    bucket[0] = 0; // HasAttachment boolean
-                    bucket[1] = 0; // attachment type
-                    GroupID.ToBytes(bucket, 2);
-                    bucket[18] = 0; // attachment name
+                    bucket = GroupNoticeBuckets.FormatStoredWithoutAttachment(GroupID);
                 }
                 else
                 {
                     // Sending a notice with an attachment
-                    string binBucket = LibreMetaverse.Utils.BytesToString(im.binaryBucket);
-                    binBucket = binBucket.Remove(0, 14).Trim();
-                    OSDMap binBucketOSD = (OSDMap)OSDParser.DeserializeLLSDXml(binBucket);
-                    UUID itemId = binBucketOSD["item_id"].AsUUID();
-                    UUID ownerID = binBucketOSD["owner_id"].AsUUID();
                     if (ownerID != remoteClient.AgentId)
                     {
                         m_log.ErrorFormat("[GROUPS]: Notice attachment in group {0} not owned {1} by the user sending it {2}", GroupID.ToString(), ownerID.ToString(), remoteClient.AgentId);
@@ -632,9 +639,16 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                     // Clone the item for storage as a group-owned item in the db that is NOT in any user's inventory.
                     InventoryItemBase groupItem = AddToGroupInventory(remoteClient, group, item);
+                    if (groupItem == null)
+                    {
+                        // No notice that points at an item that is not there (the recipient would be told "item not found").
+                        m_log.ErrorFormat("[GROUPS]: Notice attachment item {0} from {1} could not be saved to the inventory of group {2}; notice not created", itemId, remoteClient.AgentId, GroupID);
+                        remoteClient.SendAgentAlertMessage("Attachment could not be saved to the group's inventory.", false);
+                        return;
+                    }
 
                     // format for database storage
-                    bucket = FormatBucketForStorage(true, (byte)groupItem.AssetType, GroupID, groupItem.ID, NoticeID, item.Name);
+                    bucket = GroupNoticeBuckets.FormatStored(true, (byte)groupItem.AssetType, GroupID, groupItem.ID, NoticeID, item.Name);
                 }
                 if (m_groupData.AddGroupNotice(GetClientGroupRequestID(remoteClient), GroupID, NoticeID, im.fromAgentName, Subject, Message, bucket))
                 {
@@ -759,7 +773,6 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private const int OFFLINE_BUCKET_BYTES = (4+16);
         private void OnGridInstantMessage(GridInstantMessage msg)
         {
             if (m_debugEnabled) m_log.InfoFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
@@ -785,15 +798,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                             if (msg.dialog == (byte)InstantMessageDialog.GroupNotice)
                             {
                                 // offline format has 0xFF000000 and noticeID before the viewer IM bucket
-                                if ((msg.binaryBucket.Length < OFFLINE_BUCKET_BYTES) || (msg.binaryBucket[0] != OFFLINE_SIGN))
+                                UUID NoticeID;
+                                byte[] bucket;
+                                if (!GroupNoticeBuckets.TryUnwrapOffline(msg.binaryBucket, out NoticeID, out bucket))
                                     localClient.SendInstantMessage(msg);    // send it directly
                                 else
-                                {   // convert from offline bucket to viewer IM bucket
-                                    // skip FF signature byte and 3 spare bytes
-                                    UUID NoticeID = new UUID(msg.binaryBucket, 4);  // 16-byte UUID
-                                    int bucketLen = msg.binaryBucket.Length - OFFLINE_BUCKET_BYTES;
-                                    byte[] bucket = new byte[bucketLen];
-                                    Array.Copy(msg.binaryBucket, OFFLINE_BUCKET_BYTES, bucket, 0, bucketLen);
+                                {   // convert from offline bucket to viewer IM bucket; only the notice id is needed, the rest is rebuilt
                                     msg.binaryBucket = bucket;
                                     SendGroupNoticeIM(NoticeID, localClient.AgentId, LibreMetaverse.InstantMessageDialog.GroupNotice, true);
                                 }
@@ -1194,80 +1204,17 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         }
 
-        // This bucket format is the database-stored format for binary notice data.
+        // The bucket formats are in GroupNoticeBuckets: the database-stored one (two layouts), the viewer's IM one and the offline one.
         private void InitializeNoticeFromBucket(GroupNoticeInfo notice)
         {
-            int bucketLen = notice.BinaryBucket.Length;
+            GroupNoticeBuckets.StoredNotice stored = GroupNoticeBuckets.ReadStored(notice.BinaryBucket);
 
             // Initialize the remaining notice fields from bucket data.
-            if (bucketLen < ATTACH_NAME_OFFSET + 1)
-            {
-                // no attachment data
-                notice.noticeData.HasAttachment = false;
-                notice.noticeData.AssetType = 0;
-                notice.noticeData.OwnerID = UUID.Zero;
-                notice.noticeData.ItemID = UUID.Zero;
-                notice.noticeData.Attachment = String.Empty;
-            }
-            else
-            {   // we have enough attachment data
-                notice.noticeData.AssetType = notice.BinaryBucket[1];
-                notice.noticeData.OwnerID = new UUID(notice.BinaryBucket, 2);
-                notice.noticeData.ItemID = new UUID(notice.BinaryBucket, 18);
-                notice.noticeData.HasAttachment = true;
-                notice.noticeData.Attachment = LibreMetaverse.Utils.BytesToString(notice.BinaryBucket, ATTACH_NAME_OFFSET, bucketLen - ATTACH_NAME_OFFSET);
-            }
-        }
-
-        // This bucket format is the longer database-stored format for binary notice data.
-        private byte[] FormatBucketForStorage(bool HasAttachment, byte AssetType, UUID GroupID, UUID ItemID, UUID NoticeID, string AttachmentName)
-        {
-            byte[] bucket = null;
-            if (HasAttachment)
-            {
-                byte[] nameBytes = LibreMetaverse.Utils.StringToBytes(AttachmentName);
-                int nameLen = nameBytes.GetLength(0);
-
-                // old bucket byte buffer is bool,invtype,[2]ownerID,[18]itemID,[34]name
-                // new bucket byte buffer is bool,invtype,[2]ownerID,[18]itemID,[34]0x01,[35]version,[36]noticeID,[52]name
-                bucket = new byte[1 + 1 + 16 + 16 + 16 + 1 + 1 + nameLen];
-                bucket[0] = 1;                          // HasAttachment boolean
-                bucket[1] = AssetType;                  // attachment asset/inventory type
-                GroupID.ToBytes(bucket, 2);             // 16-byte UUID
-                ItemID.ToBytes(bucket, 18);             // 16-byte UUID
-                bucket[34] = (byte)1;                   // sign of new extended format
-                bucket[35] = (byte)0;                   // version number of new format
-                NoticeID.ToBytes(bucket, 36);           // 16-byte UUID
-                Array.Copy(nameBytes, 0, bucket, ATTACH_NAME_OFFSET, nameLen);  //  name
-            }
-            else
-            {
-                bucket = new byte[1 + 1 + 16 + 16 + 16 + 1 + 1 + 1];
-                bucket[0] = 0;                          // HasAttachment boolean
-                bucket[1] = 0;                          // attachment type
-                UUID.Zero.ToBytes(bucket, 2);           // 16-byte UUID
-                UUID.Zero.ToBytes(bucket, 18);          // 16-byte UUID
-                bucket[34] = (byte)1;                   // sign of new extended format
-                bucket[35] = (byte)0;                   // version number of new format
-                NoticeID.ToBytes(bucket, 36);           // 16-byte UUID
-                bucket[ATTACH_NAME_OFFSET] = 0;         //  name
-            }
-            return bucket;
-        }
-
-        // This bucket format is the NOT database-stored format for binary notice data, but rather the data sent to the viewer in the IM packet.
-        public byte[] FormatBucketForIM(bool HasAttachment, byte AttType, UUID GroupID, string AttName)
-        {
-            byte[] nameBytes = LibreMetaverse.Utils.StringToBytes(" "+AttName);
-            int nameLen = nameBytes.GetLength(0);
-            byte[] bucket = new byte[18+nameLen];
-
-            // bucket byte buffer is HasAttachment, invtype, ownerID, name
-            bucket[0] = HasAttachment ? (byte)0x01 : (byte)0x00;
-            bucket[1] = AttType;
-            GroupID.ToBytes(bucket, 2); // 16-byte UUID
-            Array.Copy(nameBytes, 0, bucket, 18, nameLen);  //  name
-            return bucket;
+            notice.noticeData.HasAttachment = stored.HasAttachment;
+            notice.noticeData.AssetType = stored.AssetType;
+            notice.noticeData.OwnerID = stored.OwnerId;
+            notice.noticeData.ItemID = stored.ItemId;
+            notice.noticeData.Attachment = stored.Name;
         }
 
         public GridInstantMessage CreateGroupNoticeIM(UUID agentID, UUID groupNoticeID, byte dialog)
@@ -1302,7 +1249,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 nameLen = 0;
             }
 
-            msg.binaryBucket = FormatBucketForIM(HasAttachment, notice.noticeData.AssetType, notice.GroupID, notice.noticeData.Attachment);
+            msg.binaryBucket = GroupNoticeBuckets.FormatForIM(HasAttachment, notice.noticeData.AssetType, notice.GroupID, notice.noticeData.Attachment);
 
             return msg;
         }

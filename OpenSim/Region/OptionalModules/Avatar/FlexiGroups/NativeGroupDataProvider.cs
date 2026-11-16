@@ -1600,26 +1600,16 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         private GroupNoticeData MapGroupNoticeDataFromResult(Dictionary<string, string> result)
         {
             GroupNoticeData data = new GroupNoticeData();
-            byte[] bucket = Utils.HexStringToBytes(result["BinaryBucket"], true); 
-            int bucketLen = bucket.GetLength(0);
+            GroupNoticeBuckets.StoredNotice stored = GroupNoticeBuckets.ReadStored(Utils.HexStringToBytes(result["BinaryBucket"], true));
             data.NoticeID = UUID.Parse(result["NoticeID"]);
             data.Timestamp = uint.Parse(result["Timestamp"]);
             data.FromName = result["FromName"];
             data.Subject = result["Subject"];
-            if ((bucketLen < 35) || (bucket[0]==0)) {
-                // no attachment data
-                data.HasAttachment = false;
-                data.AssetType = 0;
-                data.OwnerID = UUID.Zero;
-                data.ItemID = UUID.Zero;
-                data.Attachment = String.Empty;
-            } else {
-                data.HasAttachment = true;
-                data.AssetType = bucket[1];
-                data.OwnerID = new UUID(bucket,2);
-                data.ItemID = new UUID(bucket,18);
-                data.Attachment = LibreMetaverse.Utils.BytesToString(bucket, 34, bucketLen - 34);
-            }
+            data.HasAttachment = stored.HasAttachment;
+            data.AssetType = stored.AssetType;
+            data.OwnerID = stored.OwnerId;
+            data.ItemID = stored.ItemId;
+            data.Attachment = stored.Name;
             return data;
         }
 

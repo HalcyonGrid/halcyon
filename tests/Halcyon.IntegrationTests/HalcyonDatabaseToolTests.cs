@@ -146,7 +146,7 @@ namespace Halcyon.IntegrationTests
                 {
                     "SELECT CONCAT('table ', table_name) FROM information_schema.tables WHERE table_schema = @s ORDER BY 1",
                     "SELECT CONCAT('trigger ', trigger_name, ' on ', event_object_table) FROM information_schema.triggers WHERE trigger_schema = @s ORDER BY 1",
-                    "SELECT CONCAT('column ', table_name, '.', column_name, ' ', column_type) FROM information_schema.columns WHERE table_schema = @s ORDER BY 1",
+                    "SELECT CONCAT('column ', table_name, '.', column_name, ' ', column_type, ' ', IFNULL(character_set_name, '-'), ' ', IFNULL(collation_name, '-'), ' #', ordinal_position, ' ', is_nullable) FROM information_schema.columns WHERE table_schema = @s ORDER BY 1",
                 })
                 {
                     using (MySqlCommand command = new MySqlCommand(sql, connection))
@@ -174,13 +174,19 @@ namespace Halcyon.IntegrationTests
 
         private static readonly string[] s_argon2idColumns = { "passwordHash2", "passwordMarker", "passwordScheme" };
 
-        /// <summary>A database as the last version made it: the current dump, less the three columns and the version table.</summary>
+        /// <summary>
+        /// A database as the first release made it: the current dump, less the three columns and the version table,
+        /// with offlines.binaryBucket put back to the varchar(45) it had then.
+        /// </summary>
         private void MakeAnOldDatabase(string schema)
         {
             Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
             Execute("ALTER TABLE users DROP COLUMN passwordHash2, DROP COLUMN passwordScheme, DROP COLUMN passwordMarker", schema);
+            Execute("ALTER TABLE offlines MODIFY COLUMN binaryBucket varchar(45) NOT NULL", schema);
             Execute("DROP TABLE schema_version", schema);
         }
+
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2" };
 
         private List<string> UsersPasswordColumns(string schema)
         {
@@ -193,7 +199,8 @@ namespace Halcyon.IntegrationTests
             Assert.That(RunTool(InitArguments("core", "tool_fresh_upgrade")).ExitCode, Is.EqualTo(0));
 
             Assert.That(UsersPasswordColumns("tool_fresh_upgrade"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_fresh_upgrade.schema_version"), Is.EqualTo(new[] { "core 1" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_fresh_upgrade.schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
+            Assert.That(ColumnType("tool_fresh_upgrade", "offlines", "binaryBucket"), Is.EqualTo("text"));
 
             var result = RunTool(UpgradeArguments("core", "tool_fresh_upgrade"));
 
@@ -216,7 +223,8 @@ namespace Halcyon.IntegrationTests
             Assert.That(UsersPasswordColumns("tool_old"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version"), Is.EqualTo(new[] { "core 1 users-argon2id" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text" }));
         }
 
         [Test]
@@ -229,7 +237,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "1" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "2" }));
         }
 
         [Test]
@@ -243,7 +251,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
             Assert.That(UsersPasswordColumns("tool_old_partial"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_partial.schema_version"), Is.EqualTo(new[] { "core 1" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_partial.schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
         }
 
         [Test]
@@ -255,6 +263,108 @@ namespace Halcyon.IntegrationTests
 
             string connectionString = string.Format("Server={0};Port={1};User ID=root;Password=halcyon-tool;", m_container.Hostname, Port);
             Assert.That(TablesAndTriggers("tool_old_match", connectionString), Is.EqualTo(TablesAndTriggers("tool_new_match", connectionString)));
+        }
+
+        private string ColumnType(string schema, string table, string column)
+        {
+            return Query("SELECT column_type FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = '" + table + "' AND column_name = '" + column + "'").Single();
+        }
+
+        // 48 bytes of a group notice's offline bucket: FF 00 00 00, the notice id, then the start of the IM bucket.
+        private const string GroupNoticeBucket64 = "/wAAAH2ZmvCI0EW4rSDw8mFiXVYBFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+        private void InsertOffline(string schema, string id, int dialog, string bucket)
+        {
+            // What the toolkit's offline page inserts: every column, the bucket as a quoted string.
+            Execute("INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, parentEstateId, regionId, messageTimestamp, offlineVal) " +
+                    "VALUES ('" + id + "', 'Sender', '22222222-2222-2222-2222-222222222222', " + dialog + ", 'true', 'Subject|Body', '" + id + "', '1', '2', '3', '" + bucket + "', 1, '44444444-4444-4444-4444-444444444444', 1700000000, 1)", schema);
+        }
+
+        private List<string> OfflineRows(string schema)
+        {
+            return Query("SELECT CONCAT(fromAgentId, '|', dialogVal, '|', binaryBucket) FROM " + schema + ".offlines ORDER BY fromAgentId");
+        }
+
+        [Test]
+        public void AnOldDatabaseRefusesALongBucketUntilItIsUpgradedAndThenKeepsEveryRowItHad()
+        {
+            string schema = "tool_old_bucket";
+            MakeAnOldDatabase(schema);
+            Assert.That(ColumnType(schema, "offlines", "binaryBucket"), Is.EqualTo("varchar(45)"));
+            string longBucket = new string('A', 4) + new string('B', 196);
+
+            // The test connection is strict, as a server's default is: the 200-character insert is rejected.
+            var refused = Assert.Throws<MySqlException>(() => InsertOffline(schema, "00000000-0000-0000-0000-00000000000f", 32, longBucket));
+            Assert.That(refused.Message, Does.Contain("binaryBucket").And.Contain("too long"));
+
+            // Rows as grids have them: an inventory offer (17 bytes, 24 characters), a group invitation (20 bytes, 28
+            // characters), a valid 44-character value, the 45-character value a non-strict server kept of a group
+            // notice, and a 45-character value of another kind of message.
+            InsertOffline(schema, "00000000-0000-0000-0000-000000000001", 4, "AAAAAAAAAAAAAAAAAAAAAAAA");
+            InsertOffline(schema, "00000000-0000-0000-0000-000000000002", 3, "AAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+            InsertOffline(schema, "00000000-0000-0000-0000-000000000003", 32, GroupNoticeBucket64.Substring(0, 44));
+            InsertOffline(schema, "00000000-0000-0000-0000-000000000004", 32, GroupNoticeBucket64.Substring(0, 45));
+            InsertOffline(schema, "00000000-0000-0000-0000-000000000005", 9, "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlq".Substring(0, 45));
+            List<string> before = OfflineRows(schema);
+            Assert.That(before, Has.Count.EqualTo(5));
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 2: offline-bucket-text"));
+            Assert.That(ColumnType(schema, "offlines", "binaryBucket"), Is.EqualTo("text"));
+            Assert.That(OfflineRows(schema), Is.EqualTo(before), "every row, with its bucket exactly as it was: the script repairs nothing (brief 33, hypothesis 4 is false)");
+
+            InsertOffline(schema, "00000000-0000-0000-0000-00000000000f", 32, longBucket);
+            Assert.That(Query("SELECT binaryBucket FROM " + schema + ".offlines WHERE fromAgentId = '00000000-0000-0000-0000-00000000000f'").Single(), Is.EqualTo(longBucket));
+
+            var second = RunTool(UpgradeArguments("core", schema));
+            Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
+            Assert.That(OfflineRows(schema), Has.Count.EqualTo(6));
+        }
+
+        [Test]
+        public void TheScriptRunByHandTwiceChangesNothingTheSecondTimeAndWidensAHandWidenedColumn()
+        {
+            string schema = "tool_old_bucket_hand";
+            MakeAnOldDatabase(schema);
+            Execute("ALTER TABLE offlines MODIFY COLUMN binaryBucket varchar(128) NOT NULL", schema);   // an operator's own fix, as the issues suggest
+            InsertOffline(schema, "00000000-0000-0000-0000-000000000001", 32, GroupNoticeBucket64);
+            string script = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "database", "upgrades", "core", "0002-offline-bucket-text.sql"));
+
+            RunByHand(schema, script);
+            Assert.That(ColumnType(schema, "offlines", "binaryBucket"), Is.EqualTo("text"));
+            Assert.That(OfflineRows(schema), Is.EqualTo(new[] { "00000000-0000-0000-0000-000000000001|32|" + GroupNoticeBucket64 }));
+            string connectionString = string.Format("Server={0};Port={1};User ID=root;Password=halcyon-tool;", m_container.Hostname, Port);
+            string[] afterFirst = TablesAndTriggers(schema, connectionString);
+
+            RunByHand(schema, script);
+
+            Assert.That(TablesAndTriggers(schema, connectionString), Is.EqualTo(afterFirst));
+            Assert.That(OfflineRows(schema), Has.Count.EqualTo(1));
+        }
+
+        private void RunByHand(string schema, string script)
+        {
+            string connectionString = string.Format("Server={0};Port={1};User ID=root;Password=halcyon-tool;Pooling=False;AllowUserVariables=true;Database={2};", m_container.Hostname, Port, schema);
+            using (MySqlConnection connection = new MySqlConnection(connectionString))
+            {
+                connection.Open();
+                foreach (string statement in global::Halcyon.Database.SqlScript.Split(script))
+                {
+                    using (MySqlCommand command = new MySqlCommand(statement, connection))
+                        command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        [Test]
+        public void TheGroupNoticeTableAlreadyHoldsTheBucketAsText()
+        {
+            // Brief 33: osgroupnotice.BinaryBucket is not narrow (the issues' "BinaryBitbucket"); nothing to widen, and it is pinned.
+            Assert.That(RunTool(InitArguments("core", "tool_notice_column")).ExitCode, Is.EqualTo(0));
+
+            Assert.That(ColumnType("tool_notice_column", "osgroupnotice", "BinaryBucket"), Is.EqualTo("text"));
         }
 
         [Test]

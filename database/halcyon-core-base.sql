@@ -658,7 +658,7 @@ CREATE TABLE `offlines` (
   `xPos` varchar(45) NOT NULL,
   `yPos` varchar(45) NOT NULL,
   `zPos` varchar(45) NOT NULL,
-  `binaryBucket` varchar(45) NOT NULL,
+  `binaryBucket` text NOT NULL,
   `parentEstateId` int(10) unsigned NOT NULL,
   `regionId` varchar(36) NOT NULL,
   `messageTimestamp` int(10) unsigned NOT NULL,
@@ -1067,6 +1067,7 @@ CREATE TABLE `schema_version` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 1, 'users-argon2id', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 2, 'offline-bucket-text', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
