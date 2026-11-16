@@ -99,6 +99,7 @@ namespace OpenSim.Framework
             string localStoragePath = assets != null ? assets.GetString("LocalStoragePath", String.Empty) : String.Empty;
             string writeCacheFile = assets != null ? assets.GetString("WriteCacheFile", String.Empty) : String.Empty;
             uint writeCacheRecords = assets != null ? (uint)assets.GetInt("WriteCacheRecordCount", 0) : 0;
+            List<AssetFilter> notSentToAssetServer = ParseUploadExclusions(assets != null ? assets.GetString("NotSentToAssetServer", String.Empty) : String.Empty);
 
             if (String.IsNullOrEmpty(localStoragePath))
                 localStoragePath = null;
@@ -111,9 +112,14 @@ namespace OpenSim.Framework
                     throw new Exception("No asset storage configured: set [Network] asset_server_url, or [Assets] LocalStoragePath for local-only assets");
 
                 m_log.Warn("[ASSETS]: No asset_server_url set; assets are kept only in local storage at " + localStoragePath);
+                if (notSentToAssetServer.Count > 0)
+                    m_log.Warn("[ASSETS]: [Assets] NotSentToAssetServer is ignored: there is no asset server to keep assets off");
                 Directory.CreateDirectory(localStoragePath);
                 return new AssetStore(new ChattelConfiguration(localStoragePath));
             }
+
+            if (notSentToAssetServer.Count > 0 && localStoragePath == null)
+                throw new Exception("[Assets] NotSentToAssetServer keeps assets only in local storage, so it needs [Assets] LocalStoragePath");
 
             if (localStoragePath != null)
                 Directory.CreateDirectory(localStoragePath);
@@ -127,7 +133,54 @@ namespace OpenSim.Framework
                 ? readConfiguration
                 : new ChattelConfiguration(localStoragePath, writeCacheFile, writeCacheRecords, writeServer);
 
+            if (notSentToAssetServer.Count > 0)
+            {
+                writeConfiguration.SetUploadExclusions(writeServer, notSentToAssetServer);
+                m_log.Warn("[ASSETS]: Assets matching [Assets] NotSentToAssetServer (" + assets.GetString("NotSentToAssetServer", String.Empty) +
+                    ") are kept only in local storage at " + localStoragePath + ": other regions, Aperture and the asset server will not have them.");
+            }
+
             return new AssetStore(readConfiguration, writeConfiguration);
+        }
+
+        /// <summary>
+        /// Reads [Assets] NotSentToAssetServer: a comma-separated list of filters, an asset matching any one is not sent to the
+        /// asset server. A filter is <c>local</c> or <c>temporary</c> (the asset's flag of that name), or both joined by
+        /// <c>+</c> (<c>local+temporary</c>: an asset with both flags). Case does not matter; empty is no filter.
+        /// </summary>
+        /// <exception cref="Exception">A filter is not one of those.</exception>
+        public static List<AssetFilter> ParseUploadExclusions(string text)
+        {
+            List<AssetFilter> filters = new List<AssetFilter>();
+            if (String.IsNullOrWhiteSpace(text))
+                return filters;
+
+            foreach (string item in text.Split(','))
+            {
+                string trimmed = item.Trim();
+                if (trimmed.Length == 0)
+                    continue;
+
+                AssetFilter filter = new AssetFilter();
+                foreach (string flag in trimmed.Split('+'))
+                {
+                    switch (flag.Trim().ToLowerInvariant())
+                    {
+                        case "local":
+                            filter.LocalFilter = true;
+                            break;
+                        case "temporary":
+                            filter.TemporaryFilter = true;
+                            break;
+                        default:
+                            throw new Exception("[Assets] NotSentToAssetServer: '" + flag.Trim() + "' is not a filter; use local, temporary or local+temporary");
+                    }
+                }
+
+                filters.Add(filter);
+            }
+
+            return filters;
         }
 
         private static void ParseServers(string url, out Chattel.IAssetServer readServer, out Chattel.IAssetServer writeServer)

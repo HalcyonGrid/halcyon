@@ -28,6 +28,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using InWorldz.Data.Assets.Stratus;
 
 namespace Chattel {
 	/// <summary>
@@ -184,6 +185,54 @@ namespace Chattel {
 		/// <param name="assetServer">Singular upstream server.</param>
 		public ChattelConfiguration(IAssetServer? assetServer)
 			: this(null, null, 0, assetServer) {
+		}
+
+		private readonly Dictionary<IAssetServer, IReadOnlyList<AssetFilter>> _uploadExclusions = new Dictionary<IAssetServer, IReadOnlyList<AssetFilter>>(ReferenceEqualityComparer.Instance);
+
+		/// <summary>
+		/// Says which assets a writer must not send to one upstream server (opt-in; by default every asset goes to every server).
+		/// An asset that matches any of the filters is stored in local storage as usual and is not sent to that server, on a write
+		/// or on the replay of the write cache after a crash. Set before constructing a writer; it does not affect readers.
+		/// </summary>
+		/// <remarks>
+		/// An excluded asset exists only in this configuration's local storage: other processes (another region server, a texture
+		/// server) that read from the upstream server will not find it, and losing the local storage loses it. So this needs local
+		/// storage, and throws without it. A filter with nothing set matches nothing (<see cref="AssetFilter.MatchAsset"/>).
+		/// If every server of a group is excluded for an asset, the group counts as done and later (fallback) groups are not tried.
+		/// </remarks>
+		/// <param name="server">One of the upstream servers of this configuration (the same instance).</param>
+		/// <param name="doNotSend">The filters; an asset matching any one is not sent. Null or empty removes the exclusions.</param>
+		/// <exception cref="ChattelConfigurationException">Local storage is not enabled.</exception>
+		/// <exception cref="ArgumentException">The server is not one of this configuration's upstream servers.</exception>
+		public void SetUploadExclusions(IAssetServer server, IEnumerable<AssetFilter>? doNotSend) {
+			if (server == null) {
+				throw new ArgumentNullException(nameof(server));
+			}
+			if (!SerialParallelAssetServers.Any(group => group.Any(s => ReferenceEquals(s, server)))) {
+				throw new ArgumentException("The server is not an upstream server of this configuration.", nameof(server));
+			}
+			var filters = doNotSend?.ToList() ?? new List<AssetFilter>();
+			if (filters.Count == 0) {
+				_uploadExclusions.Remove(server);
+				return;
+			}
+			if (!LocalStorageEnabled) {
+				throw new ChattelConfigurationException("Assets can only be kept off an upstream server when local storage is enabled to hold them.");
+			}
+			_uploadExclusions[server] = filters;
+		}
+
+		/// <summary>True if this asset must not be sent to that server (see <see cref="SetUploadExclusions"/>).</summary>
+		internal bool IsExcludedFrom(IAssetServer server, StratusAsset asset) {
+			if (!_uploadExclusions.TryGetValue(server, out var filters)) {
+				return false;
+			}
+			foreach (var filter in filters) {
+				if (filter.MatchAsset(asset)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/// <summary>

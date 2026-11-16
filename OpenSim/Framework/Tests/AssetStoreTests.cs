@@ -29,6 +29,7 @@ using System;
 using System.IO;
 using System.Threading;
 using Chattel;
+using InWorldz.Data.Assets.Stratus;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
@@ -197,6 +198,49 @@ namespace OpenSim.Framework.Tests
             store.AddAsset(asset, AssetRequestInfo.InternalRequest());
 
             Assert.IsNotNull(store.GetAsset(asset.FullID, AssetRequestInfo.InternalRequest()));
+        }
+
+        [TestCase("", 0)]
+        [TestCase("   ", 0)]
+        [TestCase("temporary", 1)]
+        [TestCase("Local", 1)]
+        [TestCase("local, temporary", 2)]
+        [TestCase("local+temporary", 1)]
+        [TestCase(" Local + Temporary ,", 1)]
+        public void UploadExclusionsAreParsedOneFilterPerItem(string text, int count)
+        {
+            Assert.AreEqual(count, AssetStore.ParseUploadExclusions(text).Count);
+        }
+
+        [Test]
+        public void UploadExclusionFiltersMatchTheNamedFlags()
+        {
+            StratusAsset local = new StratusAsset { Id = Guid.NewGuid(), Local = true };
+            StratusAsset temp = new StratusAsset { Id = Guid.NewGuid(), Temporary = true };
+            StratusAsset both = new StratusAsset { Id = Guid.NewGuid(), Local = true, Temporary = true };
+
+            Assert.IsTrue(AssetStore.ParseUploadExclusions("temporary")[0].MatchAsset(temp));
+            Assert.IsFalse(AssetStore.ParseUploadExclusions("temporary")[0].MatchAsset(local));
+            Assert.IsTrue(AssetStore.ParseUploadExclusions("local+temporary")[0].MatchAsset(both));
+            Assert.IsFalse(AssetStore.ParseUploadExclusions("local+temporary")[0].MatchAsset(local));
+        }
+
+        [TestCase("baked")]
+        [TestCase("local+nonsense")]
+        public void AnUnknownUploadExclusionIsRejected(string text)
+        {
+            Assert.Throws<Exception>(() => AssetStore.ParseUploadExclusions(text));
+        }
+
+        [Test]
+        public void ExcludingAssetsFromTheAssetServerNeedsLocalStorage()
+        {
+            ConfigSource source = new ConfigSource();
+            source.AddConfig("Network").Set("asset_server_url", "whip://secret@localhost:32700");
+            source.AddConfig("Assets").Set("NotSentToAssetServer", "temporary");
+
+            Exception e = Assert.Throws<Exception>(() => AssetStore.FromConfig(source));
+            StringAssert.Contains("LocalStoragePath", e.Message);
         }
 
         [Test]

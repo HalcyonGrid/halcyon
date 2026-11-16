@@ -15,4 +15,6 @@
 - The WHIP adapter reports a missing asset (null) only when the server answers that it does not have it. A lost connection, a request that cannot be sent, a server-side error or a refused password now fail the read instead of passing for a miss, so an outage is no longer reported as "asset not found". Requires Halcyon.Whip.Client 2.1.0, whose `AssetNotFoundError` marks the server's not-found answer.
 - Concurrent same-ID writes share the original operation's failure as well as success. Writers with no storage destination now fail instead of silently discarding the asset.
 
+- Add `ChattelConfiguration.SetUploadExclusions(server, filters)` (kf6kjg/chattel#5): per upstream server, a list of `AssetFilter`s; an asset matching any one is stored in local storage and not sent to that server, on a write or on write-cache replay. Opt-in: with no exclusions every asset goes to every server, as before. It needs local storage and throws without it. A group whose servers are all excluded for an asset counts as done, so a fallback group is not tried. The write-cache and local-storage formats are unchanged.
+
 - Add real-disk recovery and containerized WHIP integration tests, a compiled quick start, mise-driven CI and tag-based NuGet delivery. Replace Travis/AppVeyor and legacy solution/nuspec packaging with the SDK build.

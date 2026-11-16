@@ -767,3 +767,11 @@
     # but not yet confirmed by the asset server is re-sent after a crash.
     #WriteCacheFile = "./assets-local/chattel.wcache"
     #WriteCacheRecordCount = 1024
+    #
+    # Opt-in: keep chosen assets in local storage and do not send them to the asset server.
+    # A comma-separated list of filters, an asset matching any one is kept back: local, temporary,
+    # or both flags with a plus (local+temporary). Needs LocalStoragePath. WARNING: an asset kept
+    # back exists only on this simulator's disk; other regions, Aperture and the asset server will
+    # not have it. Baked textures are marked local, so never use "local" alone. See
+    # docs/configuration.md before turning this on.
+    #NotSentToAssetServer = "local+temporary"
