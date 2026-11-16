@@ -84,6 +84,18 @@ code they sit in is synchronous. Also, with an admin API token store in the proc
 the account's stored god level before every update (one extra `SELECT` on each login, logoff and agent commit of a user server with
 the API on), to tell a god-level change from any other; a process without the API pays nothing.
 
+**For the routes that come next (handoff brief 11 and the console routes).**
+- A **service token carries its creator's user id**, with god level 0 and no estate roles. A route that decides by `UserId` (own
+  estate, "me") must also check the principal's **kind** (`context.Principal().Kind`), or the website's service token will act
+  with the administrator's identity. Decide by scope first; use the user id only for what a login (kind `User`) is allowed to
+  mean by it.
+- **Audit lines name the administrator**, not the service: a service token's `UserId` is the person who made it. Log the token's
+  identifier as well (`TokenId`, never the token) so a line can say which token acted.
+- Estate **owner** changes are not hooked (`estate_settings.EstateOwner` is written when a region starts), which is harmless
+  while estate roles grant no scope; a route that starts to grant by estate role must hook them first.
+- `POST /v1/tokens/revoke-all?user=` writes a marker with no expiry for any id a `tokens:admin` holder names, so such a caller can
+  make the store keep one small key per id; they can do worse than that already.
+
 ## Scopes
 
 | Scope | Allows |
