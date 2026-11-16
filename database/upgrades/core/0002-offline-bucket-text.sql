@@ -9,10 +9,11 @@
 -- only when it is not already text, mediumtext or longtext (a grid that widened it by hand to varchar(128) is converted,
 -- with its rows). A database made from the current base dump already has text, and this script then does nothing. It is
 -- safe to run more than once, and by hand with the mysql client. MySQL has no ALTER ... IF, so the column is looked
--- up in information_schema first.
+-- up in information_schema first. A database with no offlines table or no such column is not a core database: the
+-- ALTER is run and fails (as script 1 does on a missing users table), so the upgrade stops and is not recorded.
 
 SET @halcyon_type := (SELECT DATA_TYPE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'offlines' AND column_name = 'binaryBucket');
-SET @halcyon_sql := IF(@halcyon_type IS NOT NULL AND @halcyon_type NOT IN ('text', 'mediumtext', 'longtext'), 'ALTER TABLE `offlines` MODIFY COLUMN `binaryBucket` text NOT NULL', 'DO 0');
+SET @halcyon_sql := IF(@halcyon_type IN ('text', 'mediumtext', 'longtext'), 'DO 0', 'ALTER TABLE `offlines` MODIFY COLUMN `binaryBucket` text NOT NULL');
 PREPARE halcyon_stmt FROM @halcyon_sql;
 EXECUTE halcyon_stmt;
 DEALLOCATE PREPARE halcyon_stmt;

@@ -228,6 +228,22 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnUpgradeThatCannotFindTheOfflinesTableFailsAndDoesNotRecordItself()
+        {
+            // Review of brief 33, finding 7: the script took a missing table for "nothing to do" and was recorded as applied.
+            // Like script 1 on a missing users table, it now fails, so the operator sees the database is not a core one.
+            MakeAnOldDatabase("tool_old_no_offlines");
+            Execute("DROP TABLE offlines", "tool_old_no_offlines");
+
+            var result = RunTool(UpgradeArguments("core", "tool_old_no_offlines"));
+
+            Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Upgrade core 2 failed").And.Contain("offlines"));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_no_offlines.schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1" }),
+                "script 1 ran and is recorded; script 2 is not");
+        }
+
+        [Test]
         public void UpgradeTwiceDoesNothingTheSecondTime()
         {
             MakeAnOldDatabase("tool_old_twice");
