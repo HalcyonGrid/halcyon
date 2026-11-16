@@ -571,6 +571,32 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheRegionsItemUpdateStoresAClearedEveryoneMaskAndTheSlamFlag()
+        {
+            // Brief 28 item 2: the region's UDP update applies InventoryItemRules. A mask of 0 means none (before, an everyone
+            // mask of 0 was read as "no change", so a viewer could not clear it), and the slam flag is stored with the slam
+            // bit whatever flags the viewer sent (before, the viewer's flags overwrote the flag the region had just set).
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
+            {
+                AssetID = UUID.Random(), AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object, Folder = Objects.ID,
+                Name = "everyone", Description = "", CreatorId = m_agent.ToString(),
+                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = (uint)PermissionMask.Copy,
+            };
+            m_storage.CreateItem(item);
+
+            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
+            update.EveryOnePermissions = 0;
+            update.Flags = 0;
+            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
+
+            InventoryItemBase stored = m_storage.GetItem(item.ID, UUID.Zero);
+            Assert.That(stored.EveryOnePermissions, Is.EqualTo(0u), "a mask of 0 is none");
+            Assert.That(stored.CurrentPermissions & ScenePermBits.SLAM, Is.Not.EqualTo(0u), "the slam bit");
+            Assert.That(stored.Flags & (uint)InventoryItemFlags.ObjectSlamPerm, Is.Not.EqualTo(0u), "and the slam flag with it");
+        }
+
+        [Test]
         public void TheGroupsStorageMakesItsOwnRootAndAnAccountsDoesNot()
         {
             UUID group = UUID.Random();

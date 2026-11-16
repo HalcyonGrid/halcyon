@@ -104,7 +104,8 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void AnObjectsPermissionChangeSetsTheSlamBitAndFlag()
         {
-            InventoryItemBase stored = Stored();
+            // Without the slam bit to start with (0x7FFFFFFF has it), so the assertion below sees the rules set it.
+            InventoryItemBase stored = Stored(InventoryType.Object, 0x7FFFFFFF & ~InventoryItemRules.SlamBit);
             InventoryItemBase requested = (InventoryItemBase)stored.Clone();
             requested.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
             requested.Flags = 0;
@@ -119,6 +120,26 @@ namespace OpenSim.Framework.Tests
             InventoryItemUpdate renamed = InventoryItemRules.CheckUpdate(Agent, stored, rename, false);
             Assert.That(renamed.PermissionsChanged, Is.False);
             Assert.That(renamed.Item.CurrentPermissions, Is.EqualTo(stored.CurrentPermissions));
+        }
+
+        [Test]
+        public void TheSlamFollowsTheStoredTypeNotTheOneTheUpdateNames()
+        {
+            // The region always decided "object" from the stored item; an update naming another type does not avoid the slam,
+            // and an update naming an object does not slam a notecard.
+            // Stored masks without the slam bit (0x7FFFFFFF has it), so the test sees whether the update sets it.
+            const uint noSlam = 0x7FFFFFFF & ~InventoryItemRules.SlamBit;
+            InventoryItemBase storedObject = Stored(InventoryType.Object, noSlam);
+            InventoryItemBase asNotecard = (InventoryItemBase)storedObject.Clone();
+            asNotecard.InvType = (int)InventoryType.Notecard;
+            asNotecard.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, storedObject, asNotecard, false).Item.CurrentPermissions & InventoryItemRules.SlamBit, Is.Not.EqualTo(0u));
+
+            InventoryItemBase storedNotecard = Stored(InventoryType.Notecard, noSlam);
+            InventoryItemBase asObject = (InventoryItemBase)storedNotecard.Clone();
+            asObject.InvType = (int)InventoryType.Object;
+            asObject.NextPermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer);
+            Assert.That(InventoryItemRules.CheckUpdate(Agent, storedNotecard, asObject, false).Item.CurrentPermissions & InventoryItemRules.SlamBit, Is.EqualTo(0u));
         }
 
         [Test]

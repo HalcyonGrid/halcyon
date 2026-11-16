@@ -69,9 +69,14 @@ namespace OpenSim.Data
     /// It reads no asset and no scene: the caller says whether the item is worn (the region from the avatar's appearance,
     /// the inventory service from the stored attachment list). Pure: nothing here reads or writes storage.
     ///
-    /// Written for the inventory service's AISv3 item update (handoff brief 18 stage B item 7), where ADR inventory/0002
-    /// point 3 puts the shared rules. The region's UDP <c>UpdateInventoryItem</c> (<c>Scene.UpdateInventoryItemAsset</c>) still
-    /// applies its own copy; moving it onto this class, with the zero-mask fix there, is handoff brief 28 item 2.
+    /// One set of rules for both writers, where ADR inventory/0002 point 3 puts them: the inventory service's AISv3 item
+    /// update (<c>PATCH /item</c>, worn from the stored attachment list) and the region's UDP <c>UpdateInventoryItem</c>
+    /// (<c>Scene.UpdateInventoryItemAsset</c>, worn from the avatar's appearance).
+    ///
+    /// The slam flag (<see cref="InventoryItemFlags.ObjectSlamPerm"/>) is set after the viewer's flags are applied, so it is
+    /// stored with the slam bit, as every other path that sets the bit stores it (a give, an item put into an object's
+    /// contents). The UDP path used to set it and then overwrite it with the viewer's flags. Nothing observable depends on
+    /// it: the rez reads the bit, and the region strips both before sending an item to a viewer.
     /// </summary>
     public static class InventoryItemRules
     {
@@ -129,7 +134,8 @@ namespace OpenSim.Data
             item.SaleType = requested.SaleType;
             item.Flags = requested.Flags;
 
-            if (permissionsChanged && item.InvType == (int)InventoryType.Object)
+            // Whether it is an object is the stored item's type, not the one the update names (as the region always decided).
+            if (permissionsChanged && stored.InvType == (int)InventoryType.Object)
             {
                 item.CurrentPermissions |= SlamBit;
                 item.Flags |= (uint)InventoryItemFlags.ObjectSlamPerm;

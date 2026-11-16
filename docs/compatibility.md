@@ -98,6 +98,10 @@ Reading the toolkit's source to build them showed the following; none of it is a
   now written into its parts at that rez, with or without a slam. The region no longer refuses a permission change
   on an object it has not yet rezzed ("until it has been rezzed in-world by you at least once"). Nothing stored
   changes format (ADR inventory/0002 point 12).
+- **A viewer can clear an item's everyone permissions.** The region's UDP `UpdateInventoryItem` read an everyone mask
+  of 0 as "no change", so the box could be unticked but stayed ticked; a mask of 0 now means none, as it already did
+  for group and next owner. The region and the inventory service apply the same item rules
+  (`OpenSim.Data.InventoryItemRules`, ADR inventory/0002 point 3).
 - **A viewer's UDP upload is stored when it completes**, under `UUID.Combine(transaction, secure session)`, whether or not
   the viewer asked for `StoreLocal`; the item update that follows uses that asset instead of storing a copy under a random
   ID. An upload no item ever names is now kept in the asset store. This is what lets a wearable saved through AISv3 find its

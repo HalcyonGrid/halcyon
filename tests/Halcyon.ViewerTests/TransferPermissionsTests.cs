@@ -681,8 +681,8 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Brief 28 item 2 changes this: the region's UDP update moves onto <c>InventoryItemRules</c>, where a mask of 0 means
-        /// none. Before, an everyone mask of 0 meant "no change", so a viewer could not clear the everyone permissions.
+        /// Changed by brief 28 item 2: the region's UDP update applies <c>InventoryItemRules</c>, where a mask of 0 means none.
+        /// Before, an everyone mask of 0 meant "no change", so a viewer could not clear the everyone permissions.
         /// </summary>
         [Test]
         public async Task ClearingTheEveryoneMaskOverUdpStoresZero()
@@ -696,11 +696,11 @@ namespace Halcyon.IntegrationTests.Viewer
             // The sale price changes with it, so the test knows when the region has handled the update.
             owner.Update(item, b => { b.EveryoneMask = 0; b.SalePrice = 10; });
             item = await StoredWhen(owner.Account, item.Id, i => i.SalePrice == 10, "the update clearing everyone");
-            Assert.That(item.Everyone, Is.EqualTo(C), "TODAY (changed by brief 28 item 2): an everyone mask of 0 is read as no change");
+            Assert.That(item.Everyone, Is.EqualTo(0u), "a mask of 0 is none (before brief 28 item 2 it was read as no change)");
         }
 
         /// <summary>
-        /// Brief 28 item 2 changes this: a permission change on an object stores the slam flag with the slam bit, whatever
+        /// Changed by brief 28 item 2: a permission change on an object stores the slam flag with the slam bit, whatever
         /// flags the viewer sent (InventoryItemRules). Before, the viewer's flags overwrote the flag the region had just set.
         /// </summary>
         [Test]
@@ -712,7 +712,7 @@ namespace Halcyon.IntegrationTests.Viewer
             owner.Update(item, b => { b.NextOwnerMask = item.Next & ~M; b.Flags = 0; });
             item = await StoredWhen(owner.Account, item.Id, i => (i.Next & M) == 0, "the next-owner edit");
             Assert.That(item.Current & SlamBit, Is.Not.EqualTo(0u), "the slam bit, which the rez reads");
-            Assert.That(item.Flags & SlamFlag, Is.EqualTo(0u), "TODAY (changed by brief 28 item 2): the viewer's flags overwrote the slam flag");
+            Assert.That(item.Flags & SlamFlag, Is.Not.EqualTo(0u), "the slam flag is stored with the bit (before brief 28 item 2 the viewer's flags overwrote it)");
         }
     }
 }

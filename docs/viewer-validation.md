@@ -140,3 +140,16 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
 - [ ] **Copy a library outfit.** Wear an outfit from the Library: a copy appears in Clothing and is worn.
 - [ ] **A worn object's permissions.** Try to change the next-owner permissions of a worn attachment in inventory: the viewer
       is told to detach it first; detach it (wait a few seconds) and the change is allowed.
+
+### Brief 28: permissions of a given object
+
+Two accounts. The creator makes a box (next owner may copy and transfer, not modify), takes it and gives it to the recipient.
+
+- [ ] **The recipient's own object.** Before rezzing, the recipient unticks Copy under next owner in the item's Properties: the
+      viewer allows it. Rezzed, the object's Edit window shows the recipient may copy and transfer (not modify, the creator's
+      choice), and next owner may transfer only.
+- [ ] **A copyable gift, edited twice.** Give a copyable object; the recipient rezzes it, changes next-owner permissions in
+      inventory, rezzes again: each change is allowed, and the recipient's permissions on each object are what the item shows.
+- [ ] **Contents.** Put a notecard that is no-copy for the next owner into a box, take it and give it: the recipient's rezzed
+      box is no-copy, and stays no-copy after the notecard is deleted from it.
+- [ ] **Everyone.** In an item's Properties tick "Anyone can copy", then untick it: after a relog it is still unticked.
