@@ -12,7 +12,8 @@ namespace Halcyon.DevGrid
     ///
     ///   hc-devgrid prepare               create the directories the grid's containers write to (run/&lt;service&gt;/var)
     ///   hc-devgrid generate &lt;service&gt;     write run/&lt;service&gt;/ from the compose definition (config, run-time data, .env)
-    ///   hc-devgrid host &lt;service&gt;         stop the service's container and run it on the host under `dotnet watch`
+    ///   hc-devgrid stage &lt;service&gt;        stop the service's container and write run/&lt;service&gt;/ (for a debugger launch; see .vscode)
+    ///   hc-devgrid host &lt;service&gt;       stop the service's container and run it on the host under `dotnet watch`
     ///   hc-devgrid container &lt;service&gt;    start the service's container again
     ///   hc-devgrid compose &lt;arguments&gt;    `docker compose` on the developer grid's two files, as you (the mise tasks use it)
     ///   hc-devgrid reset-state           delete what the grid's containers wrote to run/&lt;service&gt;/var
@@ -54,7 +55,7 @@ namespace Halcyon.DevGrid
 
             if (words.Count == 0)
             {
-                Console.Error.WriteLine("usage: hc-devgrid prepare | generate <service> | host <service> | container <service> | compose <args> | reset-state   [--compose-dir DIR] [--no-watch]");
+                Console.Error.WriteLine("usage: hc-devgrid prepare | generate <service> | stage <service> | host <service> | container <service> | compose <args> | reset-state   [--compose-dir DIR] [--no-watch]");
                 return 2;
             }
 
@@ -74,6 +75,8 @@ namespace Halcyon.DevGrid
                     return ResetState(compose);
                 case "generate":
                     return Generate(compose, Service(words), runRoot, repositoryRoot);
+                case "stage":
+                    return Stage(compose, Service(words), runRoot, repositoryRoot);
                 case "host":
                     return Host(compose, Service(words), runRoot, repositoryRoot, watch);
                 case "container":
@@ -125,6 +128,15 @@ namespace Halcyon.DevGrid
         {
             RunPlan plan = RunDirectory.Generate(Definition(compose, name), runRoot, repositoryRoot);
             Console.WriteLine("Wrote " + plan.RunDirectory + " (configuration in config/, writable state in var/, environment in .env)");
+            return 0;
+        }
+
+        /// <summary>For a debugger launch: the container steps aside and the run directory is written; the editor starts the process.</summary>
+        private static int Stage(Compose compose, string name, string runRoot, string repositoryRoot)
+        {
+            RunPlan plan = RunDirectory.Generate(Definition(compose, name), runRoot, repositoryRoot);
+            compose.Run("stop", name);
+            Console.WriteLine(name + " is stopped in its container; run it from " + plan.RunDirectory + " (the environment is in .env).");
             return 0;
         }
 
