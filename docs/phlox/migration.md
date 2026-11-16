@@ -46,10 +46,11 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
   accepts `key < key`, `vector < vector`, `rotation < rotation`, `list < list` (and the
   `<=`, `>`, `>=` forms) but no code is emitted for them, operands included; `TRUE = 1;` and
   `TRUE++;` compile (to a store at global index -1); see `tests/Halcyon.Phlox.Tests/Corpus/quirks`.
-- **Unmerged Phlox branches.** `phlox/hal_prefixes` (HAL* names for the `IW*` constants and
-  `iw*` functions, aliased) and `phlox/euler-rotation-functions` (the Phlox half of an Euler
-  rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) were
-  kept as local branches, not merged. See the handoff status log for why.
+- **Unmerged Phlox branches.** `phlox/euler-rotation-functions` (the Phlox half of an Euler
+  rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) was
+  kept as a local branch, not merged. See the handoff status log for why. The other,
+  `phlox/hal_prefixes`, was adopted as compiler aliases (ADR phlox/0010): `hal*` and `HAL_*`
+  are other spellings of the `iw*` functions and `IW_*` constants.
 
 ## Compatibility checklist
 

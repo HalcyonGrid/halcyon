@@ -128,6 +128,13 @@ namespace Halcyon.Phlox.ByteCompiler
             foreach (FunctionSig sig in systemMethods)
             {
                 _functions.Add(sig.FunctionName, new FunctionSymbol(sig.FunctionName, sig.TableIndex));
+
+                // iwName is also halName (ADR phlox/0010): the alias calls the same table entry, so the bytecode is the same
+                string alias = Compiler.HalAliases.ForFunction(sig.FunctionName);
+                if (alias != null)
+                {
+                    _functions.Add(alias, new FunctionSymbol(alias, sig.TableIndex));
+                }
             }
         }
 

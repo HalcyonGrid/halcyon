@@ -1,0 +1,65 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+iinit.g 0
+halt
+.evt default/state_entry: args=0, locals=4
+iconst 10
+syscall iwIntRand()
+gstore 0
+sconst "abc"
+syscall iwReverseString()
+store 0
+sconst "a,b,c"
+sconst ","
+buildlist 1
+buildlist 0
+buildlist 0
+syscall iwParseString2List()
+store 1
+vconst <1.0,1.0,0.0>
+syscall iwGroundSurfaceNormal()
+store 2
+fconst 1.5
+fconst 0.0
+fconst 1.0
+syscall iwClampFloat()
+store 3
+iconst 0
+sconst "00000000-0000-0000-0000-000000000000"
+sconst "y"
+syscall iwDeliverInventory()
+iconst 0
+ieq
+brf if_else_1
+load 0
+syscall llOwnerSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+iconst 1
+scast
+syscall llOwnerSay()
+ret
+== script
+version 1
+globals 1
+const 0 string "abc"
+const 1 string "a,b,c"
+const 2 string ","
+const 3 vector 1(3f800000) 1(3f800000) 0(00000000)
+const 4 float 1.5(3fc00000)
+const 5 float 0(00000000)
+const 6 float 1(3f800000)
+const 7 string "00000000-0000-0000-0000-000000000000"
+const 8 string "y"
+event state=0 name=state_entry type=29 args=0 locals=4 address=6
+bytecode 169
+  74000000005f090000000a5e000001f707000000000b000000005e000001f303
+  000000000b000000010b000000026800000001680000000068000000005e0000
+  01e203000000010c000000035e000001a303000000020a000000040a00000005
+  0a000000065e00000200030000000309000000000b000000070b000000085e00
+  0002070900000000396b0000009d01000000005e000001215b0000009d090000
+  0001625e000001215d
+protobuf 305 sha256 4677e73bc6a5344e079a7d22ae910dc963d3845daf7ebf2a435b2f0cea3d4e26
