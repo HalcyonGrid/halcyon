@@ -32,7 +32,7 @@ namespace ChattelTests {
 	public static class TestWriteCacheNode {
 		[Test]
 		public static void TestWriteCacheNode_Ctor_nullArray_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new WriteCacheNode(null, 0));
+			Assert.Throws<ArgumentNullException>(() => new WriteCacheNode(null!, 0));
 		}
 
 		[Test]

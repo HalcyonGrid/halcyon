@@ -41,8 +41,10 @@ namespace OpenSim.Framework
         [ProtoMember(1)]
         public List<AgentGroupData> GroupList = new List<AgentGroupData>();
 
+#pragma warning disable PBN0022 // An initializer is the wire format's fallback for an absent field; IsRequired would change the bytes written.
         [ProtoMember(2)]
         public AgentGroupData ActiveGroup = new AgentGroupData();
+#pragma warning restore PBN0022
     }
 
     public class AgentCircuitData

@@ -48,7 +48,7 @@ namespace SpeedTests {
 		public static void CreateLocalStorageEntry(DirectoryInfo localStorage, StratusAsset asset) {
 			var path = UuidToLocalPath(localStorage, asset.Id);
 
-			Directory.GetParent(path).Create();
+			Directory.GetParent(path)!.Create();
 			using (var file = File.Create(path)) {
 				ProtoBuf.Serializer.Serialize(file, asset);
 			}

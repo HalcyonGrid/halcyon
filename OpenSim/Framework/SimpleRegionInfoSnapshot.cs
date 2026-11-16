@@ -70,8 +70,10 @@ namespace OpenSim.Framework
         [ProtoMember(9)]
         public uint RemotingPort;
 
+#pragma warning disable PBN0022 // An initializer is the wire format's fallback for an absent field; IsRequired would change the bytes written.
         [ProtoMember(10)]
         public Guid RegionID = Guid.Empty;
+#pragma warning restore PBN0022
 
         [ProtoMember(11)]
         public string OutsideIP;

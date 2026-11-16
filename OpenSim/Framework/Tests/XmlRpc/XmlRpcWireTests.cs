@@ -108,6 +108,20 @@ namespace OpenSim.Framework.Tests.XmlRpc
         }
 
         [Test]
+        public void ResponseBytesAreUtf8AndDeclareUtf8()
+        {
+            // A viewer's expat refuses UTF-8 bytes declared utf-16.
+            XmlRpcResponse response = new XmlRpcResponse();
+            response.Value = One("name", "caf\u00e9");
+            byte[] bytes = XmlRpcWire.SerializeToUtf8(response);
+            Assert.That(bytes[0], Is.EqualTo((byte)'<'), "no byte-order mark");
+            string xml = Encoding.UTF8.GetString(bytes);
+            Assert.That(xml, Does.StartWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>"));
+            Assert.That(xml, Does.Contain("caf\u00e9"));
+            Assert.That(((Hashtable)XmlRpcWire.DeserializeResponse(xml).Value)["name"], Is.EqualTo("caf\u00e9"));
+        }
+
+        [Test]
         public void FaultResponseSerializesToTheExpectedXml()
         {
             XmlRpcResponse response = new XmlRpcResponse();
@@ -125,8 +139,8 @@ namespace OpenSim.Framework.Tests.XmlRpc
             XmlRpcRequest back = XmlRpcWire.DeserializeRequest(xml);
 
             Assert.That(back.MethodName, Is.EqualTo("grid.test_method"));
-            Assert.That(back.Params.Count, Is.EqualTo(4));
-            Hashtable h = (Hashtable)back.Params[0];
+            Assert.That(back.ParamsGeneric.Count, Is.EqualTo(4));
+            Hashtable h = (Hashtable)back.ParamsGeneric[0];
             Assert.That(h["s"], Is.EqualTo("text"));
             Assert.That(h["i"], Is.EqualTo(42));
             Assert.That(h["neg"], Is.EqualTo(-7));
@@ -141,16 +155,16 @@ namespace OpenSim.Framework.Tests.XmlRpc
             Assert.That(list[0], Is.EqualTo(1));
             Assert.That(list[1], Is.EqualTo("two"));
             Assert.That(list[2], Is.EqualTo(false));
-            Assert.That(back.Params[1], Is.EqualTo("plain string"));
-            Assert.That(back.Params[2], Is.EqualTo(17));
-            Assert.That(back.Params[3], Is.EqualTo(false));
+            Assert.That(back.ParamsGeneric[1], Is.EqualTo("plain string"));
+            Assert.That(back.ParamsGeneric[2], Is.EqualTo(17));
+            Assert.That(back.ParamsGeneric[3], Is.EqualTo(false));
         }
 
         [Test]
         public void ResponseRoundTripsEveryValueType()
         {
             XmlRpcResponse response = new XmlRpcResponse();
-            response.Value = AllTypesRequest().Params[0];
+            response.Value = AllTypesRequest().ParamsGeneric[0];
             string xml = XmlRpcWire.Serialize(response);
             XmlRpcResponse back = XmlRpcWire.DeserializeResponse(xml);
 
@@ -182,7 +196,7 @@ namespace OpenSim.Framework.Tests.XmlRpc
             XmlRpcRequest none = XmlRpcWire.DeserializeRequest(
                 "<methodCall><params><param><value><i4>1</i4></value></param></params></methodCall>");
             Assert.That(none.MethodName, Is.Null);
-            Assert.That(none.Params[0], Is.EqualTo(1));
+            Assert.That(none.ParamsGeneric[0], Is.EqualTo(1));
 
             XmlRpcRequest empty = XmlRpcWire.DeserializeRequest(
                 "<methodCall><methodName></methodName><params/></methodCall>");
@@ -222,7 +236,7 @@ namespace OpenSim.Framework.Tests.XmlRpc
                 "<member><name>m</name><value><int>6</int></value></member>" +
                 "</struct></value></param></params></methodCall>";
             XmlRpcRequest request = XmlRpcWire.DeserializeRequest(xml);
-            Hashtable h = (Hashtable)request.Params[0];
+            Hashtable h = (Hashtable)request.ParamsGeneric[0];
             Assert.That(request.MethodName, Is.EqualTo("login_to_simulator"));
             Assert.That(h["first"], Is.EqualTo("Test"));
             Assert.That(h["last"], Is.EqualTo("Resident"));

@@ -196,8 +196,6 @@ namespace OpenSim.Framework
         {
             if (obj == null)
                 return false;
-            if (ReferenceEquals (this, obj))
-                return true;
             if (obj.GetType () != typeof(RenderMaterial))
                 return false;
             

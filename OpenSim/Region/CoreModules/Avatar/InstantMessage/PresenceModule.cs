@@ -53,7 +53,6 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 new Dictionary<UUID, Scene>();
 
         public event PresenceChange OnPresenceChange;
-        public event BulkPresenceData OnBulkPresenceData;
 
         public void Initialize(Scene scene, IConfigSource config)
         {

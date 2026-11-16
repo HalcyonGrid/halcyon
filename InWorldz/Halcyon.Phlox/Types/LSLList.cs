@@ -900,6 +900,12 @@ namespace Halcyon.Phlox.Types
             return this.Equals(other);
         }
 
+        public override int GetHashCode()
+        {
+            // Equal lists have equal lengths, which is all a hash has to respect.
+            return Length;
+        }
+
         #endregion
     }
 }

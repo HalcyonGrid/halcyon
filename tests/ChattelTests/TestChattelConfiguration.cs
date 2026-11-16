@@ -63,13 +63,13 @@ namespace ChattelTests {
 
 		[Test]
 		public static void TestChattelConfiguration_CtorDirect_NullLocalStoragePath_LocalStorageFolderNull() {
-			var config = new ChattelConfiguration((string)null);
+			var config = new ChattelConfiguration((string?)null);
 			Assert.IsNull(config.LocalStorageFolder);
 		}
 
 		[Test]
 		public static void TestChattelConfiguration_CtorDirect_NullLocalStoragePath_LocalStorageEnabledFalse() {
-			var config = new ChattelConfiguration((string)null);
+			var config = new ChattelConfiguration((string?)null);
 			Assert.False(config.LocalStorageEnabled);
 		}
 

@@ -130,7 +130,7 @@ namespace InWorldz.RemoteAdmin
 
                 if (handler != null)
                 {
-                    responseData["Value"] = handler(request.Params, remoteClient);
+                    responseData["Value"] = handler(new List<object>(request.ParamsGeneric), remoteClient);
                     response.Value = responseData;
                 }
                 else

@@ -64,7 +64,6 @@ namespace OpenSim
         /// <summary>
         /// Prompt to use for simulator command line.
         /// </summary>
-        private string m_consolePrompt;
 
         /// <summary>
         /// Regex for parsing out special characters in the prompt.

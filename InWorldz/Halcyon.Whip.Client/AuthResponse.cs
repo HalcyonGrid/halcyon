@@ -35,8 +35,7 @@ namespace Halcyon.Whip.Client
             authString.Append(asciiPW);
             authString.Append(challengeBytes);
 
-            SHA1 sha = new SHA1CryptoServiceProvider();
-            byte[] challengeHash = sha.ComputeHash(authString.data);
+            byte[] challengeHash = SHA1.HashData(authString.data);
 
             //copy the results to the raw packet data
             _rawMessageData.Append(PACKET_IDENTIFIER);

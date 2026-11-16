@@ -36,7 +36,7 @@ namespace Chattel {
 		/// </summary>
 		/// <returns>The asset.</returns>
 		/// <param name="assetID">Asset identifier.</param>
-		StratusAsset RequestAssetSync(Guid assetID);
+		StratusAsset? RequestAssetSync(Guid assetID);
 
 		/// <summary>
 		/// Handles a request to store an asset to the remote server.

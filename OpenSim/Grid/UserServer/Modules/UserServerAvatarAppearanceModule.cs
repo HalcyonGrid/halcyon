@@ -94,7 +94,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             AvatarAppearance appearance;
             Hashtable responseData;
             if (requestData.Contains("owner"))
@@ -129,7 +129,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             AvatarAppearance appearance;
             Hashtable responseData;
             if (requestData.Contains("owner") && requestData.Contains("outfitName"))
@@ -164,7 +164,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData;
             if (requestData.Contains("owner"))
             {
@@ -190,7 +190,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData;
             if (requestData.Contains("owner") && requestData.Contains("outfitName"))
             {
@@ -216,7 +216,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData;
             if (requestData.Contains("userID") && requestData.Contains("outfitName"))
             {
@@ -241,7 +241,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             Hashtable responseData = new Hashtable();
             if (requestData.Contains("userID"))
@@ -271,7 +271,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             List<CachedAgentArgs> requestArgs = new List<CachedAgentArgs>();
             foreach (object key in requestData.Keys)
@@ -299,7 +299,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             Dictionary<UUID, UUID> textures = new Dictionary<UUID, UUID>();
             foreach (object key in requestData.Keys)

@@ -416,7 +416,7 @@ namespace OpenSim.Region.CoreModules.Scripting.XMLRPC
         {
             XmlRpcResponse response = new XmlRpcResponse();
 
-            Hashtable requestData = (Hashtable) request.Params[0];
+            Hashtable requestData = (Hashtable) request.ParamsGeneric[0];
             bool GoodXML = (requestData.Contains("Channel") && requestData.Contains("IntValue") &&
                             requestData.Contains("StringValue"));
 
@@ -722,13 +722,8 @@ namespace OpenSim.Region.CoreModules.Scripting.XMLRPC
 
         public void Stop()
         {
-            try
-            {
-                httpThread.Abort();
-            }
-            catch (Exception)
-            {
-            }
+            // Thread.Abort is gone from .NET. The thread is a background thread whose
+            // request times out after 30 seconds, so there is nothing to stop.
         }
 
         public UUID GetReqID()

@@ -32,7 +32,10 @@ using System.Threading.Tasks;
 
 namespace OpenSim.Framework
 {
+    // Subscribed to by name throughout the region code; the lower-case name predates the C# convention.
+#pragma warning disable CS8981
     public delegate void restart(RegionInfo thisRegion);
+#pragma warning restore CS8981
 
     //public delegate void regionup (RegionInfo thisRegion);
 

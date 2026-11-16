@@ -760,7 +760,7 @@ namespace OpenSim.Region.Communications.OGS1
         /// <returns></returns>
         public XmlRpcResponse ExpectUser(XmlRpcRequest request)
         {            
-            Hashtable requestData = (Hashtable) request.Params[0];
+            Hashtable requestData = (Hashtable) request.ParamsGeneric[0];
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string) requestData["session_id"]);
             agentData.SecureSessionID = new UUID((string) requestData["secure_session_id"]);
@@ -860,7 +860,7 @@ namespace OpenSim.Region.Communications.OGS1
         {
             m_log.Debug("[CONNECTION DEBUGGING]: LogOff User Called");
             
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             string message = (string)requestData["message"];
             UUID agentID = UUID.Zero;
             UUID RegionSecret = UUID.Zero;
@@ -976,7 +976,7 @@ namespace OpenSim.Region.Communications.OGS1
         public XmlRpcResponse LandData(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             LandData landData = null;
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             ulong regionHandle = Convert.ToUInt64(requestData["region_handle"]);
             uint x = Convert.ToUInt32(requestData["x"]);
             uint y = Convert.ToUInt32(requestData["y"]);

@@ -1136,8 +1136,6 @@ namespace OpenSim.Framework
         /// <returns>The UUID of the Material or UUID.Zero if none is set</returns>
         public UUID GetMaterialID(int face)
         {
-            UUID id;
-
             if (face < 0)
             {
                 return Textures.DefaultTexture.MaterialID;

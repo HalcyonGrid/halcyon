@@ -461,7 +461,6 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 #pragma warning disable 0067 // disable "X is never used"
         public event Action<int> OnSetThrottles;
 
-        public event GenericMessage OnGenericMessage;
 
         public event ImprovedInstantMessage OnInstantMessage;
 
@@ -510,11 +509,9 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event TeleportLocationRequest OnTeleportLocationRequest;
 
-        public event DisconnectUser OnDisconnectUser;
 
         public event RequestAvatarProperties OnRequestAvatarProperties;
 
-        public event RequestAvatarInterests OnRequestAvatarInterests;
 
         public event SetAlwaysRun OnSetAlwaysRun;
 
@@ -604,11 +601,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event UpdateVector OnUpdatePrimGroupScale;
 
-        public event StatusChange OnChildAgentStatus;
 
-        public event GenericCall2 OnStopMovement;
 
-        public event Action<LibreMetaverse.UUID> OnRemoveAvatar;
 
         public event ObjectPermissions OnObjectPermissions;
 
@@ -660,7 +654,6 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event RemoveTaskInventory OnRemoveTaskItem;
 
-        public event RequestAsset OnRequestAsset;
 
         public event UUIDNameRequest OnNameFromUUIDRequest;
 
@@ -718,7 +711,6 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event ObjectBuy OnObjectBuy;
 
-        public event BuyObjectInventory OnBuyObjectInventory;
 
         public event RequestTerrain OnRequestTerrain;
 
@@ -744,7 +736,6 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
         public event SetEstateFlagsRequest OnSetEstateFlagsRequest;
 
-        public event SetEstateTerrainBaseTexture OnSetEstateTerrainBaseTexture;
 
         public event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
 
@@ -1367,9 +1358,13 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             return new byte[0];
         }
 
+#pragma warning disable CS0067 // Part of IClientAPI; a bot has no viewer to raise it.
         public event ViewerEffectEventHandler OnViewerEffect;
+#pragma warning restore CS0067
 
+#pragma warning disable CS0067 // Part of IClientAPI; a bot has no viewer to raise it.
         public event Action<IClientAPI> OnLogout;
+#pragma warning restore CS0067
 
         public event Action<IClientAPI> OnConnectionClosed;
 

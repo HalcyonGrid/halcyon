@@ -49,9 +49,11 @@ namespace Halcyon.Physics.Vehicle
         [ProtoMember(1)]
         public bool Valid_deprecated = false;
 
+#pragma warning disable PBN0022 // An initializer is the wire format's fallback for an absent field; IsRequired would change the bytes written.
         [Obsolete]
         [ProtoMember(2)]
         public LibreMetaverse.Quaternion LastRotation_deprecated = LibreMetaverse.Quaternion.Identity;           // Global coords
+#pragma warning restore PBN0022
 
         [ProtoMember(3)]
         public LibreMetaverse.Vector3 LocalLinearVelocity;     // Local coords

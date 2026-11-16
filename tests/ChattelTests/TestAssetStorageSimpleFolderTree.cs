@@ -57,7 +57,7 @@ namespace ChattelTests {
 		public static void CreateLocalStorageEntry(DirectoryInfo localStorage, StratusAsset asset) {
 			var path = UuidToLocalPath(localStorage, asset.Id);
 
-			Directory.GetParent(path).Create();
+			Directory.GetParent(path)!.Create();
 			using (var file = File.Create(path)) {
 				ProtoBuf.Serializer.Serialize(file, asset);
 			}
@@ -128,7 +128,7 @@ namespace ChattelTests {
 
 		[Test]
 		public static void TestAssetStorageSimpleFolderTree_Ctor_Null_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new AssetStorageSimpleFolderTree(null));
+			Assert.Throws<ArgumentNullException>(() => new AssetStorageSimpleFolderTree(null!));
 		}
 
 		#endregion
@@ -236,7 +236,7 @@ namespace ChattelTests {
 			var config = new ChattelConfiguration(LOCAL_STORAGE_DIR_INFO.FullName);
 			var localStorage = new AssetStorageSimpleFolderTree(config);
 
-			Assert.DoesNotThrow(() => localStorage.StoreAsset(null));
+			Assert.DoesNotThrow(() => localStorage.StoreAsset(null!));
 		}
 
 		[Test]

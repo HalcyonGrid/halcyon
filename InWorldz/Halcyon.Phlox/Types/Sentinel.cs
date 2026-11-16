@@ -14,7 +14,10 @@ namespace Halcyon.Phlox.Types
     {
         public readonly static Sentinel Instance = new Sentinel();
 
+        // The sentinel is the initializer: a stream without the field must read back as 0xbadf00d.
+#pragma warning disable PBN0020
         [ProtoMember(1, IsRequired = false)]
         public int SentinalValue = 0xbadf00d;
+#pragma warning restore PBN0020
     }
 }

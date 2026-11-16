@@ -163,7 +163,7 @@ namespace OpenSim.Framework.Configuration.XML
                 }
                 needsCommit = false;
             }
-            catch (IOException ex)
+            catch (IOException)
             {
                 if (!File.Exists(fileName) && File.Exists(newFile)) //On new installations with missing configurations
                 {

@@ -43,7 +43,7 @@ namespace Chattel {
 
 		private readonly WriteCacheNode[] _writeCacheNodes;
 		private readonly object _writeCacheNodeLock = new object();
-		private WriteCacheNode _nextAvailableWriteCacheNode;
+		private WriteCacheNode? _nextAvailableWriteCacheNode;
 
 		/// <summary>
 		/// Opens or creates the write cache file. If there are entries in the file that are marked as not uploaded, then
@@ -54,7 +54,7 @@ namespace Chattel {
 		/// <param name="writer">ChattelWriter instance for uploading un-finished assets to on load.</param>
 		/// <param name="localStorage">Local storage instace to load unfinished assets from.</param>
 		/// <exception cref="T:Chattel.ChattelConfigurationException">Thrown if there are assets marked as needing to be uploaded but the current configuration prevents uploading.</exception>
-		public WriteCache(FileInfo fileInfo, uint recordCount, ChattelWriter writer, IChattelLocalStorage localStorage) {
+		public WriteCache(FileInfo fileInfo, uint recordCount, ChattelWriter? writer, IChattelLocalStorage? localStorage) {
 			_fileInfo = fileInfo ?? throw new ArgumentNullException(nameof(fileInfo));
 			if (recordCount < 2) {
 				throw new ArgumentOutOfRangeException(nameof(recordCount), "Having less than two record makes no sense and causes errors.");
@@ -98,19 +98,19 @@ namespace Chattel {
 				if (!writer.HasUpstream) {
 					throw new ChattelConfigurationException("Write cache indicates assets needing to be sent to remote servers, but there are no remote servers configured!");
 				}
-			}
 
-			// Send the assets to the remote server. Yes do this in the startup thread: if you can't access the servers, then why continue?
-			foreach (var assetCacheNode in assetsToBeSentUpstream) {
-				LOG.Log(Logging.LogLevel.Debug, () => $"Attempting to remotely store {assetCacheNode.AssetId}.");
+				// Send the assets to the remote server. Yes do this in the startup thread: if you can't access the servers, then why continue?
+				foreach (var assetCacheNode in assetsToBeSentUpstream) {
+					LOG.Log(Logging.LogLevel.Debug, () => $"Attempting to remotely store {assetCacheNode.AssetId}.");
 
-				if (localStorage.TryGetAsset(assetCacheNode.AssetId, out var asset)) {
-                    writer.ReplayAsset(asset);
+					if (localStorage.TryGetAsset(assetCacheNode.AssetId, out var asset)) {
+	                    writer.ReplayAsset(asset);
 
-					ClearNode(assetCacheNode);
-				}
-				else {
-					LOG.Log(Logging.LogLevel.Warn, () => $"Write cache indicates asset {assetCacheNode.AssetId} has not been sent upstream, but the cache reports that there's no such asset!.");
+						ClearNode(assetCacheNode);
+					}
+					else {
+						LOG.Log(Logging.LogLevel.Warn, () => $"Write cache indicates asset {assetCacheNode.AssetId} has not been sent upstream, but the cache reports that there's no such asset!.");
+					}
 				}
 			}
 
@@ -165,7 +165,7 @@ namespace Chattel {
 					var offset = 0UL;
 					{
 						var magic_number = new byte[WRITE_CACHE_MAGIC_NUMBER.Length];
-						stream.Read(magic_number, 0, WRITE_CACHE_MAGIC_NUMBER.Length);
+						stream.ReadExactly(magic_number, 0, WRITE_CACHE_MAGIC_NUMBER.Length);
 						if (!magic_number.SequenceEqual(WRITE_CACHE_MAGIC_NUMBER)) {
 							throw new InvalidDataException($"Magic number mismatch when given path: {_fileInfo.FullName}");
 						}
@@ -177,7 +177,7 @@ namespace Chattel {
 					var buffer = new byte[WriteCacheNode.BYTE_SIZE];
 
 					while (nodes.Count < fileRecordCount) {
-						stream.Read(buffer, 0, (int)WriteCacheNode.BYTE_SIZE);
+						stream.ReadExactly(buffer, 0, (int)WriteCacheNode.BYTE_SIZE);
 						var node = new WriteCacheNode(buffer, offset);
 						nodes.Add(node);
 						offset += WriteCacheNode.BYTE_SIZE;
@@ -255,7 +255,7 @@ namespace Chattel {
 				// If we've not bootstrapped, do so.
 				updateToNextNode();
 
-				writeCacheNode = _nextAvailableWriteCacheNode;
+				writeCacheNode = _nextAvailableWriteCacheNode!; // updateToNextNode either set it or threw.
 				writeCacheNode.IsAvailable = false;
 				_nextAvailableWriteCacheNode = null;
 

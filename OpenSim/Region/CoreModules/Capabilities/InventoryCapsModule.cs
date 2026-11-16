@@ -151,7 +151,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         protected class InventoryCapsHandler
         {
-            private static readonly string m_newInventory = "0002/";
             private static readonly string m_notecardUpdatePath = "0004/";
             private static readonly string m_notecardTaskUpdatePath = "0005/";
 

@@ -4550,7 +4550,7 @@ namespace OpenSim.Region.Framework.Scenes
                     return ChildAgentUpdate2Response.AccessDenied;
                 }
 
-                if (data.SatOnGroup == null)
+                if (data.SatOnGroup == UUID.Zero)
                 {
                     // In this case, data.Position is good.
                     ILandObject land = LandChannel.GetLandObject(data.Position.X, data.Position.Y);

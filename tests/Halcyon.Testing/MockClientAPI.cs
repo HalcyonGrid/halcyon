@@ -149,7 +149,6 @@ namespace InWorldz.Testing
 #pragma warning disable 0067 // disable "X is never used"
         public event Action<int> OnSetThrottles;
 
-        public event GenericMessage OnGenericMessage;
 
         public event ImprovedInstantMessage OnInstantMessage;
 
@@ -198,11 +197,9 @@ namespace InWorldz.Testing
 
         public event TeleportLocationRequest OnTeleportLocationRequest;
 
-        public event DisconnectUser OnDisconnectUser;
 
         public event RequestAvatarProperties OnRequestAvatarProperties;
 
-        public event RequestAvatarInterests OnRequestAvatarInterests;
 
         public event SetAlwaysRun OnSetAlwaysRun;
 
@@ -292,11 +289,8 @@ namespace InWorldz.Testing
 
         public event UpdateVector OnUpdatePrimGroupScale;
 
-        public event StatusChange OnChildAgentStatus;
 
-        public event GenericCall2 OnStopMovement;
 
-        public event Action<LibreMetaverse.UUID> OnRemoveAvatar;
 
         public event ObjectPermissions OnObjectPermissions;
 
@@ -348,7 +342,6 @@ namespace InWorldz.Testing
 
         public event RemoveTaskInventory OnRemoveTaskItem;
 
-        public event RequestAsset OnRequestAsset;
 
         public event UUIDNameRequest OnNameFromUUIDRequest;
 
@@ -406,7 +399,6 @@ namespace InWorldz.Testing
 
         public event ObjectBuy OnObjectBuy;
 
-        public event BuyObjectInventory OnBuyObjectInventory;
 
         public event RequestTerrain OnRequestTerrain;
 
@@ -432,7 +424,6 @@ namespace InWorldz.Testing
 
         public event SetEstateFlagsRequest OnSetEstateFlagsRequest;
 
-        public event SetEstateTerrainBaseTexture OnSetEstateTerrainBaseTexture;
 
         public event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
 
@@ -1146,9 +1137,13 @@ namespace InWorldz.Testing
             return new byte[0];
         }
 
+#pragma warning disable CS0067 // Part of IClientAPI; the mock never raises it.
         public event ViewerEffectEventHandler OnViewerEffect;
+#pragma warning restore CS0067
 
+#pragma warning disable CS0067 // Part of IClientAPI; the mock never raises it.
         public event Action<IClientAPI> OnLogout;
+#pragma warning restore CS0067
 
         public event Action<IClientAPI> OnConnectionClosed;
 

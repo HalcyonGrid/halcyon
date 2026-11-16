@@ -102,7 +102,7 @@ namespace ChattelTests {
 		[Test]
 		public static void TestWriteCache_Ctor_NullFile_ArgumentNullException() {
 			Assert.Throws<ArgumentNullException>(() => new WriteCache(
-				null,
+				null!,
 				WRITE_CACHE_MAX_RECORD_COUNT,
 				null,
 				null
@@ -143,7 +143,7 @@ namespace ChattelTests {
 
 			var buffer = new byte[WRITE_CACHE_MAGIC_NUMBER.Length];
 			using (var fs = new FileStream(WRITE_CACHE_FILE_INFO.FullName, FileMode.Open, FileAccess.Read)) {
-				fs.Read(buffer, 0, buffer.Length);
+				fs.ReadExactly(buffer, 0, buffer.Length);
 				fs.Close();
 			}
 
@@ -182,7 +182,7 @@ namespace ChattelTests {
 					// Check each row.
 					for (var recordIndex = 0; recordIndex < WRITE_CACHE_MAX_RECORD_COUNT; ++recordIndex) {
 						var buffer = new byte[WriteCacheNode.BYTE_SIZE];
-						fs.Read(buffer, 0, buffer.Length);
+						fs.ReadExactly(buffer, 0, buffer.Length);
 						Assert.AreEqual(0, buffer[0], $"Record #{recordIndex + 1} is not marked as available!");
 					}
 				}
@@ -238,7 +238,7 @@ namespace ChattelTests {
 					// Check each row.
 					for (var recordIndex = 0; recordIndex < WRITE_CACHE_MAX_RECORD_COUNT; ++recordIndex) {
 						var buffer = new byte[WriteCacheNode.BYTE_SIZE];
-						fs.Read(buffer, 0, buffer.Length);
+						fs.ReadExactly(buffer, 0, buffer.Length);
 						Assert.AreEqual(0, buffer[0], $"Record #{recordIndex + 1} is not marked as available!");
 					}
 				}
@@ -416,9 +416,9 @@ namespace ChattelTests {
 					fs.Seek(WRITE_CACHE_MAGIC_NUMBER.Length, SeekOrigin.Begin);
 
 					// Check each row.
-					for (var recordIndex = 0; recordIndex < WRITE_CACHE_MAX_RECORD_COUNT; ++recordIndex) {
+					for (var recordIndex = 0; recordIndex < records.Length; ++recordIndex) {
 						var buffer = new byte[WriteCacheNode.BYTE_SIZE];
-						fs.Read(buffer, 0, buffer.Length);
+						fs.ReadExactly(buffer, 0, buffer.Length);
 						Assert.AreEqual(0, buffer[0], $"Record #{recordIndex + 1} is not marked as available!");
 					}
 				}
@@ -441,7 +441,7 @@ namespace ChattelTests {
 				null
 			);
 
-			Assert.Throws<ArgumentNullException>(() => wc.ClearNode(null));
+			Assert.Throws<ArgumentNullException>(() => wc.ClearNode(null!));
 		}
 
 		[Test]
@@ -481,7 +481,7 @@ namespace ChattelTests {
 
 					// Check each row.
 					var buffer = new byte[1];
-					fs.Read(buffer, 0, buffer.Length);
+					fs.ReadExactly(buffer, 0, buffer.Length);
 					Assert.AreEqual(0, buffer[0]);
 				}
 				finally {
@@ -513,7 +513,7 @@ namespace ChattelTests {
 
 					// Check each row.
 					var buffer = new byte[WriteCacheNode.BYTE_SIZE];
-					fs.Read(buffer, 0, buffer.Length);
+					fs.ReadExactly(buffer, 0, buffer.Length);
 					Assert.AreEqual(id.ToByteArray(), buffer.Skip(1));
 				}
 				finally {
@@ -535,7 +535,7 @@ namespace ChattelTests {
 				null
 			);
 
-			Assert.Throws<ArgumentNullException>(() => wc.WriteNode(null));
+			Assert.Throws<ArgumentNullException>(() => wc.WriteNode(null!));
 		}
 
 		[Test]
@@ -572,7 +572,7 @@ namespace ChattelTests {
 
 					// Check each row.
 					var buffer = new byte[1];
-					fs.Read(buffer, 0, buffer.Length);
+					fs.ReadExactly(buffer, 0, buffer.Length);
 					Assert.AreEqual(1, buffer[0]);
 				}
 				finally {
@@ -602,7 +602,7 @@ namespace ChattelTests {
 
 					// Check each row.
 					var buffer = new byte[WriteCacheNode.BYTE_SIZE];
-					fs.Read(buffer, 0, buffer.Length);
+					fs.ReadExactly(buffer, 0, buffer.Length);
 					Assert.AreEqual(id.ToByteArray(), buffer.Skip(1));
 				}
 				finally {

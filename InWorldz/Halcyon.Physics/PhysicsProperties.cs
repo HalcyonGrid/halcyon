@@ -161,9 +161,11 @@ namespace Halcyon.Physics
         /// <summary>
         /// Obsolete field never used in main grid
         /// </summary>
+#pragma warning disable PBN0022 // An initializer is the wire format's fallback for an absent field; IsRequired would change the bytes written.
         [Obsolete]
         [ProtoMember(29)]
         private LibreMetaverse.Vector3 Member29_deprecated = LibreMetaverse.Vector3.Zero;
+#pragma warning restore PBN0022
 
         #endregion
 

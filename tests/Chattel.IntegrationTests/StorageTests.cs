@@ -55,13 +55,13 @@ public class StorageTests
         var writer = new ChattelWriter(config);
         await Assert.ThrowsAsync<AggregateException>(async () =>
             await writer.PutAssetAsync(asset).WaitAsync(TimeSpan.FromSeconds(10)));
-        var pending = File.ReadAllBytes(config.WriteCacheFile.FullName);
+        var pending = File.ReadAllBytes(config.WriteCacheFile!.FullName);
         Assert.That(pending.Skip(8).Where((_, i) => i % 17 == 0), Does.Contain((byte)1));
         server.ClearReceivedCalls();
         offline = false;
         _ = new ChattelWriter(config);
         server.Received(1).StoreAssetSync(Arg.Is<StratusAsset>(a => a.Equals(asset)));
-        Assert.That(File.ReadAllBytes(config.WriteCacheFile.FullName).Skip(8).Where((_, i) => i % 17 == 0), Is.All.Zero);
+        Assert.That(File.ReadAllBytes(config.WriteCacheFile!.FullName).Skip(8).Where((_, i) => i % 17 == 0), Is.All.Zero);
         server.ClearReceivedCalls();
         Assert.That(await new ChattelReader(config).GetAssetAsync(asset.Id), Is.EqualTo(asset));
         server.DidNotReceive().RequestAssetSync(Arg.Any<Guid>());

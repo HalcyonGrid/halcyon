@@ -71,7 +71,7 @@ namespace SpeedTests {
 			if (!disposedValue) {
 				if (disposing) {
 					// dispose managed state (managed objects).
-					_reader = null;
+					_reader = null!;
 					ChattelCleanup.CleanLocalStorageFolder(LOCAL_STORAGE_DIR_INFO);
 				}
 

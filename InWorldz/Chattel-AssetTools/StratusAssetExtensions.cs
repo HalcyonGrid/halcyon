@@ -124,17 +124,18 @@ namespace ChattelAssetTools {
 		/// <summary>
 		/// <summary>Decodes JPEG 2000 or JPEG data to a bitmap owned by the caller.</summary>
 		/// <returns>A bitmap to dispose, or null for empty or unsupported assets.</returns>
-		public static SKBitmap ToImage(this StratusAsset asset) {
-			if (!asset.HasAssetData()) return null;
-			SKBitmap image;
+		public static SKBitmap? ToImage(this StratusAsset asset) {
+			var data = asset.Data;
+			if (data == null || data.Length == 0) return null;
+			SKBitmap? image;
 			switch (asset.Type) {
 				case (sbyte)AssetType.Texture:
-					using (var decoded = SKBitmapJ2kExtensions.FromJ2KBytes(asset.Data)) {
+					using (var decoded = SKBitmapJ2kExtensions.FromJ2KBytes(data)) {
 						image = decoded?.Copy();
 					}
 					break;
 				case (sbyte)AssetType.ImageJPEG:
-					image = SKBitmap.Decode(asset.Data);
+					image = SKBitmap.Decode(data);
 					break;
 				default:
 					return null;

@@ -16344,7 +16344,7 @@ namespace InWorldz.Phlox.Engine
                 byte[] vectorBytes = DecodeBase16(_vector);
 
                 byte[] encrypted;
-                using (AesManaged cipher = new AesManaged())
+                using (Aes cipher = Aes.Create())
                 {
 
                     cipher.Mode = CipherMode.CBC;
@@ -16379,7 +16379,7 @@ namespace InWorldz.Phlox.Engine
                 byte[] decrypted;
                 int decryptedByteCount = 0;
 
-                using (AesManaged cipher = new AesManaged())
+                using (Aes cipher = Aes.Create())
                 {
 
                     cipher.Mode = CipherMode.CBC;
@@ -16524,11 +16524,11 @@ namespace InWorldz.Phlox.Engine
             }
 
             //Cryptographic hash providers
-            private static MD5CryptoServiceProvider md5util = new MD5CryptoServiceProvider();
-            private static SHA1CryptoServiceProvider sha1util = new SHA1CryptoServiceProvider();
-            private static SHA256Managed sha2util = new SHA256Managed();
-            private static SHA384Managed sha384util = new SHA384Managed();
-            private static SHA512Managed sha512util = new SHA512Managed();
+            private static MD5 md5util = MD5.Create();
+            private static SHA1 sha1util = SHA1.Create();
+            private static SHA256 sha2util = SHA256.Create();
+            private static SHA384 sha384util = SHA384.Create();
+            private static SHA512 sha512util = SHA512.Create();
             //Return a cryptographic hash
             public static string Hash(string str, string nonce, string inCodec, string outCodec)
             {
@@ -16736,12 +16736,11 @@ namespace InWorldz.Phlox.Engine
                         }
                     }
 
-                    using (var PB = new Rfc2898DeriveBytes(str, _aesKeySalt, _aesKeyIter))
-                    {
-                        string aesKeyNew = CodecUtil.Encode(PB.GetBytes(32), _aesKeyCodec);
-                        this.ScriptSleep(Math.Max(100, _aesKeyIter));
-                        return aesKeyNew;
-                    }
+                    string aesKeyNew = CodecUtil.Encode(Rfc2898DeriveBytes.Pbkdf2(str, _aesKeySalt, _aesKeyIter, HashAlgorithmName.SHA1, 32), _aesKeyCodec);
+
+                    this.ScriptSleep(Math.Max(100, _aesKeyIter));
+
+                    return aesKeyNew;
                 case "aes":
                     if (String.IsNullOrEmpty(str)) return str;
                     string aesCodec = "base4096";
@@ -18314,7 +18313,7 @@ namespace InWorldz.Phlox.Engine
                 if (rc > 0)
                     m_log.InfoFormat("[LAND]: Scripted object return of {0} objects owned by {1} by {2} for {3}", rc, targetAgentID, item.PermsGranter, item.OwnerID);
             }
-            catch (Exception e) {
+            catch (Exception) {
                 return ScriptBaseClass.ERR_GENERIC;
             }
             finally
@@ -18402,7 +18401,7 @@ namespace InWorldz.Phlox.Engine
                     m_log.InfoFormat("[LAND]: Scripted object list returned {0} objects by {1} for {2}", count, item.PermsGranter, item.OwnerID);
                 return count;
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 return ScriptBaseClass.ERR_GENERIC;
             }

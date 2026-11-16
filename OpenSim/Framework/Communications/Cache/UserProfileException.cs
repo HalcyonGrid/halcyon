@@ -32,7 +32,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Runtime.Serialization;
 
 namespace OpenSim.Framework.Communications.Cache
 {
@@ -45,10 +44,6 @@ namespace OpenSim.Framework.Communications.Cache
         public UserProfileException(string message) : base(message)
         {
             
-        }
-
-        public UserProfileException(SerializationInfo info, StreamingContext context) : base(info, context)
-        {
         }
 
         public UserProfileException(string message, Exception inner)

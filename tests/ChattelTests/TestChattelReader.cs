@@ -58,22 +58,22 @@ namespace ChattelTests {
 
 		[Test]
 		public static void TestChattelReader_Ctor_Null_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null));
+			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null!));
 		}
 
 		[Test]
 		public static void TestChattelReader_Ctor_Null_False_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null, false));
+			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null!, false));
 		}
 
 		[Test]
 		public static void TestChattelReader_Ctor_Null_Null_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null, null));
+			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null!, null!));
 		}
 
 		[Test]
 		public static void TestChattelReader_Ctor_Null_Null_False_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null, null, false));
+			Assert.Throws<ArgumentNullException>(() => new ChattelReader(null!, null!, false));
 		}
 
 
@@ -474,8 +474,8 @@ namespace ChattelTests {
 
 			var reader = new ChattelReader(config);
 
-			StratusAsset asset1 = null;
-			StratusAsset asset2 = null;
+			StratusAsset? asset1 = null;
+			StratusAsset? asset2 = null;
 
 			Parallel.Invoke(
 				() => {

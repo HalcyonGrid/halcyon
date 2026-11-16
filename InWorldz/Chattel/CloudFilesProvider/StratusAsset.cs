@@ -88,13 +88,13 @@ namespace InWorldz.Data.Assets.Stratus {
 		public DateTime CreateTime;
 
 		[ProtoMember(6)]
-		public string Name;
+		public string? Name;
 
 		[ProtoMember(7)]
-		public string Description;
+		public string? Description;
 
 		[ProtoMember(8)]
-		public byte[] Data;
+		public byte[]? Data;
 
 		[ProtoMember(9)]
 		public uint StorageFlags;
@@ -212,8 +212,8 @@ namespace InWorldz.Data.Assets.Stratus {
 		/// <returns>The byte array converted from the StratusAsset.</returns>
 		/// <param name="asset">The StratusAsset to serialize.</param>
 		public static byte[] ToWHIPSerialized(StratusAsset asset) {
-			byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(asset.Name);
-			byte[] descBytes = System.Text.Encoding.UTF8.GetBytes(asset.Description);
+			byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(asset.Name ?? throw new ArgumentNullException(nameof(asset), "The asset has no name to serialize."));
+			byte[] descBytes = System.Text.Encoding.UTF8.GetBytes(asset.Description ?? throw new ArgumentNullException(nameof(asset), "The asset has no description to serialize."));
 
 			if (nameBytes.Length > 255) {
 				throw new ArgumentException($"Serialized asset name would be too long after encoding {asset.Name} {asset.Id}");
@@ -223,8 +223,10 @@ namespace InWorldz.Data.Assets.Stratus {
 				throw new ArgumentException($"Serialized asset description would be too long after encoding {asset.Description} {asset.Id}");
 			}
 
+			var data = asset.Data ?? throw new ArgumentNullException(nameof(asset), "The asset has no data to serialize.");
+
 			//see the packet diagram to understand where the size calculation is coming from
-			var retArray = new byte[HEADER_SIZE + 1 + nameBytes.Length + 1 + descBytes.Length + 4 + asset.Data.Length];
+			var retArray = new byte[HEADER_SIZE + 1 + nameBytes.Length + 1 + descBytes.Length + 4 + data.Length];
 
 			Buffer.BlockCopy(System.Text.Encoding.ASCII.GetBytes(asset.Id.ToString("N")), 0, retArray, 0, UUID_LEN);
 			retArray[TYPE_TAG_LOC] = (byte)asset.Type;
@@ -298,7 +300,7 @@ namespace InWorldz.Data.Assets.Stratus {
 		/// <param name="obj">The <see cref="object"/> to compare with the current <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>.</param>
 		/// <returns><c>true</c> if the specified <see cref="object"/> is equal to the current
 		/// <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>; otherwise, <c>false</c>.</returns>
-		public override bool Equals(object obj) {
+		public override bool Equals(object? obj) {
 			return Equals(obj as StratusAsset);
 		}
 
@@ -308,7 +310,7 @@ namespace InWorldz.Data.Assets.Stratus {
 		/// <param name="other">The <see cref="InWorldz.Data.Assets.Stratus.StratusAsset"/> to compare with the current <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>.</param>
 		/// <returns><c>true</c> if the specified <see cref="InWorldz.Data.Assets.Stratus.StratusAsset"/> is equal to the current
 		/// <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>; otherwise, <c>false</c>.</returns>
-		public bool Equals(StratusAsset other) {
+		public bool Equals(StratusAsset? other) {
 			return
 				other != null &&
 				Id == other.Id &&

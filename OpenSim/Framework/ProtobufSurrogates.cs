@@ -87,7 +87,11 @@ namespace OpenSim.Framework
         /// Teaches protobuf-net to serialize the LibreMetaverse math structs. Runs automatically
         /// when this assembly loads; calling it again is harmless.
         /// </summary>
+        // Deliberate: this assembly is the application's own serialization setup, and every process that
+        // loads it needs the surrogates before the first Serializer call.
+#pragma warning disable CA2255
         [ModuleInitializer]
+#pragma warning restore CA2255
         public static void Register()
         {
             lock (s_lock)

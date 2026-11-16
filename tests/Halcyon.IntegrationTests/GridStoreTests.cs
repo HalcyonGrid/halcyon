@@ -27,7 +27,6 @@
 
 using LibreMetaverse;
 
-using LibreMetaverse;
 using NUnit.Framework;
 using OpenSim.Data;
 using OpenSim.Data.MySQL;

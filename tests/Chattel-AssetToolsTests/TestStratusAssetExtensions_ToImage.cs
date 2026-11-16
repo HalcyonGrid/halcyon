@@ -141,7 +141,7 @@ namespace ChattelAssetToolsTests {
 
 			var img = asset.ToImage();
 			Assert.IsNotNull(img);
-			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img!.Width, Is.EqualTo(1));
 			Assert.That(img.Height, Is.EqualTo(1));
 			img.Dispose();
 		}
@@ -182,7 +182,7 @@ namespace ChattelAssetToolsTests {
 
 			var img = asset.ToImage();
 			Assert.IsNotNull(img);
-			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img!.Width, Is.EqualTo(1));
 			Assert.That(img.Height, Is.EqualTo(1));
 			img.Dispose();
 		}
@@ -223,7 +223,7 @@ namespace ChattelAssetToolsTests {
 
 			var img = asset.ToImage();
 			Assert.IsNotNull(img);
-			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img!.Width, Is.EqualTo(1));
 			Assert.That(img.Height, Is.EqualTo(1));
 			img.Dispose();
 		}
@@ -264,7 +264,7 @@ namespace ChattelAssetToolsTests {
 
 			var img = asset.ToImage();
 			Assert.IsNotNull(img);
-			Assert.That(img.Width, Is.EqualTo(1));
+			Assert.That(img!.Width, Is.EqualTo(1));
 			Assert.That(img.Height, Is.EqualTo(1));
 			img.Dispose();
 		}

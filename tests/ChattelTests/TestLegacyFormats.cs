@@ -18,7 +18,7 @@ namespace ChattelTests {
 	[TestFixture, Category("Characterization")]
 	public class TestLegacyFormats {
 		private static readonly Guid AssetId = new Guid("00112233-4455-6677-8899-aabbccddeeff");
-		private string _directory;
+		private string _directory = null!; // Set in SetUp.
 
 		[SetUp]
 		public void SetUp() {
@@ -154,7 +154,7 @@ namespace ChattelTests {
 			var bytes = Fixture("whip-full");
 			var expected = Sample("full");
 			expected.StorageFlags = 0;
-			expected.Data = expected.Data.Take(2).ToArray();
+			expected.Data = expected.Data!.Take(2).ToArray();
 			AssertAsset(StratusAsset.FromWHIPSerialized(bytes.Take(bytes.Length - 4).ToArray()), expected);
 		}
 
@@ -173,7 +173,7 @@ namespace ChattelTests {
 		private static byte[] Fixture(string name) {
 			using (var stream = typeof(TestLegacyFormats).Assembly.GetManifestResourceStream("ChattelTests.Fixtures.LegacyFormats." + name + ".hex")) {
 				Assert.That(stream, Is.Not.Null, name);
-				using (var reader = new StreamReader(stream)) {
+				using (var reader = new StreamReader(stream!)) {
 					var hex = new string(reader.ReadToEnd().Where(c => !char.IsWhiteSpace(c)).ToArray());
 					return Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
 				}
@@ -209,12 +209,11 @@ namespace ChattelTests {
 		[Test]
 		public void LocalStorageReadsLegacyPathAndBytes() {
 			var path = AssetPath();
-			Directory.CreateDirectory(Path.GetDirectoryName(path));
+			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 			File.WriteAllBytes(path, Fixture("protobuf-full"));
 			var storage = new AssetStorageSimpleFolderTree(new ChattelConfiguration(_directory));
-			StratusAsset decoded;
-			Assert.That(storage.TryGetAsset(AssetId, out decoded), Is.True);
-			AssertAsset(decoded, Sample("full"));
+			Assert.That(storage.TryGetAsset(AssetId, out var decoded), Is.True);
+			AssertAsset(decoded!, Sample("full"));
 		}
 
 		[Test]
@@ -260,7 +259,7 @@ namespace ChattelTests {
 			File.WriteAllBytes(file.FullName, Fixture("cache-pending"));
 			var upstream = Substitute.For<IAssetServer>();
 			var local = new AssetStorageSimpleFolderTree(new ChattelConfiguration(_directory));
-			Directory.CreateDirectory(Path.GetDirectoryName(AssetPath()));
+			Directory.CreateDirectory(Path.GetDirectoryName(AssetPath())!);
 			File.WriteAllBytes(AssetPath(), Fixture("protobuf-full"));
 			var config = new ChattelConfiguration(_directory, new[] { new[] { upstream } });
 			var writer = new ChattelWriter(config, local);

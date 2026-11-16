@@ -242,7 +242,7 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 //m_log.Info("Processing IM");
 
 
-                Hashtable requestData = (Hashtable)request.Params[0];
+                Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
                 // Check if it's got all the data
                 if (requestData.ContainsKey("from_agent_id")
                         && requestData.ContainsKey("to_agent_id") && requestData.ContainsKey("im_session_id")

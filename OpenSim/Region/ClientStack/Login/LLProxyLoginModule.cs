@@ -169,7 +169,7 @@ namespace OpenSim.Client.Linden
             XmlRpcResponse resp = new XmlRpcResponse();
 
             //check the send key
-            if (request.Params.Count < 2 || (string)request.Params[1] != _gridSendKey)
+            if (request.ParamsGeneric.Count < 2 || (string)request.ParamsGeneric[1] != _gridSendKey)
             {
                 Hashtable respdata = new Hashtable();
                 respdata["success"] = "FALSE";
@@ -179,7 +179,7 @@ namespace OpenSim.Client.Linden
                 return resp;
             }
 
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string)requestData["session_id"]);
             agentData.SecureSessionID = new UUID((string)requestData["secure_session_id"]);
@@ -302,7 +302,7 @@ namespace OpenSim.Client.Linden
         {
             m_log.Debug("[CONNECTION DEBUGGING]: LogOff User Called");
 
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             string message = (string)requestData["message"];
             UUID agentID = UUID.Zero;
             UUID RegionSecret = UUID.Zero;

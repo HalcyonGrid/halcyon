@@ -18,7 +18,7 @@ try
     await writer.PutAssetAsync(asset);
     var loaded = await reader.GetAssetAsync(asset.Id);
     if (loaded == null || !asset.Equals(loaded)) throw new InvalidOperationException("Round trip failed.");
-    Console.WriteLine($"Read {loaded!.Data.Length} bytes");
+    Console.WriteLine($"Read {loaded.Data?.Length ?? 0} bytes");
 
     // Compatibility callback runs on the calling thread and can block it.
     reader.GetAssetAsync(asset.Id, result => Console.WriteLine(result?.Name));

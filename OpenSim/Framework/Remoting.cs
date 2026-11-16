@@ -46,7 +46,7 @@ namespace OpenSim.Framework
         private byte[] currentHash;
         private byte[] secret;
 
-        private SHA512Managed SHA512;
+        private SHA512 SHA512;
 
         /// <summary>
         /// Initializes a new RemoteDigest authentication mechanism
@@ -57,9 +57,8 @@ namespace OpenSim.Framework
         /// <param name="challenge">The challenge key provided by the third party</param>
         public RemoteDigest(string sharedSecret, byte[] salt, string challenge)
         {
-            SHA512 = new SHA512Managed();
-            Rfc2898DeriveBytes RFC2898 = new Rfc2898DeriveBytes(sharedSecret, salt);
-            secret = RFC2898.GetBytes(512);
+            SHA512 = SHA512.Create();
+            secret = Rfc2898DeriveBytes.Pbkdf2(sharedSecret, salt, 1000, HashAlgorithmName.SHA1, 512);
             ASCIIEncoding ASCII = new ASCIIEncoding();
 
             currentHash = SHA512.ComputeHash(AppendArrays(secret, ASCII.GetBytes(challenge)));
@@ -104,9 +103,8 @@ namespace OpenSim.Framework
         /// <returns>A 128-character hexadecimal string containing the challenge.</returns>
         public static string GenerateChallenge()
         {
-            RNGCryptoServiceProvider RNG = new RNGCryptoServiceProvider();
             byte[] bytes = new byte[64];
-            RNG.GetBytes(bytes);
+            RandomNumberGenerator.Fill(bytes);
 
             StringBuilder sb = new StringBuilder(bytes.Length * 2);
             foreach (byte b in bytes)

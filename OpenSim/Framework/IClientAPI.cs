@@ -657,7 +657,6 @@ namespace OpenSim.Framework
 
         event Action<int> OnSetThrottles;
 
-        event GenericMessage OnGenericMessage;
 
         // [Obsolete("LLClientView Specific - Replace with more bare-bones arguments.")]
         event ImprovedInstantMessage OnInstantMessage;
@@ -690,9 +689,7 @@ namespace OpenSim.Framework
         event RequestMapBlocks OnRequestMapBlocks;
         event RequestMapName OnMapNameRequest;
         event TeleportLocationRequest OnTeleportLocationRequest;
-        event DisconnectUser OnDisconnectUser;
         event RequestAvatarProperties OnRequestAvatarProperties;
-        event RequestAvatarInterests OnRequestAvatarInterests;
         event SetAlwaysRun OnSetAlwaysRun;
         event TeleportLandmarkRequest OnTeleportLandmarkRequest;
         event DeRezObjects OnDeRezObjects;
@@ -741,9 +738,6 @@ namespace OpenSim.Framework
         event UpdatePrimGroupRotation OnUpdatePrimGroupMouseRotation;
         event UpdateVector OnUpdatePrimScale;
         event UpdateVector OnUpdatePrimGroupScale;
-        event StatusChange OnChildAgentStatus;
-        event GenericCall2 OnStopMovement;
-        event Action<UUID> OnRemoveAvatar;
         event ObjectPermissions OnObjectPermissions;
 
         event CreateNewInventoryItem OnCreateNewInventoryItem;
@@ -770,7 +764,6 @@ namespace OpenSim.Framework
         event UpdateTaskInventory OnUpdateTaskInventory;
         event MoveTaskInventory OnMoveTaskItem;
         event RemoveTaskInventory OnRemoveTaskItem;
-        event RequestAsset OnRequestAsset;
 
         event UUIDNameRequest OnNameFromUUIDRequest;
 
@@ -805,7 +798,6 @@ namespace OpenSim.Framework
         event RequestPayPrice OnRequestPayPrice;
         event ObjectSaleInfo OnObjectSaleInfo;
         event ObjectBuy OnObjectBuy;
-        event BuyObjectInventory OnBuyObjectInventory;
 
         event RequestTerrain OnRequestTerrain;
 
@@ -826,7 +818,6 @@ namespace OpenSim.Framework
 
         event DetailedEstateDataRequest OnDetailedEstateDataRequest;
         event SetEstateFlagsRequest OnSetEstateFlagsRequest;
-        event SetEstateTerrainBaseTexture OnSetEstateTerrainBaseTexture;
         event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
         event SetEstateTerrainTextureHeights OnSetEstateTerrainTextureHeights;
         event CommitEstateTerrainTextureRequest OnCommitEstateTerrainTextureRequest;

@@ -185,7 +185,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("uri"))
@@ -210,7 +210,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("uri"))
@@ -230,7 +230,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("fromuri"))
@@ -461,7 +461,7 @@ namespace OpenSim.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
 
             UUID regionID;
@@ -484,7 +484,7 @@ namespace OpenSim.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
 
             UUID regionID;
@@ -507,7 +507,7 @@ namespace OpenSim.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
 
             UUID agentID;
@@ -532,7 +532,7 @@ namespace OpenSim.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
 
             UUID agentID;

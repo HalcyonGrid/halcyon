@@ -586,8 +586,7 @@ namespace OpenSim.Framework
 
         private static byte[] ComputeSHA1Hash(string src)
         {
-            SHA1CryptoServiceProvider SHA1 = new SHA1CryptoServiceProvider();
-            return SHA1.ComputeHash(Encoding.Default.GetBytes(src));
+            return SHA1.HashData(Encoding.Default.GetBytes(src));
         }
 
         public static string SHA1Hash(byte[] data)
@@ -598,8 +597,7 @@ namespace OpenSim.Framework
 
         private static byte[] ComputeSHA1Hash(byte[] src)
         {
-            SHA1CryptoServiceProvider SHA1 = new SHA1CryptoServiceProvider();
-            return SHA1.ComputeHash(src);
+            return SHA1.HashData(src);
         }
 
         public static int fast_distance2d(int x, int y)
@@ -1363,7 +1361,7 @@ namespace OpenSim.Framework
         public static OSDMap GetOSDMap(Stream stream, int length)
         {
             byte[] data = new byte[length];
-            stream.Read(data, 0, length);
+            stream.ReadExactly(data, 0, length);
             string strdata = Util.UTF8.GetString(data);
             OSDMap args = null;
             OSD buffer;

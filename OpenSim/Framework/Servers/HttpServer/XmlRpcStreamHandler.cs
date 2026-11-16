@@ -82,9 +82,9 @@ namespace OpenSim.Framework.Servers.HttpServer
                     
                 if (methodName != null)
                 {
-                    xmlRpcRequest.Params.Add(httpRequest.RemoteIPEndPoint); // Param[1]
-                    xmlRpcRequest.Params.Add(httpRequest.Url);              // Param[2]
-                    xmlRpcRequest.Params.Add(getForwardedFor(httpRequest)); // Param[3]                        
+                    xmlRpcRequest.AddParam(httpRequest.RemoteIPEndPoint); // Param[1]
+                    xmlRpcRequest.AddParam(httpRequest.Url);              // Param[2]
+                    xmlRpcRequest.AddParam(getForwardedFor(httpRequest)); // Param[3]                        
                         
                     try
                     {
@@ -116,7 +116,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                         String.Format("Requested method [{0}] not found", methodName));
                 }
             
-                response = Encoding.UTF8.GetBytes(XmlRpcWire.Serialize(xmlRpcResponse));
+                response = XmlRpcWire.SerializeToUtf8(xmlRpcResponse);
                 httpResponse.ContentType = "text/xml";
             }
             else

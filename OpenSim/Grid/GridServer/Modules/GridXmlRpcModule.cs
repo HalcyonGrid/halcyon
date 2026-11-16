@@ -257,7 +257,7 @@ namespace OpenSim.Grid.GridServer.Modules
             RegionProfileData sim;
             RegionProfileData existingSim;
 
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             UUID uuid;
 
             if (!requestData.ContainsKey("UUID") || !UUID.TryParse((string)requestData["UUID"], out uuid))
@@ -595,7 +595,7 @@ namespace OpenSim.Grid.GridServer.Modules
 
             //RegionProfileData TheSim = null;
             string uuid;
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             if (requestData.ContainsKey("UUID"))
             {
@@ -645,7 +645,7 @@ namespace OpenSim.Grid.GridServer.Modules
         /// <returns></returns>
         public XmlRpcResponse XmlRpcSimulatorDataRequestMethod(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
             RegionProfileData simData = null;
             if (requestData.ContainsKey("region_UUID"))
@@ -662,7 +662,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 if (simData == null)
                 {
                     m_log.WarnFormat("[DATA] didn't find regionHandle {0} from {1}",
-                                     regionHandle, request.Params.Count > 1 ? request.Params[1] : "unknown source");
+                                     regionHandle, request.ParamsGeneric.Count > 1 ? request.ParamsGeneric[1] : "unknown source");
                 }
             }
             else if (requestData.ContainsKey("region_name_search"))
@@ -672,7 +672,7 @@ namespace OpenSim.Grid.GridServer.Modules
                 if (simData == null)
                 {
                     m_log.WarnFormat("[DATA] didn't find regionName {0} from {1}",
-                                     regionName, request.Params.Count > 1 ? request.Params[1] : "unknown source");
+                                     regionName, request.ParamsGeneric.Count > 1 ? request.ParamsGeneric[1] : "unknown source");
                 }
             }
             else m_log.Warn("[DATA] regionlookup without regionID, regionHandle or regionHame");
@@ -708,7 +708,7 @@ namespace OpenSim.Grid.GridServer.Modules
         {
             int xmin = 980, ymin = 980, xmax = 1020, ymax = 1020;
 
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             if (requestData.ContainsKey("xmin"))
             {
                 xmin = (Int32)requestData["xmin"];
@@ -776,7 +776,7 @@ namespace OpenSim.Grid.GridServer.Modules
         /// <returns></returns>
         public XmlRpcResponse XmlRpcSearchForRegionMethod(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             if (!requestData.ContainsKey("name") || !requestData.Contains("maxNumber"))
             {

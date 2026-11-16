@@ -44,7 +44,9 @@ namespace OpenSim.Region.CoreModules.ServiceConnectors.Interregion
         private List<Scene> m_sceneList = new List<Scene>();
 
         #region Events
+#pragma warning disable CS0067 // Part of IInterregionComms; the local connector delivers updates directly and never raises it.
         public event ChildAgentUpdateReceived OnChildAgentUpdate;
+#pragma warning restore CS0067
 
         #endregion /* Events */
 

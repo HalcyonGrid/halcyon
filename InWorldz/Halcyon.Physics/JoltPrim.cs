@@ -1418,10 +1418,8 @@ namespace Halcyon.Physics
             }
         }
 
-        bool _hasSimulated = false;
         public void SyncWithPhysics(float timeStep, uint ticksSinceLastSimulate, uint frameNum)
         {
-            _hasSimulated = true;
 
             if (HasDynActor && _parentPrim == null)
             {

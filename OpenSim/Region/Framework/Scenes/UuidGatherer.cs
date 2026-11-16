@@ -179,7 +179,7 @@ namespace OpenSim.Region.Framework.Scenes
                             if ((tii.AssetID != UUID.Zero) && (!assetUuids.ContainsKey(tii.AssetID)))
                                 GatherAssetUuids(tii.AssetID, (AssetType)tii.Type, assetUuids);
                         }
-                        catch (Exception e)
+                        catch (Exception)
                         {
                             // can't fetch UUIDs from this item, catch the error and move on to the next.
                         }

@@ -51,7 +51,7 @@ namespace Chattel {
 		/// <param name="config">Instance of the configuration class.</param>
 		/// <param name="localStorage">Instance of the IChattelLocalStorage interface. If left null, then the default AssetStorageSimpleFolderTree will be instantiated.</param>
 		/// <param name="purgeLocalStorage">Whether or not to attempt to purge local storage.</param>
-		public ChattelReader(ChattelConfiguration config, IChattelLocalStorage localStorage, bool purgeLocalStorage) {
+		public ChattelReader(ChattelConfiguration config, IChattelLocalStorage? localStorage, bool purgeLocalStorage) {
 			_config = config ?? throw new ArgumentNullException(nameof(config));
             _readGroupTimeout = config.ReadGroupTimeout;
 
@@ -70,7 +70,7 @@ namespace Chattel {
 		/// </summary>
 		/// <param name="config">Instance of the configuration class.</param>
 		/// <param name="localStorage">Instance of the IChattelLocalStorage interface. If left null, then the default AssetStorageSimpleFolderTree will be instantiated.</param>
-		public ChattelReader(ChattelConfiguration config, IChattelLocalStorage localStorage)
+		public ChattelReader(ChattelConfiguration config, IChattelLocalStorage? localStorage)
 			: this(config, localStorage, false) {
 		}
 

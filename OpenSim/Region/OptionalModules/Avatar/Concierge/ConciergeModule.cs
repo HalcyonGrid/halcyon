@@ -601,7 +601,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.Concierge
 
         private static void checkStringParameters(XmlRpcRequest request, string[] param)
         {
-            Hashtable requestData = (Hashtable) request.Params[0];
+            Hashtable requestData = (Hashtable) request.ParamsGeneric[0];
             foreach (string p in param)
             {
                 if (!requestData.Contains(p))
@@ -619,7 +619,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.Concierge
 
             try
             {
-                Hashtable requestData = (Hashtable)request.Params[0];
+                Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
                 checkStringParameters(request, new string[] { "password", "region", "welcome" });
 
                 // check password

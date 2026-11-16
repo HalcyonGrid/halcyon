@@ -191,7 +191,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         public XmlRpcResponse RegionStartup(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 
@@ -205,7 +205,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         public XmlRpcResponse RegionShutdown(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 

@@ -278,7 +278,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Friends
         /// <returns></returns>
         public XmlRpcResponse processPresenceUpdateBulk(XmlRpcRequest req, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)req.Params[0];
+            Hashtable requestData = (Hashtable)req.ParamsGeneric[0];
 
             List<UUID> friendsNotHere = new List<UUID>();
 
@@ -347,7 +347,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Friends
 
         public XmlRpcResponse processTerminateFriend(XmlRpcRequest req,IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)req.Params[0];
+            Hashtable requestData = (Hashtable)req.ParamsGeneric[0];
 
             bool success = false;
 

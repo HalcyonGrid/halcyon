@@ -27,7 +27,7 @@ using System.Reflection;
 
 namespace SpeedTests {
 	public abstract class TestRunner {
-		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(typeof(TestRunner));
 
 		public abstract void RunTest(object instance, MethodInfo test);
 

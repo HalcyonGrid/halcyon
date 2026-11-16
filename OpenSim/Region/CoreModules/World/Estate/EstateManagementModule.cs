@@ -849,7 +849,7 @@ namespace OpenSim.Region.CoreModules.World.Estate
 
                 FileStream input = new FileStream(Util.dataDir() + "/terrain.raw", FileMode.Open);
                 byte[] bdata = new byte[input.Length];
-                input.Read(bdata, 0, (int)input.Length);
+                input.ReadExactly(bdata, 0, bdata.Length);
                 remote_client.SendAlertMessage("Terrain file written, starting download...");
                 m_scene.XferManager.AddNewFile("terrain.raw", bdata);
                 // Tell client about it

@@ -68,7 +68,7 @@ namespace OpenSim.Framework.Console
             ConsoleColor.Yellow
         };
 
-        private static ConsoleColor DeriveColor(string input)
+        private static new ConsoleColor DeriveColor(string input)
         {
             // it is important to do Abs, hash values can be negative
             return Colors[(Math.Abs(input.ToUpper().GetHashCode()) % Colors.Length)];

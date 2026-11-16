@@ -49,7 +49,7 @@ namespace Chattel {
 		/// <param name="localStorage">Instance of the IChattelLocalStorage interface. If left null, then the default AssetStorageSimpleFolderTree will be instantiated.</param>
 		/// <param name="purgeLocalStorage">Whether or not to attempt to purge local storage.</param>
 		/// <exception cref="!:ChattelConfigurationException">Thrown if the are pending assets to be sent upstream and there are no upstream servers configured.</exception>
-		public ChattelWriter(ChattelConfiguration config, IChattelLocalStorage localStorage, bool purgeLocalStorage) {
+		public ChattelWriter(ChattelConfiguration config, IChattelLocalStorage? localStorage, bool purgeLocalStorage) {
 			_config = config ?? throw new ArgumentNullException(nameof(config));
 
 			if (config.LocalStorageEnabled) {
@@ -71,7 +71,7 @@ namespace Chattel {
 		/// <param name="config">Instance of the configuration class.</param>
 		/// <param name="localStorage">Instance of the IChattelLocalStorage interface. If left null, then the default AssetStorageSimpleFolderTree will be instantiated.</param>
 		/// <exception cref="!:ChattelConfigurationException">Thrown if the are pending assets to be sent upstream and there are no upstream servers configured.</exception>
-		public ChattelWriter(ChattelConfiguration config, IChattelLocalStorage localStorage) : this(config, localStorage, false) {
+		public ChattelWriter(ChattelConfiguration config, IChattelLocalStorage? localStorage) : this(config, localStorage, false) {
 		}
 
 		/// <summary>

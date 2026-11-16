@@ -410,7 +410,10 @@ namespace OpenSim.Region.ScriptEngine.Shared
         }
 
         [Serializable]
+        // LSL names its types in lower case; scripts and the compiler depend on them.
+#pragma warning disable CS8981
         public class list
+#pragma warning restore CS8981
         {
             private object[] m_data;
 
@@ -1188,29 +1191,11 @@ namespace OpenSim.Region.ScriptEngine.Shared
             }
         }
 
-        //
-        // BELOW IS WORK IN PROGRESS... IT WILL CHANGE, SO DON'T USE YET! :)
-        //
-
-        public struct StringTest
-        {
-            // Our own little string
-            internal string actualString;
-            public static implicit operator bool(StringTest mString)
-            {
-                if (mString.actualString.Length == 0)
-                    return true;
-                return false;
-            }
-            public override string ToString()
-            {
-                return actualString;
-            }
-
-        }
-
         [Serializable]
+        // LSL names its types in lower case; scripts and the compiler depend on them.
+#pragma warning disable CS8981
         public struct key
+#pragma warning restore CS8981
         {
             public string value;
 

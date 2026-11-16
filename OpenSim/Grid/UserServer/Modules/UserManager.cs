@@ -256,7 +256,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             UUID userId = UUID.Zero;
             UUID.TryParse((string)requestData["userId"], out userId);
@@ -303,7 +303,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
             
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             UUID userId = UUID.Zero;
             UUID.TryParse((string)requestData["userId"], out userId);
@@ -338,7 +338,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
             
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             List<AvatarPickerAvatar> returnAvatar = new List<AvatarPickerAvatar>();
             UUID queryID = new UUID(UUID.Zero.ToString());
 
@@ -359,7 +359,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
             string returnstring = "FALSE";
 
@@ -399,7 +399,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             UserProfileData userProfile;
             if (requestData.Contains("avatar_name"))
             {
@@ -440,7 +440,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
             
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             UserProfileData userProfile;
             //CFK: this clogs the UserServer log and is not necessary at this time.
             //CFK: m_log.Debug("METHOD BY UUID CALLED");
@@ -477,7 +477,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             if (requestData.Contains("avatar_uuid"))
             {
@@ -524,7 +524,7 @@ namespace OpenSim.Grid.UserServer.Modules
             
             m_log.Debug("[UserManager]: Got request to update user profile.");
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
 
             if (!requestData.Contains("avatar_uuid"))
@@ -722,7 +722,7 @@ namespace OpenSim.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             if (requestData.Contains("avatar_uuid"))
             {

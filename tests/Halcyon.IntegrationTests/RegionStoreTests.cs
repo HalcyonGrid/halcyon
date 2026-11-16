@@ -31,7 +31,6 @@ using System.Collections.Generic;
 using System.Linq;
 using InWorldz.Testing;
 using OpenSim.Region.FrameworkTests;
-using LibreMetaverse;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.World.Land;

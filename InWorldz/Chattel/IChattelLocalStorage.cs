@@ -25,6 +25,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using InWorldz.Data.Assets.Stratus;
 
 namespace Chattel {
@@ -38,7 +39,7 @@ namespace Chattel {
 		/// <returns><c>true</c>, if get asset was found, <c>false</c> otherwise.</returns>
 		/// <param name="assetId">Asset identifier.</param>
 		/// <param name="asset">The resulting asset.</param>
-		bool TryGetAsset(Guid assetId, out StratusAsset asset);
+		bool TryGetAsset(Guid assetId, [NotNullWhen(true)] out StratusAsset? asset);
 
 		/// <summary>
 		/// Stores the asset in local storage.
@@ -53,7 +54,7 @@ namespace Chattel {
 		/// If instead you wanted to purge all assets that have the temp flag set true AND local flag set true, you'd have an array of a single filter object with both the temp flag and the local flag set to true.
 		/// A null or blank list results in all assets being purged.
 		/// </summary>
-		void PurgeAll(IEnumerable<AssetFilter> assetFilter);
+		void PurgeAll(IEnumerable<AssetFilter>? assetFilter);
 
 		/// <summary>
 		/// Purge the specified asset from local storage.

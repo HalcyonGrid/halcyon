@@ -106,7 +106,7 @@ namespace OpenSim.Grid.GridServer.Modules
         public XmlRpcResponse XmlRPCRegisterMessageServer(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("uri"))
@@ -128,7 +128,7 @@ namespace OpenSim.Grid.GridServer.Modules
         public XmlRpcResponse XmlRPCDeRegisterMessageServer(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("uri"))

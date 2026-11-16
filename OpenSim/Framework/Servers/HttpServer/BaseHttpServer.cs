@@ -203,7 +203,7 @@ namespace OpenSim.Framework.Servers.HttpServer
         public void SetSecureParams(string path, string password, SslProtocols protocol)
         {
             m_isSecure = true;
-            m_cert = new X509Certificate2(path, password);
+            m_cert = X509CertificateLoader.LoadPkcs12FromFile(path, password);
             m_sslProtocol = protocol;
         }
 
@@ -777,6 +777,7 @@ namespace OpenSim.Framework.Servers.HttpServer
             string requestBody = reader.ReadToEnd();
             reader.Close();
             requestStream.Close();
+            byte[] buffer = null;
             string responseString = String.Empty;
             XmlRpcRequest xmlRprcRequest = null;
             string methodName = null;
@@ -823,7 +824,7 @@ namespace OpenSim.Framework.Servers.HttpServer
             }
             else
             {
-                xmlRprcRequest.Params.Add(request.RemoteIPEndPoint); // Param[1]
+                xmlRprcRequest.AddParam(request.RemoteIPEndPoint); // Param[1]
                 XmlRpcResponse xmlRpcResponse;
 
                 XmlRpcMethod method;
@@ -838,7 +839,7 @@ namespace OpenSim.Framework.Servers.HttpServer
 
                 if (methodWasFound)
                 {
-                    xmlRprcRequest.Params.Add(request.Url); // Param[2]
+                    xmlRprcRequest.AddParam(request.Url); // Param[2]
 
                     string xff = "X-Forwarded-For";
                     string xfflower = xff.ToLower();
@@ -850,7 +851,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                             break;
                         }
                     }
-                    xmlRprcRequest.Params.Add(request.Headers.Get(xff)); // Param[3]
+                    xmlRprcRequest.AddParam(request.Headers.Get(xff)); // Param[3]
 
                     try
                     {
@@ -886,10 +887,10 @@ namespace OpenSim.Framework.Servers.HttpServer
                 }
 
                 response.ContentType = "text/xml";
-                responseString = XmlRpcWire.Serialize(xmlRpcResponse);
+                buffer = XmlRpcWire.SerializeToUtf8(xmlRpcResponse);
             }
 
-            byte[] buffer = Encoding.UTF8.GetBytes(responseString);
+            buffer ??= Encoding.UTF8.GetBytes(responseString);
 
             response.ContentLength64 = buffer.LongLength;
             response.ContentEncoding = Encoding.UTF8;

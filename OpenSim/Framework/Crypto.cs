@@ -55,16 +55,15 @@ namespace OpenSim.Framework
                 throw new ArgumentNullException("sharedSecret");
 
             byte[] outStr = null;                       // Encrypted string to return
-            RijndaelManaged aesAlg = null;              // RijndaelManaged object used to encrypt the data.
+            Aes aesAlg = null;              // RijndaelManaged object used to encrypt the data.
 
             try
             {
                 // generate the key from the shared secret and the salt
-                Rfc2898DeriveBytes key = new Rfc2898DeriveBytes(sharedSecret, _salt);
 
                 // Create a RijndaelManaged object
-                aesAlg = new RijndaelManaged();
-                aesAlg.Key = key.GetBytes(aesAlg.KeySize / 8);
+                aesAlg = Aes.Create();
+                aesAlg.Key = Rfc2898DeriveBytes.Pbkdf2(sharedSecret, _salt, 1000, HashAlgorithmName.SHA1, aesAlg.KeySize / 8);
 
                 // Create a decryptor to perform the stream transform.
                 ICryptoTransform encryptor = aesAlg.CreateEncryptor(aesAlg.Key, aesAlg.IV);
@@ -112,7 +111,7 @@ namespace OpenSim.Framework
 
             // Declare the RijndaelManaged object
             // used to decrypt the data.
-            RijndaelManaged aesAlg = null;
+            Aes aesAlg = null;
 
             // Declare the string used to hold
             // the decrypted text.
@@ -121,7 +120,6 @@ namespace OpenSim.Framework
             try
             {
                 // generate the key from the shared secret and the salt
-                Rfc2898DeriveBytes key = new Rfc2898DeriveBytes(sharedSecret, _salt);
 
                 // Create the streams used for decryption.                
                 byte[] bytes = cipherText;
@@ -129,8 +127,8 @@ namespace OpenSim.Framework
                 {
                     // Create a RijndaelManaged object
                     // with the specified key and IV.
-                    aesAlg = new RijndaelManaged();
-                    aesAlg.Key = key.GetBytes(aesAlg.KeySize / 8);
+                    aesAlg = Aes.Create();
+                    aesAlg.Key = Rfc2898DeriveBytes.Pbkdf2(sharedSecret, _salt, 1000, HashAlgorithmName.SHA1, aesAlg.KeySize / 8);
                     // Get the initialization vector from the encrypted stream
                     aesAlg.IV = ReadByteArray(msDecrypt);
                     // Create a decrytor to perform the stream transform.

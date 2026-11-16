@@ -24,7 +24,6 @@
 // THE SOFTWARE.
 
 using System;
-using System.Runtime.Serialization;
 
 namespace Halcyon.Aperture {
 	internal class InvalidAdminTokenException : Exception {
@@ -35,9 +34,6 @@ namespace Halcyon.Aperture {
 		}
 
 		public InvalidAdminTokenException(string message, Exception innerException) : base(message, innerException) {
-		}
-
-		protected InvalidAdminTokenException(SerializationInfo info, StreamingContext context) : base(info, context) {
 		}
 	}
 }

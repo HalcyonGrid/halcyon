@@ -574,8 +574,6 @@ namespace OpenSim.Region.Framework.Scenes
         private RequestParcelPrimCountUpdate handlerRequestParcelPrimCountUpdate = null;
         private ParcelPrimCountTainted handlerParcelPrimCountTainted = null;
         private ObjectBeingRemovedFromScene handlerObjectBeingRemovedFromScene = null;
-        private RenderMaterialAdded handlerOnRenderMaterialAddedToPrim = null;
-        private RenderMaterialRemoved handlerOnRenderMaterialRemovedFromPrim = null;
 
         private ScriptTimerEvent handlerScriptTimerEvent = null;
         private EstateToolsSunUpdate handlerEstateToolsSunUpdate = null;

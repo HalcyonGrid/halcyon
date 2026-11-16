@@ -25,6 +25,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 
@@ -55,12 +56,12 @@ namespace Chattel {
 		/// <summary>
 		/// Gets the local storage folder info instance.
 		/// </summary>
-		public DirectoryInfo LocalStorageFolder { get; private set; }
+		public DirectoryInfo? LocalStorageFolder { get; private set; }
 
 		/// <summary>
 		/// Gets the write cache fil info instance.
 		/// </summary>
-		public FileInfo WriteCacheFile { get; private set; }
+		public FileInfo? WriteCacheFile { get; private set; }
 
 		/// <summary>
 		/// Gets the write cache record count. This is the total number available, not the number in use or the number remaining.
@@ -77,7 +78,7 @@ namespace Chattel {
 		/// <param name="writeCachePath">Path to the write cache file.</param>
 		/// <param name="writeCacheRecordCount">Number of entries in the write cache file to support.</param>
 		/// <param name="serialParallelServers">Serially-accessed parallel servers.</param>
-		public ChattelConfiguration(string localStoragePath, string writeCachePath, uint writeCacheRecordCount, IEnumerable<IEnumerable<IAssetServer>> serialParallelServers) {
+		public ChattelConfiguration(string? localStoragePath, string? writeCachePath, uint writeCacheRecordCount, IEnumerable<IEnumerable<IAssetServer>>? serialParallelServers) {
 			// Set up caching
 			if (string.IsNullOrWhiteSpace(localStoragePath)) {
 				LOG.Log(Logging.LogLevel.Info, () => $"Local storage path is empty, caching assets disabled.");
@@ -86,8 +87,9 @@ namespace Chattel {
 				LOG.Log(Logging.LogLevel.Info, () => $"Local storage path folder does not exist, caching assets disabled.");
 			}
 			else {
-				LocalStorageFolder = new DirectoryInfo(localStoragePath);
-				LOG.Log(Logging.LogLevel.Info, () => $"Local storage of assets enabled at {LocalStorageFolder.FullName}");
+				var localStorageFolder = new DirectoryInfo(localStoragePath);
+				LocalStorageFolder = localStorageFolder;
+				LOG.Log(Logging.LogLevel.Info, () => $"Local storage of assets enabled at {localStorageFolder.FullName}");
 			}
 
 			// Set up server handlers
@@ -100,9 +102,10 @@ namespace Chattel {
 					LOG.Log(Logging.LogLevel.Warn, () => $"Write cache file path is empty, write cache record count is zero, or local storage is disabled. Crash recovery will be compromised.");
 				}
 				else {
-					WriteCacheFile = new FileInfo(writeCachePath);
+					var writeCacheFile = new FileInfo(writeCachePath);
+					WriteCacheFile = writeCacheFile;
 					WriteCacheRecordCount = writeCacheRecordCount;
-					LOG.Log(Logging.LogLevel.Info, () => $"Write cache enabled at {WriteCacheFile.FullName} with {WriteCacheRecordCount} records.");
+					LOG.Log(Logging.LogLevel.Info, () => $"Write cache enabled at {writeCacheFile.FullName} with {writeCacheRecordCount} records.");
 				}
 
 				foreach (var parallelServers in serialParallelServers) {
@@ -129,7 +132,7 @@ namespace Chattel {
 		/// </summary>
 		/// <param name="localStoragePath">Local storage path.</param>
 		/// <param name="serialParallelServers">Serial parallel servers.</param>
-		public ChattelConfiguration(string localStoragePath, IEnumerable<IEnumerable<IAssetServer>> serialParallelServers)
+		public ChattelConfiguration(string? localStoragePath, IEnumerable<IEnumerable<IAssetServer>>? serialParallelServers)
 			: this(localStoragePath, null, 0, serialParallelServers) {
 		}
 
@@ -138,8 +141,8 @@ namespace Chattel {
 		/// Useful for when there's no upstream server.
 		/// </summary>
 		/// <param name="localStoragePath">Local storage path.</param>
-		public ChattelConfiguration(string localStoragePath)
-			: this(localStoragePath, (IEnumerable<IEnumerable<IAssetServer>>)null) {
+		public ChattelConfiguration(string? localStoragePath)
+			: this(localStoragePath, (IEnumerable<IEnumerable<IAssetServer>>?)null) {
 		}
 
 		/// <summary>
@@ -147,7 +150,7 @@ namespace Chattel {
 		/// Use this when you don't want to cache any assets locally. However, bw warned: you'll have no automatic recovery if there's a process termination during or before the asset gets uploaded to the remote server(s).
 		/// </summary>
 		/// <param name="serialParallelServers">Serial parallel servers.</param>
-		public ChattelConfiguration(IEnumerable<IEnumerable<IAssetServer>> serialParallelServers)
+		public ChattelConfiguration(IEnumerable<IEnumerable<IAssetServer>>? serialParallelServers)
 			: this(null, null, 0, serialParallelServers) {
 		}
 
@@ -160,7 +163,7 @@ namespace Chattel {
 		/// <param name="writeCachePath">Path to the write cache file.</param>
 		/// <param name="writeCacheRecordCount">Number of entries in the write cache file to support.</param>
 		/// <param name="assetServer">Singular upstream server.</param>
-		public ChattelConfiguration(string localStoragePath, string writeCachePath, uint writeCacheRecordCount, IAssetServer assetServer)
+		public ChattelConfiguration(string? localStoragePath, string? writeCachePath, uint writeCacheRecordCount, IAssetServer? assetServer)
 			: this(localStoragePath, writeCachePath, writeCacheRecordCount, assetServer != null ? new List<List<IAssetServer>> { new List<IAssetServer> { assetServer } } : null) {
 		}
 
@@ -170,7 +173,7 @@ namespace Chattel {
 		/// </summary>
 		/// <param name="localStoragePath">Local storage path.</param>
 		/// <param name="assetServer">Singular upstream server.</param>
-		public ChattelConfiguration(string localStoragePath, IAssetServer assetServer)
+		public ChattelConfiguration(string? localStoragePath, IAssetServer? assetServer)
 			: this(localStoragePath, null, 0, assetServer) {
 		}
 
@@ -179,7 +182,7 @@ namespace Chattel {
 		/// Use this when you don't want to cache any assets locally. However, bw warned: you'll have no automatic recovery if there's a process termination during or before the asset gets uploaded to the remote server.
 		/// </summary>
 		/// <param name="assetServer">Singular upstream server.</param>
-		public ChattelConfiguration(IAssetServer assetServer)
+		public ChattelConfiguration(IAssetServer? assetServer)
 			: this(null, null, 0, assetServer) {
 		}
 
@@ -187,6 +190,7 @@ namespace Chattel {
 		/// Simplified check to see if local storage is currently enabled.
 		/// </summary>
 		/// <value><c>true</c> if local storage is enabled; otherwise, <c>false</c>.</value>
+		[MemberNotNullWhen(true, nameof(LocalStorageFolder))]
 		public bool LocalStorageEnabled {
 			get {
 				return LocalStorageFolder != null;

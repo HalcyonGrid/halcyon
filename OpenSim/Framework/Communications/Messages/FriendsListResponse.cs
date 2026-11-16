@@ -45,8 +45,11 @@ namespace OpenSim.Framework.Communications.Messages
     [ProtoContract]
     public class FriendsListResponse
     {
+        // Filled in by protobuf-net on deserialization.
+#pragma warning disable CS0649
         [ProtoMember(1)]
         private List<FriendListItem> FriendList;
+#pragma warning restore CS0649
 
         static FriendsListResponse()
         {

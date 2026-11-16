@@ -47,6 +47,5 @@ namespace OpenSim.Region.Framework.Interfaces
     public interface IPresenceModule
     {
         event PresenceChange OnPresenceChange;
-        event BulkPresenceData OnBulkPresenceData;
     }
 }

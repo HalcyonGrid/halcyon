@@ -26,7 +26,7 @@ using System;
 
 namespace SpeedTests {
 	class MainClass {
-		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(typeof(MainClass));
 
 		public static void Main(string[] args) {
 			log4net.Config.XmlConfigurator.Configure();

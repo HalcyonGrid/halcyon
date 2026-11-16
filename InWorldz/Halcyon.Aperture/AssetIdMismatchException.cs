@@ -24,7 +24,6 @@
 // THE SOFTWARE.
 
 using System;
-using System.Runtime.Serialization;
 
 namespace Halcyon.Aperture {
 	internal class AssetIdMismatchException : Exception {
@@ -35,9 +34,6 @@ namespace Halcyon.Aperture {
 		}
 
 		public AssetIdMismatchException(string message, Exception innerException) : base(message, innerException) {
-		}
-
-		protected AssetIdMismatchException(SerializationInfo info, StreamingContext context) : base(info, context) {
 		}
 	}
 }

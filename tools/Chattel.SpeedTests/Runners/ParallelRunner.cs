@@ -31,7 +31,7 @@ using System.Threading.Tasks;
 
 namespace SpeedTests {
 	public class ParallelRunner : TestRunner {
-		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(typeof(ParallelRunner));
 
 		private readonly uint _iterations;
 		private readonly int _parallelism;
@@ -57,7 +57,7 @@ namespace SpeedTests {
 			}, index => {
 				var testTime = new Stopwatch();
 
-				Exception err = null;
+				Exception? err = null;
 
 				try {
 					if (instance is ITestSetUp setup) {
@@ -114,7 +114,7 @@ namespace SpeedTests {
 
 		private struct Result {
 			public long TimeMillis;
-			public Exception Error;
+			public Exception? Error;
 		}
 	}
 }

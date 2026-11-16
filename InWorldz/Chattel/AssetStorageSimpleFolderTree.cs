@@ -26,6 +26,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using InWorldz.Data.Assets.Stratus;
@@ -36,6 +37,8 @@ namespace Chattel {
 		private static readonly Logging.ILog LOG = Logging.LogProvider.For<AssetStorageSimpleFolderTree>();
 
 		private readonly ChattelConfiguration _config;
+
+		private DirectoryInfo LocalStorageFolder => _config.LocalStorageFolder ?? throw new InvalidOperationException("Local storage is not enabled.");
 
 		private readonly ConcurrentDictionary<string, StratusAsset> _assetsBeingWritten = new ConcurrentDictionary<string, StratusAsset>();
 
@@ -53,7 +56,7 @@ namespace Chattel {
 		/// <returns><c>true</c>, if get asset was found, <c>false</c> otherwise.</returns>
 		/// <param name="assetId">Asset identifier.</param>
 		/// <param name="asset">The resulting asset.</param>
-		public bool TryGetAsset(Guid assetId, out StratusAsset asset) {
+		public bool TryGetAsset(Guid assetId, [NotNullWhen(true)] out StratusAsset? asset) {
 			if (!_config.LocalStorageEnabled) {
 				asset = null;
 				return false;
@@ -135,7 +138,7 @@ namespace Chattel {
 
 			try {
 				// Since UuidToLocalPath always returns a path underneath the local storage folder, this will only attempt to create folders there.
-				Directory.CreateDirectory(Directory.GetParent(path).FullName);
+				Directory.CreateDirectory(Directory.GetParent(path)!.FullName);
 				using (var file = File.Open(path, FileMode.CreateNew)) {
 					Serializer.Serialize(file, asset);
 				}
@@ -168,13 +171,13 @@ namespace Chattel {
 		/// If instead you wanted to purge all assets that have the temp flag set true AND local flag set true, you'd have an array of a single filter object with both the temp flag and the local flag set to true.
 		/// A null or blank list results in all assets being purged.
 		/// </summary>
-		public void PurgeAll(IEnumerable<AssetFilter> assetFilter) {
+		public void PurgeAll(IEnumerable<AssetFilter>? assetFilter) {
 			if (assetFilter == null || !assetFilter.Any()) {
-				_config.LocalStorageFolder.EnumerateDirectories().AsParallel().ForAll(dir => dir.Delete(true));
+				LocalStorageFolder.EnumerateDirectories().AsParallel().ForAll(dir => dir.Delete(true));
 				return;
 			}
 
-			var fileInfos = _config.LocalStorageFolder.GetFiles("*.pbasset", SearchOption.AllDirectories);
+			var fileInfos = LocalStorageFolder.GetFiles("*.pbasset", SearchOption.AllDirectories);
 
 			fileInfos.AsParallel().ForAll(file => {
 				StratusAsset asset;
@@ -218,7 +221,7 @@ namespace Chattel {
 		/// <param name="id">Asset identifier.</param>
 		protected string UuidToLocalPath(Guid id) {
 			var noPunctuationAssetId = id.ToString("N");
-			var path = _config.LocalStorageFolder.FullName;
+			var path = LocalStorageFolder.FullName;
 			for (var index = 0; index < noPunctuationAssetId.Length; index += 2) {
 				path = Path.Combine(path, noPunctuationAssetId.Substring(index, 2));
 			}

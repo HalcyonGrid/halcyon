@@ -95,13 +95,13 @@ namespace OpenSim.Framework.Communications
 
         public bool CompletedSynchronously
         {
-            get { return Thread.VolatileRead(ref m_completedSynchronously) == 1; }
+            get { return Volatile.Read(ref m_completedSynchronously) == 1; }
         }
 
 
         public bool IsCompleted
         {
-            get { return Thread.VolatileRead(ref m_completed) == 1; }
+            get { return Volatile.Read(ref m_completed) == 1; }
         }
 
         #endregion

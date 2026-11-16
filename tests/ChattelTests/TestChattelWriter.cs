@@ -60,22 +60,22 @@ namespace ChattelTests {
 
 		[Test]
 		public static void TestChattelWriter_Ctor_Null_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null));
+			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null!));
 		}
 
 		[Test]
 		public static void TestChattelWriter_Ctor_Null_False_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null, false));
+			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null!, false));
 		}
 
 		[Test]
 		public static void TestChattelWriter_Ctor_Null_Null_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null, null));
+			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null!, null!));
 		}
 
 		[Test]
 		public static void TestChattelWriter_Ctor_Null_Null_False_ArgumentNullException() {
-			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null, null, false));
+			Assert.Throws<ArgumentNullException>(() => new ChattelWriter(null!, null!, false));
 		}
 
 
@@ -290,7 +290,7 @@ namespace ChattelTests {
 
 			var writer = new ChattelWriter(config);
 
-			Assert.Throws<ArgumentNullException>(() => writer.PutAssetSync(null));
+			Assert.Throws<ArgumentNullException>(() => writer.PutAssetSync(null!));
 		}
 
 		[Test]

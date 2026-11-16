@@ -451,7 +451,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
         /// <returns></returns>
         public XmlRpcResponse UserLoggedOn(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string)requestData["sessionid"]);
@@ -507,7 +507,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
         public XmlRpcResponse UserLoggedOff(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             m_log.Info("[LOGOFF]: User logged off called");
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
 
             UUID AgentID = new UUID((string)requestData["agentid"]);
             ProcessLogOff(AgentID);
@@ -519,7 +519,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         public XmlRpcResponse GetPresenceInfoBulk(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable paramHash = (Hashtable)request.Params[0];
+            Hashtable paramHash = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
 
             // TODO check access (recv_key/send_key)
@@ -562,7 +562,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         public XmlRpcResponse AgentLocation(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 
@@ -577,7 +577,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         public XmlRpcResponse AgentLeaving(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 
@@ -591,7 +591,7 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         public XmlRpcResponse ProcessRegionShutdown(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.Params[0];
+            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 

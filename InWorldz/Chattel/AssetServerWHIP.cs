@@ -42,7 +42,8 @@ namespace Chattel {
 
 		private readonly string _serverHandle;
 
-		private RemoteServer _provider;
+		private RemoteServer? _provider;
+		private RemoteServer Provider => _provider ?? throw new ObjectDisposedException(nameof(AssetServerWHIP));
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="T:Chattel.AssetServerWHIP"/> class by opening up a connection to the remote WHIP server.
@@ -72,11 +73,11 @@ namespace Chattel {
 		/// <param name="assetID">Asset identifier.</param>
 		/// <exception cref="T:Halcyon.Whip.Client.AssetServerError">The server could not be asked (a lost connection) or answered with an error.</exception>
 		/// <exception cref="T:Halcyon.Whip.Client.AuthException">The server refused the connection's password.</exception>
-		public StratusAsset RequestAssetSync(Guid assetID) {
-			Asset whipAsset = null;
+		public StratusAsset? RequestAssetSync(Guid assetID) {
+			Asset? whipAsset = null;
 
 			try {
-				whipAsset = _provider.GetAsset(assetID.ToString());
+				whipAsset = Provider.GetAsset(assetID.ToString());
 			}
 			catch (AssetNotFoundError) {
 				return null;
@@ -105,7 +106,7 @@ namespace Chattel {
 			}
 
 			try {
-				_provider.PutAsset(StratusAsset.ToWHIPAsset(asset));
+				Provider.PutAsset(StratusAsset.ToWHIPAsset(asset));
 			}
 			catch (AssetServerError e) when (IsAlreadyExists(e)) {
 				// The server has no status for "duplicate"; it answers with an error whose text says so
@@ -139,7 +140,7 @@ namespace Chattel {
 			var completion = new TaskCompletionSource<StratusAsset?>(TaskCreationOptions.RunContinuationsAsynchronously);
 			await Task.Run(() => {
 				try {
-					_provider.GetAssetAsync(assetId.ToString(), (asset, error) => {
+					Provider.GetAssetAsync(assetId.ToString(), (asset, error) => {
 						try {
 							if (error is AssetNotFoundError) {
 								completion.TrySetResult(null);

@@ -33,7 +33,6 @@ namespace Halcyon.ContainerTests
 
         private string m_composeFile;
         private string m_project;
-        private bool m_up;
 
         [OneTimeSetUp]
         public void BringUpTheGrid()
@@ -45,7 +44,6 @@ namespace Halcyon.ContainerTests
             m_project = "halcyon-ct-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
             ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull");
-            m_up = true; // so that TearDown takes down whatever did start
             Assert.That(up.ExitCode, Is.EqualTo(0),
                 "docker compose up --wait failed (are ports 8000, 8002, 8004, 9000 and 9001 free on 127.0.0.1, and are the images built with `mise run images:build`?)\n"
                 + up.Output + "\n" + Logs());

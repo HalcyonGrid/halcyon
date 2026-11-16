@@ -938,22 +938,21 @@ namespace OpenSim.Framework.Communications
             // User connection
             agent.AgentOnline = true;
 
-            if (request.Params.Count > 1)
+            if (request.ParamsGeneric.Count > 1)
             {
-                if (request.Params[1] != null)
+                if (request.ParamsGeneric[1] != null)
                 {
-                    IPEndPoint RemoteIPEndPoint = (IPEndPoint)request.Params[1];
+                    IPEndPoint RemoteIPEndPoint = (IPEndPoint)request.ParamsGeneric[1];
                     agent.AgentIP = RemoteIPEndPoint.Address.ToString();
                     agent.AgentPort = (uint)RemoteIPEndPoint.Port;
                 }
             }
 
             // Generate sessions
-            RNGCryptoServiceProvider rand = new RNGCryptoServiceProvider();
             byte[] randDataS = new byte[16];
             byte[] randDataSS = new byte[16];
-            rand.GetBytes(randDataS);
-            rand.GetBytes(randDataSS);
+            RandomNumberGenerator.Fill(randDataS);
+            RandomNumberGenerator.Fill(randDataSS);
 
             agent.SecureSessionID = new UUID(randDataSS, 0);
             agent.SessionID = new UUID(randDataS, 0);
@@ -1007,11 +1006,10 @@ namespace OpenSim.Framework.Communications
             //}
 
             // Generate sessions
-            RNGCryptoServiceProvider rand = new RNGCryptoServiceProvider();
             byte[] randDataS = new byte[16];
             byte[] randDataSS = new byte[16];
-            rand.GetBytes(randDataS);
-            rand.GetBytes(randDataSS);
+            RandomNumberGenerator.Fill(randDataS);
+            RandomNumberGenerator.Fill(randDataSS);
 
             agent.SecureSessionID = new UUID(randDataSS, 0);
             agent.SessionID = new UUID(randDataS, 0);

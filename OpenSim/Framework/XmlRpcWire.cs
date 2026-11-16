@@ -52,6 +52,25 @@ namespace OpenSim.Framework
             return SerializeToString(new XmlRpcResponseSerializer(), response);
         }
 
+        /// <summary>
+        /// A response as the bytes a server sends: the same text as <see cref="Serialize(XmlRpcResponse)"/>, but
+        /// encoded UTF-8 (no byte-order mark) and declared <c>encoding="utf-8"</c>. The string form declares
+        /// utf-16, and a strict parser (the viewers' expat) rejects UTF-8 bytes that say they are UTF-16
+        /// ("encoding specified in XML declaration is incorrect"), which is a failed login.
+        /// </summary>
+        public static byte[] SerializeToUtf8(XmlRpcResponse response)
+        {
+            using (MemoryStream stream = new MemoryStream())
+            {
+                XmlTextWriter writer = new XmlTextWriter(stream, new UTF8Encoding(false));
+                writer.Formatting = Formatting.Indented;
+                writer.Indentation = 4;
+                new XmlRpcResponseSerializer().Serialize(writer, response);
+                writer.Flush();
+                return stream.ToArray();
+            }
+        }
+
         private static string SerializeToString(XmlRpcSerializer serializer, object value)
         {
             StringWriter text = new StringWriter();
@@ -81,11 +100,13 @@ namespace OpenSim.Framework
                 request.MethodName = null;
             }
 
-            IList parameters = request.Params;
+            // ParamsGeneric is a copy on every call, so convert the copy and assign it back.
+            IList<object> parameters = request.ParamsGeneric;
             for (int i = 0; i < parameters.Count; i++)
             {
                 parameters[i] = ToLegacyTypes(parameters[i]);
             }
+            request.ParamsGeneric = parameters;
             return request;
         }
 

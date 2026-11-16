@@ -36,26 +36,25 @@ namespace InWorldz.JWT
 {
     public class JWTSignatureUtil
     {
-        private RSACryptoServiceProvider m_privateKey;
-        private RSACryptoServiceProvider m_publicKey;
+        private RSA m_privateKey;
+        private RSA m_publicKey;
 
         public JWTSignatureUtil(string privateKeyPath = null, string publicKeyPath = null)
         {
             if (!string.IsNullOrWhiteSpace(privateKeyPath))
             {
                 // Read the private certificate
-                var cert = new X509Certificate2(privateKeyPath);
+                var cert = X509CertificateLoader.LoadPkcs12FromFile(privateKeyPath, null);
 
-                m_privateKey = new RSACryptoServiceProvider();
-                m_privateKey.FromXmlString(cert.PrivateKey.ToXmlString(true));
+                m_privateKey = cert.GetRSAPrivateKey();
             }
 
             if (!string.IsNullOrWhiteSpace(publicKeyPath))
             {
                 // Read the public certificate
-                var cert = new X509Certificate2(publicKeyPath);
+                var cert = X509CertificateLoader.LoadCertificateFromFile(publicKeyPath);
 
-                m_publicKey = (RSACryptoServiceProvider)cert.PublicKey.Key;
+                m_publicKey = cert.GetRSAPublicKey();
             }
         }
 
@@ -66,7 +65,7 @@ namespace InWorldz.JWT
                 throw new JWTSignatureException(JWTSignatureFailureCauses.MissingPrivateKey);
             }
 
-            var signature = m_privateKey.SignData(System.Text.Encoding.UTF8.GetBytes(body), CryptoConfig.MapNameToOID("SHA256"));
+            var signature = m_privateKey.SignData(System.Text.Encoding.UTF8.GetBytes(body), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
 
             return Convert.ToBase64String(signature);
         }
@@ -80,7 +79,7 @@ namespace InWorldz.JWT
 
             var sig = DecodeBase64(signature);
 
-            return m_publicKey.VerifyData(System.Text.Encoding.UTF8.GetBytes(body), CryptoConfig.MapNameToOID("SHA256"), sig);
+            return m_publicKey.VerifyData(System.Text.Encoding.UTF8.GetBytes(body), sig, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         }
 
         private static byte[] DecodeBase64(string body)

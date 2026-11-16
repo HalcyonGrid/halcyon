@@ -128,12 +128,12 @@ namespace Chattel {
 			}
 
 			if (_name != null) {
-				match &= _name.IsMatch(asset.Name);
+				match &= _name.IsMatch(asset.Name ?? string.Empty);
 				anyFilterHit = true;
 			}
 
 			if (_description != null) {
-				match &= _description.IsMatch(asset.Description);
+				match &= _description.IsMatch(asset.Description ?? string.Empty);
 				anyFilterHit = true;
 			}
 

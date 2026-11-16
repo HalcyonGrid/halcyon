@@ -30,15 +30,15 @@ using InWorldz.Data.Assets.Stratus;
 
 namespace SpeedTests {
 	public class ReadTests {
-		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(typeof(ReadTests));
 
 		private const int TIMEOUT_MS = 100;
 
-		protected ChattelReader _reader;
+		protected ChattelReader _reader = null!; // Set by the derived test's SetUp.
 		protected Guid _knownAssetId;
 
 		protected void TestAssetKnownExists() {
-			StratusAsset asset = null;
+			StratusAsset? asset = null;
 			var stopWatch = new Stopwatch();
 
 			stopWatch.Reset();

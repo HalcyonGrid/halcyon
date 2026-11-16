@@ -178,25 +178,6 @@ namespace OpenSim.Framework
                 return m_threads.Remove(threadID);
         }
 
-        public static bool AbortThread(int threadID)
-        {
-            lock (m_threads)
-            {
-                if (m_threads.ContainsKey(threadID))
-                {
-                    ThreadWatchdogInfo twi = m_threads[threadID];
-                    twi.Thread.Abort();
-                    RemoveThread(threadID);
-
-                    return true;
-                }
-                else
-                {
-                    return false;
-                }
-            }
-        }
-
         private static void UpdateThread(int threadID)
         {
             ThreadWatchdogInfo threadInfo;

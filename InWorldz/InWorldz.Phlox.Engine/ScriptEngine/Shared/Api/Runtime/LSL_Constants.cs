@@ -26,8 +26,11 @@
  */
 
 using System;
+// LSL names its types in lower case; scripts and the compiler depend on them.
+#pragma warning disable CS8981
 using vector = OpenSim.Region.ScriptEngine.Shared.LSL_Types.Vector3;
 using rotation = OpenSim.Region.ScriptEngine.Shared.LSL_Types.Quaternion;
+#pragma warning restore CS8981
 using LSLInteger = OpenSim.Region.ScriptEngine.Shared.LSL_Types.LSLInteger;
 
 namespace OpenSim.Region.ScriptEngine.Shared.ScriptBase

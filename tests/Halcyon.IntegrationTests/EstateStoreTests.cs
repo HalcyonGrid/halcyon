@@ -28,7 +28,6 @@
 using LibreMetaverse;
 
 using System.Linq;
-using LibreMetaverse;
 using NUnit.Framework;
 using OpenSim.Framework;
 using OpenSim.Data.MySQL;

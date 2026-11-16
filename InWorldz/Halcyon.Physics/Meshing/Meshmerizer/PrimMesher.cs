@@ -346,6 +346,11 @@ namespace PrimMesher
                 return false;
             }
         }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(_X, _Y, _Z);
+        }
     }
 
     public struct UVCoord
