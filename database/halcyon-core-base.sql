@@ -1054,6 +1054,19 @@ CREATE TABLE `asset_creators` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 --
+-- Table structure for table `adminapi_pending_revocations` (core upgrade 4)
+--
+-- Admin API token revocations that could not reach the token store when a permission changed; applied once it answers.
+--
+
+CREATE TABLE `adminapi_pending_revocations` (
+  `userId` char(36) NOT NULL,
+  `notBefore` bigint(20) NOT NULL,
+  `recorded` datetime NOT NULL,
+  PRIMARY KEY (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1071,6 +1084,7 @@ CREATE TABLE `schema_version` (
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 1, 'users-argon2id', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 2, 'offline-bucket-text', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 3, 'bot-outfit-attachment-source', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 4, 'adminapi-pending-revocations', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

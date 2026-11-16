@@ -77,6 +77,11 @@ The `[Security]` section of `Halcyon.toml`, read by the user server (where a gri
 | `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
 | `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
 | `throttle_viewer_logins` | `true` | Throttle viewer logins by account name and by address (below). |
+| `throttle_viewer_name_failures`, `throttle_viewer_address_failures` | `20`, `120` | Failed viewer logins as one name from one address, and from one address whatever the name, in the window (below). |
+| `throttle_admin_name_failures`, `throttle_admin_address_failures` | `10`, `30` | The same for the admin API's login. |
+| `throttle_window_minutes` | `15` | How long a failure counts, for all four limits (1 to 1440). |
+| `throttle_slowing_max_seconds` | `3` | The most a failed login's answer is held back (0 to 30; 0 is off). |
+| `login_max_pending` | eight per processor, at least 4 | Logins checking a password or waiting for a hash slot at once, viewer and admin API together; more are refused at once as busy (below). |
 | `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
 
 The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
@@ -105,23 +110,80 @@ plain port off the internet.
 ## Throttled logins
 
 Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API
-([admin-api.md](admin-api.md)). Each attempt is counted **before** the password is checked, against the account name (as
-the user table compares names: case and spacing do not matter; only a hash of the name is kept), and each failed attempt
-against the address it comes from (an IPv6 address by its /64). A successful login forgets the attempts against its name and
-costs its address nothing, so a household, an event or a reverse proxy that every viewer comes through is not locked out by
-people logging in. Over a limit, the viewer is told "Too many login attempts. Please wait N minutes" whatever the password,
-so the answer says nothing about the account.
+([admin-api.md](admin-api.md)). **Avatar names are public, so no limit may refuse a name: if one did, anyone could stop the
+owner of "Grid Owner" logging in by failing a few logins for that name.** The design is:
 
-| Login | Attempts per name | Failures per address | Window |
-| --- | --- | --- | --- |
-| Viewer | 20 | 120 | 15 minutes |
-| Admin API | 10 | 30 | 15 minutes |
+- **A name and an address, together, are refused after too many failures.** An attempt is counted against the pair (the
+  account the name resolves to, and the address it comes from; an IPv6 address by its /64) **before**
+  the password is checked, so attempts made at once cannot pass the limit together, and the count is forgotten when the
+  password turns out right. What stays is the pair's failures. Over the limit, that address gets no more tries at that name
+  until the window ends, **whatever the password**, so a guess cannot be told right. Every other address is untouched: an
+  attacker's failures lock the attacker's address out of the name, never the owner's.
+- **An address is refused after too many failures whatever the name** (checked first), so one address cannot guess at
+  every account. A successful login costs its address nothing, so a household, an event or a reverse proxy that every viewer
+  comes through is not locked out by people logging in.
+- **A name's failures from anywhere only slow the answer to a failed login**: nothing for the first five, then a quarter of a
+  second more for each, up to three seconds. The correct password is never refused or held back by this (it is applied
+  to failures, and a success forgets nothing of it).
+- **"The account" is what the user table says it is.** The table compares names by its collation, which ignores case and
+  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count; a
+  name that is no account is counted by its trimmed, case-folded spelling. Only a hash of the account (or spelling), and the
+  address, is kept in the counters.
+- Over a limit, the viewer is told "Too many login attempts. Please wait N minutes", whatever the password, so the answer says
+  nothing about the account.
+
+| Login | Failures per name and address | Failures per address | Window | Slowing after a name's failures |
+| --- | --- | --- | --- | --- |
+| Viewer | 20 | 120 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+| Admin API | 10 | 30 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+
+These are the defaults; the four limits, the window and the longest slowing are [Security] settings (the table in
+"Settings" above; each is checked at start-up and a value out of range stops it with the key named).
+
+**Behind a reverse proxy or a load balancer** every login reaches Halcyon from the proxy's address, and Halcyon does **not**
+read `X-Forwarded-For` or any other forwarded header (a client could write whatever it liked there, so trusting one without
+knowing the proxy would let an attacker pick the address it is counted under). So all your users share one address: the
+address limit then counts everyone's failures together, and the pair (name, address) is the same for everyone, which means
+**someone behind the same proxy can lock any name out for the window**, which is the lockout the design above prevents
+everywhere else. Until the real client address is read from a configured proxy (handoff brief 35 stage 2), either raise
+`throttle_viewer_address_failures` and `throttle_viewer_name_failures` (and the admin pair) to what a whole grid's typos
+can reach and rate-limit per client at the proxy, or set `throttle_viewer_logins = false` and rely on the proxy. The admin API's
+login is behind the same proxy if it has one: its limits are the two `throttle_admin_*` keys.
+
+**What this does not stop.** Guessing a password from many addresses at once (a botnet) is *slowed*, by the delay and by
+the cost of every Argon2id check, but not stopped: each address still gets its own tries, and no per-name refusal is
+allowed to stop the rest, because that is exactly the lockout above. The brake is the cost of a guess and the strength of the
+password; give administrators long ones, and rate-limit and monitor at the proxy as well. The refused logins are in the log.
+
+**The calls to the counters are synchronous and bounded.** The viewer login runs on its request thread, so each call to a shared
+counter store waits at most two seconds; a store that is reachable but not answering is treated like one that is down (the
+login goes ahead unthrottled, and the log says so), so "viewer logins never depend on the store" holds for a store that hangs
+as well as for one that is gone. The admin API's login awaits the store and fails closed (`503`).
 
 The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
 every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
 never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy every login comes from the
 proxy's address, so the failures of everyone count together: someone guessing passwords through the proxy can make others
-wait for the window. Rate-limit at the proxy as well.
+wait for the window, and, because the pair (name, address) is then the same for everyone, *an attacker behind the same proxy
+can lock the owner out of that name*. Until the real client address is read (handoff brief 35 stage 2) this is the
+residual of the design behind a proxy; rate-limit at the proxy as well.
+
+## Bounding logins checked at once
+
+Checking a password costs an Argon2id hash, and only `argon2_max_concurrent` of them run at once; the others wait, each on a thread
+of its own. Without a bound, someone who opens a few hundred connections at once, each logging in as a different name, holds that
+many threads blocked and starves the process, which on the user server also serves every viewer. So a process lets at most
+`login_max_pending` logins (viewer logins and admin API logins together, because both use the same processors) be counted and
+have their password checked at once. Another one is refused at once, **without being counted as a failure**: a viewer is told
+"The login server is busy. Please try again in a moment", and the admin API answers `503 unavailable` with `Retry-After: 1`
+(after the same one-second floor as every other non-success answer). A slot is held while the login is counted and its password
+checked and given back before the answer to a failed login is held back, so waiting for a delay cannot fill the bound.
+
+The residual is the same as for any bound: someone who can hold `login_max_pending` logins open at once can make everyone else
+get "busy" while they keep it up. They could already make every login wait behind their hashes; this turns the wait into a
+quick, honest refusal and keeps the process answering everything else (a viewer already logged in, the regions). Size it above
+the logins you expect to arrive together (an event, a region restart bringing everyone back) and below what the host can hold
+blocked.
 
 ## If a website works with your grid
 
@@ -144,6 +206,6 @@ happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account
 
 ## What this does not do
 
-No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of
-viewer logins (the admin API's throttle, ADR 0019, is extended to them later). The JWT login used by the old remote console is
+No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the
+HTML web-login form or of the (unused) LLSD login. The JWT login used by the old remote console is
 checked by the same verifier and is removed with the rest of that code (ADR 0019).

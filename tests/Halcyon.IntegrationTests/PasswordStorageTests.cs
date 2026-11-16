@@ -218,6 +218,27 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheLoginThrottleCountsAnAccountWhateverAccentAndCaseTheNameIsWrittenIn()
+        {
+            // Review F3: the users table's collation reads "Eve" and "Éve" as one name, so the throttle must not count them apart.
+            string last = WebsiteAccountTests.UniqueSurname();
+            UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Eve", last, Password, "eve-" + last + "@example.org");
+            TestLoginService login = Login();
+
+            string[] firsts = { "Eve", "eve", "EVE", "Éve", "évè", "  Eve " };
+            foreach (string first in firsts)
+            {
+                UserProfileData found = login.GetTheUser(first.Trim(), last.ToUpperInvariant());
+                Assert.That(found?.ID, Is.EqualTo(id), "the database resolves " + first + " to the account");
+                Assert.That(LoginSubject.For(found?.ID.Guid, first + " " + last), Is.EqualTo(LoginSubject.ForAccount(id.Guid)), first);
+            }
+
+            UserProfileData nobody = login.GetTheUser("Eve", last + "zz");
+            Assert.That(nobody, Is.Null);
+            Assert.That(LoginSubject.For(nobody?.ID.Guid, "Eve " + last + "zz"), Is.EqualTo(LoginSubject.ForName("  eve " + last + "ZZ")), "an unknown name is counted by its spelling");
+        }
+
+        [Test]
         public void ASaltedLegacyAccountUpgradesAndKeepsItsSalt()
         {
             Account account = Register();
@@ -533,6 +554,308 @@ namespace Halcyon.IntegrationTests
             WebsiteResets(account, "after the upgrade");
             s_users.UpdateUserProfile(stale);
             Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("after the upgrade")), Is.True);
+        }
+
+        // ---- the permission-change hook (ADR 0019 point 3; review F5): its call sites must call it ----
+
+        private sealed class Recorder : IPrincipalInvalidator
+        {
+            public System.Collections.Generic.List<(UUID User, string Reason)> Calls { get; } = new System.Collections.Generic.List<(UUID, string)>();
+
+            public void InvalidateUser(UUID userId, string reason)
+            {
+                Calls.Add((userId, reason));
+            }
+        }
+
+        /// <summary>User storage whose writes can be made to fail, as a database that is away would.</summary>
+        private sealed class FailingUserData : MySQLUserData
+        {
+            public bool FailProfile { get; set; }
+
+            public bool FailPassword { get; set; }
+
+            public override bool UpdateUserProfile(UserProfileData user)
+            {
+                if (FailProfile)
+                    throw new InvalidOperationException("the database is away");
+                return base.UpdateUserProfile(user);
+            }
+
+            public override bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
+            {
+                return !FailPassword && base.SetUserPassword(user, passwordHash, passwordSalt, passwordHash2, passwordScheme, passwordMarker);
+            }
+        }
+
+        private static Recorder Record(out IPrincipalInvalidator before)
+        {
+            before = PrincipalInvalidation.Current;
+            Recorder recorder = new Recorder();
+            PrincipalInvalidation.Current = recorder;
+            return recorder;
+        }
+
+        [Test]
+        public void AGodLevelChangeRevokesTheAccountsTokensAndAnythingElseInTheProfileDoesNot()
+        {
+            Account account = Register();
+            TestUserManager manager = new TestUserManager(s_users, Cheap());
+            Recorder recorder = Record(out IPrincipalInvalidator before);
+            try
+            {
+                UserProfileData profile = s_users.GetUserByUUID(account.Id);
+
+                profile.AboutText = "only the text changes";
+                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(recorder.Calls, Is.Empty, "no god level change, no revocation");
+
+                profile.GodLevel = 250;
+                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(recorder.Calls, Has.Count.EqualTo(1));
+                Assert.That(recorder.Calls[0].User, Is.EqualTo(account.Id));
+                Assert.That(recorder.Calls[0].Reason, Does.Contain("god level changed from 0 to 250"));
+
+                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(recorder.Calls, Has.Count.EqualTo(1), "saving the same level again revokes nothing");
+
+                profile.GodLevel = 0;
+                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(recorder.Calls, Has.Count.EqualTo(2), "lowering it revokes too");
+            }
+            finally
+            {
+                PrincipalInvalidation.Current = before;
+            }
+        }
+
+        [Test]
+        public void AGodLevelChangeThatWasNotStoredRevokesNothing()
+        {
+            Account account = Register();
+            FailingUserData failing = new FailingUserData { FailProfile = true };
+            failing.Initialize(HalcyonDatabase.CoreConnectionString);
+            TestUserManager manager = new TestUserManager(failing, Cheap());
+            Recorder recorder = Record(out IPrincipalInvalidator before);
+            try
+            {
+                UserProfileData profile = s_users.GetUserByUUID(account.Id);
+                profile.GodLevel = 250;
+
+                Assert.That(manager.UpdateUserProfile(profile), Is.False);
+
+                Assert.That(recorder.Calls, Is.Empty);
+                Assert.That(s_users.GetUserByUUID(account.Id).GodLevel, Is.EqualTo(0));
+            }
+            finally
+            {
+                PrincipalInvalidation.Current = before;
+            }
+        }
+
+        [Test]
+        public void ResettingAPasswordRevokesTheAccountsTokensOnlyWhenItWasStored()
+        {
+            Account account = Register();
+            FailingUserData failing = new FailingUserData();
+            failing.Initialize(HalcyonDatabase.CoreConnectionString);
+            TestUserManager manager = new TestUserManager(failing, Cheap());
+            Recorder recorder = Record(out IPrincipalInvalidator before);
+            try
+            {
+                Assert.That(manager.ResetUserPassword(account.First, "Nobody" + Guid.NewGuid().ToString("N"), "x"), Is.False);
+                failing.FailPassword = true;
+                Assert.That(manager.ResetUserPassword(account.First, account.Last, "not stored"), Is.False);
+                Assert.That(recorder.Calls, Is.Empty, "an unknown account, and a reset that was not stored, revoke nothing");
+
+                failing.FailPassword = false;
+                Assert.That(manager.ResetUserPassword(account.First, account.Last, "reset by an operator"), Is.True);
+
+                Assert.That(recorder.Calls, Has.Count.EqualTo(1));
+                Assert.That(recorder.Calls[0].User, Is.EqualTo(account.Id));
+                Assert.That(recorder.Calls[0].Reason, Is.EqualTo("password reset"));
+            }
+            finally
+            {
+                PrincipalInvalidation.Current = before;
+            }
+        }
+
+        // ---- the viewer login's throttle, as LoginService uses it (review F5) ----
+
+        private sealed class SpyCounters : IThrottleCounters
+        {
+            private readonly MemoryThrottleCounters m_inner = new MemoryThrottleCounters();
+
+            /// <summary>The counters are away: every call throws.</summary>
+            public bool Throw { get; set; }
+
+            /// <summary>The counters are reachable but do not answer: every call hangs (review F12).</summary>
+            public bool Hang { get; set; }
+
+            private void Check()
+            {
+                if (Throw)
+                    throw new InvalidOperationException("the token store is away");
+            }
+
+            public System.Threading.Tasks.Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window)
+            {
+                Check();
+                return Hang ? new System.Threading.Tasks.TaskCompletionSource<(long, TimeSpan)>().Task : m_inner.IncrementAsync(key, window);
+            }
+
+            public System.Threading.Tasks.Task<long> GetAsync(string key)
+            {
+                Check();
+                return Hang ? new System.Threading.Tasks.TaskCompletionSource<long>().Task : m_inner.GetAsync(key);
+            }
+
+            public System.Threading.Tasks.Task ResetAsync(string key)
+            {
+                Check();
+                return Hang ? new System.Threading.Tasks.TaskCompletionSource().Task : m_inner.ResetAsync(key);
+            }
+        }
+
+        private static readonly System.Net.IPEndPoint s_homeAddress = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("192.0.2.1"), 40000);
+        private static readonly System.Net.IPEndPoint s_otherAddress = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("192.0.2.2"), 40000);
+
+        /// <summary>Whether a login's answer is the throttle's refusal (the minutes it names depend on the window left).</summary>
+        private static bool IsTooMany(string message)
+        {
+            return message != null && message.StartsWith("Too many login attempts. Please wait ");
+        }
+
+        private static string FailedMessage()
+        {
+            return (string)((Hashtable)new LoginResponse().CreateLoginFailedResponse().Value)["message"];
+        }
+
+        /// <summary>What a viewer's login request gets back. Past the password check the login needs a region, which this service has none of, so a success ends in whatever that gives; only the throttle's part is read.</summary>
+        private static string TryLogin(TestLoginService login, Account account, string password, System.Net.IPEndPoint from)
+        {
+            Hashtable data = new Hashtable { { "first", account.First }, { "last", account.Last }, { "passwd", AsViewerSends(password) }, { "start", "last" } };
+            XmlRpcRequest request = new XmlRpcRequest("login_to_simulator", new ArrayList { data, "unused", new Uri("http://localhost:8002/") });
+            try
+            {
+                XmlRpcResponse response = login.XmlRpcLoginMethod(request, from);
+                return (response.Value as Hashtable)?["message"] as string;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static LoginThrottle ViewerThrottle(IThrottleCounters counters, int perNameAndAddress)
+        {
+            return new LoginThrottle(counters, new ThrottleLimits(perNameAndAddress, 1000, TimeSpan.FromMinutes(15)) { DelayMax = TimeSpan.Zero }, "viewer");
+        }
+
+        [Test]
+        public void AViewerLoginAtItsLimitIsRefusedBeforeItsPasswordWhateverItIsAndOnlyForThatAddress()
+        {
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = ViewerThrottle(new SpyCounters(), 2);
+
+            Assert.That(TryLogin(login, account, "wrong 1", s_homeAddress), Is.EqualTo(FailedMessage()));
+            Assert.That(TryLogin(login, account, "wrong 2", s_homeAddress), Is.EqualTo(FailedMessage()));
+
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.True, "the right password, from the address that has used up its tries");
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_otherAddress)), Is.False, "the owner's own address is not touched (review F1)");
+        }
+
+        [Test]
+        public void ASuccessfulViewerLoginForgetsItsAddressesCountForThatName()
+        {
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = ViewerThrottle(new SpyCounters(), 2);
+
+            TryLogin(login, account, "wrong", s_homeAddress);
+            TryLogin(login, account, Password, s_homeAddress);   // a success: forgets the count
+            Assert.That(TryLogin(login, account, "wrong", s_homeAddress), Is.EqualTo(FailedMessage()));
+            Assert.That(TryLogin(login, account, "wrong", s_homeAddress), Is.EqualTo(FailedMessage()), "two more tries were allowed, so the success reset the count");
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.True);
+        }
+
+        [Test]
+        public void AViewerLoginGoesAheadWhenTheCountersAreAwayAndTheLogSaysSo()
+        {
+            Account account = Register();
+            TestLoginService login = Login();
+            SpyCounters counters = new SpyCounters { Throw = true };
+            login.Throttle = ViewerThrottle(counters, 1);
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.That(TryLogin(login, account, "wrong", s_homeAddress), Is.EqualTo(FailedMessage()), "the password is still checked, and the login answers");
+                Assert.That(TryLogin(login, account, "wrong again", s_homeAddress), Is.EqualTo(FailedMessage()), "never throttled while the counters are away");
+                Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.False);
+                Assert.That(log.Text, Has.Some.Contains("The login throttle cannot count"));
+                Assert.That(log.Text.Any(t => t.Contains("the token store is away")), Is.False, "only the exception's type is logged");
+            }
+        }
+
+        [Test]
+        public void AViewerLoginPastTheBoundOnLoginsBeingCheckedIsToldTheServerIsBusyAndIsNotCountedAsAFailure()
+        {
+            // Review F10: every slot taken; the login is refused at once, whatever its password, and costs its address nothing.
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = ViewerThrottle(new SpyCounters(), 1);
+            login.Gate = new LoginGate(1);
+
+            using (login.Gate.TryEnter())
+            {
+                Assert.That(IsBusy(TryLogin(login, account, "wrong", s_homeAddress)), Is.True);
+                Assert.That(IsBusy(TryLogin(login, account, Password, s_homeAddress)), Is.True);
+            }
+
+            Assert.That(login.Gate.InUse, Is.EqualTo(0));
+            Assert.That(IsBusy(TryLogin(login, account, "wrong", s_homeAddress)), Is.False, "and the refusals above used none of this address's one try");
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.True, "(its one try is used now)");
+            Assert.That(login.Gate.InUse, Is.EqualTo(0), "a login gives its slot back whether it was throttled, failed or ended some other way");
+        }
+
+        private static bool IsBusy(string message)
+        {
+            return message != null && message.StartsWith("The login server is busy");
+        }
+
+        [Test]
+        public void AViewerLoginDoesNotWaitOnCountersThatAreReachableButDoNotAnswer()
+        {
+            // Review F12: "viewer logins never depend on the store" holds for a store that is down; for one that hangs, each throttle
+            // call is now bounded, then the login goes ahead unthrottled.
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = ViewerThrottle(new SpyCounters { Hang = true }, 1);
+            login.ThrottleTimeout = TimeSpan.FromMilliseconds(150);
+
+            using (LogCapture log = new LogCapture())
+            {
+                System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
+                string message = TryLogin(login, account, "wrong", s_homeAddress);
+
+                Assert.That(message, Is.EqualTo(FailedMessage()), "the password is checked and the login answers");
+                Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)), "three bounded waits, not the client library's own timeouts");
+                Assert.That(log.Text, Has.Some.Contains("The login throttle cannot count"));
+            }
+        }
+
+        [Test]
+        public void ANullThrottleMeansNoLimit()
+        {
+            Account account = Register();
+            TestLoginService login = Login();
+            login.Throttle = null;
+
+            for (int i = 0; i < 30; i++)
+                Assert.That(TryLogin(login, account, "wrong " + i, s_homeAddress), Is.EqualTo(FailedMessage()));
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.False);
         }
 
         // ---- the numbers an operator watches ----

@@ -27,6 +27,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using StackExchange.Redis;
@@ -421,33 +422,74 @@ namespace Halcyon.AdminApi.Tokens
 
         public Task<DateTimeOffset> RevokeAllAsync(Guid userId)
         {
+            return RevokeAllCore(userId, null);
+        }
+
+        public async Task<DateTimeOffset> RevokeAllAtAsync(Guid userId, DateTimeOffset at)
+        {
+            at = TokenRules.Truncate(at);
+
+            // Outside the guard: a time this far ahead is the caller's clock being wrong, not the store failing.
+            TokenRules.CheckRevokeTime(at, await Guard(ServerNow));
+            return await RevokeAllCore(userId, at);
+        }
+
+        /// <param name="at">The time to revoke up to; null: the store's clock now.</param>
+        private Task<DateTimeOffset> RevokeAllCore(Guid userId, DateTimeOffset? at)
+        {
             return Guard(async () =>
             {
                 // The marker only ever moves forward: two revocations at once, or one after the server's clock stepped back,
                 // must not write an older marker over a newer one and so bring tokens back (review M1). A compare-and-set
                 // without scripting: WATCH the key (a transaction condition), and retry if another writer got in first.
-                RedisKey key = NotBeforeKey(userId);
-                for (int attempt = 0; attempt < MaxMarkerAttempts; attempt++)
+                //
+                // Review F6: this process's own callers take turns (a gate per store), so contention is between processes and
+                // not between tasks: 200 callers at once used to lose the race 32 times over and report the store as down. A
+                // retry waits a short random time first, so processes that collided do not collide again in step.
+                if (!await m_markerGate.WaitAsync(MarkerGateTimeout))
+                    throw new RedisException("The revocations queued for this store did not get their turn.");
+                try
                 {
-                    long wanted = TokenRules.NotBeforeFor(await ServerNow());
-                    RedisValue existing = await m_db.StringGetAsync(key);
-                    long current;
-                    if (!existing.IsNull && existing.TryParse(out current) && current >= wanted)
-                        return DateTimeOffset.FromUnixTimeMilliseconds(current);
+                    RedisKey key = NotBeforeKey(userId);
+                    for (int attempt = 0; attempt < MaxMarkerAttempts; attempt++)
+                    {
+                        long wanted = TokenRules.NotBeforeFor(at ?? await ServerNow());
+                        RedisValue existing = await m_db.StringGetAsync(key);
+                        long current;
+                        if (!existing.IsNull && existing.TryParse(out current) && current >= wanted)
+                            return DateTimeOffset.FromUnixTimeMilliseconds(current);
 
-                    // Absent, older, or not a number (which refuses everything until now, as the new marker does): replace it.
-                    ITransaction transaction = m_db.CreateTransaction();
-                    transaction.AddCondition(existing.IsNull ? Condition.KeyNotExists(key) : Condition.StringEqual(key, existing));
-                    _ = transaction.StringSetAsync(key, wanted);
-                    if (await transaction.ExecuteAsync())
-                        return DateTimeOffset.FromUnixTimeMilliseconds(wanted);
+                        if (BetweenMarkerReadAndWrite != null)
+                            await BetweenMarkerReadAndWrite();
+
+                        // Absent, older, or not a number (which refuses everything until now, as the new marker does): replace it.
+                        ITransaction transaction = m_db.CreateTransaction();
+                        transaction.AddCondition(existing.IsNull ? Condition.KeyNotExists(key) : Condition.StringEqual(key, existing));
+                        _ = transaction.StringSetAsync(key, wanted);
+                        if (await transaction.ExecuteAsync())
+                            return DateTimeOffset.FromUnixTimeMilliseconds(wanted);
+
+                        await Task.Delay(Random.Shared.Next(1, 4 * (attempt + 2)));
+                    }
+                }
+                finally
+                {
+                    m_markerGate.Release();
                 }
 
                 throw new RedisException("The not-valid-before marker kept changing under the revocation.");
             });
         }
 
+        /// <summary>One revocation at a time from this store: see <see cref="RevokeAllCore"/>.</summary>
+        private readonly SemaphoreSlim m_markerGate = new SemaphoreSlim(1, 1);
+
+        private static readonly TimeSpan MarkerGateTimeout = TimeSpan.FromSeconds(30);
+
         private const int MaxMarkerAttempts = 32;
+
+        /// <summary>Tests only: runs between a revocation's read of the marker and its write, to land another writer's marker in that gap.</summary>
+        internal Func<Task> BetweenMarkerReadAndWrite { get; set; }
 
         /// <summary>Tests only: runs between a validation's read and its write-back, to race a revocation into that gap.</summary>
         internal Func<Task> BeforeWriteBack { get; set; }

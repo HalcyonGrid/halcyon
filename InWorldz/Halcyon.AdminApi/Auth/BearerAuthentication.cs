@@ -196,7 +196,7 @@ namespace Halcyon.AdminApi.Auth
     }
 
     /// <summary>
-    /// Refuses a request that carries a token in its query string (brief 10 stage 3 item 5): tokens go in the
+    /// Refuses a request that carries a token in its URL, in the query string or a path segment (brief 10 stage 3 item 5): tokens go in the
     /// <c>Authorization</c> header only, because a URL ends up in proxy and browser logs. A value that is a valid token is
     /// revoked as well, since it may now be in such a log. The answer is the same whether or not it was valid.
     /// </summary>
@@ -209,14 +209,19 @@ namespace Halcyon.AdminApi.Auth
 
         public const string Error = "token_in_query";
 
+        /// <summary>The most token-shaped values in one URL that are looked up (and revoked if valid); one token per URL is the realistic case.</summary>
+        public const int MaxValuesChecked = 4;
+
         public static async Task<bool> RefuseAsync(HttpContext context, ITokenStore store)
         {
+            // A token may be in the query or, by a client's mistake, in the path (DELETE /v1/tokens/<token> instead of the identifier):
+            // both end up in proxy and browser logs. At most MaxValuesChecked token-shaped values are looked up per request, so one
+            // unauthenticated request cannot cost a few hundred store round trips (the rest are refused with it, not looked up).
             IQueryCollection query = context.Request.Query;
-            if (query.Count == 0)
-                return false;
-
-            bool named = query.Keys.Any(key => s_names.Contains(key, StringComparer.OrdinalIgnoreCase));
-            List<string> tokens = query.SelectMany(pair => pair.Value).Select(TokenIn).Where(t => t != null).Distinct(StringComparer.Ordinal).ToList();
+            bool named = query.Count > 0 && query.Keys.Any(key => s_names.Contains(key, StringComparer.OrdinalIgnoreCase));
+            List<string> tokens = query.SelectMany(pair => pair.Value)
+                .Concat((context.Request.Path.Value ?? String.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries))
+                .Select(TokenIn).Where(t => t != null).Distinct(StringComparer.Ordinal).Take(MaxValuesChecked).ToList();
             if (!named && tokens.Count == 0)
                 return false;
 
@@ -226,7 +231,7 @@ namespace Halcyon.AdminApi.Auth
                 {
                     TokenCheck check = await store.ValidateAsync(token);
                     if (check.IsValid && await store.RevokeAsync(check.Principal.TokenId))
-                        m_log.WarnFormat("[ADMIN API]: Revoked token {0}: it was sent in a URL on {1} {2}.", check.Principal.TokenId, context.Request.Method, context.Request.Path);
+                        m_log.WarnFormat("[ADMIN API]: Revoked token {0}: it was sent in a URL on a {1} request (the path is not logged: it may hold the token).", check.Principal.TokenId, context.Request.Method);
                 }
                 catch (TokenStoreUnavailableException)
                 {

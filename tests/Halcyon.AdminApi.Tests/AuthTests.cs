@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
@@ -137,9 +138,111 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public async Task Login_IsThrottledByNameEvenWithTheRightPassword()
+        public async Task Login_EveryFailurePathTakesTheSameFloorNotJustWrongCredentials()
         {
-            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(3, 100, TimeSpan.FromMinutes(15)));
+            // Review F8: the floor was on refused credentials only; a malformed body, a missing field, a throttled login and a store that
+            // is down answered at once, which also let a throttled caller hammer the store at full speed. None sleeps twice.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(1, 100));
+            TimeSpan floor = auth.Login.FailureFloor;
+
+            async Task<TimeSpan> Time(Func<Task<HttpResponseMessage>> request, HttpStatusCode expected, string why)
+            {
+                Stopwatch timer = Stopwatch.StartNew();
+                using HttpResponseMessage response = await request();
+                TimeSpan took = timer.Elapsed;
+                Assert.That(response.StatusCode, Is.EqualTo(expected), why);
+                Assert.That(took, Is.GreaterThanOrEqualTo(floor - TimeSpan.FromMilliseconds(20)), why + ": at least the floor");
+                Assert.That(took, Is.LessThan(floor + floor + TimeSpan.FromMilliseconds(400)), why + ": the floor once, not twice");
+                return took;
+            }
+
+            await Time(() => auth.Http.PostAsync("/v1/auth/login", System.Net.Http.Json.JsonContent.Create(new { name = "Grid Owner" })), HttpStatusCode.BadRequest, "a missing password");
+            await Time(() => auth.Http.PostAsync("/v1/auth/login", System.Net.Http.Json.JsonContent.Create(new { name = "", password = "x" })), HttpStatusCode.BadRequest, "an empty name");
+            await Time(() => auth.PostLogin("Grid Owner", "wrong"), HttpStatusCode.Unauthorized, "a wrong password");
+            await Time(() => auth.PostLogin("Grid Owner", AuthFixture.Password), HttpStatusCode.TooManyRequests, "throttled, right password");
+            await Time(() => auth.PostLogin("Grid Owner", "wrong"), HttpStatusCode.TooManyRequests, "throttled, wrong password");
+
+            auth.Store.Down = true;
+            await Time(() => auth.PostLogin("Someone Else", "x"), HttpStatusCode.ServiceUnavailable, "the store is down");
+        }
+
+        [Test]
+        public async Task Login_WhenEveryCheckingSlotIsTakenIsToldBusyAndIsNotCountedAsAFailure()
+        {
+            // Review F10: past the bound a login is refused at once (503, try again), whatever its password, and costs the caller nothing.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(1, 100));
+            auth.Login.Gate = new LoginGate(1);
+            TimeSpan floor = auth.Login.FailureFloor;
+
+            using (auth.Login.Gate.TryEnter())
+            {
+                foreach (string password in new[] { AuthFixture.Password, "wrong" })
+                {
+                    Stopwatch timer = Stopwatch.StartNew();
+                    using HttpResponseMessage busy = await auth.PostLogin("Grid Owner", password);
+                    Assert.That(busy.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable), password);
+                    Assert.That(busy.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(1)));
+                    (string error, string _) = await ApiServerFixture.ReadError(busy);
+                    Assert.That(error, Is.EqualTo(ApiError.Unavailable));
+                    Assert.That(timer.Elapsed, Is.GreaterThanOrEqualTo(floor - TimeSpan.FromMilliseconds(20)), "held to the floor like every non-success answer");
+                }
+            }
+
+            // The refusals above made no attempt count: the limit here is one attempt per name and address.
+            Assert.That(await auth.TokenFor("Grid Owner"), Is.Not.Null);
+            Assert.That(auth.Login.Gate.InUse, Is.EqualTo(0), "and every slot was given back");
+        }
+
+        [Test]
+        public async Task Login_NoMoreChecksRunAtOnceThanTheBoundAndTheRestAreToldBusyWithoutWaiting()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 1000));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+            LoginGate gate = new LoginGate(2);
+            ManualResetEventSlim release = new ManualResetEventSlim(false);
+            int checking = 0;
+            AdminAccounts blocking = new AdminAccounts(
+                (first, last) => auth.Admin,
+                id => auth.Admin,
+                (profile, password) =>
+                {
+                    Interlocked.Increment(ref checking);
+                    release.Wait();
+                    return PasswordOutcome.Rejected;
+                },
+                () => { },
+                _ => null);
+            AdminLogin login = new AdminLogin(blocking, new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" }) { Gate = gate, Limits = AuthFixture.NoSlowing(100, 1000) };
+
+            Task<AdminLogin.Outcome>[] attempts = Enumerable.Range(0, 6)
+                .Select(i => login.LoginAsync("Grid Owner", "guess " + i, IPAddress.Parse("203.0.113." + (i + 1)), auth.Store))
+                .ToArray();
+
+            // Four of the six come back at once, busy; two are inside the check, held up.
+            await Task.WhenAny(Task.Delay(5000), Task.Run(async () =>
+            {
+                while (attempts.Count(a => a.IsCompleted) < 4 || Volatile.Read(ref checking) < 2)
+                    await Task.Delay(10);
+            }));
+            Assert.That(attempts.Count(a => a.IsCompleted && a.Result.Busy), Is.EqualTo(4));
+            Assert.That(Volatile.Read(ref checking), Is.EqualTo(2), "no more than the bound were checking at once");
+            Assert.That(gate.InUse, Is.EqualTo(2));
+
+            release.Set();
+            AdminLogin.Outcome[] all = await Task.WhenAll(attempts);
+
+            Assert.That(all.Count(o => o.Busy), Is.EqualTo(4));
+            Assert.That(all.Count(o => !o.Busy && o.Issued == null && !o.Throttled), Is.EqualTo(2), "the two that were checked were refused as wrong");
+            Assert.That(gate.InUse, Is.EqualTo(0));
+        }
+
+        private static readonly IPAddress Attacker = IPAddress.Parse("203.0.113.7");
+        private static readonly IPAddress OwnersHome = IPAddress.Parse("198.51.100.20");
+
+        [Test]
+        public async Task Login_ABruteForcerFromOneAddressIsStoppedAtTheLimit()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
 
             for (int i = 0; i < 3; i++)
             {
@@ -147,6 +250,7 @@ namespace Halcyon.AdminApi.Tests
                 Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             }
 
+            // The same address and name: refused whatever the password, so a guess cannot be told right.
             using HttpResponseMessage throttled = await auth.PostLogin("Grid Owner", AuthFixture.Password);
             Assert.That(throttled.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
             Assert.That(throttled.Headers.RetryAfter?.Delta, Is.Not.Null.And.GreaterThan(TimeSpan.Zero));
@@ -158,9 +262,107 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Login_AnAttackerFailingForAnAccountsNameCannotStopTheOwnerAtAnotherAddress()
+        {
+            // Review F1: names are public, so what an anonymous caller does to a name must not lock its owner out.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            for (int i = 0; i < 20; i++)
+                await auth.Login.LoginAsync("Grid Owner", "guess " + i, Attacker, auth.Store);
+
+            AdminLogin.Outcome attacker = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, Attacker, auth.Store);
+            Assert.That(attacker.Throttled, Is.True, "the attacker's own address is stopped, even with the right password");
+
+            AdminLogin.Outcome owner = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, OwnersHome, auth.Store);
+            Assert.That(owner.Issued, Is.Not.Null, "the owner at another address logs in");
+            Assert.That(owner.Throttled, Is.False);
+        }
+
+        [Test]
+        public async Task Login_SpellingTheNameAsTheDatabaseReadsItDoesNotGiveFreshGuesses()
+        {
+            // Review F3: the user table is accent and case insensitive, so these are one account and one counter.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            string[] spellings = { "Grid Owner", "Gr\u00edd \u00d3wner", "GR\u00ccD \u00d6WNER", "grid  owner" };
+            foreach (string spelling in spellings.Take(3))
+                Assert.That((await auth.Login.LoginAsync(spelling, "guess", Attacker, auth.Store)).Throttled, Is.False, spelling);
+
+            AdminLogin.Outcome fourth = await auth.Login.LoginAsync(spellings[3], AuthFixture.Password, Attacker, auth.Store);
+            Assert.That(fourth.Throttled, Is.True, "three guesses were all that address got at this account, in any spelling");
+        }
+
+        [Test]
+        public async Task Login_AnUnknownNameIsCountedBySpellingOnly()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(2, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            await auth.Login.LoginAsync("Nobody Here", "x", Attacker, auth.Store);
+            await auth.Login.LoginAsync("nobody   HERE", "x", Attacker, auth.Store);
+            Assert.That((await auth.Login.LoginAsync("NOBODY here", "x", Attacker, auth.Store)).Throttled, Is.True);
+            Assert.That((await auth.Login.LoginAsync("Nobody There", "x", Attacker, auth.Store)).Throttled, Is.False, "another unknown name has its own count");
+        }
+
+        [Test]
+        public async Task Login_TheOwnersRightPasswordIsNeverRefusedByWhatOthersDidToTheName()
+        {
+            // Review F1: failures against a name from many addresses (a distributed guesser) never refuse a correct password.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            for (int i = 0; i < 40; i++)
+            {
+                IPAddress botnet = IPAddress.Parse("203.0.113." + (i + 10));
+                for (int guess = 0; guess < 3; guess++)
+                    await auth.Login.LoginAsync("Grid Owner", "guess " + i + "/" + guess, botnet, auth.Store);
+            }
+
+            AdminLogin.Outcome owner = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, OwnersHome, auth.Store);
+            Assert.That(owner.Throttled, Is.False);
+            Assert.That(owner.Issued, Is.Not.Null);
+        }
+
+        [Test]
+        public async Task Login_FailuresAgainstANameSlowTheAnswerToAFailedLoginAndNeverARightPassword()
+        {
+            // Review F1: the name's failures from everywhere hold back the answer to a failure (bounded); a right password is not held.
+            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(100, 1000, TimeSpan.FromMinutes(15))
+            {
+                DelayAfterNameFailures = 2,
+                DelayStep = TimeSpan.FromMilliseconds(300),
+                DelayMax = TimeSpan.FromMilliseconds(600),
+            });
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            Stopwatch timer = Stopwatch.StartNew();
+            for (int i = 0; i < 2; i++)
+                await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113." + (i + 1)), auth.Store);
+            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(300)), "the first failures are free");
+
+            timer.Restart();
+            AdminLogin.Outcome slowed = await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113.9"), auth.Store);
+            Assert.That(slowed.Issued, Is.Null);
+            Assert.That(timer.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(280)), "the third failure is held back");
+
+            for (int i = 0; i < 6; i++)
+                await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113." + (i + 20)), auth.Store);
+            timer.Restart();
+            await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113.99"), auth.Store);
+            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)), "bounded by the maximum");
+
+            timer.Restart();
+            AdminLogin.Outcome owner = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, OwnersHome, auth.Store);
+            Assert.That(owner.Issued, Is.Not.Null, "a right password is let through whatever was done to the name");
+            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(500)), "and not held back");
+        }
+
+        [Test]
         public async Task Login_IsThrottledByAddress()
         {
-            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(100, 2, TimeSpan.FromMinutes(15)));
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 2));
 
             (await auth.PostLogin("A One", "x")).Dispose();
             (await auth.PostLogin("B Two", "x")).Dispose();
@@ -170,9 +372,9 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public async Task Login_ASuccessForgetsTheNamesFailures()
+        public async Task Login_ASuccessForgetsThePairsFailures()
         {
-            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(3, 100, TimeSpan.FromMinutes(15)));
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
 
             (await auth.PostLogin("Grid Owner", "wrong")).Dispose();
             (await auth.PostLogin("Grid Owner", "wrong")).Dispose();
@@ -230,6 +432,31 @@ namespace Halcyon.AdminApi.Tests
 
             using HttpResponseMessage me = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", raced.Token);
             Assert.That(me.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        }
+
+        [Test]
+        public async Task Login_ThatRacedAPermissionChangeOfItsOwnAccountIsRefusedNotGivenADeadToken()
+        {
+            // Review F9: a permission change lands between the password check and the issue; the token is born revoked. The login says
+            // so (503, try again) instead of answering 200 with a token that is refused at its first use.
+            using AuthFixture auth = new AuthFixture();
+            Guid admin = auth.Admin.ID.Guid;
+            auth.Store.AfterCreate = () => auth.Store.RevokeAllAsync(admin).GetAwaiter().GetResult();
+
+            using HttpResponseMessage response = await auth.PostLogin("Grid Owner", AuthFixture.Password);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(response.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(1)));
+            (string error, string _) = await ApiServerFixture.ReadError(response);
+            Assert.That(error, Is.EqualTo(ApiError.Unavailable));
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Not.Contain(auth.Store.LastCreated.Token));
+            Assert.That((await auth.Store.ValidateAsync(auth.Store.LastCreated.Token)).IsValid, Is.False);
+            Assert.That(await auth.Store.FindAsync(auth.Store.LastCreated.Principal.TokenId), Is.Null, "and it is not left behind in the store");
+
+            // The next login sees the new state and succeeds.
+            auth.Store.AfterCreate = null;
+            await Task.Delay(5);
+            Assert.That(await auth.TokenFor("Grid Owner"), Is.Not.Null);
         }
 
         // ---- the bearer token ----
@@ -318,6 +545,49 @@ namespace Halcyon.AdminApi.Tests
 
             using HttpResponseMessage after = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", token);
             Assert.That(after.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "it was in a URL, so it was revoked");
+        }
+
+        [Test]
+        public async Task ATokenInTheUrlPathIsRefusedAndRevokedAsOneInTheQueryIs()
+        {
+            // Review F11: DELETE /v1/tokens/<the token> (a client that sent the token where the identifier goes) answered 404 and left
+            // the token in the URL, and so in proxy and browser logs.
+            using AuthFixture auth = new AuthFixture();
+            string admin = await auth.TokenFor("Grid Owner");
+            string leaked = await CreateService(auth, admin, ServiceToken("leaks", Scopes.ConsoleRead));
+
+            foreach (string path in new[] { "/v1/tokens/" + leaked, "/v1/auth/whoami/" + leaked, "/v1/x/" + leaked + "/y" })
+            {
+                string another = await CreateService(auth, admin, ServiceToken("again " + path.Length, Scopes.ConsoleRead));
+                using HttpResponseMessage response = await auth.Send(HttpMethod.Delete, path, admin);
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), path);
+                (string error, string message) = await ApiServerFixture.ReadError(response);
+                Assert.That(error, Is.EqualTo("token_in_query"), path);
+                Assert.That(message, Does.Not.Contain(leaked));
+                Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", another)).StatusCode, Is.EqualTo(HttpStatusCode.OK), "a token that was not in the URL is untouched");
+            }
+
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", leaked)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "revoked");
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", admin)).StatusCode, Is.EqualTo(HttpStatusCode.OK), "the caller's own bearer token is not the one in the URL");
+
+            // The identifier is not a token and still works in the path.
+            string victim = await CreateService(auth, admin, ServiceToken("victim", Scopes.ConsoleRead));
+            string id = (await auth.Store.ValidateAsync(victim)).Principal.TokenId;
+            Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + id, admin)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        [Test]
+        public async Task TheTokenGuardLooksUpAtMostAFewValuesPerRequest()
+        {
+            // Review F11: a request line of 8 KiB holds about 120 token-shaped values; each used to cost a store round trip.
+            using AuthFixture auth = new AuthFixture();
+            string many = String.Join("&", Enumerable.Range(0, 100).Select(i => "v" + i + "=" + TokenRules.NewToken(Guid.NewGuid())));
+            int before = auth.Store.ValidateCalls;
+
+            using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/health?" + many, null);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "still refused");
+            Assert.That(auth.Store.ValidateCalls - before, Is.LessThanOrEqualTo(4), "but only a few were looked up");
         }
 
         [Test]
@@ -497,7 +767,8 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + id, admin)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "already gone");
-            Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + service, admin)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a token is not its identifier");
+            Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + service, admin)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest),
+                "a token is not its identifier, and one in the path is refused like one in the query (review F11; it used to answer 404 and leave the token in the URL)");
         }
 
         [Test]
@@ -631,6 +902,7 @@ namespace Halcyon.AdminApi.Tests
                     Assert.That(all, Does.Not.Contain(secret.Substring(secret.Length - 16)), "not even a part");
             }
             Assert.That(all, Does.Not.Contain("Nobody Here"), "a name that is not an account is not logged");
+            Assert.That(all, Does.Not.Contain("Grid Owner").And.Not.Contain("Grid").And.Not.Contain("Owner"), "nor is the name of one that is (its id is)");
         }
     }
 }

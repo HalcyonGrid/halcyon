@@ -74,6 +74,16 @@ namespace Halcyon.AdminApi.Tokens
         /// </summary>
         Task<DateTimeOffset> RevokeAllAsync(Guid userId);
 
+        /// <summary>
+        /// Revokes every token of a user issued before <paramref name="at"/> (a time the caller recorded, by this process's clock,
+        /// when the permission changed), by writing the not-valid-before marker <paramref name="at"/> plus a millisecond. The marker
+        /// only ever moves forward, so it is safe to apply late: a revocation recorded while the store was away, applied when it
+        /// is back, refuses what was issued before the change and leaves a login made after the change (but before the retry)
+        /// valid. Returns the marker in force.
+        /// </summary>
+        /// <exception cref="ArgumentException"><paramref name="at"/> is more than <see cref="TokenRules.MaxRevokeAhead"/> ahead of the store's clock (this process's clock is wrong, and a marker that far ahead would refuse tokens not yet issued).</exception>
+        Task<DateTimeOffset> RevokeAllAtAsync(Guid userId, DateTimeOffset at);
+
         /// <summary>One token by its identifier, for display; null when it is not live.</summary>
         Task<TokenSummary> FindAsync(string tokenId);
 

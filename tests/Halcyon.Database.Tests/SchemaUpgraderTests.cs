@@ -76,6 +76,21 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheFourthCoreUpgradeAddsOneTableAndTouchesNothingElse()
+        {
+            UpgradeScript fourth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 4);
+            string text = fourth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(fourth.Name, Is.EqualTo("adminapi-pending-revocations"));
+            Assert.That(statements, Has.Length.EqualTo(1));
+            Assert.That(statements[0], Does.StartWith("CREATE TABLE IF NOT EXISTS `adminapi_pending_revocations`"));
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("ALTER").And.Not.Contain("UPDATE"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("CREATE TABLE `adminapi_pending_revocations`"), "the base dump has it too");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump

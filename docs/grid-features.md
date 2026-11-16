@@ -380,7 +380,7 @@ open). Every brief that adds or changes a grid-side service states its scaling p
 **1. Built-in offline message service, and the grid services process (recommended)**
 - Model: Sonnet, then a fresh-context review of the storage change and the protocol. Size: L (two stages: the process, then the module).
 - Depends on: ADR 0033 accepted; brief 33 (done); ADR 0028 (health, images), 0029, 0032. Not alongside a session editing `OfflineMessageModule.cs`, `database/upgrades/` or `deploy/compose/`; brief 20 item 4 (`ReadOfflineMsgs`) runs after it and uses its claim and acknowledgement.
-- Delivers: the process (`Halcyon.GridServices`, name the owner's; settings, health endpoints, image, Compose entry, the region token); the `[OfflineMessages]` module; the core upgrade script (next free number: brief 11 takes `0003` if it has not run); the region module's claim, acknowledgement and `OfflineMessageService` setting, with the legacy protocol kept and a canary; `docs/grid-services/api.md`; tests including two copies behind one MySQL.
+- Delivers: the process (`Halcyon.GridServices`, name the owner's; settings, health endpoints, image, Compose entry, the region token); the `[OfflineMessages]` module; the core upgrade script (next free core number is `0005` as of the merge of brief 10 stage 3 (pending revocations are 0004, bot outfits 0003); check); the region module's claim, acknowledgement and `OfflineMessageService` setting, with the legacy protocol kept and a canary; `docs/grid-services/api.md`; tests including two copies behind one MySQL.
 - Scaling position: `scaling: shared-state`.
 
 **2. Groups that work out of the box (recommended)**
