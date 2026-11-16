@@ -37,13 +37,13 @@ namespace OpenSim.Framework
     /// lines then held a carriage return that Second Life's does not (a two-character newline).
     /// <see cref="AssetStore.AddAsset"/> calls <see cref="Normalise"/> on every asset it is given, so every save path
     /// (UDP and Xfer upload, the upload and update capabilities, task inventory updates, archive loads) shares it.
-    /// Only a line break is changed (carriage returns directly before a line feed are dropped); a lone "\r" is left
-    /// alone, and so is an escape written as the two characters backslash and r in a string literal. Assets already
-    /// stored are not touched: nothing converts on read.
+    /// Only a line break is changed: carriage returns directly before a line feed are dropped, and a lone "\r" (an old
+    /// Mac line ending) becomes "\n". An escape written as the two characters backslash and r in a string literal is not
+    /// a carriage return and is left alone. Assets already stored are not touched: nothing converts on read.
     /// </summary>
     public static class TextAssetLineEndings
     {
-        private static readonly byte[] TextLengthMarker = Encoding.ASCII.GetBytes("\nText length ");
+        private static readonly byte[] TextLengthMarker = Encoding.ASCII.GetBytes("Text length ");
 
         public static bool AppliesTo(sbyte assetType)
         {
@@ -51,13 +51,13 @@ namespace OpenSim.Framework
         }
 
         /// <summary>
-        /// The data with every "\r\n" replaced by "\n" when the asset is a script or a notecard; for a notecard the
+        /// The data with every "\r\n" and every lone "\r" replaced by "\n" when the asset is a script or a notecard; for a notecard the
         /// "Text length" header is rewritten to the new byte count of the text. Returns the same array when nothing
         /// changes, and the array unchanged when a notecard cannot be parsed.
         /// </summary>
         public static byte[] Normalise(sbyte assetType, byte[] data)
         {
-            if (data == null || !AppliesTo(assetType) || IndexOfCrLf(data, 0, data.Length) < 0)
+            if (data == null || !AppliesTo(assetType) || IndexOfCarriageReturn(data) < 0)
                 return data;
 
             if (assetType == (sbyte)AssetType.LSLText)
@@ -73,7 +73,9 @@ namespace OpenSim.Framework
         /// </summary>
         private static byte[] NormaliseNotecard(byte[] data)
         {
-            int marker = IndexOf(data, TextLengthMarker, 0);
+            int marker = IndexOf(data, TextLengthMarker, 1);
+            while (marker >= 0 && data[marker - 1] != (byte)'\n' && data[marker - 1] != (byte)'\r')
+                marker = IndexOf(data, TextLengthMarker, marker + 1);
             if (marker < 0)
                 return data;
 
@@ -89,12 +91,18 @@ namespace OpenSim.Framework
             if (cursor == digits)
                 return data;
 
+            // The header's line break is "\r\n", "\n" or a lone "\r".
             int bodyStart = cursor;
+            bool brokeWithCr = false;
             if (bodyStart < data.Length && data[bodyStart] == (byte)'\r')
+            {
                 bodyStart++;
-            if (bodyStart >= data.Length || data[bodyStart] != (byte)'\n')
+                brokeWithCr = true;
+            }
+            if (bodyStart < data.Length && data[bodyStart] == (byte)'\n')
+                bodyStart++;
+            else if (!brokeWithCr)
                 return data;
-            bodyStart++;
 
             int bodyEnd;
             if (declared <= data.Length - bodyStart && IsClosingBrace(data, bodyStart + (int)declared))
@@ -148,7 +156,8 @@ namespace OpenSim.Framework
                 if (data[i] == (byte)'\r')
                 {
                     // Every carriage return in a run that ends at a line feed goes ("\r\r\n" is a line break twice
-                    // converted), so the result has no "\r\n" left and normalising it again changes nothing.
+                    // converted); a run that does not end at one is old Mac line endings, one "\n" per "\r". Either
+                    // way the result has no "\r" left and normalising it again changes nothing.
                     int run = i;
                     while (run < end && data[run] == (byte)'\r')
                         run++;
@@ -157,6 +166,10 @@ namespace OpenSim.Framework
                         i = run - 1;
                         continue;
                     }
+                    for (; i < run; i++)
+                        result[written++] = (byte)'\n';
+                    i = run - 1;
+                    continue;
                 }
                 result[written++] = data[i];
             }
@@ -169,14 +182,9 @@ namespace OpenSim.Framework
             return shorter;
         }
 
-        private static int IndexOfCrLf(byte[] data, int start, int end)
+        private static int IndexOfCarriageReturn(byte[] data)
         {
-            for (int i = start; i + 1 < end; i++)
-            {
-                if (data[i] == (byte)'\r' && data[i + 1] == (byte)'\n')
-                    return i;
-            }
-            return -1;
+            return Array.IndexOf(data, (byte)'\r');
         }
 
         private static int IndexOf(byte[] data, byte[] pattern, int start)

@@ -111,7 +111,7 @@ Reading the toolkit's source to build them showed the following; none of it is a
   inventory/0002 point 8).
 - **Scripts and notecards are stored with LF line endings only** (HalcyonGrid/halcyon#3, #5). Every save path ends in
   `AssetStore.AddAsset`, which now turns a script's or notecard's `\r\n` into `\n` (and a notecard's `Text length` header to the
-  new byte count) before the asset is written; a lone `\r` and the escape `"\r"` in a script are untouched. This is a stored-data
+  new byte count) before the asset is written. A lone `\r` (an old Mac line ending) becomes `\n` too; the escape `"\r"` written in a script is not a carriage return and is untouched. This is a stored-data
   change by the owner's decision, for assets saved from now on, and it reaches every writer of those asset types, archive loads
   included. Assets already stored keep the CRLF they have: nothing converts on read, and the compiler and the notecard reader
   already ignore the carriage returns, so they still work. Software that reads these assets from the asset store must expect `\n`

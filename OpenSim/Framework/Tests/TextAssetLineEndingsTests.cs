@@ -51,17 +51,23 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
-        public void ALoneCarriageReturnAndTheEscapeSpelledOutAreLeftAlone()
+        public void ALoneCarriageReturnBecomesALineFeedAndTheEscapeSpelledOutIsLeftAlone()
         {
             string source = "string a = \"x\\r\\ny\";\rstring b = \"p\rq\";\r\n";
             byte[] result = TextAssetLineEndings.Normalise((sbyte)AssetType.LSLText, Bytes(source));
-            Assert.That(Text(result), Is.EqualTo("string a = \"x\\r\\ny\";\rstring b = \"p\rq\";\n"));
+            Assert.That(Text(result), Is.EqualTo("string a = \"x\\r\\ny\";\nstring b = \"p\nq\";\n"));
+        }
+
+        [Test]
+        public void AScriptWithOldMacLineEndingsOnlyBecomesLf()
+        {
+            Assert.That(Text(TextAssetLineEndings.Normalise((sbyte)AssetType.LSLText, Bytes("default\r{\r\r}\r"))), Is.EqualTo("default\n{\n\n}\n"));
         }
 
         [Test]
         public void ARunOfCarriageReturnsBeforeALineFeedIsOneLineBreak()
         {
-            Assert.That(Text(TextAssetLineEndings.Normalise((sbyte)AssetType.LSLText, Bytes("a\r\r\nb\rc"))), Is.EqualTo("a\nb\rc"));
+            Assert.That(Text(TextAssetLineEndings.Normalise((sbyte)AssetType.LSLText, Bytes("a\r\r\nb\rc"))), Is.EqualTo("a\nb\nc"));
         }
 
         [Test]
@@ -100,6 +106,14 @@ namespace OpenSim.Framework.Tests
         {
             string text = "one\r\ntwo";
             byte[] result = TextAssetLineEndings.Normalise((sbyte)AssetType.Notecard, Notecard(text, "\r\n"));
+            Assert.That(Text(result), Is.EqualTo(Text(Notecard("one\ntwo"))));
+        }
+
+        [Test]
+        public void ANotecardWholeInOldMacLineEndingsAlsoGetsLf()
+        {
+            string text = "one\rtwo";
+            byte[] result = TextAssetLineEndings.Normalise((sbyte)AssetType.Notecard, Notecard(text, "\r"));
             Assert.That(Text(result), Is.EqualTo(Text(Notecard("one\ntwo"))));
         }
 
