@@ -92,17 +92,38 @@ namespace Halcyon.Security
     }
 
     /// <summary>
-    /// How much a throttle allows in its window: attempts per account name (forgotten when its owner logs in), and failed
-    /// attempts per remote address (a successful login from an address costs it nothing, so a household, an event or a reverse
-    /// proxy that all viewers come through is not locked out by logging in).
+    /// How much a throttle allows in its window: <b>failed</b> attempts to log in as one name from one address
+    /// (<see cref="PerNameAndAddress"/>), failed attempts from one address whatever the name (<see cref="PerAddress"/>), and how
+    /// long the answer to a failed login is held back as failures against one name pile up from anywhere
+    /// (<see cref="DelayAfterNameFailures"/>, <see cref="DelayStep"/>, <see cref="DelayMax"/>; a slowing, never a refusal).
+    /// A successful login costs its address nothing, so a household or an event is not locked out by logging in.
     /// </summary>
-    public sealed record ThrottleLimits(int PerName, int PerAddress, TimeSpan Window)
+    public sealed record ThrottleLimits(int PerNameAndAddress, int PerAddress, TimeSpan Window)
     {
         /// <summary>The admin API's login: few people, and a wrong guess matters more.</summary>
         public static readonly ThrottleLimits AdminApi = new ThrottleLimits(10, 30, TimeSpan.FromMinutes(15));
 
         /// <summary>Viewer logins: generous.</summary>
         public static readonly ThrottleLimits Viewer = new ThrottleLimits(20, 120, TimeSpan.FromMinutes(15));
+
+        /// <summary>Failures against a name, from anywhere, before the answer to a failed login is delayed.</summary>
+        public int DelayAfterNameFailures { get; init; } = 5;
+
+        /// <summary>What each failure past <see cref="DelayAfterNameFailures"/> adds to the delay.</summary>
+        public TimeSpan DelayStep { get; init; } = TimeSpan.FromMilliseconds(250);
+
+        /// <summary>The longest the answer to a failed login is held back (zero: never held back).</summary>
+        public TimeSpan DelayMax { get; init; } = TimeSpan.FromSeconds(3);
+
+        /// <summary>How long to hold back the answer to a failed login when <paramref name="nameFailures"/> have been counted against its name.</summary>
+        public TimeSpan DelayFor(long nameFailures)
+        {
+            long over = nameFailures - DelayAfterNameFailures;
+            if (over <= 0 || DelayMax <= TimeSpan.Zero)
+                return TimeSpan.Zero;
+            double ticks = (double)DelayStep.Ticks * over;
+            return ticks >= DelayMax.Ticks ? DelayMax : TimeSpan.FromTicks((long)ticks);
+        }
     }
 
     /// <summary>What a throttle decided about one attempt.</summary>
@@ -112,14 +133,23 @@ namespace Halcyon.Security
     }
 
     /// <summary>
-    /// Limits login attempts by account name and by remote address (ADR 0019 point 6; ADR 0021 point 9 extends it to viewers).
-    /// An attempt is counted against its name <b>before</b> the password is checked, so attempts made at once cannot pass the
-    /// limit together; a success forgets the name's count. An address counts only its <b>failures</b>
-    /// (<see cref="FailedAsync"/>), and is checked first: an address over its limit adds no counter for a name, which bounds
-    /// how many keys one address can make in a window. (Failures that race each other can pass the address limit by as many
-    /// as run at once; the name's limit is the strict one.) A name's key is a hash of the name as the user table compares it (trimmed, spaces
-    /// collapsed, case folded), so no name is kept in the counters and <c>Admin</c> and <c>admin </c> are one counter. An IPv6
-    /// address counts by its /64, which one subscriber usually holds whole.
+    /// Limits login attempts by account name and by remote address (ADR 0019 point 6; ADR 0021 point 9 extends it to viewers),
+    /// without letting a stranger lock an account out. Avatar names are public, so a limit that refuses a <i>name</i> would let
+    /// anyone stop the owner logging in. Instead:
+    /// <list type="bullet">
+    /// <item>The refusing limits are keyed on an address. An attempt is counted against the pair (name, address) <b>before</b> the
+    /// password is checked, so attempts made at once cannot pass the limit together, and the count is forgotten when the password
+    /// turns out right: what stays is the pair's failures. Over <see cref="ThrottleLimits.PerNameAndAddress"/>, that address gets
+    /// no more tries at that name, whatever the password; every other address is untouched. Failed attempts also count against
+    /// the address alone, whatever the name (<see cref="ThrottleLimits.PerAddress"/>, checked first: an address over its limit
+    /// adds no counter for a name, which bounds how many keys one address can make in a window). Failures that race each other
+    /// can pass the address limit by as many as run at once.</item>
+    /// <item>The name's failures from anywhere only <b>slow</b> a failed login (<see cref="FailedAsync"/> returns the delay): a
+    /// correct password is never refused or delayed because of what others did to the name. A distributed guesser is slowed, not
+    /// stopped; the Argon2id cost per guess is the brake there (docs/security.md).</item>
+    /// </list>
+    /// A name's key is a hash of the name as the user table compares it (trimmed, spaces collapsed, case folded), so no name is
+    /// kept in the counters. An IPv6 address counts by its /64, which one subscriber usually holds whole.
     /// </summary>
     public sealed class LoginThrottle
     {
@@ -148,23 +178,28 @@ namespace Halcyon.Security
             if (await m_counters.GetAsync(AddressKey(address)) >= Limits.PerAddress)
                 return new ThrottleDecision(false, Limits.Window);
 
-            (long Count, TimeSpan RetryAfter) byName = await m_counters.IncrementAsync(NameKey(name), Limits.Window);
-            if (byName.Count > Limits.PerName)
-                return new ThrottleDecision(false, byName.RetryAfter);
+            (long Count, TimeSpan RetryAfter) pair = await m_counters.IncrementAsync(PairKey(name, address), Limits.Window);
+            if (pair.Count > Limits.PerNameAndAddress)
+                return new ThrottleDecision(false, pair.RetryAfter);
 
             return ThrottleDecision.Allow;
         }
 
-        /// <summary>The attempt failed (any reason): count it against the address.</summary>
-        public async Task FailedAsync(IPAddress address)
+        /// <summary>
+        /// The attempt failed (any reason): count it against the address and against the name. Returns how long to hold the
+        /// answer back, which grows with the name's failures from everywhere and is bounded.
+        /// </summary>
+        public async Task<TimeSpan> FailedAsync(string name, IPAddress address)
         {
             await m_counters.IncrementAsync(AddressKey(address), Limits.Window);
+            (long Count, TimeSpan RetryAfter) failures = await m_counters.IncrementAsync(NameKey(name), Limits.Window);
+            return Limits.DelayFor(failures.Count);
         }
 
-        /// <summary>The account logged in: forget the attempts against its name (not the address's failures).</summary>
-        public Task SucceededAsync(string name)
+        /// <summary>The account logged in from <paramref name="address"/>: forget that pair's count (not the address's failures, and not the name's, which others made).</summary>
+        public Task SucceededAsync(string name, IPAddress address)
         {
-            return m_counters.ResetAsync(NameKey(name));
+            return m_counters.ResetAsync(PairKey(name, address));
         }
 
         /// <summary>A name as the user table compares it: trimmed, runs of white space as one space, case folded.</summary>
@@ -176,8 +211,18 @@ namespace Halcyon.Security
 
         internal string NameKey(string name)
         {
+            return m_purpose + ":name:" + NameHash(name);
+        }
+
+        internal string PairKey(string name, IPAddress address)
+        {
+            return m_purpose + ":pair:" + NameHash(name) + ":" + AddressPart(address);
+        }
+
+        private string NameHash(string name)
+        {
             byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(m_purpose + "\0" + CanonicalName(name)));
-            return m_purpose + ":name:" + Convert.ToHexStringLower(digest, 0, 16);
+            return Convert.ToHexStringLower(digest, 0, 16);
         }
 
         internal string AddressKey(IPAddress address)

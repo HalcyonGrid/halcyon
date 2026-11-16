@@ -183,8 +183,9 @@ namespace Halcyon.AdminApi.Auth
                 else
                     m_log.InfoFormat("[ADMIN API]: Refused a login from {0}: no such account.", address);
 
-                await throttle.FailedAsync(from);
-                TimeSpan left = FailureFloor - started.Elapsed;
+                // Held back for the floor, and longer as the name's failures from everywhere pile up (never for a success).
+                TimeSpan slowing = await throttle.FailedAsync(name, from);
+                TimeSpan left = TimeSpan.FromTicks(Math.Max((FailureFloor - started.Elapsed).Ticks, slowing.Ticks));
                 if (left > TimeSpan.Zero)
                     await Task.Delay(left);
                 return new Outcome();
@@ -210,7 +211,7 @@ namespace Halcyon.AdminApi.Auth
                 HydratedAt = hydratedAt,
             });
 
-            await throttle.SucceededAsync(name);
+            await throttle.SucceededAsync(name, from);
             m_log.InfoFormat("[ADMIN API]: {0} logged in from {1} (token {2}; {3}).", profile.Name, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };

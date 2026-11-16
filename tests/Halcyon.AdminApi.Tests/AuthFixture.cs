@@ -167,13 +167,23 @@ namespace Halcyon.AdminApi.Tests
             AdminApiSettings settings = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" };
             configure?.Invoke(settings);
             Login = new AdminLogin(Accounts.Accounts(), settings) { FailureFloor = TimeSpan.FromMilliseconds(250) };
-            if (limits != null)
-                Login.Limits = limits;
+            Login.Limits = limits ?? NoSlowing(ThrottleLimits.AdminApi);
 
             Api = new ApiServerFixture(s =>
             {
                 configure?.Invoke(s);
             }, new[] { AuthRoutes.Group(Login), TokenRoutes.Group() }, tokenStore: Store);
+        }
+
+        /// <summary>The limits without the slowing of failed logins, so a test with many failures does not wait for it.</summary>
+        public static ThrottleLimits NoSlowing(ThrottleLimits limits)
+        {
+            return limits with { DelayMax = TimeSpan.Zero };
+        }
+
+        public static ThrottleLimits NoSlowing(int perNameAndAddress, int perAddress)
+        {
+            return NoSlowing(new ThrottleLimits(perNameAndAddress, perAddress, TimeSpan.FromMinutes(15)));
         }
 
         public TestAccounts Accounts { get; }

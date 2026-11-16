@@ -105,23 +105,41 @@ plain port off the internet.
 ## Throttled logins
 
 Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API
-([admin-api.md](admin-api.md)). Each attempt is counted **before** the password is checked, against the account name (as
-the user table compares names: case and spacing do not matter; only a hash of the name is kept), and each failed attempt
-against the address it comes from (an IPv6 address by its /64). A successful login forgets the attempts against its name and
-costs its address nothing, so a household, an event or a reverse proxy that every viewer comes through is not locked out by
-people logging in. Over a limit, the viewer is told "Too many login attempts. Please wait N minutes" whatever the password,
-so the answer says nothing about the account.
+([admin-api.md](admin-api.md)). **Avatar names are public, so no limit may refuse a name: if one did, anyone could stop the
+owner of "Grid Owner" logging in by failing a few logins for that name.** The design is:
 
-| Login | Attempts per name | Failures per address | Window |
-| --- | --- | --- | --- |
-| Viewer | 20 | 120 | 15 minutes |
-| Admin API | 10 | 30 | 15 minutes |
+- **A name and an address, together, are refused after too many failures.** An attempt is counted against the pair (the
+  account name, as the user table compares names, and the address it comes from; an IPv6 address by its /64) **before**
+  the password is checked, so attempts made at once cannot pass the limit together, and the count is forgotten when the
+  password turns out right. What stays is the pair's failures. Over the limit, that address gets no more tries at that name
+  until the window ends, **whatever the password**, so a guess cannot be told right. Every other address is untouched: an
+  attacker's failures lock the attacker's address out of the name, never the owner's.
+- **An address is refused after too many failures whatever the name** (checked first), so one address cannot guess at
+  every account. A successful login costs its address nothing, so a household, an event or a reverse proxy that every viewer
+  comes through is not locked out by people logging in.
+- **A name's failures from anywhere only slow the answer to a failed login**: nothing for the first five, then a quarter of a
+  second more for each, up to three seconds. The correct password is never refused or held back by this (it is applied
+  to failures, and a success forgets nothing of it). Only a hash of the name is kept.
+- Over a limit, the viewer is told "Too many login attempts. Please wait N minutes", whatever the password, so the answer says
+  nothing about the account.
+
+| Login | Failures per name and address | Failures per address | Window | Slowing after a name's failures |
+| --- | --- | --- | --- | --- |
+| Viewer | 20 | 120 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+| Admin API | 10 | 30 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+
+**What this does not stop.** Guessing a password from many addresses at once (a botnet) is *slowed*, by the delay and by
+the cost of every Argon2id check, but not stopped: each address still gets its own tries, and no per-name refusal is
+allowed to stop the rest, because that is exactly the lockout above. The brake is the cost of a guess and the strength of the
+password; give administrators long ones, and rate-limit and monitor at the proxy as well. The refused logins are in the log.
 
 The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
 every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
 never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy every login comes from the
 proxy's address, so the failures of everyone count together: someone guessing passwords through the proxy can make others
-wait for the window. Rate-limit at the proxy as well.
+wait for the window, and, because the pair (name, address) is then the same for everyone, *an attacker behind the same proxy
+can lock the owner out of that name*. Until the real client address is read (handoff brief 35 stage 2) this is the
+residual of the design behind a proxy; rate-limit at the proxy as well.
 
 ## If a website works with your grid
 
@@ -144,6 +162,6 @@ happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account
 
 ## What this does not do
 
-No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of
-viewer logins (the admin API's throttle, ADR 0019, is extended to them later). The JWT login used by the old remote console is
+No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the
+HTML web-login form or of the (unused) LLSD login. The JWT login used by the old remote console is
 checked by the same verifier and is removed with the rest of that code (ADR 0019).

@@ -136,10 +136,13 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(error, Is.EqualTo("invalid_credentials"));
         }
 
+        private static readonly IPAddress Attacker = IPAddress.Parse("203.0.113.7");
+        private static readonly IPAddress OwnersHome = IPAddress.Parse("198.51.100.20");
+
         [Test]
-        public async Task Login_IsThrottledByNameEvenWithTheRightPassword()
+        public async Task Login_ABruteForcerFromOneAddressIsStoppedAtTheLimit()
         {
-            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(3, 100, TimeSpan.FromMinutes(15)));
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
 
             for (int i = 0; i < 3; i++)
             {
@@ -147,6 +150,7 @@ namespace Halcyon.AdminApi.Tests
                 Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             }
 
+            // The same address and name: refused whatever the password, so a guess cannot be told right.
             using HttpResponseMessage throttled = await auth.PostLogin("Grid Owner", AuthFixture.Password);
             Assert.That(throttled.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
             Assert.That(throttled.Headers.RetryAfter?.Delta, Is.Not.Null.And.GreaterThan(TimeSpan.Zero));
@@ -158,9 +162,80 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Login_AnAttackerFailingForAnAccountsNameCannotStopTheOwnerAtAnotherAddress()
+        {
+            // Review F1: names are public, so what an anonymous caller does to a name must not lock its owner out.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            for (int i = 0; i < 20; i++)
+                await auth.Login.LoginAsync("Grid Owner", "guess " + i, Attacker, auth.Store);
+
+            AdminLogin.Outcome attacker = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, Attacker, auth.Store);
+            Assert.That(attacker.Throttled, Is.True, "the attacker's own address is stopped, even with the right password");
+
+            AdminLogin.Outcome owner = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, OwnersHome, auth.Store);
+            Assert.That(owner.Issued, Is.Not.Null, "the owner at another address logs in");
+            Assert.That(owner.Throttled, Is.False);
+        }
+
+        [Test]
+        public async Task Login_TheOwnersRightPasswordIsNeverRefusedByWhatOthersDidToTheName()
+        {
+            // Review F1: failures against a name from many addresses (a distributed guesser) never refuse a correct password.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            for (int i = 0; i < 40; i++)
+            {
+                IPAddress botnet = IPAddress.Parse("203.0.113." + (i + 10));
+                for (int guess = 0; guess < 3; guess++)
+                    await auth.Login.LoginAsync("Grid Owner", "guess " + i + "/" + guess, botnet, auth.Store);
+            }
+
+            AdminLogin.Outcome owner = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, OwnersHome, auth.Store);
+            Assert.That(owner.Throttled, Is.False);
+            Assert.That(owner.Issued, Is.Not.Null);
+        }
+
+        [Test]
+        public async Task Login_FailuresAgainstANameSlowTheAnswerToAFailedLoginAndNeverARightPassword()
+        {
+            // Review F1: the name's failures from everywhere hold back the answer to a failure (bounded); a right password is not held.
+            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(100, 1000, TimeSpan.FromMinutes(15))
+            {
+                DelayAfterNameFailures = 2,
+                DelayStep = TimeSpan.FromMilliseconds(300),
+                DelayMax = TimeSpan.FromMilliseconds(600),
+            });
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            Stopwatch timer = Stopwatch.StartNew();
+            for (int i = 0; i < 2; i++)
+                await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113." + (i + 1)), auth.Store);
+            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(300)), "the first failures are free");
+
+            timer.Restart();
+            AdminLogin.Outcome slowed = await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113.9"), auth.Store);
+            Assert.That(slowed.Issued, Is.Null);
+            Assert.That(timer.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(280)), "the third failure is held back");
+
+            for (int i = 0; i < 6; i++)
+                await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113." + (i + 20)), auth.Store);
+            timer.Restart();
+            await auth.Login.LoginAsync("Grid Owner", "guess", IPAddress.Parse("203.0.113.99"), auth.Store);
+            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)), "bounded by the maximum");
+
+            timer.Restart();
+            AdminLogin.Outcome owner = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, OwnersHome, auth.Store);
+            Assert.That(owner.Issued, Is.Not.Null, "a right password is let through whatever was done to the name");
+            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(500)), "and not held back");
+        }
+
+        [Test]
         public async Task Login_IsThrottledByAddress()
         {
-            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(100, 2, TimeSpan.FromMinutes(15)));
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 2));
 
             (await auth.PostLogin("A One", "x")).Dispose();
             (await auth.PostLogin("B Two", "x")).Dispose();
@@ -170,9 +245,9 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public async Task Login_ASuccessForgetsTheNamesFailures()
+        public async Task Login_ASuccessForgetsThePairsFailures()
         {
-            using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(3, 100, TimeSpan.FromMinutes(15)));
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
 
             (await auth.PostLogin("Grid Owner", "wrong")).Dispose();
             (await auth.PostLogin("Grid Owner", "wrong")).Dispose();

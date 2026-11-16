@@ -34,9 +34,16 @@ password is wrong, the account is blocked or its god level is too low, gets the 
 second after it was sent. A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
 every request that needs a token is refused with `503 unavailable` (fail closed); viewers and regions are not affected.
 
-**Logins are throttled**, before the password is looked at: 10 attempts per account name and 30 failures per address in 15
-minutes, then `429` with `Retry-After`, whatever the password. A successful login forgets the name's count and costs its
-address nothing. See [security.md](security.md#throttled-logins), which also covers viewer logins.
+**Logins are throttled**, and in a way that a stranger cannot use to lock an account out (avatar names are public).
+Before the password is looked at, an address that has failed 10 times in 15 minutes to log in as one name, or 30 times
+whatever the name, gets `429` with `Retry-After`, whatever the password: that stops guessing from one address and nobody
+else. A successful login forgets that address's count for that name. Separately, the failures against a name **from
+anywhere** only *slow* the answer to a failed login (nothing for the first five, then a quarter of a second more for each,
+up to three seconds): a correct password is never refused or held back because of what other people did to the name. So an
+attacker's failures lock the attacker's address out of that name and nobody else's; the owner, at another address, logs in
+as usual. See [security.md](security.md#throttled-logins) for the design, the viewer login (which works the same way) and what
+it does not stop: **guessing spread over many addresses is slowed by the delay and by the cost of checking an Argon2id
+password, not stopped**, so an administrator's password must be long and not guessable.
 
 ## Scopes
 

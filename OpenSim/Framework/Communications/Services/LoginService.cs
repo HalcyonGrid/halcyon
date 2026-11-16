@@ -330,14 +330,14 @@ namespace OpenSim.Framework.Communications.Services
 
                     if (!TryAuthenticateXmlRpcLogin(request, firstname, lastname, out userProfile, out PasswordOutcome passwordOutcome))
                     {
-                        ThrottleFailed(throttle, IPaddr);
+                        ThrottleFailed(throttle, firstname + " " + lastname, IPaddr);
                         if (passwordOutcome == PasswordOutcome.LegacyDenied)
                             return logResponse.CreatePasswordResetRequiredResponse();
 
                         return logResponse.CreateLoginFailedResponse();
                     }
 
-                    ThrottleSucceeded(throttle, firstname + " " + lastname);
+                    ThrottleSucceeded(throttle, firstname + " " + lastname, IPaddr);
                 }
                 else
                 {
@@ -531,13 +531,16 @@ namespace OpenSim.Framework.Communications.Services
             }
         }
 
-        private static void ThrottleFailed(LoginThrottle throttle, IPAddress address)
+        /// <summary>Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held).</summary>
+        private static void ThrottleFailed(LoginThrottle throttle, string name, IPAddress address)
         {
             if (throttle == null)
                 return;
             try
             {
-                throttle.FailedAsync(address).GetAwaiter().GetResult();
+                TimeSpan slowing = throttle.FailedAsync(name, address).GetAwaiter().GetResult();
+                if (slowing > TimeSpan.Zero)
+                    System.Threading.Thread.Sleep(slowing);
             }
             catch (Exception e)
             {
@@ -545,13 +548,13 @@ namespace OpenSim.Framework.Communications.Services
             }
         }
 
-        private static void ThrottleSucceeded(LoginThrottle throttle, string name)
+        private static void ThrottleSucceeded(LoginThrottle throttle, string name, IPAddress address)
         {
             if (throttle == null)
                 return;
             try
             {
-                throttle.SucceededAsync(name).GetAwaiter().GetResult();
+                throttle.SucceededAsync(name, address).GetAwaiter().GetResult();
             }
             catch (Exception e)
             {
