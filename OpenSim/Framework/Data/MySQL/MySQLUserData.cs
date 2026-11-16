@@ -67,7 +67,26 @@ namespace OpenSim.Data.MySQL
 
             using (ISimpleDB conn = _connFactory.GetConnection())
             {
+                RequirePasswordColumns(conn);
                 m_log.Info("[MySQLUserData.InWorldz]: Started");
+            }
+        }
+
+        /// <summary>
+        /// The login code reads the Argon2id columns of every account (ADR 0021). A database made by an older version does not have them
+        /// until `hc-database --upgrade` has run; saying so here is clearer than every login failing later.
+        /// </summary>
+        private static void RequirePasswordColumns(ISimpleDB conn)
+        {
+            List<Dictionary<string, string>> found = conn.QueryWithResults(
+                "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'users' " +
+                "AND column_name IN ('passwordHash2', 'passwordScheme', 'passwordMarker')");
+
+            if (found.Count == 0 || found[0]["n"] != "3")
+            {
+                throw new InvalidOperationException(
+                    "The users table has no passwordHash2, passwordScheme and passwordMarker columns. This database was made by an older " +
+                    "version: run `hc-database --upgrade --type core` on it with an administrative account (docs/database.md).");
             }
         }
 
@@ -187,6 +206,9 @@ namespace OpenSim.Data.MySQL
 
                 retval.PasswordHash = (string)reader["passwordHash"];
                 retval.PasswordSalt = (string)reader["passwordSalt"];
+                retval.PasswordHash2 = reader.IsDBNull(reader.GetOrdinal("passwordHash2")) ? null : (string)reader["passwordHash2"];
+                retval.PasswordScheme = reader.IsDBNull(reader.GetOrdinal("passwordScheme")) ? (int?)null : Convert.ToInt32(reader["passwordScheme"]);
+                retval.PasswordMarker = reader.IsDBNull(reader.GetOrdinal("passwordMarker")) ? null : (string)reader["passwordMarker"];
 
                 retval.HomeRegion = Convert.ToUInt64(reader["homeRegion"].ToString());
                 retval.HomeLocation = new Vector3(
@@ -1068,6 +1090,57 @@ namespace OpenSim.Data.MySQL
 
 
             return true;
+        }
+
+        public override bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters["?UUID"] = user.ToString();
+            parameters["?expected"] = expectedLegacyHash;
+            parameters["?passwordHash2"] = passwordHash2;
+            parameters["?placeholder"] = placeholder;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    // One statement, and it only matches while the legacy hash that was verified is still the stored one: if a website
+                    // reset the password after the row was read, nothing is written. BINARY makes the match exact (the verified value
+                    // was compared without regard to case, but is stored as it was read).
+                    return conn.QueryNoResults(
+                        "UPDATE users SET `passwordHash2` = ?passwordHash2, `passwordScheme` = 1, `passwordMarker` = ?placeholder, " +
+                        "`passwordHash` = ?placeholder WHERE `UUID` = ?UUID AND BINARY `passwordHash` = BINARY ?expected", parameters) > 0;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not upgrade the password of " + user + ": " + e.GetType().Name);
+                return false;
+            }
+        }
+
+        public override bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters["?UUID"] = user.ToString();
+            parameters["?expected"] = expectedHash2;
+            parameters["?passwordHash2"] = newHash2;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    // Only while the account is still an upgraded one with this hash: `passwordHash` equal to the marker.
+                    return conn.QueryNoResults(
+                        "UPDATE users SET `passwordHash2` = ?passwordHash2 WHERE `UUID` = ?UUID AND `passwordHash2` = ?expected " +
+                        "AND `passwordHash` = `passwordMarker`", parameters) > 0;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not rehash the password of " + user + ": " + e.GetType().Name);
+                return false;
+            }
         }
 
         /*

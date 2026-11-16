@@ -34,6 +34,7 @@ using System.Text.RegularExpressions;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
+using Halcyon.Security;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Services;
@@ -92,13 +93,14 @@ namespace OpenSim.Client.Linden
             return null;
         }
 
-        public override bool AuthenticateUser(UserProfileData profile, string password)
+        public override bool AuthenticateUser(UserProfileData profile, string password, out PasswordOutcome outcome)
         {
             if (!m_authUsers)
             {
                 //for now we will accept any password in sandbox mode
                 m_log.Info("[LOGIN]: Authorising user (no actual password check)");
 
+                outcome = PasswordOutcome.Accepted;
                 return true;
             }
             else
@@ -106,20 +108,8 @@ namespace OpenSim.Client.Linden
                 m_log.Info(
                     "[LOGIN]: Authenticating " + profile.FirstName + " " + profile.SurName);
 
-                // An account marked NoPass cannot log in, not even by presenting the marker as the hash.
-                if (profile.PasswordHash == NO_PASSWORD_MARKER)
-                    return false;
-
-                if (!password.StartsWith("$1$"))
-                    password = "$1$" + Util.Md5Hash(password);
-
-                password = password.Remove(0, 3); //remove $1$
-
-                string s = Util.Md5Hash(password + ":" + profile.PasswordSalt);
-
-                bool loginresult = (profile.PasswordHash.Equals(s.ToString(), StringComparison.InvariantCultureIgnoreCase)
-                            || profile.PasswordHash.Equals(password, StringComparison.InvariantCultureIgnoreCase));
-                return loginresult;
+                // The same check as the grid's login service (ADR 0021): the NoPass guard that used to be copied here is the verifier's.
+                return base.AuthenticateUser(profile, password, out outcome);
             }
         }
 

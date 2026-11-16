@@ -1115,6 +1115,113 @@ namespace OpenSim.Framework.Communications
 
         #endregion
 
+        private Halcyon.Security.PasswordVerifier m_passwords;
+
+        /// <summary>How passwords are verified and stored here (ADR 0021): the process-wide configuration unless a test sets its own.</summary>
+        public Halcyon.Security.PasswordVerifier Passwords
+        {
+            get { return m_passwords ?? Halcyon.Security.PasswordVerifier.Default; }
+            set { m_passwords = value; }
+        }
+
+        /// <summary>
+        /// Checks a password (plain text, or <c>$1$</c> and its md5) against an account and, when the check says the stored form should
+        /// change (a first login with the legacy hash, or Argon2id parameters below the configured ones), stores the new form in one
+        /// conditional statement. The password columns are read from storage on every call, not from <paramref name="profile"/> (which
+        /// may come from the cache); if the row changed between that read and the write (a website reset the password, or another login
+        /// upgraded it first) it is read again and checked again, so the answer always reflects what is stored now.
+        /// Nothing logged here contains a password, a hash, a salt or a placeholder.
+        /// </summary>
+        public bool AuthenticatePassword(UserProfileData profile, string supplied, out Halcyon.Security.PasswordOutcome outcome)
+        {
+            Halcyon.Security.PasswordVerifier verifier = Passwords;
+            UserProfileData previous = null;
+
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                // The password columns are always read from storage, never taken from the profile the caller has: that one comes from a
+                // cache that lives for minutes (GetUserProfile's forceRefresh does not bypass it), and a website's password reset or
+                // block must take effect at the next login, not at the next expiry.
+                UserProfileData current = m_storage.GetUserProfileData(profile.ID);
+                if (current == null)
+                {
+                    outcome = Halcyon.Security.PasswordOutcome.Rejected;
+                    return false;
+                }
+
+                CopyPasswordColumns(current, profile);
+
+                if (previous != null && SamePasswordColumns(previous, current))
+                {
+                    // The password was right and is still what is stored; only the improvement could not be saved, and the next login tries again.
+                    m_log.WarnFormat("[LOGIN]: Could not store the improved password hash of {0} {1}; the login goes ahead.", profile.FirstName, profile.SurName);
+                    outcome = Halcyon.Security.PasswordOutcome.Accepted;
+                    return true;
+                }
+
+                Halcyon.Security.PasswordCheck check = verifier.Check(current, supplied);
+                outcome = check.Outcome;
+
+                if (outcome == Halcyon.Security.PasswordOutcome.LegacyDenied)
+                {
+                    m_log.WarnFormat("[LOGIN]: Refusing {0} {1}: the account has only a legacy password hash and legacy_password_hashes is 'deny'; its password must be reset.",
+                        profile.FirstName, profile.SurName);
+                }
+
+                if (!check.Accepted)
+                    return false;
+                if (check.Action == Halcyon.Security.PasswordStorageAction.None)
+                    return true;
+
+                bool upgrade = check.Action == Halcyon.Security.PasswordStorageAction.UpgradeLegacy;
+                bool stored = upgrade
+                    ? m_storage.UpgradeLegacyPassword(current.ID, check.ExpectedLegacyHash, check.NewPhc, check.Placeholder)
+                    : m_storage.ReplaceArgon2Hash(current.ID, check.ExpectedPhc, check.NewPhc);
+
+                if (stored)
+                {
+                    if (upgrade)
+                    {
+                        profile.PasswordHash = check.Placeholder;
+                        profile.PasswordMarker = check.Placeholder;
+                        profile.PasswordScheme = 1;
+                    }
+                    profile.PasswordHash2 = check.NewPhc;
+
+                    m_log.InfoFormat("[LOGIN]: Stored the {0} password hash of {1} {2}.",
+                        upgrade ? "Argon2id" : "stronger Argon2id", profile.FirstName, profile.SurName);
+                    return true;
+                }
+
+                // Nothing matched: the row changed since it was read (a website's reset, or another login's upgrade). Read it again.
+                previous = current;
+            }
+
+            outcome = Halcyon.Security.PasswordOutcome.Rejected;
+            return false;
+        }
+
+        private static void CopyPasswordColumns(UserProfileData from, UserProfileData to)
+        {
+            to.PasswordHash = from.PasswordHash;
+            to.PasswordSalt = from.PasswordSalt;
+            to.PasswordHash2 = from.PasswordHash2;
+            to.PasswordScheme = from.PasswordScheme;
+            to.PasswordMarker = from.PasswordMarker;
+        }
+
+        private static bool SamePasswordColumns(UserProfileData a, UserProfileData b)
+        {
+            return a.PasswordHash == b.PasswordHash && a.PasswordSalt == b.PasswordSalt && a.PasswordHash2 == b.PasswordHash2
+                && a.PasswordScheme == b.PasswordScheme && a.PasswordMarker == b.PasswordMarker;
+        }
+
+        /// <summary>A login for a name that does not exist: spends the time a real check would (ADR 0021 point 8).</summary>
+        public void AuthenticateUnknownAccount()
+        {
+            Passwords.CheckUnknownAccount();
+        }
+
         /// <summary>
         /// Add a new user
         /// </summary>

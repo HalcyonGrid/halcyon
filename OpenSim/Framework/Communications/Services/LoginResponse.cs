@@ -239,6 +239,15 @@ namespace OpenSim.Framework.Communications.Services
                                          "false"));
         }
 
+        /// <summary>The password was right, but the account has only a legacy hash and the grid refuses those (legacy_password_hashes = deny).</summary>
+        public XmlRpcResponse CreatePasswordResetRequiredResponse()
+        {
+            return
+                (GenerateFailureResponse("key",
+                                         "Your password must be reset before you can log in. Please use the password reset on the grid's website, or ask the grid owner.",
+                                         "false"));
+        }
+
         public XmlRpcResponse CreateViewerNotAllowedResponse()
         {
             return

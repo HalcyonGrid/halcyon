@@ -64,6 +64,9 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
             m_openSim = openSim;
             m_httpServer = openSim.HttpServer;
 
+            // How passwords are stored and checked in this process (standalone mode checks them here; ADR 0021).
+            Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(openSim.ConfigSource.Source.Configs["Security"]));
+
             InitializeCommsManager(openSim);
             if (m_commsManager != null)
             {

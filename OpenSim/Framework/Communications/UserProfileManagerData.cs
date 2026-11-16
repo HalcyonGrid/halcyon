@@ -214,6 +214,26 @@ namespace OpenSim.Framework.Communications
             return allPickerList;
         }
         
+        public virtual bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.UpgradeLegacyPassword(user, expectedLegacyHash, passwordHash2, placeholder))
+                    return true;
+            }
+            return false;
+        }
+
+        public virtual bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.ReplaceArgon2Hash(user, expectedHash2, newHash2))
+                    return true;
+            }
+            return false;
+        }
+
         public virtual bool UpdateUserProfileData(UserProfileData profile)
         {
             // m_log.DebugFormat("[USERSTORAGE]: UpdateUserProfileData plugin request for {0} {1}", profile.ID, profile.Name);

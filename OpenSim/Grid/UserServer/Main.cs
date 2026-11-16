@@ -198,6 +198,9 @@ namespace OpenSim.Grid.UserServer
             defaultConfig.Merge(new EnvironmentConfigSource());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
+
+            // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
+            Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));
             IConfig jwtConfig = defaultConfig.Configs["JWT"];
 
             m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;

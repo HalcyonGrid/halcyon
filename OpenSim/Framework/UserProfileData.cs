@@ -238,6 +238,18 @@ namespace OpenSim.Framework
             set { m_passwordSalt = value; }
         }
 
+        /// <summary>The Argon2id PHC string, or null while the account still has only the legacy hash (ADR 0021).</summary>
+        public string PasswordHash2 { get; set; }
+
+        /// <summary>1 = Argon2id over md5(password); null when <see cref="PasswordHash2"/> is.</summary>
+        public int? PasswordScheme { get; set; }
+
+        /// <summary>
+        /// The random 32-hex placeholder the server wrote to <see cref="PasswordHash"/> when it upgraded the account. While the two
+        /// are equal the Argon2id hash is the password; when a website has written a new hash since they differ.
+        /// </summary>
+        public string PasswordMarker { get; set; }
+
         public uint HomeRegionX
         {
             get { return m_homeRegionX; }

@@ -53,6 +53,8 @@ namespace OpenSim.Data
         }
 
         public abstract bool UpdateUserProfile(UserProfileData user);
+        public abstract bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder);
+        public abstract bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2);
         public abstract void AddNewUserAgent(UserAgentData agent);
         public abstract void AddNewUserFriend(UUID friendlistowner, UUID friend, uint perms);
         public abstract void RemoveUserFriend(UUID friendlistowner, UUID friend);

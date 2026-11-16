@@ -244,6 +244,17 @@ namespace OpenSim.Region.Communications.OGS1
             return null;
         }
 
+        // Passwords are stored and checked on the user server (ADR 0021); a region asks it for nothing of the kind.
+        public bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder)
+        {
+            return false;
+        }
+
+        public bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2)
+        {
+            return false;
+        }
+
         public virtual bool UpdateUserProfile(UserProfileData userProfile)
         {
             m_log.Debug("[OGS1 USER SERVICES]: Asking UserServer to update profile.");

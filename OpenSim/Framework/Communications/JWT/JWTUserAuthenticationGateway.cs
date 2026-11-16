@@ -43,11 +43,11 @@ namespace OpenSim.Framework.Communications.JWT
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private readonly IUserService _userService;
+        private readonly UserProfileManager _userService;
 
         private readonly JWTSignatureUtil m_sigUtil;
 
-        public JWTUserAuthenticationGateway(IUserService userService, string privateKeyPath, string publicKeyPath)
+        public JWTUserAuthenticationGateway(UserProfileManager userService, string privateKeyPath, string publicKeyPath)
         {
             _userService = userService;
             m_sigUtil = new JWTSignatureUtil(privateKeyPath, publicKeyPath);
@@ -75,8 +75,8 @@ namespace OpenSim.Framework.Communications.JWT
                 throw new AuthenticationException(AuthenticationFailureCause.WrongUserLevel);
             }
 
-            var pwhash = Util.Md5Hash(Util.Md5Hash(password) + ":" + profile.PasswordSalt);
-            if (!profile.PasswordHash.Equals(pwhash, StringComparison.InvariantCultureIgnoreCase))
+            // Through the one verifier (ADR 0021): an account that has logged in since the upgrade no longer has the MD5 formula to compare.
+            if (!_userService.AuthenticatePassword(profile, password, out _))
             {
                 throw new AuthenticationException(AuthenticationFailureCause.InvalidPassword);
             }

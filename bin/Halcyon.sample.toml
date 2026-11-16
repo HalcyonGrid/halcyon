@@ -209,6 +209,20 @@
     # "LocalComms" (Limits all communications to only those regions running on the same Halcyon instance.)
     #InterregionComms = "RESTComms"
 
+# How account passwords are stored and checked (ADR 0021, docs/security.md). Argon2id; every key has a default. Read by the
+#  user server (grid mode) and by the simulator (standalone mode); the grid's logins are checked on the user server.
+#[Security]
+    # The cost of one password check. The defaults are OWASP's minimum recommendation: about 100 ms and 19 MiB each.
+    #  A higher cost is applied to an account the next time it logs in.
+    #argon2_memory_kib = 19456
+    #argon2_iterations = 2
+    #argon2_parallelism = 1
+    # At most this many hashes at once, so a flood of logins cannot use all the memory (default: the processor count).
+    #argon2_max_concurrent = 4
+    # "allow" (default): an account that still has only the old MD5 hash can log in, and is upgraded by doing so.
+    #  "deny": such an account is refused until its password is reset; use it once the active users have logged in.
+    #legacy_password_hashes = "allow"
+
 [Inventory]
     # Connection string for the user inventory plugin.
     #  Defaults to the value of Startup/core_connection_string

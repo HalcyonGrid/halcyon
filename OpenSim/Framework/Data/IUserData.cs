@@ -124,6 +124,17 @@ namespace OpenSim.Data
         /// <param name="user">UserProfile to update</param>
         bool UpdateUserProfile(UserProfileData user);
 
+        /// <summary>
+        /// Stores Argon2id for an account that logged in with its legacy hash: one UPDATE that sets passwordHash2, passwordScheme,
+        /// passwordMarker and passwordHash (to the same placeholder) <b>only while passwordHash is still the legacy hash that was
+        /// verified</b>, so that a website's password reset in between is not overwritten.
+        /// </summary>
+        /// <returns>false when no row matched: the password changed under the caller, who should read the account again</returns>
+        bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder);
+
+        /// <summary>Replaces an Argon2id hash with a stronger one, only while the stored one is still <paramref name="expectedHash2"/> and still current.</summary>
+        bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2);
+
         //bool UpdateUserInterests(UserInterestsData user);
 
         /// <summary>
