@@ -16,6 +16,7 @@ unknown; inferred rationale is labeled. Written on 2026-11-12.
 | [0005](0005-use-nuget-and-framework-461.md) | Restore dependencies and distribute a NuGet library | Historical, implemented |
 | [0006](0006-appveyor-builds-and-tagged-artifacts.md) | Use AppVeyor for builds and tagged artifacts | Historical; replacement directed, pending |
 | [0007](0007-halcyon-identity-and-source-layout.md) | Adopt Halcyon identity, Source layout and x64 builds | Historical, implemented |
+| [0008](0008-pair-answers-by-request-and-reset-on-doubt.md) | Accept an answer only for the request it answers, and reset the connection on any doubt | Accepted; written, built and tested |
 
 The baseline is HalcyonGrid/whip-dotnet-client commit
 `5afae26f937afa2e21348fcee5149cca279a35da`. The original working copy was at
