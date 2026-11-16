@@ -248,6 +248,25 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnAttachmentThatIsGoneFromTheGroupsInventoryIsReportedToTheRecipientNotThrown()
+        {
+            // The storage returns null for an item that is not there; FetchGroupItem dereferenced it (a NullReferenceException
+            // on the IM path) instead of letting the module say "item not found".
+            InventoryItemBase notecard = SendersNotecard("Wedding photo");
+            SendNotice(NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
+            GroupNoticeData notice = Notices().Single();
+            Execute("DELETE FROM inventoryitems WHERE inventoryID = '" + notice.ItemID + "'");
+            Guid session = Guid.NewGuid();
+            var cache = (Dictionary<Guid, UUID>)typeof(FlexiGroupsModule).GetField("GroupAttachmentCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m_module);
+            lock (cache) { cache[session] = notice.NoticeID; }
+
+            Assert.That(() => HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session }), Throws.Nothing);
+
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "Attachment not saved - item not found." }));
+            Assert.That(m_member.InventoryItemUpdates, Is.Empty);
+        }
+
+        [Test]
         public void ANoticeWhoseAttachmentCannotBeStoredInTheGroupIsNotCreatedAndTheSenderIsTold()
         {
             // The group's inventory refuses the item (a trigger raises an error for the group's rows only, the way a

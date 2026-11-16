@@ -414,7 +414,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return null;
         }
 
-        private  void StoreGroupItem(UUID groupId, InventoryItemBase item)
+        /// <summary>Stores the item in the group's inventory; false (and logged) when it could not be.</summary>
+        private bool StoreGroupItem(UUID groupId, InventoryItemBase item)
         {
             try
             {
@@ -430,13 +431,21 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     item.GroupID = item.Owner;
                     item.Owner = groupId;   // required by the Cassandra group storage
                     storage.CreateItem(groupId, item);
+
+                    // The MySQL storage logs a write that failed and returns as if it had worked (MysqlStorageImpl.Write), so
+                    // look for the item: a notice must never point at an item that is not there (issue #77).
+                    if (storage.GetItem(groupId, item.ID, UUID.Zero) != null)
+                        return true;
+                    m_log.ErrorFormat("[INVENTORY] Item {0} was not found in the inventory of group {1} after it was written", item.ID, groupId);
+                    return false;
                 }
-                return;
+                m_log.ErrorFormat("[INVENTORY] No inventory root for group {0}; item {1} not stored", groupId, item.ID);
             }
             catch (InventoryStorageException e)
             {
                 m_log.ErrorFormat("[INVENTORY] Exception adding new group inventory item for group {0}: {1}\n{2}", groupId.ToString(), e.Message, e.StackTrace);
             }
+            return false;
         }
 
         private InventoryItemBase FetchGroupItem(UUID groupId, UUID itemId)
@@ -446,13 +455,17 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetGroupsProvider();
                 item = storage.GetItem(groupId, itemId, UUID.Zero);
-                // owner field is the group, let's restore the owner ID we stored in the group field
-                item.Owner = item.GroupID;
-                item.GroupID = UUID.Zero;
+                if (item != null)   // the storage returns null for an item that is not there
+                {
+                    // owner field is the group, let's restore the owner ID we stored in the group field
+                    item.Owner = item.GroupID;
+                    item.GroupID = UUID.Zero;
+                }
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e)
             {
-//                m_log.ErrorFormat("[INVENTORY] Exception fetching inventory item {0} for group {1}: {2}\n{3}", itemId.ToString(), groupId.ToString(), e.Message, e.StackTrace);
+                // Seen by an operator when a recipient is told "item not found" (brief 33): ids and the reason, nothing of the notice.
+                m_log.WarnFormat("[INVENTORY] Could not fetch inventory item {0} for group {1}: {2}", itemId, groupId, e.Message);
                 item = null;
             }
             return item;
@@ -462,10 +475,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             Scene scene = (Scene)remoteClient.Scene;
             InventoryItemBase itemCopy = scene.InventoryItemForGroup(group.GroupID, remoteClient.AgentId, item.ID);
-            if (itemCopy != null)
-                StoreGroupItem(group.GroupID, itemCopy);
+            if (itemCopy != null && StoreGroupItem(group.GroupID, itemCopy))
+                return itemCopy;
 
-            return itemCopy;
+            return null;
         }
 
         private InventoryItemBase DeliverGroupInventory(IClientAPI remoteClient, UUID groupId, InventoryItemBase item)
@@ -626,6 +639,13 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                     // Clone the item for storage as a group-owned item in the db that is NOT in any user's inventory.
                     InventoryItemBase groupItem = AddToGroupInventory(remoteClient, group, item);
+                    if (groupItem == null)
+                    {
+                        // No notice that points at an item that is not there (the recipient would be told "item not found").
+                        m_log.ErrorFormat("[GROUPS]: Notice attachment item {0} from {1} could not be saved to the inventory of group {2}; notice not created", itemId, remoteClient.AgentId, GroupID);
+                        remoteClient.SendAgentAlertMessage("Attachment could not be saved to the group's inventory.", false);
+                        return;
+                    }
 
                     // format for database storage
                     bucket = GroupNoticeBuckets.FormatStored(true, (byte)groupItem.AssetType, GroupID, groupItem.ID, NoticeID, item.Name);
