@@ -13,6 +13,7 @@ using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Halcyon.AdminApi.Auth;
 using NUnit.Framework;
 
 namespace Halcyon.AdminApi.Tests
@@ -32,6 +33,8 @@ namespace Halcyon.AdminApi.Tests
         {
             return new AdminApiRouteGroup("console", group =>
             {
+                // A listener test, not an access test: the routes take no token (every group route must say what it takes).
+                group.AllowWithoutToken();
                 group.MapGet("/ok", () => TypedResults.Ok(new ApiHealth("fine")));
                 group.MapGet("/throw", new Func<Ok<ApiHealth>>(() => throw new InvalidOperationException("failed with " + Secret)));
                 group.MapPost("/echo", (EchoRequest request) => TypedResults.Ok(request));

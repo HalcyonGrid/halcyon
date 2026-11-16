@@ -8,6 +8,7 @@ using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Halcyon.AdminApi.Auth;
 using NUnit.Framework;
 
 namespace Halcyon.AdminApi.Tests
@@ -30,7 +31,7 @@ namespace Halcyon.AdminApi.Tests
         public async Task TheDefaultStoreIsInThisProcessAndRoutesGetItFromTheServices()
         {
             AdminApiRouteGroup probe = new AdminApiRouteGroup("tokens", group =>
-                group.MapGet("/probe", (ITokenStore store) => TypedResults.Ok(store.GetType().Name)));
+                group.MapGet("/probe", (ITokenStore store) => TypedResults.Ok(store.GetType().Name)).AllowWithoutToken());
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { probe });
 
             Assert.That(api.Server.TokenStore, Is.InstanceOf<MemoryTokenStore>());

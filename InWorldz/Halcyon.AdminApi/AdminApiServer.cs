@@ -34,6 +34,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
@@ -41,6 +42,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.DependencyInjection;
@@ -176,6 +178,7 @@ namespace Halcyon.AdminApi
             }
 
             builder.Services.AddSingleton<ITokenStore>(m_tokenStore);
+            BearerHandler.Register(builder.Services);
 
             WebApplication app = builder.Build();
 
@@ -191,6 +194,9 @@ namespace Halcyon.AdminApi
 
                 try
                 {
+                    // Before anything else: a token in the URL is refused, and revoked if it is one (brief 10 stage 3 item 5).
+                    if (await QueryTokenGuard.RefuseAsync(context, m_tokenStore))
+                        return;
                     await next();
                 }
                 catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
@@ -216,16 +222,42 @@ namespace Halcyon.AdminApi
             app.UseRouting();
             if (origins.Count > 0)
                 app.UseCors();
+            app.UseAuthentication();
+            app.UseAuthorization();
 
             // Fail closed: the API reports down while its token store cannot be reached (ADR 0019 point 5).
             ITokenStore store = m_tokenStore;
             app.MapOpenApi("/{documentName}/openapi.json");
             CoreEndpoints.Map(app, RouteGroups, () => (isUp == null || isUp()) && store.IsAvailable);
 
+            // Every route of a group needs a valid token at least, and must say what more (or less) it needs: checked here, so a
+            // route that says nothing never starts (deny by default).
             foreach (AdminApiRouteGroup group in groupList)
-                group.Map(app.MapGroup("/" + Version + "/" + group.Name));
+            {
+                RouteGroupBuilder routes = app.MapGroup("/" + Version + "/" + group.Name);
+                routes.RequireAuthorization(AccessRules.AnyTokenPolicy);
+                group.Map(routes);
+            }
+            CheckAccessRules(app, groupList);
 
             return app;
+        }
+
+        /// <exception cref="InvalidOperationException">A route of a group declares no <see cref="AccessRule"/>.</exception>
+        private static void CheckAccessRules(IEndpointRouteBuilder app, IEnumerable<AdminApiRouteGroup> groups)
+        {
+            string[] prefixes = groups.Select(g => "/" + Version + "/" + g.Name).ToArray();
+            foreach (Endpoint endpoint in app.DataSources.SelectMany(source => source.Endpoints))
+            {
+                string pattern = (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? String.Empty;
+                if (!prefixes.Any(prefix => pattern == prefix || pattern.StartsWith(prefix + "/", StringComparison.Ordinal)))
+                    continue;
+                if (endpoint.Metadata.GetMetadata<AccessRule>() == null)
+                {
+                    throw new InvalidOperationException("The admin API route " + pattern + " declares no access rule: give it RequireScope, "
+                        + "RequireToken or AllowWithoutToken.");
+                }
+            }
         }
 
         /// <summary>The token store the API uses; routes get the same one from the services as <see cref="ITokenStore"/>.</summary>

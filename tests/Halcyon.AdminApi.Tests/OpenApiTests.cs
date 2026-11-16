@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Halcyon.AdminApi.Auth;
 using NUnit.Framework;
 
 namespace Halcyon.AdminApi.Tests
@@ -25,6 +26,8 @@ namespace Halcyon.AdminApi.Tests
         {
             return new AdminApiRouteGroup("console", group =>
             {
+                // A listener test, not an access test: the routes take no token (every group route must say what it takes).
+                group.AllowWithoutToken();
                 group.MapPost("/echo", (EchoRequest request) => TypedResults.Ok(new EchoAnswer(request.Text, request.Text.Length)))
                     .WithName("echo")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest);

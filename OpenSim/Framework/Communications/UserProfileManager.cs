@@ -1214,6 +1214,16 @@ namespace OpenSim.Framework.Communications
                 && a.PasswordScheme == b.PasswordScheme && a.PasswordMarker == b.PasswordMarker;
         }
 
+        /// <summary>
+        /// The account as storage has it now, past every cache (<see cref="GetUserProfile(UUID, bool)"/> answers from a cache that
+        /// lives for minutes even when forced): for a decision that must see a change at once, such as the god level the admin
+        /// API's login copies into a token. Null when there is no such account.
+        /// </summary>
+        public UserProfileData GetUserProfileFromStorage(UUID uuid)
+        {
+            return uuid == UUID.Zero ? null : m_storage.GetUserProfileData(uuid);
+        }
+
         /// <summary>A login for a name that does not exist: spends the time a real check would (ADR 0021 point 8).</summary>
         public void AuthenticateUnknownAccount()
         {
