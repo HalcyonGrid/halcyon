@@ -20,3 +20,4 @@ bin/*
 !bin/data
 !bin/Halcyon.sample.toml
 !bin/aperture.sample.toml
+!bin/inventoryserver.sample.toml

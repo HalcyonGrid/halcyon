@@ -1,7 +1,7 @@
 # The Halcyon test grid (Docker Compose)
 
-A complete Halcyon grid on one machine: MySQL, a WHIP asset server, the user, grid and messaging servers, Aperture
-and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000). It is for developers and
+A complete Halcyon grid on one machine: MySQL, a WHIP asset server, the user, grid and messaging servers, Aperture,
+the inventory service and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000). It is for developers and
 small test grids. Grid mode only. The images, the health endpoints and everything behind this file are described in
 [docs/containers.md](../../docs/containers.md); the decisions are in [ADR 0028](../../docs/adr/0028-container-images-health-endpoints-and-kubernetes.md).
 
@@ -13,7 +13,7 @@ Do not run a grid anyone else can reach with the defaults.
 You need Docker with Compose v2 and [mise](https://mise.jdx.dev) (or run the two commands by hand).
 
 ```sh
-mise run images:build      # docker buildx bake: the six images, tagged :dev (a minute or two)
+mise run images:build      # docker buildx bake: the seven images, tagged :dev (a minute or two)
 mise run grid:up           # docker compose up --wait
 ```
 
@@ -53,9 +53,10 @@ On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
 | 9000 TCP and UDP | Test Region A: HTTP and the viewers' UDP port |
 | 9001 TCP and UDP | Test Region B |
 | 8000 | Aperture, textures and meshes |
+| 8004 | The inventory service's viewer port: the inventory capabilities (AISv3). Its internal port 8005, where the regions register capabilities and the health endpoints are, is not published |
 
 MySQL and WHIP are not published. A region advertises the address in **`HALCYON_PUBLIC_HOST`** (default `127.0.0.1`)
-and the same port numbers, so a viewer on another machine needs `HALCYON_BIND=0.0.0.0` and `HALCYON_PUBLIC_HOST` set
+and the same port numbers (the inventory capability URLs it hands out use that address and port 8004), so a viewer on another machine needs `HALCYON_BIND=0.0.0.0` and `HALCYON_PUBLIC_HOST` set
 to this machine's address, before you start the grid: the regions register that address in the database when they start.
 
 ## Settings you may change
@@ -72,6 +73,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
 | `HALCYON_GRID_KEY` | a throwaway | The key the grid servers and simulators share. |
 | `HALCYON_APERTURE_TOKEN` | a throwaway | The token between the simulators and Aperture. |
+| `HALCYON_INVENTORY_TOKEN` | a throwaway | The token between the simulators and the inventory service. |
 
 The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configuration only from that file.
 
@@ -79,12 +81,12 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
 
 - **One network namespace for the Halcyon processes.** The grid servers call a region back at the address it advertises
   to viewers, and a region reaches its Aperture there. With 127.0.0.1 as that address, containers on separate networks
-  could not reach each other, so the six Halcyon containers join the network of one small `net` container (Kubernetes'
+  could not reach each other, so the seven Halcyon containers join the network of one small `net` container (Kubernetes'
   pause container, the same trick a pod uses) and meet on `127.0.0.1`, as the processes of one machine would. `net` is
   also the only door: it publishes the ports above. MySQL and WHIP are on the ordinary Compose network and found by name.
 - **Start-up order** is `depends_on` with health: MySQL, then `db-init-core` and `db-init-rdb` (`hc-database --init
   --if-empty`, which leaves an initialized database alone), then the user server, the grid server (and WHIP), the
-  messaging server, Aperture, and the two regions. No probe looks at a dependency; the order is Compose's.
+  messaging server, Aperture, the inventory service (it needs only the schema, so Compose starts it with the others), and the two regions. No probe looks at a dependency; the order is Compose's.
 - **Read-only root filesystems.** Every Halcyon container runs with `read_only: true`, `/tmp` as a tmpfs, `/config`
   mounted read-only from [config/](config/) and `/data` a named volume. Nothing is written anywhere else.
 - **Configuration.** The simulator reads `config/simulator/Halcyon.toml` on top of the sample that ships in the image
@@ -102,5 +104,5 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
 
 `mise run test:containers` builds the images, runs this compose file under a project name of its own, checks every
 service is healthy, both regions are in the grid database and answer their three health endpoints, makes an account on
-the console and logs it in, stops a region and checks it exited 0 inside its grace period, and takes everything down.
-It needs ports 8000, 8002, 9000 and 9001 on 127.0.0.1 free, so stop this grid first.
+the console, logs it in, reads its inventory through the AISv3 capability the login's seed offers on port 8004, stops a region and checks it exited 0 inside its grace period, and takes everything down.
+It needs ports 8000, 8002, 8004, 9000 and 9001 on 127.0.0.1 free, so stop this grid first.

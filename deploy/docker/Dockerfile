@@ -6,7 +6,7 @@
 #   docker buildx bake -f deploy/docker/docker-bake.hcl
 #
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
-# halcyon-aperture, halcyon-tools. Grid mode only; standalone has no image.
+# halcyon-aperture, halcyon-inventoryserver, halcyon-tools. Grid mode only; standalone has no image.
 
 # The SDK matches mise.toml (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
@@ -31,6 +31,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         gridserver:OpenSim/Grid/GridServer/Halcyon.GridServer.csproj \
         messagingserver:OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj \
         aperture:InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj \
+        inventoryserver:OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj \
         tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
     do \
         dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \
@@ -40,7 +41,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
 RUN mkdir -p /rootfs/config /rootfs/data /rootfs/tmp && chmod 1777 /rootfs/tmp
 
 
-# The base of every runtime image: the same layers in all six, so a node pulls them once.
+# The base of every runtime image: the same layers in all seven, so a node pulls them once.
 FROM ${RUNTIME_IMAGE} AS runtime
 ARG VERSION=
 ARG REVISION=
@@ -138,6 +139,24 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
 ENTRYPOINT ["dotnet", "/app/aperture.dll"]
 # Aperture reads /config/aperture.toml.
 CMD ["-config=/config/aperture.toml"]
+
+
+# ---- the inventory service: the viewer's inventory capabilities (AISv3), ADR inventory/0002 --------------
+
+FROM runtime AS halcyon-inventoryserver
+COPY --from=build --chown=1654:1654 /out/inventoryserver/ /app/
+# The library every user sees: the same files the simulator and the user server read, so the three agree on its IDs.
+COPY --chown=1654:1654 bin/inventory /app/inventory
+COPY --chown=1654:1654 bin/inventoryserver.sample.toml /app/inventoryserver.sample.toml
+COPY --chown=1654:1654 deploy/docker/log4net.inventoryserver.config /app/Halcyon.InventoryServer.dll.config
+# 8004: viewers (capability URLs only; publish this one). 8005: the regions' control routes and the health endpoints
+# (never publish it).
+EXPOSE 8004/tcp 8005/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8005/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/Halcyon.InventoryServer.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.InventoryServer.dll"]
+# It reads /config/inventoryserver.toml, and HALCYON__INVENTORYSERVER__* variables over it.
 
 
 # ---- the tools: hc-database (brief 12 adds halcyon-admin) -----------------------------------------------

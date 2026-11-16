@@ -21,7 +21,7 @@ variable "REVISION" {
 }
 
 group "default" {
-  targets = ["halcyon-simulator", "halcyon-userserver", "halcyon-gridserver", "halcyon-messagingserver", "halcyon-aperture", "halcyon-tools"]
+  targets = ["halcyon-simulator", "halcyon-userserver", "halcyon-gridserver", "halcyon-messagingserver", "halcyon-aperture", "halcyon-inventoryserver", "halcyon-tools"]
 }
 
 target "_common" {
@@ -62,6 +62,12 @@ target "halcyon-aperture" {
   inherits = ["_common"]
   target   = "halcyon-aperture"
   tags     = tags("halcyon-aperture")
+}
+
+target "halcyon-inventoryserver" {
+  inherits = ["_common"]
+  target   = "halcyon-inventoryserver"
+  tags     = tags("halcyon-inventoryserver")
 }
 
 target "halcyon-tools" {

@@ -47,6 +47,11 @@ x-simulator-environment: &simulator-environment
   HALCYON__NETWORK__USER_RECV_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
   HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@whip:32700
   HALCYON__STARTUP__APERTURE_SERVER_CAPS_TOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+  # The inventory service (ADR inventory/0002): viewers get capability URLs on public_url (the published viewer port),
+  # the regions call the internal port, which is on 127.0.0.1 because the processes share a network namespace.
+  HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8004
+  HALCYON__INVENTORYSERVICE__CONTROL_URLS: http://127.0.0.1:8005
+  HALCYON__INVENTORYSERVICE__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
 
 services:
   # ---- the network the Halcyon processes share --------------------------------------------------
@@ -68,6 +73,8 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}:8002"
       # Textures and meshes (Aperture).
       - "${HALCYON_BIND:-127.0.0.1}:8000:8000"
+      # The inventory capabilities (the inventory service's viewer port; its internal port 8005 is not published).
+      - "${HALCYON_BIND:-127.0.0.1}:8004:8004"
       # Region A and region B: HTTP, and the UDP port viewers connect to.
       - "${HALCYON_BIND:-127.0.0.1}:9000:9000"
       - "${HALCYON_BIND:-127.0.0.1}:9000:9000/udp"
@@ -215,6 +222,26 @@ services:
       messagingserver:
         condition: service_healthy
 
+  # ---- the inventory service: the viewer's inventory capabilities, one for the grid ------------------------
+  # Stateless. Reads and writes the core database's inventory tables (as the regions and the user server do), takes its
+  # token and connection string from the environment, and is told by each region which capability belongs to which agent.
+  inventoryserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
+      HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/inventory/inventoryserver.toml:/config/inventoryserver.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+      messagingserver:
+        condition: service_healthy
+
   # ---- the regions: two adjacent regions, one per process ------------------------------------------
   # The grace period is set from the measured time a region takes to stop (docs/containers.md).
   region-a:
@@ -236,6 +263,8 @@ services:
     stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
     depends_on: &region-dependencies
       aperture:
+        condition: service_healthy
+      inventoryserver:
         condition: service_healthy
 
   region-b:

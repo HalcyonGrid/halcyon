@@ -9,7 +9,7 @@ To try them, start with the Compose test grid: [deploy/compose/README.md](../dep
 
 ## The images
 
-All six are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
+All seven are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
 and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
 
 | Image | Runs | Default port | Reads from `/config` |
@@ -19,6 +19,7 @@ and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<
 | `halcyon-gridserver` | the region list | 8001 | `GridServer_Config.xml` |
 | `halcyon-messagingserver` | presence and instant messages | 8006 | `MessagingServer_Config.xml` |
 | `halcyon-aperture` | textures and meshes for viewers, one per region host | 8000 | `aperture.toml` |
+| `halcyon-inventoryserver` | the viewer's inventory capabilities (AISv3), one per grid | 8004 (viewers), 8005 (regions and health; do not publish) | `inventoryserver.toml`, optionally |
 | `halcyon-tools` | `hc-database` (`halcyon-admin` joins it later); a one-shot command, not a server | none | none |
 
 Every image has the same base, so a node pulls it once:
@@ -36,7 +37,7 @@ Every image has the same base, so a node pulls it once:
   configuration is mounted read-only at **`/config`**, there is one writable volume **`/data`**, and `/tmp`. The images
   are meant to run with a **read-only root filesystem**; the survey below lists everything a process writes.
 - **Run-time data** the release archives carry beside the executables is in `/app` (`assets`, `inventory`, `data`
-  for the simulator, `inventory` for the user server), as are `Halcyon.sample.toml` and `aperture.sample.toml`.
+  for the simulator, `inventory` for the user server and the inventory service), as are `Halcyon.sample.toml`, `aperture.sample.toml` and `inventoryserver.sample.toml`.
   Licences are in `/licenses`.
 - **Labels:** `org.opencontainers.image.source`, `version`, `revision`, `licenses`. **Tags:** the version and
   `sha-<commit>`, never `latest`; `dev` for a local build.
@@ -48,7 +49,7 @@ Every image has the same base, so a node pulls it once:
 | `HALCYON_CONFIG_DIR` | `/config` | Where configuration files are read from (default: the working directory). |
 | `HALCYON_DATA_DIR` | `/data` | Where files the process writes go (default: the working directory). |
 | `HALCYON_HEALTHCHECK_URL` | `http://127.0.0.1:<port>/health/ready` | What `--health-check` asks; set per image. |
-| `HALCYON__SECTION__KEY` | none | Overrides a setting of the simulator, the user server or Aperture ([configuration](configuration.md)); logged by name, never by value. |
+| `HALCYON__SECTION__KEY` | none | Overrides a setting of the simulator, the user server, Aperture or the inventory service ([configuration](configuration.md)); logged by name, never by value. |
 | `DOTNET_EnableDiagnostics` | `0` | Keeps the runtime from opening its diagnostics sockets in `/tmp`. |
 
 ### Signals, shutdown and grace periods
@@ -108,14 +109,28 @@ dotnet /app/Halcyon.dll --health-check [url]
 
 It is handled first in `Main`, reads no configuration and writes no file, asks `HALCYON_HEALTHCHECK_URL` when no URL is
 given, times out after 3 seconds, uses no proxy and follows no redirects, accepts only `http` and `https` URLs without
-credentials, prints nothing, and exits 0 only on `200`. All five servers (the four above and Aperture) have it.
+credentials, prints nothing, and exits 0 only on `200`. All six servers (the four above, Aperture and the inventory service) have it.
 `halcyon-tools` is a one-shot tool and has no health check. The `HEALTHCHECK` is `--interval=30s --timeout=5s
 --retries=3` with a start period of 30 minutes for the simulator (its first start stores the default assets) and 10
 minutes for the others; the Compose file overrides the interval to 5 seconds so that `up --wait` returns promptly.
 
+## The inventory service in a grid
+
+`halcyon-inventoryserver` (ADR inventory/0002, [inventory/api.md](inventory/api.md)) listens on two ports. **8004 is the
+viewers'**: it serves capability URLs only and is the one to publish or put behind a proxy; each region's `[InventoryService]
+public_url` is the address viewers reach it at. **8005 is the regions'**: the control routes, which carry the shared token,
+and the health endpoints (`HALCYON_HEALTHCHECK_URL` points at it). Never publish 8005; nothing outside the grid needs it.
+It reads `/config/inventoryserver.toml` and `HALCYON__INVENTORYSERVER__*` variables over it, so the token and the
+connection string go in the environment (a Secret in Kubernetes). It is stateless: registrations are in its memory and
+come back within a minute of a restart, when each region renews them. Its health looks at nothing outside the process
+(a database outage restarts nothing). The regions need `[InventoryService]` `public_url`, `control_urls` and `token`
+(the Compose file sets them with `HALCYON__INVENTORYSERVICE__*`); a region without them offers no inventory capabilities.
+In the Compose grid the service shares the network namespace of the other Halcyon containers, so the regions reach its
+internal port on `127.0.0.1:8005`, and the `net` container publishes 8004 on the host like the other viewer-facing ports.
+
 ## Configuration in containers
 
-- **The simulator, the user server and Aperture** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
+- **The simulator, the user server, Aperture and the inventory service** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
   top, so connection strings, keys and tokens need not be in a file. The Compose grid uses the sample that ships in the
   image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs.
   Region definitions are `/config/Regions/*.toml`; a value that starts with `$` in them is read from that environment
@@ -157,7 +172,7 @@ not in the table and writes elsewhere is a bug: report it.
 ## Building locally
 
 ```sh
-mise run images:build                      # all six, tagged :dev
+mise run images:build                      # all seven, tagged :dev
 docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 ```
 

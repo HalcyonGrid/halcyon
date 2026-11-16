@@ -3,7 +3,7 @@
 Every setting the code reads, with the value it uses when the setting is absent and what it does. It was built by
 searching the code for the reads (`Configs["..."]`, `GetString`, `GetBoolean`, `GetInt`, `GetFloat` and the other getters)
 and reconciling the result with [`bin/Halcyon.sample.toml`](../bin/Halcyon.sample.toml) and
-[`bin/aperture.sample.toml`](../bin/aperture.sample.toml). Where the two disagree, the code is the truth and the
+[`bin/aperture.sample.toml`](../bin/aperture.sample.toml); the inventory service has [its own section](#the-inventory-service). Where the two disagree, the code is the truth and the
 [last section](#the-sample-and-the-code) lists the differences.
 
 ## How a setting is found
@@ -652,6 +652,34 @@ Its sections are `[Server]` (`Address`, `Port`, `AdminToken`, `AllowedAssetTypes
 (`NegativeCacheItemLifetimeSeconds`) and `[AssetsRead]` (`CachePath`, `Servers`, and one table per WHIP server with `Type`,
 `Host`, `Port`, default 32700, and `Password`). Each key, its default and its meaning are in
 [aperture/README.md](aperture/README.md); the file is [`bin/aperture.sample.toml`](../bin/aperture.sample.toml).
+
+## The inventory service
+
+The inventory service (`Halcyon.InventoryServer`, ADR inventory/0002) reads `inventoryserver.toml` (`-config=PATH`, default
+`Util.configDir()`; a missing file is a warning, since everything can come from the environment). `HALCYON__SECTION__KEY`
+variables override the file, which is where the token and the connection string belong in a container (for example
+`HALCYON__INVENTORYSERVER__TOKEN`). The file is [`bin/inventoryserver.sample.toml`](../bin/inventoryserver.sample.toml); the
+regions' side is [`[InventoryService]`](#inventoryservice) above and the protocol is [inventory/api.md](inventory/api.md).
+
+`[InventoryServer]`:
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `listen_address` | `*` | The address both ports bind to; `*` is every address. |
+| `viewer_port` | `8004` | The port viewers reach; it serves capability URLs only. The one to publish. Each region's `[InventoryService] public_url` names it. |
+| `internal_port` | `8005` | The port regions reach (the control routes, which carry the token) and the health endpoints. Never publish it. Must differ from `viewer_port`. |
+| `token` | none | The token every region sends to register and remove capabilities; equal to each region's `[InventoryService] token`. Required; the service does not start without it. |
+| `lease_seconds` | `180` | How long a registration lives after the region last renewed it (regions renew every 60 seconds); bounds how long a crashed region's capabilities keep working. |
+| `inventory_connection_string` | none | The MySQL connection string of the inventory database (the regions' `[Inventory] inventory_connection_string`, or their `core_connection_string`). Required. |
+| `core_connection_string` | the inventory string | The core database, where regions store each avatar's attachments; AISv3 reads it to refuse a permission change on a worn item. |
+| `ais_max_objects` | `20000` | The most folders, items and links one AISv3 fetch answers; a bigger one is `403` and the viewer asks again with less depth. |
+
+`[Library]`:
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `LibrariesXMLFile` | `./inventory/Libraries.xml` | The library inventory definition, relative to the working directory; the same files as the simulator and the user server read, so the three agree on the library's IDs. |
+| `LibraryName` | `Library` | The library folder's name. |
 
 ## The grid servers
 

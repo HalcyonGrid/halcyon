@@ -47,7 +47,7 @@ namespace Halcyon.ContainerTests
             ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull");
             m_up = true; // so that TearDown takes down whatever did start
             Assert.That(up.ExitCode, Is.EqualTo(0),
-                "docker compose up --wait failed (are ports 8000, 8002, 9000 and 9001 free on 127.0.0.1, and are the images built with `mise run images:build`?)\n"
+                "docker compose up --wait failed (are ports 8000, 8002, 8004, 9000 and 9001 free on 127.0.0.1, and are the images built with `mise run images:build`?)\n"
                 + up.Output + "\n" + Logs());
         }
 
@@ -66,7 +66,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "userserver", "gridserver", "messagingserver", "aperture", "region-a", "region-b" })
+            foreach (string name in new[] { "mysql", "whip", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "region-a", "region-b" })
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));
@@ -111,6 +111,17 @@ namespace Halcyon.ContainerTests
                     string body = await client.GetStringAsync("http://127.0.0.1:" + port + "/health/ready");
                     Assert.That(body, Is.EqualTo("{\"status\":\"Healthy\"}"), port.ToString());
                 }
+
+                // The inventory service's health endpoints are on its internal port, which is not published (the
+                // control routes carry the token); the viewer port is, and answers a capability nobody holds with 404.
+                using (HttpResponseMessage unknown = await client.PostAsync(
+                    "http://127.0.0.1:8004/CAPS/INV/" + Guid.NewGuid() + "/FetchInventory2",
+                    new StringContent("<llsd><map/></llsd>", Encoding.UTF8, "application/llsd+xml")))
+                    Assert.That((int)unknown.StatusCode, Is.EqualTo(404), "The inventory service's viewer port 8004 is not published.");
+
+                ProcessResult internalHealth = Run(TimeSpan.FromSeconds(30), "docker", "exec", ContainerOf("inventoryserver"),
+                    "dotnet", "/app/Halcyon.InventoryServer.dll", "--health-check");
+                Assert.That(internalHealth.ExitCode, Is.EqualTo(0), "The inventory service's own probe failed.\n" + Logs("inventoryserver"));
             }
         }
 
@@ -144,6 +155,25 @@ namespace Halcyon.ContainerTests
                 string body = await response.Content.ReadAsStringAsync();
                 Assert.That(Regex.IsMatch(body, @"<name>login</name>\s*<value>\s*<string>true</string>"), Is.True, "The login was refused.\n" + body + "\n" + Logs());
                 Assert.That(Regex.IsMatch(body, @"<name>sim_port</name>\s*<value>\s*<i4>900[01]</i4>"), Is.True, "Not sent to one of the regions.\n" + body);
+
+                // The region's seed capability offers the inventory capabilities on the service, at the address a viewer on
+                // this host reaches (the published viewer port), and AISv3 answers there with the account's inventory.
+                Match seed = Regex.Match(body, @"<name>seed_capability</name>\s*<value>\s*<string>([^<]+)</string>");
+                Assert.That(seed.Success, Is.True, "No seed capability in the login answer.\n" + body);
+                using (HttpResponseMessage caps = await client.PostAsync(seed.Groups[1].Value, new StringContent(
+                    "<llsd><array><string>InventoryAPIv3</string><string>FetchInventoryDescendents2</string></array></llsd>", Encoding.UTF8, "application/llsd+xml")))
+                {
+                    string capsBody = await caps.Content.ReadAsStringAsync();
+                    Match ais = Regex.Match(capsBody, @"<key>InventoryAPIv3</key>\s*<string>(http://127\.0\.0\.1:8004/CAPS/INV/[0-9a-f-]+/InventoryAPIv3)</string>");
+                    Assert.That(ais.Success, Is.True, "The seed does not offer InventoryAPIv3 on the inventory service.\n" + capsBody + "\n" + Logs());
+
+                    using (HttpResponseMessage root = await client.GetAsync(ais.Groups[1].Value + "/category/root"))
+                    {
+                        string rootBody = await root.Content.ReadAsStringAsync();
+                        Assert.That((int)root.StatusCode, Is.EqualTo(200), "AISv3 did not answer from the host.\n" + rootBody + "\n" + Logs("inventoryserver"));
+                        Assert.That(rootBody, Does.Contain("category_id"), rootBody);
+                    }
+                }
             }
         }
 

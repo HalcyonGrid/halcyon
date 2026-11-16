@@ -14,13 +14,14 @@ A grid is these programs, each started on its own, plus two things Halcyon does 
 | **Grid server** (`Halcyon.GridServer`) | [`OpenSim/Grid/GridServer/`](../OpenSim/Grid/GridServer/) | The list of regions and where they are; neighbour and map queries. |
 | **Messaging server** (`Halcyon.MessagingServer`) | [`OpenSim/Grid/MessagingServer/`](../OpenSim/Grid/MessagingServer/) | Presence, and routing of instant messages between region servers. |
 | **Aperture** (`aperture`) | [`InWorldz/Halcyon.Aperture/`](../InWorldz/Halcyon.Aperture/) | Sends textures and meshes to viewers over HTTP. One per region server host. See [aperture/README.md](aperture/README.md). |
+| **Inventory service** (`Halcyon.InventoryServer`) | [`OpenSim/Grid/InventoryServer/`](../OpenSim/Grid/InventoryServer/) | The viewer's inventory capabilities: AISv3 (`InventoryAPIv3`, `LibraryAPIv3`) and the four fetch capabilities. Stateless, one per grid (or several); reads and writes the inventory tables the regions and the user server also write. Ports 8004 (viewers) and 8005 (regions, health). ADR inventory/0002; protocol in [inventory/api.md](inventory/api.md). |
 | **MySQL** | not built here | The core database (users, inventory, grid, economy) and a region database per simulator. Schema in [`database/`](../database/), created by `hc-database` ([database.md](database.md)). |
 | **WHIP server** | not built here | The asset store. A simulator can use local disk instead, for development. |
 
 The three grid servers are configured by XML files of their own (`UserServer_Config.xml` and so on) and the simulator by
 `Halcyon.toml` ([configuration.md](configuration.md)). Defaults for the ports are in
 [`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
-a region's HTTP listener 9000; Aperture's own default is 8000.
+a region's HTTP listener 9000; Aperture's own default is 8000, and the inventory service's are 8004 (viewers) and 8005 (regions, health).
 
 ### Who talks to whom
 
@@ -31,11 +32,13 @@ a region's HTTP listener 9000; Aperture's own default is 8000.
 | Viewer ↔ simulator | The Linden UDP protocol, one socket per region (`LLUDPServer`); HTTP capabilities under `/CAPS/` on the region's HTTP server | The world: movement, objects, chat, inventory, uploads. |
 | Viewer → Aperture | HTTP, with a per-avatar capability URL | Texture and mesh download. |
 | Simulator → Aperture | HTTP (`/CAPS/HTT/ADDCAP/`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT`, with a shared token), from `AssetCapsModule` | Tells it which capabilities to serve, and pauses them around a region crossing. |
+| Viewer → inventory service | HTTP, with a per-agent capability URL (`/CAPS/INV/{cap}/...`) | Inventory fetches and AISv3: folders, links, items, the current outfit, the library. |
+| Simulator → inventory service | HTTP (`/CAPS/INV/ADDCAP/`, `REMCAP`, with a shared token), from `InventoryServiceModule` | Tells it which capability belongs to which agent; renewed every 60 seconds, so a restarted service has them back within a minute. |
 | Simulator → grid server | XML-RPC (`simulator_login`, `simulator_data_request`, `map_block`, `search_for_region_by_name`, ...), from `OGS1GridServices` | Register the region, find neighbours, map data. The grid server calls back `check` and `land_data` on the region. |
 | Simulator → user server | XML-RPC and REST (`get_user_by_uuid`, `update_user_current_region`, `logout_of_simulator`, `/users/`, ...), from `OGS1UserServices` and `OGS1UserDataPlugin` | Profiles, agents, appearance. |
 | Simulator, user server → messaging server | XML-RPC (`login_to_simulator`, `logout_of_simulator`, `agent_location`, `region_startup`, `region_shutdown`, `get_presence_info_bulk`, ...) | Presence and message routing. |
 | Region → region | REST under `/agent/<id>/` and `/region/<id>/` on the neighbour's HTTP server, from `RegionClient` | Region crossings, teleports, estate updates between simulators. |
-| Simulator, grid servers → MySQL | MySQL | Region and estate stores (`storage_connection_string`, `estate_connection_string`); inventory straight from the core database (`core_connection_string`, `MySqlInventoryPlugin`); the grid servers' own tables. |
+| Simulator, grid servers, inventory service → MySQL | MySQL | Region and estate stores (`storage_connection_string`, `estate_connection_string`); inventory straight from the core database (`core_connection_string`, `MySqlInventoryPlugin`); the grid servers' own tables. |
 | Simulator, Aperture → WHIP | The WHIP protocol over TCP, through Chattel and `Halcyon.Whip.Client` | Assets. Or local disk, through the same Chattel interface. |
 
 In standalone mode (`gridmode = false`, the default) there are no grid servers: `CommunicationsStartup` builds
