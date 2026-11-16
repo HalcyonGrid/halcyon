@@ -171,8 +171,16 @@ namespace Halcyon.AdminApi.Auth
             Stopwatch started = Stopwatch.StartNew();
             string address = from == null ? "an unknown address" : from.ToString();
 
+            // The account the name resolves to (the user table's idea of a name: accents and case do not matter) is what the
+            // throttle counts; looked up once, after the address has passed its own check, and used again by the check below.
+            string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            UserProfileData found = null;
             LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
-            ThrottleDecision decision = await throttle.AttemptAsync(name, from);
+            ThrottleDecision decision = await throttle.AttemptAsync(async () =>
+            {
+                found = await Task.Run(() => parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null);
+                return LoginSubject.For(found?.ID.Guid, name);
+            }, from);
             if (!decision.Allowed)
             {
                 m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: too many attempts for that name or from that address.", address);
@@ -182,7 +190,7 @@ namespace Halcyon.AdminApi.Auth
             // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
             DateTimeOffset hydratedAt = await store.NowAsync();
 
-            Checked account = await Task.Run(() => Check(name, password));
+            Checked account = await Task.Run(() => Check(found, password));
             if (account.Profile == null)
             {
                 if (account.Known != null)
@@ -191,7 +199,7 @@ namespace Halcyon.AdminApi.Auth
                     m_log.InfoFormat("[ADMIN API]: Refused a login from {0}: no such account.", address);
 
                 // Held back for the floor, and longer as the name's failures from everywhere pile up (never for a success).
-                TimeSpan slowing = await throttle.FailedAsync(name, from);
+                TimeSpan slowing = await throttle.FailedAsync(decision.Subject, from);
                 TimeSpan left = TimeSpan.FromTicks(Math.Max((FailureFloor - started.Elapsed).Ticks, slowing.Ticks));
                 if (left > TimeSpan.Zero)
                     await Task.Delay(left);
@@ -218,7 +226,7 @@ namespace Halcyon.AdminApi.Auth
                 HydratedAt = hydratedAt,
             });
 
-            await throttle.SucceededAsync(name, from);
+            await throttle.SucceededAsync(decision.Subject, from);
             m_log.InfoFormat("[ADMIN API]: {0} logged in from {1} (token {2}; {3}).", profile.Name, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };
@@ -227,10 +235,8 @@ namespace Halcyon.AdminApi.Auth
         private readonly record struct Checked(UserProfileData Profile, string Known, string Reason);
 
         /// <summary>The account if the login may go ahead; otherwise why not. Blocks while the password hash waits for a slot (ADR 0021 point 8).</summary>
-        private Checked Check(string name, string password)
+        private Checked Check(UserProfileData found, string password)
         {
-            string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-            UserProfileData found = parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null;
             UserProfileData profile = found == null ? null : m_accounts.ReadFresh(found.ID);
             if (profile == null)
             {

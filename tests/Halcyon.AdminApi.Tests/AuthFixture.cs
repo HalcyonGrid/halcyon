@@ -56,6 +56,18 @@ namespace Halcyon.AdminApi.Tests
             profile.PasswordSalt = profile.Email;
         }
 
+        /// <summary>How the user table compares a name (utf8_general_ci): case and accents do not matter.</summary>
+        private static bool SameName(string a, string b)
+        {
+            return String.Equals(Fold(a), Fold(b), StringComparison.Ordinal);
+        }
+
+        private static string Fold(string text)
+        {
+            string decomposed = (text ?? String.Empty).Normalize(System.Text.NormalizationForm.FormD);
+            return new String(decomposed.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant();
+        }
+
         private UserProfileData Copy(UserProfileData profile)
         {
             if (profile == null)
@@ -78,8 +90,7 @@ namespace Halcyon.AdminApi.Tests
         public AdminAccounts Accounts()
         {
             return new AdminAccounts(
-                (first, last) => Copy(m_byId.Values.FirstOrDefault(p =>
-                    String.Equals(p.FirstName, first, StringComparison.OrdinalIgnoreCase) && String.Equals(p.SurName, last, StringComparison.OrdinalIgnoreCase))),
+                (first, last) => Copy(m_byId.Values.FirstOrDefault(p => SameName(p.FirstName, first) && SameName(p.SurName, last))),
                 id => Copy(m_byId.TryGetValue(id, out UserProfileData p) ? p : null),
                 (profile, password) => Verifier.Check(profile, password).Outcome,
                 () => Verifier.CheckUnknownAccount(),

@@ -180,6 +180,33 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Login_SpellingTheNameAsTheDatabaseReadsItDoesNotGiveFreshGuesses()
+        {
+            // Review F3: the user table is accent and case insensitive, so these are one account and one counter.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            string[] spellings = { "Grid Owner", "Gr\u00edd \u00d3wner", "GR\u00ccD \u00d6WNER", "grid  owner" };
+            foreach (string spelling in spellings.Take(3))
+                Assert.That((await auth.Login.LoginAsync(spelling, "guess", Attacker, auth.Store)).Throttled, Is.False, spelling);
+
+            AdminLogin.Outcome fourth = await auth.Login.LoginAsync(spellings[3], AuthFixture.Password, Attacker, auth.Store);
+            Assert.That(fourth.Throttled, Is.True, "three guesses were all that address got at this account, in any spelling");
+        }
+
+        [Test]
+        public async Task Login_AnUnknownNameIsCountedBySpellingOnly()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(2, 100));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+
+            await auth.Login.LoginAsync("Nobody Here", "x", Attacker, auth.Store);
+            await auth.Login.LoginAsync("nobody   HERE", "x", Attacker, auth.Store);
+            Assert.That((await auth.Login.LoginAsync("NOBODY here", "x", Attacker, auth.Store)).Throttled, Is.True);
+            Assert.That((await auth.Login.LoginAsync("Nobody There", "x", Attacker, auth.Store)).Throttled, Is.False, "another unknown name has its own count");
+        }
+
+        [Test]
         public async Task Login_TheOwnersRightPasswordIsNeverRefusedByWhatOthersDidToTheName()
         {
             // Review F1: failures against a name from many addresses (a distributed guesser) never refuse a correct password.

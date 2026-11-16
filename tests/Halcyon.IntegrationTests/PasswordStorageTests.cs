@@ -218,6 +218,27 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheLoginThrottleCountsAnAccountWhateverAccentAndCaseTheNameIsWrittenIn()
+        {
+            // Review F3: the users table's collation reads "Eve" and "Éve" as one name, so the throttle must not count them apart.
+            string last = WebsiteAccountTests.UniqueSurname();
+            UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Eve", last, Password, "eve-" + last + "@example.org");
+            TestLoginService login = Login();
+
+            string[] firsts = { "Eve", "eve", "EVE", "Éve", "évè", "  Eve " };
+            foreach (string first in firsts)
+            {
+                UserProfileData found = login.GetTheUser(first.Trim(), last.ToUpperInvariant());
+                Assert.That(found?.ID, Is.EqualTo(id), "the database resolves " + first + " to the account");
+                Assert.That(LoginSubject.For(found?.ID.Guid, first + " " + last), Is.EqualTo(LoginSubject.ForAccount(id.Guid)), first);
+            }
+
+            UserProfileData nobody = login.GetTheUser("Eve", last + "zz");
+            Assert.That(nobody, Is.Null);
+            Assert.That(LoginSubject.For(nobody?.ID.Guid, "Eve " + last + "zz"), Is.EqualTo(LoginSubject.ForName("  eve " + last + "ZZ")), "an unknown name is counted by its spelling");
+        }
+
+        [Test]
         public void ASaltedLegacyAccountUpgradesAndKeepsItsSalt()
         {
             Account account = Register();

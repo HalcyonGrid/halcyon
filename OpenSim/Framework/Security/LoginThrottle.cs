@@ -168,8 +168,39 @@ namespace Halcyon.Security
         }
     }
 
-    /// <summary>What a throttle decided about one attempt.</summary>
-    public readonly record struct ThrottleDecision(bool Allowed, TimeSpan RetryAfter)
+    /// <summary>
+    /// What a login throttle counts attempts against. The user table compares names by its collation (accent and case
+    /// insensitive, spaces trimmed), so "Grid Owner", "Gr\u00edd \u00d6wner" and "grid  owner" are one account but would be three
+    /// spellings: a name that resolves to an account is counted by the <b>account</b>; only a name that resolves to none
+    /// is counted by its normalised spelling (<see cref="LoginThrottle.CanonicalName"/>), which no account can share.
+    /// A string converts to the spelling subject, for callers that have no account.
+    /// </summary>
+    public readonly record struct LoginSubject(string Key)
+    {
+        /// <summary>The account <paramref name="accountId"/> when the name resolved to one (not empty); otherwise the name's spelling.</summary>
+        public static LoginSubject For(Guid? accountId, string name)
+        {
+            return accountId.HasValue && accountId.Value != Guid.Empty ? ForAccount(accountId.Value) : ForName(name);
+        }
+
+        public static LoginSubject ForAccount(Guid accountId)
+        {
+            return new LoginSubject("account:" + accountId.ToString("N"));
+        }
+
+        public static LoginSubject ForName(string name)
+        {
+            return new LoginSubject("name:" + LoginThrottle.CanonicalName(name));
+        }
+
+        public static implicit operator LoginSubject(string name)
+        {
+            return ForName(name);
+        }
+    }
+
+    /// <summary>What a throttle decided about one attempt. <see cref="Subject"/> is what the attempt was counted against (unset when refused before it was known): hand it back to <see cref="LoginThrottle.FailedAsync"/> and <see cref="LoginThrottle.SucceededAsync"/>.</summary>
+    public readonly record struct ThrottleDecision(bool Allowed, TimeSpan RetryAfter, LoginSubject Subject = default)
     {
         public static readonly ThrottleDecision Allow = new ThrottleDecision(true, TimeSpan.Zero);
     }
@@ -214,34 +245,47 @@ namespace Halcyon.Security
 
         /// <summary>Counts one attempt to log in as <paramref name="name"/> from <paramref name="address"/>, and says whether it may go ahead.</summary>
         /// <exception cref="Exception">Whatever the counters throw (the token store down): the caller decides whether to fail open or closed.</exception>
-        public async Task<ThrottleDecision> AttemptAsync(string name, IPAddress address)
+        public Task<ThrottleDecision> AttemptAsync(LoginSubject subject, IPAddress address)
         {
+            return AttemptAsync(() => Task.FromResult(subject), address);
+        }
+
+        /// <summary>
+        /// As above, but the subject is found only once the address has passed its own check, so an address over its limit costs
+        /// no account lookup. The decision carries the subject the attempt was counted against.
+        /// </summary>
+        public async Task<ThrottleDecision> AttemptAsync(Func<Task<LoginSubject>> resolveSubject, IPAddress address)
+        {
+            if (resolveSubject == null)
+                throw new ArgumentNullException(nameof(resolveSubject));
+
             // The address's failures so far; its window's end is not known from here, so a refusal says the whole window.
             if (await m_counters.GetAsync(AddressKey(address)) >= Limits.PerAddress)
                 return new ThrottleDecision(false, Limits.Window);
 
-            (long Count, TimeSpan RetryAfter) pair = await m_counters.IncrementAsync(PairKey(name, address), Limits.Window);
+            LoginSubject subject = await resolveSubject();
+            (long Count, TimeSpan RetryAfter) pair = await m_counters.IncrementAsync(PairKey(subject, address), Limits.Window);
             if (pair.Count > Limits.PerNameAndAddress)
-                return new ThrottleDecision(false, pair.RetryAfter);
+                return new ThrottleDecision(false, pair.RetryAfter, subject);
 
-            return ThrottleDecision.Allow;
+            return new ThrottleDecision(true, TimeSpan.Zero, subject);
         }
 
         /// <summary>
         /// The attempt failed (any reason): count it against the address and against the name. Returns how long to hold the
         /// answer back, which grows with the name's failures from everywhere and is bounded.
         /// </summary>
-        public async Task<TimeSpan> FailedAsync(string name, IPAddress address)
+        public async Task<TimeSpan> FailedAsync(LoginSubject subject, IPAddress address)
         {
             await m_counters.IncrementAsync(AddressKey(address), Limits.Window);
-            (long Count, TimeSpan RetryAfter) failures = await m_counters.IncrementAsync(NameKey(name), Limits.Window);
+            (long Count, TimeSpan RetryAfter) failures = await m_counters.IncrementAsync(NameKey(subject), Limits.Window);
             return Limits.DelayFor(failures.Count);
         }
 
         /// <summary>The account logged in from <paramref name="address"/>: forget that pair's count (not the address's failures, and not the name's, which others made).</summary>
-        public Task SucceededAsync(string name, IPAddress address)
+        public Task SucceededAsync(LoginSubject subject, IPAddress address)
         {
-            return m_counters.ResetAsync(PairKey(name, address));
+            return m_counters.ResetAsync(PairKey(subject, address));
         }
 
         /// <summary>A name as the user table compares it: trimmed, runs of white space as one space, case folded.</summary>
@@ -251,19 +295,19 @@ namespace Halcyon.Security
             return String.Join(" ", parts).ToLowerInvariant();
         }
 
-        internal string NameKey(string name)
+        internal string NameKey(LoginSubject subject)
         {
-            return m_purpose + ":name:" + NameHash(name);
+            return m_purpose + ":name:" + SubjectHash(subject);
         }
 
-        internal string PairKey(string name, IPAddress address)
+        internal string PairKey(LoginSubject subject, IPAddress address)
         {
-            return m_purpose + ":pair:" + NameHash(name) + ":" + AddressPart(address);
+            return m_purpose + ":pair:" + SubjectHash(subject) + ":" + AddressPart(address);
         }
 
-        private string NameHash(string name)
+        private string SubjectHash(LoginSubject subject)
         {
-            byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(m_purpose + "\0" + CanonicalName(name)));
+            byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(m_purpose + "\0" + (subject.Key ?? String.Empty)));
             return Convert.ToHexStringLower(digest, 0, 16);
         }
 

@@ -113,7 +113,7 @@ Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so ar
 owner of "Grid Owner" logging in by failing a few logins for that name.** The design is:
 
 - **A name and an address, together, are refused after too many failures.** An attempt is counted against the pair (the
-  account name, as the user table compares names, and the address it comes from; an IPv6 address by its /64) **before**
+  account the name resolves to, and the address it comes from; an IPv6 address by its /64) **before**
   the password is checked, so attempts made at once cannot pass the limit together, and the count is forgotten when the
   password turns out right. What stays is the pair's failures. Over the limit, that address gets no more tries at that name
   until the window ends, **whatever the password**, so a guess cannot be told right. Every other address is untouched: an
@@ -123,7 +123,11 @@ owner of "Grid Owner" logging in by failing a few logins for that name.** The de
   comes through is not locked out by people logging in.
 - **A name's failures from anywhere only slow the answer to a failed login**: nothing for the first five, then a quarter of a
   second more for each, up to three seconds. The correct password is never refused or held back by this (it is applied
-  to failures, and a success forgets nothing of it). Only a hash of the name is kept.
+  to failures, and a success forgets nothing of it).
+- **"The account" is what the user table says it is.** The table compares names by its collation, which ignores case and
+  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count; a
+  name that is no account is counted by its trimmed, case-folded spelling. Only a hash of the account (or spelling), and the
+  address, is kept in the counters.
 - Over a limit, the viewer is told "Too many login attempts. Please wait N minutes", whatever the password, so the answer says
   nothing about the account.
 

@@ -84,6 +84,35 @@ namespace OpenSim.Framework.Tests.Security
         }
 
         [Test]
+        public async Task SpellingsThatResolveToOneAccountShareACounterWhateverTheyLookLike()
+        {
+            // Review F3: the user table compares names by its collation (accent and case insensitive), so the throttle counts
+            // by the account the name resolves to, not by the spelling.
+            LoginThrottle throttle = Throttle(new ManualClock());
+            Guid account = Guid.NewGuid();
+
+            Assert.That(LoginSubject.For(account, "Grid Owner"), Is.EqualTo(LoginSubject.For(account, "Gr\u00ecd \u00d6wner")));
+            Assert.That(LoginSubject.For(account, "Grid Owner"), Is.Not.EqualTo(LoginSubject.For(Guid.NewGuid(), "Grid Owner")));
+            Assert.That(LoginSubject.For(null, "Nobody Here"), Is.EqualTo(LoginSubject.For(null, "  nobody   HERE ")), "an unknown name: its normalised spelling");
+
+            foreach (string spelling in new[] { "Grid Owner", "Gr\u00edd \u00d3wner", "GRID OWNER" })
+                Assert.That((await throttle.AttemptAsync(LoginSubject.For(account, spelling), Home)).Allowed, Is.True, spelling);
+
+            Assert.That((await throttle.AttemptAsync(LoginSubject.For(account, "gr\u00ecd \u00f6wner"), Home)).Allowed, Is.False, "the fourth spelling is the fourth attempt");
+        }
+
+        [Test]
+        public async Task TheAccountKeyHoldsOnlyAHash()
+        {
+            LoginThrottle throttle = Throttle(new ManualClock());
+            Guid account = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+            Assert.That(throttle.PairKey(LoginSubject.For(account, "Grid Owner"), Home), Does.Match("^test:pair:[0-9a-f]{32}:192\\.0\\.2\\.10$"));
+            Assert.That(throttle.NameKey(LoginSubject.For(account, "Grid Owner")), Does.Not.Contain("1111").And.Not.Contain("owner"));
+            await Task.CompletedTask;
+        }
+
+        [Test]
         public async Task ASuccessForgetsThePairAndCostsTheAddressNothing()
         {
             LoginThrottle throttle = Throttle(new ManualClock(), perPair: 2, perAddress: 2);
