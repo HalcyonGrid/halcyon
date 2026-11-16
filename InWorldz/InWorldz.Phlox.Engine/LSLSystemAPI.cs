@@ -4507,6 +4507,27 @@ namespace InWorldz.Phlox.Engine
             string reason;
             try
             {
+                // Scene.RezObject names the object for its item and, for an item that is not flagged as holding several objects,
+                // reads the asset as one. So: the item is named for what the asset holds, as Second Life rezzes an object with
+                // its own name and description, and an asset that holds several objects (which an asset id alone cannot flag)
+                // is refused here instead of being merged into one object.
+                AssetBase asset = World.CommsManager.AssetCache.GetAsset(assetId, AssetRequestInfo.InternalRequest());
+                if (asset != null)
+                {
+                    if (World.IsCoalescedObjectAsset(asset.Data))
+                    {
+                        ScriptShoutError("llGodLikeRezObject: asset " + assetId + " holds several objects (a coalesced object); llGodLikeRezObject rezzes one object, so it was not rezzed.");
+                        return;
+                    }
+
+                    SceneObjectGroup own = World.GetObjectFromItem(new InventoryItemBase(item.ItemID, item.OwnerID) { AssetID = assetId, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object });
+                    if (own != null)
+                    {
+                        item.Name = own.Name;
+                        item.Description = own.RootPart.Description ?? String.Empty;
+                    }
+                }
+
                 if (World.RezObject(m_host, item, true, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z),
                         Quaternion.Identity, Vector3.Zero, 0, out reason) == null)
                 {

@@ -3909,6 +3909,23 @@ namespace OpenSim.Region.Framework.Scenes
             return grp;
         }
 
+        /// <summary>
+        /// Whether an object asset holds several objects (a coalesced object) rather than one. An inventory item says so with
+        /// a flag (<see cref="InventoryItemBase.Flag.OBJECT_HAS_MULTIPLE_ITEMS"/>); code that has only the asset id has to ask
+        /// the asset, which says so in its binary header or, in the XML form, in its member elements.
+        /// </summary>
+        public bool IsCoalescedObjectAsset(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0)
+                return false;
+
+            ISerializationEngine engine;
+            if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+                return engine.InventoryObjectSerializer.IsValidCoalesced(bytes);
+
+            return Utils.BytesToString(bytes).Contains("<ColObjectMember", StringComparison.Ordinal);
+        }
+
         private CoalescedObject DoDeserializeCoalesced(UUID itemId, byte[] bytes)
         {
             CoalescedObject cobj;
