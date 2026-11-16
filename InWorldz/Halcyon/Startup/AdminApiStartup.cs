@@ -42,7 +42,7 @@ namespace OpenSim
 
         public void Initialize(OpenSimBase openSim)
         {
-            m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim));
+            m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim), () => !openSim.Health.IsShuttingDown);
         }
 
         /// <summary>The route groups the simulator serves. None until the token store and the console routes exist (brief 10 stages 2 to 4).</summary>

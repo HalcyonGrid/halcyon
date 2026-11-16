@@ -76,8 +76,9 @@ namespace Halcyon.AdminApi
 
         /// <param name="settings">The <c>[AdminApi]</c> section; its <see cref="AdminApiSettings.Problems"/> must be empty.</param>
         /// <param name="groups">The route groups this process serves.</param>
+        /// <param name="isUp">What <c>GET /v1/health</c> reports; null is always up. A check that throws is down.</param>
         /// <exception cref="ConfigException">The settings have a problem, or the TLS certificate cannot be loaded.</exception>
-        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups)
+        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -179,6 +180,7 @@ namespace Halcyon.AdminApi
                 m_app.UseCors();
 
             m_app.MapOpenApi("/{documentName}/openapi.json");
+            CoreEndpoints.Map(m_app, RouteGroups, isUp);
 
             foreach (AdminApiRouteGroup group in groupList)
                 group.Map(m_app.MapGroup("/" + Version + "/" + group.Name));
@@ -204,7 +206,7 @@ namespace Halcyon.AdminApi
         /// problem and throws when the API is enabled but cannot start.
         /// </summary>
         /// <exception cref="ConfigException">Enabled, and the settings have a problem.</exception>
-        public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups)
+        public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null)
         {
             AdminApiSettings settings = AdminApiSettings.FromConfig(source);
             if (!settings.Enabled)
@@ -221,7 +223,7 @@ namespace Halcyon.AdminApi
                 throw new ConfigException("The admin API is enabled but cannot start: " + String.Join(" ", problems));
             }
 
-            return new AdminApiServer(settings, groups);
+            return new AdminApiServer(settings, groups, isUp);
         }
 
         private static X509Certificate2 LoadCertificate(AdminApiSettings settings)

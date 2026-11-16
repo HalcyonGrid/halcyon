@@ -218,7 +218,10 @@ The admin API (ADR 0019, 0031): one HTTP/JSON API under `/v1`, on a Kestrel list
 from its configuration, and by the user and grid servers **from the environment only** (`HALCYON__ADMINAPI__ENABLED=true`
 and so on), so that a `Halcyon.toml` shared with a simulator does not start a second listener on the same address. Every
 process that enables it needs its own `listen` address. When it is enabled, a problem in this section stops start-up with
-the reason in the log.
+the reason in the log. Every process that serves it answers, without a credential, `GET /v1/health` (`{"status":"up"}`, or
+503 and `down` while it shuts down), `GET /v1/capabilities` (the route groups it serves) and `GET /v1/openapi.json` (the
+OpenAPI document of its routes); every error is `{"error": "code", "message": "..."}`. The container health endpoints
+(`/health/live` and the others, ADR 0028) stay on the process's main HTTP listener and are not part of this API.
 
 | Key | Default | What it does |
 | --- | --- | --- |
