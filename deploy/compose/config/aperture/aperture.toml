@@ -6,8 +6,8 @@ Address = "*"
 Port = 8000
 
 [AssetsRead]
-# Assets read from WHIP are kept here: /data is the one writable volume.
-CachePath = "/data/aperture-cache"
+# CachePath, where the assets read from WHIP are kept, is HALCYON__ASSETSREAD__CACHEPATH in compose.yaml: it is under /data,
+# the one writable volume, and a path of the container does not belong in a file the developer grid also runs on the host.
 Servers = "AssetWHIP1"
 
 [AssetWHIP1]

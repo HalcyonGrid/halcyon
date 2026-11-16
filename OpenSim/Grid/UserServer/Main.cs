@@ -84,6 +84,9 @@ namespace OpenSim.Grid.UserServer
 
         private bool m_useJwt;
 
+        /// <summary>[UserServer] startup_console_commands_file: a file of console commands to run at start-up.</summary>
+        private string m_startupCommandsFile;
+
         public static void Main(string[] args)
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).
@@ -169,6 +172,11 @@ namespace OpenSim.Grid.UserServer
             //PostInitialize the modules
             PostInitializeModules();
 
+            // Console commands to run once the modules have registered them, before the server counts as started:
+            // the Compose grids make their test account here (ADR 0028). Not set: nothing runs.
+            if (!String.IsNullOrEmpty(m_startupCommandsFile))
+                RunCommandScript(m_startupCommandsFile);
+
             //register http handlers and start http server
             m_log.Info("[STARTUP]: Starting HTTP process");
             RegisterHttpHandlers();
@@ -198,6 +206,7 @@ namespace OpenSim.Grid.UserServer
             defaultConfig.Merge(new EnvironmentConfigSource());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
+            m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
 
             // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
             Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));

@@ -17,6 +17,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Halcyon.Database/Halcyon.Database.csproj" />
+    <Project Path="tools/Halcyon.DevGrid/Halcyon.DevGrid.csproj" />
     <Project Path="tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" />
     <Project Path="tools/Chattel.SpeedTests/SpeedTests.csproj" />
   </Folder>
@@ -33,6 +34,7 @@
     <Project Path="tests/Halcyon.Configuration.Tests/Halcyon.Configuration.Tests.csproj" />
     <Project Path="tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj" />
     <Project Path="tests/Halcyon.Database.Tests/Halcyon.Database.Tests.csproj" />
+    <Project Path="tests/Halcyon.DevGrid.Tests/Halcyon.DevGrid.Tests.csproj" />
     <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
     <Project Path="tests/Halcyon.InventoryServer.Tests/Halcyon.InventoryServer.Tests.csproj" />
     <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />

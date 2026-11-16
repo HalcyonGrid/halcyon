@@ -13,7 +13,12 @@ mise run build          # dotnet build Halcyon.slnx
 mise run test           # unit tests, no containers
 mise run test:integration   # needs Docker
 mise run test:containers    # builds the images and the Compose test grid; needs Docker, takes minutes
+mise run grid:dev           # a grid in containers run from your build output; a build restarts what it changed
+mise run grid:host -- region-a   # one service on the host under dotnet watch (hot reload) or the debugger
 ```
+
+[docs/developing.md](docs/developing.md) describes running a grid while you work: the two ways, the ports, logging in
+as `Test User`, the debugger, hot reload and resetting.
 
 Use `mise exec -- dotnet ...` for anything else. Build output goes to
 `artifacts/`, never next to sources.
@@ -35,7 +40,8 @@ Use `mise exec -- dotnet ...` for anything else. Build output goes to
 | Halcyon (exe) | `InWorldz/Halcyon/` | The simulator. The composition root |
 | Halcyon.UserServer, .GridServer, .MessagingServer (exe) | `OpenSim/Grid/` | Grid services. Depend on Halcyon.Framework only |
 | Halcyon.InventoryServer (exe) | `OpenSim/Grid/InventoryServer/` | The inventory service (ADR inventory/0002): a stateless grid process that serves the viewer's inventory capabilities (AISv3, `InventoryAPIv3` and `LibraryAPIv3`, and the four fetch capabilities) from the inventory database the regions and the user server also write. ASP.NET Core on two ports: 8004 for viewers (capability URLs only), 8005 for the regions' control routes and the health endpoints. Regions register each agent's capability with it (`InventoryServiceModule`, `[InventoryService]` in `Halcyon.toml`). Its protocol is `docs/inventory/api.md`; sample `bin/inventoryserver.sample.toml`; tests in `tests/Halcyon.InventoryServer.Tests/` (unit and in-process HTTP, over an in-memory store with MySQL's version rules), end to end in `tests/Halcyon.ViewerTests/AisTests.cs`. Every AISv3 write goes through `CheckedInventoryStorage` (folder rules) and `OpenSim.Data.InventoryItemRules`. Depends on Halcyon.Framework only |
-| Deploy | `deploy/` | `docker/` (the Dockerfile with one target per image, the bake file, the container log4net configs) and `compose/` (the Compose test grid and the configuration it mounts). Read [docs/containers.md](docs/containers.md) before changing either; `mise run test:containers` checks them (it needs Docker and takes minutes) |
+| Deploy | `deploy/` | `docker/` (the Dockerfile with one target per image, the bake file, the container log4net configs) and `compose/` (the Compose test grid and the configuration it mounts; `compose.dev.yaml` is the developer-grid overlay that runs it from `artifacts/bin`). Read [docs/containers.md](docs/containers.md) before changing either; `mise run test:containers` checks them (it needs Docker and takes minutes) |
+| hc-devgrid | `tools/Halcyon.DevGrid/` | The host side of the developer grid ([docs/developing.md](docs/developing.md)): reads the compose definition as JSON, writes `run/<service>/` (configuration copied, run-time data linked, `.env`) and runs one service on the host under `dotnet watch`. Run by the `grid:*` mise tasks and the `.vscode` launch entries. Tests in `tests/Halcyon.DevGrid.Tests/`; `DeveloperGridTests` in `tests/Halcyon.ContainerTests/` brings the grid up |
 | Tests | `OpenSim/Framework/Tests/`, `OpenSim/Region/FrameworkTests/`, `tests/` (Phlox's are `tests/Halcyon.Phlox.Tests/`; LSL API and types `tests/Halcyon.Scripting.Tests/`) | NUnit. `Halcyon.Testing` holds the shared scene stand-ins; `SceneHelper.CreateFullScene` gives a complete scene with no database; `tests/Halcyon.Simulator.Tests/` covers the executable's start-up (launch-line configuration) |
 | Headless viewer tests | `tests/Halcyon.ViewerTests/` | A LibreMetaverse `GridClient` logs in to a real grid-mode simulator (MySQL, WHIP, the three grid servers, Aperture, started once per run) and does what a viewer does: `await using var viewer = await ViewerSession.LogIn(ViewerWorld.Current, account)`. Category `Integration`, so `mise run test:integration`. Every new viewer-facing capability or message gets a test here, and a line in [docs/viewer-validation.md](docs/viewer-validation.md); `capability-names.txt` is the committed list of capability names the seed offers (a change is deliberate: `HALCYON_UPDATE_CAPABILITIES=1`). The grid start-up is `TestGrid` in `tests/Halcyon.IntegrationTests`, compiled into both |
 
