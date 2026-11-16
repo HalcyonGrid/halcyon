@@ -700,18 +700,23 @@ namespace OpenSim.Region.Framework.Scenes
             // for a delete which is a *duplicate*. This can happen if the user deletes the TaskInventoryItem 
             // a *second* time before the viewer updates the Contents to remove it. This change just handle 
             // the itemID no longer being present in the items list.
+            // This runs on the script engine's thread when a script unloads, so the items are read and changed under the
+            // lock every other method takes (HalcyonGrid/halcyon#126).
             TaskInventoryItem item;
-            if (!m_items.TryGetValue(itemID, out item))
-                return;
+            lock (m_items)
+            {
+                if (!m_items.TryGetValue(itemID, out item))
+                    return;
 
-            InventoryType type = (InventoryType) item.InvType;
-            if (type == InventoryType.LSL) // Script
-                scriptUpdate = true;
-            if ((replaceArgs != null) && (replaceArgs.ReplacementItem != null))
-                newItem = replaceArgs.ReplacementItem;
+                InventoryType type = (InventoryType) item.InvType;
+                if (type == InventoryType.LSL) // Script
+                    scriptUpdate = true;
+                if ((replaceArgs != null) && (replaceArgs.ReplacementItem != null))
+                    newItem = replaceArgs.ReplacementItem;
 
-            if (m_items.Remove(itemID))
-                _removedItems.Add(itemID);
+                if (m_items.Remove(itemID))
+                    _removedItems.Add(itemID);
+            }
             m_inventorySerial++;
             m_part.TriggerScriptChangedEvent(Changed.INVENTORY);
             HasInventoryChanged = true;
@@ -755,11 +760,14 @@ namespace OpenSim.Region.Framework.Scenes
         private void HandleChangedScripts(TaskInventoryItem newItem, ReplaceItemArgs replaceArgs)
         {
             int scriptcount = 0;
-            foreach (TaskInventoryItem item in m_items.Values)
+            lock (m_items)
             {
-                if ((InventoryType)item.Type == InventoryType.LSL)
+                foreach (TaskInventoryItem item in m_items.Values)
                 {
-                    scriptcount++;
+                    if ((InventoryType)item.Type == InventoryType.LSL)
+                    {
+                        scriptcount++;
+                    }
                 }
             }
 
