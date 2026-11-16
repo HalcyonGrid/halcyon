@@ -251,7 +251,17 @@ namespace InWorldz.Phlox.Engine.Tests
         {
             string sealedText = Encrypt("hi there", "output codec", "base16").Substring(5);
             Assert.That(Decrypt("HAL2:" + sealedText, "output codec", "base16"), Is.EqualTo("hi there"));
-            Assert.That(Decrypt("HAL2:" + sealedText.ToUpperInvariant(), "output codec", "base16"), Is.EqualTo("hi there"), "hexadecimal in either case");
+            // the writer writes lower case, so that is the one spelling: a changed letter case is not a second valid text for
+            // the same ciphertext (a script that keeps the texts it has seen, as replay protection, would be fooled)
+            Assert.That(sealedText, Is.EqualTo(sealedText.ToLowerInvariant()), "what the writer writes");
+            Assert.That(Decrypt("HAL2:" + sealedText.ToUpperInvariant(), "output codec", "base16"), Is.EqualTo(""), "upper case");
+            int letter = sealedText.IndexOfAny("abcdef".ToCharArray());
+            Assert.That(letter, Is.GreaterThanOrEqualTo(0));
+            Assert.That(Decrypt("HAL2:" + sealedText.Substring(0, letter) + char.ToUpperInvariant(sealedText[letter]) + sealedText.Substring(letter + 1), "output codec", "base16"), Is.EqualTo(""), "one letter in upper case");
+            string asUuid = Encrypt("hi there", "output codec", "uuid").Substring(5);
+            Assert.That(Decrypt("HAL2:" + asUuid, "output codec", "uuid"), Is.EqualTo("hi there"));
+            Assert.That(asUuid, Is.EqualTo(asUuid.ToLowerInvariant()), "what the writer writes");
+            Assert.That(Decrypt("HAL2:" + asUuid.ToUpperInvariant(), "output codec", "uuid"), Is.EqualTo(""), "uuid in upper case");
             Assert.That(Decrypt("HAL2:" + sealedText + "0", "output codec", "base16"), Is.EqualTo(""), "a trailing digit the decoder would drop");
             Assert.That(Decrypt("HAL2:" + sealedText + "00", "output codec", "base16"), Is.EqualTo(""));
             Assert.That(Decrypt("HAL2:" + sealedText + "\n", "output codec", "base16"), Is.EqualTo(""));

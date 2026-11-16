@@ -70,7 +70,7 @@ A web service or another program can read and write it with these steps. A worke
 4. `C || T` = AES-256-GCM of `P` under the message key and nonce, with associated data the UTF-8 of the `"context"` (empty if there is none) and a 16-byte tag `T`.
 5. The text is `"HAL2:"` followed by the `"output codec"` encoding of `N || C || T`.
 
-A reader checks the prefix, decodes the rest, rejects anything shorter than 40 bytes, takes `N` from the front, derives the same two values, and opens the rest with the tag at the end. Halcyon accepts a codec text only in the exact spelling it writes (hexadecimal in either case); an extra digit, whitespace or dash makes the decryption fail.
+A reader checks the prefix, decodes the rest, rejects anything shorter than 40 bytes, takes `N` from the front, derives the same two values, and opens the rest with the tag at the end. Halcyon accepts a codec text only in the exact spelling it writes, letter for letter (`base16` and `uuid` in lower case, as it writes them; upper case is refused); an extra digit, whitespace or dash, or a changed letter case, makes the decryption fail. So one ciphertext has one valid text, and a script that remembers the texts it has seen (as protection against replay) is not fooled by a respelling.
 
 `HAL` followed by a digit and a colon is reserved for later versions. A reader that finds a prefix it does not know returns `""`.
 

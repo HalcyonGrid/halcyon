@@ -16101,9 +16101,10 @@ namespace InWorldz.Phlox.Engine
             }
 
             //
-            // Decode, accepting only the text Encode writes for those bytes (base16 and uuid in either case), so a
-            // ciphertext has exactly one spelling: the decoders drop a trailing odd digit, skip whitespace, ignore
-            // dashes, and read base4096 loosely, and an authenticated message must not be extendable in its encoding.
+            // Decode, accepting only the text Encode writes for those bytes, letter for letter (Encode writes base16 and uuid in
+            // lower case, so upper case is refused), so a ciphertext has exactly one spelling: the decoders drop a trailing odd
+            // digit, skip whitespace, ignore dashes, accept either case and read base4096 loosely, and an authenticated message
+            // must not be extendable or reshaped in its encoding, nor have a second valid text for one ciphertext.
             //
             public static byte[] DecodeStrict(string str, string codec)
             {
@@ -16111,9 +16112,7 @@ namespace InWorldz.Phlox.Engine
                 if (bytes == null) return null;
                 string again = Encode(bytes, codec);
                 if (again == null) return null;
-                string lower = codec.ToLower();
-                bool ignoreCase = lower == "base16" || lower == "uuid";
-                return String.Equals(again, str, ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? bytes : null;
+                return String.Equals(again, str, StringComparison.Ordinal) ? bytes : null;
             }
 
             //32 hexadecimal characters, a vector once its dashes are gone.
