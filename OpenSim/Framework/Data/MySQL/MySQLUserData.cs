@@ -34,6 +34,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
+using Halcyon.Security;
 using OpenSim.Framework;
 using OpenSim.Data.SimpleDB;
 using System.Text;
@@ -1169,6 +1170,40 @@ namespace OpenSim.Data.MySQL
             {
                 m_log.Error("[MySQLUserData.InWorldz]: Could not rehash the password of " + user + ": " + e.GetType().Name);
                 return false;
+            }
+        }
+
+        public override PasswordStats GetPasswordStats()
+        {
+            // Blocked first (the website's two markers), then the Argon2id accounts (hash equals marker), the rest are legacy.
+            const string blocked = "(`passwordHash` = 'NoPass' OR (`passwordSalt` <> '' AND `passwordSalt` = IFNULL(`email`, '')))";
+            const string argon = "(`passwordHash2` IS NOT NULL AND `passwordMarker` IS NOT NULL AND `passwordHash` = `passwordMarker`)";
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    List<Dictionary<string, string>> rows = conn.QueryWithResults(
+                        "SELECT " +
+                        "COALESCE(SUM(" + blocked + "), 0) AS blocked, " +
+                        "COALESCE(SUM(NOT " + blocked + " AND " + argon + "), 0) AS argon, " +
+                        "COALESCE(SUM(NOT " + blocked + " AND NOT " + argon + "), 0) AS legacy, " +
+                        "COALESCE(SUM(NOT " + blocked + " AND NOT " + argon + " AND `passwordSalt` = ''), 0) AS unsalted " +
+                        "FROM users");
+
+                    return new PasswordStats
+                    {
+                        Blocked = long.Parse(rows[0]["blocked"]),
+                        Argon2id = long.Parse(rows[0]["argon"]),
+                        LegacyOnly = long.Parse(rows[0]["legacy"]),
+                        UnsaltedLegacy = long.Parse(rows[0]["unsalted"]),
+                    };
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[MySQLUserData.InWorldz]: Could not count the password states: " + e.GetType().Name);
+                return null;
             }
         }
 

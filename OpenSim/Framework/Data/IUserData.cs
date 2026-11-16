@@ -141,6 +141,9 @@ namespace OpenSim.Data
         /// <summary>Replaces an Argon2id hash with a stronger one, only while the stored one is still <paramref name="expectedHash2"/> and still current.</summary>
         bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2);
 
+        /// <summary>Counts the accounts in each state of the password migration.</summary>
+        Halcyon.Security.PasswordStats GetPasswordStats();
+
         //bool UpdateUserInterests(UserInterestsData user);
 
         /// <summary>

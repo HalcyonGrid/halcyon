@@ -66,6 +66,9 @@ namespace Halcyon.IntegrationTests.Viewer
         public ChildProcess Aperture { get { return m_aperture; } }
         public ChildProcess InventoryServer { get { return m_inventory; } }
 
+        /// <summary>The user server, with its console open: tests type operator commands into it.</summary>
+        public ChildProcess UserServer { get { return m_grid.UserServer; } }
+
         /// <summary>The inventory service's viewer port, as the region gives it to viewers.</summary>
         public string InventoryPublicUrl { get; private set; }
 

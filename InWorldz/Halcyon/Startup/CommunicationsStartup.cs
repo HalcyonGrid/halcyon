@@ -78,6 +78,14 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
 
         public void PostInitialize()
         {
+            // Standalone mode keeps the accounts itself; a grid region has none to count (the user server logs its own).
+            if (m_log.IsDebugEnabled && m_commsManager?.UserAdminService is UserProfileManager users)
+            {
+                Halcyon.Security.PasswordStats stats = users.GetPasswordStats();
+                if (stats != null)
+                    m_log.DebugFormat("[STARTUP]: Passwords: {0}", stats);
+            }
+
             if (m_openSim.ApplicationRegistry.TryGet<IRegionCreator>(out m_regionCreator))
             {
                 m_regionCreator.OnNewRegionCreated += RegionCreated;

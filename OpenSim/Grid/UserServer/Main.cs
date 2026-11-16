@@ -236,6 +236,14 @@ namespace OpenSim.Grid.UserServer
             m_userDataBaseService.Initialize(this);
             RegisterInterface<UserDataBaseService>(m_userDataBaseService);
 
+            // Where the migration to Argon2id stands (ADR 0021), for an operator reading the log at debug level.
+            if (m_log.IsDebugEnabled)
+            {
+                Halcyon.Security.PasswordStats stats = m_userDataBaseService.GetPasswordStats();
+                if (stats != null)
+                    m_log.DebugFormat("[STARTUP]: Passwords: {0}", stats);
+            }
+
             //TODO: change these modules so they fetch the databaseService class in the PostInitialize method
             m_userManager = new Modules.UserManager(m_userDataBaseService);
             m_userManager.Initialize(this);

@@ -1222,6 +1222,12 @@ namespace OpenSim.Framework.Communications
             Passwords.CheckUnknownAccount();
         }
 
+        /// <summary>How many accounts are in each state of the password migration.</summary>
+        public Halcyon.Security.PasswordStats GetPasswordStats()
+        {
+            return m_storage.GetPasswordStats();
+        }
+
         /// <summary>
         /// Add a new user
         /// </summary>

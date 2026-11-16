@@ -245,6 +245,17 @@ namespace OpenSim.Framework.Communications
             return false;
         }
 
+        public virtual Halcyon.Security.PasswordStats GetPasswordStats()
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                Halcyon.Security.PasswordStats stats = plugin.GetPasswordStats();
+                if (stats != null)
+                    return stats;
+            }
+            return null;
+        }
+
         public virtual bool UpdateUserProfileData(UserProfileData profile)
         {
             // m_log.DebugFormat("[USERSTORAGE]: UpdateUserProfileData plugin request for {0} {1}", profile.ID, profile.Name);

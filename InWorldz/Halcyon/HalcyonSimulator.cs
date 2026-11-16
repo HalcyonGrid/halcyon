@@ -37,6 +37,7 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
+using OpenSim.Framework.Communications;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Console;
 using OpenSim.Framework.Statistics;
@@ -462,6 +463,11 @@ namespace OpenSim
                 m_console.Commands.AddCommand("region", false, "reset user password",
                                               "reset user password [<first> [<last> [<password>]]]",
                                               "Reset a user password", HandleResetUserPassword);
+
+                m_console.Commands.AddCommand("region", false, "show password-stats",
+                                              "show password-stats",
+                                              "Show how many accounts have an Argon2id password hash, how many only the legacy one, and how many are blocked",
+                                              HandleShowPasswordStats);
             }
 
             m_console.Commands.AddCommand("region", false, "get script status",
@@ -904,6 +910,20 @@ namespace OpenSim
             {
                 m_console.Notice("Reset user password is not available in grid mode, use the user-server.");
             }
+        }
+
+        /// <summary>The state of the migration to Argon2id (ADR 0021); the user server has the same command in grid mode.</summary>
+        protected void HandleShowPasswordStats(string module, string[] cmd)
+        {
+            UserProfileManager users = m_commsManager.UserAdminService as UserProfileManager;
+            if (users == null)
+            {
+                m_console.Notice("Password statistics are kept by the user server.");
+                return;
+            }
+
+            Halcyon.Security.PasswordStats stats = users.GetPasswordStats();
+            m_console.Notice(stats == null ? "The password statistics could not be read from the user database." : stats.ToString() + ".");
         }
 
         /// <summary>

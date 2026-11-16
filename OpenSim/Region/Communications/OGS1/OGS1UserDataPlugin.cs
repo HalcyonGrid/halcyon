@@ -260,6 +260,11 @@ namespace OpenSim.Region.Communications.OGS1
             return false;
         }
 
+        public Halcyon.Security.PasswordStats GetPasswordStats()
+        {
+            return null;
+        }
+
         public virtual bool UpdateUserProfile(UserProfileData userProfile)
         {
             m_log.Debug("[OGS1 USER SERVICES]: Asking UserServer to update profile.");

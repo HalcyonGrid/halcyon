@@ -506,6 +506,51 @@ namespace Halcyon.IntegrationTests
             Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("after the upgrade")), Is.True);
         }
 
+        // ---- the numbers an operator watches ----
+
+        [Test]
+        public void PasswordStatsCountEachStateOfTheMigration()
+        {
+            // The database is shared with other tests, so this counts what it adds.
+            PasswordStats before = s_users.GetPasswordStats();
+            TestLoginService login = Login();
+
+            Account unsalted = Register();                       // legacy, no salt: what a website registers
+            Account salted = Register();
+            WebsiteResets(salted, Password, "0123abcd0123abcd0123abcd0123abcd");   // legacy with a salt
+            Account noPass = Register();
+            Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", noPass);                    // blocked
+            Account blocked = Register();
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", blocked);                      // blocked too
+            Account upgraded = Register();
+            Assert.That(login.LogIn(upgraded.First, upgraded.Last, AsViewerSends(Password)), Is.True);   // Argon2id
+            Account reset = Register();
+            Assert.That(login.LogIn(reset.First, reset.Last, AsViewerSends(Password)), Is.True);
+            WebsiteResets(reset, "reset after the upgrade");                                              // legacy again
+
+            PasswordStats after = s_users.GetPasswordStats();
+
+            Assert.That(after.Argon2id - before.Argon2id, Is.EqualTo(1), "Argon2id");
+            Assert.That(after.LegacyOnly - before.LegacyOnly, Is.EqualTo(3), "legacy only: unsalted, salted, and the one a website reset");
+            Assert.That(after.UnsaltedLegacy - before.UnsaltedLegacy, Is.EqualTo(2), "of which unsalted");
+            Assert.That(after.Blocked - before.Blocked, Is.EqualTo(2), "blocked");
+            Assert.That(after.Total - before.Total, Is.EqualTo(6));
+            Assert.That(after.ToString(), Does.Contain("with Argon2id").And.Contain("unsalted").And.Contain("blocked"));
+        }
+
+        [Test]
+        public void ANullEmailDoesNotHideAnAccountFromTheCounts()
+        {
+            PasswordStats before = s_users.GetPasswordStats();
+            Account account = Register();
+            Sql("UPDATE users SET email = NULL WHERE UUID = @id", account);
+
+            PasswordStats after = s_users.GetPasswordStats();
+
+            Assert.That(after.Total - before.Total, Is.EqualTo(1));
+            Assert.That(after.LegacyOnly - before.LegacyOnly, Is.EqualTo(1));
+        }
+
         [Test]
         public void ADatabaseWithoutTheColumnsIsRefusedWithTheCommandToRun()
         {
