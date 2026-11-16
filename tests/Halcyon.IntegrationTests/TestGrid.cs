@@ -179,8 +179,28 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        /// <summary>
+        /// Starts a second copy of the user server on a port of its own, over the same database and with the same grid
+        /// and messaging servers, and returns once it answers /health/ready. Its URL is <c>http://127.0.0.1:port/</c>.
+        /// </summary>
+        /// <param name="configure">Changes to the copy's Halcyon.toml before it is written, or null.</param>
+        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null)
+        {
+            GridEndpoints own = new GridEndpoints
+            {
+                UserServerPort = ChildProcess.FreeTcpPort(),
+                GridServerPort = Endpoints.GridServerPort,
+                MessagingServerPort = Endpoints.MessagingServerPort,
+            };
+
+            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own), false, configure);
+            await copy.WaitForReady(own.UserServerPort, TimeSpan.FromSeconds(60));
+            return (copy, own.UserServerPort);
+        }
+
         /// <summary>Starts one grid server (or the user server) in a directory of its own with the configuration it reads.</summary>
-        public ChildProcess StartGridServer(string project, string configFileName, string configuration, bool console = false)
+        /// <param name="configureToml">Changes to the Halcyon.toml the process reads, or null.</param>
+        public ChildProcess StartGridServer(string project, string configFileName, string configuration, bool console = false, Action<ConfigSource> configureToml = null)
         {
             string directory = NewDirectory("halcyon-grid-" + project + "-");
 
@@ -190,6 +210,7 @@ namespace Halcyon.IntegrationTests
             ConfigSource halcyonConfig = new ConfigSource();
             halcyonConfig.AddConfig("Startup").Set("core_connection_string", HalcyonDatabase.CoreConnectionString);
             halcyonConfig.AddConfig("Inventory");
+            configureToml?.Invoke(halcyonConfig);
             TomlConfigSource.Write(halcyonConfig, Path.Combine(directory, "Halcyon.toml"));
 
             // The user server reads the library description from the working directory.
