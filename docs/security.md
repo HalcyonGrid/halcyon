@@ -77,6 +77,10 @@ The `[Security]` section of `Halcyon.toml`, read by the user server (where a gri
 | `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
 | `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
 | `throttle_viewer_logins` | `true` | Throttle viewer logins by account name and by address (below). |
+| `throttle_viewer_name_failures`, `throttle_viewer_address_failures` | `20`, `120` | Failed viewer logins as one name from one address, and from one address whatever the name, in the window (below). |
+| `throttle_admin_name_failures`, `throttle_admin_address_failures` | `10`, `30` | The same for the admin API's login. |
+| `throttle_window_minutes` | `15` | How long a failure counts, for all four limits (1 to 1440). |
+| `throttle_slowing_max_seconds` | `3` | The most a failed login's answer is held back (0 to 30; 0 is off). |
 | `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
 
 The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
@@ -127,6 +131,19 @@ owner of "Grid Owner" logging in by failing a few logins for that name.** The de
 | --- | --- | --- | --- | --- |
 | Viewer | 20 | 120 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
 | Admin API | 10 | 30 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+
+These are the defaults; the four limits, the window and the longest slowing are [Security] settings (the table in
+"Settings" above; each is checked at start-up and a value out of range stops it with the key named).
+
+**Behind a reverse proxy or a load balancer** every login reaches Halcyon from the proxy's address, and Halcyon does **not**
+read `X-Forwarded-For` or any other forwarded header (a client could write whatever it liked there, so trusting one without
+knowing the proxy would let an attacker pick the address it is counted under). So all your users share one address: the
+address limit then counts everyone's failures together, and the pair (name, address) is the same for everyone, which means
+**someone behind the same proxy can lock any name out for the window**, which is the lockout the design above prevents
+everywhere else. Until the real client address is read from a configured proxy (handoff brief 35 stage 2), either raise
+`throttle_viewer_address_failures` and `throttle_viewer_name_failures` (and the admin pair) to what a whole grid's typos
+can reach and rate-limit per client at the proxy, or set `throttle_viewer_logins = false` and rely on the proxy. The admin API's
+login is behind the same proxy if it has one: its limits are the two `throttle_admin_*` keys.
 
 **What this does not stop.** Guessing a password from many addresses at once (a botnet) is *slowed*, by the delay and by
 the cost of every Argon2id check, but not stopped: each address still gets its own tries, and no per-name refusal is

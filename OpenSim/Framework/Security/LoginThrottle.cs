@@ -106,6 +106,48 @@ namespace Halcyon.Security
         /// <summary>Viewer logins: generous.</summary>
         public static readonly ThrottleLimits Viewer = new ThrottleLimits(20, 120, TimeSpan.FromMinutes(15));
 
+        /// <summary>The viewer login's limits from <c>[Security]</c> (<c>throttle_viewer_name_failures</c>, <c>throttle_viewer_address_failures</c>, <c>throttle_window_minutes</c>, <c>throttle_slowing_max_seconds</c>); the defaults when absent.</summary>
+        /// <exception cref="ArgumentException">A value is out of range; the message names the key.</exception>
+        public static ThrottleLimits ForViewer(IConfig security)
+        {
+            return From(security, "viewer", Viewer);
+        }
+
+        /// <summary>The admin API login's limits from <c>[Security]</c> (<c>throttle_admin_name_failures</c>, <c>throttle_admin_address_failures</c>, and the two shared keys).</summary>
+        /// <exception cref="ArgumentException">A value is out of range; the message names the key.</exception>
+        public static ThrottleLimits ForAdmin(IConfig security)
+        {
+            return From(security, "admin", AdminApi);
+        }
+
+        private static ThrottleLimits From(IConfig security, string kind, ThrottleLimits defaults)
+        {
+            if (security == null)
+                return defaults;
+
+            int perName = Read(security, "throttle_" + kind + "_name_failures", defaults.PerNameAndAddress, 1, MaxLimit);
+            int perAddress = Read(security, "throttle_" + kind + "_address_failures", defaults.PerAddress, 1, MaxLimit);
+            int minutes = Read(security, "throttle_window_minutes", (int)defaults.Window.TotalMinutes, 1, 24 * 60);
+            int slowing = Read(security, "throttle_slowing_max_seconds", (int)defaults.DelayMax.TotalSeconds, 0, 30);
+            return defaults with
+            {
+                PerNameAndAddress = perName,
+                PerAddress = perAddress,
+                Window = TimeSpan.FromMinutes(minutes),
+                DelayMax = TimeSpan.FromSeconds(slowing),
+            };
+        }
+
+        private const int MaxLimit = 1000000;
+
+        private static int Read(IConfig security, string key, int fallback, int min, int max)
+        {
+            int value = security.GetInt(key, fallback);
+            if (value < min || value > max)
+                throw new ArgumentException("[Security] " + key + " must be " + min + " to " + max + ".");
+            return value;
+        }
+
         /// <summary>Failures against a name, from anywhere, before the answer to a failed login is delayed.</summary>
         public int DelayAfterNameFailures { get; init; } = 5;
 
@@ -276,7 +318,7 @@ namespace Halcyon.Security
                 return;
             }
 
-            s_viewer = new LoginThrottle(counters ?? new MemoryThrottleCounters(), ThrottleLimits.Viewer, "viewer");
+            s_viewer = new LoginThrottle(counters ?? new MemoryThrottleCounters(), ThrottleLimits.ForViewer(security), "viewer");
         }
     }
 }

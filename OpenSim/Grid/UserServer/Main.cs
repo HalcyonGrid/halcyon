@@ -199,7 +199,7 @@ namespace OpenSim.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, new[]
                 {
-                    Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings)),
+                    Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
                     Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 },
                 () => !Health.IsShuttingDown);

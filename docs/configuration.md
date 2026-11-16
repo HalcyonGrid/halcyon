@@ -207,7 +207,13 @@ and, in standalone mode, the simulator.
 | `argon2_iterations` | `2` | Passes over that memory. |
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
-| `throttle_viewer_logins` | `true` | Throttle viewer logins: 20 attempts per name and 120 failures per address in 15 minutes; see [security.md](security.md#throttled-logins). |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins; see [security.md](security.md#throttled-logins). |
+| `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. |
+| `throttle_viewer_address_failures` | `120` | Failed viewer logins from one address, whatever the name, in the window, before that address is refused. |
+| `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts it: the user server, and a standalone simulator). |
+| `throttle_admin_address_failures` | `30` | |
+| `throttle_window_minutes` | `15` | How long a failure counts, for all four limits. 1 to 1440. |
+| `throttle_slowing_max_seconds` | `3` | The longest the answer to a failed login is held back as failures against its name pile up (a slowing, never a refusal). 0 to 30; 0 switches it off. |
 | `legacy_password_hashes` | `allow` | `deny` refuses accounts that still have only the old MD5 hash until their password is reset. |
 
 ## [UserServer]

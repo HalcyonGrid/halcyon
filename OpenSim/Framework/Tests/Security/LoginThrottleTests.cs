@@ -210,6 +210,77 @@ namespace OpenSim.Framework.Tests.Security
             Assert.That((await counters.IncrementAsync("k0", TimeSpan.FromMinutes(1))).Count, Is.EqualTo(1), "swept, so it starts again");
         }
 
+        private static IConfig Security(params (string Key, object Value)[] values)
+        {
+            IConfigSource source = new ConfigSource();
+            IConfig config = source.AddConfig("Security");
+            foreach ((string key, object value) in values)
+                config.Set(key, value);
+            return config;
+        }
+
+        [Test]
+        public void TheLimitsAreSecuritySettingsAndTheirDefaultsAreTheOldConstants()
+        {
+            // Review F2: no [Security] section, or none of the keys, gives what was built in.
+            Assert.That(ThrottleLimits.ForViewer(null), Is.EqualTo(ThrottleLimits.Viewer));
+            Assert.That(ThrottleLimits.ForAdmin(null), Is.EqualTo(ThrottleLimits.AdminApi));
+            Assert.That(ThrottleLimits.ForViewer(Security()), Is.EqualTo(ThrottleLimits.Viewer));
+            Assert.That(ThrottleLimits.ForAdmin(Security()), Is.EqualTo(ThrottleLimits.AdminApi));
+            Assert.That((ThrottleLimits.Viewer.PerNameAndAddress, ThrottleLimits.Viewer.PerAddress, ThrottleLimits.Viewer.Window), Is.EqualTo((20, 120, TimeSpan.FromMinutes(15))));
+            Assert.That((ThrottleLimits.AdminApi.PerNameAndAddress, ThrottleLimits.AdminApi.PerAddress, ThrottleLimits.AdminApi.Window), Is.EqualTo((10, 30, TimeSpan.FromMinutes(15))));
+        }
+
+        [Test]
+        public void TheLimitsAreReadFromTheSecuritySection()
+        {
+            IConfig security = Security(
+                ("throttle_viewer_name_failures", 40), ("throttle_viewer_address_failures", 1000),
+                ("throttle_admin_name_failures", 7), ("throttle_admin_address_failures", 70),
+                ("throttle_window_minutes", 5), ("throttle_slowing_max_seconds", 2));
+
+            ThrottleLimits viewer = ThrottleLimits.ForViewer(security);
+            ThrottleLimits admin = ThrottleLimits.ForAdmin(security);
+
+            Assert.That((viewer.PerNameAndAddress, viewer.PerAddress, viewer.Window, viewer.DelayMax), Is.EqualTo((40, 1000, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(2))));
+            Assert.That((admin.PerNameAndAddress, admin.PerAddress, admin.Window, admin.DelayMax), Is.EqualTo((7, 70, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(2))));
+            Assert.That(ThrottleLimits.ForViewer(Security(("throttle_slowing_max_seconds", 0))).DelayMax, Is.EqualTo(TimeSpan.Zero), "0 switches the slowing off");
+        }
+
+        [Test]
+        public void ALimitThatCannotWorkIsRefusedWithTheKeyNamed()
+        {
+            foreach ((string key, object value) in new (string, object)[]
+            {
+                ("throttle_viewer_name_failures", 0), ("throttle_viewer_address_failures", -1), ("throttle_admin_name_failures", 0),
+                ("throttle_admin_address_failures", 1000001), ("throttle_window_minutes", 0), ("throttle_window_minutes", 1441),
+                ("throttle_slowing_max_seconds", -1), ("throttle_slowing_max_seconds", 31),
+            })
+            {
+                Func<IConfig, ThrottleLimits> read = key.Contains("viewer") ? ThrottleLimits.ForViewer : ThrottleLimits.ForAdmin;
+                ArgumentException e = Assert.Throws<ArgumentException>(() => read(Security((key, value))), key + " = " + value);
+                Assert.That(e.Message, Does.Contain(key));
+            }
+        }
+
+        [Test]
+        public void TheViewerThrottleUsesTheConfiguredLimits()
+        {
+            LoginThrottle before = LoginThrottle.Viewer;
+            try
+            {
+                LoginThrottle.ConfigureViewer(Security(("throttle_viewer_name_failures", 3), ("throttle_window_minutes", 2)), null);
+                Assert.That(LoginThrottle.Viewer.Limits.PerNameAndAddress, Is.EqualTo(3));
+                Assert.That(LoginThrottle.Viewer.Limits.Window, Is.EqualTo(TimeSpan.FromMinutes(2)));
+            }
+            finally
+            {
+                LoginThrottle.ConfigureViewer(null, null);
+                if (before == null)
+                    LoginThrottle.ConfigureViewer(Off(), null);
+            }
+        }
+
         private static IConfig Off()
         {
             IConfigSource source = new ConfigSource();

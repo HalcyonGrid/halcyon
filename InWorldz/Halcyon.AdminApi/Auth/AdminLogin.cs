@@ -132,6 +132,13 @@ namespace Halcyon.AdminApi.Auth
         private readonly AdminAccounts m_accounts;
         private readonly AdminApiSettings m_settings;
 
+        /// <param name="security">The <c>[Security]</c> section, for the throttle's limits (<see cref="ThrottleLimits.ForAdmin"/>); null: the defaults.</param>
+        public AdminLogin(AdminAccounts accounts, AdminApiSettings settings, Halcyon.Configuration.IConfig security)
+            : this(accounts, settings)
+        {
+            Limits = ThrottleLimits.ForAdmin(security);
+        }
+
         public AdminLogin(AdminAccounts accounts, AdminApiSettings settings)
         {
             m_accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));

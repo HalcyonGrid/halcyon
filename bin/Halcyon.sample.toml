@@ -243,6 +243,16 @@
     #  "deny": such an account is refused until its password is reset; use it once the active users have logged in.
     #legacy_password_hashes = "allow"
     #throttle_viewer_logins = true
+    # The throttle's limits (docs/security.md "Throttled logins"). Failures of one name from one address, and of one address
+    #  whatever the name, in the window; behind a reverse proxy every login comes from the proxy's address until the real
+    #  client address is read, so raise these (or turn the throttle off) there. Each key is checked at start-up.
+    #throttle_viewer_name_failures = 20
+    #throttle_viewer_address_failures = 120
+    #throttle_admin_name_failures = 10
+    #throttle_admin_address_failures = 30
+    #throttle_window_minutes = 15
+    # The most the answer to a failed login is held back as failures against its name pile up; 0 switches it off.
+    #throttle_slowing_max_seconds = 3
 
 # The admin API (ADR 0019, docs/configuration.md): HTTP/JSON under /v1 on a listener of its own. Off by default. Every
 #  process that serves it needs its own listen address. The user and grid servers read these keys from the environment

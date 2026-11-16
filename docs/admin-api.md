@@ -45,6 +45,15 @@ as usual. See [security.md](security.md#throttled-logins) for the design, the vi
 it does not stop: **guessing spread over many addresses is slowed by the delay and by the cost of checking an Argon2id
 password, not stopped**, so an administrator's password must be long and not guessable.
 
+The limits are `[Security]` settings (`throttle_admin_name_failures` 10, `throttle_admin_address_failures` 30,
+`throttle_window_minutes` 15 and `throttle_slowing_max_seconds` 3; see [configuration.md](configuration.md)), read by the process
+that serves the login. **If the API is behind a reverse proxy or a load balancer**, the address Halcyon sees is the proxy's,
+for everyone, and it does not read forwarded headers (so a client cannot choose the address it is counted under): everyone
+then shares one address and one (name, address) pair, so anyone who can reach the login can lock the administrator's
+name out for the window. Until the real client address is read from a configured proxy (handoff brief 35 stage 2), put the
+login behind a proxy that rate-limits per client and raise the two limits, or reach the login directly (from the
+administrators' network). A service token is not affected by any of this.
+
 ## Scopes
 
 | Scope | Allows |
