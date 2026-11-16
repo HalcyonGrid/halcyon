@@ -160,6 +160,20 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task RevokeAll_NeverLowersAMarkerAlreadyAhead()
+        {
+            // The marker another call wrote, or one written before the server's clock stepped back (review M1).
+            Guid user = Guid.NewGuid();
+            long ahead = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+            await Inspect.StringSetAsync("halcyon:notbefore:" + user.ToString("D"), ahead);
+
+            DateTimeOffset marker = await Store.RevokeAllAsync(user);
+
+            Assert.That(marker.ToUnixTimeMilliseconds(), Is.EqualTo(ahead), "the marker in force is returned");
+            Assert.That((long)await Inspect.StringGetAsync("halcyon:notbefore:" + user.ToString("D")), Is.EqualTo(ahead));
+        }
+
+        [Test]
         public async Task Throttle_ACounterLeftWithoutAnExpiryGetsOne()
         {
             string key = "name:" + Guid.NewGuid().ToString("N");

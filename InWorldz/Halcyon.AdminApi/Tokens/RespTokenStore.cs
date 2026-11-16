@@ -36,7 +36,7 @@ namespace Halcyon.AdminApi.Tokens
     /// <summary>
     /// The token store on a RESP server (ADR 0019 point 4; <c>[AdminApi] token_store = "resp"</c>): Valkey, Garnet or
     /// Redis, shared by every process of a grid, through StackExchange.Redis. Plain commands only (strings, sorted sets,
-    /// <c>MULTI</c>/<c>EXEC</c>, <c>TIME</c>): no scripting and no modules, so each server's default configuration works.
+    /// <c>MULTI</c>/<c>EXEC</c> with <c>WATCH</c>, <c>TIME</c>): no scripting and no modules, so each server's default configuration works.
     ///
     /// Keys:
     /// <list type="bullet">
@@ -299,11 +299,31 @@ namespace Halcyon.AdminApi.Tokens
         {
             return Guard(async () =>
             {
-                long marker = TokenRules.NotBeforeFor(await ServerNow());
-                await m_db.StringSetAsync(NotBeforeKey(userId), marker);
-                return DateTimeOffset.FromUnixTimeMilliseconds(marker);
+                // The marker only ever moves forward: two revocations at once, or one after the server's clock stepped back,
+                // must not write an older marker over a newer one and so bring tokens back (review M1). A compare-and-set
+                // without scripting: WATCH the key (a transaction condition), and retry if another writer got in first.
+                RedisKey key = NotBeforeKey(userId);
+                for (int attempt = 0; attempt < MaxMarkerAttempts; attempt++)
+                {
+                    long wanted = TokenRules.NotBeforeFor(await ServerNow());
+                    RedisValue existing = await m_db.StringGetAsync(key);
+                    long current;
+                    if (!existing.IsNull && existing.TryParse(out current) && current >= wanted)
+                        return DateTimeOffset.FromUnixTimeMilliseconds(current);
+
+                    // Absent, older, or not a number (which refuses everything until now, as the new marker does): replace it.
+                    ITransaction transaction = m_db.CreateTransaction();
+                    transaction.AddCondition(existing.IsNull ? Condition.KeyNotExists(key) : Condition.StringEqual(key, existing));
+                    _ = transaction.StringSetAsync(key, wanted);
+                    if (await transaction.ExecuteAsync())
+                        return DateTimeOffset.FromUnixTimeMilliseconds(wanted);
+                }
+
+                throw new RedisException("The not-valid-before marker kept changing under the revocation.");
             });
         }
+
+        private const int MaxMarkerAttempts = 32;
 
         public Task<TokenSummary> FindAsync(string tokenId)
         {

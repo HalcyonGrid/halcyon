@@ -375,6 +375,28 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await Store.ValidateAsync(after.Token)).IsValid, Is.False);
         }
 
+        [Test]
+        public async Task RevokeAll_ConcurrentCallsNeverLowerTheMarker()
+        {
+            // Two writers of the marker at once (an administrator's revoke-all and the permission-change hook): whichever
+            // lands last must not write an older marker over a newer one (review M1).
+            Guid user = Guid.NewGuid();
+            for (int round = 0; round < 5; round++)
+            {
+                DateTimeOffset[] markers = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Run(() => Store.RevokeAllAsync(user))));
+                DateTimeOffset highest = markers.Max();
+
+                // A token issued just before the highest marker any call returned must be refused: the marker in force is at least that.
+                DateTimeOffset now = await Store.NowAsync();
+                DateTimeOffset justBefore = highest - TimeSpan.FromMilliseconds(1);
+                if (justBefore > now)
+                    justBefore = now;
+                IssuedToken token = await Store.CreateAsync(Login(user, hydratedAt: justBefore));
+                Assert.That((await Store.ValidateAsync(token.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked), "round " + round);
+                Assert.That(await Store.RevokeAllAsync(user), Is.GreaterThanOrEqualTo(highest), "round " + round);
+            }
+        }
+
         // ---- the issue floor (review M2) ----
 
         [Test]
