@@ -590,6 +590,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_iwGiveMoney,           //525
 				Shim_iwStandTarget,         //526
 				Shim_iwLinkStandTarget,     //527
+				Shim_llGetAnimationOverride,//528
+				Shim_llSetAnimationOverride,//529
+				Shim_llResetAnimationOverride,//530
         };
 
         public void SetScriptEventFlags()
