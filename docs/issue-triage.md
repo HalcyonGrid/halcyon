@@ -26,9 +26,9 @@ removed or replaced), **covered** (a brief will do it), **quick** (a real defect
 | --- | --- | --- | --- |
 | 1 | Ubuntu install package | **feature** | Owner (2026-11-13): deliver a container image per service and spin grids up with Docker Compose or Kubernetes, instead of a .deb/PPA. Brief 12's `grid init` would emit Compose and Kubernetes definitions beside the systemd units. Needs a brief. |
 | 2 | PhysX on Linux | **obsolete** | Jolt replaces PhysX (ADR physics/0002, brief 01) |
-| 3 | CRLF in scripts on Windows only | **bug** | Scripts and notecards should hold LF only, as in SL; find where the server writes CRLF, normalize on save |
+| 3 | CRLF in scripts on Windows only | **fixed** | 3c34196a. Nothing in the server writes CRLF; it arrives in the viewer's upload and was stored as given. Owner's decision: normalise on save, altering stored data is allowed. `AssetStore.AddAsset` (where every save path ends) makes a script's or notecard's line endings LF (`TextAssetLineEndings`); a notecard's `Text length` is rewritten. Assets already stored are not converted. The compiler already dropped carriage returns from a literal, so the script of the issue gives `"Halo\nWhirld"` (test in `ModernCompiler`). Tests: `TextAssetLineEndingsTests`, `TextAssetSavePathTests`. |
 | 4 | `"\r"` fails to compile | **fixed** | 1859b328 (ADR phlox/0009). Comments: the failure covered every escape, not just `\r`; ADR phlox/0009 accepts any character after a backslash. |
-| 5 | Scripts/notecards saved with CRLF | **bug** | Same root as #3 |
+| 5 | Scripts/notecards saved with CRLF | **fixed** | 3c34196a, same fix as #3. A notecard whose header lines ended in CRLF also read as empty to `llGetNotecardLine` (the reader wants a line that is exactly `{`); test `NotecardLineEndingTests`. |
 | 6 | Grid services read Halcyon.ini from the local folder | **covered** | Brief 07 (TOML layering and the readers of Halcyon.ini) |
 | 7 | .NET Core | **fixed** | .NET 11 (ADR 0008) |
 | 8 | Default wearables/Library items blocked by owner check | **bug** | Library items are shared; the owner check must allow them. Comment: a grid works around it with a Grid Library user account whose inventory is copied into new accounts. |
@@ -118,4 +118,4 @@ Defects found while working that have no GitHub issue, so no row above. Nothing 
 
 ## Counts
 
-85 in all: fixed 15 (3 of them pull requests; the eight quick rows were fixed by brief 24 session 2), obsolete 3, covered by a brief 20, quick 0, bug 27, feature 6, won't do 7, owner 7.
+85 in all: fixed 17 (3 of them pull requests; the eight quick rows were fixed by brief 24 session 2; #3 and #5 by the CRLF fix), obsolete 3, covered by a brief 20, quick 0, bug 25, feature 6, won't do 7, owner 7.

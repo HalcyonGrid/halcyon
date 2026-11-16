@@ -109,3 +109,10 @@ Reading the toolkit's source to build them showed the following; none of it is a
   (it never did) and the folder it entered once (it raised it twice); an item move raises the folder it left too.
   Versions are read as 32-bit numbers, as the column is. Viewers refetch less; the schema is unchanged (ADR
   inventory/0002 point 8).
+- **Scripts and notecards are stored with LF line endings only** (HalcyonGrid/halcyon#3, #5). Every save path ends in
+  `AssetStore.AddAsset`, which now turns a script's or notecard's `\r\n` into `\n` (and a notecard's `Text length` header to the
+  new byte count) before the asset is written; a lone `\r` and the escape `"\r"` in a script are untouched. This is a stored-data
+  change by the owner's decision, for assets saved from now on, and it reaches every writer of those asset types, archive loads
+  included. Assets already stored keep the CRLF they have: nothing converts on read, and the compiler and the notecard reader
+  already ignore the carriage returns, so they still work. Software that reads these assets from the asset store must expect `\n`
+  (`TextAssetLineEndingsTests`, `TextAssetSavePathTests`).
