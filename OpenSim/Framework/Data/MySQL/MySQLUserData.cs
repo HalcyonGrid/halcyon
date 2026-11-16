@@ -190,7 +190,7 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         /// <param name="reader">An active database reader</param>
         /// <returns>A user profile</returns>
-        private UserProfileData readUserRow(IDataReader reader)
+        internal static UserProfileData readUserRow(IDataReader reader)
         {
             UserProfileData retval = new UserProfileData();
 
@@ -211,15 +211,16 @@ namespace OpenSim.Data.MySQL
                 retval.PasswordScheme = reader.IsDBNull(reader.GetOrdinal("passwordScheme")) ? (int?)null : Convert.ToInt32(reader["passwordScheme"]);
                 retval.PasswordMarker = reader.IsDBNull(reader.GetOrdinal("passwordMarker")) ? null : (string)reader["passwordMarker"];
 
-                retval.HomeRegion = Convert.ToUInt64(reader["homeRegion"].ToString());
+                // These columns are nullable (HalcyonGrid/halcyon#129): NULL reads as unset.
+                retval.HomeRegion = reader.IsDBNull(reader.GetOrdinal("homeRegion")) ? 0UL : Convert.ToUInt64(reader["homeRegion"].ToString());
                 retval.HomeLocation = new Vector3(
-                    Convert.ToSingle(reader["homeLocationX"].ToString()),
-                    Convert.ToSingle(reader["homeLocationY"].ToString()),
-                    Convert.ToSingle(reader["homeLocationZ"].ToString()));
+                    ReadNullableSingle(reader, "homeLocationX"),
+                    ReadNullableSingle(reader, "homeLocationY"),
+                    ReadNullableSingle(reader, "homeLocationZ"));
                 retval.HomeLookAt = new Vector3(
-                    Convert.ToSingle(reader["homeLookAtX"].ToString()),
-                    Convert.ToSingle(reader["homeLookAtY"].ToString()),
-                    Convert.ToSingle(reader["homeLookAtZ"].ToString()));
+                    ReadNullableSingle(reader, "homeLookAtX"),
+                    ReadNullableSingle(reader, "homeLookAtY"),
+                    ReadNullableSingle(reader, "homeLookAtZ"));
 
                 UUID regionID = UUID.Zero;
                 UUID.TryParse(reader["homeRegionID"].ToString(), out regionID); // it's ok if it doesn't work; just use UUID.Zero
@@ -228,8 +229,8 @@ namespace OpenSim.Data.MySQL
                 retval.Created = Convert.ToInt32(reader["created"].ToString());
                 retval.LastLogin = Convert.ToInt32(reader["lastLogin"].ToString());
 
-                retval.UserInventoryURI = (string)reader["userInventoryURI"];
-                retval.UserAssetURI = (string)reader["userAssetURI"];
+                retval.UserInventoryURI = reader.IsDBNull(reader.GetOrdinal("userInventoryURI")) ? String.Empty : (string)reader["userInventoryURI"];
+                retval.UserAssetURI = reader.IsDBNull(reader.GetOrdinal("userAssetURI")) ? String.Empty : (string)reader["userAssetURI"];
 
                 if (reader.IsDBNull(reader.GetOrdinal("profileAboutText")))
                     retval.AboutText = String.Empty;
@@ -301,6 +302,11 @@ namespace OpenSim.Data.MySQL
             return retval;
         }
 
+        private static float ReadNullableSingle(IDataReader reader, string column)
+        {
+            return reader.IsDBNull(reader.GetOrdinal(column)) ? 0f : Convert.ToSingle(reader[column].ToString());
+        }
+
         public override UserProfileData GetUserByName(string user, string last)
         {
             try
@@ -314,7 +320,7 @@ namespace OpenSim.Data.MySQL
                     string query = "SELECT * FROM " + m_usersTableName + " WHERE username = ?first AND lastname = ?second";
                     using (IDataReader reader = conn.QueryAndUseReader(query, param))
                     {
-                        UserProfileData row = this.readUserRow(reader);
+                        UserProfileData row = readUserRow(reader);
                         return row;
                     }
                 }
@@ -592,7 +598,7 @@ namespace OpenSim.Data.MySQL
                 {
                     using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_usersTableName + " WHERE UUID = ?uuid", param))
                     {
-                        UserProfileData row = this.readUserRow(reader);
+                        UserProfileData row = readUserRow(reader);
 
                         return row;
                     }
