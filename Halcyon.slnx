@@ -13,6 +13,7 @@
     <Project Path="OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" />
     <Project Path="OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" />
     <Project Path="OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" />
+    <Project Path="OpenSim/Grid/ServiceHost/Halcyon.ServiceHost.csproj" />
     <Project Path="OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" />
     <Project Path="OpenSim/Region/Halcyon.Region.csproj" />
   </Folder>
@@ -42,6 +43,7 @@
     <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
     <Project Path="tests/Halcyon.Physics.Tests/Halcyon.Physics.Tests.csproj" />
     <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
+    <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />
     <Project Path="tests/Halcyon.Simulator.Tests/Halcyon.Simulator.Tests.csproj" />
     <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
     <Project Path="tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj" />

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The service host's own tests (ADR 0033 point 4): its health endpoints, shutdown sequence, configuration layers, region
+    token, admin API hook and error handling, with a trivial service in process on a free port, and the shutdown sequence
+    again in a real process (Halcyon.OfflineMessages, the first service built on the host).
+
+    Contract/ is the contract-test scaffolding every service's own tests compile in (HealthContract, TokenContract,
+    GoldenJson, LogCapture), as the integration tests' ChildProcess is compiled into the viewer tests: see docs/service-host.md.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.ServiceHost.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../OpenSim/Grid/ServiceHost/Halcyon.ServiceHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>
