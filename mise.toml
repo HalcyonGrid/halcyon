@@ -69,7 +69,8 @@ run = [
   echo
   echo "The grid is ready."
   echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
-  echo "  No account yet? docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
+  echo "  Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
+  echo "  More accounts: docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
   echo "  (detach with Ctrl-P Ctrl-Q; see deploy/compose/README.md)"
   '''
 ]
@@ -82,6 +83,43 @@ run = "docker compose -f deploy/compose/compose.yaml down"
 [tasks."grid:logs"]
 description = "Follow the logs of the Compose test grid (name a service to follow only that one)"
 run = "docker compose -f deploy/compose/compose.yaml logs -f"
+
+# The developer grid (ADR 0028, docs/developing.md): the Compose test grid run from your build output. No image is built.
+# `up --wait` and `--watch` cannot be combined (Compose 5.7), so the grid is brought up and then watched.
+[tasks."grid:dev"]
+description = "Developer grid: build, start the grid from your build output, wait until it is ready, then restart services when a build changes their output (Ctrl-C stops watching; the grid keeps running)"
+depends = ["build"]
+run = [
+  "dotnet run --project tools/Halcyon.DevGrid -- prepare",
+  "dotnet run --project tools/Halcyon.DevGrid -- compose up --wait",
+  '''
+  echo
+  echo "The developer grid is ready."
+  echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
+  echo "  Watching artifacts/bin: edit, then 'mise run build'; the affected services restart. Ctrl-C stops watching, not the grid."
+  ''',
+  "dotnet run --project tools/Halcyon.DevGrid -- compose watch --no-up",
+]
+
+[tasks."grid:dev:down"]
+description = "Stop the developer grid (keeps its database and assets)"
+run = "dotnet run --project tools/Halcyon.DevGrid -- compose down --remove-orphans"
+
+[tasks."grid:dev:reset"]
+description = "Stop the developer grid and delete its database, assets and the state under run/<service>/var"
+run = [
+  "dotnet run --project tools/Halcyon.DevGrid -- compose down --volumes --remove-orphans",
+  "dotnet run --project tools/Halcyon.DevGrid -- reset-state",
+]
+
+# mise run grid:host -- region-a        (add --no-watch for a plain `dotnet run`)
+[tasks."grid:host"]
+description = "Run one service of the developer grid on the host under dotnet watch (hot reload): mise run grid:host -- <service>"
+run = "dotnet run --project tools/Halcyon.DevGrid -- host"
+
+[tasks."grid:container"]
+description = "Put a service back in its container after grid:host: mise run grid:container -- <service>"
+run = "dotnet run --project tools/Halcyon.DevGrid -- container"
 
 [tasks.format]
 description = "Apply the repo's .editorconfig formatting"
