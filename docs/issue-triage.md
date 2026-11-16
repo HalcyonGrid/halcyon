@@ -118,4 +118,4 @@ Defects found while working that have no GitHub issue, so no row above. Nothing 
 
 ## Counts
 
-85 in all: fixed 6 (3 of them pull requests), obsolete 3, covered by a brief 21, quick 8, bug 27, feature 6, won't do 7, owner 7.
+85 in all: fixed 7 (3 of them pull requests), obsolete 3, covered by a brief 20, quick 8, bug 27, feature 6, won't do 7, owner 7.
