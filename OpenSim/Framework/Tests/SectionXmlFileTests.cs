@@ -82,5 +82,38 @@ namespace OpenSim.Framework.Tests
 
             Assert.Throws<XmlException>(() => SectionXmlFile.Read(_path));
         }
+
+        [Test]
+        public void TheScriptsLibraryHoldsNoOpenSimOnlyScripts()
+        {
+            // HalcyonGrid/halcyon#128: osTextBoard, osWeatherMap and GrafittiBoard call functions Halcyon does not have.
+            string root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "bin"));
+            string folders = Path.Combine(root, "inventory", "ScriptsLibrary", "ScriptsLibraryFolders.xml");
+            string items = Path.Combine(root, "inventory", "ScriptsLibrary", "ScriptsLibraryItems.xml");
+            string assets = Path.Combine(root, "assets", "ScriptsAssetSet", "ScriptsAssetSet.xml");
+            if (!File.Exists(folders) || !File.Exists(items) || !File.Exists(assets))
+                Assert.Ignore("bin/ not found from the test directory");
+
+            string[] removed = { "osTextBoard", "osWeatherMap", "GrafittiBoard" };
+            ConfigSource folderSource = SectionXmlFile.Read(folders);
+            ConfigSource itemSource = SectionXmlFile.Read(items);
+            ConfigSource assetSource = SectionXmlFile.Read(assets);
+
+            foreach (IConfig folder in folderSource.Configs)
+                Assert.That(folder.GetString("name"), Is.Not.EqualTo("OpenSim Specific Scripts"));
+            foreach (string name in removed)
+            {
+                Assert.That(itemSource.Configs[name], Is.Null, name + " in the library items");
+                Assert.That(assetSource.Configs[name], Is.Null, name + " in the asset set");
+                Assert.That(File.Exists(Path.Combine(root, "assets", "ScriptsAssetSet", name + ".lsl")), Is.False, name + ".lsl");
+            }
+
+            // and no item is left in a folder that is gone
+            System.Collections.Generic.HashSet<string> folderIds = new System.Collections.Generic.HashSet<string>();
+            foreach (IConfig folder in folderSource.Configs)
+                folderIds.Add(folder.GetString("folderID"));
+            foreach (IConfig item in itemSource.Configs)
+                Assert.That(folderIds, Does.Contain(item.GetString("folderID")), "the folder of " + item.Name);
+        }
     }
 }
