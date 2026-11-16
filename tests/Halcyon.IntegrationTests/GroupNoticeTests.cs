@@ -310,6 +310,33 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_transfer.Sent, Is.Empty);
         }
 
+        [Test]
+        public void ANoticeWhoseMessageHasNoBarIsRefusedWithAnAlertAndNothingIsThrownOrStored([Values("no bar here", "", null)] string text)
+        {
+            // Review of brief 33, finding 4: Substring(0, IndexOf('|')) threw ArgumentOutOfRangeException into the IM
+            // pipeline for a message without the bar between the subject and the text (and NullReferenceException for none).
+            InventoryItemBase notecard = SendersNotecard("Never copied");
+            GridInstantMessage im = NoticeIM("x", "y", AttachmentBucket(m_sender.AgentId, notecard.ID));
+            im.message = text;
+
+            Assert.That(() => SendNotice(im), Throws.Nothing);
+
+            Assert.That(m_sender.Alerts, Is.EqualTo(new[] { "Notice could not be read." }));
+            Assert.That(Notices(), Is.Empty);
+            Assert.That(m_transfer.Sent, Is.Empty);
+            Assert.That(GroupInventoryItems(), Is.Zero, "nothing was copied into the group's inventory either");
+        }
+
+        /// <summary>How many items the group's inventory holds (its items are stored under the group's id).</summary>
+        private int GroupInventoryItems()
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                return Convert.ToInt32(new MySqlCommand("SELECT COUNT(*) FROM inventoryitems WHERE avatarID = '" + m_group + "'", connection).ExecuteScalar());
+            }
+        }
+
         // ---- the notice without one, and buckets nobody can read ----
 
         [Test]

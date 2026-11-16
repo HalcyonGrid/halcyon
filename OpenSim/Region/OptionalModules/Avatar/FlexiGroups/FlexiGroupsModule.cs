@@ -582,8 +582,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
 
                 UUID NoticeID = UUID.Random();
-                string Subject = im.message.Substring(0, im.message.IndexOf('|'));
-                string Message = im.message.Substring(Subject.Length + 1);
+                // The viewer sends "subject|message". Input from the viewer: a message without the bar is refused, never thrown on.
+                int bar = im.message == null ? -1 : im.message.IndexOf('|');
+                if (bar < 0)
+                {
+                    // Ids and the length only: an IM can be private.
+                    m_log.ErrorFormat("[GROUPS]: Notice for group {0} from {1} has no subject separator ({2} characters); refused",
+                        GroupID, im.fromAgentID, im.message == null ? 0 : im.message.Length);
+                    if (remoteClient != null)
+                        remoteClient.SendAgentAlertMessage("Notice could not be read.", false);
+                    return;
+                }
+                string Subject = im.message.Substring(0, bar);
+                string Message = im.message.Substring(bar + 1);
 
                 byte[] bucket;
 
