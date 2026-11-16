@@ -150,6 +150,14 @@ namespace Halcyon.AdminApi.Auth
 
         public ThrottleLimits Limits { get; set; } = ThrottleLimits.AdminApi;
 
+        /// <summary>Waits until <see cref="FailureFloor"/> has passed since <paramref name="started"/>; no wait when it already has.</summary>
+        public async Task HoldToFloorAsync(Stopwatch started)
+        {
+            TimeSpan left = FailureFloor - started.Elapsed;
+            if (left > TimeSpan.Zero)
+                await Task.Delay(left);
+        }
+
         /// <summary>What a login came to. <see cref="Issued"/> is set on success; otherwise <see cref="Throttled"/> says whether it was counted out.</summary>
         public sealed class Outcome
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,6 +51,18 @@ namespace Halcyon.AdminApi.Auth
         }
 
         private static async Task<Results<Ok<NewTokenResult>, JsonHttpResult<ApiError>>> Login(AdminLogin login, LoginRequest body, HttpContext context, ITokenStore store)
+        {
+            // Review F8: every way a login can fail, not only refused credentials (a body it cannot use, a throttled caller, a store
+            // that is down), is answered no sooner than the floor after the request began. A path that already waited that long
+            // (a refused password, with the slowing of the name's failures) is not made to wait again.
+            Stopwatch started = Stopwatch.StartNew();
+            Results<Ok<NewTokenResult>, JsonHttpResult<ApiError>> result = await LoginCore(login, body, context, store);
+            if (!(result.Result is Ok<NewTokenResult>))
+                await login.HoldToFloorAsync(started);
+            return result;
+        }
+
+        private static async Task<Results<Ok<NewTokenResult>, JsonHttpResult<ApiError>>> LoginCore(AdminLogin login, LoginRequest body, HttpContext context, ITokenStore store)
         {
             if (body == null || String.IsNullOrWhiteSpace(body.Name) || String.IsNullOrEmpty(body.Password)
                 || body.Name.Length > AdminLogin.MaxNameLength || body.Password.Length > AdminLogin.MaxPasswordLength)

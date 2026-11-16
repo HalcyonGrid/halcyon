@@ -44,7 +44,7 @@ when this happens. Each hook call waits at most two seconds for the store; a sto
 **Refusals say nothing.** Every refused token, whether malformed, unknown, revoked or expired, and a request without one, gets
 the same `401` with `WWW-Authenticate: Bearer` and the same body. Every failed login, whether the name does not exist, the
 password is wrong, the account is blocked or its god level is too low, gets the same `401 invalid_credentials`, no sooner than a
-second after it was sent. A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
+second after it was sent; **so does every other way a login can fail**: a body it cannot use (`400`), a throttled caller (`429`) and a token store that is down (`503`), each held to the same second (once, not added to the wait of a refused password). A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
 every request that needs a token is refused with `503 unavailable` (fail closed); viewers and regions are not affected.
 
 **Logins are throttled**, and in a way that a stranger cannot use to lock an account out (avatar names are public).

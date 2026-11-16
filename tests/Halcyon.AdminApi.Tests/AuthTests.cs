@@ -136,6 +136,35 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(error, Is.EqualTo("invalid_credentials"));
         }
 
+        [Test]
+        public async Task Login_EveryFailurePathTakesTheSameFloorNotJustWrongCredentials()
+        {
+            // Review F8: the floor was on refused credentials only; a malformed body, a missing field, a throttled login and a store that
+            // is down answered at once, which also let a throttled caller hammer the store at full speed. None sleeps twice.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(1, 100));
+            TimeSpan floor = auth.Login.FailureFloor;
+
+            async Task<TimeSpan> Time(Func<Task<HttpResponseMessage>> request, HttpStatusCode expected, string why)
+            {
+                Stopwatch timer = Stopwatch.StartNew();
+                using HttpResponseMessage response = await request();
+                TimeSpan took = timer.Elapsed;
+                Assert.That(response.StatusCode, Is.EqualTo(expected), why);
+                Assert.That(took, Is.GreaterThanOrEqualTo(floor - TimeSpan.FromMilliseconds(20)), why + ": at least the floor");
+                Assert.That(took, Is.LessThan(floor + floor + TimeSpan.FromMilliseconds(400)), why + ": the floor once, not twice");
+                return took;
+            }
+
+            await Time(() => auth.Http.PostAsync("/v1/auth/login", System.Net.Http.Json.JsonContent.Create(new { name = "Grid Owner" })), HttpStatusCode.BadRequest, "a missing password");
+            await Time(() => auth.Http.PostAsync("/v1/auth/login", System.Net.Http.Json.JsonContent.Create(new { name = "", password = "x" })), HttpStatusCode.BadRequest, "an empty name");
+            await Time(() => auth.PostLogin("Grid Owner", "wrong"), HttpStatusCode.Unauthorized, "a wrong password");
+            await Time(() => auth.PostLogin("Grid Owner", AuthFixture.Password), HttpStatusCode.TooManyRequests, "throttled, right password");
+            await Time(() => auth.PostLogin("Grid Owner", "wrong"), HttpStatusCode.TooManyRequests, "throttled, wrong password");
+
+            auth.Store.Down = true;
+            await Time(() => auth.PostLogin("Someone Else", "x"), HttpStatusCode.ServiceUnavailable, "the store is down");
+        }
+
         private static readonly IPAddress Attacker = IPAddress.Parse("203.0.113.7");
         private static readonly IPAddress OwnersHome = IPAddress.Parse("198.51.100.20");
 
