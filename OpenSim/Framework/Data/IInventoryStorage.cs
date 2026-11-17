@@ -40,6 +40,10 @@ namespace OpenSim.Data
     /// The writes that change a folder's contents return the new version of each folder they raised, as the database's
     /// atomic increment returned it (ADR inventory/0002 point 8): a version is never computed by a caller, and a caller
     /// that sends one to a viewer takes it from here or reads it from the store.
+    ///
+    /// A write that the store did not complete throws <see cref="InventoryWriteFailedException"/> (the fixed text, nothing else:
+    /// docs/inventory/write-failures.md); an empty result is not a failure, it is a write that had nothing to write. A throw may still
+    /// have committed (the connection can drop during the commit): a caller that must not lose something prefers a duplicate.
     /// </summary>
     public interface IInventoryStorage
     {

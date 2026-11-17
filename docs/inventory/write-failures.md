@@ -4,9 +4,9 @@ Handoff brief 36. This page is the audit of every caller of an inventory write, 
 write fails, and the test that pins it. It is written for the reader who changes one of these callers, or reviews the
 change, and asks "what happens here when the store does not complete a write?".
 
-Status of this page: the audit and the policy of the region-side callers are as built in the first
-session of brief 36. The store's own change (`MysqlStorageImpl.Write` throws), the removal of the read-backs and the
-rest of the documentation are the second session; where a row says "stage 3" it is not done yet.
+Status of this page: as built at the end of handoff brief 36 (stages 0 to 4 and the fixes of the review of the first
+session): the storage throws, the read-backs are gone, every caller below is guarded. Where a row says "stage 3" the change
+is `MysqlStorageImpl.Write` throwing, now done.
 
 ## The defect
 
@@ -19,12 +19,25 @@ after a copy that was never made, a payment followed an item that was never crea
 
 ## The policy
 
-1. **A failed write throws the existing `OpenSim.Framework.InventoryStorageException`** (plain, not a subclass), with
-   the fixed message "The inventory store did not complete the change." and no inner exception, no error details, no SQL,
-   no name, no id. The cause is logged once, at the throw site (stage 3). A refusal is one of its three subclasses
-   (`InventoryObjectMissingException`, `InventorySecurityException`, `InventoryRuleException`); a caller that must tell
-   a failure from a refusal lets those three through and acts on the plain one.
-   `InventoryWriteGuard.IsFailure` is that test.
+1. **A failed write throws `OpenSim.Framework.InventoryWriteFailedException`**, a sealed subclass of
+   `InventoryStorageException`, with the fixed message "The inventory store did not complete the change." and no inner
+   exception, no error details, no SQL, no name, no id. The cause is logged once, at the throw site
+   (`MysqlStorageImpl.Write`): the write's description (a verb and ids), the number of attempts and, for a MySQL error, its
+   type, number and state, never its message; any other exception is a bug of ours and is logged whole. A refusal is one of
+   the three other subclasses (`InventoryObjectMissingException`, `InventorySecurityException`, `InventoryRuleException`);
+   a caller that must tell a failure from a refusal lets those three through and acts on anything else
+   (`InventoryStorageException.IsRefusal`, `InventoryWriteGuard.IsFailure`). A **failed read** (no root for the skeleton,
+   "Unable to read item") is a plain `InventoryStorageException`, not this type, so the AISv3 503 "did not complete the
+   change" is only ever the answer to a write; reads keep their own answers.
+1a. **A limit: a throw may still have committed.** A connection that drops while the commit is on its way back may have
+   committed: the exception says "no commit was reported", which cannot be proved to mean "no commit". So no caller may
+   lose something on a failure: **a duplicate is preferred to a loss.** `DeliverItem` reads the no-copy original again before
+   it takes the recipient's copy back (if the original is gone the give stands; if it cannot be read the copy is kept and
+   the possible duplicate is logged); a take whose item committed but was reported failed leaves the object in the scene and
+   a copy in inventory; a notice whose item committed but was reported failed leaves an orphan item in the group's inventory
+   (it is not purged: nothing points at it). Pinned by `IfTheSenderSideDeleteCommittedButReportedFailure...`,
+   `IfTheRecipientsAddCommittedButReportedFailure...` and `ATakeWhoseItemCommittedButReportedFailure...`
+   (`FailingWritesInventoryStorage.CommitThenThrow`).
 2. **An empty result is not a failure.** A write that has nothing to write (an item with no folder; a folder row that is
    gone) still returns an empty set. "Failure" is exactly "the transaction did not commit".
 3. **AISv3 answers `503`** with "The inventory store did not complete the change.", not `500` (`500` is a bug in the
@@ -64,12 +77,12 @@ another project is named.
 
 | # | Where | Call | Before | Policy / now |
 | --- | --- | --- | --- | --- |
-| S1 | `MysqlStorageImpl.cs` `Write` (the one place) | eight call sites: `addInventoryItem`, `updateInventoryItem`, `deleteInventoryItem`, `addInventoryFolder`, `updateInventoryFolder`, `moveInventoryFolder`, `deleteFolderContents`, `deleteInventoryFolder` | logs `{what} failed: {e}` (whole exception) and returns the empty set | stage 3: throws the plain exception, logs type, `Number` and `SqlState` only |
-| S2 | `MysqlStorageImpl.addInventoryFolder` | zero folder ID | logs, returns the empty set | stage 3: `InventoryRuleException("ZeroFolderId", ...)`, as the checked storage does |
-| S3 | `MysqlStorageImpl.deleteInventoryFolder` | `getFolderHierarchy` returns null on a database failure, then used inside the lambda | `NullReferenceException` inside the transaction, swallowed | stage 3: throws the plain exception before the transaction opens |
+| S1 | `MysqlStorageImpl.cs` `Write` (the one place) | eight call sites: `addInventoryItem`, `updateInventoryItem`, `deleteInventoryItem`, `addInventoryFolder`, `updateInventoryFolder`, `moveInventoryFolder`, `deleteFolderContents`, `deleteInventoryFolder` | logged `{what} failed: {e}` (whole exception) and returned the empty set | **throws `InventoryWriteFailedException`** after the eighth deadlock or for any other failure; one log line (ids, attempts, MySQL type/number/state). `InventoryWriteFailureTests`: each write, no half-applied state (five), the deadlock rerun (a trigger signalling 1213 works) and exactly eight attempts |
+| S2 | `MysqlStorageImpl.addInventoryFolder` | zero folder ID | logs, returns the empty set | throws `InventoryRuleException("ZeroFolderId", ...)`, as the checked storage does |
+| S3 | `MysqlStorageImpl.deleteInventoryFolder` | `getFolderHierarchy` returns null on a database failure, then used inside the lambda | `NullReferenceException` inside the transaction, swallowed | throws `InventoryWriteFailedException` before it opens the transaction (one log line with the folder id) |
 | S4 | `MysqlStorageImpl.deleteFolderContents(conn, id)` | the same `getFolderHierarchy` | as S3, inside the transaction | rolls back, thrown by `Write` (a bug in our code logs its full exception) |
 | S5 | `MysqlInventoryStorage.PurgeFolders`, `PurgeItems`, `ActivateGestures`, `DeactivateGestures` | loops of single writes | swallowed per item | stop at the first failure and propagate (policy 6) |
-| S6 | `CheckedInventoryStorage.PurgeItems`, `MysqlInventoryStorage.GetItems` | `PurgeItems` calls `_storage.GetItems`, which the MySQL storage throws `NotImplementedException` for | | **Pre-existing and dead: reported, not fixed** (hypothesis 4). Likewise `SendFolderToTrash` / `SendItemToTrash` dereference a null trash folder |
+| S6 | `CheckedInventoryStorage.PurgeItems`, `MysqlInventoryStorage.GetItems` | `PurgeItems` calls `_storage.GetItems`, which the MySQL storage throws `NotImplementedException` for | | **Pre-existing and dead: reported, not fixed** (hypothesis 4). Likewise `SendFolderToTrash` / `SendItemToTrash` of the MySQL storage dereference a null Trash folder (an account with none; every guarded caller that reaches them has found the trash folder first). **Fixed** because a guarded caller could reach them: `CheckedInventoryStorage.PurgeItem`, `SendItemToTrash`, `PurgeFolderContents` and `ModifyAndMoveItem` threw `NullReferenceException` for a row that is not there; they now throw `InventoryObjectMissingException` (a refusal) |
 
 ### AISv3 (the inventory service)
 
@@ -132,7 +145,7 @@ another project is named.
 
 | # | Where | Call | Before | Policy / now |
 | --- | --- | --- | --- | --- |
-| G1 | `FlexiGroupsModule.StoreGroupItem`, `FindCreateGroupStorage` | `storage.CreateFolder`, `CreateItem`, then a read-back (`FindItem`, retried once) | the read-back proved the write | already catches the plain exception and refuses the notice; stage 3 removes the read-back. **Not touched in session 1: another session edits this file** |
+| G1 | `FlexiGroupsModule.StoreGroupItem`, `FindCreateGroupStorage` | `storage.CreateFolder`, `CreateItem`, then a read-back (`FindItem`, retried once) | the read-back proved the write | the read-back (and its retry) is removed: the create throws and `StoreGroupItem`'s existing catch refuses the notice. A write that committed but was reported failed leaves an orphan item in the group's inventory (policy 1a) |
 | G2 | `FlexiGroupsModule.PurgeGroupItem` | `PurgeItem` inside `catch (Exception)` | logged | already guarded |
 | G3 | `FlexiGroupsModule` `OnInstantMessage` (the `|`) | | the brief 33 review fixed it (no bar or null message: logged, alerted, nothing stored) | confirmed covered by `GroupNoticeTests` (the test names are in the report) |
 | G4 | recipient delivery | see Q2 | | |
@@ -141,8 +154,8 @@ another project is named.
 
 | # | Where | Call | Before | Policy / now |
 | --- | --- | --- | --- | --- |
-| L1 | `InventoryAccountMaintenance.RepairRoot` 87, 97, 104, 112 (`CreateFolder`, `SetFolderParent`) | | create swallowed; `RequireStored` read back | stage 3 removes `RequireStored`: the create throws, `LoginService` refuses the login. **The no-folders branch takes its partial tree back** (`PurgeFolder` of the skeleton's root, one transaction) before rethrowing, because a half skeleton is one zero-parent root that the repair would never complete; the next login builds a whole one (`AnAccountWithNoFoldersWhoseSkeletonStopsHalfWay...`). The "no type-8 folder" branch creates one folder (nothing half-made) and the `SetFolderParent` moves are each idempotent: a failure part-way is finished by the next login |
-| L2 | `InventoryAccountMaintenance.EnsureSystemFolders` 236 | `CreateFolder`, then a read-back that logged and **continued** | the login went on without the folder | stage 3: the create throws and the login is refused |
+| L1 | `InventoryAccountMaintenance.RepairRoot` 87, 97, 104, 112 (`CreateFolder`, `SetFolderParent`) | | create swallowed; `RequireStored` read back | `RequireStored` is gone (stage 3): the create throws, `LoginService` refuses the login. **The no-folders branch takes its partial tree back** (`PurgeFolder` of the skeleton's root, one transaction) before rethrowing, because a half skeleton is one zero-parent root that the repair would never complete; the next login builds a whole one (`AnAccountWithNoFoldersWhoseSkeletonStopsHalfWay...`). The "no type-8 folder" branch creates one folder (nothing half-made) and the `SetFolderParent` moves are each idempotent: a failure part-way is finished by the next login |
+| L2 | `InventoryAccountMaintenance.EnsureSystemFolders` 236 | `CreateFolder`, then a read-back that logged and **continued** | the login went on without the folder | the read-back is gone: the create throws and the login is refused (`ALoginWhoseSystemFolderTheStoreFailsToCreate...` against the real store: it used to log and carry on without the folder) |
 | L3 | `LoginService.GetInventorySkeleton` | `PrepareForLogin`, inside `catch (Exception)` that answers `CreateLoginInventoryFailedResponse` and records `inventory_failed` | | **already guarded; no change in `LoginService`.** `AddActiveGestures` is a read |
 | L4 | `UserProfileManager.AddUser` -> `CreateInventorySkel` (raw storage) | `storage.CreateFolder` in a loop | a skeleton that stopped half-way left a half-applied inventory | policy 7. Callers: `UserServerCommandModule` 250, `AccountRoutes` 138 (admin API), `LLStandaloneLoginService` 88, `HalcyonSimulator` 1429: each already handles `UUID.Zero` |
 
@@ -170,6 +183,38 @@ another project is named.
 | `Scene.Inventory.cs` 1102 (COF clean-up) | **changed**: logs ids, no exception text |
 | `Scene.Inventory.cs` 1162 (`GetCurrentOutfitFolder`), 1828 (`MoveTaskInventoryItems`: the root lookup) | reads |
 
+## Gives, takes and alerts, as reviewed
+
+- **One alert per request.** `InventoryWriteGuard.OneAlertPerRequest` is a per-thread scope: within it a failed write for the
+  same viewer is logged each time and alerted once when the scope ends. `LLClientView` wraps the packets that name many items
+  or folders (move, copy, remove of items and folders, remove-objects): a failed Empty Trash or multi-delete is one alert.
+  A give of a folder alerts the sender once, not once per item (`Scene.GiveOutcome` carries "the store failed" up to the
+  caller; `InventoryTransferModule` then alerts once with the guard's text and not with "Can't find item to give").
+  An item update queued on the inventory write pool alerts per item (each is its own queued work item).
+- **Takes and returns, object by object.** `Scene.StoreToInventory` stores unit by unit and reports which groups were stored;
+  `AsyncSceneObjectGroupDeleter` deletes only those from the scene and restores the rest
+  (`SceneObjectGroup.RestoreAfterFailedDerez`), because `DeleteToInventory` has already told the viewers that every object has
+  gone. A stored copy is deleted from the scene and an unstored one is restored: a no-copy object is never in two places and
+  never invisible. **Limit:** the serialization that a take does stops the scripts in the object; the script engine has no
+  restart for a derez stop, so a restored object's scripts stay stopped until it is reset.
+- **Money.** `AvatarCurrency` charges after `PerformObjectBuy` returns true (case 2 and case 3 now return false when the
+  item or the contents were not stored). A caps upload is charged after its asset and its item are stored; a charge that
+  throws after that is logged by type and the viewer is told, and the upload stands. `AssetXferUploader` already charged
+  after the add. The mesh upload charge is a separate path.
+- **Accounts.** `AddUser` answers the account's real id when only its starting inventory fails (the row exists; a retry is
+  refused with "name taken", correctly), logs once, and purges the partial skeleton; `RepairRoot` does the same when its
+  no-folders skeleton stops half-way. The admin API answers `201` with `"inventory": "pending"`; the first login builds the
+  inventory.
+- **Attachments.** `AttachObjectAssetStore` sets the object's item id only after the item was stored.
+
+## Read-side follow-ups (not changed here)
+
+- `ActivateGestures` and `DeactivateGestures` of the MySQL storage read each item through `getInventoryItem`, which swallows
+  its own exceptions and answers null, so a failed read skips the gesture silently before any write is attempted. The writes
+  are guarded; the read is a follow-up.
+- `FindRootFolder` in `FlexiGroupsModule` swallows a failed read and the module then creates a new root for the group.
+- `UpdateUserAppearance` and `AddOrUpdateBotOutfit` log and return normally (policy 8).
+
 ## Which test pins which row
 
 Region-side rows are pinned by `InventoryWriteFailureHandlerTests` (the real MySQL storage wrapped in
@@ -196,6 +241,13 @@ the guard itself by `InventoryWriteGuardTests` (`OpenSim/Region/FrameworkTests/`
 | L1, L2, L3 | `ALoginWhoseSystemFolderCannotBeCreatedIsRefusedAndTheNextOneBuildsIt` (the storage-level `PrepareForLogin` throws, and the next call builds what is missing); `LoginService.GetInventorySkeleton`'s `catch (Exception)` is read, not run through a login (stage 3 runs a real login against a trigger) |
 | L4 | `AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersZero` |
 | R1 | `TheArchiveLoaderStopsWhenTheStoreFailsToCreateAFolder` |
+| T1 (review A4) | `ATakeTheStoreFailsToWriteLeavesTheObjectVisibleInTheSceneAndATakeWorksOnceTheStoreDoes`, `AReturnOfTwoObjectsWhoseSecondCopyCannotBeStoredDeletesOnlyTheFirstAndAlertsOnce` |
+| H15 case 3, H12 (A1, A5) | `ABuyOfContentsTheStoreFailsToWrite...`, `ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor`, `ACapsUploadThatWorksIsChargedForOnceAfterTheAdd` |
+| L1 (A2), L4 (A3) | `AnAccountWithNoFoldersWhoseSkeletonStopsHalfWay...`, `AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersItsRealId`, `AdminApiAccountRoutesTests.AnAccountWhoseStartingInventoryCannotBeCreated...` |
+| A7 | `AisTests.AReadFailureOfTheStoreIsNotAWriteFailureAndKeepsItsOwnAnswer` |
+| A8 | `AGiveWhoseWriteTheStoreFailsToComplete...`, `AnAttachmentWhoseItemTheStoreFailsToWrite...`, `SeveralItemMovesOfOneRequestAlertOnce`, `InventoryWriteGuardTests.SeveralFailedWritesOfOneRequest...` |
+| Stage 3 | `InventoryWriteFailureTests` (the eight writes, no half-applied state, the rerun and its exhaustion, the chains, the commit-then-throw cases) and `InventoryScaleTests.AWriteTheStoreFailsToCommitThroughARealService...` (two real processes would add nothing over the one: a real service answers 503 with the fixed body; it already did through `Expect` before the change, so it is a guard and not a failing-first test) |
+| Checked storage | `AisTests.ACheckedWriteOfARowThatIsNotThereIsAMissingRefusal...` |
 
 ## Not covered by a test (read, not run)
 
@@ -208,8 +260,7 @@ notecard-copy adds (H12), the sender's alert when a give fails (the test scene h
 `InventoryWriteGuard.Failed` with the sender's client when there is one), `PerformObjectBuy` case 3. Each is the same guard
 pattern as a row that is tested; the review should read them first.
 
-## What is not here yet
+## What is not covered
 
-Stage 3 and 4 of the brief (the store throws; the read-backs go; the pinned swallow tests change; this page's "as built"
-column for the storage layer; `docs/compatibility.md`, `docs/inventory/api.md`, `docs/inventory/scaling.md`,
-`docs/scaling.md`, `docs/issue-triage.md` row 77 and `docs/viewer-validation.md`).
+Nothing from the brief is left undone. Two follow-ups outside it: the read-side items above, and the user data layer's two
+swallowing wrappers (policy 8).
