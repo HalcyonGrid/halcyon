@@ -376,8 +376,13 @@ namespace Halcyon.OfflineMessages
                             }
                             catch (FormatException e)
                             {
-                                // The type only: the reason names a field, never its content.
-                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}: {4}) and is skipped", LogTag, id, agent, e.GetType().Name, e.Message);
+                                // The reason is one of ReadRow's own sentences, which name a field and never its content.
+                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}) and is skipped", LogTag, id, agent, e.Message);
+                                unreadable.Add(id);
+                            }
+                            catch (Exception e) when (e is OverflowException || e is InvalidCastException)
+                            {
+                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}) and is skipped", LogTag, id, agent, e.GetType().Name);
                                 unreadable.Add(id);
                             }
                         }
@@ -394,8 +399,8 @@ namespace Halcyon.OfflineMessages
         private static ClaimedMessage ReadRow(MySqlDataReader reader, long id)
         {
             // Ids are GUIDs; the toolkit may have written anything. An id that is not one makes the row unreadable (a FormatException names the field).
-            string fromId = Guid.Parse(reader.GetString("fromAgentId")).ToString();
-            string toId = Guid.Parse(reader.GetString("toAgentId")).ToString();
+            string fromId = ParseGuidField(reader.GetString("fromAgentId"), "fromAgentId");
+            string toId = ParseGuidField(reader.GetString("toAgentId"), "toAgentId");
             string session = ParseGuidField(reader.GetString("messageId"), "imSessionId");
             string region = ParseGuidField(reader.GetString("regionId"), "regionId");
             string bucket = reader.GetString("binaryBucket").Trim();

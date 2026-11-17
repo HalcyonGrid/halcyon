@@ -168,7 +168,9 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "core"), Is.EqualTo(bytesBefore), "every value has the same bytes");
             Assert.That(Shapes(schema, "core"), Is.EqualTo(shapesBefore), "type, nullability, default and position of all 39");
             Assert.That(CharacterSets(schema, "core", s_identifiers), Is.EqualTo(identifiersBefore), "no identifier column moved");
-            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' ORDER BY 1"), Is.EqualTo(tableDefaultsBefore), "no table default moved");
+            // Core upgrade 6 (brief 37) also runs, and creates offlinesenderrate, a table the frozen dump never had: the one table that is not in the "before" list.
+            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_name <> 'offlinesenderrate' ORDER BY 1"),
+                Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 
             var second = RunTool(UpgradeArguments("core", schema));
