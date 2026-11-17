@@ -57,6 +57,17 @@ the process's name (a working name), whether it should also serve the legacy XML
    once more after 30 seconds; a region with no root agent in time claims **nothing**, so nothing is lost and no lease is left hanging. (Recorded here because it is what makes decision 2 enough;
    it is built and tested in stage 3.)
 
+## Notes after the review of stage 2 (2026-11-16)
+
+- **Rows the service wrote are not safe for the toolkit's page.** Decision 4 stores text as sent, raw `<` and `&`, and decision 1 lets the page share the table. The page builds its reply by joining strings, so reading a service row that
+  contains a `<` makes its reply not well-formed, the region drops the queue and the page deletes it. The decisions stand (the alternative, storing `&lt;` as the page does, would make the service's own text wrong and keep the page's hazard);
+  the consequence is stated: **drain before moving back to the page**, and never run both at once. See `docs/offline-messages/api.md` and the coexistence guide.
+- **Decision 2's attempts**: a lapsed lease used to cost no attempt, so a message that was never acknowledged was redelivered at every login for its life. Every claim now counts an attempt (a hand-over); a row at `max_attempts` is no longer
+  claimed, is logged once by id and is counted as `exhausted` in `stats`. A region claims until a claim returns fewer than `claim_batch` messages.
+- **Trust model**: one token opens every mailbox; no per-region scoping (the service cannot know which region an agent is in); accepted, written down in `api.md`.
+- **Making room** is one transaction with the insert (a failed insert costs no message) and displaces a plain message, then a message from an object, before it refuses a friend offer, an inventory offer, an invitation or a notice.
+  `TaskInventoryOffered` is on the list; a claim never hands out a lure or typing, even from a toolkit-era row; names lose bidirectional controls.
+
 ## What this does not decide
 
 - The name of the process, the image and the settings section (`Halcyon.OfflineMessages` is a working name).

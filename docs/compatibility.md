@@ -69,7 +69,9 @@ Reading the toolkit's source to build them showed the following; none of it is a
   insert, the select and the delete, all name their columns and run unchanged against it (`OfflineMessagesTests` runs them verbatim over rows both
   writers made). What the guarantees of the service do **not** extend to: the page ignores a claim and an expiry, returns every row of an agent
   whatever its age and deletes them all, so a message the service has claimed and not yet had acknowledged is returned and deleted by the page, and
-  never run both against one table at once (the coexistence guide, brief 37 stage 4, says so). Rows the page wrote have a null `expiresAt` (the service expires
+  never run both against one table at once (the coexistence guide, brief 37 stage 4, says so). **A row the service wrote is not safe for the page's reply** (review of stage 2, 2026-11-16): the service stores `<` and `&` raw, the page's reply is
+  built by joining strings, so a service row that contains a `<` (or `&`) makes the page's reply not well-formed, the region drops the agent's whole queue and the page deletes it. **Drain before moving back to the page** (let every waiting
+  message be delivered or expire), and see `docs/offline-messages/api.md` for the one-off conversion. Rows the page wrote have a null `expiresAt` (the service expires
   them at their timestamp plus its system time to live) and get their ids in an unspecified order at the upgrade. Line for `docs/upgrading.md`: run
   `hc-database --upgrade --type core` with the grid stopped; the upgrade rebuilds `offlines` once and removes nothing.
 - **WARNING for the upgrade guide: on a toolkit grid, one offline message with a bare `&` destroys every offline
