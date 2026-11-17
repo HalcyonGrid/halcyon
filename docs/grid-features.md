@@ -71,7 +71,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 6 | Avatar names and display names | Partial | First and last names complete; `GetDisplayNames`/`SetDisplayName` not offered (brief 20) |
 | 7 | Starting avatar, home and start region, default group | Partial | Halcyon: a default appearance (`AvatarAppearance`), start region X and Y given at creation, home fixed at (128, 128, 100). Toolkit: copies a chosen avatar's items from a library account into the new inventory and sets the welcome region, home region and a default group (`Register.aspx`) |
 | 8 | Login, sessions, login level | Complete | `LoginService`, `UserLoginService`; `login level`, `login enable/disable`, `logoff-user`. Per-account throttling is brief 30 |
-| 9 | Terms of service | Toolkit only | `TOS.aspx`, a page; no acceptance is recorded anywhere |
+| 9 | Terms of service | Partial | The grid pages process serves a terms page (a file, else a placeholder that says it is one) and `get_grid_info` carries `tos` ([grid-pages.md](grid-pages.md), brief 39); the toolkit's `TOS.aspx` still works. No acceptance is recorded anywhere, and no login waits for one |
 
 ### Friends, messages and groups
 
@@ -96,7 +96,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 21 | Classifieds | Complete | `OpenProfile` classified handlers; the fee goes through `AvatarCurrency` (needs a balance, row 37) |
 | 22 | Search: people, places, land for sale, classifieds, groups | Complete | `AvatarSearchModule` (core database plus each region's, through `RdbHosts`); `SearchServerURI` for a web search is unset |
 | 23 | Events | Partial | `AvatarSearchModule` reads `events` (search, details). No code or toolkit page writes the table, and nothing handles `EventNotificationAddRequest` or `EventGodDelete` |
-| 24 | Destination guide | Toolkit only | `[SimulatorFeatures] DestinationGuideURI` is passed through; the toolkit's `Places.aspx` is the nearest page |
+| 24 | Destination guide | Partial | The grid pages process serves `/destinations` (the registered regions, or a `destinations.json` the operator writes) and each region offers it as `destination-guide-url` when `[GridPages] public_url` is set; `[SimulatorFeatures] DestinationGuideURI` still wins. No "mark as a destination" flag; not tried in a viewer |
 
 ### Maps
 
@@ -142,8 +142,8 @@ estates, regions, servers, page content, OAR clean-up).
 | --- | --- | --- | --- |
 | 43 | Message of the day | Partial | `default_startup_message` in `UserServer_Config.xml`, or `login text`: in memory in each user server copy and lost at a restart ([scaling.md](scaling.md)) |
 | 44 | Grid info for viewers | Complete | `GridInfoServiceModule` in the user server serves `[GridInfo]` as `get_grid_info` |
-| 45 | Splash, welcome, about and help pages | Toolkit only | The `[GridInfo]` URLs point at the toolkit's pages. Halcyon serves only an optional `http_loginform.html` to a browser that opens the login URL |
-| 46 | Grid status | Absent | Nothing serves or publishes it |
+| 45 | Splash, welcome, about and help pages | Partial | The grid pages process serves them (a file in a content folder, else a built-in page) and `get_grid_info` carries `welcome`, `about` and `help` when `[GridPages] public_url` is set and the key is not set in `[GridInfo]` (brief 39); a `[GridInfo]` URL always wins, so the toolkit's pages keep working. Not tried in a viewer (the owner's checks are in [viewer-validation.md](viewer-validation.md)). Halcyon still serves an optional `http_loginform.html` to a browser that opens the login URL |
+| 46 | Grid status | Partial | `GET /gridpages/v1/status` and a page, from the configured services' own health and, when a database is set, two approximate counts; `get_grid_info` carries `gridstatus` (brief 39). No feed |
 | 47 | Announcements | Partial | A viewer's estate and region messages; no grid-wide path |
 
 ### Mail
