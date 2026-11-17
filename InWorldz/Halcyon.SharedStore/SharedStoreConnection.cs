@@ -137,8 +137,9 @@ namespace Halcyon.SharedStore
             {
                 multiplexer = ConnectionMultiplexer.Connect(options);
             }
-            catch (Exception e) when (IsClientFailure(e))
+            catch (Exception e) when (!(e is OutOfMemoryException))
             {
+                // Any failure of the client at connect time, not only the ones it is known to throw: its messages can quote the options.
                 throw new ConfigException("[SharedStore] the shared store at " + servers + " cannot be reached (" + e.GetType().Name + "). "
                     + "A process does not start without the store it is told to use; check connection and that the server is running.");
             }
@@ -507,13 +508,6 @@ namespace Halcyon.SharedStore
 
                 return (count, ttl.Value);
             }, caller);
-        }
-
-        /// <summary>Failures that mean the server could not be reached or refused, as opposed to a mistake in this code.</summary>
-        private static bool IsClientFailure(Exception e)
-        {
-            return e is RedisException || e is TimeoutException || e is ObjectDisposedException || e is InvalidCastException
-                || (e is AggregateException aggregate && aggregate.InnerExceptions.All(IsClientFailure));
         }
 
         public void Dispose()
