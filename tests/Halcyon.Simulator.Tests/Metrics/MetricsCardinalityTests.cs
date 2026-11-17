@@ -116,6 +116,18 @@ namespace Halcyon.Simulator.Tests.Metrics
                     Get(scene, "/agent/" + UUID.Random() + "/" + UUID.Random());
                 }
 
+                // A script answers an HTTP-in request with any status it likes (llHTTPResponse): every status from 200 to 999.
+                a.CommsManager.HttpServer.AddStreamHandler(new RestStreamHandler("GET", "/scripted/", (body, p, param, req, res) =>
+                {
+                    res.StatusCode = int.Parse(param);
+                    return "<ok/>";
+                }, "ScriptedAnswer", "answers with the status it is asked for"));
+                for (int status = 200; status <= 999; status++)
+                {
+                    try { Get(a, "/scripted/" + status); }
+                    catch (HttpRequestException) { }
+                }
+
                 // Several users logging in: unknown or wrong, accepted past the password and refused, from different addresses.
                 Login login = new Login();
                 string[] versions = { "Firestorm 7.1", "Second Life 7.1.1", "Test Viewer " + Guid.NewGuid() };
@@ -175,7 +187,7 @@ namespace Halcyon.Simulator.Tests.Metrics
 
             // A short fixed list per key, not a value per request: the region's name takes the two regions' names, no more.
             foreach (IGrouping<string, Sample> key in all.GroupBy(s => s.Key))
-                Assert.That(key.Select(s => s.Value).Distinct().Count(), Is.LessThanOrEqualTo(key.Key == "http.route" ? 30 : 16), key.Key + " takes too many different values: " + string.Join(", ", key.Select(s => s.Value).Distinct().Take(20)));
+                Assert.That(key.Select(s => s.Value).Distinct().Count(), Is.LessThanOrEqualTo(key.Key == "http.route" ? 30 : key.Key == "http.response.status_code" ? HttpMetrics.StandardStatusCodes.Count + 6 : 16), key.Key + " takes too many different values: " + string.Join(", ", key.Select(s => s.Value).Distinct().Take(20)));
 
             // The two regions are two series of the same instruments.
             Assert.That(all.Where(s => s.Key == "halcyon.region.id").Select(s => s.Value).Distinct(), Is.EquivalentTo(new[] { regionA.ToString(), regionB.ToString() }));

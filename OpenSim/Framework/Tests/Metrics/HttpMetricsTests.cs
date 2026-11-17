@@ -171,6 +171,58 @@ namespace OpenSim.Framework.Tests.Metrics
         }
 
         [Test]
+        public void AStatusAScriptChoosesCannotMakeASeriesPerStatus()
+        {
+            // llHTTPResponse lets a script answer with any status (UrlModule.HttpResponse sets it on the response): a label per status
+            // would be up to 900 series per method. The standard codes keep their number, anything else is its class or "other".
+            m_server.AddStreamHandler(new RestStreamHandler("GET", "/status/", (body, path, param, req, res) =>
+            {
+                res.StatusCode = int.Parse(param);
+                return "<ok/>";
+            }, "Scripted", "a handler that answers with the status it is asked for"));
+            Run();
+
+            // 200 to 999 over the wire (a 1xx makes the client wait for a final answer that never comes: those are in the next test).
+            for (int status = 200; status <= 999; status++)
+            {
+                try
+                {
+                    Send(HttpMethod.Get, "/status/" + status).Dispose();
+                }
+                catch (HttpRequestException)
+                {
+                    // A status the client cannot take: the server still recorded it.
+                }
+            }
+
+            List<object> statuses = m_durations.GetMeasurementSnapshot().Select(m => m.Tags["http.response.status_code"]).Distinct().ToList();
+            Assert.That(statuses.Count, Is.LessThanOrEqualTo(HttpMetrics.StandardStatusCodes.Count + 6), string.Join(",", statuses));
+            Assert.That(statuses, Does.Contain(404));
+            Assert.That(statuses, Does.Contain("2xx").Or.Contain(200));
+            Assert.That(statuses, Has.None.EqualTo(299));
+        }
+
+        [Test]
+        public void ANonStandardStatusIsRecordedAsItsClassAndAnythingOutsideTheClassesAsOther()
+        {
+            Assert.That(HttpMetrics.StatusLabel(200), Is.EqualTo(200));
+            Assert.That(HttpMetrics.StatusLabel(404), Is.EqualTo(404));
+            Assert.That(HttpMetrics.StatusLabel(503), Is.EqualTo(503));
+            Assert.That(HttpMetrics.StatusLabel(299), Is.EqualTo("2xx"));
+            Assert.That(HttpMetrics.StatusLabel(451), Is.EqualTo(451));
+            Assert.That(HttpMetrics.StatusLabel(477), Is.EqualTo("4xx"));
+            Assert.That(HttpMetrics.StatusLabel(999), Is.EqualTo("other"));
+            Assert.That(HttpMetrics.StatusLabel(0), Is.EqualTo("other"));
+            Assert.That(HttpMetrics.StatusLabel(-7), Is.EqualTo("other"));
+            Assert.That(HttpMetrics.StatusLabel(600), Is.EqualTo("other"));
+            // Every status from 100 to 999, and beyond, is one of a bounded list.
+            HashSet<string> labels = new HashSet<string>();
+            for (int status = -10; status < 1200; status++)
+                labels.Add(HttpMetrics.StatusLabel(status).ToString());
+            Assert.That(labels.Count, Is.LessThanOrEqualTo(HttpMetrics.StandardStatusCodes.Count + 6), "the standard codes, five classes and other");
+        }
+
+        [Test]
         public void EveryAttributeKeyTheServerRecordsIsListedInTheCatalog()
         {
             m_server.AddStreamHandler(new RestStreamHandler("GET", "/named/", Ok, "NamedThing", "x"));
