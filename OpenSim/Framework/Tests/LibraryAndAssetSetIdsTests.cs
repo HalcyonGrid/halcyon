@@ -22,7 +22,12 @@ namespace OpenSim.Framework.Tests
         {
             string bin = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "bin"));
             if (!File.Exists(Path.Combine(bin, "inventory", "Libraries.xml")))
+            {
+                // A test that proves the ids did not change must not pass by not running: in CI (the CI variable is set) a missing bin/ fails it.
+                if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+                    Assert.Fail("bin/ not found from the test directory (" + bin + "): the library and asset set ids were not checked");
                 Assert.Ignore("bin/ not found from the test directory");
+            }
             return bin;
         }
 
