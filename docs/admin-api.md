@@ -2,9 +2,12 @@
 
 For grid operators and whoever writes a grid website or a script against Halcyon. The `/v1` HTTP/JSON API that replaced the
 remote console, the XML-RPC remote admin and their JWTs, which are removed (decision: [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md); the
-assembly: [ADR 0031](adr/0031-admin-api-assembly.md)). Its settings are `[AdminApi]` in [configuration.md](configuration.md#adminapi),
-which also says what the RESP server must be. This page grows with the API: setting up a store on each platform and the
-examples come with a later stage of the work.
+assembly: [ADR 0031](adr/0031-admin-api-assembly.md)). Its settings are `[AdminApi]` in [configuration.md](configuration.md#adminapi).
+
+Where to start: [concepts](#concepts) for what a token is; [setting up the token store](#setting-up-the-token-store) (a grid needs
+one); [examples](#examples) with `curl` and PowerShell; [troubleshooting](#troubleshooting); the
+[operator's checklist](#operators-checklist). The website toolkit's grid manager has a recipe of its own:
+[website-toolkit/admin-api.md](website-toolkit/admin-api.md).
 
 ## Concepts
 
@@ -127,8 +130,8 @@ nothing grid-wide.
 
 ### What a service token gets
 
-The scopes asked for, each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
-lot), from the first seven above (`region:self` is refused). A service token carries **its creator's user id**: revoking
+The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
+lot), from the first seven above (`region:self`, or any name that is not a scope, is a `400 invalid_request`). A service token carries **its creator's user id**: revoking
 everything of that administrator, or a change to their permissions, ends the service tokens they made too. A service token
 holding `tokens:admin` can make service tokens with no more than its own scopes.
 
@@ -155,14 +158,18 @@ With `token_store = "resp"` shared by all of them, a token from the user server'
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
 
-Every error is `{"error": "code", "message": "..."}`: `invalid_request` (`400`), `token_in_query` (`400`),
-`unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden` and `scope_not_held` (`403`), `not_found` (`404`),
-`console_busy` (`409`), `too_many_requests` (`429`), `unavailable` (`503`).
+Every error is `{"error": "code", "message": "..."}`. The codes: `invalid_request` (`400`: a value the route refuses, such as an
+empty command or an unknown scope), `bad_request` (`400`: a body that is not the JSON the route takes, an unknown field included),
+`token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
+`forbidden_command` (`403`), `not_found` (`404`), `method_not_allowed` (`405`), `console_busy` (`409`), `payload_too_large`
+(`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
+`internal_error` (`500`) and `unavailable` (`503`).
 
 ## The console
 
-These two routes replaced the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
-`Console.Command`, both removed with no compatibility shim (ADR 0019 point 8). They are the local console's commands, the same ones an operator types; `help all` lists them.
+These two routes stand in for the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
+`Console.Command`, both removed with no compatibility shim (ADR 0019 point 8). They are the local console's commands, the same ones an operator types; `help all` lists them. The
+old calls and their replacements, for the website toolkit, are in [website-toolkit/admin-api.md](website-toolkit/admin-api.md#7-the-old-calls-and-what-replaces-them).
 
 **A transition bridge, not the end state** ([ADR 0019](adr/0019-one-admin-api-opaque-tokens.md), amendment of 2026-11-16). The
 console is a command line for a person at a terminal; an API should offer typed routes, each with its own scope, that do what the
@@ -283,3 +290,271 @@ the log: `Refused 403 on POST /v1/console/commands: user <id>, service token <to
 instead (there is no identity). The line holds the route's template and never the path, a header, the body or a token. It is
 logged once per status, route and caller in ten seconds, and the next line says how many were left out, so a flood of refusals
 is not a flood of log lines. A failed login is not part of this: it has its own throttle and log line.
+
+## Setting up the token store
+
+`[AdminApi] token_store` says where tokens, revocation markers and login-throttle counters live:
+
+- **`memory`** (the default): inside the process. Tokens vanish when it stops, and no other process sees them. It is for **one
+  standalone simulator** (or a single user server) while you try the API. **It is not for a grid, and not for several copies of a
+  service**: a token made by one process is unknown to the next, so an operator who logs in on one copy is refused on another,
+  a revoke reaches one copy only, and a service token made on a region is gone at that region's first restart. The process logs
+  "Token store: in this process" at start-up as a reminder.
+- **`resp`**: a RESP-compatible server (Valkey, Garnet or Redis) that every process serving the API shares. This is the setting
+  for a grid. A token made on the user server works on every region at once, a revoke is seen by all of them at once, and
+  tokens survive a restart of any Halcyon process. The API uses plain commands only (no scripting, no modules), so each
+  server's default configuration works.
+
+A process that is set to `resp` and cannot reach the server **stops its start-up** (the reason is in the log); one that loses
+the server later answers `503` to everything that needs a token until it is back, and viewers and regions are not affected
+(fail closed).
+
+### What the server must do
+
+The server also holds each user's **not-valid-before marker**, the record of a revoke-all, which has no expiry. If it loses
+that key, everything it revoked is valid again. So (details and reasons in
+[configuration.md](configuration.md#the-resp-server-for-token_store--resp)):
+
+1. **`maxmemory-policy noeviction`** (Valkey's and Redis's default; managed services often change it), or no `maxmemory` at all.
+   A full server then refuses writes, which the API reports as `503`, instead of quietly dropping a marker. At start-up the API
+   reads the policy and logs a warning when it is another (a server that refuses `CONFIG`, as managed ones do, is not checked).
+   Garnet has no eviction of this kind.
+2. **Persistence**: keep what it writes across a restart, or a restart from an old snapshot forgets recent revocations (and
+   every service token made since). Valkey and Redis: `appendonly yes` and `appendfsync everysec`. Garnet: `--aof`, with
+   `--aof-commit-freq` for how often it commits and `--recover` so that a start reads what was saved (check Garnet's
+   documentation for your version). The API logs a note at start-up when the server says it keeps none. If the whole store
+   is lost, every token is lost with it, which is safe: everyone logs in again, and the website needs a new service token.
+3. **A password** (or an ACL user), **a private network**, and **TLS** (`ssl=true` in the connection) when the server is not on
+   the same host. Anyone who can write to the server can write a principal document for a token of their own, so access to it
+   is as powerful as `tokens:admin`.
+
+### The settings
+
+| Setting | |
+| --- | --- |
+| `token_store = "resp"` | Environment: `HALCYON__ADMINAPI__TOKEN_STORE=resp`. |
+| `resp_connection` | The server, as StackExchange.Redis writes a connection: `valkey:6379`, with options after commas: `valkey.internal:6379,password=...,ssl=true`. A connection that **carries a password** is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`: in a settings file it stops start-up. |
+| `resp_connection_file` | Instead of `resp_connection`: a file whose whole content is the connection, as one line (a mounted Kubernetes or Compose secret, or a file only the service account can read). A relative path is from the configuration directory. Set one of the two, never both. |
+
+The user and grid servers read `[AdminApi]` from `HALCYON__ADMINAPI__*` environment variables only (so a `Halcyon.toml` shared
+with a simulator does not start a second listener); a simulator reads either. Every process that serves the API needs the same
+store and its own `listen` address.
+
+```sh
+# a process of a grid: environment (the password never in a file of settings)
+export HALCYON__ADMINAPI__ENABLED=true
+export HALCYON__ADMINAPI__LISTEN='10.0.0.5:9701'
+export HALCYON__ADMINAPI__TOKEN_STORE=resp
+export HALCYON__ADMINAPI__RESP_CONNECTION='valkey.internal:6379,password=...'
+# or, from a file that holds only the connection:
+export HALCYON__ADMINAPI__RESP_CONNECTION_FILE='/run/secrets/halcyon-resp'
+```
+
+### Valkey
+
+Valkey (BSD-3-Clause, Linux Foundation) is the recommended server on Linux. Install it from your distribution's packages (apt,
+dnf, apk and others) or run the container image. **Valkey is not officially supported on Windows** (its installation page says
+so and suggests WSL): on a Windows host use Garnet, or run Valkey in a container or in WSL.
+
+```sh
+# a configuration file with the three requirements (keep it readable by the server only)
+cat > valkey.conf <<'EOF'
+requirepass CHANGE-ME-from-your-secret-store
+maxmemory-policy noeviction
+appendonly yes
+appendfsync everysec
+EOF
+
+docker run -d --name halcyon-valkey --restart unless-stopped \
+  -v "$PWD/valkey.conf:/etc/valkey/valkey.conf:ro" -v halcyon-valkey-data:/data \
+  -p 127.0.0.1:6379:6379 \
+  valkey/valkey:9.1 valkey-server /etc/valkey/valkey.conf
+```
+
+On a package install the same three lines go in `valkey.conf` (usually `/etc/valkey/valkey.conf`) and `systemctl enable --now
+valkey` runs it (the unit's name depends on the distribution). `-p 127.0.0.1:6379:6379` publishes the port to this machine only: for a grid on several hosts bind it to the private
+network's address instead, never to every address. The image in the tests is `valkey/valkey:9.1`, pinned by digest in the
+Compose file.
+
+### Garnet
+
+Garnet (MIT, Microsoft) is a RESP server written in .NET, and the recommended one on **Windows**; it runs on Linux too. It is
+started with command-line switches (or a `garnet.conf` named by `--config-import-path`).
+
+```sh
+# Windows or Linux, with the .NET SDK: install the dotnet tool, then run the command it installs (a release download also works)
+dotnet tool install -g garnet-server
+GarnetServer --port 6379 --bind 127.0.0.1 --auth Password --password CHANGE-ME --aof --aof-commit-freq 1000 --recover
+```
+
+```sh
+docker run -d --name halcyon-garnet --restart unless-stopped -p 127.0.0.1:6379:6379 \
+  ghcr.io/microsoft/garnet:2.2.12 --auth Password --password CHANGE-ME --aof --aof-commit-freq 1000 --recover
+```
+
+The image in the tests is `ghcr.io/microsoft/garnet:2.2.12`. Check where your Garnet version writes its AOF and checkpoints
+(`--checkpointdir`, `--logdir`) and keep that directory on a volume that survives a restart. **A Windows service:** Garnet's documentation,
+as read on 2026-11-16, gives no recipe for one, so none is given here: run it under the service wrapper you already use for other
+programs, and make it start before the Halcyon processes.
+
+### The Compose test grid, and what a real deployment changes
+
+The test grid ([deploy/compose/README.md](../deploy/compose/README.md)) has a `valkey` service: `valkey/valkey:9.1` (pinned by digest),
+started with `--requirepass`, `--protected-mode yes`, `--maxmemory-policy noeviction` and `--appendonly yes`, its data in the
+`valkey-data` volume, a `valkey-cli ping` healthcheck, and **no published port**. The user server and both regions have the
+API on (`*:9701`, `*:9702`, `*:9703`, not published), `token_store = resp`, a `service_healthy` dependency on `valkey`, and
+the connection in `HALCYON__ADMINAPI__RESP_CONNECTION`. Its password is a **throwaway that is in the repository**
+(`HALCYON_VALKEY_PASSWORD`, default `halcyon-test-valkey`). The seeded Test User has god level 0 and cannot log in to the API; the
+README has the one SQL line that changes that. The developer overlay publishes Valkey and the three listeners on `127.0.0.1`.
+
+A real deployment changes:
+
+- **the password**: your own, from a secret, never the test one; into the processes by `HALCYON__ADMINAPI__RESP_CONNECTION`
+  from the secret store or `resp_connection_file`, never in a settings file or an image;
+- **the network**: the store on a private network only, with a firewall that admits the Halcyon hosts; TLS (`ssl=true`) when it is
+  not on the same host; the admin API listeners on loopback, a private network or behind TLS ([below](#the-listener-and-tls));
+- **persistence**: the data volume on storage that you back up and that survives the host, and a check that `appendonly` is on;
+- **the image**: a version you choose and pin, and a plan to update it;
+- **the account**: a god level 250 account (the grid owner's, or better a dedicated administrator) for logging in.
+
+### The listener and TLS
+
+`listen` defaults to `127.0.0.1:9701` (loopback only). Anywhere else, **without TLS the password and every token cross the
+network in the clear**, and the process logs a warning at start-up. Either set `tls_certificate` (and `tls_key`, unless the
+key is in the certificate's PEM file) so the listener speaks only HTTPS, or keep the listener on loopback or a private network and put a
+TLS-terminating reverse proxy in front. A proxy must pass the `Authorization` header and must not balance several processes behind
+one address (each process's console is its own). Behind a proxy every login comes from the proxy's address; see
+[Concepts](#concepts) for what that does to the login throttle.
+
+## Examples
+
+Run these against a process whose API is on: a standalone simulator (`[AdminApi] enabled = true`), or the user server of a grid
+(for the Compose grid the address is `http://net:9701` from inside the network, or a published port). The account must have a god
+level of 250 or more.
+
+**Log in** (the token is shown once; a login lasts 60 minutes unused and 12 hours at most):
+
+```sh
+read -r -s -p 'Password: ' PW; echo
+TOKEN=$(printf '{"name":"Grid Admin","password":"%s"}' "$PW" |
+        curl -sS -X POST http://127.0.0.1:9701/v1/auth/login -H 'Content-Type: application/json' --data @- | jq -r .token)
+unset PW
+```
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9701/v1/auth/login -ContentType 'application/json' `
+    -Body (@{ name = 'Grid Admin'; password = (Read-Host 'Password') } | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($login.token)" }
+```
+
+**What the token holds:**
+
+```sh
+curl -sS http://127.0.0.1:9701/v1/auth/whoami -H "Authorization: Bearer $TOKEN"
+```
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:9701/v1/auth/whoami -Headers $headers
+```
+
+**Make a service token** (for a program; here only `console:execute`, to run commands, ending a year from now). The token is in the `201` answer, once:
+
+```sh
+curl -sS -X POST http://127.0.0.1:9701/v1/tokens -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     --data '{"label": "monitoring script", "scopes": ["console:execute"], "expiresAt": "2027-11-16T00:00:00Z"}'
+```
+
+```powershell
+$service = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9701/v1/tokens -Headers $headers -ContentType 'application/json' `
+    -Body (@{ label = 'monitoring script'; scopes = @('console:execute'); expiresAt = '2027-11-16T00:00:00Z' } | ConvertTo-Json)
+$service.token; $service.details.tokenId
+```
+
+**Run a console command** (on the process that serves the address; the answer is `{status, output, truncated, message}`, [the console](#the-console)):
+
+```sh
+curl -sS -X POST http://127.0.0.1:9701/v1/console/commands -H "Authorization: Bearer $SERVICE_TOKEN" \
+     -H 'Content-Type: application/json' --data '{"command": "show regions"}'
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9701/v1/console/commands -Headers @{ Authorization = "Bearer $($service.token)" } `
+    -ContentType 'application/json' -Body (@{ command = 'show regions' } | ConvertTo-Json)
+```
+
+**Follow the console's output** (needs `console:read`, which a login of god level 250 or more has; `-N` stops curl buffering; resume with
+`-H 'Last-Event-ID: <the last id>'`):
+
+```sh
+curl -sS -N http://127.0.0.1:9701/v1/console/stream -H "Authorization: Bearer $TOKEN"
+```
+
+**List and revoke**:
+
+```sh
+curl -sS http://127.0.0.1:9701/v1/tokens -H "Authorization: Bearer $TOKEN"                       # your live tokens, never the token itself
+curl -sS -X DELETE http://127.0.0.1:9701/v1/tokens/<tokenId> -H "Authorization: Bearer $TOKEN"  # one, by its identifier
+curl -sS -X POST "http://127.0.0.1:9701/v1/tokens/revoke-all?user=<account id>" -H "Authorization: Bearer $TOKEN"   # all of an account's
+curl -sS -X POST http://127.0.0.1:9701/v1/auth/logout -H "Authorization: Bearer $TOKEN"        # this token
+```
+
+```powershell
+Invoke-RestMethod -Method Delete -Uri "http://127.0.0.1:9701/v1/tokens/$($service.details.tokenId)" -Headers $headers
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:9701/v1/tokens/revoke-all?user=$($login.details.userId)" -Headers $headers
+```
+
+The next request with a revoked token gets `401`, in every process.
+
+## Troubleshooting
+
+Turn on the process's log (`[ADMIN API]` lines) first: it says why the API did not start, and logs the refusals (one line per
+status, route and caller in ten seconds) without ever writing a token, a password or a command line.
+
+| What you see | Why, and what to do |
+| --- | --- |
+| Nothing listens on the address | `enabled` is false (the log says "Off"), or a start-up problem stopped the whole process (a `[ADMIN API]` fatal line names the setting: the address, a missing certificate, `token_store = "resp"` with no connection, a connection that carries a password in a settings file), or the RESP server could not be reached at start-up. Two processes cannot share an address: each needs its own `listen` |
+| `GET /v1/capabilities` does not list `console`, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve only `tokens` and `console`, so `POST /v1/auth/login` goes to the user server (or a standalone simulator) |
+| **`503` on everything but `/v1/health`, and `/v1/health` says `down`**: the **store is down** | The API fails closed. Check the Valkey or Garnet server and the network to it; the log says "Lost the connection to the RESP token store" and, when it is back, "reachable again". Viewers and regions are not affected. A store that is full under `noeviction` also refuses writes (`503`): raise `maxmemory` or find what filled it |
+| `503` with `Retry-After: 1` on a login | This process is already checking its limit of logins (`login_max_pending`), or the account's permissions changed while the token was being issued: try again |
+| `503` on `GET /v1/console/stream` | Sixteen streams are already open on that process; close one |
+| **`401` on a token that worked** (it is **revoked**, or has lapsed) | Every refusal looks the same on purpose. Causes: the token was revoked (logout, `DELETE`, a revoke-all); a login passed its idle timeout (60 minutes) or its 12-hour cap; a service token reached its `expiresAt`; the **account's permissions changed** (god level, estate manager roles, an operator's password reset), which revokes every token it holds, service tokens it made included; the store lost the data (no persistence) or you changed to another store; the process uses `memory` and restarted; a proxy dropped the `Authorization` header. Make a new token. `401` is never retried by a program |
+| `401 invalid_credentials` on a login | The name or password is wrong, the account is blocked, or its god level is below `admin_min_god_level` (250): all the same answer, no sooner than a second after the request |
+| `400 token_in_query` | A token was in the URL, query or path. It is **revoked** if it was valid. Send it in the `Authorization` header only |
+| `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. `403 forbidden_command`: the command is for the terminal only |
+| **`429` with `Retry-After`** on a login: **throttled** | This address failed 10 times in 15 minutes to log in as one name (`throttle_admin_name_failures`), or 30 times whatever the name (`throttle_admin_address_failures`). The refusal ends with the window, whatever the password. Other addresses are not affected. **Slowing:** separately, after five failures against a name from anywhere, each further failed login is answered a quarter second later, up to three seconds (`throttle_slowing_max_seconds`); a correct password is never held back by it. Behind a reverse proxy everyone shares one address, so one attacker can lock the administrator out for the window: raise the two limits or reach the login directly ([Concepts](#concepts), [security.md](security.md#throttled-logins)) |
+| **A stream ends** by itself | It checks the token every 15 seconds, at each heartbeat, and ends when the token was revoked, lapsed, or the store cannot be reached (a reconnect then gets `401` or `503`). It also ends when the process stops, or the client or a proxy drops it (a proxy that buffers or times out an idle response: switch its buffering off; the stream sends `X-Accel-Buffering: no`). A resumed stream sends `Last-Event-ID` and gets what it missed; an `event: gap` says how many lines were lost |
+| `409 console_busy` | Another API command is still running on that process; retry after a second. `quit`, `shutdown` and `restart` are never held back |
+| A command answers `running` | It had not finished in 30 seconds and carries on (the stream shows the rest), or it stopped the process, as `quit` does |
+| A command answers `unknown_command`, `needs_input`, `failed` | No command by that name on that process (`help`); it asked a question: give every argument on the line; it threw (the process's log has the type and stack) |
+| The log warns "Listening on ... without TLS" | The listener is off loopback with no certificate: set `tls_certificate` or put a TLS proxy in front |
+| The log warns the store's `maxmemory-policy` is not `noeviction`, or notes it keeps no append-only file | Fix the server ([the settings above](#what-the-server-must-do)) |
+| The log warns the clock is out by more than a minute | The process's clock and the store's differ; tokens are judged by the store's clock, so only the note matters, but fix the time source |
+| Tokens vanish at every restart | `token_store` is `memory`, or the store has no persistence |
+| A `config set` or `command-script` is refused | These are for the terminal only; run them at the console |
+
+## Operator's checklist
+
+Before the API is reachable from anywhere but the machine itself:
+
+1. **Decide whether the grid needs it at all.** `enabled` is off by default. A grid whose website drives the grid manager, or an operator who
+   wants a remote console, turns it on in the processes involved.
+2. **Run a store, and it is not the memory store** (a grid): Valkey or Garnet, `noeviction`, persistence on, a password, a private
+   network. Back up its data.
+3. **Give each process its own `listen`**, on loopback or a private address, and put TLS on the listener or a TLS proxy in front;
+   a firewall admits only the hosts that need it. Never publish an admin API port to the internet.
+4. **Set `token_store = "resp"` and the connection** in every process that serves the API, the password from the environment or a
+   file, never a settings file.
+5. **Use a dedicated administrator account** (god level 250 or more, a long password) for making tokens. Log in, make what you need,
+   log out.
+6. **Make service tokens with the fewest scopes, an expiry, and a label that says what each is for**, and store them as secrets.
+   Remember that **`console:execute` equals every scope**: grant it to one service that needs it, rarely, and to nothing else.
+   Service tokens carry their creator's user id: a change to that account ends them.
+7. **Write down how to revoke**: `DELETE /v1/tokens/{id}` for one, `POST /v1/tokens/revoke-all?user=` for an account (the emergency
+   button). **Revoke by hand an account you block**: a website that blocks an account by writing the `users` table is not seen by
+   Halcyon.
+8. **Rotate** tokens before they expire and when anyone who knew one leaves; test that `401` reaches the program that uses it.
+9. **Watch the log** for `[ADMIN API]` warnings (no TLS, eviction policy, no append-only file, clock, lost store connection) and
+   for refused attempts.
+10. **Test the failure**: stop the store and see `503`; revoke a token and see `401` at once; let a stream run and see it end after
+    a revoke within 15 seconds.
+11. **A reverse proxy** needs the login throttle's limits raised, or the login reached directly ([Concepts](#concepts)).
