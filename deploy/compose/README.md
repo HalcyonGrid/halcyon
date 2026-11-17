@@ -73,9 +73,27 @@ On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
 | 8000 | Aperture, textures and meshes |
 | 8004 | The inventory service's viewer port: the inventory capabilities (AISv3). Its internal port 8005, where the regions register capabilities and the health endpoints are, is not published |
 
-MySQL and WHIP are not published. A region advertises the address in **`HALCYON_PUBLIC_HOST`** (default `127.0.0.1`)
+MySQL, WHIP and Valkey are not published, nor is the admin API (below). A region advertises the address in **`HALCYON_PUBLIC_HOST`** (default `127.0.0.1`)
 and the same port numbers (the inventory capability URLs it hands out use that address and port 8004), so a viewer on another machine needs `HALCYON_BIND=0.0.0.0` and `HALCYON_PUBLIC_HOST` set
 to this machine's address, before you start the grid: the regions register that address in the database when they start.
+
+## The admin API
+
+The [admin API](../../docs/admin-api.md) is on in the user server (port 9701: log in there), Test Region A (9702) and Test
+Region B (9703), with its tokens in the `valkey` service, so a token from the user server's login works on both regions'
+consoles (`POST /v1/console/commands`, `GET /v1/console/stream`) and a revoke is seen by all three at once. The ports are
+**not published**: a container on the Compose network reaches them on the `net` service (`http://net:9701/`), and a port line
+on `net` (`"127.0.0.1:9701:9701"`) publishes one to this machine. Without TLS the API is for a test grid only (the processes
+say so in their logs). The developer grid (`compose.dev.yaml`) listens on `127.0.0.1:9701` to `9703` and publishes Valkey on
+`127.0.0.1:6379` (`HALCYON_DEV_VALKEY_PORT` moves it). Test User's god level is 0, so it cannot log in to the API; to let it:
+
+```sh
+docker compose -f deploy/compose/compose.yaml exec -e MYSQL_PWD=halcyon-test-root mysql \
+  mysql -uroot halcyon -e "UPDATE users SET godLevel = 250 WHERE username = 'Test' AND lastname = 'User'"
+```
+
+Valkey runs with `--maxmemory-policy noeviction --appendonly yes` and keeps its data in the `valkey-data` volume, so a
+restart forgets no revocation ([configuration.md](../../docs/configuration.md), "The RESP server for token_store = resp").
 
 ## Two copies of the inventory service behind a balancer
 
@@ -116,8 +134,8 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
   to viewers, and a region reaches its Aperture there. With 127.0.0.1 as that address, containers on separate networks
   could not reach each other, so the eight Halcyon containers join the network of one small `net` container (Kubernetes'
   pause container, the same trick a pod uses) and meet on `127.0.0.1`, as the processes of one machine would. `net` is
-  also the only door: it publishes the ports above. MySQL and WHIP are on the ordinary Compose network and found by name.
-- **Start-up order** is `depends_on` with health: MySQL, then `db-init-core` and `db-init-rdb` (`hc-database --init
+  also the only door: it publishes the ports above. MySQL, WHIP and Valkey are on the ordinary Compose network and found by name.
+- **Start-up order** is `depends_on` with health: MySQL and Valkey (which the user server and the regions wait for: their admin API will not start without its token store), then `db-init-core` and `db-init-rdb` (`hc-database --init
   --if-empty`, which leaves an initialized database alone), then the user server, the grid server (and WHIP), the
   messaging server, Aperture, the inventory service and the offline message service (each needs only the schema, so Compose starts them with the others), and the two regions (which wait for Aperture and the inventory service and not for the offline service: a region starts without it, and its module copes with it being away). No probe looks at a dependency; the order is Compose's.
 - **Read-only root filesystems.** Every Halcyon container runs with `read_only: true`, `/tmp` as a tmpfs, `/config`

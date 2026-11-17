@@ -19,7 +19,8 @@
 #
 #   login (user server) 8002   grid server 8001   messaging server 8006   Aperture 8000
 #   inventory service 8004 (viewers) and 8005 (regions)   offline message service 8008   Test Region A 9000 (TCP and UDP)   Test Region B 9001
-#   MySQL 3306   WHIP 32700
+#   MySQL 3306   WHIP 32700   Valkey 6379
+#   admin API (docs/admin-api.md): user server 9701, Test Region A 9702, Test Region B 9703
 #
 # It cannot run beside the Compose test grid (the same ports). The data lives in named volumes (database, assets) and in
 # run/<service>/var (HALCYON_DEV_RUN names another directory); `mise run grid:dev:reset` deletes both.
@@ -43,7 +44,8 @@ x-dev-environment: &dev-environment
   HALCYON_CONFIG_DIR: /config
   HALCYON_DATA_DIR: /data
   DOTNET_EnableDiagnostics: "0"
-  # MySQL and WHIP are published on the host's loopback address.
+  # MySQL, WHIP and Valkey are published on the host's loopback address.
+  HALCYON__ADMINAPI__RESP_CONNECTION: 127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379}
   HALCYON_CORE_CONNECTION: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON_WHIP_URL: whip://halcyon-test-whip@127.0.0.1:32700
 
@@ -70,6 +72,10 @@ services:
     ports:
       - "127.0.0.1:32700:32700"
 
+  valkey:
+    ports:
+      - "127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379}:6379"
+
   # The schema tool, from your build output as well, so no image is needed at all.
   db-init-core:
     <<: *dev-service
@@ -91,6 +97,8 @@ services:
     environment:
       <<: *dev-environment
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8002/health/ready
+      # On the host's network: the loopback address only.
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9701
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ../../artifacts/bin/Halcyon.UserServer/debug:/app:ro
@@ -249,6 +257,7 @@ services:
     environment:
       <<: *dev-simulator-environment
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9000/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9702
     volumes:
       - ../../artifacts/bin/Halcyon/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
@@ -281,6 +290,7 @@ services:
     environment:
       <<: *dev-simulator-environment
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9001/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9703
     volumes:
       - ../../artifacts/bin/Halcyon/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro

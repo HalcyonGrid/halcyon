@@ -29,6 +29,16 @@ x-grid-environment: &grid-environment
   HALCYON_CORE_CONNECTION: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON_WHIP_URL: whip://halcyon-test-whip@whip:32700
 
+# The admin API (docs/admin-api.md), on in the user server (log in there) and in each region (its console), with the tokens
+# in the valkey service, so a token from the user server's login works on every region and a revoke is seen by all at once.
+# Each process listens on its own port in the shared namespace (9701 the user server, 9702 and 9703 the regions), on every
+# address of it so that a container on the Compose network (a grid website) can reach it; none is published. A port line on
+# the net service publishes one; then put TLS in front (docs/admin-api.md).
+x-admin-api-environment: &admin-api-environment
+  HALCYON__ADMINAPI__ENABLED: "true"
+  HALCYON__ADMINAPI__TOKEN_STORE: resp
+  HALCYON__ADMINAPI__RESP_CONNECTION: valkey:6379
+
 # The simulator reads its secrets as HALCYON__SECTION__KEY (ADR 0016) on top of /config/Halcyon.toml.
 x-simulator-environment: &simulator-environment
   <<: *grid-environment
@@ -106,6 +116,21 @@ services:
       retries: 30
       start_period: 60s
 
+  # The RESP store (ADR 0019, 0032): the admin API's tokens, their revocations and the login throttle, shared by every process.
+  # It must not evict keys and keeps an append-only file (docs/configuration.md, "The RESP server"). Not published.
+  valkey:
+    image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    restart: unless-stopped
+    command: ["valkey-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
   # Creates the two schemas, as root (the core schema's trigger needs SUPER). --if-empty makes it safe on every
   # "up": a database that already has tables is left alone.
   db-init-core:
@@ -164,7 +189,8 @@ services:
     tty: true
     stdin_open: true
     environment:
-      <<: *grid-environment
+      <<: [*grid-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9701"
       TERM: dumb
       # The test account both grids come with: Test User, at a fixed UUID (the seeded world of brief 32 is owned by it),
       # with the password in HALCYON_TEST_PASSWORD. The command file runs once the server's console is up, before it
@@ -187,6 +213,8 @@ services:
         condition: service_completed_successfully
       db-init-rdb:
         condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
 
   gridserver:
     <<: *halcyon-service
@@ -284,7 +312,8 @@ services:
     # expects has its documented default, and Halcyon.toml and the environment change what differs.
     command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
     environment:
-      <<: *simulator-environment
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9702"
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9000"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9000/health/ready
     volumes:
@@ -299,6 +328,8 @@ services:
         condition: service_healthy
       inventoryserver:
         condition: service_healthy
+      valkey:
+        condition: service_healthy
 
   region-b:
     <<: *halcyon-service
@@ -307,7 +338,8 @@ services:
     # expects has its documented default, and Halcyon.toml and the environment change what differs.
     command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
     environment:
-      <<: *simulator-environment
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9703"
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9001"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9001/health/ready
     volumes:
@@ -321,6 +353,7 @@ services:
 
 volumes:
   mysql-data:
+  valkey-data:
   whip-assets:
   aperture-cache:
   region-a-data:
