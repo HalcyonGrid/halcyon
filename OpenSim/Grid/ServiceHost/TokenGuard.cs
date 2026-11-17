@@ -15,6 +15,23 @@ namespace Halcyon.ServiceHost
     {
         private const string Scheme = "Bearer ";
 
+        /// <summary>
+        /// For a self-authenticated route's own credential (<see cref="TokenExemptionMode.SelfAuthenticated"/>): true when <paramref name="supplied"/> is exactly
+        /// <paramref name="expected"/>. Compared by the SHA-256 digest of each side with <see cref="CryptographicOperations.FixedTimeEquals"/>, as the token is, so the
+        /// time says nothing about how much of a guess was right or how long the secret is. A null or empty expected secret matches nothing (a route whose secret was
+        /// never set must not be open to the caller who sends none). Call it before anything else the handler does, and refuse with
+        /// <see cref="ServiceResponses.WriteUnauthorizedAsync"/>.
+        /// </summary>
+        public static bool SecretMatches(string supplied, string expected)
+        {
+            byte[] suppliedDigest = Digest(supplied);
+            byte[] expectedDigest = Digest(expected);
+
+            // Always compared, so a missing secret costs what a wrong one costs.
+            bool equal = CryptographicOperations.FixedTimeEquals(expectedDigest, suppliedDigest);
+            return equal && !String.IsNullOrEmpty(expected);
+        }
+
         /// <summary>The SHA-256 digest of the value's UTF-8 bytes: 32 bytes, whatever the value.</summary>
         public static byte[] Digest(string value)
         {

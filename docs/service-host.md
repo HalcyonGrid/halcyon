@@ -95,7 +95,7 @@ builder.MapRoutes(app =>
     app.MapMethods("/pages/{name}", new[] { "GET", "HEAD" }, ...);                       // map HEAD too: routing's 405 is not let through
     app.MapPost("/offline/{secret}/SaveMessage/", async (HttpContext context, string secret) =>
     {
-        if (!SecretMatches(secret))                                                     // the service's own check, in constant time
+        if (!TokenGuard.SecretMatches(secret, expectedSecret))                           // the host's constant-time comparison, before anything else
         {
             await ServiceResponses.WriteUnauthorizedAsync(context);                     // the host's 401, byte for byte
             return Results.Empty;
@@ -111,7 +111,7 @@ builder.MapRoutes(app =>
 | A route is | an **exact path** or a **fixed prefix** (ends in `/`, at least one segment; `/` alone is refused), the **methods** it takes, and a **mode**. |
 | Methods | `Public` takes `GET` and `HEAD` only; `SelfAuthenticated` takes `GET`, `HEAD` and `POST`. Upper case, each once; nothing else can be named. |
 | `Public` | Nothing to check: the page is the same for everyone. |
-| `SelfAuthenticated` | The service's own endpoint checks a credential (a secret in the path, compared in constant time over SHA-256 of both values as the token is, at least 32 URL-safe random characters, from the environment or a `_file` key, never logged) and refuses a missing or wrong one with `ServiceResponses.WriteUnauthorizedAsync`, so a stranger cannot tell its refusal from the host's. The secret sits in the path, so it appears in the request line of any proxy's access log in front of the service: terminate it where logs are yours, or rotate it as the token is rotated. The host logs the route **template**, never the path, so the host's log never holds it. |
+| `SelfAuthenticated` | The service's own endpoint checks a credential (a secret in the path, compared with `TokenGuard.SecretMatches`, which is constant time over SHA-256 of both values as the token is, at least 32 URL-safe random characters, from the environment or a `_file` key, never logged) and refuses a missing or wrong one with `ServiceResponses.WriteUnauthorizedAsync`, so a stranger cannot tell its refusal from the host's. The secret sits in the path, so it appears in the request line of any proxy's access log in front of the service: terminate it where logs are yours, or rotate it as the token is rotated. The host logs the route **template**, never the path, so the host's log never holds it. |
 | Declared in code | The list is part of the service; the start-up log says what is public, by template (`GET,HEAD /pages/* (public)`), once, and the declaration is in the pull request that adds it. At most 32. |
 | Start-up validation | A declaration that **overlaps a reserved name** stops the service (`Fatal`, the templates, exit code 3): the health namespace (`/health`, `/health/...`), the admin API's `/v1`, and `/admin`, compared without regard to case because routing is case-insensitive. Two exempt routes that could match one path (the same path, a path under a prefix, a prefix inside another) are refused too. A path that is not plain (below) is refused when the route is declared. |
 
@@ -128,6 +128,27 @@ builder.MapRoutes(app =>
 4. **Routing matched one of the service's own endpoints** to the request. A clean path under a prefix that no endpoint serves, and a method the
    endpoint does not take (routing's `405`), get the `401`, not a `404` or a `405`, so the answer does not say what is there. (A service that maps a
    catch-all under a prefix answers whatever is under it: keep token-protected routes outside every exempt prefix, and prefer exact paths.)
+
+**Writing a self-authenticated route.** Four rules, each with a test:
+
+1. **Check the credential first, with the host's helper.** `TokenGuard.SecretMatches(supplied, expected)` compares the SHA-256 digests of both values with
+   `CryptographicOperations.FixedTimeEquals`, as the token guard does, and an empty or missing expected secret matches nothing. Do not write your own comparison.
+2. **The endpoint takes `HttpContext` and reads the body itself, after the check.** A handler that binds a typed body parameter (`(Save body) => ...`,
+   `[FromBody]`, a `JsonElement`) has the framework read and parse the body (up to `MaxRequestBodyBytes`, 1 MiB) **before** the handler runs: every anonymous
+   request costs a parse, and a malformed body is a `400` to a stranger who has no secret while a well-formed one is a `401`, which tells the stranger that the
+   path is a live hook and what it takes. Take `HttpContext`, call `SecretMatches`, refuse, and only then read and parse. The contract enforces it: for a
+   self-authenticated route that takes `POST`, `ExemptProbes()` must include an `ExemptProbe` with a `WrongCredentialTarget` (the probe's target with the secret
+   altered), and `ExemptContract` sends it a malformed body, an empty one, a valid one and a large one: each must be the host's byte-identical `401`.
+   (`ContentType` on the probe is the body's type, `application/json` unless the route takes another.)
+3. **Refuse with `ServiceResponses.WriteUnauthorizedAsync(context)`.** It writes the host's `401` bytes and also **counts the refusal in the host's own counter**, the one
+   the token guard uses: one warning a minute with the number of refusals, the method, the route **template** and the remote address, so an operator sees a
+   caller with the wrong secret or someone guessing. It never logs the path or the secret (`SelfAuthenticationTests`). A route that answers its own 401 some other
+   way is neither counted nor byte-identical.
+4. **The secret is a route parameter under a fixed first segment, never a literal in a template.** Map `/offline-hook/{secret}/SaveMessage/` and declare the
+   prefix `/offline-hook/`; do not declare `TokenExemptRoute.Exact("/offline-hook/<the secret>/SaveMessage/", ...)`, and do not build a route template or a prefix
+   from the configured secret. Templates are what the host writes to the start-up log (`GET,HEAD ... (public)`), to the `Fatal` line of a refused declaration and to every
+   `Error` and `Warn` line about a request: a secret in a template is a secret in the log. The host cannot tell a secret from a name, so this is a rule for the
+   author and for the review, not a check.
 
 **What the host still does for an exempt route.** Everything else: the request limits (body size `413`, header size, header and keep-alive
 timeouts), the request timeout (its clock starts after the guard, so an exempt route has one), the connection limiter, the catch-all (an exception is
@@ -161,7 +182,7 @@ connections, not on requests).
 - **Only `GET` and `HEAD`** (map `HEAD` as well as `GET`, or the host answers `401` to it), no state changed by a `GET`, and a body in a `POST` only on a
   self-authenticated route that has checked its credential first.
 - **No query string trusted**: a public route reads none, or validates each parameter; the host does not log it, and neither does the route.
-- **A self-authenticated route** compares its credential before it reads the body or touches a store, refuses with the host's `401` bytes whatever is
+- **A self-authenticated route** (the four rules in "Writing a self-authenticated route") compares its credential before it reads the body or touches a store, refuses with the host's `401` bytes whatever is
   wrong (a missing secret, a wrong one, a secret of the wrong length, a name that does not exist), and rate-limits failures itself if the secret is
   short enough to guess.
 

@@ -3,8 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
@@ -107,9 +105,29 @@ namespace Halcyon.ServiceHost.Tests
         /// <summary>Declares <see cref="Exemptions"/> and maps what they serve. Apart from these the service is as it always was: every other path needs the token.</summary>
         public static void DeclareExemptions(ServiceAppBuilder builder)
         {
+            DeclareExemptions(builder, typedBody: false);
+        }
+
+        /// <param name="typedBody">The WRONG pattern, for a test that the contract catches it: the hook binds a typed body parameter, so the framework parses (and refuses) the body
+        /// before the handler has checked the secret, and a malformed body is a 400 to a stranger.</param>
+        public static void DeclareExemptions(ServiceAppBuilder builder, bool typedBody)
+        {
             builder.ExemptFromToken(Exemptions());
             builder.MapRoutes(app =>
             {
+                if (typedBody)
+                {
+                    app.MapPost("/hook/{secret}/save/", async (HttpContext context, string secret, System.Collections.Generic.Dictionary<string, object> body) =>
+                    {
+                        if (!TokenGuard.SecretMatches(secret, HookSecret))
+                        {
+                            await ServiceResponses.WriteUnauthorizedAsync(context);
+                            return Results.Empty;
+                        }
+                        return Results.Text("saved");
+                    });
+                }
+
                 string[] getAndHead = { "GET", "HEAD" };
                 app.MapMethods("/pages/{name}", getAndHead, (string name) =>
                 {
@@ -126,17 +144,26 @@ namespace Halcyon.ServiceHost.Tests
                 app.MapMethods("/terms", getAndHead, () => Results.Text("terms"));
 
                 // A self-authenticated route: checks its own secret in constant time, refuses with the host's own 401 bytes, and only then says the connection is a caller's.
+                if (!typedBody)
                 app.MapPost("/hook/{secret}/save/", async (HttpContext context, string secret) =>
                 {
-                    if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(secret)), SHA256.HashData(Encoding.UTF8.GetBytes(HookSecret))))
+                    // The pattern: the endpoint takes HttpContext, not a typed body parameter (the framework would parse that before this check, and a malformed body
+                    // would be a 400 to a stranger who has no secret), compares the secret, and only then reads and parses the body.
+                    if (!TokenGuard.SecretMatches(secret, HookSecret))
                     {
                         await ServiceResponses.WriteUnauthorizedAsync(context);
                         return Results.Empty;
                     }
                     context.MarkConnectionAuthenticated();
-                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
-                        await reader.ReadToEndAsync();
-                    return Results.Text("saved");
+                    try
+                    {
+                        using (System.Text.Json.JsonDocument.Parse(await new System.IO.StreamReader(context.Request.Body).ReadToEndAsync()))
+                            return Results.Text("saved");
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return Results.Json(new { error = "bad_request" }, statusCode: 400);
+                    }
                 });
             });
         }

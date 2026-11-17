@@ -119,7 +119,7 @@ namespace Halcyon.ServiceHost
             {
                 // A self-authenticated route that has checked its credential can say so (MarkConnectionAuthenticated); a public one cannot, and nothing else proves the connection.
                 if (exempt.Mode == TokenExemptionMode.SelfAuthenticated)
-                    context.Features.Set(new ConnectionProof(m_limiter, context.Connection.Id));
+                    context.Features.Set(new ConnectionProof(m_limiter, context.Connection.Id, NoteRefusal));
                 await next(context);
                 return;
             }
@@ -180,7 +180,7 @@ namespace Halcyon.ServiceHost
             if (now - last >= RefusalReportMilliseconds && Interlocked.CompareExchange(ref m_lastRefusalReport, now, last) == last)
             {
                 long count = Interlocked.Exchange(ref m_refusedSinceReport, 0);
-                m_log.WarnFormat("[{0}]: {1} call(s) refused because the token was missing or wrong; the latest was {2} {3} from {4}. "
+                m_log.WarnFormat("[{0}]: {1} call(s) refused because the token (or, on a route that checks its own, the secret) was missing or wrong; the latest was {2} {3} from {4}. "
                     + "Every region's token for this service must match the service's.", m_tag, count, context.Request.Method, RouteOf(context),
                     context.Connection.RemoteIpAddress);
             }

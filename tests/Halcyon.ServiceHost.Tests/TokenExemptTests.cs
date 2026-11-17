@@ -375,7 +375,7 @@ namespace Halcyon.ServiceHost.Tests
                 new ExemptProbe("HEAD", "/pages/about"),
                 new ExemptProbe("GET", "/terms"),
                 new ExemptProbe("HEAD", "/terms"),
-                new ExemptProbe("POST", "/hook/" + TestService.HookSecret + "/save/", 200, "{}"),
+                new ExemptProbe("POST", "/hook/" + TestService.HookSecret + "/save/", 200, "{}", "/hook/" + TestService.HookSecret + "x/save/"),
             };
         }
     }
