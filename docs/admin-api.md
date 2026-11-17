@@ -179,11 +179,11 @@ nothing but command runners, and the website toolkit's grid manager uses them fo
 
 - **The typed routes come first, family by family**, each calling the service or module method directly and never building a
   command line, so no command-line injection exists. As they land this page lists them, and the toolkit recipe moves to them.
-- **The passthrough then stays as an opt-in power tool** behind `[AdminApi] console_passthrough`. **Until the typed routes cover the
-  command set the setting defaults to `true`, as built** (it is not read yet: the routes are served whenever the API is on), so
-  the toolkit recipe keeps working; the brief that completes the coverage makes it default to `false`, and says so in the
-  release notes. With it off a process does not serve either route (`404`, not listed by `GET /v1/capabilities` or the OpenAPI
-  document); the local console is not affected.
+- **The passthrough is removed at the end** (ADR 0019, Amendment 2: the owner wants no remote access to the console and no need for
+  it). Until the typed routes cover the command set, `[AdminApi] console_passthrough` (default `true`, as built; it is not read
+  yet: the routes are served whenever the API is on) exists only so the toolkit recipe keeps working; the last stage of the brief
+  that completes the coverage removes both routes, the scopes `console:execute` and `console:read`, their grants and the setting,
+  and says so in the release notes. The local console is not affected.
 - **`console:execute` is arbitrary administration**: a token holding it can run anything the console can, destructive commands
   included, and none of the typed routes' scopes or confirmations apply to it. Grant it rarely, to a person and not to a website's
   service token once the typed routes serve that website. Commands that will have no typed route (developer-only, interactive, or

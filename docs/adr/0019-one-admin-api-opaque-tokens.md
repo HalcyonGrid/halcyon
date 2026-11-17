@@ -187,6 +187,27 @@ it is not where the API ends. Points 1 to 8 stand; this amendment says what the 
 Not changed: tokens, revocation, the store, the login, the refusal rules, the audit rule (the administrator named by id, never the
 command line's arguments) and the removal of the old interfaces (point 8).
 
+## Amendment 2 (2026-11-16, the owner): no remote console at the end; access is by granted scopes
+
+Amendment 1 said the console passthrough "stays, as an opt-in power tool". The owner has since decided otherwise: "When all this is said and
+done there should be both no remote access to the console and no need for it." This amendment supersedes Amendment 1's point 2 (the passthrough
+as an opt-in tool) and its use of `console:execute` as a scope that stays.
+
+1. **The passthrough is removed at the end, not switched off.** The brief that completes the typed routes (handoff brief 43, its last stage)
+   removes both console routes, the scopes `console:execute` and `console:read`, their grants, and the `[AdminApi] console_passthrough`
+   setting. No operator task is left console-only: a command with no typed route is either given one or deleted (many came with the
+   OpenSim code and may not be relevant to Halcyon). Until then the routes are served as built, and `console_passthrough` is a transition
+   switch with the default `true` that exists only so the website toolkit's recipe keeps working while the typed routes arrive; it is
+   never a long-lived option.
+2. **Access follows granted scopes, not god level** (handoff brief 44, ADR 0036): an account holds the scopes it was granted, applied from
+   role templates (a template is a list that is copied onto the account; changing a template changes no account). God level goes back to
+   being an in-world power only. This supersedes "The login scope table" (the god level 250 and `admin_min_god_level` tiers, and the
+   rule that `console:read` needs god level 250) once brief 44 is built; the scope names of point 7 grow with brief 43.
+3. **A region is stopped and started inside its process** (brief 43, with brief 11's region definitions carrying an `enabled` flag), so the
+   API needs no supervisor credentials and behaves the same under every orchestrator.
+
+Not changed: tokens, the store, revocation, the throttle, the refusal rules and the audit rule.
+
 ## Review fixes to the console routes (2026-11-16, handoff brief 10 stage 4 review; for the owner to confirm)
 
 - **`console:execute` is equivalent to every scope**, as the console is the operator's terminal; it should rarely be granted
