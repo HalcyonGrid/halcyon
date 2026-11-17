@@ -662,6 +662,23 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnAccountWithNoFoldersWhoseSkeletonStopsHalfWayLosesThePartialTreeAndTheNextLoginBuildsAFullOne()
+        {
+            // Review of brief 36, A2: a partial skeleton has one zero-parent root, so the repair would never add the original
+            // folders to it. The failed repair takes the partial tree back, as AddUser does.
+            UUID agent = UUID.Random();
+            int creates = 0;
+            m_failing.FailOnly = write => write == "CreateFolder" && Interlocked.Increment(ref creates) == 4;
+
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, agent), Throws.TypeOf<InventoryStorageException>());
+            Assert.That(m_storage.GetAllFolders(agent), Is.Empty, "the partial tree was taken back");
+
+            m_failing.FailOnly = null;
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, agent), Throws.Nothing);
+            Assert.That(m_storage.GetAllFolders(agent).Count, Is.EqualTo(21), "a whole skeleton, original folders included");
+        }
+
+        [Test]
         public void ALoginWhoseSystemFolderCannotBeCreatedIsRefusedAndTheNextOneBuildsIt()
         {
             InventoryFolderBase settings = m_system[56];
