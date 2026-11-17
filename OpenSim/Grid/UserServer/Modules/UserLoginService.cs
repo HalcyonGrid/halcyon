@@ -35,6 +35,7 @@ using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
 using OpenSim.Data;
+using OpenSim.Data.MySQL;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Services;
@@ -141,15 +142,75 @@ namespace OpenSim.Grid.UserServer.Modules
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession));
         }
 
-        public void setloginlevel(int level)
+        /// <summary>The grid's login level and message of the day, in MySQL (<c>gridsettings</c>); null until <see cref="UseGridSettings"/>.</summary>
+        private LoginSettings m_settings;
+
+        /// <summary>
+        /// Makes this login service read the grid's login level and message of the day from the <c>gridsettings</c> rows through a short cache, so every copy of the user server obeys the
+        /// same ones (handoff brief 35 stage 4). <paramref name="configuredLevel"/> and the message this service was built with are what there is while no row exists. Writes nothing.
+        /// </summary>
+        public void UseGridSettings(MySQLGridSettings store, int configuredLevel, TimeSpan cacheFor)
         {
-            m_minLoginLevel = level;
-            m_log.InfoFormat("[GRID]: Login Level set to {0} ", level);
+            m_settings = new LoginSettings(store, configuredLevel, base.GetMessage(), cacheFor);
         }
-        public void setwelcometext(string text)
+
+        /// <summary>
+        /// The seam a typed admin route will use (brief 43): the one place the login level and the message of the day are written. Every writer goes through it: the console's
+        /// <c>login level</c>, <c>login reset</c> and <c>login text</c>, the XML-RPC method <c>set_login_params</c>, and (later) the route. An operator who edits the rows by hand
+        /// is seen as well. Null before <see cref="UseGridSettings"/>.
+        /// </summary>
+        public LoginSettings Settings
         {
-            m_welcomeMessage = text;
-            m_log.InfoFormat("[GRID]: Login text  set to {0} ", text);
+            get { return m_settings; }
+        }
+
+        protected override int MinLoginLevel
+        {
+            get { return m_settings != null ? m_settings.Level : base.MinLoginLevel; }
+        }
+
+        public override string GetMessage()
+        {
+            return m_settings != null ? m_settings.Message : base.GetMessage();
+        }
+
+        /// <summary>
+        /// Sets the grid's login level, its message of the day or both (the ones that are not null). Returns null when they are stored (this copy obeys them at once, every other
+        /// within the cache life), or why not, in words that quote nothing. The message is never logged.
+        /// </summary>
+        public string UpdateLoginSettings(int? level, string message)
+        {
+            if (m_settings == null)
+                return "The login settings are not set up.";
+
+            try
+            {
+                m_settings.Update(level, message);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return "A login level is a whole number from 0.";
+            }
+            catch (ArgumentException)
+            {
+                return "The message is not acceptable: at most " + LoginSettings.MaxMessageLength + " characters, with no control characters.";
+            }
+            catch (GridSettingsTableMissingException)
+            {
+                m_log.Error("[GRID]: The login settings were not stored: the gridsettings table does not exist. Run hc-database --upgrade --type core.");
+                return "The grid's settings table does not exist; the database has not had core upgrade 13.";
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[GRID]: The login settings could not be stored ({0}).", e.GetType().Name);
+                return "The login settings could not be stored.";
+            }
+
+            if (level != null)
+                m_log.InfoFormat("[GRID]: Login level set to {0}", level.Value);
+            if (message != null)
+                m_log.Info("[GRID]: Login message set");
+            return null;
         }
 
         public override void LogOffUser(UserProfileData theUser, string message)
@@ -507,14 +568,31 @@ namespace OpenSim.Grid.UserServer.Modules
                 return response;
             }
 
+            // One of the three writers of the grid's login settings (the console and the typed route are the others); this one is the older, by an
+            // avatar's password and god level, and its contract is unchanged except that a value that cannot be stored is an error and not an exception.
+            int? level = null;
             if (requestData.ContainsKey("login_level"))
             {
-                m_minLoginLevel = Convert.ToInt32(requestData["login_level"]);
+                object given = requestData["login_level"];
+                int parsed;
+                if (given is int number)
+                    parsed = number;
+                else if (!(given is string text && int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parsed)))
+                {
+                    responseData["error"] = "A login level is a whole number from 0.";
+                    response.Value = responseData;
+                    return response;
+                }
+                level = parsed;
             }
 
-            if (requestData.ContainsKey("login_motd"))
+            string motd = requestData.ContainsKey("login_motd") ? requestData["login_motd"]?.ToString() : null;
+
+            if (level != null || motd != null)
             {
-                m_welcomeMessage = requestData["login_motd"].ToString();
+                string failure = UpdateLoginSettings(level, motd);
+                if (failure != null)
+                    responseData["error"] = failure;
             }
 
             response.Value = responseData;

@@ -149,6 +149,33 @@ namespace OpenSim.Framework.Servers
             m_metrics = MetricsExport.Start(MetricsSettings.FromConfig(configuration), serviceName, VersionInfo.Version);
         }
 
+        /// <summary>The longest <c>shutdown_drain_seconds</c> a process accepts.</summary>
+        public const int MaxShutdownDrainSeconds = 3600;
+
+        /// <summary>
+        /// How long the process keeps serving after readiness has turned 503 and before it stops (ADR 0032 point 6, handoff brief 35 stage 5): zero unless the process read
+        /// <c>shutdown_drain_seconds</c> with <see cref="ConfigureShutdownDrain"/>. A balancer polls readiness every few seconds, so a process that closes its listeners at the
+        /// moment readiness turns 503 still gets requests the balancer has not yet learned to withhold; the drain is the time to learn it. The simulator never sets it (a region is
+        /// not behind a balancer).
+        /// </summary>
+        protected TimeSpan ShutdownDrain { get; private set; } = TimeSpan.Zero;
+
+        /// <summary>
+        /// Reads <c>[<paramref name="section"/>] shutdown_drain_seconds</c> (0 to <see cref="MaxShutdownDrainSeconds"/>, default 0) from <paramref name="source"/> and keeps it as
+        /// <see cref="ShutdownDrain"/>. A value that is not a whole number in range stops the start-up with the setting named.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The value is not a whole number from 0 to 3600.</exception>
+        protected void ConfigureShutdownDrain(Halcyon.Configuration.IConfigSource source, string section)
+        {
+            string text = source?.Configs[section]?.GetString("shutdown_drain_seconds", "0") ?? "0";
+            if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds > MaxShutdownDrainSeconds)
+                throw new InvalidOperationException("[" + section + "] shutdown_drain_seconds is not a whole number of seconds from 0 to " + MaxShutdownDrainSeconds + ".");
+
+            ShutdownDrain = TimeSpan.FromSeconds(seconds);
+            if (seconds > 0)
+                m_log.InfoFormat("[STARTUP]: On a stop this process turns readiness off and keeps serving for {0} seconds ([{1}] shutdown_drain_seconds); the container's stop grace period must be longer.", seconds, section);
+        }
+
         /// <summary>
         /// Must be overriden by child classes for their own server specific startup behaviour.
         /// </summary>
@@ -368,6 +395,13 @@ namespace OpenSim.Framework.Servers
                 return;
 
             Health.BeginShutdown();
+
+            // Readiness is already 503. Keep serving while a balancer that polls it learns that, so no request goes to a closed port; then stop (ADR 0032 point 6).
+            if (ShutdownDrain > TimeSpan.Zero)
+            {
+                m_log.InfoFormat("[SHUTDOWN]: Not ready; still serving for {0} seconds before stopping.", (int)ShutdownDrain.TotalSeconds);
+                Thread.Sleep(ShutdownDrain);
+            }
 
             try
             {

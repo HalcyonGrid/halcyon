@@ -78,6 +78,7 @@ namespace OpenSim.Grid.GridServer
         {
             // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
             StartMetrics(new Halcyon.Configuration.EnvironmentConfigSource(), "halcyon-gridserver");
+            ConfigureShutdownDrain(new Halcyon.Configuration.EnvironmentConfigSource(), "GridServer");
 
             m_config = new GridConfig("GRID SERVER", (Path.Combine(Util.configDir(), "GridServer_Config.xml")));
 

@@ -122,7 +122,7 @@ namespace Halcyon.IntegrationTests
                 data["login_level"] = level.Value;
             if (motd != null)
                 data["login_motd"] = motd;
-            return new XmlRpcRequest("set_login_params", new ArrayList { data }).Send(url, 30000).Value as Hashtable;
+            return new XmlRpcRequest("set_login_params", new ArrayList { data }).Send(url, 30000).Value as Hashtable ?? new Hashtable();
         }
 
         /// <summary>Polls a copy until a plain account's login is (or is not) refused for the level; returns how long it took.</summary>

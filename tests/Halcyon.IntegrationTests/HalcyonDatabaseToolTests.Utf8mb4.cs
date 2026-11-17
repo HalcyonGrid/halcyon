@@ -171,7 +171,7 @@ namespace Halcyon.IntegrationTests
             // Core upgrades 6 (brief 37), 7 (brief 44) and 8 (brief 11) also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
             // the tables that are not in the "before" list.
             Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' " +
-                    "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links') ORDER BY 1"),
+                    "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings') ORDER BY 1"),
                 Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 

@@ -38,6 +38,7 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 
 using OpenSim.Data;
+using OpenSim.Data.MySQL;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Cache;
@@ -96,6 +97,9 @@ namespace OpenSim.Grid.UserServer
 
         /// <summary>[UserServer] message_server_lease_seconds: how long a messaging server's registration lives without renewal (default 180).</summary>
         private int m_messageServerLeaseSeconds;
+
+        /// <summary>[UserServer] login_settings_cache_seconds: how long a copy keeps the login level and message of the day it read (0 to 60, default 5).</summary>
+        private int m_loginSettingsCacheSeconds;
 
         /// <summary>[UserServer] message_server_cache_seconds: how long a copy keeps the list of messaging servers it read (0 to 60, default 5).</summary>
         private int m_messageServerCacheSeconds;
@@ -175,6 +179,7 @@ namespace OpenSim.Grid.UserServer
         {
             // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
             StartMetrics(new EnvironmentConfigSource(), "halcyon-userserver");
+            // [UserServer] shutdown_drain_seconds (default 0): read from Halcyon.toml and the environment as the other [UserServer] keys are, in StartupCoreComponents.
 
             StartupCoreComponents();
 
@@ -245,6 +250,9 @@ namespace OpenSim.Grid.UserServer
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
 
+            // On a stop readiness turns 503 and the process keeps serving for this long (default 0: stops at once), so a balancer that polls readiness sends no request to a closed port.
+            ConfigureShutdownDrain(defaultConfig, "UserServer");
+
             // A copy of the user server keeps no session, and by default no profile, so that every copy answers from the database
             // (ADR 0032). An operator whose database cannot take the reads may allow a few seconds; that is then how stale a profile
             // can be on every copy.
@@ -265,6 +273,12 @@ namespace OpenSim.Grid.UserServer
             if (m_messageServerCacheSeconds < 0 || m_messageServerCacheSeconds > MessageServerDefaults.MaxCacheSeconds)
                 throw new InvalidOperationException("[UserServer] message_server_cache_seconds is " + m_messageServerCacheSeconds
                     + "; it must be from 0 to " + MessageServerDefaults.MaxCacheSeconds + " (default " + MessageServerDefaults.CacheSeconds + ").");
+
+            // The login level and message of the day are in MySQL; a copy reads them through a cache, which is the bound on how long another copy's change goes unseen.
+            m_loginSettingsCacheSeconds = defaultConfig.Configs["UserServer"]?.GetInt("login_settings_cache_seconds", (int)LoginSettings.DefaultCacheFor.TotalSeconds) ?? (int)LoginSettings.DefaultCacheFor.TotalSeconds;
+            if (m_loginSettingsCacheSeconds < 0 || m_loginSettingsCacheSeconds > 60)
+                throw new InvalidOperationException("[UserServer] login_settings_cache_seconds is " + m_loginSettingsCacheSeconds
+                    + "; it must be from 0 to 60 (default " + (int)LoginSettings.DefaultCacheFor.TotalSeconds + ").");
 
             // The grid's shared store, when it has one: this process opens one connection, for the registry above and for the admin API's token store. A store
             // that is named and cannot be reached stops the start-up (ADR 0034 point 7); none named means one copy of everything and everything in this process.
@@ -377,7 +391,10 @@ namespace OpenSim.Grid.UserServer
             //
             // Get the minimum defaultLevel to access to the grid
             //
-            m_loginService.setloginlevel((int)Cfg.DefaultUserLevel);
+            // The login level and message of the day are rows of gridsettings that every copy reads (brief 35 stage 4); default_loginLevel and the start-up message
+            // are what there is while no row exists. Nothing is written here: a restart must not reopen a grid an operator closed.
+            m_loginService.UseGridSettings(new MySQLGridSettings(Cfg.DatabaseConnect), (int)Cfg.DefaultUserLevel, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
+            m_log.InfoFormat("[STARTUP]: Login level and message of the day: from gridsettings, cached {0} s (while there is no row: level {1} and the start-up message)", m_loginSettingsCacheSeconds, Cfg.DefaultUserLevel);
 
             RegisterInterface<UserLoginService>(m_loginService); //TODO: should be done in the login service
 

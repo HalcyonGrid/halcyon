@@ -197,6 +197,7 @@ namespace OpenSim.Grid.MessagingServer
         {
             // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
             StartMetrics(new Halcyon.Configuration.EnvironmentConfigSource(), "halcyon-messagingserver");
+            ConfigureShutdownDrain(new Halcyon.Configuration.EnvironmentConfigSource(), "MessagingServer");
 
             Cfg = new MessageServerConfig("MESSAGING SERVER", (Path.Combine(Util.configDir(), "MessagingServer_Config.xml")));
 
