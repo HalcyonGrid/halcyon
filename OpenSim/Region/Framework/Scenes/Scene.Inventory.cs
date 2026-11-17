@@ -96,7 +96,9 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public void AddInventoryItem(UUID AgentID, InventoryItemBase item)
+        /// <returns>True when the item was added; false when the agent could not be resolved (nothing was stored, and a caller that
+        /// removes something because the add worked, such as a no-copy task item, must not).</returns>
+        public bool AddInventoryItem(UUID AgentID, InventoryItemBase item)
         {
             CachedUserInfo userInfo
                 = CommsManager.UserService.GetUserDetails(AgentID);
@@ -104,14 +106,15 @@ namespace OpenSim.Region.Framework.Scenes
             if (userInfo != null)
             {
                 userInfo.AddItem(item);
+                return true;
             }
             else
             {
                 m_log.ErrorFormat(
-                    "[AGENT INVENTORY]: Agent {1} was not found for add of item {2} {3}",
-                    AgentID, item.Name, item.ID);
+                    "[AGENT INVENTORY]: Agent {0} was not found for add of item {1}",
+                    AgentID, item.ID);
 
-                return;
+                return false;
             }
         }
 
@@ -130,7 +133,8 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (userInfo != null)
             {
-                if (!InventoryWriteGuard.Run(remoteClient, "Adding item " + item.ID, () => AddInventoryItem(remoteClient.AgentId, item)))
+                bool added = false;
+                if (!InventoryWriteGuard.Run(remoteClient, "Adding item " + item.ID, () => added = AddInventoryItem(remoteClient.AgentId, item)) || !added)
                     return false;
 
                 remoteClient.SendInventoryItemCreateUpdate(item, 0);
@@ -1799,7 +1803,8 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 // No viewer is told, and a script never receives the exception: a store that did not complete the write is
                 // "could not give", as for any other failed give, and the no-copy item stays in the prim.
-                added = InventoryWriteGuard.Run(null, "Giving task item " + itemId + " to " + AgentId, () => AddInventoryItem(AgentId, agentItem));
+                bool stored = false;
+                added = InventoryWriteGuard.Run(null, "Giving task item " + itemId + " to " + AgentId, () => stored = AddInventoryItem(AgentId, agentItem)) && stored;
             }
             else
             {

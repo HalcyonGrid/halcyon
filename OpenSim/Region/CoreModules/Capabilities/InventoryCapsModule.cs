@@ -610,7 +610,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
                 // An item the store did not complete is logged and the viewer told, nothing is sent as created, and nothing is
                 // charged: the upload is billed after the asset and the item are stored (owner decision, review of brief 36, A5).
-                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                bool stored = false;
+                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => stored = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !stored)
                     return;
 
                 // Bill for upload (mesh is separately billed). The charge cannot say it failed; an exception from it is the
@@ -697,7 +698,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
                         };
 
                     // A texture of a mesh upload that the store did not complete is logged and the viewer told; the rest go on.
-                    if (!InventoryWriteGuard.Run(remoteClient, "Storing the uploaded texture item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                    bool texStored = false;
+                    if (!InventoryWriteGuard.Run(remoteClient, "Storing the uploaded texture item " + item.ID + " for " + m_Caps.AgentID, () => texStored = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !texStored)
                         continue;
 
                     if (remoteClient != null)
@@ -954,7 +956,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
                             if (item != null)
                             {
-                                if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                                bool copied = false;
+                                if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => copied = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !copied)
                                 {
                                     // The guard has logged it and alerted the viewer; the reply is the one of the failure case below.
                                     return LLSDHelpers.SerializeLLSDReply(response);
