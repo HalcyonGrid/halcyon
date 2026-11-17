@@ -51,6 +51,12 @@ namespace OpenSim.Framework.Servers.HttpServer
         {
         }
 
+        /// <summary>
+        /// The name this handler's requests carry as <c>http.route</c> in the request metric (<see cref="HttpMetrics"/>), when it has no
+        /// name of its own: a capability's name, set where the capability is registered. Never a path.
+        /// </summary>
+        public string MetricsRoute { get; set; }
+
         public virtual string ContentType
         {
             get { return "application/xml"; }

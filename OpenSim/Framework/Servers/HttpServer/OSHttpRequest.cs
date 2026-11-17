@@ -60,6 +60,15 @@ namespace OpenSim.Framework.Servers.HttpServer
         /// </summary>
         public int EndTime { get; set; }
 
+        /// <summary>
+        /// For the request metric (<see cref="HttpMetrics"/>): the clock reading when the server took the request, and the name of the
+        /// handler that took it (never the path). Set by <see cref="BaseHttpServer"/>.
+        /// </summary>
+        public long MetricsStartTimestamp { get; set; }
+
+        /// <summary>The <c>http.route</c> of the request: null until a handler takes it, which the metric reports as unmatched.</summary>
+        public string MetricsRoute { get; set; }
+
         public string[] AcceptTypes 
         {
             get { return (Request.AcceptTypes); }

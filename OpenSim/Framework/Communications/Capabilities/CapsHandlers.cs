@@ -112,7 +112,14 @@ namespace OpenSim.Framework.Communications.Capabilities
 
                     m_capsHandlers[idx] = value;
                     if (value.RequestHandler != null)
+                    {
+                        // The capability's name is what its requests are called in the request metric: the path holds the agent's capability ID.
+                        OpenSim.Framework.Servers.HttpServer.BaseRequestHandler named = value.RequestHandler as OpenSim.Framework.Servers.HttpServer.BaseRequestHandler;
+                        if (named != null && named.MetricsRoute == null)
+                            named.MetricsRoute = idx;
+
                         m_httpListener.AddStreamHandler(value.RequestHandler);
+                    }
                 }
             }
         }

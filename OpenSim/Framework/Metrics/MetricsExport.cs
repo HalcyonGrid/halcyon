@@ -31,6 +31,7 @@ namespace OpenSim.Framework.Metrics
         public static readonly IReadOnlyList<string> HalcyonMeterNames = new string[]
         {
             "Halcyon.Region",
+            "Halcyon.Http",
         };
 
         /// <summary>

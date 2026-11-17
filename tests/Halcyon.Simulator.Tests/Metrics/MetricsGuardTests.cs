@@ -25,6 +25,7 @@ namespace Halcyon.Simulator.Tests.Metrics
         public static readonly Type[] MetricsClasses = new Type[]
         {
             typeof(OpenSim.Region.Framework.Scenes.RegionMetrics),
+            typeof(OpenSim.Framework.Servers.HttpServer.HttpMetrics),
         };
 
         private static List<InstrumentInfo> AllInstruments()
