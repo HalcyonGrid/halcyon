@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.Simulator.Tests.Metrics;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
+using NUnit.Framework;
+using OpenSim.Framework.Metrics;
+
+namespace Halcyon.Aperture.Tests.Api {
+	/// <summary>
+	/// Aperture's instruments (docs/metrics.md, brief 45 stage B) and their guard: Aperture does not reference Halcyon.Framework, so the
+	/// check that the class and the catalog agree is here, as <c>MetricsGuardTests</c> does it for the other meters.
+	/// </summary>
+	[TestFixture]
+	public class ApertureMetricsTests {
+		private static readonly byte[] J2K = { 0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20, 0x0D, 0x0A, 0x87, 0x0A };
+
+		private Guid _capId;
+		private MetricCollector<long> _requests;
+		private MetricCollector<long> _sent;
+
+		[SetUp]
+		public async Task SetUp() {
+			_capId = await ApiServer.NewCap();
+			_requests = new MetricCollector<long>(null, ApertureMetrics.MeterName, "halcyon.aperture.requests");
+			_sent = new MetricCollector<long>(null, ApertureMetrics.MeterName, "halcyon.aperture.sent");
+		}
+
+		[TearDown]
+		public void TearDown() {
+			_requests.Dispose();
+			_sent.Dispose();
+		}
+
+		private List<(string Kind, string Outcome)> Requests() =>
+			_requests.GetMeasurementSnapshot().Select(m => ((string)m.Tags["halcyon.aperture.kind"], (string)m.Tags["halcyon.outcome"])).ToList();
+
+		[Test]
+		public async Task ATextureThatIsServedIsASuccessWithItsBytesCounted() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+
+			var response = await ApiServer.GetAsset(_capId, texture.Id);
+			await response.Content.ReadAsByteArrayAsync();
+
+			Assert.That(Requests(), Is.EqualTo(new[] { ("texture", "success") }));
+			var sent = _sent.GetMeasurementSnapshot().Single();
+			Assert.That(sent.Value, Is.EqualTo(J2K.Length));
+			Assert.That((string)sent.Tags["halcyon.aperture.kind"], Is.EqualTo("texture"));
+			Assert.That(sent.Tags.Keys, Is.EquivalentTo(new[] { "halcyon.aperture.kind" }));
+		}
+
+		[Test]
+		public async Task AMeshIsItsOwnKindAndARangeSendsOnlyTheBytesOfTheRange() {
+			var mesh = ApiServer.Store("mesh", 49, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+
+			var response = await ApiServer.GetAsset(_capId, mesh.Id, "mesh_id", range: "bytes=2-4");
+			await response.Content.ReadAsByteArrayAsync();
+
+			Assert.That(Requests(), Is.EqualTo(new[] { ("mesh", "success") }));
+			Assert.That(_sent.GetMeasurementSnapshot().Single().Value, Is.EqualTo(3));
+			Assert.That((string)_sent.GetMeasurementSnapshot().Single().Tags["halcyon.aperture.kind"], Is.EqualTo("mesh"));
+		}
+
+		[Test]
+		public async Task AnythingElseAViewerAsksForIsOther() {
+			var sound = ApiServer.Store("sound", 1, new byte[] { 9, 9, 9 });
+
+			var response = await ApiServer.Http.GetAsync($"/CAPS/HTT/{_capId}/?sound_id={sound.Id}");
+			await response.Content.ReadAsByteArrayAsync();
+
+			Assert.That(Requests(), Is.EqualTo(new[] { ("other", "success") }));
+		}
+
+		[Test]
+		public async Task ARequestThatCannotBeServedIsCountedByWhyAndSendsNothing() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+
+			await ApiServer.GetAsset(_capId, Guid.NewGuid());                       // an asset nobody has
+			await ApiServer.GetAsset(Guid.NewGuid(), texture.Id);                   // a capability nobody has
+			await ApiServer.Http.GetAsync($"/CAPS/HTT/{_capId}/");                  // names nothing
+			await ApiServer.Http.GetAsync($"/CAPS/HTT/{_capId}/?texture_id=nope"); // not a UUID
+			await ApiServer.Http.GetAsync($"/CAPS/HTT/{_capId}/?script_id={Guid.NewGuid()}"); // a type that is never served
+
+			Assert.That(Requests(), Is.EqualTo(new[] {
+				("texture", "not_found"), ("texture", "not_found"), ("other", "bad_request"), ("texture", "bad_request"), ("other", "not_found"),
+			}));
+			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
+		}
+
+		[Test]
+		public async Task EveryAttributeKeyIsListedInTheCatalogAndNoCapabilityOrAssetIdIsAnAttribute() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+			var response = await ApiServer.GetAsset(_capId, texture.Id);
+			await response.Content.ReadAsByteArrayAsync();
+			await ApiServer.GetAsset(_capId, Guid.NewGuid());
+
+			var catalog = MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument());
+			Assert.That(MetricsCatalog.UnlistedAttributeKeys(catalog, "halcyon.aperture.requests", _requests.GetMeasurementSnapshot().SelectMany(m => m.Tags.Keys)), Is.Empty);
+			Assert.That(MetricsCatalog.UnlistedAttributeKeys(catalog, "halcyon.aperture.sent", _sent.GetMeasurementSnapshot().SelectMany(m => m.Tags.Keys)), Is.Empty);
+			var values = _requests.GetMeasurementSnapshot().Concat(_sent.GetMeasurementSnapshot()).SelectMany(m => m.Tags.Values).Select(v => v?.ToString());
+			Assert.That(values, Has.None.Contains(_capId.ToString()));
+			Assert.That(values, Has.None.Contains(texture.Id.ToString()));
+		}
+
+		[Test]
+		public void TheClassAndTheCatalogAgreeAndTheExportListensToTheMeter() {
+			var catalog = MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument()).Where(r => r.Meter == ApertureMetrics.MeterName).ToList();
+
+			Assert.That(MetricsCatalog.Differences(MetricsCatalog.InstrumentsOf(typeof(ApertureMetrics)), catalog), Is.Empty);
+			Assert.That(MetricsCatalog.InstrumentsOf(typeof(ApertureMetrics)), Is.Not.Empty);
+			Assert.That(MetricsCatalog.MeterNameOf(typeof(ApertureMetrics)), Is.EqualTo(ApertureMetrics.MeterName));
+			Assert.That(MetricsExport.HalcyonMeterNames, Does.Contain(ApertureMetrics.MeterName));
+		}
+	}
+}

@@ -21,7 +21,7 @@ namespace Halcyon.Simulator.Tests.Metrics
     [TestFixture]
     public class MetricsGuardTests
     {
-        /// <summary>Every class that holds a meter's instruments. Brief 45 stage B adds RegionMetrics, HttpMetrics and the others here.</summary>
+        /// <summary>Every class that holds a meter's instruments, except Aperture's (<see cref="MetersGuardedElsewhere"/>).</summary>
         public static readonly Type[] MetricsClasses = new Type[]
         {
             typeof(OpenSim.Region.Framework.Scenes.RegionMetrics),
@@ -30,6 +30,12 @@ namespace Halcyon.Simulator.Tests.Metrics
             typeof(InWorldz.Phlox.Engine.ScriptingMetrics),
             typeof(Chattel.ChattelMetrics),
         };
+
+        /// <summary>
+        /// Meters of processes whose metrics class this assembly cannot see: Aperture's (it does not reference Halcyon.Framework, so its
+        /// own guard, <c>ApertureMetricsTests</c> in <c>Halcyon.Aperture.Tests</c>, checks its class against the catalog).
+        /// </summary>
+        public static readonly string[] MetersGuardedElsewhere = { "Halcyon.Aperture" };
 
         private static List<InstrumentInfo> AllInstruments()
         {
@@ -52,7 +58,9 @@ namespace Halcyon.Simulator.Tests.Metrics
         [Test]
         public void EveryInstrumentOfTheMetricsClassesIsInTheCatalogWithTheSameMeterKindAndUnitAndNothingElseIs()
         {
-            List<string> differences = MetricsCatalog.Differences(AllInstruments(), MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument()));
+            // The rows of a meter guarded elsewhere are not this assembly's to compare.
+            List<CatalogRow> rows = MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument()).Where(r => !MetersGuardedElsewhere.Contains(r.Meter)).ToList();
+            List<string> differences = MetricsCatalog.Differences(AllInstruments(), rows);
 
             Assert.That(differences, Is.Empty, String.Join("\n", differences));
         }
@@ -71,7 +79,7 @@ namespace Halcyon.Simulator.Tests.Metrics
         [Test]
         public void TheExportListensToEveryMeterOfTheMetricsClassesAndToNoOtherOfHalcyons()
         {
-            string[] named = MetricsClasses.Select(MetricsCatalog.MeterNameOf).ToArray();
+            string[] named = MetricsClasses.Select(MetricsCatalog.MeterNameOf).Concat(MetersGuardedElsewhere).ToArray();
 
             Assert.That(named, Is.Unique, "one class per meter");
             Assert.That(MetricsExport.HalcyonMeterNames, Is.EquivalentTo(named),

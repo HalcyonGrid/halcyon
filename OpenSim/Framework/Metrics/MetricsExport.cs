@@ -35,6 +35,7 @@ namespace OpenSim.Framework.Metrics
             "Halcyon.Login",
             "Halcyon.Scripting",
             "Chattel",
+            "Halcyon.Aperture",
         };
 
         /// <summary>
