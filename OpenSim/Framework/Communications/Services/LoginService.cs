@@ -228,6 +228,11 @@ namespace OpenSim.Framework.Communications.Services
         {
             string loginUsername = null;
 
+            // The login metrics (LoginMetrics): one attempt, one outcome from a fixed list, set where each answer is chosen. An
+            // exception, or any path that does not name one, is an error.
+            long metricsStart = LoginMetrics.Begin();
+            string outcome = LoginMetrics.Error;
+
             try
             {
                 LoginResponse logResponse = new LoginResponse();
@@ -237,6 +242,7 @@ namespace OpenSim.Framework.Communications.Services
                 if (this.IsBannedIP(IPstr))
                 {
                     m_log.WarnFormat("[LOGIN]: Denying login, IP {0} is BANNED.", IPstr);
+                    outcome = LoginMetrics.IpBanned;
                     return logResponse.CreateIPBannedResponseLLSD();
                 }
 
@@ -264,6 +270,7 @@ namespace OpenSim.Framework.Communications.Services
                     {
                         if (_loginsProcessing.Contains(loginUsername))
                         {
+                            outcome = LoginMetrics.AlreadyLoggedIn;
                             return logResponse.CreateAlreadyLoggedInResponse();
                         }
                         else
@@ -313,6 +320,7 @@ namespace OpenSim.Framework.Communications.Services
                     if (this.IsViewerBlacklisted(clientVersion))
                     {
                         m_log.WarnFormat("[LOGIN]: Denying login, Client {0} is blacklisted", clientVersion);
+                        outcome = LoginMetrics.ViewerBlocked;
                         return logResponse.CreateViewerNotAllowedResponse();
                     }
 
@@ -326,6 +334,7 @@ namespace OpenSim.Framework.Communications.Services
                     if (slot == null)
                     {
                         m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: {1} logins are already being checked.", IPstr, Gate.Capacity);
+                        outcome = LoginMetrics.Busy;
                         return logResponse.CreateServerBusyResponse();
                     }
 
@@ -343,6 +352,7 @@ namespace OpenSim.Framework.Communications.Services
                         if (!throttled.Allowed)
                         {
                             m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
+                            outcome = LoginMetrics.Throttled;
                             return logResponse.CreateTooManyAttemptsResponse(throttled.RetryAfter);
                         }
 
@@ -357,8 +367,12 @@ namespace OpenSim.Framework.Communications.Services
                     {
                         ThrottleFailed(throttle, throttled.Subject, IPaddr);
                         if (passwordOutcome == PasswordOutcome.LegacyDenied)
+                        {
+                            outcome = LoginMetrics.PasswordResetRequired;
                             return logResponse.CreatePasswordResetRequiredResponse();
+                        }
 
+                        outcome = LoginMetrics.BadCredentials;
                         return logResponse.CreateLoginFailedResponse();
                     }
 
@@ -368,11 +382,13 @@ namespace OpenSim.Framework.Communications.Services
                 {
                     m_log.Info("[LOGIN END]: XMLRPC login_to_simulator login message did not contain all the required data");
 
+                    outcome = LoginMetrics.BadRequest;
                     return logResponse.CreateGridErrorResponse();
                 }
 
                 if (userProfile.GodLevel < m_minLoginLevel)
                 {
+                    outcome = LoginMetrics.Blocked;
                     return logResponse.CreateLoginBlockedResponse();
                 }
                 else
@@ -385,7 +401,10 @@ namespace OpenSim.Framework.Communications.Services
                         userProfile = m_userManager.GetUserProfile(userID,true);
                         // on an error, return the former error we returned before recovery was supported.
                         if (userProfile == null) 
+                        {
+                            outcome = LoginMetrics.AlreadyLoggedIn;
                             return logResponse.CreateAlreadyLoggedInResponse();
+                        }
 
                         //TODO: The following statements can cause trouble:
                         //      If agentOnline could not turn from true back to false normally
@@ -435,6 +454,7 @@ namespace OpenSim.Framework.Communications.Services
                                 "[LOGIN END]: Error retrieving inventory skeleton of agent {0} - {1}",
                                 agentID, e);
 
+                            outcome = LoginMetrics.InventoryFailed;
                             return logResponse.CreateLoginInventoryFailedResponse();
                         }
 
@@ -490,11 +510,13 @@ namespace OpenSim.Framework.Communications.Services
                                 "[LOGIN END]: XMLRPC Authentication of user {0} {1} successful.  Sending response to client.",
                                 firstname, lastname);
 
+                            outcome = LoginMetrics.Success;
                             return logResponse.ToXmlRpcResponse();
                         }
                         else
                         {
                             m_log.ErrorFormat("[LOGIN END]: XMLRPC informing user {0} {1} that login failed due to an unavailable region", firstname, lastname);
+                            outcome = LoginMetrics.RegionUnavailable;
                             return logResponse.CreateDeadRegionResponse();
                         }
                     }
@@ -517,6 +539,8 @@ namespace OpenSim.Framework.Communications.Services
                         _loginsProcessing.Remove(loginUsername);
                     }
                 }
+
+                LoginMetrics.Record(outcome, metricsStart);
             }
         }
 

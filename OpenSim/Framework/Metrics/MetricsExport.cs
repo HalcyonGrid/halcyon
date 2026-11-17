@@ -32,6 +32,7 @@ namespace OpenSim.Framework.Metrics
         {
             "Halcyon.Region",
             "Halcyon.Http",
+            "Halcyon.Login",
         };
 
         /// <summary>
