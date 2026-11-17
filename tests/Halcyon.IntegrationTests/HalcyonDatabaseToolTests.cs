@@ -187,10 +187,19 @@ namespace Halcyon.IntegrationTests
             Execute("ALTER TABLE offlines MODIFY COLUMN binaryBucket varchar(45) NOT NULL", schema);
             Execute("ALTER TABLE botattachments DROP COLUMN source, DROP COLUMN name", schema);
             Execute("DROP TABLE adminapi_pending_revocations", schema);
+            MakeTheOfflinesTableAsTheToolkitHadIt(schema);
             Execute("DROP TABLE schema_version", schema);
         }
 
-        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5" };
+        /// <summary>Core upgrade 6 undone: no row id, no expiry or lease columns, the 36-character name (still utf8mb4: core upgrade 5 is not undone), and no rate counter.</summary>
+        private void MakeTheOfflinesTableAsTheToolkitHadIt(string schema)
+        {
+            Execute("DROP TABLE offlinesenderrate", schema);
+            Execute("ALTER TABLE offlines DROP COLUMN id, DROP COLUMN expiresAt, DROP COLUMN claimId, DROP COLUMN claimUntil, DROP COLUMN attempts, " +
+                "MODIFY COLUMN fromAgentName varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL", schema);
+        }
+
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6" };
 
         private static readonly string[] s_pendingRevocationColumns = { "notBefore bigint", "recorded datetime", "userId char(36)" };
 
@@ -257,7 +266,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
-                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text" }));
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text", "core 6 offline-messages" }));
         }
 
         [Test]
@@ -286,7 +295,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "5" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "6" }));
         }
 
         [Test]

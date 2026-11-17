@@ -83,13 +83,29 @@ namespace Halcyon.IntegrationTests
         {
             Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
 
-            List<string> wrong = TextColumnFile.Load().Where(c => !c.IsText && real.ContainsKey(c.ToString()))
+            List<string> wrong = TextColumnFile.Load().Where(c => c.IsIdentifier && real.ContainsKey(c.ToString()))
                 .Where(c => real[c.ToString()].CharacterSet != "utf8mb3"
                     || real[c.ToString()].Collation != (c.Class == "id-unicode" ? "utf8mb3_unicode_ci" : "utf8mb3_general_ci"))
                 .Select(c => c + " is " + real[c.ToString()].CharacterSet + "/" + real[c.ToString()].Collation + ", the file says " + c.Class)
                 .ToList();
 
             Assert.That(wrong, Is.Empty, "an identifier column moved: names, UUIDs, hashes and keys keep their character set (decision 1)");
+        }
+
+        [Test]
+        public void TheOfflineServiceColumnsAreUtf8mb4FromTheStart()
+        {
+            // Core upgrade 6 (brief 37): the columns and the table the service added take the resident-text character set and collation explicitly,
+            // so a bare ADD COLUMN or CREATE TABLE (the server's default, three bytes in a utf8 table) cannot slip in.
+            Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
+            List<TextColumn> mine = TextColumnFile.Load().Where(c => c.IsFourByteIdentifier).ToList();
+
+            Assert.That(mine.Select(c => c.ToString()), Is.EquivalentTo(new[] { "core.offlines.claimId", "core.offlinesenderrate.fromAgentId" }));
+            foreach (TextColumn column in mine)
+            {
+                Assert.That(real[column.ToString()].CharacterSet, Is.EqualTo("utf8mb4"), column.ToString());
+                Assert.That(real[column.ToString()].Collation, Is.EqualTo("utf8mb4_unicode_520_ci"), column.ToString());
+            }
         }
 
         [Test]

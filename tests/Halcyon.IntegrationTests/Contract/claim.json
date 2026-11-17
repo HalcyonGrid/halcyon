@@ -1,0 +1,25 @@
+{
+  "claimId": "6f1c4a52-3a7e-4f0b-9c64-0d6f3f2a8b11",
+  "messages": [
+    {
+      "id": 1,
+      "fromAgentId": "6f1c4a52-3a7e-4f0b-9c64-0d6f3f2a8b12",
+      "fromAgentName": "Sender Name",
+      "toAgentId": "6f1c4a52-3a7e-4f0b-9c64-0d6f3f2a8b13",
+      "dialog": 0,
+      "fromGroup": false,
+      "message": "hello",
+      "imSessionId": "6f1c4a52-3a7e-4f0b-9c64-0d6f3f2a8b14",
+      "offline": 1,
+      "position": {
+        "x": 128.5,
+        "y": 64.25,
+        "z": 23
+      },
+      "binaryBucket": "AAAA",
+      "parentEstateId": 1,
+      "regionId": "6f1c4a52-3a7e-4f0b-9c64-0d6f3f2a8b15",
+      "timestamp": 1700000000
+    }
+  ]
+}

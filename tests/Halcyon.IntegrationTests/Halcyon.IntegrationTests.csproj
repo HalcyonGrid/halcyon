@@ -27,10 +27,17 @@
     <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the scaling tests can start two copies of it; not referenced as code. -->
     <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
-    <!-- Built first so the offline message service's scaling test can start two copies of it; not referenced as code. -->
-    <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
+    <!-- The offline message service: referenced as code (its store, its settings and the service itself run in process against the shared MySQL)
+         and started as a process by the scaling test. -->
+    <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" />
     <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->
     <ProjectReference Include="../../tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The service host's contract-test scaffolding that a service's own tests use (docs/service-host.md): the golden-shape assertion and the log capture. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/GoldenJson.cs" Link="Shared/GoldenJson.cs" />
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
   </ItemGroup>
 
   <!-- The viewer tests' balancer stand-in, used here for the offline message service's two copies. -->

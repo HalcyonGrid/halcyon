@@ -130,7 +130,7 @@ namespace Halcyon.IntegrationTests
         }
 
         private static readonly Func<TextColumn, bool> s_text = c => c.IsText;
-        private static readonly Func<TextColumn, bool> s_identifiers = c => !c.IsText;
+        private static readonly Func<TextColumn, bool> s_identifiers = c => c.IsIdentifier;
 
         private void AssertAllTextIsUtf8mb4(string schema, string kind)
         {
@@ -216,7 +216,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "rdb 1" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "rdb 1" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);
