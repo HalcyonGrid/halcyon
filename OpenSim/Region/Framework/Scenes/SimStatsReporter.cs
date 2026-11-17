@@ -117,11 +117,18 @@ namespace OpenSim.Region.Framework.Scenes
 
         private IEstateModule estateModule;
 
+        /// <summary>
+        /// What the region's metrics read (ADR 0038, <see cref="RegionMetrics"/>). The setters below also keep it up to date: this
+        /// class's own fields are reset every statistics interval for the viewer's bar, these are not. The packet's content is untouched.
+        /// </summary>
+        public readonly RegionMeasurements Measurements;
+
         public SimStatsReporter(Scene scene)
         {
             statsUpdateFactor = statsUpdatesEveryMS / 1000.0f;
             m_scene = scene;
             ReportingRegion = scene.RegionInfo;
+            Measurements = new RegionMeasurements(scene.RegionInfo.RegionID, scene.RegionInfo.RegionName);
 
             m_report.AutoReset = true;
             m_report.Interval = statsUpdatesEveryMS;
@@ -295,11 +302,13 @@ namespace OpenSim.Region.Framework.Scenes
         public void AddTimeDilation(float td)
         {
             m_timeDilation = td;
+            Measurements.SetTimeDilation(td);
         }
 
         public void SetRootAgents(int rootAgents)
         {
             m_rootAgents = rootAgents;
+            Measurements.SetRootAgents(rootAgents);
             CheckStatSanity();
 
         }
@@ -323,17 +332,20 @@ namespace OpenSim.Region.Framework.Scenes
         public void SetChildAgents(int childAgents)
         {
             m_childAgents = childAgents;
+            Measurements.SetChildAgents(childAgents);
             CheckStatSanity();
         }
 
         public void SetObjects(int objects)
         {
             m_numPrim = objects;
+            Measurements.SetObjects(objects);
         }
 
         public void SetActiveObjects(int objects)
         {
             m_activePrim = objects;
+            Measurements.SetActiveObjects(objects);
         }
 
         public void AddFPS(int frames)
@@ -410,6 +422,7 @@ namespace OpenSim.Region.Framework.Scenes
         public void SetActiveScripts(int count)
         {
             m_activeScripts = count;
+            Measurements.SetActiveScripts(count);
         }
 
         public void SetObjectCapacity(int objects)

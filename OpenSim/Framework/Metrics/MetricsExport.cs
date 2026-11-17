@@ -28,7 +28,10 @@ namespace OpenSim.Framework.Metrics
         /// Every meter Halcyon's own code creates, by name, one per area (ADR 0038 point 1): the value of each metrics class's
         /// <c>MeterName</c>. A test fails when this list and the metrics classes differ (<c>MetricsGuardTests</c>).
         /// </summary>
-        public static readonly IReadOnlyList<string> HalcyonMeterNames = new string[0];
+        public static readonly IReadOnlyList<string> HalcyonMeterNames = new string[]
+        {
+            "Halcyon.Region",
+        };
 
         /// <summary>
         /// The meters the runtime and ASP.NET Core create themselves (ADR 0038 point 3): the runtime's, the hosting meter (request

@@ -73,6 +73,15 @@ namespace InWorldz.Testing
         /// </summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc)
         {
+            return CreateFullScene(httpPort, xloc, yloc, null, null);
+        }
+
+        /// <summary>
+        /// As above, with the region's ID and name set (a test region has no ID otherwise, and two of them in one process would be one
+        /// region to anything keyed by it, such as the region metrics).
+        /// </summary>
+        public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc, LibreMetaverse.UUID? regionId, string regionName)
+        {
             var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
             config.AddConfig("Network").Set("grid_send_key", "test");
@@ -87,6 +96,10 @@ namespace InWorldz.Testing
             var regionInfo = new OpenSim.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                     "localhost");
+            if (regionId.HasValue)
+                regionInfo.RegionID = regionId.Value;
+            if (regionName != null)
+                regionInfo.RegionName = regionName;
 
             var restComms = new RESTInterregionComms();
             gridSvc.UnitTest_SetCommsOut(restComms);

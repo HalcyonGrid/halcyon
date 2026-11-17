@@ -22,7 +22,10 @@ namespace Halcyon.Simulator.Tests.Metrics
     public class MetricsGuardTests
     {
         /// <summary>Every class that holds a meter's instruments. Brief 45 stage B adds RegionMetrics, HttpMetrics and the others here.</summary>
-        public static readonly Type[] MetricsClasses = new Type[0];
+        public static readonly Type[] MetricsClasses = new Type[]
+        {
+            typeof(OpenSim.Region.Framework.Scenes.RegionMetrics),
+        };
 
         private static List<InstrumentInfo> AllInstruments()
         {

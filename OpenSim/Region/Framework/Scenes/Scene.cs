@@ -1118,6 +1118,9 @@ namespace OpenSim.Region.Framework.Scenes
             //m_heartbeatTimer.Close();
             shuttingdown = true;
 
+            // A closed region's series stop; they do not report zero for ever.
+            StatsReporter.Measurements.Unregister();
+
             try
             {
                 SendGoodbyeToNeighbors();
@@ -1169,6 +1172,9 @@ namespace OpenSim.Region.Framework.Scenes
         public void Start()
         {
             Volatile.Write(ref m_heartbeatStamp, System.Diagnostics.Stopwatch.GetTimestamp());
+
+            // The region's metrics read this scene from now until it closes (RegionMetrics).
+            StatsReporter.Measurements.Register();
 
             HeartbeatThread = Watchdog.StartThread(new ThreadStart(Heartbeat), string.Format("Heartbeat for region {0}", RegionInfo.RegionName),
                 ThreadPriority.Normal, false);
@@ -1272,6 +1278,11 @@ namespace OpenSim.Region.Framework.Scenes
                 int SinceLastFrame = Environment.TickCount - m_lastUpdate;
 
                 frameMS = Environment.TickCount;
+                // The metrics' timing (RegionMetrics): the same phases as the statistics packet, taken from the high-resolution clock
+                // because Environment.TickCount is too coarse to see a frame that takes a few milliseconds.
+                long frameStamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                long otherStamp = frameStamp;
+                TimeSpan otherElapsed = TimeSpan.Zero;
                 try
                 {
                     // Increment the frame counter
@@ -1282,6 +1293,7 @@ namespace OpenSim.Region.Framework.Scenes
                         m_frame = 0;
 
                     otherMS = Environment.TickCount;
+                    otherStamp = System.Diagnostics.Stopwatch.GetTimestamp();
 
                     // run through entities that have scheduled themselves for
                     // updates looking for updates
@@ -1324,6 +1336,7 @@ namespace OpenSim.Region.Framework.Scenes
                             UpdateLand();
 
                         otherMS = Environment.TickCount - otherMS;
+                        otherElapsed = System.Diagnostics.Stopwatch.GetElapsedTime(otherStamp);
 
                         // if (m_frame%m_update_avatars == 0)
                         //   UpdateInWorldTime();
@@ -1341,6 +1354,7 @@ namespace OpenSim.Region.Framework.Scenes
                         StatsReporter.addOtherMS(otherMS);
                         StatsReporter.SetActiveScripts(m_sceneGraph.GetActiveScriptsCount());
                         StatsReporter.addScriptLines(m_sceneGraph.GetScriptLPS());
+                        StatsReporter.Measurements.RecordFrame(System.Diagnostics.Stopwatch.GetElapsedTime(frameStamp), otherElapsed);
 
                     }
                 }

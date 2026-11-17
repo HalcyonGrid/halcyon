@@ -91,9 +91,20 @@ In Prometheus the unit and the type become suffixes (`halcyon.region.frame.durat
 <!-- metrics-catalog -->
 | Meter | Instrument | Kind | Unit | Attributes | Emitted by | Meaning |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Halcyon.Region` | `halcyon.region.frame.duration` | histogram | `s` | `halcyon.region.id`: the region's ID; `halcyon.region.name`: the region's name | Simulator | How long one frame of the region's heartbeat took, recorded once per frame. Buckets from 5 ms to 0.5 s; a frame is 31 ms when the region keeps up |
+| `Halcyon.Region` | `halcyon.region.frame.phase.duration` | histogram | `s` | `halcyon.region.id`; `halcyon.region.name`; `halcyon.frame.phase`: `other` | Simulator | How long one phase of a frame took. `other` is the periodic work (updates, targets, presences, events, backup, terrain, land). Physics runs on its own threads and is not a phase of the frame; agent time is measured in the agents' own update paths, not per frame, and is not recorded |
+| `Halcyon.Region` | `halcyon.region.frames` | observable counter | `{frame}` | `halcyon.region.id`; `halcyon.region.name` | Simulator | Frames the region's heartbeat has run since the region started |
+| `Halcyon.Region` | `halcyon.region.time_dilation` | observable gauge | `1` | `halcyon.region.id`; `halcyon.region.name` | Simulator | The last frame's time dilation: 1 when the region keeps up, less when frames run late |
+| `Halcyon.Region` | `halcyon.region.agents` | observable gauge | `{agent}` | `halcyon.region.id`; `halcyon.region.name`; `halcyon.agent.presence`: `root`, `child` | Simulator | Agents in the region. Bots are counted as root agents, as the viewer's statistics bar counts them |
+| `Halcyon.Region` | `halcyon.region.objects` | observable gauge | `{prim}` | `halcyon.region.id`; `halcyon.region.name`; `halcyon.object.state`: `all`, `active` | Simulator | Prims in the region, and those of them that are active (moving or scripted) |
+| `Halcyon.Region` | `halcyon.region.scripts.active` | observable gauge | `{script}` | `halcyon.region.id`; `halcyon.region.name` | Simulator | Scripts running in the region |
+| `Halcyon.Region` | `halcyon.region.udp.packets` | observable counter | `{packet}` | `halcyon.region.id`; `halcyon.region.name`; `network.io.direction`: `receive`, `transmit` | Simulator | UDP packets exchanged with viewers since the region started, resends included in `transmit`. Counted where the per-client counters already are, with one atomic add: never one metric call per packet |
+| `Halcyon.Region` | `halcyon.region.udp.unacked` | observable gauge | `By` | `halcyon.region.id`; `halcyon.region.name` | Simulator | Bytes of reliable packets sent to viewers and not yet acknowledged, summed over the region's viewers; a viewer that leaves takes its share out |
 <!-- /metrics-catalog -->
 
-No instrument is in the catalog yet: the first set arrives with brief 45 stage B.
+Every region instrument carries `halcyon.region.id` and `halcyon.region.name`; the region is the one attribute that may hold an ID,
+because a process hosts a handful of them. A region that closes stops reporting: its series end, they do not stay at zero. A region
+restarted in the same process continues under the same ID.
 
 ## Pointing a receiver at Halcyon
 
