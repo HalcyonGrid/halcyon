@@ -138,6 +138,7 @@ namespace Halcyon.ServiceHost
                 }
                 long maxBody = MaxRequestBodyBytes;
                 ServiceSettings settings = Settings;
+                ConnectionLimiter limiter = settings.MaxConcurrentConnections == 0 ? null : new ConnectionLimiter(settings.MaxConcurrentConnections);
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
                     kestrel.AddServerHeader = false;
@@ -145,11 +146,13 @@ namespace Halcyon.ServiceHost
                     kestrel.Limits.MaxRequestHeadersTotalSize = settings.MaxRequestHeaderBytes;
                     kestrel.Limits.RequestHeadersTimeout = settings.RequestHeaderTimeout;
                     kestrel.Limits.KeepAliveTimeout = settings.KeepAliveTimeout;
-                    kestrel.Limits.MaxConcurrentConnections = settings.MaxConcurrentConnections == 0 ? null : settings.MaxConcurrentConnections;
+                    // Kestrel's own cap would refuse whoever arrives over it, health probes included; the limiter closes the oldest connection that
+                    // has not shown the token instead (ConnectionLimiter).
+                    Action<ListenOptions> attach = limiter == null ? (Action<ListenOptions>)(_ => { }) : limiter.Attach;
                     if (address == null)
-                        kestrel.ListenAnyIP(port);
+                        kestrel.ListenAnyIP(port, attach);
                     else
-                        kestrel.Listen(address, port);
+                        kestrel.Listen(address, port, attach);
                 });
 
                 if (Settings.RequestTimeout > TimeSpan.Zero)
@@ -170,7 +173,7 @@ namespace Halcyon.ServiceHost
                 GuardHostedServices(builder.Services, framework, m_logTag, Settings.HostedServiceStopTimeout);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 

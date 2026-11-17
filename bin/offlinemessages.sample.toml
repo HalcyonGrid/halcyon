@@ -59,5 +59,6 @@
     #request_timeout_seconds = 60
     # Seconds an idle connection is kept; keep it under the balancer's idle timeout (1 to 3600).
     #keep_alive_timeout_seconds = 120
-    # The most connections open at once; one over is closed at once (0 is no limit, to 100000).
+    # The most connections open at once (0 is no limit, to 100000). Over it, the oldest connection that has not shown the token is
+    # closed to make room, so idle sockets cannot shut out /health/live or a caller (docs/service-host.md, "Limits").
     #max_concurrent_connections = 1000
