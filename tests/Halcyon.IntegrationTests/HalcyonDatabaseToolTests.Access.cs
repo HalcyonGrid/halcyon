@@ -78,10 +78,10 @@ namespace Halcyon.IntegrationTests
 
             var applied = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
             Assert.That(applied.ExitCode, Is.EqualTo(0), applied.Output);
-            Assert.That(applied.Output, Does.Contain("8 granted, 0 already held").And.Contain(id).And.Contain("op access.grant target " + id + " scope auth:login via administrator outcome granted"));
+            Assert.That(applied.Output, Does.Contain("10 granted, 0 already held").And.Contain(id).And.Contain("op access.grant target " + id + " scope auth:login via administrator outcome granted"));
             Assert.That(applied.Output, Does.Not.Contain("Operator").And.Not.Contain("halcyon-tool"), "neither the name nor the database password is echoed");
             Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EquivalentTo(new[]
-                { "auth:login", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write" }), "administrator: no console scope");
+                { "auth:login", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write", "im:read", "im:write" }), "administrator: no console scope");
 
             var again = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
             Assert.That(again.Output, Does.Contain("0 granted, 8 already held"));

@@ -343,7 +343,7 @@ curl -sS -X PUT $BASE/v1/regions/<the id> -H "Authorization: Bearer $TOKEN" -H '
 ### The instant-message bridge's links through the API
 
 The bridge (`Halcyon.ImBridge`, [in-world-messaging.md](in-world-messaging.md)) keeps one row per avatar in `im_links`: a **pending** link (an invite was made and has not been used), an **active** one, or a **revoked** one. The `im` group lists and revokes them; it is
-served by the bridge process, on the `[AdminApi]` listener the environment turns on for it, and a token made for it needs `im:read` and, to revoke, `im:write` (`POST /v1/tokens`, as for any service token).
+served by the bridge process, on the `[AdminApi]` listener the environment turns on for it. **The bridge must share the grid's token store** (`[SharedStore]` set, `token_store` at `auto`): with its default memory store a token made on the user server is unknown to it and every call answers `401`; it logs a warning at start-up when the API is enabled and the store is not set. A token made for it needs `im:read` and, to revoke, `im:write` (`POST /v1/tokens`, as for any service token).
 
 - **No route creates a link.** A resident makes it in-world, by an IM to the service avatar; nothing here does that for them.
 - **A revoke is honest about what it does.** The row becomes `revoked` and **stays**: the phone account's name is never reused, and the avatar cannot ask for a new link until an operator deletes that row (`DELETE FROM im_links WHERE avatarId = '...'` on the core database: a

@@ -121,10 +121,12 @@ namespace Halcyon.ImBridge.Tests
 
             public async Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken)
             {
+                // Read first, then wait for the other copy to have read too: both then act on an answer that was true when they asked.
+                bool marked = await m_inner.IsMarkedAsync(key, cancellationToken);
                 if (Interlocked.Increment(ref m_asked) == 2)
                     m_gate.TrySetResult();
                 await m_gate.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
-                return await m_inner.IsMarkedAsync(key, cancellationToken);
+                return marked;
             }
 
             public Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
