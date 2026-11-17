@@ -10,6 +10,7 @@
     <Project Path="InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
     <Project Path="InWorldz/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
     <Project Path="OpenSim/Framework/Halcyon.Framework.csproj" />
+    <Project Path="OpenSim/Grid/GridPages/Halcyon.GridPages.csproj" />
     <Project Path="OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" />
     <Project Path="OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" />
     <Project Path="OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" />
@@ -39,6 +40,7 @@
     <Project Path="tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj" />
     <Project Path="tests/Halcyon.Database.Tests/Halcyon.Database.Tests.csproj" />
     <Project Path="tests/Halcyon.DevGrid.Tests/Halcyon.DevGrid.Tests.csproj" />
+    <Project Path="tests/Halcyon.GridPages.Tests/Halcyon.GridPages.Tests.csproj" />
     <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
     <Project Path="tests/Halcyon.InventoryServer.Tests/Halcyon.InventoryServer.Tests.csproj" />
     <Project Path="tests/Halcyon.OfflineMessages.Tests/Halcyon.OfflineMessages.Tests.csproj" />
