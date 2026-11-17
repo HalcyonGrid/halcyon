@@ -174,9 +174,11 @@ Every Halcyon service in the Compose files has `HALCYON__METRICS__OTLP_ENDPOINT`
 the profile off the host does not exist and the export fails quietly every interval, which costs nothing. `HALCYON_METRICS_ENDPOINT=` (set,
 and empty) turns the export off in the grid, and a URL in it sends the export to a receiver of your own.
 
-The starter dashboard is `deploy/compose/config/grafana/dashboards/halcyon-overview.json`: the runtime and HTTP server panels for every
-process now, and a region's frame time, time dilation, agents, scripts and packets, logins by outcome and asset duration by source as
-those instruments are added. Edit it in a copy: the provisioned one is read-only.
+The starter dashboard is `deploy/compose/config/grafana/dashboards/halcyon-overview.json`, in six parts: the runtime and the HTTP server
+of every process (variable `Service`); a region's frame time, time dilation, agents, objects, active scripts, UDP packets and unacknowledged
+bytes, one line per region (variable `Region`); script compile time and runtime errors; logins by outcome, their duration and logouts; asset
+read and write time and operations by source and outcome; and Aperture's requests by kind and outcome and bytes sent. Every expression
+reads a name in the catalog above. Edit it in a copy: the provisioned one is read-only.
 
 ## What replaces `show stats` and `Stats_URI`
 

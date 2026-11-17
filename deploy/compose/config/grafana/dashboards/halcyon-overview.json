@@ -1,7 +1,7 @@
 {
   "uid": "halcyon-overview",
   "title": "Halcyon overview",
-  "description": "The starter dashboard of the Compose metrics profile (docs/metrics.md). Halcyon's own instruments gain panels as they are added to the catalog.",
+  "description": "Halcyon's starter dashboard: the runtime and the HTTP server of every process, a region's frame time, time dilation, agents, objects, scripts and packets, logins by outcome, asset time by source and Aperture's requests. Every metric is documented in docs/metrics.md. Provisioned and read-only: edit a copy.",
   "tags": [
     "halcyon"
   ],
@@ -29,6 +29,30 @@
           "refId": "job"
         },
         "definition": "label_values(dotnet_process_cpu_time_seconds_total, job)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "region",
+        "label": "Region",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "halcyon-prometheus"
+        },
+        "query": {
+          "query": "label_values(halcyon_region_frames_total, halcyon_region_name)",
+          "refId": "region"
+        },
+        "definition": "label_values(halcyon_region_frames_total, halcyon_region_name)",
         "refresh": 2,
         "multi": true,
         "includeAll": true,
@@ -462,6 +486,940 @@
           },
           "expr": "sum by (job) (kestrel_queued_connections{job=~\"$job\"})",
           "legendFormat": "{{job}} queued"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Region, one line per region",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Frame time, 95th percentile",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, halcyon_region_name) (rate(halcyon_region_frame_duration_seconds_bucket{halcyon_region_name=~\"$region\"}[$__rate_interval])))",
+          "legendFormat": "{{halcyon_region_name}}"
+        }
+      ],
+      "description": "How long one frame of the heartbeat takes. A frame is 31 ms when the region keeps up."
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Frame time, mean, and the periodic work in it",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_region_name) (rate(halcyon_region_frame_duration_seconds_sum{halcyon_region_name=~\"$region\"}[$__rate_interval])) / sum by (halcyon_region_name) (rate(halcyon_region_frame_duration_seconds_count{halcyon_region_name=~\"$region\"}[$__rate_interval]))",
+          "legendFormat": "{{halcyon_region_name}} frame"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_region_name) (rate(halcyon_region_frame_phase_duration_seconds_sum{halcyon_frame_phase=\"other\",halcyon_region_name=~\"$region\"}[$__rate_interval])) / sum by (halcyon_region_name) (rate(halcyon_region_frame_phase_duration_seconds_count{halcyon_frame_phase=\"other\",halcyon_region_name=~\"$region\"}[$__rate_interval]))",
+          "legendFormat": "{{halcyon_region_name}} periodic work"
+        }
+      ],
+      "description": "The periodic work is the updates, targets, presences, events, backup, terrain and land of a frame."
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Time dilation",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "halcyon_region_time_dilation_ratio{halcyon_region_name=~\"$region\"}",
+          "legendFormat": "{{halcyon_region_name}}"
+        }
+      ],
+      "description": "1 when the region keeps up, less when frames run late."
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Frames per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_region_name) (rate(halcyon_region_frames_total{halcyon_region_name=~\"$region\"}[$__rate_interval]))",
+          "legendFormat": "{{halcyon_region_name}}"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Agents",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "halcyon_region_agents{halcyon_region_name=~\"$region\"}",
+          "legendFormat": "{{halcyon_region_name}} {{halcyon_agent_presence}}"
+        }
+      ],
+      "description": "Root agents and child agents. Bots are counted as root agents."
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Objects",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "halcyon_region_objects{halcyon_region_name=~\"$region\"}",
+          "legendFormat": "{{halcyon_region_name}} {{halcyon_object_state}}"
+        }
+      ],
+      "description": "Prims in the region, and those that are active."
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Active scripts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "halcyon_region_scripts_active{halcyon_region_name=~\"$region\"}",
+          "legendFormat": "{{halcyon_region_name}}"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "UDP packets per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_region_name, network_io_direction) (rate(halcyon_region_udp_packets_total{halcyon_region_name=~\"$region\"}[$__rate_interval]))",
+          "legendFormat": "{{halcyon_region_name}} {{network_io_direction}}"
+        }
+      ],
+      "description": "Packets exchanged with viewers."
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Unacknowledged bytes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 67
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "halcyon_region_udp_unacked_bytes{halcyon_region_name=~\"$region\"}",
+          "legendFormat": "{{halcyon_region_name}}"
+        }
+      ],
+      "description": "Reliable bytes sent to viewers and not yet acknowledged. A level that keeps climbing is a viewer that is not keeping up."
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Scripts",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 75
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Script compile time, 95th percentile",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 76
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, halcyon_outcome) (rate(halcyon_script_compile_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{halcyon_outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Script runtime errors per minute",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 76
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum(rate(halcyon_script_runtime_errors_total[$__rate_interval])) * 60",
+          "legendFormat": "errors"
+        }
+      ],
+      "description": "Errors the engine and the LSL API report to script owners."
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "Logins",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 84
+      },
+      "panels": []
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Logins by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 85
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 30,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_outcome) (rate(halcyon_login_attempts_total[$__rate_interval]))",
+          "legendFormat": "{{halcyon_outcome}}"
+        }
+      ],
+      "description": "Viewer login attempts per second. bad_credentials is an unknown name or a wrong password."
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Login duration, 95th percentile",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 85
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, halcyon_outcome) (rate(halcyon_login_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{halcyon_outcome}}"
+        }
+      ],
+      "description": "A refused password is slow on purpose."
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Logouts per minute",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 93
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum(rate(halcyon_logouts_total[$__rate_interval])) * 60",
+          "legendFormat": "logouts"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "row",
+      "title": "Assets (Chattel)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 101
+      },
+      "panels": []
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Asset read and write time, 95th percentile",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 102
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, chattel_source, chattel_operation) (rate(chattel_asset_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{chattel_operation}} {{chattel_source}}"
+        }
+      ],
+      "description": "One sample per source consulted: local storage, a WHIP server (whip), any other upstream server (upstream)."
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Asset operations per second, by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 102
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (chattel_operation, chattel_source, chattel_outcome) (rate(chattel_asset_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{chattel_operation}} {{chattel_source}} {{chattel_outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "row",
+      "title": "Aperture",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 110
+      },
+      "panels": []
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Asset requests by kind and outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 111
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_aperture_kind, halcyon_outcome) (rate(halcyon_aperture_requests_total[$__rate_interval]))",
+          "legendFormat": "{{halcyon_aperture_kind}} {{halcyon_outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Bytes sent to viewers",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "halcyon-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 111
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "halcyon-prometheus"
+          },
+          "expr": "sum by (halcyon_aperture_kind) (rate(halcyon_aperture_sent_bytes_total[$__rate_interval]))",
+          "legendFormat": "{{halcyon_aperture_kind}}"
         }
       ]
     }
