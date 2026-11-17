@@ -62,11 +62,6 @@ namespace OpenSim.Framework
         private readonly ChattelReader m_reader;
         private readonly ChattelWriter m_writer;
 
-        private long m_reads;
-        private long m_readsNotFound;
-        private long m_writes;
-        private long m_writesAlreadyPresent;
-
         /// <param name="readConfiguration">Where assets are read from.</param>
         /// <param name="writeConfiguration">Where assets are written to. Usually the same.</param>
         public AssetStore(ChattelConfiguration readConfiguration, ChattelConfiguration writeConfiguration)
@@ -318,21 +313,6 @@ namespace OpenSim.Framework
             GetAsset(reqInfo.AssetId, delegate(UUID assetId, AssetBase asset) { userInfo.SendAsset(asset, reqInfo); }, reqInfo);
         }
 
-        public void ShowState(bool resetStats)
-        {
-            m_log.InfoFormat("[ASSETS]: reads {0} ({1} not found), writes {2} ({3} already present). No assets are cached by the simulator.",
-                Interlocked.Read(ref m_reads), Interlocked.Read(ref m_readsNotFound),
-                Interlocked.Read(ref m_writes), Interlocked.Read(ref m_writesAlreadyPresent));
-
-            if (resetStats)
-            {
-                Interlocked.Exchange(ref m_reads, 0);
-                Interlocked.Exchange(ref m_readsNotFound, 0);
-                Interlocked.Exchange(ref m_writes, 0);
-                Interlocked.Exchange(ref m_writesAlreadyPresent, 0);
-            }
-        }
-
         /// <summary>
         /// Stores the default asset set (the library textures, sounds, animations and so on
         /// listed by AssetSets.xml) the first time a simulator starts against an asset server.
@@ -390,38 +370,28 @@ namespace OpenSim.Framework
 
         private AssetBase Fetch(UUID assetID)
         {
-            Interlocked.Increment(ref m_reads);
-
             if (assetID == UUID.Zero)
-            {
-                Interlocked.Increment(ref m_readsNotFound);
                 return null;
-            }
 
             // Chattel calls the handler before returning, on this thread. How long it took is Chattel's own metric (chattel.asset.duration).
             StratusAsset found = null;
             m_reader.GetAssetAsync(assetID.Guid, delegate(StratusAsset asset) { found = asset; });
 
             if (found == null)
-            {
-                Interlocked.Increment(ref m_readsNotFound);
                 return null;
-            }
 
             return ToAssetBase(found);
         }
 
         private void Store(AssetBase asset)
         {
-            Interlocked.Increment(ref m_writes);
-
             try
             {
                 m_writer.PutAssetSync(ToStratusAsset(asset));
             }
             catch (AssetExistsException)
             {
-                Interlocked.Increment(ref m_writesAlreadyPresent);
+                // Assets are immutable: a copy already stored is a success (Chattel counts it as outcome "exists").
             }
             catch (AggregateException e)
             {
@@ -434,8 +404,6 @@ namespace OpenSim.Framework
 
                 if (!alreadyPresent)
                     throw new AssetServerException("Could not store asset " + asset.FullID + ": " + e.Flatten().InnerExceptions[0].Message, e);
-
-                Interlocked.Increment(ref m_writesAlreadyPresent);
             }
         }
 

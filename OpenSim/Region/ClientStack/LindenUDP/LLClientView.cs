@@ -42,7 +42,6 @@ using LibreMetaverse.Messages.Linden;
 using OpenSim.Framework;
 using OpenSim.Framework.Client;
 using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Statistics;
 using OpenSim.Framework.Communications;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
@@ -60,7 +59,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
     /// Handles new client connections
     /// Constructor takes a single Packet and authenticates everything
     /// </summary>
-    public class LLClientView : IClientAPI, IClientCore, IClientIM, IClientChat, IClientIPEndpoint, IStatsCollector
+    public class LLClientView : IClientAPI, IClientCore, IClientIM, IClientChat, IClientIPEndpoint
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -13175,14 +13174,10 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             }
         }
 
+        /// <summary>What <c>show queues</c> prints under this client's name. Nothing has filled it in for a long time, so it is empty.</summary>
         public string Report()
         {
             return String.Empty;
-        }
-        
-        public string XReport(string uptime, string version) 
-        {
-            return  String.Empty;
         }
 
         #region IClientIPEndpoint Members

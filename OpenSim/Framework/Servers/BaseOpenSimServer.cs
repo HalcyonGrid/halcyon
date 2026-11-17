@@ -32,7 +32,6 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading;
-using System.Timers;
 using System.Web;
 using log4net;
 using log4net.Appender;
@@ -43,8 +42,6 @@ using OpenSim.Framework.Health;
 using OpenSim.Framework.Metrics;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework.Statistics;
-using Timer=System.Timers.Timer;
 
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -58,12 +55,6 @@ namespace OpenSim.Framework.Servers
     public abstract class BaseOpenSimServer
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-
-        /// <summary>
-        /// This will control a periodic log printout of the current 'show stats' (if they are active) for this
-        /// server.
-        /// </summary>
-        private Timer m_periodicDiagnosticsTimer = new Timer(60 * 60 * 1000);
 
         protected CommandConsole m_console;
         protected OpenSimAppender m_consoleAppender;
@@ -108,11 +99,6 @@ namespace OpenSim.Framework.Servers
         /// <summary>The exit code of an explicit shutdown from the console (typed, or through the admin API's console route); see <see cref="Shutdown()"/>.</summary>
         public const int ExplicitShutdownExitCode = 64;
 
-      
-        /// <summary>
-        /// Holds the non-viewer statistics collection object for this service/server
-        /// </summary>
-        protected IStatsCollector m_stats;
 
         public BaseOpenSimServer()
         {
@@ -122,9 +108,6 @@ namespace OpenSim.Framework.Servers
             m_osSecret = UUID.Random().ToString();
 
             m_startupFinished = Health.AddFlag("start-up finished", HealthCheckKind.Startup);
-
-            m_periodicDiagnosticsTimer.Elapsed += new ElapsedEventHandler(LogDiagnostics);
-            m_periodicDiagnosticsTimer.Enabled = true;
 
             // Add ourselves to thread monitoring.  This thread will go on to become the console listening thread
             Thread.CurrentThread.Name = "ConsoleThread";
@@ -220,10 +203,6 @@ namespace OpenSim.Framework.Servers
                         "show info",
                         "Show general information", HandleShow);
 
-                m_console.Commands.AddCommand("base", false, "show stats",
-                        "show stats",
-                        "Show statistics", HandleShow);
-
                 m_console.Commands.AddCommand("base", false, "show threads",
                         "show threads",
                         "Show thread status", HandleShow);
@@ -252,25 +231,6 @@ namespace OpenSim.Framework.Servers
         /// A list of strings that represent different help topics on which more information is available
         /// </returns>
         protected virtual List<string> GetHelpTopics() { return new List<string>(); }
-
-        /// <summary>
-        /// Print statistics to the logfile, if they are active
-        /// </summary>
-        protected void LogDiagnostics(object source, ElapsedEventArgs e)
-        {
-            StringBuilder sb = new StringBuilder("DIAGNOSTICS\n\n");
-            sb.Append(GetUptimeReport());
-
-            if (m_stats != null)
-            {
-                sb.Append(m_stats.Report());
-            }
-
-            sb.Append(Environment.NewLine);
-            sb.Append(GetThreadsReport());
-
-            m_log.Debug(sb);
-        }
 
         /// <summary>
         /// Get a report about the registered threads in this server.
@@ -511,9 +471,6 @@ namespace OpenSim.Framework.Servers
                 Notice("set log level [level] - change the console logging level only.  For example, off or debug.");
                 Notice("show info - show server information (e.g. startup path).");
 
-                if (m_stats != null)
-                    Notice("show stats - show statistical information for this server");
-
                 Notice("show threads - list tracked threads");
                 Notice("show uptime - show server startup time and uptime.");
                 Notice("show version - show server version.");
@@ -536,11 +493,6 @@ namespace OpenSim.Framework.Servers
                 case "info":
                     Notice("Version: " + VersionInfo.Version);
                     Notice("Startup directory: " + m_startupDirectory);
-                    break;
-
-                case "stats":
-                    if (m_stats != null)
-                        Notice(m_stats.Report());
                     break;
 
                 case "threads":
@@ -615,12 +567,6 @@ namespace OpenSim.Framework.Servers
             }
         }
         
-        public string osSecret {
-            // Secret uuid for the simulator
-            get { return m_osSecret; }
-            
-        }
-
         protected void RemovePIDFile()
         {
             if (!String.IsNullOrEmpty(m_pidFile))

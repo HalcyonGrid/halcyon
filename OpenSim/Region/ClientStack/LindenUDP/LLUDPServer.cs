@@ -36,7 +36,6 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse.Packets;
 using OpenSim.Framework;
-using OpenSim.Framework.Statistics;
 using OpenSim.Region.Framework.Scenes;
 using LibreMetaverse;
 

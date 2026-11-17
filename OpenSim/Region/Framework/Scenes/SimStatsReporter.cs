@@ -30,7 +30,6 @@ using System;
 using System.Timers;
 using LibreMetaverse.Packets;
 using OpenSim.Framework;
-using OpenSim.Framework.Statistics;
 using OpenSim.Region.Framework.Interfaces;
 
 namespace OpenSim.Region.Framework.Scenes
@@ -134,9 +133,6 @@ namespace OpenSim.Region.Framework.Scenes
             m_report.Interval = statsUpdatesEveryMS;
             m_report.Elapsed += new ElapsedEventHandler(statsHeartBeat);
             m_report.Enabled = true;
-
-            if (StatsManager.SimExtraStats != null)
-                OnSendStatsResult += StatsManager.SimExtraStats.ReceiveClassicSimStatsPacket;
         }
 
         public void SetUpdateMS(int ms)

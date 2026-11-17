@@ -31,7 +31,6 @@ using log4net;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Limit;
-using OpenSim.Framework.Statistics;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 
@@ -134,9 +133,6 @@ namespace OpenSim.Region.CoreModules.Agent.TextureDownload
                         {
                             if (missingTextureLimitStrategy.IsFirstRefusal(e.RequestedAssetID))
                             {
-                                if (StatsManager.SimExtraStats != null)
-                                    StatsManager.SimExtraStats.AddBlockedMissingTextureRequest();
-
                                 m_scene.StatsReporter?.Measurements.TextureRequestBlocked();
 
                                 // Commenting out this message for now as it causes too much noise with other

@@ -48,7 +48,6 @@ using OpenSim.Framework.Console;
 using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework.Statistics;
 using OpenSim.Region.ClientStack;
 using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Interfaces;
@@ -279,8 +278,6 @@ namespace OpenSim
             }
 
             StartMetrics(m_config.Source, "halcyon-region");
-
-            m_stats = StatsManager.StartCollectingSimExtraStats();
 
             // Create a ModuleLoader instance
             m_moduleLoader = new ModuleLoader(m_config.Source);
