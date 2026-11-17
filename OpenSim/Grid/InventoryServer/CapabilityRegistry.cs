@@ -238,8 +238,8 @@ namespace Halcyon.InventoryServer
             m_maxMissesPerSecond = maxMissesPerSecond;
             m_missSlots = new SemaphoreSlim(maxConcurrentMisses, maxConcurrentMisses);
             m_store = store ?? throw new ArgumentNullException(nameof(store));
-            if (lease <= TimeSpan.Zero)
-                throw new ArgumentOutOfRangeException(nameof(lease), "A lease is more than zero.");
+            if (lease <= TimeSpan.Zero || lease > SharedKeys.MaxTtl)
+                throw new ArgumentOutOfRangeException(nameof(lease), "A lease is more than zero and at most " + SharedKeys.MaxTtl.TotalDays + " days (the store's limit).");
             if (cacheFor < TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(cacheFor), "A cache life is not negative.");
 

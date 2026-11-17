@@ -149,6 +149,9 @@ namespace Halcyon.InventoryServer
                 yield return "[InventoryServer] ais_max_objects must be at least 1.";
             if (Lease <= TimeSpan.Zero)
                 yield return "[InventoryServer] lease_seconds must be more than 0.";
+            else if (Lease > Halcyon.SharedStore.SharedKeys.MaxTtl)
+                yield return "[InventoryServer] lease_seconds is the lifetime of a key in the shared store, which holds at most "
+                    + Halcyon.SharedStore.SharedKeys.MaxTtl.TotalDays + " days.";
             if (ShutdownDrain < TimeSpan.Zero)
                 yield return "[InventoryServer] shutdown_drain_seconds must not be negative.";
             if (RegistrationCache < TimeSpan.Zero || RegistrationCache > TimeSpan.FromSeconds(MaxRegistrationCacheSeconds))

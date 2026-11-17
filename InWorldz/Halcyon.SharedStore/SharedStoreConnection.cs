@@ -501,13 +501,16 @@ namespace Halcyon.SharedStore
         /// Gives a key an absolute expiry (<c>PEXPIREAT</c>) so its lifetime does not depend on the writer's clock: pass a time from
         /// <see cref="ServerNowAsync"/> plus a lifetime. False when the key is absent.
         /// </summary>
-        /// <exception cref="ArgumentOutOfRangeException">The time is more than 400 days (a day's skew allowed) from this process's clock.</exception>
-        public Task<bool> ExpireAtAsync(RedisKey key, DateTimeOffset at, CancellationToken caller = default)
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// The time is more than 400 days after the store's clock, or more than a day before it (checked against <see cref="ServerNowAsync"/>,
+        /// one more round trip: this host's own clock is not the one the time is relative to). Thrown from the returned task.
+        /// </exception>
+        public async Task<bool> ExpireAtAsync(RedisKey key, DateTimeOffset at, CancellationToken caller = default)
         {
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            if (at > now + SharedKeys.MaxTtl + TimeSpan.FromDays(1) || at < now - TimeSpan.FromDays(1))
-                throw new ArgumentOutOfRangeException(nameof(at), "An expiry is within 400 days of now.");
-            return Guard(() => m_db.KeyExpireAsync(key, at.UtcDateTime), caller);
+            DateTimeOffset now = await Guard(ServerNowCore, caller);
+            if (at > now + SharedKeys.MaxTtl || at < now - TimeSpan.FromDays(1))
+                throw new ArgumentOutOfRangeException(nameof(at), "An expiry is within 400 days after the store's clock.");
+            return await Guard(() => m_db.KeyExpireAsync(key, at.UtcDateTime), caller);
         }
 
         /// <summary>
