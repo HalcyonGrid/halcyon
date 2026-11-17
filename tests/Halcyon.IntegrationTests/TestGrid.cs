@@ -64,7 +64,10 @@ namespace Halcyon.IntegrationTests
         /// <param name="userServerConsole">Run the user server with its console reading standard input (no
         /// -background, TERM=dumb) so that <see cref="CreateUser"/> can type commands into it. Everything else about it is the same.</param>
         /// <param name="userServerEnvironment">Environment variables to add for the user server (<c>HALCYON__SHAREDSTORE__CONNECTION</c>, <c>HALCYON__USERSERVER__...</c>), or null.</param>
-        public static async Task<TestGrid> Start(bool userServerConsole = false, IDictionary<string, string> userServerEnvironment = null)
+        /// <param name="gridServerEnvironment">The same for the grid server, or null.</param>
+        /// <param name="messagingServerEnvironment">The same for the messaging server, or null.</param>
+        public static async Task<TestGrid> Start(bool userServerConsole = false, IDictionary<string, string> userServerEnvironment = null,
+            IDictionary<string, string> gridServerEnvironment = null, IDictionary<string, string> messagingServerEnvironment = null)
         {
             int[] ports = ChildProcess.FreeTcpPorts(3);
             TestGrid grid = new TestGrid
@@ -82,10 +85,10 @@ namespace Halcyon.IntegrationTests
                 grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), userServerConsole, null, userServerEnvironment);
                 await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
 
-                grid.GridServer = grid.StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints));
+                grid.GridServer = grid.StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints), false, null, gridServerEnvironment);
                 await grid.GridServer.WaitForReady(grid.Endpoints.GridServerPort, TimeSpan.FromSeconds(60));
 
-                grid.MessagingServer = grid.StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid.Endpoints));
+                grid.MessagingServer = grid.StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid.Endpoints), false, null, messagingServerEnvironment);
                 await grid.MessagingServer.WaitForReady(grid.Endpoints.MessagingServerPort, TimeSpan.FromSeconds(60));
             }
             catch
