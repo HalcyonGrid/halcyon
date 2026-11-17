@@ -95,3 +95,7 @@ tests); stage C proves it before any namespace changes.
   `tests/Halcyon.Repository.Tests`. The script was run on a scratch copy of the tree: stages C and D left `mise run build` with 0 errors (one new
   warning, a duplicate `using` where two namespaces merged), and a second run changed nothing.
 - ADR 0012 for the decision this amends; ADR 0033 for the services that already say Halcyon.
+
+## Correction, 2026-11-17 (the owner, after the stage B review)
+
+The body above stands except for these points, which changed when stage B was reviewed. (1) `[Startup] storage_plugin` is not kept as a setting that takes `mysql` or `null` (point 5): it is removed, ignored with one warning, and the region always stores in MySQL; the null store stays in the code for tests only (ADR 0012's two-implementation seam for region storage). A region with no `storage_connection_string` stops at start-up and says so. (2) `[SMTP] internal_object_host` (point 6) is removed and ignored with one warning: nothing ever read it, so the mail host rename had nothing to rename. (3) The user server's default library name stays `Library`, not `Halcyon Library` (point 6): a viewer translates that exact name. (4) `llGetEnv("inworldz")` keeps answering `1` wherever it did on a grid that set nothing, so a script that gates on it keeps working. (5) The unused XMPP stanza classes, `AssetConfig` and `InventoryConfig` were deleted before stage C. (6) `--convert-config` translates no names; it adds a note for each old name it carries across.
