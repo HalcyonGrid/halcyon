@@ -1310,9 +1310,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>The groups this client was told to drop.</summary>
+        public List<LibreMetaverse.UUID> DroppedGroups { get; } = new List<LibreMetaverse.UUID>();
+
         public void SendAgentDropGroup(LibreMetaverse.UUID groupID)
         {
-            
+            DroppedGroups.Add(groupID);
         }
 
         /// <summary>How many times the group power cache was refreshed.</summary>

@@ -592,8 +592,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
+            // A message that comes from the grid (OnGridInstantMessage) has no client behind it, and anyone who can post to the region's XML-RPC port can
+            // write one. Everything below that acts for an agent, answering an invitation or sending a notice, is done only for the agent's own client.
+
             // Group invitations
-            if ((im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept) || (im.dialog == (byte)InstantMessageDialog.GroupInvitationDecline))
+            if (remoteClient != null && ((im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept) || (im.dialog == (byte)InstantMessageDialog.GroupInvitationDecline)))
             {
                 UUID inviteID = new UUID(im.imSessionID);
                 BeginAction();
@@ -706,6 +709,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     // Delivery of stored (offline) IMs is handled by the caller
                     return;
                 }
+                if (remoteClient == null)
+                    return;   // a notice is sent by a member's own viewer; one that arrives from the grid is nobody's
 
                 UUID GroupID = new UUID(im.toAgentID);
                 BeginAction();
@@ -934,28 +939,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 if (m_debugEnabled) m_log.InfoFormat("[GROUPS]: Accepted and completed for session {0}", im.imSessionID);
             }
             
-            // Interop, received special 210 code for ejecting a group member
-            // this only works within the comms servers domain, and won't work hypergrid
-            // TODO:FIXME: Use a presense server of some kind to find out where the 
-            // client actually is, and try contacting that region directly to notify them,
-            // or provide the notification via xmlrpc update queue
-            if ((im.dialog == 210))
+            // Dialog 210 was a note to the ejector about an ejection. EjectGroupMemberRequest gives it to the ejector's own client directly (the ejector is the
+            // one who asked, in this region), so it never needs to arrive here; and this handler took the sender field for a group and told the "ejectee" in
+            // it to drop that group and showed them the text. Nothing but a forger sends one to a viewer or posts one through the grid, so it is ignored.
+            if (im.dialog == 210)
             {
-                // This is sent from the region that the ejectee was ejected from
-                // if it's being delivered here, then the ejectee is here
-                // so we need to send local updates to the agent.
-
-                UUID ejecteeID = new UUID(im.toAgentID);
-
-                im.dialog = (byte)InstantMessageDialog.MessageFromAgent;
-                OutgoingInstantMessage(im, ejecteeID);
-
-                IClientAPI ejectee = GetActiveClient(ejecteeID);
-                if (ejectee != null)
-                {
-                    UUID groupID = new UUID(im.fromAgentID);
-                    ejectee.SendAgentDropGroup(groupID);
-                }
+                m_log.WarnFormat("[GROUPS]: A message of dialog 210 for {0} {1} was ignored", im.toAgentID, remoteClient == null ? "from the grid" : "from client " + remoteClient.AgentId);
             }
         }
 

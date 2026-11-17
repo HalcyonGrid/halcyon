@@ -714,6 +714,45 @@ namespace Halcyon.IntegrationTests
                 Assert.That(() => handler.Invoke(m_module, new object[] { viewer, UUID.Random(), text, (uint)DirectoryManager.DirFindFlags.Groups, 0 }), Throws.Nothing, "for " + (text == null ? "null" : text.Length + " characters"));
         }
 
+        // ---- instant messages that arrive from the grid have no client ----
+
+        private void FromTheGrid(GridInstantMessage im)
+        {
+            typeof(FlexiGroupsModule).GetMethod("OnGridInstantMessage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(m_module, new object[] { im });
+        }
+
+        [Test]
+        public void AGridMessageThatClaimsToBeANoticeFromAMemberOrAnAnswerToAnInvitationIsIgnoredAndDoesNotThrow()
+        {
+            UUID invite = Invite(m_carol);
+
+            // The grid's instant message path has no client behind it, and anyone who can post to the region's XML-RPC port can write one.
+            GridInstantMessage notice = new GridInstantMessage(m_scene, m_alice.AgentId, "Alice Lifecycle", m_group, (byte)InstantMessageDialog.GroupNotice, true, "Forged|text", UUID.Random(), false, Vector3.Zero, new byte[] { 0 });
+            Assert.That(() => FromTheGrid(notice), Throws.Nothing, "a notice message with no client behind it");
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupnotice WHERE GroupID = @g"), Is.Zero, "stores nothing");
+            Assert.That(m_transfer.Sent, Is.Empty, "and sends nothing");
+
+            GridInstantMessage accept = new GridInstantMessage { fromAgentID = m_carol.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupInvitationAccept, imSessionID = invite.Guid };
+            FromTheGrid(accept);
+            Assert.That(IsMember(m_carol), Is.False, "an accept that arrives from the grid does not make Carol a member: only her own viewer answers for her");
+            Assert.That(InviteRows(invite), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ADropThisGroupMessageFromAnyoneIsIgnoredWhereverItComesFrom()
+        {
+            // Dialog 210 was a note sent to an ejector; the region never sends one to another process, and nothing but a forger sends one to a viewer.
+            m_module.RootClientOf = id => id == m_bob.AgentId ? m_bob : null;
+            GridInstantMessage drop = new GridInstantMessage { fromAgentID = m_group.Guid, toAgentID = m_bob.AgentId.Guid, dialog = 210, message = "You have been ejected from 'x' by someone.", fromAgentName = "Someone" };
+
+            FromTheGrid(drop);
+            typeof(FlexiGroupsModule).GetMethod("OnInstantMessage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(m_module, new object[] { m_carol, drop });
+
+            Assert.That(m_bob.DroppedGroups, Is.Empty, "Bob's viewer is not told to forget a group he is in");
+            Assert.That(m_transfer.Sent, Is.Empty, "and is sent nothing");
+            Assert.That(IsMember(m_bob), Is.True);
+        }
+
         [Test]
         public void TheEveryoneAndOwnersRolesCannotBeDeleted()
         {
