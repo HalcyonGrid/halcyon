@@ -50,7 +50,14 @@ namespace OpenSim.Grid.MessagingServer.Modules
 
         private IGridServiceCore m_messageCore;
 
-        private Timer reconnectTimer = new Timer(300000); // 5 mins
+        /// <summary>
+        /// How often this messaging server registers again. The user server forgets a messaging server it has not heard from within its lease
+        /// (<c>[UserServer] message_server_lease_seconds</c>, 180 s by default: three renewals), and a user server copy that was down or whose shared
+        /// store came back empty learns of this one again within this time (handoff brief 35 stage 3).
+        /// </summary>
+        public const int RenewalMilliseconds = 60000;
+
+        private Timer reconnectTimer = new Timer(RenewalMilliseconds);
 
         public InterMessageUserServerModule(MessageServerConfig config, IGridServiceCore messageCore)
         {
@@ -119,7 +126,11 @@ namespace OpenSim.Grid.MessagingServer.Modules
                     Hashtable GridRespData = (Hashtable)UserResp.Value;
                     // if we got a response, we were successful
                     if (!GridRespData.ContainsKey("responsestring"))
+                    {
+                        // The user server did not take it (its registry is unavailable, or the registration is not acceptable): the next renewal tries again.
+                        m_log.ErrorFormat("[SERVER] {0} did not accept the registration; trying again at the next renewal", srv);
                         success = false;
+                    }
                     else
                         m_log.InfoFormat("[SERVER] Registered with {0}", srv);
                 }

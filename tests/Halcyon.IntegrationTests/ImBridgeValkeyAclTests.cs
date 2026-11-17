@@ -127,10 +127,13 @@ namespace Halcyon.IntegrationTests
             await admin.GetDatabase().StringSetAsync("halcyon:tokenid:abc", "x");
             await admin.GetDatabase().StringSetAsync("halcyon:invreg:abc", "x");
             await admin.GetDatabase().StringSetAsync("halcyon:throttle:abc", "1");
+            // The user server's registry of messaging servers (brief 35 stage 3) holds credentials (the messaging servers' keys): the bridge's user must not reach it, and is not widened for it.
+            await admin.GetDatabase().StringSetAsync("halcyon:msgsrv:" + new string('a', 32), "{\"uri\":\"http://m.example\",\"sendkey\":\"k\",\"recvkey\":\"k\"}");
+            await admin.GetDatabase().SortedSetAddAsync("halcyon:msgsrvidx:0", new string('a', 32), 1);
             using SharedStoreConnection bridge = OpenAsBridge();
             IDatabase db = bridge.Database;
 
-            foreach (string key in new[] { "halcyon:token:" + new string('a', 64), "halcyon:tokenid:abc", "halcyon:invreg:abc", "halcyon:throttle:abc", "halcyon:notbefore:abc", "halcyon:imratex:abc", "other" })
+            foreach (string key in new[] { "halcyon:token:" + new string('a', 64), "halcyon:tokenid:abc", "halcyon:invreg:abc", "halcyon:throttle:abc", "halcyon:notbefore:abc", "halcyon:imratex:abc", "halcyon:msgsrv:" + new string('a', 32), "halcyon:msgsrvidx:0", "other" })
             {
                 await Assert.ThrowsAsync<RedisServerException>(async () => await db.StringGetAsync(key), "read " + key);
                 await Assert.ThrowsAsync<RedisServerException>(async () => await db.StringSetAsync(key, "minted"), "write " + key);

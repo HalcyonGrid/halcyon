@@ -87,6 +87,19 @@ namespace OpenSim.Grid.UserServer
         /// <summary>[UserServer] profile_cache_seconds: how long a profile may be served without reading storage again (0 to 60, default 0).</summary>
         private int m_profileCacheSeconds;
 
+        /// <summary>
+        /// The process's one connection to the grid's shared store (ADR 0034), from the environment as the admin API reads it ([SharedStore]
+        /// connection), or null when the grid has none (one copy of everything). The registry of messaging servers and the admin API's token store
+        /// both stand on it; it is disposed last.
+        /// </summary>
+        private Halcyon.SharedStore.SharedStoreConnection m_sharedStore;
+
+        /// <summary>[UserServer] message_server_lease_seconds: how long a messaging server's registration lives without renewal (default 180).</summary>
+        private int m_messageServerLeaseSeconds;
+
+        /// <summary>[UserServer] message_server_cache_seconds: how long a copy keeps the list of messaging servers it read (0 to 60, default 5).</summary>
+        private int m_messageServerCacheSeconds;
+
         public static void Main(string[] args)
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).
@@ -201,7 +214,7 @@ namespace OpenSim.Grid.UserServer
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are.
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService));
-            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown);
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
 
@@ -239,6 +252,24 @@ namespace OpenSim.Grid.UserServer
             if (m_profileCacheSeconds < 0 || m_profileCacheSeconds > UserDataCaching.MaxUserServerProfileSeconds)
                 throw new InvalidOperationException("[UserServer] profile_cache_seconds is " + m_profileCacheSeconds
                     + "; it must be from 0 to " + UserDataCaching.MaxUserServerProfileSeconds + " (0 keeps no profile in memory).");
+
+            // The registry of messaging servers (brief 35 stage 3): a lease and the time a copy keeps the list it read. A messaging server registers every
+            // 60 seconds, so a lease under 90 seconds would drop a live one between renewals; that is a warning, not an error (tests use short ones).
+            m_messageServerLeaseSeconds = defaultConfig.Configs["UserServer"]?.GetInt("message_server_lease_seconds", MessageServerDefaults.LeaseSeconds) ?? MessageServerDefaults.LeaseSeconds;
+            if (m_messageServerLeaseSeconds < MessageServerDefaults.MinLeaseSeconds || m_messageServerLeaseSeconds > MessageServerDefaults.MaxLeaseSeconds)
+                throw new InvalidOperationException("[UserServer] message_server_lease_seconds is " + m_messageServerLeaseSeconds
+                    + "; it must be from " + MessageServerDefaults.MinLeaseSeconds + " to " + MessageServerDefaults.MaxLeaseSeconds + " (default " + MessageServerDefaults.LeaseSeconds + ").");
+            if (m_messageServerLeaseSeconds < 90)
+                m_log.WarnFormat("[STARTUP]: [UserServer] message_server_lease_seconds is {0}; a messaging server registers every 60 seconds, so a lease under 90 seconds can drop a running one between renewals.", m_messageServerLeaseSeconds);
+            m_messageServerCacheSeconds = defaultConfig.Configs["UserServer"]?.GetInt("message_server_cache_seconds", MessageServerDefaults.CacheSeconds) ?? MessageServerDefaults.CacheSeconds;
+            if (m_messageServerCacheSeconds < 0 || m_messageServerCacheSeconds > MessageServerDefaults.MaxCacheSeconds)
+                throw new InvalidOperationException("[UserServer] message_server_cache_seconds is " + m_messageServerCacheSeconds
+                    + "; it must be from 0 to " + MessageServerDefaults.MaxCacheSeconds + " (default " + MessageServerDefaults.CacheSeconds + ").");
+
+            // The grid's shared store, when it has one: this process opens one connection, for the registry above and for the admin API's token store. A store
+            // that is named and cannot be reached stops the start-up (ADR 0034 point 7); none named means one copy of everything and everything in this process.
+            m_sharedStore = Halcyon.SharedStore.SharedStoreConnection.OpenFromConfig(new EnvironmentConfigSource(),
+                Halcyon.AdminApi.Tokens.RespTokenStore.RequiredFeatures | RespMessageServerStore.RequiredFeatures, "halcyon-userserver");
 
             // Behind a layer-7 balancer every caller comes from the balancer's address, which the trusted-network checks of 31 handlers would
             // believe. A balancer listed here is believed about who called, in X-Forwarded-For (ForwardedAddress: the rightmost entry that is
@@ -325,7 +356,15 @@ namespace OpenSim.Grid.UserServer
             m_consoleCommandModule = new UserServerCommandModule();
             m_consoleCommandModule.Initialize(this);
 
-            m_messagesService = new MessageServersConnector();
+            // The messaging servers that registered are in the grid's shared store when it has one, so every copy sends every notice to every one of them
+            // within the cache life; with none they are in this process, which is right for one copy only.
+            IMessageServerStore messageServers = m_sharedStore != null ? new RespMessageServerStore(m_sharedStore) : new MemoryMessageServerStore();
+            m_log.InfoFormat(m_sharedStore != null
+                ? "[STARTUP]: Message servers: registered in the shared store at {0} (lease {1} s, list cached {2} s)"
+                : "[STARTUP]: Message servers: registered in this process (no [SharedStore] is set; one copy of the user server only; lease {1} s)",
+                m_sharedStore?.Server, m_messageServerLeaseSeconds, m_messageServerCacheSeconds);
+            m_messagesService = new MessageServersConnector(new MessageServerRegistry(messageServers,
+                TimeSpan.FromSeconds(m_messageServerLeaseSeconds), TimeSpan.FromSeconds(m_messageServerCacheSeconds)));
             m_messagesService.Initialize(this);
 
             m_gridInfoService = new GridInfoServiceModule();
@@ -385,6 +424,8 @@ namespace OpenSim.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.Detach(m_securityConfig);
             m_adminApi?.Dispose();
             m_eventDispatcher.Close();
+            // Last: the admin API's token store and the registry stand on it.
+            m_sharedStore?.Dispose();
         }
 
         #region IUGAIMCore

@@ -78,6 +78,19 @@ namespace OpenSim.Grid.UserServer.Modules
         }
     }
 
+    /// <summary>The settings' defaults and limits (<c>[UserServer] message_server_lease_seconds</c> and <c>message_server_cache_seconds</c>).</summary>
+    public static class MessageServerDefaults
+    {
+        /// <summary>Three of the messaging server's 60-second renewals.</summary>
+        public const int LeaseSeconds = 180;
+        public const int MinLeaseSeconds = 5;
+        public const int MaxLeaseSeconds = 3600;
+
+        /// <summary>The longest a registered or deregistered server goes unnoticed by another copy.</summary>
+        public const int CacheSeconds = 5;
+        public const int MaxCacheSeconds = 60;
+    }
+
     public enum RegistryOutcome
     {
         /// <summary>Written (or, for a deregistration, forgotten or never there).</summary>

@@ -63,7 +63,8 @@ namespace Halcyon.IntegrationTests
         /// </summary>
         /// <param name="userServerConsole">Run the user server with its console reading standard input (no
         /// -background, TERM=dumb) so that <see cref="CreateUser"/> can type commands into it. Everything else about it is the same.</param>
-        public static async Task<TestGrid> Start(bool userServerConsole = false)
+        /// <param name="userServerEnvironment">Environment variables to add for the user server (<c>HALCYON__SHAREDSTORE__CONNECTION</c>, <c>HALCYON__USERSERVER__...</c>), or null.</param>
+        public static async Task<TestGrid> Start(bool userServerConsole = false, IDictionary<string, string> userServerEnvironment = null)
         {
             int[] ports = ChildProcess.FreeTcpPorts(3);
             TestGrid grid = new TestGrid
@@ -78,7 +79,7 @@ namespace Halcyon.IntegrationTests
 
             try
             {
-                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), userServerConsole);
+                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), userServerConsole, null, userServerEnvironment);
                 await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
 
                 grid.GridServer = grid.StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints));
@@ -212,7 +213,8 @@ namespace Halcyon.IntegrationTests
         /// and messaging servers, and returns once it answers /health/ready. Its URL is <c>http://127.0.0.1:port/</c>.
         /// </summary>
         /// <param name="configure">Changes to the copy's Halcyon.toml before it is written, or null.</param>
-        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null)
+        /// <param name="environment">Environment variables to add for the copy, or null.</param>
+        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null, IDictionary<string, string> environment = null)
         {
             GridEndpoints own = new GridEndpoints
             {
@@ -221,9 +223,28 @@ namespace Halcyon.IntegrationTests
                 MessagingServerPort = Endpoints.MessagingServerPort,
             };
 
-            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own), false, configure);
+            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own), false, configure, environment);
             await copy.WaitForReady(own.UserServerPort, TimeSpan.FromSeconds(60));
             return (copy, own.UserServerPort);
+        }
+
+        /// <summary>
+        /// Starts another messaging server on a port of its own, over the same database and grid server, that registers with the user server at
+        /// <paramref name="userServerPort"/> (the first one registered with copy A of the grid's user servers), and returns once it answers /health/ready.
+        /// It registers only after the user server has answered, and again every 60 seconds.
+        /// </summary>
+        public async Task<(ChildProcess Process, int Port)> StartMessagingServer(int userServerPort)
+        {
+            GridEndpoints own = new GridEndpoints
+            {
+                UserServerPort = userServerPort,
+                GridServerPort = Endpoints.GridServerPort,
+                MessagingServerPort = ChildProcess.FreeTcpPort(),
+            };
+
+            ChildProcess process = StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(own));
+            await process.WaitForReady(own.MessagingServerPort, TimeSpan.FromSeconds(60));
+            return (process, own.MessagingServerPort);
         }
 
         /// <summary>Starts one grid server (or the user server) in a directory of its own with the configuration it reads.</summary>
