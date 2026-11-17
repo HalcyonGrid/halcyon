@@ -503,7 +503,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return membersData;
         }
 
-        public void AddGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, string name, 
+        public bool AddGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, string name, 
             string description, string title, ulong powers, bool skipPermissionTests)
         {
             if (!skipPermissionTests)
@@ -511,14 +511,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.CreateRole))
                 {
                     m_log.WarnFormat("[GROUPS]: {0} No permission to add group roles", requestID.AgentID);
-                    return;
+                    return false;
                 }
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 string query
                     =   "INSERT INTO osrole (GroupID, RoleID, Name, Description, Title, Powers) " +
@@ -534,9 +534,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 db.QueryNoResults(query, parms);
             }
+
+            return true;
         }
 
-        public void UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
+        public bool UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
             string name, string description, string title, ulong powers)
         {
             // The viewer's meaning (roles_constants.h): RoleProperties changes a role's name, title and description; ChangeActions changes what the
@@ -544,7 +546,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             List<GroupRolesData> roles = GetGroupRoles(requestID, groupID);
             int found = roles.FindIndex(r => r.RoleID == roleID);
             if (found < 0)
-                return;
+                return false;
             GroupRolesData stored = roles[found];
 
             bool dataChanged = (name != null && name != stored.Name) || (description != null && description != stored.Description) || (title != null && title != stored.Title);
@@ -563,7 +565,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
 
             if (!dataChanged && !powersChanged)
-                return;
+                return false;
 
             string query = "UPDATE osrole SET RoleID = ?roleID ";
 
@@ -599,17 +601,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             using (ISimpleDB db = GetConnection())
             {
-                if (db != null)
-                    db.QueryNoResults(query, parms);
+                if (db == null)
+                    return false;
+
+                return db.QueryNoResults(query, parms) > 0;
             }
         }
 
-        public void RemoveGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
+        public bool RemoveGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
         {
             if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.DeleteRole))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to remove group roles", requestID.AgentID);
-                return;
+                return false;
             }
 
             // Every member is in the Everyone role, and the group's owners are the Owners role: a group without either has nobody it can be run by.
@@ -617,13 +621,13 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (group == null || roleID == EVERYONE_ROLEID || roleID == group.OwnerRoleID)
             {
                 m_log.WarnFormat("[GROUPS]: {0} Cannot remove the Everyone or Owners role of group {1}", requestID.AgentID, groupID);
-                return;
+                return false;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 Dictionary<string, object> parms = new Dictionary<string,object>();
                 parms.Add("?groupID", groupID);
@@ -637,7 +641,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 db.QueryNoResults(query, parms);
 
                 query = "DELETE FROM osrole WHERE GroupID = ?groupID AND RoleID = ?roleID";
-                db.QueryNoResults(query, parms);
+                return db.QueryNoResults(query, parms) > 0;
             }
         }
 
@@ -1196,25 +1200,25 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return success;
         }
 
-        public void AddAgentToGroupRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID,
+        public bool AddAgentToGroupRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID,
             bool bypassChecks)
         {
             if (!CanAddAgentToRole(requestID, inviterID, AgentID, GroupID, RoleID, bypassChecks))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to assign new role for user {1} in group {2}.", inviterID, AgentID, GroupID);
-                return;
+                return false;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 // A role is given to a member. (An invitation that carries a role makes the agent a member first, and asks for no check.)
                 if (!bypassChecks && !IsAgentMemberOfGroup(db, AgentID, GroupID))
                 {
                     m_log.WarnFormat("[GROUPS]: {0} Cannot give a role of group {1} to {2}, who is not a member", inviterID, GroupID, AgentID);
-                    return;
+                    return false;
                 }
 
                 if (! IsAgentInRole(db, AgentID, GroupID, RoleID))
@@ -1228,27 +1232,29 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     parms.Add("?groupID", GroupID);
                     parms.Add("?roleID", RoleID);
 
-                    db.QueryNoResults(query, parms);
+                    return db.QueryNoResults(query, parms) > 0;
                 }
             }
+
+            return false;   // already in the role: nothing changed
         }
 
-        public void RemoveAgentFromGroupRole(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
+        public bool RemoveAgentFromGroupRole(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
         {
             if (!this.TestForPower(requestID, requestID.AgentID, GroupID, (ulong)GroupPowers.RemoveMember))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to remove role from user {1} in group {2}", requestID.AgentID, AgentID, GroupID);
-                return;
+                return false;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 // Extra check needed for group owner removals - cannot remove the Owner role unless you are the user
                 GroupRecord groupRec = GetGroupRecord(requestID, GroupID, null);
-                if (groupRec == null) return;
+                if (groupRec == null) return false;
                 if (RoleID == groupRec.OwnerRoleID)
                 {
                     // Is this the last owner in a group? Don't let group managers shoot themselves in the foot.
@@ -1256,14 +1262,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     if (groupOwners.Count < 2)
                     {
                         m_log.WarnFormat("[GROUPS]: {0} Cannot remove the only owner {1} in group {2}", requestID.AgentID, AgentID, GroupID);
-                        return;
+                        return false;
                     }
 
                     // Is the requesting agent the one being removed? Allow them to remove their own Ownership (if not the last owner).
                     if (requestID.AgentID != AgentID)
                     {
                         m_log.WarnFormat("[GROUPS]: {0} No permission to modify group owner roles for {1} in {2}", requestID.AgentID, AgentID, GroupID);
-                        return;
+                        return false;
                     }
                 }
 
@@ -1282,7 +1288,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 query =     " DELETE FROM osgrouprolemembership " +
                             " WHERE AgentID = ?agentID AND GroupID = ?groupID AND RoleID = ?roleID";
 
-                db.QueryNoResults(query, parms);
+                return db.QueryNoResults(query, parms) > 0;
             }
         }
 

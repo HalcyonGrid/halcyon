@@ -141,7 +141,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             XmlRpcCall(requestID, "groups.updateGroup", param);
         }
 
-        public void AddGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, string description, 
+        public bool AddGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, string description, 
                                  string title, ulong powers, bool skipPermissionChecks)
         {
             Hashtable param = new Hashtable();
@@ -153,18 +153,20 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             param["Powers"] = powers.ToString();
 
             XmlRpcCall(requestID, "groups.addRoleToGroup", param);
+            return true;   // the remote service decides; there is nothing to read back
         }
 
-        public void RemoveGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID)
+        public bool RemoveGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID)
         {
             Hashtable param = new Hashtable();
             param["GroupID"] = groupID.ToString();
             param["RoleID"] = roleID.ToString();
 
             XmlRpcCall(requestID, "groups.removeRoleFromGroup", param);
+            return true;   // the remote service decides; there is nothing to read back
         }
 
-        public void UpdateGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, string description, 
+        public bool UpdateGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, string description, 
                                     string title, ulong powers)
         {
             Hashtable param = new Hashtable();
@@ -185,6 +187,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             param["Powers"] = powers.ToString();
 
             XmlRpcCall(requestID, "groups.updateGroupRole", param);
+            return true;   // the remote service decides; there is nothing to read back
         }
 
         public GroupRecord GetGroupRecord(GroupRequestID requestID, UUID GroupID, string GroupName)
@@ -379,7 +382,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return (int)Constants.GenericReturnCodes.SUCCESS;
         }
 
-        public void AddAgentToGroupRole(GroupRequestID requestID, UUID RequesterID, UUID AgentID, UUID GroupID, UUID RoleID, bool bypassChecks)
+        public bool AddAgentToGroupRole(GroupRequestID requestID, UUID RequesterID, UUID AgentID, UUID GroupID, UUID RoleID, bool bypassChecks)
         {
             Hashtable param = new Hashtable();
             param["RequesterID"] = RequesterID.ToString();
@@ -388,9 +391,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             param["RoleID"] = RoleID.ToString();
 
             XmlRpcCall(requestID, "groups.addAgentToGroupRole", param);
+            return true;   // the remote service decides; there is nothing to read back
         }
 
-        public void RemoveAgentFromGroupRole(GroupRequestID requestID, UUID AgentID, UUID GroupID, UUID RoleID)
+        public bool RemoveAgentFromGroupRole(GroupRequestID requestID, UUID AgentID, UUID GroupID, UUID RoleID)
         {
             Hashtable param = new Hashtable();
             param["AgentID"] = AgentID.ToString();
@@ -398,6 +402,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             param["RoleID"] = RoleID.ToString();
 
             XmlRpcCall(requestID, "groups.removeAgentFromGroupRole", param);
+            return true;   // the remote service decides; there is nothing to read back
         }
 
 

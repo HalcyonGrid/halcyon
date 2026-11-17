@@ -6934,7 +6934,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                                                    d.Powers,
                                                    d.UpdateType);
                 }
-                m_GroupsModule.NotifyChange(groupRoleUpdate.AgentData.GroupID);
             }
             return true;
         }
@@ -6965,7 +6964,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                                                     d.MemberID,
                                                     d.Change);
                 }
-                m_GroupsModule.NotifyChange(groupRoleChanges.AgentData.GroupID);
             }
             return true;
         }

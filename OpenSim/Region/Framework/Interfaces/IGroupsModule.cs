@@ -71,6 +71,5 @@ namespace OpenSim.Region.Framework.Interfaces
         int EjectGroupMemberRequest(IClientAPI remoteClient, UUID AgentID, string AgentName, UUID GroupID, UUID EjecteeID);
 
         GroupRecord GetGroupRecord(UUID GroupID);
-        void NotifyChange(UUID GroupID);
     }
 }

@@ -96,6 +96,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         internal Func<UUID, IClientAPI> RootClientOf;
 
         private Timer m_purgeTimer;
+
+        // A role change is announced to the members through this, at most once a second for each group (review item 1).
+        private readonly CoalescedPushes m_pushes;
+
+        public FlexiGroupsModule()
+        {
+            m_pushes = new CoalescedPushes(PushGroupData);
+        }
         private static readonly TimeSpan PurgeInterval = TimeSpan.FromDays(1);
 
         /// <summary>
@@ -1264,20 +1272,22 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
 
+            bool changed = false;
+
             switch ((LibreMetaverse.GroupRoleUpdate)updateType)
             {
                 case LibreMetaverse.GroupRoleUpdate.Create:
-                    m_groupData.AddGroupRole(grID, groupID, UUID.Random(), name, description, title, powers, false);
+                    changed = m_groupData.AddGroupRole(grID, groupID, UUID.Random(), name, description, title, powers, false);
                     break;
 
                 case LibreMetaverse.GroupRoleUpdate.Delete:
-                    m_groupData.RemoveGroupRole(grID, groupID, roleID);
+                    changed = m_groupData.RemoveGroupRole(grID, groupID, roleID);
                     break;
 
                 case LibreMetaverse.GroupRoleUpdate.UpdateAll:
                 case LibreMetaverse.GroupRoleUpdate.UpdateData:
                 case LibreMetaverse.GroupRoleUpdate.UpdatePowers:
-                    m_groupData.UpdateGroupRole(grID, groupID, roleID, name, description, title, powers);
+                    changed = m_groupData.UpdateGroupRole(grID, groupID, roleID, name, description, title, powers);
                     break;
 
                 case LibreMetaverse.GroupRoleUpdate.NoUpdate:
@@ -1287,7 +1297,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             }
 
-            // The members are told once, after every block of the packet, by NotifyChange.
+            // Only a stored change is announced, and at most once a second for the group, whichever packets or blocks made it.
+            if (changed)
+                m_pushes.Request(groupID);
         }
 
         public void GroupRoleChanges(IClientAPI remoteClient, UUID groupID, UUID roleID, UUID memberID, uint changes)
@@ -1297,16 +1309,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
 
+            bool changed = false;
+
             switch (changes)
             {
                 case 0:
                     // Add
-                    m_groupData.AddAgentToGroupRole(grID, grID.AgentID, memberID, groupID, roleID, false);
+                    changed = m_groupData.AddAgentToGroupRole(grID, grID.AgentID, memberID, groupID, roleID, false);
 
                     break;
                 case 1:
                     // Remove
-                    m_groupData.RemoveAgentFromGroupRole(grID, memberID, groupID, roleID);
+                    changed = m_groupData.RemoveAgentFromGroupRole(grID, memberID, groupID, roleID);
                     
                     break;
                 default:
@@ -1314,7 +1328,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     break;
             }
 
-            // The members are told once, after every block of the packet, by NotifyChange.
+            if (changed)
+                m_pushes.Request(groupID);
         }
 
         public void GroupNoticeRequest(IClientAPI remoteClient, UUID groupNoticeID)
@@ -1869,11 +1884,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         }
 
         /// <summary>
-        /// A role or its members changed: every online member in this process is sent their group data again, so that the powers their viewer shows
+        /// A role or its members changed (and only then: the role calls say so; run through <c>m_pushes</c>, at most once a second for each group): every online member in this process is sent their group data again, so that the powers their viewer shows
         /// and keeps are the new ones without a relog (brief 38, decision 8b). A member in another process learns at their next group data update,
         /// which is login and crossing into a region: that bound is documented in docs/groups.md, and a push across processes is a later design.
         /// </summary>
-        public void NotifyChange(UUID groupID)
+        internal void PushGroupData(UUID groupID)
         {
             if (!m_groupsEnabled || m_groupData == null)
                 return;

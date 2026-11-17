@@ -244,7 +244,6 @@ namespace Halcyon.IntegrationTests
             m_module.RootClientOf = id => here.TryGetValue(id, out MockClientAPI client) ? client : null;   // Dave is a member in another process (or offline): nobody here
 
             m_module.GroupRoleUpdate(m_alice, m_group, UUID.Zero, "Everyone", "Everyone", "Member", (ulong)(Constants.DefaultEveryonePowers | GroupPowers.Invite), (byte)GroupRoleUpdate.UpdateAll);
-            m_module.NotifyChange(m_group);
 
             GroupMembershipData Seen(MockClientAPI viewer)
             {
@@ -259,13 +258,41 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnUnauthorisedOrEmptyRolePacketPushesNothingToAnyone()
+        {
+            Dictionary<UUID, MockClientAPI> here = new Dictionary<UUID, MockClientAPI> { { m_alice.AgentId, m_alice }, { m_bob.AgentId, m_bob }, { m_carol.AgentId, m_carol }, { m_dave.AgentId, m_dave } };
+            m_module.RootClientOf = id => here.TryGetValue(id, out MockClientAPI client) ? client : null;
+            GroupRolesData everyone = m_groups.GetGroupRoles(Request(m_alice), m_group).Single(r => r.RoleID == UUID.Zero);
+
+            // A stranger, and a member with no role power, send every kind of role packet for the group.
+            foreach (MockClientAPI sender in new[] { m_carol, m_bob })
+            {
+                m_module.GroupRoleUpdate(sender, m_group, UUID.Zero, everyone.Name, everyone.Description, "Boss", (ulong)(Constants.DefaultEveryonePowers | GroupPowers.Eject), (byte)GroupRoleUpdate.UpdateAll);
+                m_module.GroupRoleUpdate(sender, m_group, UUID.Zero, "Sneaky", "", "Sneaky", (ulong)GroupPowers.Eject, (byte)GroupRoleUpdate.Create);
+                m_module.GroupRoleUpdate(sender, m_group, m_ownerRole, "Owners", "", "", 0, (byte)GroupRoleUpdate.Delete);
+                m_module.GroupRoleChanges(sender, m_group, m_ownerRole, sender.AgentId, 0);
+                m_module.GroupRoleChanges(sender, m_group, m_ownerRole, m_alice.AgentId, 1);
+            }
+
+            // A group that does not exist, from the owner of another.
+            m_module.GroupRoleUpdate(m_alice, UUID.Random(), UUID.Zero, "x", "x", "x", 0, (byte)GroupRoleUpdate.UpdateAll);
+
+            // The owner sends the role as it already is, and adds a member to a role they are in already.
+            m_module.GroupRoleUpdate(m_alice, m_group, UUID.Zero, everyone.Name, everyone.Description, everyone.Title, everyone.Powers, (byte)GroupRoleUpdate.UpdateAll);
+            m_module.GroupRoleChanges(m_alice, m_group, m_ownerRole, m_alice.AgentId, 0);
+
+            foreach (MockClientAPI viewer in here.Values)
+                Assert.That(viewer.AvatarGroupsReplies, Is.Empty, "no viewer was told anything: nothing was stored");
+            Assert.That(PowersOf(UUID.Zero), Is.EqualTo(everyone.Powers));
+        }
+
+        [Test]
         public void AssigningAMemberToARoleIsPushedToThemToo()
         {
             m_module.RootClientOf = id => id == m_bob.AgentId ? m_bob : null;
             UUID recruiters = MakeRole("Recruiters", GroupPowers.Invite);
 
             m_module.GroupRoleChanges(m_alice, m_group, recruiters, m_bob.AgentId, 0);
-            m_module.NotifyChange(m_group);
 
             Assert.That(m_bob.AvatarGroupsReplies.Select(r => r.Value.SingleOrDefault(g => g.GroupID == m_group)).Last(g => g != null).GroupPowers & (ulong)GroupPowers.Invite, Is.Not.Zero);
         }
