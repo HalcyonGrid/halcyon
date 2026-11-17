@@ -276,7 +276,7 @@ namespace Halcyon.OfflineMessages.Tests
         [TestCase("max_per_sender_per_agent", "0")]
         [TestCase("max_per_sender_per_hour", "0")]
         [TestCase("max_message_bytes", "0")]
-        [TestCase("max_message_bytes", "65537")]
+        [TestCase("max_message_bytes", "65536")]
         [TestCase("max_bucket_bytes", "-1")]
         [TestCase("claim_lease_seconds", "0")]
         [TestCase("claim_lease_seconds", "3601")]
@@ -305,6 +305,14 @@ namespace Halcyon.OfflineMessages.Tests
                 ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, "many")));
 
             Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key).And.Contain("whole number"));
+        }
+
+        [Test]
+        public void TheLargestMessageTheTextColumnHoldsIsAccepted()
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages", ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), ("max_message_bytes", "65535")));
+
+            Assert.That(settings.Problems(), Is.Empty, "a text column is 65,535 bytes");
         }
 
         [Test]

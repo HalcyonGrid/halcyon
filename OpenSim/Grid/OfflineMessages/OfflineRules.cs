@@ -53,6 +53,12 @@ namespace Halcyon.OfflineMessages
             return settings.TtlDaysSystem;
         }
 
+        /// <summary>The dialogs a claim never hands out (stub).</summary>
+        public static System.Collections.Generic.IReadOnlyList<byte> NeverDeliveredDialogs { get { throw new NotImplementedException(); } }
+
+        /// <summary>Whether a claim skips a row of this dialog (stub).</summary>
+        public static bool IsNeverDelivered(byte dialog) { throw new NotImplementedException(); }
+
         /// <summary>An ordinary message: the only kind that gives way to a notice or a system message when a mailbox is full.</summary>
         public static bool IsPlain(byte dialog)
         {
