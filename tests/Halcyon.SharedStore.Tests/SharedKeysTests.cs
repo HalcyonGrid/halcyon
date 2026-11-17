@@ -34,7 +34,24 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "imrate", "invreg", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+            Assert.That(declared, Is.EqualTo(new[] { "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+        }
+
+        [Test]
+        public void TheMessagingServerRegistryHasItsOwnNamespacesAndNoneIsTheInstantMessageBridgesOrTheProbes()
+        {
+            // The bridge's Valkey user is limited to halcyon:imrate:* and halcyon:probe:* and must not be widened (brief 35 stage 3, ACL note): the registry's keys are in neither.
+            string hash = new string('a', 32);
+
+            Assert.That(SharedKeys.MessageServer.Key(hash).ToString(), Is.EqualTo("halcyon:msgsrv:" + hash));
+            Assert.That(SharedKeys.MessageServerIndex.Key("0").ToString(), Is.EqualTo("halcyon:msgsrvidx:0"));
+            foreach (SharedKeyNamespace ns in new[] { SharedKeys.MessageServer, SharedKeys.MessageServerIndex })
+            {
+                Assert.That(ns.Prefix, Does.Not.StartWith(SharedKeys.ImRate.Prefix).And.Not.StartWith(SharedKeys.Probe.Prefix));
+                Assert.That(ns.Rule, Is.EqualTo(SharedKeyRule.Hex));
+            }
+            Assert.Catch<ArgumentException>(() => SharedKeys.MessageServer.Key("http://127.0.0.1:8006"), "a key is built from a hash, never a URI");
+            Assert.That(SharedKeys.MessageServerMaxValueBytes, Is.GreaterThan(3 * 256).And.LessThan(SharedKeys.DefaultMaxValueBytes));
         }
 
         [Test]

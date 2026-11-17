@@ -1210,6 +1210,20 @@ JOIN `users` AS `u` ON `u`.`UUID` = `a`.`friendID`
 LEFT JOIN `agents` AS `g` ON `g`.`UUID` = `a`.`friendID`;
 
 --
+-- Table structure for table `gridsettings` (core upgrade 13, handoff brief 35 stage 4)
+--
+-- The settings an operator changes while the grid runs, read by every copy of the user server: today `login_level` and `login_motd`. No row means the user server's configuration.
+-- See database/upgrades/core/0013.
+--
+
+CREATE TABLE `gridsettings` (
+  `name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1236,6 +1250,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 10, 'im-account-state', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 11, 'agent-ip-width', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 12, 'im-friend-presence', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 13, 'grid-settings', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

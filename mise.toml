@@ -46,6 +46,7 @@ run = [
   "dotnet test tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj",
   "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj",
   "dotnet test tests/Halcyon.AdminApi.Tests/Halcyon.AdminApi.Tests.csproj --filter Category=Integration",
+  "dotnet test tests/Halcyon.UserServer.Tests/Halcyon.UserServer.Tests.csproj --filter Category=Integration",
 ]
 
 [tasks."test:integration:stop"]

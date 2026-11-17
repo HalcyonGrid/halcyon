@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="../../Framework/Halcyon.Framework.csproj" />
     <ProjectReference Include="../../../InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <!-- The registry of messaging servers is in the grid's shared store when it has one (ADR 0034, handoff brief 35 stage 3). -->
+    <ProjectReference Include="../../../InWorldz/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
   </ItemGroup>
 
 </Project>

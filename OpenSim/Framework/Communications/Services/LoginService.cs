@@ -54,6 +54,16 @@ namespace OpenSim.Framework.Communications.Services
         protected string m_MapServerURI = String.Empty;
         protected string m_ProfileServerURI = String.Empty;
         protected int m_minLoginLevel = 0;
+
+        /// <summary>
+        /// The minimum god level an account needs to log in now. This login service's own field; the user server's login service overrides it to read the grid's setting from
+        /// MySQL, so that every copy of the user server obeys the same one (handoff brief 35 stage 4).
+        /// </summary>
+        protected virtual int MinLoginLevel
+        {
+            get { return m_minLoginLevel; }
+        }
+
         protected UserProfileManager m_userManager = null;
 
         /// <summary>
@@ -376,7 +386,7 @@ namespace OpenSim.Framework.Communications.Services
                     return logResponse.CreateGridErrorResponse();
                 }
 
-                if (userProfile.GodLevel < m_minLoginLevel)
+                if (userProfile.GodLevel < MinLoginLevel)
                 {
                     outcome = LoginMetrics.Blocked;
                     return logResponse.CreateLoginBlockedResponse();

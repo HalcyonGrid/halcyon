@@ -65,8 +65,11 @@ namespace Halcyon.IntegrationTests
         /// <param name="userServerConsole">Run the user server with its console reading standard input (no
         /// -background, TERM=dumb) so that <see cref="CreateUser"/> can type commands into it. Everything else about it is the same.</param>
         /// <param name="userServerEnvironment">Environment variables to add for the user server (<c>HALCYON__SECTION__KEY</c>), for example to switch its admin
-        /// API on (a grid server reads that from the environment only), or null.</param>
-        public static async Task<TestGrid> Start(bool userServerConsole = false, IDictionary<string, string> userServerEnvironment = null)
+        /// API on (a grid server reads that from the environment only), to give it the shared store (<c>HALCYON__SHAREDSTORE__CONNECTION</c>) or <c>HALCYON__USERSERVER__...</c> settings, or null.</param>
+        /// <param name="gridServerEnvironment">The same for the grid server, or null.</param>
+        /// <param name="messagingServerEnvironment">The same for the messaging server, or null.</param>
+        public static async Task<TestGrid> Start(bool userServerConsole = false, IDictionary<string, string> userServerEnvironment = null,
+            IDictionary<string, string> gridServerEnvironment = null, IDictionary<string, string> messagingServerEnvironment = null)
         {
             int[] ports = ChildProcess.FreeTcpPorts(3);
             TestGrid grid = new TestGrid
@@ -84,10 +87,10 @@ namespace Halcyon.IntegrationTests
                 grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), userServerConsole, null, userServerEnvironment);
                 await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
 
-                grid.GridServer = grid.StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints));
+                grid.GridServer = grid.StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints), false, null, gridServerEnvironment);
                 await grid.GridServer.WaitForReady(grid.Endpoints.GridServerPort, TimeSpan.FromSeconds(60));
 
-                grid.MessagingServer = grid.StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid.Endpoints));
+                grid.MessagingServer = grid.StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(grid.Endpoints), false, null, messagingServerEnvironment);
                 await grid.MessagingServer.WaitForReady(grid.Endpoints.MessagingServerPort, TimeSpan.FromSeconds(60));
             }
             catch
@@ -239,7 +242,9 @@ namespace Halcyon.IntegrationTests
         /// and messaging servers, and returns once it answers /health/ready. Its URL is <c>http://127.0.0.1:port/</c>.
         /// </summary>
         /// <param name="configure">Changes to the copy's Halcyon.toml before it is written, or null.</param>
-        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null)
+        /// <param name="environment">Environment variables to add for the copy, or null.</param>
+        /// <param name="defaultLoginLevel">The copy's <c>default_loginLevel</c>: the login level used while <c>gridsettings</c> has no row.</param>
+        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null, IDictionary<string, string> environment = null, int defaultLoginLevel = 0)
         {
             GridEndpoints own = new GridEndpoints
             {
@@ -248,9 +253,28 @@ namespace Halcyon.IntegrationTests
                 MessagingServerPort = Endpoints.MessagingServerPort,
             };
 
-            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own), false, configure);
+            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own, defaultLoginLevel), false, configure, environment);
             await copy.WaitForReady(own.UserServerPort, TimeSpan.FromSeconds(60));
             return (copy, own.UserServerPort);
+        }
+
+        /// <summary>
+        /// Starts another messaging server on a port of its own, over the same database and grid server, that registers with the user server at
+        /// <paramref name="userServerPort"/> (the first one registered with copy A of the grid's user servers), and returns once it answers /health/ready.
+        /// It registers only after the user server has answered, and again every 60 seconds.
+        /// </summary>
+        public async Task<(ChildProcess Process, int Port)> StartMessagingServer(int userServerPort)
+        {
+            GridEndpoints own = new GridEndpoints
+            {
+                UserServerPort = userServerPort,
+                GridServerPort = Endpoints.GridServerPort,
+                MessagingServerPort = ChildProcess.FreeTcpPort(),
+            };
+
+            ChildProcess process = StartGridServer("Halcyon.MessagingServer", "MessagingServer_Config.xml", MessagingServerConfig(own));
+            await process.WaitForReady(own.MessagingServerPort, TimeSpan.FromSeconds(60));
+            return (process, own.MessagingServerPort);
         }
 
         /// <summary>Starts one grid server (or the user server) in a directory of its own with the configuration it reads.</summary>
@@ -307,7 +331,7 @@ namespace Halcyon.IntegrationTests
             m_directories.Clear();
         }
 
-        public static string UserServerConfig(GridEndpoints grid)
+        public static string UserServerConfig(GridEndpoints grid, int defaultLoginLevel = 0)
         {
             return "<Root>\n  <Config\n" +
                 "    default_startup_message=\"Integration test grid\"\n" +
@@ -326,7 +350,7 @@ namespace Halcyon.IntegrationTests
                 "    map_server_uri=\"\"\n" +
                 "    profile_server_uri=\"\"\n" +
                 "    enable_hg_login=\"False\"\n" +
-                "    default_loginLevel=\"0\"\n" +
+                "    default_loginLevel=\"" + defaultLoginLevel + "\"\n" +
                 "    currency_symbol=\"\"\n" +
                 "  />\n</Root>\n";
         }

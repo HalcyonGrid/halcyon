@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net;
@@ -71,7 +72,8 @@ namespace OpenSim.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        public Dictionary<string, MessageServerInfo> MessageServers;
+        /// <summary>The messaging servers that registered, in the grid's shared store or in this process (handoff brief 35 stage 3).</summary>
+        private readonly MessageServerRegistry m_registry;
 
         private BaseHttpServer m_httpServer;
 
@@ -87,9 +89,9 @@ namespace OpenSim.Grid.UserServer.Modules
         public event RegionStartupDelegate OnRegionStartup;
         public event RegionShutdownDelegate OnRegionShutdown;
 
-        public MessageServersConnector()
+        public MessageServersConnector(MessageServerRegistry registry)
         {
-            MessageServers = new Dictionary<string, MessageServerInfo>();
+            m_registry = registry ?? throw new ArgumentNullException(nameof(registry));
         }
 
         public void Initialize(IGridServiceCore core)
@@ -130,54 +132,6 @@ namespace OpenSim.Grid.UserServer.Modules
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("deregister_messageserver"), XmlRPCDeRegisterMessageServer));
         }
 
-        public void RegisterMessageServer(string URI, MessageServerInfo serverData)
-        {
-            lock (MessageServers)
-            {
-                if (!MessageServers.ContainsKey(URI))
-                    MessageServers.Add(URI, serverData);
-            }
-        }
-
-        public void DeRegisterMessageServer(string URI)
-        {
-            lock (MessageServers)
-            {
-                if (MessageServers.ContainsKey(URI))
-                    MessageServers.Remove(URI);
-            }
-        }
-
-        public void AddResponsibleRegion(string URI, ulong regionhandle)
-        {
-            if (!MessageServers.ContainsKey(URI))
-            {
-                m_log.Warn("[MSGSERVER]: Got addResponsibleRegion Request for a MessageServer that isn't registered");
-            }
-            else
-            {
-                MessageServerInfo msginfo = MessageServers["URI"];
-                msginfo.responsibleForRegions.Add(regionhandle);
-                MessageServers["URI"] = msginfo;
-            }
-        }
-        public void RemoveResponsibleRegion(string URI, ulong regionhandle)
-        {
-            if (!MessageServers.ContainsKey(URI))
-            {
-                m_log.Warn("[MSGSERVER]: Got RemoveResponsibleRegion Request for a MessageServer that isn't registered");
-            }
-            else
-            {
-                MessageServerInfo msginfo = MessageServers["URI"];
-                if (msginfo.responsibleForRegions.Contains(regionhandle))
-                {
-                    msginfo.responsibleForRegions.Remove(regionhandle);
-                    MessageServers["URI"] = msginfo;
-                }
-            }
-
-        }
         public XmlRpcResponse XmlRPCRegisterMessageServer(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             // Check IP Endpoint Access
@@ -190,15 +144,26 @@ namespace OpenSim.Grid.UserServer.Modules
 
             if (requestData.Contains("uri"))
             {
-                string URI = (string)requestData["uri"];
-                string sendkey=(string)requestData["sendkey"];
-                string recvkey=(string)requestData["recvkey"];
+                // What a caller sent is data, not a promise of the types: a value that is not text is a registration that is not acceptable.
                 MessageServerInfo m = new MessageServerInfo();
-                m.URI = URI;
-                m.sendkey = sendkey;
-                m.recvkey = recvkey;
-                RegisterMessageServer(URI, m);
-                responseData["responsestring"] = "TRUE";
+                m.URI = requestData["uri"] as string;
+                m.sendkey = requestData["sendkey"] as string;
+                m.recvkey = requestData["recvkey"] as string;
+
+                // No "responsestring" unless the registration is in the registry: the messaging server counts that as a failure and
+                // registers again at its next renewal (every minute).
+                switch (m_registry.Register(m))
+                {
+                    case RegistryOutcome.Done:
+                        responseData["responsestring"] = "TRUE";
+                        break;
+                    case RegistryOutcome.Invalid:
+                        responseData["error"] = "The registration is not acceptable.";
+                        break;
+                    default:
+                        responseData["error"] = "The registry of message servers is unavailable.";
+                        break;
+                }
                 response.Value = responseData;
             }
             return response;
@@ -215,10 +180,19 @@ namespace OpenSim.Grid.UserServer.Modules
 
             if (requestData.Contains("uri"))
             {
-                string URI = (string)requestData["uri"];
-
-                DeRegisterMessageServer(URI);
-                responseData["responsestring"] = "TRUE";
+                switch (m_registry.Deregister(requestData["uri"] as string))
+                {
+                    case RegistryOutcome.Done:
+                        responseData["responsestring"] = "TRUE";
+                        break;
+                    case RegistryOutcome.Invalid:
+                        responseData["error"] = "The deregistration is not acceptable.";
+                        break;
+                    default:
+                        // The lease ends the registration within the lease time.
+                        responseData["error"] = "The registry of message servers is unavailable.";
+                        break;
+                }
                 response.Value = responseData;
             }
             return response;
@@ -274,58 +248,44 @@ namespace OpenSim.Grid.UserServer.Modules
                                                 ulong regionhandle, float positionX, float positionY,
                                                 float positionZ, string firstname, string lastname)
         {
-            // Loop over registered Message Servers (AND THERE WILL BE MORE THEN ONE :D)
-            lock (MessageServers)
+            // The list is the registry's, so a login handled by any copy reaches every registered messaging server (docs/scaling.md); no address is logged.
+            IReadOnlyList<MessageServerInfo> servers = m_registry.Current();
+            int told = 0;
+            foreach (MessageServerInfo serv in servers)
             {
-                if (MessageServers.Count > 0)
-                {
-                    m_log.Info("[MSGCONNECTOR]: Sending login notice to registered message servers");
-                }
-                foreach (MessageServerInfo serv in MessageServers.Values)
-                {
-                    NotifyMessageServerAboutUser(serv, agentID, sessionID, RegionID,
+                if (NotifyMessageServerAboutUser(serv, agentID, sessionID, RegionID,
                                                 regionhandle, positionX, positionY, positionZ,
-                                                firstname, lastname);
-                }
+                                                firstname, lastname))
+                    told++;
             }
+            if (servers.Count > 0)
+                m_log.InfoFormat("[MSGCONNECTOR]: Login notice sent to {0} of {1} registered message servers", told, servers.Count);
         }
 
         private void TellMessageServersAboutUserLogoffInternal(UUID agentID)
         {
-            lock (MessageServers)
+            IReadOnlyList<MessageServerInfo> servers = m_registry.Current();
+            int told = 0;
+            foreach (MessageServerInfo serv in servers)
             {
-                if (MessageServers.Count > 0)
-                {
-                    m_log.Info("[MSGCONNECTOR]: Sending logoff notice to registered message servers");
-                }
-                else
-                {
-//                    m_log.Debug("[MSGCONNECTOR]: No Message Servers registered, ignoring");
-                }
-                foreach (MessageServerInfo serv in MessageServers.Values)
-                {
-                    NotifyMessageServerAboutUserLogoff(serv,agentID);
-                }
+                if (NotifyMessageServerAboutUserLogoff(serv, agentID))
+                    told++;
             }
+            if (servers.Count > 0)
+                m_log.InfoFormat("[MSGCONNECTOR]: Logoff notice sent to {0} of {1} registered message servers", told, servers.Count);
         }
 
         private void TellMessageServersAboutRegionShutdownInternal(UUID regionID)
         {
-            lock (MessageServers)
+            IReadOnlyList<MessageServerInfo> servers = m_registry.Current();
+            int told = 0;
+            foreach (MessageServerInfo serv in servers)
             {
-                if (MessageServers.Count > 0)
-                {
-                    m_log.Info("[MSGCONNECTOR]: Sending region down notice to registered message servers");
-                }
-                else
-                {
-//                    m_log.Debug("[MSGCONNECTOR]: No Message Servers registered, ignoring");
-                }
-                foreach (MessageServerInfo serv in MessageServers.Values)
-                {
-                    NotifyMessageServerAboutRegionShutdown(serv,regionID);
-                }
+                if (NotifyMessageServerAboutRegionShutdown(serv, regionID))
+                    told++;
             }
+            if (servers.Count > 0)
+                m_log.InfoFormat("[MSGCONNECTOR]: Region-down notice sent to {0} of {1} registered message servers", told, servers.Count);
         }
 
         public void TellMessageServersAboutUserLogoff(UUID agentID)
@@ -348,7 +308,7 @@ namespace OpenSim.Grid.UserServer.Modules
             m_NotifyQueue.Enqueue(notification);
         }
 
-        private void NotifyMessageServerAboutUserLogoff(MessageServerInfo serv, UUID agentID)
+        private bool NotifyMessageServerAboutUserLogoff(MessageServerInfo serv, UUID agentID)
         {
             Hashtable reqparams = new Hashtable();
             reqparams["sendkey"] = serv.sendkey;
@@ -361,15 +321,16 @@ namespace OpenSim.Grid.UserServer.Modules
             try
             {
                 GridReq.Send(Util.XmlRpcRequestURI(serv.URI, methodName), 6000);
+                return true;
             }
             catch (WebException)
             {
                 m_log.Warn("[MSGCONNECTOR]: Unable to notify Message Server about log out.  Other users might still think this user is online");
+                return false;
             }
-            m_log.Info("[LOGOUT]: Notified : " + serv.URI + " about user logout");
         }
 
-        private void NotifyMessageServerAboutRegionShutdown(MessageServerInfo serv, UUID regionID)
+        private bool NotifyMessageServerAboutRegionShutdown(MessageServerInfo serv, UUID regionID)
         {
             Hashtable reqparams = new Hashtable();
             reqparams["sendkey"] = serv.sendkey;
@@ -383,15 +344,16 @@ namespace OpenSim.Grid.UserServer.Modules
             try
             {
                 GridReq.Send(Util.XmlRpcRequestURI(serv.URI, methodName), 6000);
+                return true;
             }
             catch (WebException)
             {
                 m_log.Warn("[MSGCONNECTOR]: Unable to notify Message Server about region shutdown.");
+                return false;
             }
-            m_log.Info("[REGION UPDOWN]: Notified : " + serv.URI + " about region state change");
         }
 
-        private void NotifyMessageServerAboutUser(MessageServerInfo serv,
+        private bool NotifyMessageServerAboutUser(MessageServerInfo serv,
                                                     UUID agentID, UUID sessionID, UUID RegionID,
                                                     ulong regionhandle, float positionX, float positionY, float positionZ,
                                                     string firstname, string lastname)
@@ -419,13 +381,13 @@ namespace OpenSim.Grid.UserServer.Modules
             try
             {
                 GridReq.Send(Util.XmlRpcRequestURI(serv.URI, methodName), 6000);
-                m_log.Info("[LOGIN]: Notified : " + serv.URI + " about user login");
+                return true;
             }
             catch (WebException)
             {
                 m_log.Warn("[MSGCONNECTOR]: Unable to notify Message Server about login.  Presence might be borked for this user");
+                return false;
             }
-
         }
 
         private void NotifyQueueRunner()

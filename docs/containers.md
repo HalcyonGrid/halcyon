@@ -70,6 +70,15 @@ A region with many objects takes as long as it takes to persist them, so the Com
 (`HALCYON_REGION_GRACE`) and the other services 30; raise it for a big region. Kubernetes' default of 30 seconds is
 enough for an empty region and may not be for a full one.
 
+**A drain window for the grid servers.** A balancer in front of a grid server polls `/health/ready` every few seconds, so for that long after readiness turns 503 it can still
+send a request to a process that has already closed its listeners. The user, grid and messaging servers therefore take `shutdown_drain_seconds` (default 0, at most 3600):
+after SIGTERM readiness turns 503 **and the process keeps answering** for that many seconds, then stops with exit 0 (the inventory service and the service-host processes have
+had the same setting). It is `HALCYON__USERSERVER__SHUTDOWN_DRAIN_SECONDS`, `HALCYON__GRIDSERVER__SHUTDOWN_DRAIN_SECONDS` and `HALCYON__MESSAGINGSERVER__SHUTDOWN_DRAIN_SECONDS`
+(the user server also reads `[UserServer] shutdown_drain_seconds` from `Halcyon.toml`). **`stop_grace_period` (Kubernetes: `terminationGracePeriodSeconds`) must be longer than
+the drain plus the time the process needs to stop**, or the runtime kills the process in the middle of the drain: the Compose files give these services 30 s, so a drain of a few
+seconds above the balancer's poll period fits. The Compose test grid sets none (one copy, no balancer); a grid behind a balancer sets it. The simulator has none: a region is not
+behind a balancer.
+
 ### Logging
 
 Each image replaces the executable's `<assembly>.dll.config` with a container log4net configuration

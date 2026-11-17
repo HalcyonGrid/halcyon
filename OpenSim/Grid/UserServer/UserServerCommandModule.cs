@@ -292,33 +292,52 @@ namespace OpenSim.Grid.UserServer
         }
         */
 
+        /// <summary>
+        /// <c>login level</c>, <c>login reset</c> and <c>login text</c>: one of the writers of the grid's login settings, which are rows in MySQL that every copy of the user server
+        /// reads (handoff brief 35 stage 4), so what is typed on one copy's console is what every copy obeys within the cache life.
+        /// </summary>
         private void HandleLoginCommand(string module, string[] cmd)
         {
             string subcommand = cmd[1];
+            string failure = null;
 
             switch (subcommand)
             {
                 case "level":
-                    // Set the minimal level to allow login 
+                    // Set the minimal level to allow login
                     // Useful to allow grid update without worrying about users.
                     // or fixing critical issues
                     //
                     if (cmd.Length > 2)
                     {
-                        int level = Convert.ToInt32(cmd[2]);
-                        m_loginService.setloginlevel(level);
+                        if (!int.TryParse(cmd[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int level))
+                        {
+                            m_console.Notice("A login level is a whole number from 0: login level <level>");
+                            return;
+                        }
+                        failure = m_loginService.UpdateLoginSettings(level, null);
+                        if (failure == null)
+                            m_console.Notice("Login level set to " + level + ". Every copy of the user server obeys it within " + LoginSettings.DefaultCacheFor.TotalSeconds + " seconds.");
                     }
                     break;
                 case "reset":
-                    m_loginService.setloginlevel(0);
+                    failure = m_loginService.UpdateLoginSettings(0, null);
+                    if (failure == null)
+                        m_console.Notice("Login level set to 0: every account may log in.");
                     break;
                 case "text":
                     if (cmd.Length > 2)
                     {
-                        m_loginService.setwelcometext(cmd[2]);
+                        // The whole text, not its first word: the console splits a line at every space.
+                        failure = m_loginService.UpdateLoginSettings(null, string.Join(" ", cmd, 2, cmd.Length - 2));
+                        if (failure == null)
+                            m_console.Notice("Login message set.");
                     }
                     break;
             }
+
+            if (failure != null)
+                m_console.Notice(failure);
         }
 
         private void HandleDefault(string module, string[] cmd)
