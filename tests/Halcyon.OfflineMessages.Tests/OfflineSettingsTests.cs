@@ -229,6 +229,93 @@ namespace Halcyon.OfflineMessages.Tests
             Assert.That(sample, Does.Contain("HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING").And.Contain("core_connection_string_file"));
         }
 
+        // the keys of brief 37 stage 2 (decision 12)
+
+        [Test]
+        public void TheLimitsAndLifetimesHaveTheBriefsDefaults()
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(new ConfigSource());
+
+            Assert.That(settings.TtlDays, Is.EqualTo(30));
+            Assert.That(settings.TtlDaysSystem, Is.EqualTo(90));
+            Assert.That(settings.TtlDaysObject, Is.EqualTo(7));
+            Assert.That(settings.MaxPerAgent, Is.EqualTo(200));
+            Assert.That(settings.MaxPerSenderPerAgent, Is.EqualTo(20));
+            Assert.That(settings.MaxPerSenderPerHour, Is.EqualTo(60));
+            Assert.That(settings.MaxMessageBytes, Is.EqualTo(2048));
+            Assert.That(settings.MaxBucketBytes, Is.EqualTo(2048));
+            Assert.That(settings.ClaimLease, Is.EqualTo(TimeSpan.FromSeconds(120)));
+            Assert.That(settings.MaxAttempts, Is.EqualTo(3));
+            Assert.That(settings.ClaimBatch, Is.EqualTo(100));
+            Assert.That(settings.PurgeInterval, Is.EqualTo(TimeSpan.FromSeconds(3600)));
+            Assert.That(settings.CommandTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
+        }
+
+        [Test]
+        public void EveryLimitIsReadFromItsKey()
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("ttl_days", "31"), ("ttl_days_system", "91"), ("ttl_days_object", "8"), ("max_per_agent", "201"), ("max_per_sender_per_agent", "21"),
+                ("max_per_sender_per_hour", "61"), ("max_message_bytes", "2049"), ("max_bucket_bytes", "2050"), ("claim_lease_seconds", "121"),
+                ("max_attempts", "4"), ("claim_batch", "101"), ("purge_interval_seconds", "3601"), ("command_timeout_seconds", "11")));
+
+            Assert.That(new[] { settings.TtlDays, settings.TtlDaysSystem, settings.TtlDaysObject, settings.MaxPerAgent, settings.MaxPerSenderPerAgent,
+                settings.MaxPerSenderPerHour, settings.MaxMessageBytes, settings.MaxBucketBytes, settings.MaxAttempts, settings.ClaimBatch },
+                Is.EqualTo(new[] { 31, 91, 8, 201, 21, 61, 2049, 2050, 4, 101 }));
+            Assert.That(settings.ClaimLease, Is.EqualTo(TimeSpan.FromSeconds(121)));
+            Assert.That(settings.PurgeInterval, Is.EqualTo(TimeSpan.FromSeconds(3601)));
+            Assert.That(settings.CommandTimeout, Is.EqualTo(TimeSpan.FromSeconds(11)));
+            Assert.That(settings.Problems().Where(p => !p.Contains("token") && !p.Contains("core_connection_string")), Is.Empty);
+        }
+
+        [TestCase("ttl_days", "0")]
+        [TestCase("ttl_days", "3651")]
+        [TestCase("ttl_days_system", "0")]
+        [TestCase("ttl_days_object", "-1")]
+        [TestCase("max_per_agent", "0")]
+        [TestCase("max_per_sender_per_agent", "0")]
+        [TestCase("max_per_sender_per_hour", "0")]
+        [TestCase("max_message_bytes", "0")]
+        [TestCase("max_message_bytes", "65537")]
+        [TestCase("max_bucket_bytes", "-1")]
+        [TestCase("claim_lease_seconds", "0")]
+        [TestCase("claim_lease_seconds", "3601")]
+        [TestCase("max_attempts", "0")]
+        [TestCase("claim_batch", "0")]
+        [TestCase("claim_batch", "1001")]
+        [TestCase("purge_interval_seconds", "0")]
+        [TestCase("purge_interval_seconds", "86401")]
+        [TestCase("command_timeout_seconds", "0")]
+        [TestCase("command_timeout_seconds", "301")]
+        public void AValueOutOfRangeIsAProblemThatNamesTheKey(string key, string value)
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, value)));
+
+            Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key));
+        }
+
+        [TestCase("ttl_days")]
+        [TestCase("max_per_agent")]
+        [TestCase("claim_batch")]
+        [TestCase("purge_interval_seconds")]
+        public void AMistypedLimitIsAProblemNotADefault(string key)
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, "many")));
+
+            Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key).And.Contain("whole number"));
+        }
+
+        [Test]
+        public void TheSampleListsEveryKeyOfStageTwoAtItsDefault()
+        {
+            string sample = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "bin", "offlinemessages.sample.toml"));
+            foreach (string key in new[] { "ttl_days", "ttl_days_system", "ttl_days_object", "max_per_agent", "max_per_sender_per_agent", "max_per_sender_per_hour",
+                "max_message_bytes", "max_bucket_bytes", "claim_lease_seconds", "max_attempts", "claim_batch", "purge_interval_seconds", "command_timeout_seconds" })
+                Assert.That(Regex.IsMatch(sample, @"^\s*#" + key + @" = \d+", RegexOptions.Multiline), Is.True, key);
+        }
+
         private static string FindRepositoryRoot()
         {
             DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);

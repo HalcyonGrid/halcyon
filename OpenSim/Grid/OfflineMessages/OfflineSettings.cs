@@ -31,6 +31,21 @@ namespace Halcyon.OfflineMessages
         /// </summary>
         public string CoreConnectionString { get; set; } = String.Empty;
 
+        // Stage 2 (decision 12). Properties only: they are not read from the configuration yet.
+        public int TtlDays { get; set; } = 30;
+        public int TtlDaysSystem { get; set; } = 90;
+        public int TtlDaysObject { get; set; } = 7;
+        public int MaxPerAgent { get; set; } = 200;
+        public int MaxPerSenderPerAgent { get; set; } = 20;
+        public int MaxPerSenderPerHour { get; set; } = 60;
+        public int MaxMessageBytes { get; set; } = 2048;
+        public int MaxBucketBytes { get; set; } = 2048;
+        public TimeSpan ClaimLease { get; set; } = TimeSpan.FromSeconds(120);
+        public int MaxAttempts { get; set; } = 3;
+        public int ClaimBatch { get; set; } = 100;
+        public TimeSpan PurgeInterval { get; set; } = TimeSpan.FromSeconds(3600);
+        public TimeSpan CommandTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
         public static OfflineSettings FromConfig(IConfigSource source)
         {
             OfflineSettings settings = new OfflineSettings();
