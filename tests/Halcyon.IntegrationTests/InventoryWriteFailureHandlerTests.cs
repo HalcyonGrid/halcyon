@@ -499,6 +499,69 @@ namespace Halcyon.IntegrationTests
             Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
         }
 
+        // ---- takes and returns that the store cannot write (review of brief 36, A4) ----
+
+        private SceneObjectGroup NewObjectInScene(UUID owner, string name)
+        {
+            SceneObjectPart part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+            return group;
+        }
+
+        /// <summary>Runs what the deleter's timer runs: the queued stores, then the deletes of what was stored.</summary>
+        private void RunTheDeleter()
+        {
+            object deleter = typeof(Scene).GetField("m_asyncSceneObjectDeleter", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(m_scene);
+            MethodInfo run = deleter.GetType().GetMethod("InventoryDeQueueAndDelete");
+            while ((bool)run.Invoke(deleter, null))
+            {
+            }
+        }
+
+        [Test]
+        public void ATakeTheStoreFailsToWriteLeavesTheObjectVisibleInTheSceneAndATakeWorksOnceTheStoreDoes()
+        {
+            SceneObjectGroup group = NewObjectInScene(m_agent, "takeme");
+            m_failing.FailWrites = true;
+
+            m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, Objects.ID);
+            RunTheDeleter();
+
+            Assert.That(group.IsDeleted, Is.False, "the viewers were told the object is gone and it is not");
+            Assert.That(group.IsBeingDerezzed, Is.False, "a retry is not refused");
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Not.Null);
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert), "one alert for the request");
+            Assert.That(m_storage.GetItemsInFolders(new[] { Objects.ID }), Is.Empty);
+
+            m_failing.FailWrites = false;
+            Assert.That(m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, Objects.ID), Is.EqualTo(1), "the retry is accepted");
+            RunTheDeleter();
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Null, "and takes the object");
+            Assert.That(m_storage.GetItemsInFolders(new[] { Objects.ID }).Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AReturnOfTwoObjectsWhoseSecondCopyCannotBeStoredDeletesOnlyTheFirstAndAlertsOnce()
+        {
+            // Per object: a copy that was stored is deleted from the scene; one that was not is restored. A no-copy object is
+            // never in the scene and in inventory at once.
+            SceneObjectGroup first = NewObjectInScene(m_agent, "first");
+            SceneObjectGroup second = NewObjectInScene(m_agent, "second");
+            int creates = 0;
+            m_failing.FailOnly = write => write == "CreateItem" && Interlocked.Increment(ref creates) == 2;
+
+            m_scene.DeRezObjects(m_client, new List<uint> { first.LocalId, second.LocalId }, UUID.Zero, DeRezAction.Return, UUID.Zero);
+            RunTheDeleter();
+
+            Assert.That(m_scene.GetSceneObjectPart(first.LocalId), Is.Null, "the object whose copy was stored is gone");
+            Assert.That(second.IsDeleted, Is.False);
+            Assert.That(second.IsBeingDerezzed, Is.False);
+            Assert.That(m_scene.GetSceneObjectPart(second.LocalId), Is.Not.Null, "the other is still there");
+            Assert.That(m_storage.GetItemsInFolders(new[] { m_system[16].ID }).Count, Is.EqualTo(1), "one copy in Lost And Found");
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert), "one alert for the request");
+        }
+
         // ---- scripts and bots ----
 
         private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem, uint current = (uint)(PermissionMask.Transfer | PermissionMask.Modify))
