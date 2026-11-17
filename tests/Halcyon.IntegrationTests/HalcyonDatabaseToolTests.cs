@@ -201,7 +201,7 @@ namespace Halcyon.IntegrationTests
                 "MODIFY COLUMN fromAgentName varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL", schema);
         }
 
-        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8" };
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9" };
 
         private static readonly string[] s_pendingRevocationColumns = { "notBefore bigint", "recorded datetime", "userId char(36)" };
 
@@ -297,7 +297,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "8" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "9" }));
         }
 
         [Test]
