@@ -33,7 +33,7 @@
 **                                                      | (?i)copyright                                    | K1 | a copyright line or a copyright holder's name, in a header, a LICENSE file or an assembly attribute
 **                                                      | (?i)neither the name of the OpenSim             | K1 | the BSD clause that names the OpenSimulator Project
 **                                                      | (?i)\(c\)\s*\d{4}\s*InWorldz                    | K1 | a copyright line of the old company in a header
-OpenSim/Region/CoreModules/Avatar/Search/AvatarSearchModule.cs | modified from it's original version by InWorldz | K1 | attribution header of a modified file
+**                                                      | modified from it's original version by InWorldz   | K1 | attribution header of a modified file (AvatarSearchModule.cs, AvatarCurrency.cs)
 OpenSim/Region/OptionalModules/Avatar/FlexiGroups/FlexiGroupsModule.cs | Heavily modified version of XmlRpcGroups by D. Daeschler for inworldz | K1 | attribution header of a modified file
 
 # ---- K2: history and attribution, by path -------------------------------------------------
