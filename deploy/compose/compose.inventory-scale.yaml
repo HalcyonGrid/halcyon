@@ -8,10 +8,13 @@
 #     container (and so a network namespace) of its own, because every other Halcyon container shares the `net`
 #     container's, where two copies would both want ports 8004 and 8005.
 #   * `inventory-lb` (HAProxy, config/inventory/haproxy.cfg) takes viewers' requests on port 8004 and sends them to the
-#     copies in turn, with no affinity, polling each copy's /health/ready. It is published where `net` published 8004.
-#   * The regions hand viewers the balancer's address (`public_url`) and send every capability to both copies
-#     (`control_urls`), each region's registrar keeping a queue of its own for each copy and sending a copy that restarts
-#     every live capability again within ten seconds (docs/inventory/scaling.md).
+#     copies in turn, with no affinity, polling each copy's /health/ready. It is published where `net` published 8004. It
+#     has a second front on 8005, for the regions' control calls, which is not published (the control routes carry the token).
+#   * The copies keep the capability registrations in the one `valkey` service (`[SharedStore]`, ADR 0034), so any copy
+#     answers any viewer and takes any control call. The regions hand viewers the balancer's address (`public_url`) and send
+#     every control call to the balancer's control front (`control_url`: one URL, `http://inventory-lb:8005`); there is no
+#     fan-out to every copy, no probe, and no re-send when a copy restarts: a copy that starts reads the store, and a store
+#     that comes back empty is refilled by the regions' next renewal, within a minute (docs/inventory/scaling.md).
 #   * The copies keep serving for 5 seconds after SIGTERM with /health/ready already 503, so the balancer has noticed
 #     before they stop (`shutdown_drain_seconds`).
 #
@@ -58,7 +61,7 @@ x-inventory-copy: &inventory-copy
 x-inventory-regions: &inventory-regions
   environment:
     HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_INVENTORY_PORT:-8004}
-    HALCYON__INVENTORYSERVICE__CONTROL_URLS: http://inventoryserver-1:8005,http://inventoryserver-2:8005
+    HALCYON__INVENTORYSERVICE__CONTROL_URL: http://inventory-lb:8005
   depends_on: !override
     aperture:
       condition: service_healthy

@@ -64,7 +64,7 @@ x-simulator-environment: &simulator-environment
   # The inventory service (ADR inventory/0002): viewers get capability URLs on public_url (the published viewer port),
   # the regions call the internal port, which is on 127.0.0.1 because the processes share a network namespace.
   HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8004
-  HALCYON__INVENTORYSERVICE__CONTROL_URLS: http://127.0.0.1:8005
+  HALCYON__INVENTORYSERVICE__CONTROL_URL: http://127.0.0.1:8005
   HALCYON__INVENTORYSERVICE__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
   # The offline message service (brief 37): the regions call it on 127.0.0.1, which is the same namespace, with the token it
   # was started with. No region waits for it: a region starts without it, and its module copes with it being away.
@@ -287,8 +287,10 @@ services:
         condition: service_healthy
 
   # ---- the inventory service: the viewer's inventory capabilities, one for the grid ------------------------
-  # Stateless. Reads and writes the core database's inventory tables (as the regions and the user server do), takes its
-  # token and connection string from the environment, and is told by each region which capability belongs to which agent.
+  # Shared-state (ADR 0034): reads and writes the core database's inventory tables (as the regions and the user server do), takes
+  # its token and connection string from the environment, and is told by each region which capability belongs to which agent;
+  # the capability registrations are kept in the valkey service, so any number of copies may run behind a balancer (the
+  # compose.inventory-scale.yaml overlay).
   inventoryserver:
     <<: *halcyon-service
     image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_TAG:-dev}
@@ -296,6 +298,8 @@ services:
       HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
       HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
       HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      # The registrations' store (the valkey service; the password is its throwaway). Read only from the environment.
+      HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
     volumes:
       - ./config/inventory/inventoryserver.toml:/config/inventoryserver.toml:ro
     healthcheck:
@@ -304,6 +308,8 @@ services:
     depends_on:
       db-init-core:
         condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
       messagingserver:
         condition: service_healthy
 

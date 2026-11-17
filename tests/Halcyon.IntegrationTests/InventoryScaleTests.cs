@@ -562,7 +562,7 @@ namespace Halcyon.IntegrationTests
                 Copy y = await StartCopy(valkeyPort: port);
                 UUID cached = UUID.Random(), unseen = UUID.Random();
 
-                using (InventoryServiceRegistrar registrar = new InventoryServiceRegistrar(new[] { x.ControlUrl }, Token, renew: false))
+                using (InventoryServiceRegistrar registrar = new InventoryServiceRegistrar(x.ControlUrl, Token, renew: false))
                 {
                     registrar.Register(cached, m_agent, m_session);
                     registrar.Register(unseen, m_agent, m_session);
