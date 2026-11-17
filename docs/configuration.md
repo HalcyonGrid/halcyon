@@ -890,6 +890,36 @@ setting and the exit code is 1. A number is read strictly and has a range: a mis
 | `command_timeout_seconds` | `10` | The timeout of every statement the service runs (1 to 300). |
 | `max_request_header_bytes`, `request_header_timeout_seconds`, `request_timeout_seconds`, `keep_alive_timeout_seconds`, `max_concurrent_connections` | `32768`, `30`, `60`, `120`, `1000` | Limits on what a caller can hold open or send; each is bounded, a number that is not a whole number stops start-up, and what each does is in [service-host.md](service-host.md) ("Limits"). |
 
+## The instant-message bridge
+
+The instant-message bridge (`Halcyon.ImBridge`, [ADR messaging/0001](messaging/adr/0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md), handoff brief 41; the names are provisional)
+is built on the shared service host ([service-host.md](service-host.md)) and reads `imbridge.toml` (`-config=PATH`, default `Util.configDir()`), then `HALCYON__IMBRIDGE__KEY`
+variables, then the command line. The file is [`bin/imbridge.sample.toml`](../bin/imbridge.sample.toml). There is **no `enabled` key**: a grid turns the feature off by not
+starting the process. The host's keys (`listen_address`, `port`, `token`, `token_file`, `token_previous`, `allow_test_token`, `behind_tls_proxy`, `shutdown_drain_seconds`,
+the limits) are as for the offline message service above. What the process does and how to run it is [in-world-messaging.md](in-world-messaging.md).
+**Every secret is accepted only from the environment or from the file its `_file` key names, never from `imbridge.toml`.**
+
+`[ImBridge]`:
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `port` | `8011` | The port the regions call (the offline URLs), the operator routes and the health endpoints answer on. Internal: never publish it. |
+| `public_url` | none | The bridge's own address as the grid names it. For the log; nothing hands it to a viewer in this version. |
+| `core_connection_string`, `core_connection_string_file` | none | The MySQL connection string of the core database (`im_links`, `mutelist`, `users`). Required. **A secret.** Give it its own account with the grants in [in-world-messaging.md](in-world-messaging.md). |
+| `offline_secret`, `offline_secret_file` | none | The secret path segment of the regions' `OfflineMessageURL`, `http://<bridge>:8011/offline-hook/<secret>`: 32 or more characters of `A-Z a-z 0-9 - . _ ~`. Required. **A secret.** |
+| `offline_upstream`, `offline_upstream_url` | `none` | What happens to an offline message the bridge does not take: `none` (the bridge answers for itself: `true` only for an IM it sent to a phone; an empty list for a retrieval) or `legacy` (the website toolkit's page at `offline_upstream_url`: the same bytes are passed on and its answer is the answer). `service` (the offline message service's protocol) is not built yet and is refused. |
+| `service_avatar_id` | none | The account of the service avatar, an ordinary account that never logs in. Required. |
+| `xmpp_domain`, `xmpp_component_domain` | none, `avatars.` and `xmpp_domain` | The phone accounts' domain, and the domain the component answers for (`first.last@avatars.<domain>` is an avatar). Required: `xmpp_domain`. |
+| `xmpp_server_host`, `xmpp_component_port` | none, `5275` | The XMPP server on the private network and its component listener (`ejabberd_service`, plain TCP with a shared secret: never reachable from outside). Required: the host. |
+| `xmpp_component_secret`, `xmpp_component_secret_file` | none | The component listener's secret for `xmpp_component_domain`. Required. **A secret.** |
+| `xmpp_admin_api_url`, `xmpp_admin_user`, `xmpp_admin_password`, `xmpp_admin_password_file` | none | The server's private HTTP API and the dedicated account that may call only the invite command (used by pairing, a later stage). The password is **a secret**. |
+| `user_server_url`, `grid_server_url` | none | The user server and the grid server, called the way a region calls them. Required. The user server must trust this process's address (`trustednetworks.txt`). |
+| `invite_ttl_seconds` | `600` | How long a pairing invite lives (60 to 86400); pairing is a later stage. |
+| `rate_per_minute`, `rate_per_day`, `new_recipients_per_hour`, `phone_commands_per_hour` | `20`, `300`, `5`, `3` | Limits per linked account (and per avatar for `phone`). Counted in memory, per copy, in this version: with several copies the bound is the limit times the number of copies. |
+| `account_state_cache_seconds` | `60` | How long a blocked-or-not answer is kept (0 to 3600): the longest a blocked avatar keeps sending, whatever the number of copies. |
+| `reconnect_min_seconds`, `reconnect_max_seconds` | `1`, `30` | The wait after a lost XMPP stream starts at the first and doubles up to the second (jittered, and reset by a connection that delivered something). |
+| `ping_interval_seconds`, `ping_timeout_seconds` | `15`, `5` | Every interval the stream pings the server's own domain and drops the connection if no answer comes within the timeout. `0` turns it off. |
+
 ## The grid servers
 
 The user, grid and messaging servers are configured by `UserServer_Config.xml`, `GridServer_Config.xml` and

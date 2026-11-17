@@ -23,3 +23,4 @@ bin/*
 !bin/inventoryserver.sample.toml
 !bin/offlinemessages.sample.toml
 !bin/gridpages.sample.toml
+!bin/imbridge.sample.toml

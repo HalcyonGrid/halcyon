@@ -1154,6 +1154,26 @@ CREATE TABLE `region_definitions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `im_links` (core upgrade 9, handoff brief 41, ADR messaging/0001)
+--
+-- One row per avatar that is linked to a phone account on the XMPP server: the instant-message bridge's only table (docs/in-world-messaging.md section 7).
+-- `state` is 0 pending, 1 active, 2 revoked. See database/upgrades/core/0009.
+--
+
+CREATE TABLE `im_links` (
+  `avatarId` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `account` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `state` tinyint NOT NULL DEFAULT 0,
+  `createdAt` int unsigned NOT NULL,
+  `activatedAt` int unsigned DEFAULT NULL,
+  `lastUsedAt` int unsigned DEFAULT NULL,
+  `inviteExpiresAt` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`avatarId`),
+  UNIQUE KEY `UQ_account` (`account`),
+  KEY `IDX_state_expires` (`state`,`inviteExpiresAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1176,6 +1196,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 6, 'offline-messages', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 7, 'adminapi-access-by-granted-scopes', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 8, 'region-definitions', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 9, 'im-links', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

@@ -1,0 +1,8 @@
+# The instant-message bridge of the test grid (bin/imbridge.sample.toml lists every key; compose.phone.yaml sets the secrets and the addresses in the
+# environment, so none of them is in this file).
+
+[ImBridge]
+listen_address = "*"
+# The regions call this port, on 127.0.0.1 (the Halcyon processes share a network namespace). It is not published.
+port = 8011
+offline_upstream = "none"

@@ -4,6 +4,8 @@ Status: **Proposed**, written 2026-11-16 from research. No product code exists o
 
 **Revised 2026-11-16 after the component spike** (ADR messaging/0001, Amendment 1). Sections 1, 5.2, 5.5, 7, 9, 11, 12, 13, 14 and 16 now carry the spike's results, the owner's decisions that followed (active-active bridge instances, ejabberd as the default, phone-to-phone messages blocked, a scheduled offline-queue cleanup) and what is still unverified; section 12.1 is new (notes for whoever writes the component) and so is 14.1 (a checklist for real phones). **Nothing about the phone apps was run**: every statement about Conversations and Monal is from their documentation or source and is marked so.
 
+**Revised 2026-11-17: the first part of the build exists** (handoff brief 41, session A): the bridge process (`OpenSim/Grid/ImBridge/`), its component stream, text IMs in both directions with links inserted by hand, the region's two offline URLs, `im_links` (core upgrade 9) and the Compose overlay with ejabberd. Section 12.2 says what was built and what it measured; pairing, mute and block, shared-store counters, the admin routes, offline delivery to an avatar, presence, push and the real-region round trip are later sessions, so everything in sections 7 to 11 that is not in 12.2 is still design.
+
 The owner's direction (2026-11-16): instead of Halcyon implementing email or SMS, a grid should host an instant-messaging capability built on an open standard, with off-the-shelf server software and off-the-shelf phone apps, so that a resident installs an app, configures it once for each grid they use, and exchanges in-world IMs with their avatar from the phone, in both directions.
 
 ## 1. Summary
@@ -325,6 +327,54 @@ Also measured: a partial stanza is not delivered early; two stanzas in one segme
 **What arrives unprompted.** `message type='chat'` from the phone with `from='<phone account>@<grid domain>/<resource>'` (a full address) and `xml:lang`, often with chat-state elements (`composing`, XEP-0085) and receipt requests (XEP-0184) inside; `presence type='subscribe'` with the **bare** phone address; directed `presence` with the full address; `iq type='get'` for service discovery (to the domain and to `<local part>@<domain>`), XEP-0199 ping and `vcard-temp`. The servers do not answer for a connected component, so **every `iq get` is answered with a result or `service-unavailable`**. A roster add made by the phone does not reach the component. A presence from a virtual contact reaches a phone that never subscribed (both servers). A message of `type='error'` that comes back for a virtual contact (for example "Messages from strangers are rejected") must not be answered, or two error stanzas will loop.
 
 **The invite, as the server sees it (ejabberd).** `mod_invites` with `access_create_account: configure` (administrators only), `token_expire_seconds: 600`, `landing_page`, and `api_permissions` with one entry for the dedicated account listing only `generate_invite_with_username` (above and section 7). An invite is redeemed without a phone by two iq stanzas in one unauthenticated stream: `<iq type='set' to='<domain>'><preauth xmlns='urn:xmpp:pars:0' token='...'/></iq>`, then a plain XEP-0077 registration of the preselected name; this is what the container test of the first stage uses. A plain registration with no token is refused (`forbidden`). The server's own web registration form is the other path.
+
+### 12.2 As built: stage 1, session A (2026-11-17)
+
+**The process.** `Halcyon.ImBridge` (`OpenSim/Grid/ImBridge/`, "Halcyon.ImBridge" and `[ImBridge]` are working names), port **8011**, internal, never published; settings in [configuration.md](configuration.md);
+the image `halcyon-imbridge`; the Compose overlay `deploy/compose/compose.phone.yaml` ([containers.md](containers.md)). Scaling position: `scaling: shared-state`. Every instance connects to the XMPP server as the same
+component; the server accepts several connections for one domain and routes each stanza to one of them at random (verified in the spike); a stanza routed to a connection that died silently is lost until the server
+notices (up to about 78 s measured, about 13 s with `net.ipv4.tcp_retries2=5` on the server's container); there is no lock and no standby. The grid-facing half is stateless apart from MySQL: any copy answers any `SaveMessage`
+and any delivery. State: the `im_links` table, the rate counters (in memory **per copy** in this version, so with several copies the bound is the limit times the number of copies; the shared store's are the next session's), and one
+cache, the account state kept for `account_state_cache_seconds` (60), whose bound holds with several copies because it is a lifetime, not an invalidation. SIGTERM turns readiness to 503 first, the drain runs, the listeners stop, and
+then the stream is closed cleanly with `</stream:stream>`. **The health endpoints never look at the XMPP server, the database or a region**: an XMPP outage restarts nothing; the stream's state is a log line and
+`GET /im/v1/stream` behind the token.
+
+**The region's two URLs.** The regions' `OfflineMessageURL` is `http://<bridge>:8011/offline-hook/<secret>`; the region appends `/SaveMessage/` and `/RetrieveMessages/` and cannot send a header. The host exempts the fixed
+prefix `/offline-hook/` from its token for `POST` by a declaration in the bridge's code, and each route checks the secret itself with the host's constant-time comparison **before it reads the body**, marks the connection
+authenticated only then, and refuses with the host's own `401` (the same bytes as an unknown path, counted). The secret is 32 or more characters of `A-Z a-z 0-9 - . _ ~`, from the environment or a file, never logged; it is in the
+region's configuration and in the request line of any proxy in front of the bridge, so terminate TLS where the logs are yours, and rotate it by changing it in the bridge and in each region. **The wire** (what the region's offline client
+writes, captured as test fixtures): `text/xml`, no `Authorization` header, a UTF-8 byte order mark, then the XML `XmlSerializer` writes: `GridInstantMessage` with `fromAgentID`, `fromAgentName`, `toAgentID`, `dialog` (a
+number), `fromGroup`, `message`, `imSessionID`, `offline`, `binaryBucket` (base64), `ParentEstateID`, `RegionID`, `timestamp` and a `Position` with `X`, `Y` and `Z` children; `RetrieveMessages` carries `<UUID><Guid>agent id</Guid></UUID>`.
+The module reads the answer with `XmlSerializer`: `<boolean>true</boolean>` for `SaveMessage` and an `ArrayOfGridInstantMessage` for `RetrieveMessages`. The bridge reads a body with a reader (no DTD, 64 KiB, strict UTF-8),
+field by field, and refuses what is not exactly that with a `400`. `offline_upstream = "none"` answers `true` only for an IM it sent to a phone (so a stream that is down is `false` and the region's own behaviour, "Message not
+saved", applies) and an empty list for a retrieval; `legacy` posts the same bytes on to the website toolkit's page and relays its answer (a page that does not answer leaves the bridge answering for itself: `true` only if the phone got
+it). The bridge never stores a message body.
+
+**An IM to a phone.** Only a plain text IM (dialog 0, not from a group) for an avatar with an **active** link whose account is not blocked: a chat message to the phone from `first.last@avatars.<domain>` (lowercase, only
+`a-z 0-9 . _ -`, the avatar's id when nothing is left), preceded by a presence `available` from that contact the first time this copy sees it. Every other dialog (typing, offers, object IMs, group notices) is not relayed to the
+phone and goes on to the upstream. **A phone's message to an avatar:** the sender is the link found by the account in the `from` address (bare, lowercase, on the phone domain; the resource and the case do not matter), nothing in the
+stanza body; then the account state (60-second cache), the rate (20 a minute, 300 a day, 5 new recipients an hour, in memory per copy), the recipient, the recipient's `mutelist` (read the way the region reads it), and `get_agent_by_uuid`:
+online, a `grid_instant_message` to the region (3 seconds, a second try only if the agent has moved), from the linked avatar with its own name; not online, the phone is told "<name> is not online." and nothing is stored. A message of
+`type='error'` is never answered; every `iq get` and `set` is (a ping with a result, the rest `service-unavailable`); a presence is accepted without answer; text over 1,000 bytes is split at spaces into at most four IMs and the rest is dropped
+with a notice; a file link or formatting gets one line saying only text crosses. **The recipient's name (H9):** the contact's local part is `first.last`; a name with a dot in a word makes the split ambiguous, so each split at a dot is tried
+(at most three) with `get_user_by_name`, one match is used and two different accounts refuse with a notice; a local part that is an avatar's id is looked up by id. Whether any real name in a grid holds a dot was not checked.
+
+**What it reads and writes in MySQL**, on a connection string of its own (never `ISimpleDB`), least privilege: `SELECT` on `mutelist`; `SELECT` on the columns of `users` it reads (`UUID`, `username`, `lastname`, `email`, `passwordHash`,
+`passwordSalt`: the last three only to be handed to the grid's own blocked-account rule, `PasswordVerifier.IsBlocked`, and never kept, logged or returned; for a legacy account `passwordHash` is its old hash, so grant the columns, not
+the table); `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `im_links` (this session writes only `lastUsedAt`). **The user server must trust the bridge's address**: its XML-RPC calls are checked against `trustednetworks.txt` in the user
+server's configuration directory (defaults `127.0.0.1`, `192.168.`, `10.0.` and a few others, prefix matching; the Compose grid's processes share one network namespace, so the bridge is `127.0.0.1` to the user server); add the
+bridge's address there when it is elsewhere (verified in the container test), and a balancer in front of the user server would show the balancer's address instead, which the user-server scaling work addresses. The grid server's region lookup has no check.
+
+**The component stream** (`Xmpp/ComponentStream.cs`) follows section 12.1 to the letter and its traps are pinned by tests against a fake server that speaks what ejabberd speaks (`ComponentStreamTests`: the lowercase digest of a decimal
+stream id, a stanza delivered at its end tag, one-byte segments, two stanzas in one segment, a split four-byte character, keep-alives, no explicit namespace, an invalid XML character in a body, a hostile stanza of too much size or depth or
+with a DTD, backoff, a ping, `</stream:stream>` on a clean stop). A stanza that cannot be written fails that send, not the stream; an exception from a handler is logged by type and the stream goes on; a stanza over 256 KiB or nested more
+than 16 deep ends that connection, never the process. **The application-level ping** (H4): every `ping_interval_seconds` (15) an `iq get` ping goes to the server's own domain and must be answered within `ping_timeout_seconds` (5), or the
+connection is dropped and made again; the fake server shows it drops a connection that just stops, and the container test shows ejabberd answers a component's ping to its own domain. **Not measured:** how much of a silent network cut the ping
+saves (the bridge's own sends into a socket that still accepts bytes, and the answer to `SaveMessage`, over a connection that has died without a reset): the `docker network disconnect` measurement with and without the ping belongs to
+the two-instance test of a later session, and until then the 13 to 78 s figures above are the server's side only. No lock is held across a call to the grid, the database or the stream; a phone's messages are handled one after another per
+account so they arrive in order.
+
+**Logs.** Ids, counts and exception **types**; never a message body, a name, a phone handle, an address, a token, the offline secret, the component secret, a password or SQL (a test scans the log of a full flow and of the container run).
 
 ## 13. Operator cost
 

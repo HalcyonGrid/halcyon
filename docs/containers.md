@@ -24,6 +24,7 @@ and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<
 | `halcyon-inventoryserver` | the viewer's inventory capabilities (AISv3), one per grid | 8004 (viewers), 8005 (regions and health; do not publish) | `inventoryserver.toml`, optionally |
 | `halcyon-offlinemessages` | instant messages for agents who are not logged in, one per grid or several behind a balancer ([service-host.md](service-host.md)) | 8008 (regions and health; **never publish it**) | `offlinemessages.toml`, optionally |
 | `halcyon-gridpages` | the grid's splash, terms, about, help and destination pages and its status, public with no token, one per grid or several behind a balancer ([grid-pages.md](grid-pages.md)) | 8009 (viewers' browsers and health; **publish it, behind a TLS-terminating proxy**) | `gridpages.toml`, optionally, and the page files in `/config/pages` |
+| `halcyon-imbridge` | in-world instant messages on a resident's phone, through an XMPP server the grid runs beside it ([in-world-messaging.md](in-world-messaging.md)); one per grid or several behind a balancer, every copy connects as the same component | 8011 (regions and health; **never publish it**) | `imbridge.toml`, optionally |
 | `halcyon-tools` | `hc-database` (`halcyon-admin` joins it later); a one-shot command, not a server | none | none |
 
 Every image has the same base, so a node pulls it once:
@@ -202,6 +203,21 @@ it within `cache_seconds` (10). The host requires a token (`HALCYON_PAGES_TOKEN`
 `HALCYON__GRIDPAGES__PUBLIC_URL` is set on the process, on the user server (which publishes `welcome`, `about`, `help`, `tos` and `gridstatus` in `get_grid_info`) and on each
 simulator (`destination-guide-url`), all from `HALCYON_PUBLIC_HOST`. Nothing waits for it and it waits only for the schema. A grid that does not want it leaves the service out
 and does not set `public_url`; a grid whose pages live elsewhere sets the `[GridInfo]` keys, which win.
+
+## The instant-message bridge and its XMPP server in a grid
+
+`halcyon-imbridge` (ADR messaging/0001, handoff brief 41; "Halcyon.ImBridge" is a working name) is built on `Halcyon.ServiceHost` and has **one port, 8011**, which the regions call (their two
+offline URLs, behind a secret in the path) and the health endpoints answer on; **never publish it**. It is **not part of the default grid**: it is the overlay `deploy/compose/compose.phone.yaml`
+(`docker compose -f compose.yaml -f compose.phone.yaml up --wait`), because a region cannot use both the built-in offline service and `OfflineMessageURL`, and the overlay points the regions at the
+bridge. It needs a stock XMPP server, which the overlay runs as `ejabberd` (ejabberd 26.09, pinned by digest, released 2026-09-30, GPL-2.0 with the OpenSSL exception; no newer release existed on
+2026-11-17): `config/ejabberd/ejabberd.yml` is the configuration (its first lines say what each setting is for), mounted read-only; the container runs with `net.ipv4.tcp_retries2=5`; **no `cap_drop`**
+(the Erlang VM of the image does not start without its default capabilities); its client port 5222 and its invite landing page 5280 are published on the loopback address (**TEST GRID ONLY**: the client
+listener allows PLAIN without TLS), and its component listener (5275) and HTTP API (5281) are not published. `ejabberd-cleanup` (the same image) calls `delete_old_messages 14` once a day over the
+private API with an account that may call only that command. The server's database is Mnesia on the `ejabberd-data` volume; the server on MySQL was **not tried**. The server's log
+shows the administrator's and the two API accounts' passwords once, when it first creates its database (`CTL_ON_CREATE` echoes its commands): on a real grid register those accounts by hand
+(`ejabberdctl register`) and keep that log out of any shared place. `imbridge` writes nothing (AGENTS.md rule 11), its log is standard output and carries no message body, name, handle, address or
+secret, and its health endpoints never look at the XMPP server: stopping `ejabberd` turns nothing unhealthy and restarts nothing (`ImBridgeComposeTests` stops it and checks). Scaling position:
+`shared-state` (the table `im_links`; rate counters in memory per copy); several copies may run, every one connecting to the server as the same component.
 
 ## Configuration in containers
 
