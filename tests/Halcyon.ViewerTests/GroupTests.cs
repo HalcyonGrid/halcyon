@@ -541,19 +541,11 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount dave = await World.CreateAccount("Dave", "Groups" + Guid.NewGuid().ToString("N").Substring(0, 6));
             await LogInAndOut(dave);   // a first login, so the account has a presence record
 
-            // The grid marks an agent offline in the middle of the region removing them, so the message to an avatar who has just gone can still reach their closing
-            // client, which drops it (found by repeating this test): an invitation sent at that moment is not stored. Asking again is what the resident would do,
-            // and each ask replaces the invitation, so a row stored for the one that was lost and the one after is still one invitation.
-            DateTime nextAsk = DateTime.MinValue;
-            await Eventually(() =>
-            {
-                if (DateTime.UtcNow >= nextAsk)
-                {
-                    alice.Client.Groups.Invite(group, new List<UUID> { UUID.Zero }, dave.Id);
-                    nextAsk = DateTime.UtcNow + TimeSpan.FromSeconds(4);
-                }
-                return Count("SELECT COUNT(*) FROM offlines WHERE toAgentId = @a AND dialogVal = 3 AND @g IS NOT NULL", group, dave.Id) >= 1;
-            }, "the invitation to be stored for the offline avatar", done: stored => stored);
+            // The grid marks an agent offline before the region takes the presence out of its scene, so a message sent in that moment found a closing client, which
+            // dropped it and said it was delivered (found by repeating this test). The transfer module and the groups module skip a client that is closing, so the
+            // invitation is stored the first time it is sent.
+            alice.Client.Groups.Invite(group, new List<UUID> { UUID.Zero }, dave.Id);
+            await Eventually(() => Count("SELECT COUNT(*) FROM offlines WHERE toAgentId = @a AND dialogVal = 3 AND @g IS NOT NULL", group, dave.Id) == 1, "the invitation to be stored for the offline avatar", done: stored => stored);
 
             // The invitation arrives during the login: the handler is hooked before it. LibreMetaverse's client does not ask for offline messages by itself, so
             // the test asks as a viewer does, with the RetrieveInstantMessages packet.

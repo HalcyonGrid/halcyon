@@ -1688,6 +1688,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                         scene.Entities[agentID] is ScenePresence)
                 {
                     ScenePresence user = (ScenePresence)scene.Entities[agentID];
+                    if (!user.ControllingClient.IsActive)
+                        continue;   // closing: a message handed to it would be dropped (the transfer module does the same)
+
                     if (!user.IsChildAgent)
                     {
                         return user.ControllingClient;

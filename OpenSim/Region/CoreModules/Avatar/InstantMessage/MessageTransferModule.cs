@@ -138,7 +138,9 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                     //m_log.DebugFormat("[INSTANT MESSAGE]: Looking for {0} in {1}", toAgentID.ToString(), scene.RegionInfo.RegionName);
                     // Local message
                     ScenePresence user = (ScenePresence) scene.Entities[toAgentID];
-                    if (!user.IsChildAgent)
+                    // A client that is closing would drop the message and say it was delivered: the grid marks an agent offline before the region takes the
+                    // presence out of its scene, so a message sent in that moment found it. It goes on to the grid and, if nobody has them, to the offline store.
+                    if (!user.IsChildAgent && user.ControllingClient.IsActive)
                     {
                         //m_log.DebugFormat("[INSTANT MESSAGE]: Delivering to client");
                         user.ControllingClient.SendInstantMessage(im);
@@ -161,6 +163,8 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 {
                     // Local message
                     ScenePresence user = (ScenePresence) scene.Entities[toAgentID];
+                    if (!user.ControllingClient.IsActive)
+                        continue;   // closing: see above
 
                     //m_log.DebugFormat("[INSTANT MESSAGE]: Delivering to client");
                     user.ControllingClient.SendInstantMessage(im);

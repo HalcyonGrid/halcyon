@@ -126,9 +126,12 @@ namespace InWorldz.Testing
             get { return NameOverride ?? "Mock User"; }
         }
 
+        /// <summary>Whether the client is active (not closing); true unless a test says otherwise.</summary>
+        public bool IsActiveOverride { get; set; } = true;
+
         public bool IsActive
         {
-            get { return true; }
+            get { return IsActiveOverride; }
         }
 
         public bool SendLogoutPacketWhenClosing
