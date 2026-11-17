@@ -106,6 +106,29 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void TheMetricsReceiversTokenWrittenInTheSettingsFileIsRefusedLikeTheServiceTokenAndTheEnvironmentMaySetIt()
+        {
+            string file = WriteFile("[TestService]\nport = 1111\n\n[Metrics]\notlp_endpoint = \"http://collector:4318\"\notlp_headers = \"authorization=Bearer the-receivers-token-0123\"\n");
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.That(Load(new[] { "-config=" + file }, TestService.NoEnvironment()), Is.Null, "start-up stops");
+
+                string fatal = log.Lines(Level.Fatal).Single();
+                Assert.That(fatal, Does.Contain(file).And.Contain("[Metrics]").And.Contain("otlp_headers").And.Contain("HALCYON__METRICS__OTLP_HEADERS"));
+                Assert.That(log.Text(), Does.Not.Contain("the-receivers-token"));
+            }
+
+            string clean = WriteFile("[TestService]\nport = 1111\n\n[Metrics]\notlp_endpoint = \"http://collector:4318\"\notlp_headers = \"\"\n");
+            Hashtable environment = new Hashtable { { "HALCYON__METRICS__OTLP_HEADERS", "authorization=Bearer from-the-environment" } };
+
+            ConfigSource config = Load(new[] { "-config=" + clean }, environment);
+
+            Assert.That(config, Is.Not.Null);
+            Assert.That(config.Configs["Metrics"].Get("otlp_headers"), Is.EqualTo("authorization=Bearer from-the-environment"));
+        }
+
+        [Test]
         public void AnEmptySecretInTheFileIsNotASecretAndANamedFileIsNotRefused()
         {
             string file = WriteFile("[TestService]\ntoken = \"\"\ntoken_file = \"/run/secrets/token\"\n");

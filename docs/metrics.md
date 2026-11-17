@@ -18,7 +18,7 @@ The same four keys in every process, in a `[Metrics]` section:
 | `otlp_endpoint` | empty | The receiver's base URL, for example `http://collector:4318` or `http://prometheus:9090/api/v1/otlp`. Empty means no export. For `http/protobuf` the signal path `v1/metrics` is added (unless the URL already ends with it); for `grpc` the URL is used as given. It must be an absolute `http` or `https` URL with no user name or password in it |
 | `otlp_protocol` | `http/protobuf` | `http/protobuf` or `grpc` |
 | `export_interval_seconds` | `15` | How often the metrics are sent, 1 to 3600 |
-| `otlp_headers` | empty | `key=value,key=value`, for a receiver that wants a token (`authorization=Bearer ...`). **A secret**: it is never logged, never put in a resource attribute and never in an error message. Set it in the environment (`HALCYON__METRICS__OTLP_HEADERS`) rather than in a file that is copied and backed up |
+| `otlp_headers` | empty | `key=value,key=value`, for a receiver that wants a token (`authorization=Bearer ...`). **A secret**: it is never logged, never put in a resource attribute and never in an error message, and **a settings file may not set it**, as it may not set a service's `token`: a process that finds a value in a file stops at start-up (exit code 1 for the services, the inventory service and Aperture; the simulator exits too) with a line that names the file and the key and never the value. Set it in the environment, `HALCYON__METRICS__OTLP_HEADERS`. An empty value in a file is not a secret and is not refused, so a sample may ship `otlp_headers = ""` |
 
 Where each process reads them:
 

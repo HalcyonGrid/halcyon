@@ -115,6 +115,26 @@ namespace Halcyon.Simulator.Tests
         }
 
         [Test]
+        public void TheMetricsReceiversTokenComesFromTheEnvironmentAndAnEmptyOneInTheFileIsNotRefused()
+        {
+            // A token in a file stops start-up (the loader exits the process, as for an unreadable file; MetricsSettings.FileProblem, tested
+            // in the framework's tests, is what decides). What is accepted is the environment, with the sample's empty value in the file.
+            File.WriteAllText("Halcyon.toml", "[Metrics]\notlp_endpoint = \"http://collector:4318\"\notlp_headers = \"\"\n");
+            Environment.SetEnvironmentVariable("HALCYON__METRICS__OTLP_HEADERS", "authorization=Bearer from-the-environment");
+            try
+            {
+                OpenSimConfigSource config = Load();
+
+                Assert.That(config.Source.Configs["Metrics"].GetString("otlp_headers"), Is.EqualTo("authorization=Bearer from-the-environment"));
+                Assert.That(Messages(Level.Info), Has.None.Contain("from-the-environment"), "the log names a variable, never its value");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("HALCYON__METRICS__OTLP_HEADERS", null);
+            }
+        }
+
+        [Test]
         public void TheCommandLineOverridesTheEnvironment()
         {
             File.WriteAllText("Halcyon.toml", "[Startup]\ngridmode = false\n");
