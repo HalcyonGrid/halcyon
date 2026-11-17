@@ -102,6 +102,38 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void TheConsoleIsForAdministratorsWhateverTheMinimumGodLevelIs()
+        {
+            // Review of brief 10 stage 4, F1: the console shows what an operator at the terminal sees.
+            Assert.That(Scopes.Observer, Does.Not.Contain(Scopes.ConsoleRead));
+            Assert.That(Scopes.Observer, Does.Not.Contain(Scopes.ConsoleExecute));
+            Assert.That(Scopes.ForLogin(100, 100, Array.Empty<EstateRole>()), Does.Not.Contain(Scopes.ConsoleRead));
+            Assert.That(Scopes.ForLogin(249, 1, Array.Empty<EstateRole>()), Does.Not.Contain(Scopes.ConsoleRead));
+            Assert.That(Scopes.ForLogin(250, 1, Array.Empty<EstateRole>()), Does.Contain(Scopes.ConsoleRead));
+        }
+
+        [Test]
+        public void TheDocsScopeTableIsTheCodesScopeTable()
+        {
+            System.IO.DirectoryInfo directory = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null && !System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "Halcyon.slnx")))
+                directory = directory.Parent;
+            Assert.That(directory, Is.Not.Null);
+            string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(directory.FullName, "docs", "admin-api.md"));
+
+            // The rows under "What a login gets": the scopes in backticks in each row's second column, in order.
+            string section = docs.Substring(docs.IndexOf("### What a login gets", StringComparison.Ordinal));
+            section = section.Substring(0, section.IndexOf("\n###", 5, StringComparison.Ordinal));
+            List<string[]> rows = section.Split('\n')
+                .Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| Account", StringComparison.Ordinal) && !l.StartsWith("| ---", StringComparison.Ordinal))
+                .Select(l => System.Text.RegularExpressions.Regex.Matches(l.Substring(l.IndexOf('|', 2)), "`([a-z:]+)`").Select(m => m.Groups[1].Value).ToArray())
+                .ToList();
+
+            Assert.That(rows.Select(r => (IEnumerable<string>)r), Is.EqualTo(Scopes.LoginTable.Select(r => (IEnumerable<string>)r.Grants)),
+                "docs/admin-api.md \"What a login gets\" and Scopes.LoginTable must say the same");
+        }
+
+        [Test]
         public async Task Login_EveryFailureGivesTheSameAnswerAfterTheSameDelay()
         {
             using AuthFixture auth = new AuthFixture();

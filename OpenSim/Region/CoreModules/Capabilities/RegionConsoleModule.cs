@@ -49,6 +49,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private readonly Commands m_commands = new Commands();
         private Scene m_scene;
 
+        /// <summary>The handlers that follow the console's output now: they are let go when the region is removed or the module closed.</summary>
+        private readonly List<ConsoleHandler> m_followers = new List<ConsoleHandler>();
+
         public ICommands Commands
         {
             get { return m_commands; }
@@ -69,6 +72,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
         public void RemoveRegion(Scene s)
         {
             m_scene.EventManager.OnRegisterCaps -= RegisterCaps;
+            StopFollowing();
             m_scene = null;
         }
 
@@ -79,6 +83,34 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void Close()
         {
+            StopFollowing();
+        }
+
+        internal void Follow(ConsoleHandler handler)
+        {
+            lock (m_followers)
+            {
+                if (!m_followers.Contains(handler))
+                    m_followers.Add(handler);
+            }
+        }
+
+        internal void Unfollow(ConsoleHandler handler)
+        {
+            lock (m_followers)
+                m_followers.Remove(handler);
+        }
+
+        private void StopFollowing()
+        {
+            ConsoleHandler[] followers;
+            lock (m_followers)
+            {
+                followers = m_followers.ToArray();
+                m_followers.Clear();
+            }
+            foreach (ConsoleHandler handler in followers)
+                handler.StopFollowing();
         }
 
         public string Name
@@ -93,8 +125,11 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void SendConsoleOutput(UUID agentID, string message)
         {
+            Scene scene = m_scene;
+            if (scene == null)
+                return; // the region is gone
             OSD osd = OSD.FromString(message);
-            IEventQueue eq = m_scene.RequestModuleInterface<IEventQueue>();
+            IEventQueue eq = scene.RequestModuleInterface<IEventQueue>();
             if (eq != null)
                 eq.Enqueue(EventQueueHelper.BuildEvent("SimConsoleResponse", osd), agentID);
         }
@@ -161,6 +196,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private readonly bool m_isGod;
         private readonly Scene m_scene;
         private bool m_consoleIsOn;
+        private ICommandConsole m_console;
 
         public ConsoleHandler(string path, string name, UUID agentID, RegionConsoleModule module, Scene scene)
             : base("POST", path, name, agentID.ToString())
@@ -184,16 +220,20 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 if (m_isGod)
                 {
-                    MainConsole.Instance.OnOutput += ConsoleSender;
-                    m_consoleIsOn = true;
+                    if (!m_consoleIsOn)
+                    {
+                        MainConsole.Instance.OnOutput += ConsoleSender;
+                        m_console = MainConsole.Instance;
+                        m_consoleIsOn = true;
+                        m_consoleModule.Follow(this);
+                    }
                     m_consoleModule.SendConsoleOutput(m_agentID, "Console is now on");
                 }
                 return new byte[0];
             }
             else if (cmd == "set console off")
             {
-                MainConsole.Instance.OnOutput -= ConsoleSender;
-                m_consoleIsOn = false;
+                StopFollowing();
                 m_consoleModule.SendConsoleOutput(m_agentID, "Console is now off");
                 return new byte[0];
             }
@@ -213,6 +253,16 @@ namespace OpenSim.Region.CoreModules.Capabilities
             return new byte[0];
         }
 
+        /// <summary>Stops following the console's output (turned off, or the region it belongs to is gone).</summary>
+        internal void StopFollowing()
+        {
+            if (m_console != null)
+                m_console.OnOutput -= ConsoleSender;
+            m_console = null;
+            m_consoleIsOn = false;
+            m_consoleModule.Unfollow(this);
+        }
+
         private void ConsoleSender(string text)
         {
             m_consoleModule.SendConsoleOutput(m_agentID, text);
@@ -221,10 +271,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private void OnMakeChildAgent(ScenePresence presence)
         {
             if (presence.UUID == m_agentID)
-            {
-                MainConsole.Instance.OnOutput -= ConsoleSender;
-                m_consoleIsOn = false;
-            }
+                StopFollowing();
         }
     }
 }

@@ -158,14 +158,16 @@ namespace OpenSim.Framework.Console
         protected virtual void WriteNewLine(ConsoleColor senderColor, string sender, ConsoleColor color, string format, params object[] args)
         {
             WritePrefixLine(senderColor, sender);
-            WriteConsoleLine(color, format, args);
-            LineWritten("[" + (sender ?? String.Empty).ToUpper() + "] " + Render(format, args));
+            string text = Render(format, args);
+            WriteConsoleLine(color, "{0}", ConsoleRedaction.ForTerminal(text));
+            LineWritten("[" + (sender ?? String.Empty).ToUpper() + "] " + text);
         }
 
         protected virtual void WriteNewLine(ConsoleColor color, string format, params object[] args)
         {
-            WriteConsoleLine(color, format, args);
-            LineWritten(Render(format, args));
+            string text = Render(format, args);
+            WriteConsoleLine(color, "{0}", ConsoleRedaction.ForTerminal(text));
+            LineWritten(text);
         }
 
         /// <summary>
@@ -228,6 +230,41 @@ namespace OpenSim.Framework.Console
             }
         }
 
+        private static readonly AsyncLocal<bool> s_apiCaller = new AsyncLocal<bool>();
+
+        /// <summary>
+        /// While the returned scope is open, on this thread and the work it starts, a command line is run on behalf of a caller of
+        /// the admin API: a command marked <see cref="ICommands.RestrictToTerminal"/> is refused
+        /// (<see cref="CommandForbiddenException"/>) before it runs.
+        /// </summary>
+        public static IDisposable AsApiCaller()
+        {
+            bool previous = s_apiCaller.Value;
+            s_apiCaller.Value = true;
+            return new ApiCallerScope(previous);
+        }
+
+        /// <summary>Whether the command being run is for a caller of the admin API (<see cref="AsApiCaller"/>).</summary>
+        public static bool IsApiCaller
+        {
+            get { return s_apiCaller.Value; }
+        }
+
+        private sealed class ApiCallerScope : IDisposable
+        {
+            private readonly bool m_previous;
+
+            public ApiCallerScope(bool previous)
+            {
+                m_previous = previous;
+            }
+
+            public void Dispose()
+            {
+                s_apiCaller.Value = m_previous;
+            }
+        }
+
         private static void ThrowIfInputUnavailable(string prompt)
         {
             if (s_inputUnavailable.Value)
@@ -279,7 +316,7 @@ namespace OpenSim.Framework.Console
 
         public virtual void Output(string text)
         {
-            System.Console.WriteLine(text);
+            System.Console.WriteLine(ConsoleRedaction.ForTerminal(text));
         }
         
         public virtual void OutputFormat(string format, params object[] components)
@@ -409,5 +446,21 @@ namespace OpenSim.Framework.Console
 
         /// <summary>What the command asked for (the prompt's text, written by the command's code).</summary>
         public string Prompt { get; }
+    }
+
+    /// <summary>
+    /// A command that an API caller may not run (<see cref="ICommands.RestrictToTerminal"/>) was asked for through the API.
+    /// Nothing ran.
+    /// </summary>
+    public sealed class CommandForbiddenException : InvalidOperationException
+    {
+        public CommandForbiddenException(string command)
+            : base("The command \"" + command + "\" can only be run at the console, not through the admin API.")
+        {
+            Command = command;
+        }
+
+        /// <summary>The command as it was registered ("config set").</summary>
+        public string Command { get; }
     }
 }

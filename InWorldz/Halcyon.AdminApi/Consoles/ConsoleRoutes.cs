@@ -37,6 +37,9 @@ namespace Halcyon.AdminApi.Consoles
 
         public const string ConsoleBusy = "console_busy";
 
+        /// <summary>The error code (<c>403</c>) of a command that only the terminal may run (<c>config set</c>, <c>config save</c>, <c>command-script</c>): nothing ran.</summary>
+        public const string ForbiddenCommand = "forbidden_command";
+
         /// <summary>What a stream's lines are sent as, so the OpenAPI document can say so.</summary>
         public const string EventStream = "text/event-stream";
 
@@ -76,10 +79,10 @@ namespace Halcyon.AdminApi.Consoles
         private static async Task<Results<Ok<CommandResult>, JsonHttpResult<ApiError>>> Run(ConsoleRunner runner, CommandRequest body, HttpContext context, IHostApplicationLifetime lifetime)
         {
             string command = body?.Command?.Trim();
-            if (String.IsNullOrEmpty(command) || command.Length > ConsoleRouteOptions.MaxCommandLength || command.Any(c => c == '\r' || c == '\n' || c == '\0'))
+            if (String.IsNullOrEmpty(command) || command.Length > ConsoleRouteOptions.MaxCommandLength || command.Any(Char.IsControl))
             {
                 return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest,
-                    "Give command: one console command line of 1 to " + ConsoleRouteOptions.MaxCommandLength + " characters.");
+                    "Give command: one console command line of 1 to " + ConsoleRouteOptions.MaxCommandLength + " characters, with no control characters (no line break, tab or escape).");
             }
 
             CommandResult result = await runner.RunAsync(command, context.Principal(), lifetime.ApplicationStopping);
@@ -88,6 +91,8 @@ namespace Halcyon.AdminApi.Consoles
                 context.Response.Headers.RetryAfter = "1";
                 return AuthRoutes.Error(StatusCodes.Status409Conflict, ConsoleBusy, "Another command from the API is still running on this console; try again shortly.");
             }
+            if (result.Status == CommandStatus.ForbiddenCommand)
+                return AuthRoutes.Error(StatusCodes.Status403Forbidden, ForbiddenCommand, result.Message);
             return TypedResults.Ok(result);
         }
 
@@ -180,7 +185,8 @@ namespace Halcyon.AdminApi.Consoles
         {
             try
             {
-                TokenCheck check = await store.ValidateAsync(token);
+                // A look, not a use: it must not slide the token's idle timeout (review F4), so an open stream does not keep a login alive.
+                TokenCheck check = await store.PeekAsync(token);
                 return check.IsValid && check.Principal.HasScope(Scopes.ConsoleRead);
             }
             catch (TokenStoreUnavailableException)
@@ -235,17 +241,24 @@ namespace Halcyon.AdminApi.Consoles
         /// <returns>How it went; null when another command from the API still held the console after <see cref="ConsoleRouteOptions.BusyWait"/>.</returns>
         public async Task<CommandResult> RunAsync(string command, PrincipalDocument principal, CancellationToken stopping)
         {
-            try
+            // Stopping or restarting the process must not wait for a command that is wedged (review F3): these three skip the
+            // one-at-a-time gate, still need the scope, and are audited like any other.
+            string root = RootCommand(command);
+            bool holdsGate = !BypassesGate(root);
+            if (holdsGate)
             {
-                if (!await m_gate.WaitAsync(m_options.BusyWait, stopping))
+                try
+                {
+                    if (!await m_gate.WaitAsync(m_options.BusyWait, stopping))
+                        return null;
+                }
+                catch (OperationCanceledException)
+                {
                     return null;
-            }
-            catch (OperationCanceledException)
-            {
-                return null;
+                }
             }
 
-            string name = CommandName(command);
+            string name = root == null ? "(not a command's name)" : "\"" + root + "\"";
             m_log.InfoFormat("[ADMIN API]: User {0} runs the console command {1} ({2} token {3}).", principal.UserId, name,
                 principal.Kind.ToString().ToLowerInvariant(), principal.TokenId);
 
@@ -258,10 +271,12 @@ namespace Halcyon.AdminApi.Consoles
             }
             catch
             {
-                m_gate.Release();
+                if (holdsGate)
+                    m_gate.Release();
                 throw;
             }
-            _ = run.ContinueWith(_ => m_gate.Release(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            if (holdsGate)
+                _ = run.ContinueWith(_ => m_gate.Release(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
             Task finished = await Task.WhenAny(run, Task.Delay(m_options.CommandWait, stopping));
             CommandResult result = finished == run
@@ -280,14 +295,24 @@ namespace Halcyon.AdminApi.Consoles
         {
             try
             {
+                // These scopes are AsyncLocal: a long-lived thread that the command starts (a region's threads, after "create region")
+                // keeps them for its life. Its output stays in the capture (closed once the answer is given, bounded, and not
+                // added to any more), and it too has no input and counts as an API caller; harmless today, because nothing such a
+                // thread runs reads the terminal or runs a command that only the terminal may.
                 bool ran;
                 using (ConsoleBase.WithoutInput())
+                using (ConsoleBase.AsApiCaller())
                 using (m_feed.Capture(capture))
                     ran = m_feed.Console.RunCommand(command);
 
                 return ran
                     ? new CommandResult(CommandStatus.Completed, null, false, "The command ran.")
                     : new CommandResult(CommandStatus.UnknownCommand, null, false, "No command (or more than one) has that name; \"help\" lists them.");
+            }
+            catch (Exception e) when (Find<CommandForbiddenException>(e) != null)
+            {
+                // Nothing ran. The command's registered name is not a secret.
+                return new CommandResult(CommandStatus.ForbiddenCommand, null, false, Find<CommandForbiddenException>(e).Message);
             }
             catch (Exception e) when (InputWanted(e) != null)
             {
@@ -304,37 +329,51 @@ namespace Halcyon.AdminApi.Consoles
 
         private static ConsoleInputUnavailableException InputWanted(Exception e)
         {
+            return Find<ConsoleInputUnavailableException>(e);
+        }
+
+        private static T Find<T>(Exception e) where T : Exception
+        {
             for (Exception inner = e; inner != null; inner = inner.InnerException)
             {
-                if (inner is ConsoleInputUnavailableException wanted)
+                if (inner is T wanted)
                     return wanted;
             }
             return null;
         }
 
+        /// <summary>The commands that stop or restart the process: they do not wait for the console to be free.</summary>
+        internal static readonly IReadOnlyList<string> StoppingCommands = new[] { "quit", "shutdown", "restart" };
+
+        private static bool BypassesGate(string rootCommand)
+        {
+            return rootCommand != null && StoppingCommands.Contains(rootCommand, StringComparer.Ordinal);
+        }
+
         /// <summary>
-        /// The command's first word as the audit line may show it: the name of a command it starts (a command's name is never
-        /// a secret), or a fixed text when it names none. Never the rest of the line.
+        /// The name of the command the line's first word starts, as the console would resolve it (an exact name, or an
+        /// abbreviation that fits one command); null when it names none. A command's name is never a secret; the rest of the
+        /// line, which can be, is not looked at.
         /// </summary>
-        private string CommandName(string command)
+        private string RootCommand(string command)
         {
             try
             {
                 string[] parts = Parser.Parse(command);
                 if (parts.Length == 0)
-                    return "(none)";
+                    return null;
                 string first = parts[0];
                 string[] roots = m_feed.Console.Commands.FindNextOption(Array.Empty<string>(), true)
                     .Where(r => r.Length > 0 && r != "<cr>" && !r.StartsWith("Command help:", StringComparison.Ordinal)).ToArray();
                 string exact = roots.FirstOrDefault(r => String.Equals(r, first, StringComparison.Ordinal));
                 if (exact != null)
-                    return "\"" + exact + "\"";
+                    return exact;
                 string[] prefixed = roots.Where(r => r.StartsWith(first, StringComparison.Ordinal)).ToArray();
-                return prefixed.Length == 1 ? "\"" + prefixed[0] + "\"" : "(not a command's name)";
+                return prefixed.Length == 1 ? prefixed[0] : null;
             }
             catch (Exception)
             {
-                return "(not a command's name)";
+                return null;
             }
         }
     }

@@ -33,6 +33,12 @@ namespace Halcyon.AdminApi.Consoles
         /// </summary>
         public const string Running = "running";
 
+        /// <summary>
+        /// Not a status that is answered with <c>200</c>: the command is one only the terminal may run, so the route answers
+        /// <c>403 forbidden_command</c> and nothing ran.
+        /// </summary>
+        internal const string ForbiddenCommand = "forbidden_command";
+
         public static readonly IReadOnlyList<string> All = new[] { Completed, UnknownCommand, NeedsInput, Failed, Running };
     }
 

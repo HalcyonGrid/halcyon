@@ -119,7 +119,7 @@ Read top to bottom; the first row that applies wins. This is `Scopes.LoginTable`
 | --- | --- |
 | God level below `admin_min_god_level` | none: the login is refused |
 | God level 250 or more | `console:execute`, `console:read`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin` |
-| God level from `admin_min_god_level` to 249 (only when the operator sets the minimum below 250) | `console:read`, `regions:read`, `users:read` |
+| God level from `admin_min_god_level` to 249 (only when the operator sets the minimum below 250) | `regions:read`, `users:read` |
 
 **Estate roles add no scope.** Owning or managing an estate is a right over that estate, not over the grid, so the estates a
 login owns or manages travel in its token (`estateRoles` in `whoami`) for a route that acts on one estate to check, and grant
@@ -231,10 +231,55 @@ data: {"missed":250}
   a restart of the process (an id of another run) it says `{"missed": null}` and the whole scrollback follows.
 - A **heartbeat** comment every 15 seconds, and at each one **the token is checked again**: a token that was revoked (one by
   one, or all of a user's by the marker), has expired, or a token store that cannot be reached, **ends the stream** at the next
-  heartbeat at the latest; reconnecting with that token gets the usual `401`. A validation is a use, so an open stream keeps a
-  login's idle timeout from lapsing, never past its absolute cap.
+  heartbeat at the latest; reconnecting with that token gets the usual `401`. The check is a look, not a use (`ITokenStore.PeekAsync`): it
+  judges as every request does but does not refresh the token's idle timeout, so an open stream does not keep a login from idling out.
 - It ends when the client goes or the process stops. At most 16 streams are open on one process; past that, `503`.
 - A line longer than 8,192 characters is cut (`[cut]`).
 
 Every line the process writes to its console is in the stream, which is what an operator at the terminal sees: its log lines
 and every command's output, typed or sent through the API.
+
+### What the console can see and do
+
+**`console:execute` is equivalent to every scope, and should rarely be granted.** A console command is whatever an operator at
+the terminal can type, so a token that can run commands can read secrets (`config get` of a setting that came from the
+environment, such as a database password or the token store's connection), reset any account's password, create accounts, run
+command scripts, load and save region archives and stop the process. It could write itself a principal document with every scope
+into the token store. Give it to the one service that needs to run commands (the website's grid manager) and to nobody else; the
+other scopes are separate only in the routes they open, not in what a holder of `console:execute` can arrange.
+
+**`console:read` needs god level 250, whatever `admin_min_god_level` says.** A login below 250 that an operator lets in gets
+`regions:read` and `users:read`, never the console: the stream is the operator's terminal, which shows every command's output and
+every log line, and is for administrators. A service token can carry `console:read` only when its creator holds it.
+
+**What the API's output leaves out.** The console's output event (what the stream, its scrollback and a command's answer are made
+of) differs from the terminal in two ways:
+
+- The value of a setting whose name contains `password`, `secret`, `token`, `key`, `connection` or `credential` (any case) is
+  shown as `[redacted]`, in the output of `config get` and in the echo of `config set`. The terminal shows the value.
+- The capability paths that `show caps` prints are shown as `[redacted]`. (`show childseeds` prints no capability today.) The
+  "Recreating caps" warning no longer names the old and new paths at all, in the log or anywhere else.
+
+The rule that no secret is written to a log still stands: the redaction is a second barrier for what a command prints on purpose,
+not a licence to log a secret.
+
+**What the API refuses.** `config set`, `config save` and `command-script` (and any command that reads a file of command lines)
+are for the terminal: sent through `POST /v1/console/commands` they are not run and the answer is `403` with `forbidden_command`.
+A command that reads command lines from a file must be marked as such where it is registered
+(`ICommands.RestrictToTerminal`), or the API would let its caller run any command through a file.
+
+**A wedged console cannot lock out a restart.** The one-at-a-time rule does not apply to `quit`, `shutdown` and `restart` (the
+command's first word, as the console resolves it, abbreviations included): they run at once even while another command from the
+API still holds the console, so the website's grid manager can restart a process whose `load oar` never returns. They still need
+`console:execute` and are audited like any other command.
+
+**A command line holds no control characters.** A line with any C0 control (including a tab, a line break and escape), C1 control
+or DEL is refused with `400`, and nothing runs: a command that echoes an argument (most "not found" notices do) would otherwise
+write terminal escape sequences to the operator's terminal and the process's log files.
+
+**Refused attempts are audited, rate limited.** A request to a route that takes a token and is answered `401` (no valid token),
+`403` (a token without the scope, or a command only the terminal may run) or `409` (the console is busy) leaves one line in
+the log: `Refused 403 on POST /v1/console/commands: user <id>, service token <token id>`; for a `401` the caller's address
+instead (there is no identity). The line holds the route's template and never the path, a header, the body or a token. It is
+logged once per status, route and caller in ten seconds, and the next line says how many were left out, so a flood of refusals
+is not a flood of log lines. A failed login is not part of this: it has its own throttle and log line.

@@ -81,8 +81,8 @@ Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi
   every permission change of theirs (which writes their marker), ends the service tokens they made; the cost is that an
   administrator who leaves takes the website's token with them, which is the safer failure.
 - **The login scope table** (point 7 gave the scopes, not who gets them): god level 250 or more gets every administrative scope;
-  from `admin_min_god_level` to 249, possible only when an operator lowers the minimum, only `console:read`, `regions:read` and
-  `users:read`. **Estate roles grant no scope**: they travel in the token for a route that acts on one estate to check.
+  from `admin_min_god_level` to 249, possible only when an operator lowers the minimum, only `regions:read` and `users:read`
+  (not `console:read`: the console is for administrators, review of stage 4, F1). **Estate roles grant no scope**: they travel in the token for a route that acts on one estate to check.
   `region:self` never comes from a login or a service token made here.
 - **A service token can be given only scopes its creator holds**, and the creator's token is checked again after the new one
   exists, so a revocation in between leaves nothing behind.
@@ -119,7 +119,8 @@ simulator, the user server and the grid server, each for its own console:
 - **One API command at a time per process** (`409 console_busy` after five seconds), waited for up to 30 seconds; the local
   console is not held back, as the XML-RPC remote admin did not hold it back either.
 - **The stream re-checks its token at every heartbeat** (15 seconds), so a revocation ends it within that time, and the check
-  is the ordinary validation (a store that cannot be reached ends it too: fail closed). Resume uses `Last-Event-ID` against the
+  judges as the ordinary validation does but does not slide the idle timeout (`PeekAsync`, review F4; a store that cannot be
+  reached ends it too: fail closed). Resume uses `Last-Event-ID` against the
   1,000-line scrollback; ids carry a per-run tag, so an id from before a restart is recognised as such.
 - **Nothing logs a command line**: the audit line has the user id, the token's identifier and the command's first word when that
   is a command's name. A failed command's exception is logged by type and stack, without its message.
@@ -166,3 +167,12 @@ it is not where the API ends. Points 1 to 8 stand; this amendment says what the 
 
 Not changed: tokens, revocation, the store, the login, the refusal rules, the audit rule (the administrator named by id, never the
 command line's arguments) and the removal of the old interfaces (point 8).
+
+## Review fixes to the console routes (2026-11-16, handoff brief 10 stage 4 review; for the owner to confirm)
+
+- **`console:execute` is equivalent to every scope**, as the console is the operator's terminal; it should rarely be granted
+  ([docs/admin-api.md](../admin-api.md#what-the-console-can-see-and-do)). `console:read` needs god level 250 whatever
+  `admin_min_god_level` says.
+- **The API's output is redacted, the terminal's is not**: values of settings whose names say they are secrets, and capability
+  paths, are replaced in the console's output event. `config set`, `config save` and `command-script` are refused to API callers
+  (`403 forbidden_command`).

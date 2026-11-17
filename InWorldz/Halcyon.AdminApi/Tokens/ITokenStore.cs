@@ -65,6 +65,14 @@ namespace Halcyon.AdminApi.Tokens
         /// </summary>
         Task<TokenCheck> ValidateAsync(string token);
 
+        /// <summary>
+        /// Judges a raw token exactly as <see cref="ValidateAsync"/> does (document, user, marker, cap, idle lapse: a revoked,
+        /// expired or unknown token is refused the same way) but <b>never refreshes</b> its sliding lifetime: looking is not using.
+        /// For a check that is not a request of the token's holder, such as an open stream that re-checks its token at each
+        /// heartbeat, which must not keep a login from idling out.
+        /// </summary>
+        Task<TokenCheck> PeekAsync(string token);
+
         /// <summary>Revokes one token by its identifier. True when it was live.</summary>
         Task<bool> RevokeAsync(string tokenId);
 

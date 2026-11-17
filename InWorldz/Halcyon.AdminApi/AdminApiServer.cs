@@ -191,6 +191,7 @@ namespace Halcyon.AdminApi
             BearerHandler.Register(builder.Services);
 
             WebApplication app = builder.Build();
+            RefusalAudit refusals = new RefusalAudit();
 
             app.Use(async (context, next) =>
             {
@@ -208,6 +209,7 @@ namespace Halcyon.AdminApi
                     if (await QueryTokenGuard.RefuseAsync(context, m_tokenStore))
                         return;
                     await next();
+                    refusals.Record(context);
                 }
                 catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
                 {

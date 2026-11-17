@@ -67,6 +67,14 @@ namespace OpenSim.Framework
                 string help, string longhelp, string descriptivehelp,
                 CommandDelegate fn);
 
+        /// <summary>
+        /// Marks a registered command (given as it was added: "config set") as one an admin API caller may not run: it reads
+        /// or writes the process's configuration, or reads another command's lines from a file. Run through the API
+        /// (<see cref="OpenSim.Framework.Console.ConsoleBase.AsApiCaller"/>) it is refused with
+        /// <see cref="OpenSim.Framework.Console.CommandForbiddenException"/> before it runs; at the console it runs as always.
+        /// </summary>
+        void RestrictToTerminal(string command);
+
         string[] FindNextOption(string[] cmd, bool term);
 
         string[] Resolve(string[] cmd);

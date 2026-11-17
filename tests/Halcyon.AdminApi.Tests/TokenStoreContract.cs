@@ -206,6 +206,75 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Peek_JudgesAsValidateDoesButNeverSlidesTheIdleTimeout()
+        {
+            // The same token, used every 300 ms for 4 seconds: Validate keeps it alive past its 1.5 s idle timeout (the test above),
+            // Peek does not, so a stream that only re-checks its token cannot keep a login from idling out (review F4).
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMilliseconds(1500), lifetime: TimeSpan.FromSeconds(60)));
+            Assert.That((await Store.PeekAsync(issued.Token)).IsValid, Is.True);
+            Assert.That((await Store.PeekAsync(issued.Token)).Principal.TokenId, Is.EqualTo(issued.Principal.TokenId));
+
+            TokenCheck check = null;
+            Stopwatch watch = Stopwatch.StartNew();
+            while (watch.Elapsed < TimeSpan.FromSeconds(4))
+            {
+                check = await Store.PeekAsync(issued.Token);
+                if (!check.IsValid)
+                    break;
+                await Task.Delay(300);
+            }
+
+            Assert.That(check.IsValid, Is.False, "peeking every 300 ms did not keep a 1.5 s idle token alive");
+            Assert.That(check.Refusal, Is.EqualTo(TokenRefusal.Unknown));
+            Assert.That(watch.Elapsed, Is.GreaterThan(TimeSpan.FromMilliseconds(900)).And.LessThan(TimeSpan.FromSeconds(3.5)), "it lapsed when idle, not at once");
+        }
+
+        [Test]
+        public async Task Peek_AValidateInBetweenStillSlidesAsItAlwaysDid()
+        {
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMilliseconds(1500), lifetime: TimeSpan.FromSeconds(60)));
+
+            Stopwatch watch = Stopwatch.StartNew();
+            while (watch.Elapsed < TimeSpan.FromSeconds(3.5))
+            {
+                Assert.That((await Store.PeekAsync(issued.Token)).IsValid, Is.True, "after " + watch.ElapsedMilliseconds + " ms");
+                Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True);
+                await Task.Delay(400);
+            }
+        }
+
+        [Test]
+        public async Task Peek_KeepsEveryRevocationGuarantee()
+        {
+            Guid user = Guid.NewGuid();
+            IssuedToken one = await Store.CreateAsync(Login(user));
+            IssuedToken all = await Store.CreateAsync(Login(user));
+            IssuedToken service = await Store.CreateAsync(Service(user));
+            Assert.That((await Store.PeekAsync(service.Token)).IsValid, Is.True, "a token with no idle timeout");
+
+            Assert.That(await Store.RevokeAsync(one.Principal.TokenId), Is.True);
+            Assert.That((await Store.PeekAsync(one.Token)).Refusal, Is.EqualTo(TokenRefusal.Unknown), "revoked one by one");
+
+            await Store.RevokeAllAsync(user);
+            Assert.That((await Store.PeekAsync(all.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked), "revoked by the marker");
+            Assert.That((await Store.PeekAsync(service.Token)).Refusal, Is.EqualTo(TokenRefusal.Revoked));
+
+            Assert.That((await Store.PeekAsync("not a token")).Refusal, Is.EqualTo(TokenRefusal.Malformed));
+            Assert.That((await Store.PeekAsync(new string('A', 64))).IsValid, Is.False);
+        }
+
+        [Test]
+        public async Task Peek_AnAbsoluteCapEndsAWellPeekedToken()
+        {
+            IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromSeconds(30), lifetime: TimeSpan.FromMilliseconds(1500)));
+            Assert.That((await Store.PeekAsync(issued.Token)).IsValid, Is.True);
+
+            await Task.Delay(2200);
+
+            Assert.That((await Store.PeekAsync(issued.Token)).IsValid, Is.False);
+        }
+
+        [Test]
         public async Task Validate_AnIdleTokenLapses()
         {
             IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMilliseconds(800), lifetime: TimeSpan.FromSeconds(60)));
@@ -690,6 +759,8 @@ namespace Halcyon.AdminApi.Tests
             TokenStoreUnavailableException e = await Assert.ThrowsAsync<TokenStoreUnavailableException>(() => store.ValidateAsync(issued.Token));
             Assert.That(e.Message, Does.Not.Contain(issued.Token));
             Assert.That(e.InnerException, Is.Null, "the client library's exception text can name keys");
+            TokenStoreUnavailableException peeked = await Assert.ThrowsAsync<TokenStoreUnavailableException>(() => store.PeekAsync(issued.Token));
+            Assert.That(peeked.Message, Does.Not.Contain(issued.Token));
             try
             {
                 // A malformed token is refused without a read, so the store being down may not show.
