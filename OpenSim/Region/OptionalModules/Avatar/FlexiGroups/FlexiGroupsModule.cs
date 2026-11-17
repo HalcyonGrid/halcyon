@@ -323,10 +323,21 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (((DirFindFlags)queryFlags & DirFindFlags.Groups) == DirFindFlags.Groups)
             {
                 if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called with queryText({1}) queryFlags({2}) queryStart({3})", System.Reflection.MethodBase.GetCurrentMethod().Name, queryText, (DirFindFlags)queryFlags, queryStart);
-                queryText = queryText.Trim();   // newer viewers sometimes append a space
+                queryText = (queryText ?? String.Empty).Trim();   // newer viewers sometimes append a space
 
                 // TODO: This currently ignores pretty much all the query flags including Mature and sort order
-                remoteClient.SendDirGroupsReply(queryID, m_groupData.FindGroups(GetClientGroupRequestID(remoteClient), queryText).ToArray());
+                DirGroupsReplyData[] found;
+                try
+                {
+                    found = m_groupData.FindGroups(GetClientGroupRequestID(remoteClient), queryText).ToArray();
+                }
+                catch (Exception e)
+                {
+                    // The packet thread must not see it, and the text a resident typed is not logged.
+                    m_log.WarnFormat("[GROUPS]: A group search by {0} failed ({1})", remoteClient.AgentId, e.GetType().Name);
+                    found = new DirGroupsReplyData[0];
+                }
+                remoteClient.SendDirGroupsReply(queryID, found);
             }
             
         }

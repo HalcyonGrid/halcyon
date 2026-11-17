@@ -407,28 +407,43 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return record;
         }
 
+        public const int MinimumSearchLength = 3;
+        public const int MaximumSearchLength = 100;
+        public const int MaximumSearchResults = 100;
+
+        /// <summary>
+        /// The group search the viewer's Find shows: groups that are shown in the list, whose name or charter contains the text. The text is
+        /// text: its % and _ match themselves, nothing in it is a pattern, and a query under three characters (after the spaces are trimmed) finds
+        /// nothing, so one packet cannot list every group or make the database evaluate a regular expression a stranger wrote. At most a hundred
+        /// are answered (brief 38 review, item 4).
+        /// </summary>
         public List<OpenSim.Framework.DirGroupsReplyData> FindGroups(GroupRequestID requestID, string search)
         {
             List<OpenSim.Framework.DirGroupsReplyData> replyData = new List<OpenSim.Framework.DirGroupsReplyData>();
+
+            search = (search ?? String.Empty).Trim();
+            if (search.Length > MaximumSearchLength)
+                search = search.Substring(0, MaximumSearchLength);
+            if (search.Length < MinimumSearchLength)
+                return replyData;
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
                     return replyData;
 
+                // ESCAPE '|' and not a backslash: a backslash is itself escaped by the string literal unless the server is told otherwise.
                 string query = " SELECT osgroup.GroupID, osgroup.Name, count(osgroupmembership.AgentID) as Members " +
                                 " FROM osgroup " +
                                     "LEFT JOIN osgroupmembership ON (osgroup.GroupID = osgroupmembership.GroupID) " +
-                                /*" WHERE MATCH (osgroup.name) AGAINST (?search IN BOOLEAN MODE) " +*/
-                                " WHERE osgroup.name LIKE ?likeSearch " +
-                                " OR osgroup.name REGEXP ?search " +
-                                " OR osgroup.charter LIKE ?likeSearch " +
-                                " OR osgroup.charter REGEXP ?search " +
-                                " GROUP BY osgroup.GroupID, osgroup.Name ";
+                                " WHERE osgroup.ShowInList = 1 " +
+                                " AND (osgroup.name LIKE ?likeSearch ESCAPE '|' OR osgroup.charter LIKE ?likeSearch ESCAPE '|') " +
+                                " GROUP BY osgroup.GroupID, osgroup.Name " +
+                                " ORDER BY osgroup.Name " +
+                                " LIMIT " + MaximumSearchResults;
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
-                parms.Add("?search", search);
-                parms.Add("?likeSearch", "%" + search + "%");
+                parms.Add("?likeSearch", "%" + search.Replace("|", "||").Replace("%", "|%").Replace("_", "|_") + "%");
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
                 foreach (Dictionary<string, string> result in results)

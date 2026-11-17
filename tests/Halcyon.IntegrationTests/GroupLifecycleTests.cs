@@ -524,6 +524,67 @@ namespace Halcyon.IntegrationTests
             Assert.That(HeldBy(m_dave), Is.EqualTo(before));
         }
 
+        // ---- the group search ----
+
+        private List<DirGroupsReplyData> Find(string text)
+        {
+            return m_groups.FindGroups(Request(m_carol), text);
+        }
+
+        private UUID NewGroupNamed(string name, bool showInList)
+        {
+            return m_groups.CreateGroup(Request(m_alice), name, "charter of " + name, showInList, UUID.Zero, 0, false, false, false, m_alice.AgentId);
+        }
+
+        [Test]
+        public void TheSearchListsOnlyGroupsThatAreShownInTheListAndNeedsThreeCharacters()
+        {
+            string token = "Seekable" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            UUID shown = NewGroupNamed(token + " shown", true);
+            UUID hidden = NewGroupNamed(token + " hidden", false);
+
+            Assert.That(Find(token).Select(g => g.groupID), Is.EqualTo(new[] { shown }), "a group that is not shown in the list is not found");
+            Assert.That(Find(token.Substring(0, 2)), Is.Empty, "two characters are too few");
+            Assert.That(Find("  " + token.Substring(0, 2) + "  "), Is.Empty, "spaces do not count");
+            Assert.That(Find(""), Is.Empty);
+            Assert.That(Find(token.Substring(0, 3)).Select(g => g.groupID), Does.Not.Contain(hidden));
+        }
+
+        [Test]
+        public void WildcardsAndPatternsInTheSearchAreTextNotOperators()
+        {
+            string token = "Plain" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            UUID group = NewGroupNamed(token, true);
+
+            Assert.That(Find("%%%"), Is.Empty, "a percent matches itself, not everything");
+            Assert.That(Find("___"), Is.Empty);
+            Assert.That(Find("Pla%" + token.Substring(token.Length - 4)), Is.Empty, "no wildcard in the middle");
+            Assert.That(Find(".*."), Is.Empty, "a regular expression is not one");
+            Assert.That(() => Find("[a-"), Throws.Nothing, "text that is not a valid pattern is only text");
+            Assert.That(Find("[a-"), Is.Empty);
+            Assert.That(Find(token.Substring(0, 8)).Select(g => g.groupID), Does.Contain(group));
+        }
+
+        [Test]
+        public void TheSearchAnswersAtMostAHundredGroups()
+        {
+            string token = "Crowd" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            for (int i = 0; i < 105; i++)
+                Assert.That(NewGroupNamed(token + " " + i, true), Is.Not.EqualTo(UUID.Zero));
+
+            Assert.That(Find(token), Has.Count.EqualTo(100));
+        }
+
+        [Test]
+        public void ASearchTheDatabaseCannotAnswerIsAnEmptyListNotAnExceptionInTheHandler()
+        {
+            // The module's handler: a text that is long, odd or made of control characters is answered and does not throw on the packet thread.
+            MockClientAPI viewer = m_carol;
+            System.Reflection.MethodInfo handler = typeof(FlexiGroupsModule).GetMethod("OnDirFindQuery", BindingFlags.NonPublic | BindingFlags.Instance);
+            foreach (string text in new[] { "[", "(((", new string('x', 5000), "a\u0000b\u0007c", null })
+                Assert.That(() => handler.Invoke(m_module, new object[] { viewer, UUID.Random(), text, (uint)DirectoryManager.DirFindFlags.Groups, 0 }), Throws.Nothing, "for " + (text == null ? "null" : text.Length + " characters"));
+        }
+
         [Test]
         public void TheEveryoneAndOwnersRolesCannotBeDeleted()
         {
