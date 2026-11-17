@@ -95,7 +95,13 @@ namespace OpenSim.Data.SimpleDB
             _conn.Open();
             using (var cmd = _conn.CreateCommand())
             {
-                cmd.CommandText = "SET NAMES utf8;";
+                // The session's character set decides what the server does with a four-byte character (an emoji): a session that
+                // says utf8 (three bytes) has it cut off, with the rest of the value, in a loose sql_mode, and one that says utf8mb4
+                // keeps it. Whether it then fits is up to the column's own character set (utf8mb4 for a resident's text since core
+                // upgrade 5 and region upgrade 1; an old three-byte column stores a question mark, or in a strict sql_mode refuses
+                // the write). The collation is named so that literals compare as the columns do whatever the connector's handshake
+                // chose (MySqlConnector always connects as utf8mb4, with the server's default collation).
+                cmd.CommandText = "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_520_ci;";
                 cmd.ExecuteNonQuery();
             }
         }

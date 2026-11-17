@@ -69,7 +69,25 @@ namespace OpenSim.Data.MySQL
             using (ISimpleDB conn = _connFactory.GetConnection())
             {
                 RequirePasswordColumns(conn);
+                WarnIfTextIsThreeBytes(conn);
                 m_log.Info("[MySQLUserData.InWorldz]: Started");
+            }
+        }
+
+        /// <summary>
+        /// Residents' text is utf8mb4 since core upgrade 5. On a database that has not had it an emoji is stored as a question mark
+        /// (or the write is refused in a strict sql_mode): nothing refuses to start, the old schema works as it did, but the operator is told once.
+        /// </summary>
+        private static void WarnIfTextIsThreeBytes(ISimpleDB conn)
+        {
+            List<Dictionary<string, string>> found = conn.QueryWithResults(
+                "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND character_set_name <> 'utf8mb4' " +
+                "AND ((table_name = 'users' AND column_name = 'profileAboutText') OR (table_name = 'inventoryitems' AND column_name = 'inventoryName'))");
+
+            if (found.Count > 0 && found[0]["n"] != "0")
+            {
+                m_log.Warn("[MySQLUserData.InWorldz]: Residents' text is stored three bytes a character: an emoji is cut or replaced by '?'. " +
+                    "Run `hc-database --upgrade --type core` on this database with an administrative account (docs/database.md).");
             }
         }
 
