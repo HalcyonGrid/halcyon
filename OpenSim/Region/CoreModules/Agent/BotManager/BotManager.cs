@@ -774,14 +774,14 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         /// </summary>
         private bool StoreOutfit(UUID ownerID, string outfitName, AvatarAppearance outfit, out string reason)
         {
-            // The name columns are varchar(255) in a three-byte utf8 table. A name that does not fit is refused or, with the
-            // loose sql_mode the schema dumps load under, cut, which stores a name nothing will ever match again (botOutfitRemove,
-            // botCreateBot): so it is refused here, whatever the database is set to.
+            // The name columns are varchar(255), utf8mb4 (core upgrade 5): 255 characters, an emoji counting as one. A name that does
+            // not fit is refused or, with the loose sql_mode the schema dumps load under, cut, which stores a name nothing will ever
+            // match again (botOutfitRemove, botCreateBot): so it is refused here, whatever the database is set to.
             foreach (string name in new[] { outfitName }.Concat(outfit.GetAttachments().Select(a => a.Name ?? String.Empty)))
             {
                 if (!NameCanBeStored(name))
                 {
-                    reason = "The name '" + (name.Length > 40 ? name.Substring(0, 40) + "..." : name) + "' cannot be stored: at most 255 characters, none outside the basic multilingual plane (no emoji).";
+                    reason = "The name '" + (name.Length > 40 ? name.Substring(0, 40) + "..." : name) + "' cannot be stored: at most 255 characters (an emoji counts as one) and no unpaired surrogate.";
                     return false;
                 }
             }
@@ -850,10 +850,26 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
         }
 
-        /// <summary>Whether the name columns (varchar(255), three-byte utf8) hold the name as it is.</summary>
+        /// <summary>
+        /// Whether the name columns (varchar(255), utf8mb4) hold the name as it is: at most 255 characters as MySQL counts them (a
+        /// character outside the basic multilingual plane is one, two UTF-16 units here), and no unpaired surrogate, which
+        /// MySqlConnector cannot encode (it would store U+FFFD in its place).
+        /// </summary>
         private static bool NameCanBeStored(string name)
         {
-            return name.Length <= 255 && !name.Any(Char.IsSurrogate);
+            int characters = 0;
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (Char.IsHighSurrogate(name[i]) && i + 1 < name.Length && Char.IsLowSurrogate(name[i + 1]))
+                    i++;
+                else if (Char.IsSurrogate(name[i]))
+                    return false;
+
+                if (++characters > 255)
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>The attachment points a bot can wear: 1 to 30 and 39 to the last (not the HUDs, 31 to 38), or 0 for the object's own.</summary>

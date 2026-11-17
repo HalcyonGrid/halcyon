@@ -55,7 +55,7 @@ namespace Halcyon.IntegrationTests
 
                     var warnings = log.Events.Where(e => e.Level == Level.Warn && e.RenderedMessage.Contains("three bytes")).ToList();
                     Assert.That(warnings, Has.Count.EqualTo(1));
-                    Assert.That(warnings[0].RenderedMessage, Does.Contain("hc-database --upgrade --type core").And.Contain("docs/database.md"));
+                    Assert.That(warnings[0].RenderedMessage, Does.Contain("hc-database --upgrade --type core").And.Contain("--type both").And.Contain("--type rdb").And.Contain("docs/database.md"));
                 }
             }
             finally

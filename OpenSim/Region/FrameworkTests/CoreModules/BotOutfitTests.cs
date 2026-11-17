@@ -683,17 +683,54 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
 
         [TestCase("Wings \U0001F98B")]
         [TestCase("Wings\U00010000")]
-        public void AnItemNameTheNameColumnCannotHoldIsRefusedNotCutAndNotStored(string name)
+        public void AnItemNameWithAnEmojiIsStoredWhole(string name)
         {
-            // a viewer lets an item be named with an emoji; the table is three-byte utf8, which refuses it or, loosely, cuts it
+            // The name columns are utf8mb4 since core upgrade 5 (brief 42): a viewer lets an item be named with an emoji, and it is kept.
             SaveOutfit("Guard");
-            int writes = m_comms.Outfits.Writes;
 
             var result = Add("Guard", name, ObjectAsset("Wings"), 6, out string reason);
 
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Success), reason);
+            Assert.That(Attachments("Guard").Single().Name, Is.EqualTo(name));
+        }
+
+        [Test]
+        public void AnOutfitNamedWithAnEmojiCanBeAddedToAndIsStoredWhole()
+        {
+            SaveOutfit("Guard \U0001F600");
+
+            var result = Add("Guard \U0001F600", "Wings", ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Success), reason);
+            Assert.That(Attachments("Guard \U0001F600").Single().Name, Is.EqualTo("Wings"));
+        }
+
+        [Test]
+        public void AnItemNameWithALoneSurrogateIsRefusedNotCutAndNotStored()
+        {
+            // MySqlConnector cannot encode an unpaired surrogate (it writes U+FFFD), so such a name is not stored.
+            SaveOutfit("Guard");
+            int writes = m_comms.Outfits.Writes;
+
+            var result = Add("Guard", "Wings\uD83D", ObjectAsset("Wings"), 6, out string reason);
+
             Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
-            Assert.That(reason, Does.Contain("cannot be stored"));
+            Assert.That(reason, Does.Contain("cannot be stored").And.Not.Contain("no emoji"));
             Assert.That(m_comms.Outfits.Writes, Is.EqualTo(writes));
+        }
+
+        [Test]
+        public void TheLimitOf255IsCountedInCharactersAsMySqlDoesAndNotInUtf16Units()
+        {
+            // 255 emoji are 510 UTF-16 units and 255 characters: stored; 256 are refused.
+            SaveOutfit("Guard");
+
+            var longest = Add("Guard", String.Concat(Enumerable.Repeat("\U0001F600", 255)), ObjectAsset("Wings"), 6, out string longestReason);
+            var tooLong = Add("Guard", String.Concat(Enumerable.Repeat("\U0001F600", 256)), ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(longest, Is.EqualTo(BotOutfitResult.Success), longestReason);
+            Assert.That(tooLong, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("255"));
         }
 
         [Test]

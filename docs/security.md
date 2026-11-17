@@ -126,7 +126,7 @@ owner of "Grid Owner" logging in by failing a few logins for that name.** The de
   second more for each, up to three seconds. The correct password is never refused or held back by this (it is applied
   to failures, and a success forgets nothing of it).
 - **"The account" is what the user table says it is.** The table compares names by its collation, which ignores case and
-  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count; a
+  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count (the user table's name columns keep `utf8_general_ci` on purpose, when resident text became `utf8mb4_unicode_520_ci`: the login lookup and this rule depend on it, brief 42); a
   name that is no account is counted by its trimmed, case-folded spelling. Only a hash of the account (or spelling), and the
   address, is kept in the counters.
 - Over a limit, the viewer is told "Too many login attempts. Please wait N minutes", whatever the password, so the answer says

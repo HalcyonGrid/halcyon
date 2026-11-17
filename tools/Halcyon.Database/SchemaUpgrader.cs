@@ -84,6 +84,8 @@ namespace Halcyon.Database
         /// </summary>
         public static List<UpgradeScript> Apply(MySqlConnection connection, string schema, SchemaKind kind)
         {
+            // Before anything is created: a server the scripts do not support is left exactly as it was.
+            ServerSupport.Require(connection);
             connection.ChangeDatabase(schema);
             EnsureVersionTable(connection);
 

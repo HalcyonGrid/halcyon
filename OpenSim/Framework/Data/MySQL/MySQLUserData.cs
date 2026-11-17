@@ -86,8 +86,9 @@ namespace OpenSim.Data.MySQL
 
             if (found.Count > 0 && found[0]["n"] != "0")
             {
-                m_log.Warn("[MySQLUserData.InWorldz]: Residents' text is stored three bytes a character: an emoji is cut or replaced by '?'. " +
-                    "Run `hc-database --upgrade --type core` on this database with an administrative account (docs/database.md).");
+                m_log.Warn("[MySQLUserData.InWorldz]: Residents' text is stored three bytes a character: an emoji is replaced by '?' (or the write is refused in a strict sql_mode). " +
+                    "Run `hc-database --upgrade --type core` on this database with an administrative account (`--type both` if the core and region tables share one schema), " +
+                    "and `--type rdb --schema NAME` on every region database (docs/database.md).");
             }
         }
 
@@ -327,6 +328,10 @@ namespace OpenSim.Data.MySQL
 
         public override UserProfileData GetUserByName(string user, string last)
         {
+            // Account names are three-byte utf8: no such account can exist, and asking the server is error 1267 (see IdentifierText).
+            if (IdentifierText.CannotMatchAnIdentifier(user) || IdentifierText.CannotMatchAnIdentifier(last))
+                return null;
+
             try
             {
                 Dictionary<string, object> param = new Dictionary<string, object>();

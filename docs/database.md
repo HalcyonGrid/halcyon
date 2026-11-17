@@ -99,15 +99,26 @@ messages, payment descriptions) is `utf8mb4` with the collation `utf8mb4_unicode
 Multilingual Plane (four bytes) is stored whole. Until core 5 and region 1 these columns were MySQL's three-byte `utf8`: a loose `sql_mode` cut the value
 at the first emoji (the session said `utf8`) or stored a question mark in its place (a session that says `utf8mb4`), and a strict one refused the write.
 
+**Which servers.** MySQL 8.4 is the database Halcyon and these scripts are tested on. **MariaDB is not supported**: its `information_schema` returns a column's
+default as SQL text (`'None'` with its quotes, the string `NULL` for no default), so the upgrade would restate every default wrong. `hc-database --upgrade` refuses a
+server that says it is MariaDB before it changes anything, and the two scripts, if run by hand, stop on the first statements with an error that names the reason.
+
 - **Identifiers stay three-byte** (`utf8` with `utf8_general_ci`): UUIDs, hashes, salts, URLs, enum words, and the account and region names
   (`users.username`, `users.lastname`, `regions.regionName` and their copies). The login lookup, the unique key on the two name columns and the
-  rule that trailing spaces do not count depend on that collation, so an emoji in an account name or a region name is still not stored.
+  rule that trailing spaces do not count depend on that collation, so an emoji in an account name or a region name is still not stored; a lookup for one
+  (a login, a map search) finds nothing, without asking the server (`IdentifierText`: the server would refuse the comparison with error 1267).
   `tests/Halcyon.IntegrationTests/TextColumns.tsv` classifies every character column of both schemas, and `TextColumnTests` fails by name for a column that is in
   neither list, a `text` column that is not `utf8mb4_unicode_520_ci`, an identifier that moved, an index key over 3072 bytes or a table that is not `DYNAMIC`.
 - **Why `utf8mb4_unicode_520_ci`.** It keeps the old behaviour (case and accent insensitive, trailing spaces ignored) and tells two emoji apart:
   `utf8mb4_general_ci` treats every four-byte character as equal to every other, so a key made of an outfit name would hold one outfit named
-  with one emoji and refuse another; MySQL 8's default `utf8mb4_0900_ai_ci` does not ignore trailing spaces and does not exist in MariaDB. It also treats
-  `ss` and the sharp s, `AE` and the ligature, and a zero-width space as the old collation did not.
+  with one emoji and refuse another; MySQL 8's default `utf8mb4_0900_ai_ci` does not ignore trailing spaces.
+- **What the collation changes for text that is not an emoji** (measured against the old `utf8_general_ci`). Newly **equal**: hiragana and katakana
+  (the two spellings of the same syllable), half-width kana, full-width Latin letters and digits (`Ａ` and `A`), compatibility forms (the `fi` ligature, circled and Roman
+  numerals such as `①` and `Ⅳ`, superscripts such as `²`, `㈱`), `ø` and `o`, `đ` and `d`, `ł` and `l`, `ǆ` and `dž`, `ß` and `ss`, `Æ` and `AE`, and a zero-width
+  space is ignored. Newly **distinct**: `ı` (dotless i) and `i`, `ß` and `s`. Unchanged: case, accents (`Éve` and `Eve`), trailing spaces. Consequences: a name compared with `=`
+  (a muted object, an outfit, an item) treats two names that differ only in these ways as one; and two bot outfits of one owner that differ only in these ways cannot exist
+  together: the upgrade stops on them (`Duplicate entry` on `botappearance`, see below), and afterwards saving an outfit under a name that equals another one's
+  replaces it (`AddOrUpdateBotOutfit` goes by the key), where before they were two outfits. A grid with Japanese or Polish names is the likeliest to have such a pair.
 - **A new table, or a column an `ALTER` changes.** A new table that holds text is created `DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci`, both
   written out, never the server's default (MySQL 8's is `utf8mb4_0900_ai_ci`, and a join between two collations of one character set is error 1267). An
   `ALTER ... MODIFY` of a converted column must restate `CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci`: without them the column goes back to the table's
@@ -116,25 +127,39 @@ at the first emoji (the session said `utf8`) or stored a question mark in its pl
   utf8mb4_unicode_520_ci`; the region and estate stores use a plain MySqlConnector connection, which is `utf8mb4` always. No connection string needs a
   `CharSet`: MySqlConnector ignores it. `hc-database --init` creates a database as `utf8mb4` with that collation; an existing database's default is not changed.
 
-**Upgrading.** Back the databases up first. The change is made while the grid is stopped: the new software against an unconverted database stores a question
-mark in place of an emoji (a strict `sql_mode` refuses the write), and old software against a converted database reads an emoji as a question mark and writes
-the question mark back if it saves that row, so convert first and run no older region afterwards.
+### Upgrading, and what happens when software and database do not match
+
+**Back the databases up first, stop the grid, convert the database, then start the new software; run no older region afterwards.**
+
+| Software | Database | Result |
+| --- | --- | --- |
+| new | converted | An emoji is stored and read whole. |
+| new | **not yet converted** | Loose `sql_mode` (what the Compose grid and the test grid run): each emoji is stored as a question mark, `x<emoji>y` becomes `x?y`. Strict `sql_mode`: the write is refused with error 1366. Both are visible at once; the start-up log has a warning naming the upgrade. |
+| **old** | **converted** | **Silent in a loose `sql_mode`.** The old region's connection says `utf8`: it reads an emoji as `?`, and **if it then saves that row (a rename, a description edit) it writes the `?` back over the emoji**; an emoji it is sent itself is stored as four question marks (`x????y`), not cut. In a strict `sql_mode` such a write fails with error 1366. Only rows that already hold an emoji, or text typed into an old region, are affected: run no old region after the first emoji is stored. |
+| the website toolkit | converted | Its connection reads an emoji as `?` and is otherwise unaffected; whatever it writes stays correct. |
 
 ```sh
 ./hc-database --upgrade --type core --host localhost --user root --password secret
 ./hc-database --upgrade --type rdb --schema halcyon_rdb --host localhost --user root --password secret   # every region database
 ```
 
-If two stored names differ only by a character the new collation treats as equal (`Strasse` and the sharp s spelling), the `ALTER` of that table stops with MySQL's
-`Duplicate entry` and the table is unchanged (the tables before it are converted); rename one and run the tool again.
+(`--type both` when the core and the region tables share one schema.) If two stored names differ only by a character the new collation treats as equal, the `ALTER` of that table stops with
+`Duplicate entry` and the table is unchanged (the tables before it are converted); the tool then prints the queries that list the colliding rows (`botappearance` per owner, and
+`osgroup`, which can only collide in a hand-made database), rename one of each pair and run the tool again.
 
-*Cost (one run each on a developer machine, MySQL 8.4 in Docker, SSD; yours will differ).* Whether a table is copied depends on the column. A `varchar` whose
-longest value needs a two-byte length (more than 255 bytes) at four bytes a character and one byte at three, that is `varchar(64)` to `varchar(85)`, is
-rewritten: `inventoryitems.inventoryName`, `inventoryfolders.folderName` and `estate_settings.EstateName`. Reads work during the copy, writes wait, and it needs
-disk for a second copy of the table: the core script took 69 seconds with 2,000,000 `inventoryitems` rows (1,127 MB with indexes), and nothing else in the core
-database is large. Every other converted column keeps its storage format, so MySQL changes the definition without copying: the region script took 0.2 seconds with
-300,000 `prims` (675 MB, with blobs) and 1,000,000 `primitems` (223 MB). Expect replicas to replay a copy. A grid that cannot stop for the time can run an online schema change tool
-(`gh-ost`, `pt-online-schema-change`) on `inventoryitems` and then `hc-database --upgrade`, which skips what is already converted.
+**Cost.** MySQL changes a column's character set in place, without copying the table, only when the storage format stays the same. In a database made by Halcyon (the utf8 columns of the dump)
+a table is **copied** for six columns: `inventoryitems.inventoryName`, `inventoryfolders.folderName` and `estate_settings.EstateName` (a `varchar` of 64 to 85 characters: its length prefix
+grows from one byte to two), and the three that are in an index, `botappearance.OutfitName`, `botattachments.outfitName` and `osgroup.Name`. Reads work during a copy, writes wait, and it needs disk for a second copy
+of the table; the last three tables are small. Every other converted column changes its definition without a copy.
+*One run each on a developer machine, MySQL 8.4 in Docker, SSD; yours will differ:* the core script with 2,000,000 `inventoryitems` rows (1,127 MB) took 69 seconds;
+the region script on a Halcyon-made database with 300,000 `prims` (675 MB with blobs) and 1,000,000 `primitems` (223 MB) took 0.2 seconds.
+
+**A database that descends from the website toolkit's own schema** has most of these tables `latin1` (`prims`, `primitems`, `classifieds`, `economy_transaction`,
+`estate_settings`, `events`, `mutelist`, `objects`, `offlines`, `osgroupnotice`, `osrole`, `parcelsales`, `userpicks`, `usernotes`; `users`, `inventory*`, `osgroup` and `land` are utf8). A `latin1`
+column cannot be converted in place: **every converted table of such a database is copied, and its text is re-encoded** (the same characters in other bytes, `0xE9` becomes `0xC3 0xA9`; text that
+was already mojibake or a question mark stays so). The same machine, a region database with `prims` and `primitems` `latin1` (300,000 and 1,000,000 rows, 482 MB and 248 MB): **38 seconds**. Count the rows of
+`prims`, `primitems` and `inventoryitems` first (`SELECT COUNT(*)`), allow disk for a second copy of the largest, take a backup (`mysqldump`) and run it off-peak with the grid stopped; expect replicas to replay the copy.
+A grid that cannot stop for the time can run an online schema change tool (`gh-ost`, `pt-online-schema-change`) on `inventoryitems` and `prims`, and then `hc-database --upgrade`, which skips what is already converted.
 
 ## Which account to use
 

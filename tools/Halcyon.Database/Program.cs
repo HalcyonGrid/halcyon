@@ -247,12 +247,26 @@ namespace Halcyon.Database
             return 0;
         }
 
+        private const string DuplicateEntryHint =
+            "\nTwo stored names are equal under the new collation (utf8mb4_unicode_520_ci ignores case, accents, the sharp s against ss, kana type, full-width forms and more) " +
+            "and share a key, so MySQL refused to rebuild that table; the table is unchanged and the upgrade is not recorded. The key in the message names the table. " +
+            "Only two keys can collide. List the colliding rows with the query for the table named, then rename one of each pair and run the upgrade again; the tables before it are already converted:\n" +
+            "  botappearance (a bot outfit name, per owner):\n" +
+            "    SELECT Owner, GROUP_CONCAT(OutfitName SEPARATOR ' | ') AS names FROM botappearance\n" +
+            "      GROUP BY Owner, CONVERT(OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1;\n" +
+            "  osgroup (a group name, which is unique with its id only in a hand-made database):\n" +
+            "    SELECT GroupID, GROUP_CONCAT(Name SEPARATOR ' | ') AS names FROM osgroup\n" +
+            "      GROUP BY GroupID, CONVERT(Name USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1;\n" +
+            "  Then rename one: UPDATE botappearance SET OutfitName = 'a new name' WHERE Owner = '...' AND OutfitName = '...'; (docs/database.md, Character sets)";
+
         /// <summary>The account that runs Halcyon has no right to change tables, by design (docs/database.md); an upgrade needs one that has.</summary>
-        private static string UpgradeHint(Exception e)
+        public static string UpgradeHint(Exception e)
         {
             MySqlException mysql = e as MySqlException ?? e.InnerException as MySqlException;
             if (mysql != null && (mysql.ErrorCode == MySqlErrorCode.TableAccessDenied || mysql.ErrorCode == MySqlErrorCode.DatabaseAccessDenied))
                 return "\nUpgrade the database with an administrative account such as root; the limited account is for running Halcyon (see docs/database.md).";
+            if (mysql != null && mysql.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+                return DuplicateEntryHint;
             return string.Empty;
         }
     }

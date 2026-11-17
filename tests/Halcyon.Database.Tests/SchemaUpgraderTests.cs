@@ -152,12 +152,15 @@ namespace Halcyon.Database.Tests
             System.Collections.Generic.Dictionary<string, string[]> audit = AuditedTextColumns(schema);
             string[] statements = SqlScript.Split(text).ToArray();
 
-            // One SET SESSION for the length of a long ALTER, then five statements a table: the lookup, the statement built from
-            // it, and the three that run it.
-            Assert.That(statements, Has.Length.EqualTo(1 + 5 * audit.Count));
+            // One SET SESSION for the length of a long ALTER, four statements that refuse MariaDB, then six a table: the columns
+            // missing, the columns to change, the statement built from them, and the three that run it.
+            Assert.That(statements, Has.Length.EqualTo(1 + 4 + 6 * audit.Count));
             Assert.That(statements[0], Is.EqualTo("SET SESSION group_concat_max_len = 65536"));
-            Assert.That(statements.Count(s => s.StartsWith("PREPARE ")), Is.EqualTo(audit.Count));
-            Assert.That(statements.Count(s => s.StartsWith("EXECUTE ")), Is.EqualTo(audit.Count));
+            Assert.That(statements[1], Does.StartWith("SET @halcyon_guard").And.Contain("MariaDB").And.Contain("`halcyon_upgrade_supports_only_MySQL_not_MariaDB`"));
+            Assert.That(statements.Count(s => s.StartsWith("PREPARE ")), Is.EqualTo(audit.Count + 1));
+            Assert.That(statements.Count(s => s.StartsWith("EXECUTE ")), Is.EqualTo(audit.Count + 1));
+            Assert.That(text, Does.Not.Contain("exists in MariaDB"));
+            Assert.That(text, Does.Contain("MySQL 8.4 is the database this is tested on").And.Contain("MariaDB is not supported"));
             Assert.That(text, Does.Not.Contain("DROP ").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE ")
                 .And.Not.Contain("INSERT").And.Not.Contain("CONVERT").And.Not.Contain("ADD COLUMN"), "no value is read, rewritten or removed");
             Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
@@ -166,6 +169,7 @@ namespace Halcyon.Database.Tests
             {
                 Assert.That(statement, Does.Contain("CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci"));
                 Assert.That(statement, Does.Contain("column_type"), "the type is the column's own, read from information_schema, never restated");
+                Assert.That(statement, Does.Contain("column_comment"), "a hand-made column comment is restated, not dropped");
             }
 
             // Exactly the audit's tables and columns, each table named in its own lookup.
@@ -174,7 +178,10 @@ namespace Halcyon.Database.Tests
                 string lookup = statements.Single(s => s.StartsWith("SET @halcyon_cols") && s.Contains("table_name = '" + table.Key + "'"));
                 string[] named = Regex.Match(lookup, @"column_name IN \(([^)]*)\)").Groups[1].Value.Split(',').Select(c => c.Trim().Trim('\'')).ToArray();
                 Assert.That(named, Is.EquivalentTo(table.Value), table.Key);
-                Assert.That(statements.Single(s => s.StartsWith("SET @halcyon_sql") && s.Contains("ALTER TABLE `" + table.Key + "` ENGINE=InnoDB")), Is.Not.Null, "a missing table fails, it is not skipped");
+                string missing = statements.Single(s => s.StartsWith("SET @halcyon_missing") && s.Contains("table_name = '" + table.Key + "'"));
+                foreach (string column in table.Value)
+                    Assert.That(missing, Does.Contain("SELECT '" + column + "'").Or.Contain("UNION ALL SELECT '" + column + "'"), table.Key + "." + column + " is looked for, and a missing one fails the upgrade");
+                Assert.That(statements.Single(s => s.StartsWith("SET @halcyon_sql") && s.Contains("ALTER TABLE `" + table.Key + "` MODIFY COLUMN")), Is.Not.Null);
             }
             Assert.That(statements.Count(s => s.StartsWith("SET @halcyon_cols")), Is.EqualTo(audit.Count), "no table that is not in the audit");
         }
