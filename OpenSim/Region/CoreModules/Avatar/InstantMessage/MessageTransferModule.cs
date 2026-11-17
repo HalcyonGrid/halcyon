@@ -399,7 +399,9 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                             ScenePresence user =
                                     (ScenePresence)scene.Entities[toAgentID];
 
-                            if (!user.IsChildAgent)
+                            // A client that is closing would drop the message and say it was delivered (see SendInstantMessage): answer FALSE, so the
+                            // sending region looks the agent up again and, if nobody has them, the message goes to the offline store.
+                            if (!user.IsChildAgent && user.ControllingClient.IsActive)
                             {
                                 scene.EventManager.TriggerIncomingInstantMessage(gim);
                                 successful = true;

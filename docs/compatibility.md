@@ -260,7 +260,7 @@ Reading the toolkit's source to build them showed the following; none of it is a
 - **An instant message to an avatar who is logging out is stored offline, not dropped (bug fix, brief 38 review).** The region marks an agent
   offline in the grid before it takes the presence out of its scene, and a message sent in that moment was handed to the closing client, which
   dropped it, and reported delivered. The message transfer module's two local lookups and the groups module skip a client whose `IsActive` is false,
-  so the message goes on to the grid and, there being nobody, to the offline store. A group notice's time stamp is the database's clock too
+  so the message goes on to the grid and, there being nobody, to the offline store. The same holds for a message that arrives from another region (`grid_instant_message`): for a root presence whose client is closing the handler now answers `FALSE` and hands nothing on, so the sending region looks the agent up again and the message ends in the offline store. A group notice's time stamp is the database's clock too
   (`UNIX_TIMESTAMP()` in the insert), the expiry settings are limited to 0 to 3650 days (anything else is the default), and the purge deletes 500 rows
   a statement so that it does not hold locks against the inserts.
 - **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for
