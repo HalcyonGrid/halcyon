@@ -390,7 +390,7 @@ Mail for `llEmail`.
 | `SMTP_SERVER_LOGIN` | none | Its login. |
 | `SMTP_SERVER_PASSWORD` | none | Its password. |
 | `host_domain_header_from` | none | The domain used in the `From` header. |
-| `internal_object_host` | `lsl.inworldz.local` | Host name for mail between objects. |
+| `internal_object_host` | `lsl.halcyon.local` | Host name for mail between objects. Read, and used by nothing: `llEmail` always goes through the SMTP server. |
 | `inbound` | `true` | Accept inbound mail for objects. |
 | `inbound_storage_connection` | none | Connection string for the store of inbound mail. |
 

@@ -3048,8 +3048,18 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         // We'll play it safe though and not send the "extras".
         public int MaxWearables(int actual)
         {
+            return MaxWearables(_clientVersion, actual);
+        }
+
+        /// <summary>
+        /// How many of <paramref name="actual"/> wearables a viewer of this version is sent. Imprudence (a 1.x viewer) does not support the
+        /// physics layers, so it gets 15 of 16; anything else is assumed to handle everything. (The dead InWorldz viewer's 1.x release was
+        /// treated the same until ADR 0039.)
+        /// </summary>
+        public static int MaxWearables(string clientVersion, int actual)
+        {
             int limit;
-            if (_clientVersion.Contains("InWorldz Release 1.") || _clientVersion.Contains("Imprudence"))
+            if (clientVersion.Contains("Imprudence"))
                 limit = AvatarWearable.MAX_WEARABLES_1X;    // 15 out of 16, 1.x does not support physics layers
             else    // Assume anything else can handle everything we support.
                 limit = AvatarWearable.MAX_WEARABLES;

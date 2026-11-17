@@ -502,9 +502,6 @@ namespace OpenSim.Framework
                 case "plus":
                 case "cornerstone":
                 case "cornerstone plus":
-                case "inworldz co-founder":
-                case "inworldz grid monkey":
-                case "inworldz employee":
                 case "founding member":
                 case "retired founding member":
                     isPlusUser = true;

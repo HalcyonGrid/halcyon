@@ -1333,7 +1333,6 @@ namespace OpenSim.Region.CoreModules.World.Land
             }
         }
 
-        public readonly String WEBSITE_ABANDON = "http://inworldz.com/plus/abandon";
         public void handleParcelAbandonRequest(int local_id, IClientAPI remote_client)
         {
             ILandObject land;
@@ -1348,7 +1347,7 @@ namespace OpenSim.Region.CoreModules.World.Land
                 {
                     if (m_scene.RegionInfo.Product == ProductRulesUse.PlusUse)
                     {
-                        remote_client.SendAgentAlertMessage("To abandon this Plus parcel, please do so from the website at " + WEBSITE_ABANDON, false);
+                        remote_client.SendAgentAlertMessage("To abandon this Plus parcel, please do so from the grid's website.", false);
                         return;
                     }
                     if (m_scene.RegionInfo.EstateSettings.EstateOwner != UUID.Zero)

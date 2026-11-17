@@ -215,7 +215,7 @@
     enabled=false
 
     #enabled=true
-    #internal_object_host=lsl.inworldz.local
+    #internal_object_host=lsl.halcyon.local
     #host_domain_header_from=192.168.147.100
     #SMTP_SERVER_HOSTNAME=192.168.147.100
     #SMTP_SERVER_PORT=25

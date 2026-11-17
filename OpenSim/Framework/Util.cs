@@ -323,31 +323,6 @@ namespace OpenSim.Framework
             return id;
         }
 
-        public static string GetFileName(string file)
-        {
-            // Return just the filename on UNIX platforms
-            // TODO: this should be customisable with a prefix, but that's something to do later.
-            if (Environment.OSVersion.Platform == PlatformID.Unix)
-            {
-                return file;
-            }
-
-            // Return %APPDATA%/OpenSim/file for 2K/XP/NT/2K3/VISTA
-            // TODO: Switch this to System.Enviroment.SpecialFolders.ApplicationData
-            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
-            {
-                if (!Directory.Exists("%APPDATA%\\OpenSim\\"))
-                {
-                    Directory.CreateDirectory("%APPDATA%\\OpenSim");
-                }
-
-                return "%APPDATA%\\OpenSim\\" + file;
-            }
-
-            // Catch all - covers older windows versions
-            // (but those probably wont work anyway)
-            return file;
-        }
 
         /// <summary>
         /// Debug utility function to convert OSD into formatted XML for debugging purposes.
@@ -852,8 +827,6 @@ namespace OpenSim.Framework
         public static string homeDir()
         {
             string temp;
-            //            string personal=(Environment.GetFolderPath(Environment.SpecialFolder.Personal));
-            //            temp = Path.Combine(personal,".OpenSim");
             temp = ".";
             return temp;
         }
