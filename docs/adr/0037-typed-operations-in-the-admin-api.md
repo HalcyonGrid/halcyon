@@ -1,0 +1,216 @@
+# 0037. Typed operations in the admin API: a route for every operator task, no remote console
+
+- Status: Proposed
+- Date: 2026-11-17
+- Decided by: the owner (the admin API has typed endpoints that do what console commands do, "so that nobody needs the console"; no remote console at the
+  end; content is placed by the administrator in one folder and named by file name; a region is taken offline and brought online inside its process; no
+  statistics route; no login tiers by god level), in the handoff brief 43 and the amendments to ADR 0019. The details below are the stage 0 worker's, settled
+  against an audit of every console command, for the owner to accept. Nothing here is built.
+- Refines: 0019 (Amendments 1 and 2: it supersedes Amendment 1's "stays as an opt-in power tool" and fixes what replaces the passthrough), 0031 (where a route
+  lives), 0032 (the scaling position of each family), 0036 (the scopes this record adds are granted through its templates), 0038 (no statistics route)
+- Related: 0018, 0020, 0033, handoff briefs 10, 11, 12, 43, 44 and 45; [docs/admin-operations.md](../admin-operations.md), the audit this record rests on
+
+## Context
+
+The admin API (ADR 0019) replaced the remote console and the XML-RPC remote admin with `POST /v1/console/commands` and `GET /v1/console/stream`, because both old
+interfaces only ran console commands. A console command line is the wrong interface for an API: it is parsed text, it has process-global state (a "current
+region" that one caller's `change region` changes for every other caller), it takes paths on the server's disk, a few of its commands prompt, and one
+scope, `console:execute`, is equivalent to every other scope. The owner's decision: the API should have typed endpoints with scopes of their own, calling the
+service or module method directly, so that the console is not needed; and, "when all this is said and done, there should be both no remote access to the
+console and no need for it" (ADR 0019 Amendment 2).
+
+Stage 0 of brief 43 audited the console. Counted with `help all` on a running process of each kind: the simulator registers 132 commands in grid mode and
+135 standalone, the user server 22, the grid server 13 and the messaging server 12 (182 registrations, 148 distinct lines; the brief's 178 and 144 missed the
+four topic entries of the `terrain` and `export` commanders). [docs/admin-operations.md](../admin-operations.md) gives every one a verdict. In short: 59 rows
+(61 registrations) get a typed route; four are covered by brief 11's account and region-definition routes; two are read from the metrics (ADR 0038); 36
+registrations are developer tools or console mechanics that stay at the local terminal; 5 are dead; and 15 rows (40 registrations, many of them OpenSim
+features Halcyon does not use: the sun and wind tuning, the tree populator, the XML object formats, the inventory archives) are not relevant and get no
+route. **No operator task is left console-only.** What the audit found that shapes the design:
+
+- **A typed route must not inherit the selected region.** With no region selected most commands run on every scene and the archive and XML commands on the first;
+  `nuke` and the `blacklist` family ignore the selection and always run on every scene.
+- **`remove-region` deletes the region's content**, persisted rows included (`DeleteAllSceneObjects` calls `DeleteSceneObject(sog, false)`, which persists the
+  removal; hypothesis H2, settled by reading and not run against MySQL). So the console's way to take a region out of a process destroys it.
+- **A `blacklist` entry deletes objects**: `object owner`, `object creator`, `object name` and `user` delete every matching object in every scene as well as adding the entry.
+  The entry is saved to `blacklist.txt` in the process's working directory, not under `Util.dataDir()` (AGENTS.md rule 11).
+- **Per-copy memory behind a balancer**: `login level|reset|text` and `default regions|logins` (user server) and `enable|disable registration` (grid server) set one
+  copy's memory (AGENTS.md rule 13). Only the first is in `docs/scaling.md`. The registration flag also blocks every simulator login request, so a registered region
+  that restarts cannot come back while it is off.
+- **`restart` and a region's restart countdown both end the whole process** (exit code 63, with every region in it); Halcyon has no per-region restart.
+- **Capability paths are bearer secrets** and `show caps`, `show childseeds` and probably `show http-handlers` print them.
+- The old XML-RPC remote admin had `Region.Restart`, `SendAlert`, `Shutdown`, `Backup`, `Restore`, `LoadOAR`, `SaveOAR` and `ChangeParcelFlags`; all but the last are the
+  same operations as console commands.
+
+## Decision
+
+1. **A typed route calls the underlying service or module method directly, with typed arguments.** Never a console command, never `RunCommand`, never a string
+   built from user input and parsed again. The passthrough is the only place in the API that parses a command line. Where the only way to do the work is a
+   console handler, the logic is **extracted into a method both call**, in the same commit, with the console's behaviour pinned by a test first
+   (`Scene.RestartNow` calls `RunCommand("restart")` today and is the first). A route that calls a `Scene` or `SceneManager` lives in the simulator executable
+   (`InWorldz/Halcyon/`), built from the library's pieces, because `Halcyon.AdminApi` references `Halcyon.Framework` only and `Halcyon.Region` does not see it
+   (ADR 0031; hypothesis H4 held by reading: the simulator already composes the access groups in `AdminApiStartup`; the compile and test is stage 1's). A route
+   that needs only `BaseOpenSimServer` (`process`) lives in the library.
+2. **Scopes: one per route, deny by default.** As settled (the audit dropped none, and the owner's `regions:write` question is recorded below):
+
+   | Scope | Allows | Served by |
+   | --- | --- | --- |
+   | `announce:write` | A general alert to a region's or a process's agents; an alert to one agent | region process |
+   | `process:control` | Shutdown and restart of a process, cancelling their countdown | simulator, user server, grid server (restart: simulator only) |
+   | `regions:control` | **Lifecycle of a running region**: backup now, take it offline or bring a defined one online in this process, the process's viewer logins on or off | region process |
+   | `sessions:write` | Kick an agent from a region, teleport an agent, log an agent off the grid | region process; user server |
+   | `moderation:write` | Blacklist entries (adding, removing, clearing); delete every object of an owner (`nuke`) | region process |
+   | `content:read` | List the content folder; scan an archive in it (changes nothing) | region process |
+   | `content:write` | Load an archive or a terrain from the content folder; save one into it; terrain edits | region process |
+   | `estates:read`, `estates:write` | Estates and their regions (stage 3; dropped if stage 3 builds nothing that needs them) | user server (H5) |
+   | `grid:write` | The grid's login level and text, default regions and logins, region registration | user server, grid server |
+   | `diagnostics:read` | What the `show` commands print, minus secrets (a capability path is never returned): the process's identity and run id, agents, owners, one object, queues, an agent's capability **names**, the blacklist, the registration state, the default lists and the log stream | every API-hosting process |
+   | `diagnostics:write` | The process's log level (one route) | every API-hosting process |
+   | `jobs:read` | Reading a job and the event stream; cancelling needs the scope that started it | every API-hosting process |
+
+   Brief 11's scopes (`users:read`, `users:write`, `users:godlevel`, `regions:read`, `regions:write`) are not repeated; `GET /v1/running-regions` and
+   `GET /v1/process/logins` use `regions:read`, and account statistics `users:read`. **The `regions:control` question.** The owner's example put lifecycle under
+   `regions:write`. It is split here so that a token that may edit region definitions (rows in a table) cannot also take a live region away or turn a process's
+   logins off. Merging them is one line in this table and in `Scopes.cs`; **the owner decides**.
+
+   **Who gets the scopes: brief 44's templates, not a login table.** A login holds the scopes granted to its account (ADR 0036). Every scope above joins the
+   **`administrator`** template by construction (it is every grantable scope at the moment it is applied); the **`observer`** template gains `diagnostics:read` and
+   `jobs:read` and **not** `content:read`, which reads every archive an administrator left in the content folder. Because a template is copied, no existing
+   account gains a scope when a stage lands: an operator re-applies `administrator` (or grants the scopes one by one); a service token's scopes are fixed
+   when it is issued, so the toolkit's existing token gains nothing and its recipe says to make a new one with `announce:write`, `process:control` and
+   `diagnostics:read`. The release note and `docs/upgrading.md` say so first. **`console:execute` and `console:read` stay until the last stage and then go** (decision 14):
+   they are in no template, an existing grid's god-level-250 accounts hold them from core upgrade 7, and the last stage's upgrade removes the grants.
+3. **Route families.** A noun per resource; a verb in a path only for an action with no resource. **A running region is `/v1/running-regions/{id}`, never
+   `/v1/regions/{id}`**, so a definition (brief 11, a row) and a running instance (a process's) cannot be confused when a standalone simulator serves both. The
+   families and their routes are in [docs/admin-operations.md](../admin-operations.md) ("Route sheet"): `process`, `announce`, running regions, `sessions`,
+   `moderation`, `content`, `grid`, `diagnostics` and `jobs`. Account and region-definition routes are brief 11's and are not duplicated; the one account-keyed
+   route here, `POST /v1/users/{id}/logoff`, joins brief 11's `users` group (a group is one path segment and a server refuses it given twice). Events, economy,
+   abuse reports and the grid-wide announcement are the proposed briefs 5, 7 and 8 of `docs/grid-features.md`, not here; they take their scope names from this
+   record and their shape from it.
+4. **Every console command ends in the table with a verdict**: a route, covered by brief 11 or 12, read from the metrics, dead, not relevant, or
+   console-only with the reason. **Ask "does a Halcyon operator need this?" before "how would its route look?"**: a not-relevant command gets no route and stage 5
+   proposes its deletion with the dead ones, each with its doubt written down for the owner. **The bar for console-only** is a developer's tool at a local
+   terminal and the console's own mechanics; an operator's task is never console-only. The passthrough is not removed while a row is unclassified.
+   *What the audit changed from the brief's proposals*, each in the table with its reason:
+   - `show threads` is not relevant (a release build tracks no threads), `show http-handlers` is console-only (and probably prints capability paths): neither gets a route, and
+     `GET /v1/process/threads` and `.../http-handlers` are not built.
+   - A `POST /v1/process/blacklist` adds the entry and **deletes nothing unless the body says `deleteExisting` and carries `confirm`**; the console's add deletes (finding above) and
+     keeps doing so.
+   - `create region` was missing from the brief's table; it is the "online" operation (decision 5a). `load-tile` is a field of the terrain load. `saveexplicit`, `loadexplicit` and
+     `load filtered` are one route each with explicit fields.
+   - The XML object formats (`save xml`, `load xml`, `save|load xml2`, `save prims xml2`), the `export` commander and the inventory archives (`load|save iar`, whose own help says not to
+     use them) are **not relevant**; `content` is OAR and terrain. The sun and wind tuning, `tree *`, `trust reload`, `terrain effect`, `terrain stats` (console-only), the messaging
+     server's `clear cache` and `register`, and the old XML-RPC `ChangeParcelFlags` are classified in the table with their doubts.
+   - `show caps` gets a route returning capability **names**; `show childseeds` stays console-only.
+   - `show stats` is "read the metrics" (ADR 0038, brief 45 stage C removes it and `Stats_URI`); `show assets` is the same on the hypothesis that brief 45 stage B's `chattel.asset.duration` counts
+     the same events by outcome; `show queues` keeps its route (brief 45 keeps it).
+   - `show password-stats` is one route for the user server and a standalone simulator, scope `users:read`, unless brief 11 adds it first.
+5. **Restart and shutdown, honestly.** `POST /v1/process/restart` exits the process with 63 and `POST /v1/process/shutdown` with 64 (the same `Shutdown(int)` the console calls), after
+   an optional `delaySeconds` of countdown alerts to every agent of every region in the process (the logic of `Scene.Restart` and the old `Region.Shutdown`'s minute-by-minute
+   messages, extracted), cancellable while counting. `Scene.RestartNow` and the console's `restart` call one `RestartProcess()` method (hypothesis H10, stage 1). `202` with a job while
+   counting, `200 { exitCode, runId }` when the process starts to stop. The documentation says in so many words that there is **no per-region restart in this route: it ends the
+   process with every region in it**, and that under Compose or Kubernetes an exit of 64 is restarted too.
+   **5a. A region goes offline and online inside its process.** *Offline*, `DELETE /v1/running-regions/{id}` `{ confirm, delaySeconds?, message?, dryRun? }`: an optional countdown, the
+   agents logged out with the message, the region **persisted and waited for**, deregistered from the grid, its scene closed. **Nothing is deleted**; the process keeps running with its other
+   regions or none; `dryRun` answers the agent count; a cancellable job. The console's `remove-region` keeps its behaviour (decision 1): only the typed route is non-destructive.
+   *Online*, `POST /v1/running-regions` `{ regionId }`: loads a region the process is configured for (its region files, or brief 11's definitions assigned to it), registers it and opens it to
+   logins (`404 region_not_found`, `409 region_running`, `409 region_disabled`); the console's `create region <name> <file>` is its free-path form. *Restart* is offline then online in one
+   job, **only if H11 holds** (closing and loading a region twenty times in a loop leaks nothing; settled in stage 2), otherwise not built. A region stays offline across a process restart
+   through the definition's `enabled` flag (brief 11), which is `regions:write`, so "stop this region until I say" is two calls and `halcyon-admin running-region stop --keep-stopped`
+   makes both. The docs say that this, not the supervisor, is how a toolkit stops and starts a region.
+6. **Long operations are asynchronous jobs.** A route that can take more than a few seconds answers `202` with `Location: /v1/jobs/{id}` and `{ jobId, state, kind, target }`.
+   - **The job resource** (`InWorldz/Halcyon.AdminApi/Jobs/`): `{ jobId, kind, target, state: queued|running|succeeded|failed|cancelled, createdAt, startedAt, finishedAt,
+     progress: {done, total, text}?, result?, error: {code, message}? }`. The id carries the process's run tag, so an id from before a restart is `404 job_not_found` with a message
+     that says so. `GET /v1/jobs` lists newest first, at most 200; finished jobs are kept `[AdminApi] job_retention_minutes` (60) and at most 500 per process. `DELETE /v1/jobs/{id}`
+     cancels where the work can stop (a countdown, a queued job, an archive load between objects) and is `409 not_cancellable` where it cannot.
+   - **One heavy job at a time per region** (archive load, terrain load, nuke, offline): a second gets `409 region_busy` with the running job's id.
+   - **Progress travels on `GET /v1/events`** (`jobs:read`): server-sent events, `event: job` with the job document, ids `<run>-<n>`, `Last-Event-ID` resume, a gap event, a heartbeat
+     every 15 seconds **at which the token is validated again**, at most 16 streams per process. It is the console stream's machinery generalised, not copied. The result is also
+     on the job, so a client that never opens the stream polls.
+   - **Jobs are per process, in memory.** A region process is not scaled; the user server's operations are short and synchronous; no job lives in a scaled service.
+7. **Confirmation for destructive operations is a typed field, never a prompt.** A destructive route needs `"confirm": "<the target's name>"`: the region's name for taking it offline,
+   the owner's UUID or `all` for `nuke`, `"load"` for an archive or terrain load into a region that has objects, `"clear"` for clearing the blacklist, the process's name for shutdown
+   and restart. Missing: `400 confirmation_required` with `{ "expected": ... }`; wrong: `409 confirmation_mismatch`. It is a guard against the wrong target, not a secret. **Where cheap,
+   `"dryRun": true`** answers what the operation would do and does nothing. The list of destructive routes is the table's "destructive" column, and **a test enumerates every
+   route marked destructive in the code and fails if one lacks the check.**
+8. **Content is a file name in one configured folder.** `[AdminApi] content_directory` (default `<Util.dataDir()>/admin-content`, created at start-up; env
+   `HALCYON__ADMINAPI__CONTENT_DIRECTORY`) is the only place a typed content route reads or writes; the administrator puts a file there or collects one by their own means (a shell, a
+   volume, `docker cp`) and the API moves no file bytes. A request names a file, `file`, never a path: one segment of letters, digits, `-`, `_` and `.`, not starting with `.`, no `..`,
+   no separator of either kind, no drive letter, no trailing dot or space, not a Windows device name, at most 255 characters; anything else is `400 invalid_file_name` before the folder
+   is touched, and after joining the route checks that `Path.GetFullPath` of the result is directly inside the folder. Symbolic links in the folder are followed (only someone with the
+   server's disk can make one). `GET /v1/process/content` lists the regular files (name, size, modified time); answers and job results name the file, never the folder's absolute path.
+   A missing file is `404 file_not_found` before the job starts; a name that is not a regular file is `400`. **A save does not replace a file unless the body says `"overwrite": true`**
+   (`409 file_exists`) and writes a temporary file renamed on completion. One process's folder is not another's, and `docs/containers.md` says to mount a volume there. The route and
+   the console command call one extracted method that takes a full path; the console keeps passing its own. `load filtered`'s file of UUIDs is a list in the body.
+9. **Idempotency.** A `POST` that starts an operation accepts an `Idempotency-Key` header (8 to 64 URL-safe characters); the answer is recorded for 24 hours per (administrator id, route,
+   key) and a repeat returns the same answer, the same job id, with `Idempotent-Replay: true`; the same key with a different body is `422 idempotency_key_reused`. The record is in the
+   shared store (`SET key value NX PX ttl`, hypothesis H7: not yet run on Valkey and Garnet) or in memory with the memory store. `process` routes also take `"runId"` (from `GET /v1/process`):
+   a request for another run is `409 stale_run`, the second guard against a retry that lands on the process a restart started.
+10. **Audit lines name the administrator by id**, in the form `[ADMIN-API] user <id> token <tokenId> kind <user|service> op <operation> target <region id or process name> outcome <ok|refused|failed> job <id>`,
+    never a free-text field (an alert's message, a kick's reason, a name an operator typed), a password, a token, a hash or a capability path; an exception by type and stack, not by
+    message. **The one exception is a content route's file name**, safe because decision 8 has refused any name outside its character set. One helper writes the line, and a test scans the log
+    of every route test for each secret and free-text value it sent.
+11. **Rate limits** in the shared store (`INCR` with a window), per administrator id and class, over a fixed minute: `rate_limit_read_per_minute` 300, `rate_limit_write_per_minute` 60,
+    `rate_limit_destructive_per_minute` 6, `rate_limit_announce_per_minute` 10, each `[AdminApi]`, from 0 (off) to a ceiling. Past the limit `429 too_many_requests` with `Retry-After`. They guard a
+    runaway script, not an attack by an administrator; they count the administrator, so a service token and its creator share one budget. A refused request counts nothing.
+12. **OpenAPI.** Every route has typed request and response models and is described in `GET /v1/openapi.json` with its one scope, its error responses and, for a destructive route, `confirm`.
+    `CoreEndpointTests.EveryRouteOfTheRealServerIsDescribed` gains each group, and a test compares the scope in each route's metadata with the OpenAPI document and the table in
+    `docs/admin-api.md`. New error codes: `confirmation_required`, `confirmation_mismatch`, `idempotency_key_reused`, `stale_run`, `region_not_found`, `agent_not_found`, `job_not_found`,
+    `not_cancellable`, `region_busy`, `region_running`, `region_disabled`, `file_not_found`, `file_exists`, `invalid_file_name`. A missing scope is the same `403 forbidden` as everywhere, a refused
+    token the same `401`.
+13. **"All regions" is done by the client, not through the grid.** An operation on every region is one call to each region process, which the client makes (`halcyon-admin --all` over a list of
+    API addresses, or the toolkit); one token works on every process when they share a RESP store. **Rejected: a fan-out route on the user server.** It would hold a credential for every region
+    process or forward the caller's (both are standing risks), add a hop whose failure modes (one region down, a timeout, a partial result) one route cannot express in one answer, make the user server
+    depend on region addresses it does not own, and break the principle that a grid service is stateless and scalable (ADR 0032) by giving it a registry of regions that only a region owns. The
+    grid-wide announcement to every online agent is `POST /v1/announce` of the proposed brief 8, a different operation (agents, not regions).
+14. **The passthrough: a setting now, removed at the end.** `[AdminApi] console_passthrough` (default `true` as built, env `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`) is implemented in stage 1: off,
+    neither console route is registered, `GET /v1/capabilities` and the OpenAPI document do not list `console`. **Stage 5 removes the passthrough entirely** and supersedes ADR 0019 Amendment 1's
+    "opt-in power tool", in this order: the recipe's test passes with the setting off; the console routes, their code and tests; the setting (one start-up warning for a configuration that still sets
+    it); the scopes `console:execute` and `console:read` from `Scopes.cs`, `AccountGrantable`, the framework's `AdminScopes` (where `console:execute` counts as every scope), the docs and the OpenAPI
+    document; a core upgrade script (**the next free number** in `database/upgrades/core/`; 0008 at the time of writing, which brief 39 may already hold) deleting both scopes from the account grants
+    and from the custom templates' rows (a service token issued with one keeps a scope nothing accepts, and ADR 0036 ignores an unknown stored scope, naming it once in the log); `hc-database`'s
+    texts, the ADR 0019 note, `AGENTS.md`, the release notes and `docs/upgrading.md`. It happens only when `docs/admin-operations.md` has no unclassified row, no operator task is console-only,
+    the recipe test passes and every row "blocked on scaling" is resolved. The local console of each process is **not** removed: it is the developer's tool at a terminal.
+15. **`halcyon-admin` grows with it** (brief 12): each stage adds the subcommands of its families (`process`, `alert`, `running-region list|show|backup|start|stop|restart` with `stop --keep-stopped`,
+    `agent`, `blacklist`, `nuke`, `archive`, `terrain`, `grid`, `job`, `events tail`, `log tail`), with `--confirm`, `--dry-run`, `--idempotency-key`, `--wait` and `--all`, and a test comparing the
+    CLI's request models with `/v1/openapi.json`. If brief 12 has not landed when a stage runs, the CLI items are reported blocked.
+
+## Per-copy state behind a balancer
+
+Three families set one copy's memory today (the audit's finding 6). A route that did the same would be wrong behind a balancer (AGENTS.md rule 13), so the routes of the **user server** (`login`, `default
+regions`, `default logins`) and the **grid server** (`registration`) wait for shared settings: `docs/scaling.md` item 5 (a table or the shared store, read on each use or cached for a stated few seconds, ADR
+0032 point 4), done in stage 2 if no other brief has by then, with a two-copy test; otherwise the rows stay "blocked on scaling" and stage 5 does not remove the passthrough for them. The brief's scaling
+position per family stands: region-process families act on the process that answers (a region simulator is exempt from the principle, ADR 0029 point 3) and their jobs end with it; user-server and grid-server families are
+`scaling: shared-state`; the messaging server and Aperture host no admin API and get none here (the messaging server's two commands are classified not relevant in the table).
+
+## Consequences
+
+- An operator, a website or a script can do every operator task through typed, scoped, audited, confirmed routes; a token that may alert cannot stop the process or load an archive. The toolkit's
+  three actions (`alert general`, restart, quit) need `announce:write` and `process:control`, not `console:execute`.
+- The console stops being an interface anyone needs; deleting the passthrough removes the one place that parses a command line, and with it the scope equivalent to every scope.
+- Several OpenSim-era commands and the code behind them are proposed for deletion (stage 5, each with the owner's say-so and a test of absence): the XML object formats and `export`, the inventory archives, the
+  sun, wind and tree modules' commands, `show threads`, the dead handlers, `trust reload`, and the messaging server's two.
+- Two console behaviours are named bugs for the owner rather than carried into routes: `remove-region` deleting persisted objects, and `blacklist` adds deleting objects. The typed routes do not have them; the
+  console's behaviour changes only if the owner says so.
+- Brief 12's CLI and the toolkit recipe change at each stage; `docs/admin-api.md`, `docs/configuration.md` (`[AdminApi]`: `content_directory`, `job_retention_minutes`, the four rate limits,
+  `console_passthrough`), `docs/containers.md` (a volume at the content folder; the region stop is the API's), `docs/upgrading.md` and the toolkit recipe follow each stage.
+- A scope no route needs is dropped before it ships; a service token carries its scopes for life, so a scope list is expensive to change once tokens carry it: the owner reads the table before stage 1.
+
+## Rejected
+
+- A fan-out route on the user server for "all regions" (decision 13).
+- A typed route that builds or parses a command line, takes a server path, an arbitrary configuration key or a free-text command; `config set`, `config get`, `command-script` and `bypass permissions` as routes.
+- Upload or download of file bytes through the API (the administrator places files, decision 8).
+- Keeping the passthrough as an opt-in after stage 5, or any other remote way into the console (a web terminal, a "run command" job, a stream of command output). `GET /v1/diagnostics/log` is the process's log.
+- A per-region restart that ends the process, a typed route that deletes a region's objects to take it out of a process, and a route that sets one copy's memory behind a balancer.
+- Login tiers by god level and a scope table by number (ADR 0036).
+
+## Evidence
+
+- Read at `2be90d6a`: `InWorldz/Halcyon/HalcyonSimulator.cs` (`RegisterConsoleCommands` and the handlers), `OpenSimBase.cs` (`RemoveRegion`, `AddPluginCommands`), `OpenSim/Framework/Servers/BaseOpenSimServer.cs` and `MainServer.cs`,
+  `OpenSim/Region/Framework/Scenes/SceneManager.cs` (`CurrentOrFirstScene`, `ForEachCurrentScene`, `NukeObjectsOwnedBy`, `BlacklistOperation`) and `Scene.cs` (`DeleteAllSceneObjects`, `DeleteSceneObject`, the blacklist
+  file, `RestartNow`), the region modules' registrations, `OpenSim/Grid/UserServer/UserServerCommandModule.cs` and `Modules/UserLoginService.cs`, `OpenSim/Grid/GridServer/Modules/GridServerPlugin.cs` and
+  `GridXmlRpcModule.cs`, `OpenSim/Grid/MessagingServer/Main.cs`, `OpenSim/Framework/ThreadTracker.cs`, and `RemoteAdminStartup.cs` as it was before commit `708ccb81`.
+- A run on 2026-11-17 (the integration test project's grid on a MySQL container, a throwaway test not committed): `help all` of the simulator standalone (136 lines) and in grid mode (133), the user server (22), the grid
+  server (13) and the messaging server (12). The three lines only a standalone simulator has: `create user`, `reset user password`, `show password-stats`.
+- Not verified, and said where it matters: H2 by running (settled by reading), H3 (what the toolkit's grid manager calls: not re-read; ADR 0019 records `alert general`, restart and quit), the capability paths in `show http-handlers`,
+  H7 to H11 (stages 1 and 2).
