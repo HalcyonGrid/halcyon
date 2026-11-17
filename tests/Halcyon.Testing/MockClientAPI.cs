@@ -814,9 +814,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>The items sent to this client as an item's details (a viewer that must see what is stored).</summary>
+        public List<InventoryItemBase> InventoryItemDetails { get; } = new List<InventoryItemBase>();
+
         public void SendInventoryItemDetails(LibreMetaverse.UUID ownerID, InventoryItemBase item)
         {
-            
+            InventoryItemDetails.Add(item);
         }
 
         /// <summary>The items sent to this client as created or updated.</summary>
