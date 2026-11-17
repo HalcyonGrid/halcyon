@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -32,6 +33,16 @@ namespace Halcyon.ServiceHost.Tests.Contract
 
         /// <summary>A route of the service that needs the token and answers <c>GET</c> with 200 (<c>/offline/v1/status</c>).</summary>
         protected abstract string ServiceRoute { get; }
+
+        /// <summary>
+        /// What the service's exempt routes (<see cref="ServiceAppBuilder.ExemptFromToken"/>) answer with no token: one probe for each declared route, with a status that is
+        /// not 401. A service that declares none (the default, and the offline service) leaves this empty and the contract then proves that every path it might leave open
+        /// needs the token.
+        /// </summary>
+        protected virtual IEnumerable<ExemptProbe> ExemptProbes()
+        {
+            return Enumerable.Empty<ExemptProbe>();
+        }
 
         /// <summary>The running service, started before each test and disposed after it.</summary>
         protected ServiceApp App { get; private set; }
@@ -104,6 +115,12 @@ namespace Halcyon.ServiceHost.Tests.Contract
         public async Task NothingButTheHealthPathsIsOpenWhateverTheMethodAndHoweverThePathIsWritten()
         {
             await PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(BaseUrl, ServiceRoute);
+        }
+
+        [Test]
+        public async Task OnlyTheRoutesTheServiceDeclaredAreExemptFromTheTokenAndNothingNearThemIs()
+        {
+            await ExemptContract.Assert(BaseUrl, ServiceToken, App.TokenExemptions, ExemptProbes());
         }
     }
 }

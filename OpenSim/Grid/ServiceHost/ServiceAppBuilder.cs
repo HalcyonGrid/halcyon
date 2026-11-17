@@ -34,6 +34,7 @@ namespace Halcyon.ServiceHost
         private readonly string m_logTag;
         private readonly List<Action<IServiceCollection>> m_services = new List<Action<IServiceCollection>>();
         private readonly List<Action<IEndpointRouteBuilder>> m_routes = new List<Action<IEndpointRouteBuilder>>();
+        private readonly List<TokenExemptRoute> m_exempt = new List<TokenExemptRoute>();
         private IEnumerable<AdminApiRouteGroup> m_adminGroups;
         private IConfigSource m_adminEnvironment;
         private bool m_adminApi;
@@ -77,6 +78,23 @@ namespace Halcyon.ServiceHost
         public ServiceAppBuilder MapRoutes(Action<IEndpointRouteBuilder> map)
         {
             m_routes.Add(map ?? throw new ArgumentNullException(nameof(map)));
+            return this;
+        }
+
+        /// <summary>
+        /// Declares the routes that the token guard lets through without <c>Authorization: Bearer</c>: <b>none unless this is called</b>, and only from the service's
+        /// own code (never configuration or a request). A <see cref="TokenExemptionMode.Public"/> route is a page anyone may fetch; a
+        /// <see cref="TokenExemptionMode.SelfAuthenticated"/> one checks a credential of its own (the endpoint must answer a missing or wrong one with the host's
+        /// <c>401</c> bytes, <see cref="ServiceResponses.Unauthorized"/>). Everything else the host does still applies to them: the limits, the timeouts, the connection
+        /// limiter, the catch-all and the logging rules. The routes are mapped with <see cref="MapRoutes"/> as usual, and a request is let through only when one of them
+        /// matches an endpoint. docs/service-host.md, "Routes that need no token", has the rules and what a public route must do for itself.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">A route is null.</exception>
+        public ServiceAppBuilder ExemptFromToken(params TokenExemptRoute[] routes)
+        {
+            if (routes == null || routes.Any(route => route == null))
+                throw new ArgumentNullException(nameof(routes));
+            m_exempt.AddRange(routes);
             return this;
         }
 
@@ -177,7 +195,7 @@ namespace Halcyon.ServiceHost
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 
-                return new ServiceApp(app, Health, Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup), admin);
+                return new ServiceApp(app, Health, Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup), admin, m_exempt.ToArray());
             }
             catch
             {

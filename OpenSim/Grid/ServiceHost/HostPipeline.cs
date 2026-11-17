@@ -118,7 +118,7 @@ namespace Halcyon.ServiceHost
             }
 
             NoteRefusal(context);
-            await Write(context, StatusCodes.Status401Unauthorized, ServiceResponses.Unauthorized, challenge: true);
+            await ServiceResponses.WriteUnauthorizedAsync(context);
         }
 
         /// <summary>
@@ -148,12 +148,10 @@ namespace Halcyon.ServiceHost
             }
         }
 
-        private static Task Write(HttpContext context, int status, byte[] body, bool challenge = false)
+        private static Task Write(HttpContext context, int status, byte[] body)
         {
             context.Response.Clear();
             context.Response.StatusCode = status;
-            if (challenge)
-                context.Response.Headers.WWWAuthenticate = "Bearer";
             context.Response.ContentType = ServiceResponses.ContentType;
             context.Response.ContentLength = body.Length;
             return HttpMethods.IsHead(context.Request.Method) ? Task.CompletedTask : context.Response.Body.WriteAsync(body).AsTask();

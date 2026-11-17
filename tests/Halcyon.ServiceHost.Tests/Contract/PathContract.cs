@@ -61,26 +61,26 @@ namespace Halcyon.ServiceHost.Tests.Contract
         {
             Uri uri = new Uri(baseUrl);
 
-            Raw baseline = await Send(uri, "GET", route);
+            RawAnswer baseline = await Send(uri, "GET", route);
             NUnitAssert.That(baseline.Status, Is.EqualTo(401), "no token on a route of the service");
-            Raw baselineHead = await Send(uri, "HEAD", route);
+            RawAnswer baselineHead = await Send(uri, "HEAD", route);
             NUnitAssert.That(baselineHead.Status, Is.EqualTo(401), "HEAD of the same route");
 
             foreach (string path in NotTheHealthPaths)
             {
-                Raw answer = await Send(uri, "GET", path);
+                RawAnswer answer = await Send(uri, "GET", path);
                 AssertSame(baseline, answer, "GET " + path);
 
-                Raw head = await Send(uri, "HEAD", path);
+                RawAnswer head = await Send(uri, "HEAD", path);
                 AssertSame(baselineHead, head, "HEAD " + path);
             }
 
             foreach (string method in OtherMethods)
             {
-                Raw known = await Send(uri, method, route);
+                RawAnswer known = await Send(uri, method, route);
                 AssertSame(method == "HEAD" ? baselineHead : baseline, known, method + " " + route);
 
-                Raw unknown = await Send(uri, method, "/nothing/here");
+                RawAnswer unknown = await Send(uri, method, "/nothing/here");
                 AssertSame(method == "HEAD" ? baselineHead : baseline, unknown, method + " /nothing/here");
             }
 
@@ -92,63 +92,22 @@ namespace Halcyon.ServiceHost.Tests.Contract
             // And the three health paths are still open, with or without a query string: the exemption is for exactly those paths.
             foreach (string open in new[] { "/health/live", "/health/startup", "/health/ready", "/health/live?x=1", "/health/ready?token=x" })
             {
-                Raw health = await Send(uri, "GET", open);
+                RawAnswer health = await Send(uri, "GET", open);
                 NUnitAssert.That(health.Status, Is.AnyOf(200, 503), "GET " + open + " is open");
                 NUnitAssert.That(health.Body, Does.StartWith("{\"status\":\"").And.EndWith("\"}"), "GET " + open);
             }
         }
 
-        private static void AssertSame(Raw expected, Raw actual, string what)
+        private static void AssertSame(RawAnswer expected, RawAnswer actual, string what)
         {
             NUnitAssert.That(actual.Status, Is.EqualTo(401), what + " (the answer was: " + actual.Status + " " + actual.Body + ")");
             NUnitAssert.That(actual.Body, Is.EqualTo(expected.Body), what + " got a different body");
             NUnitAssert.That(actual.Headers, Is.EqualTo(expected.Headers), what + " got different headers");
         }
 
-        private sealed class Raw
+        private static Task<RawAnswer> Send(Uri uri, string method, string target, params string[] headerLines)
         {
-            public int Status;
-            public string Headers;
-            public string Body;
-        }
-
-        /// <summary>One request, written by hand with the target exactly as given, on a connection of its own.</summary>
-        private static async Task<Raw> Send(Uri uri, string method, string target, params string[] headerLines)
-        {
-            StringBuilder request = new StringBuilder();
-            request.Append(method).Append(' ').Append(target).Append(" HTTP/1.1\r\n");
-            request.Append("Host: ").Append(uri.Authority).Append("\r\n");
-            foreach (string line in headerLines)
-                request.Append(line).Append("\r\n");
-            request.Append("Connection: close\r\n\r\n");
-
-            using (TcpClient tcp = new TcpClient())
-            {
-                await tcp.ConnectAsync(uri.Host, uri.Port);
-                NetworkStream stream = tcp.GetStream();
-                await stream.WriteAsync(Encoding.ASCII.GetBytes(request.ToString()));
-
-                using (MemoryStream all = new MemoryStream())
-                {
-                    using (System.Threading.CancellationTokenSource timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15)))
-                        await stream.CopyToAsync(all, timeout.Token);
-
-                    string text = Encoding.UTF8.GetString(all.ToArray());
-                    int split = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
-                    NUnitAssert.That(split, Is.GreaterThan(0), method + " " + target + " got no answer: " + text);
-
-                    string[] lines = text.Substring(0, split).Split("\r\n");
-                    int status = int.Parse(lines[0].Split(' ')[1]);
-
-                    // Date differs between answers; Connection is ours.
-                    IEnumerable<string> headers = lines.Skip(1)
-                        .Where(h => !h.StartsWith("Date:", StringComparison.OrdinalIgnoreCase) && !h.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase))
-                        .Select(h => { int colon = h.IndexOf(':'); return h.Substring(0, colon).ToLowerInvariant() + ": " + h.Substring(colon + 1).Trim(); })
-                        .OrderBy(h => h, StringComparer.Ordinal);
-
-                    return new Raw { Status = status, Headers = String.Join("\n", headers), Body = text.Substring(split + 4) };
-                }
-            }
+            return RawHttp.Send(uri, method, target, headerLines);
         }
     }
 }

@@ -257,6 +257,81 @@ namespace Halcyon.ServiceHost.Tests
         }
     }
 
+    /// <summary>
+    /// A service that exempts routes from the token, as a real process (docs/service-host.md, "Routes that need no token"): the public pages and the hook answer with no
+    /// token, everything near them is refused with the one 401, the start-up log lists the templates, and a declaration the host refuses is a start-up failure.
+    /// </summary>
+    [TestFixture]
+    public class ExemptRoutesProcessTests
+    {
+        private ServiceProcessHarness m_harness;
+
+        [SetUp]
+        public void StartAHarness()
+        {
+            m_harness = new ServiceProcessHarness(HostProcessContractTests.TestServiceSpec);
+        }
+
+        [TearDown]
+        public void EndTheHarness()
+        {
+            m_harness?.Dispose();
+        }
+
+        private ChildProcess Start(string fault, int port)
+        {
+            return m_harness.Start(port, new Dictionary<string, string> { { "HALCYON_TESTSERVICE_FAULT", fault } });
+        }
+
+        [Test]
+        public async Task TheDeclaredRoutesAnswerWithNoTokenAndNothingNearThemDoesWhileTheLogListsThemAndNoSecret()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("exempt", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            string url = "http://127.0.0.1:" + port;
+
+            await ExemptContract.Assert(url, TestSettings.GoodToken, TestService.Exemptions(), new[]
+            {
+                new ExemptProbe("GET", "/pages/about"),
+                new ExemptProbe("HEAD", "/pages/about"),
+                new ExemptProbe("GET", "/terms"),
+                new ExemptProbe("HEAD", "/terms"),
+                new ExemptProbe("POST", "/hook/" + TestService.HookSecret + "/save/", 200, "{}"),
+            });
+            Assert.That(await m_harness.Get(url + "/test/ok"), Is.EqualTo(401), "the service's own route still needs the token");
+            Assert.That(await m_harness.Get(url + "/test/ok", withToken: true), Is.EqualTo(200));
+
+            string output = process.Output();
+            Assert.That(output, Does.Contain("GET,HEAD /pages/* (public)").And.Contain("GET /terms (public)").And.Contain("POST /hook/* (self-authenticated)"));
+            Assert.That(output, Does.Not.Contain(TestSettings.GoodToken));
+            Assert.That(output, Does.Not.Contain(TestService.HookSecret), "a request's path, and the secret in it, is never logged");
+        }
+
+        [Test]
+        public async Task AServiceThatDeclaresNothingRefusesEveryPathButTheHealthPathsEvenWithTheExemptionsCodeInTheSameExecutable()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start(String.Empty, port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            await ExemptContract.Assert("http://127.0.0.1:" + port, TestSettings.GoodToken, Array.Empty<TokenExemptRoute>(), Array.Empty<ExemptProbe>());
+            Assert.That(process.Output(), Does.Not.Contain("without the token"));
+        }
+
+        [TestCase("exempt-health", "GET /health/live")]
+        [TestCase("exempt-admin", "POST /v1/*")]
+        public void ADeclarationThatCollidesWithAReservedPathIsAFatalLineAndExitCodeThree(string fault, string template)
+        {
+            ChildProcess process = Start(fault, ChildProcess.FreeTcpPort());
+
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(30)), Is.True, process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(3), process.OutputTail());
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain(template).And.Contain("reserved"));
+            Assert.That(process.Output(), Does.Not.Contain(TestSettings.GoodToken));
+        }
+    }
+
     /// <summary>The process contract every service inherits, on the host's test service.</summary>
     public class HostProcessContractTests : ServiceProcessContractTests
     {

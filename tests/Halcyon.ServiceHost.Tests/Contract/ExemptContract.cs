@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using NUnitAssert = NUnit.Framework.Assert;
+
+namespace Halcyon.ServiceHost.Tests.Contract
+{
+    /// <summary>A request a service's own test knows its exempt route answers: with no <c>Authorization</c> header, the method and target (<c>GET /pages/about</c>) get this status.</summary>
+    public sealed class ExemptProbe
+    {
+        public ExemptProbe(string method, string target, int expectedStatus = 200, string body = null)
+        {
+            Method = method;
+            Target = target;
+            ExpectedStatus = expectedStatus;
+            Body = body;
+        }
+
+        public string Method { get; }
+
+        /// <summary>The request target as it is written, a path with or without a query string.</summary>
+        public string Target { get; }
+
+        /// <summary>The status the route answers: never 401, which the host's guard also gives (a test of a route that answered 401 would prove nothing).</summary>
+        public int ExpectedStatus { get; }
+
+        public string Body { get; }
+
+        public string Path { get { int query = Target.IndexOf('?'); return query < 0 ? Target : Target.Substring(0, query); } }
+    }
+
+    /// <summary>
+    /// What a service that exempts routes from the token (<see cref="ServiceAppBuilder.ExemptFromToken"/>) must still prove, and what a service that exempts none must
+    /// prove as well: <b>nothing is open but what was declared, and nothing near it is</b>. The requests are written on the wire by hand (<see cref="RawHttp"/>).
+    /// <list type="bullet">
+    /// <item>With no exemption declared, every path a service might be tempted to leave open gets the one <c>401</c>, byte for byte, with any method.</item>
+    /// <item>With exemptions: each declared route has a probe that is let through with no token and gets the status the route gives; every other method on it, and
+    /// every near-miss of the declared path (a trailing <c>/</c> or <c>.</c>, another case, <c>//</c>, an encoded <c>?</c>, <c>;</c>, <c>%2e</c>, a prefix without its slash, a sibling
+    /// that begins with the prefix's letters, a way up out of the prefix, an escaped <c>/</c>, an encoded letter that is not ASCII, a very long name) gets the identical
+    /// <c>401</c> of an unknown path.</item>
+    /// <item>The token presented to an exempt route is not echoed in its answer.</item>
+    /// </list>
+    /// </summary>
+    public static class ExemptContract
+    {
+        private const string UnknownPath = "/nothing/here";
+
+        /// <summary>Where a service with no exemption might leave something open: the pages and hooks the planned services have.</summary>
+        private static readonly string[] TemptingPaths =
+        {
+            "/", "/splash", "/terms", "/about", "/help", "/status", "/destinations", "/pages/about", "/public/", "/static/x.css",
+            "/offline/secret/SaveMessage/", "/hook/secret/save/", "/robots.txt", "/favicon.ico", "/.well-known/x",
+        };
+
+        private static readonly string[] AllMethods = { "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE" };
+
+        /// <param name="baseUrl">The service's address.</param>
+        /// <param name="token">The service's token.</param>
+        /// <param name="declared">What the running service declared (<c>ServiceApp.TokenExemptions</c>).</param>
+        /// <param name="probes">What the service's own test says its exempt routes answer.</param>
+        public static async Task Assert(string baseUrl, string token, IReadOnlyList<TokenExemptRoute> declared, IEnumerable<ExemptProbe> probes)
+        {
+            Uri uri = new Uri(baseUrl);
+            List<ExemptProbe> probeList = probes.ToList();
+
+            RawAnswer baseline = await RawHttp.Send(uri, "GET", UnknownPath);
+            NUnitAssert.That(baseline.Status, Is.EqualTo(401), "an unknown path with no token");
+            RawAnswer baselineHead = await RawHttp.Send(uri, "HEAD", UnknownPath);
+            NUnitAssert.That(baselineHead.Status, Is.EqualTo(401));
+
+            if (declared.Count == 0)
+            {
+                NUnitAssert.That(probeList, Is.Empty, "the service declares no exempt route, so there is nothing for a probe to prove");
+                foreach (string path in TemptingPaths)
+                {
+                    foreach (string method in AllMethods)
+                        AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, method, path), method, path);
+                }
+                return;
+            }
+
+            foreach (TokenExemptRoute route in declared)
+            {
+                // Each declared route is shown to pass the guard: a probe that it matches, with a status that is not the guard's own.
+                List<ExemptProbe> mine = probeList.Where(p => p.ExpectedStatus != 401 && route.Matches(p.Method, p.Path)).ToList();
+                NUnitAssert.That(mine, Is.Not.Empty, "the exempt route " + route.Template + " has no probe that proves it passes the guard: add an ExemptProbe for it that is not a 401");
+
+                foreach (ExemptProbe probe in mine)
+                {
+                    RawAnswer answer = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body);
+                    NUnitAssert.That(answer.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with no token (" + answer.Body + ")");
+
+                    // The token a caller sends to a route that does not need it is not sent back.
+                    RawAnswer withToken = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body, "Authorization: Bearer " + token);
+                    NUnitAssert.That(withToken.Text, Does.Not.Contain(token), probe.Method + " " + probe.Target + " echoed the token it was sent");
+                    NUnitAssert.That(withToken.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with the token");
+                }
+
+                // Every other method on a path the route covers.
+                ExemptProbe example = mine[0];
+                foreach (string method in AllMethods.Where(m => !route.Methods.Contains(m)))
+                    AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, method, example.Path, method == "POST" ? "{}" : null), method, example.Path);
+                AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, route.Methods[0].ToLowerInvariant(), example.Path), route.Methods[0].ToLowerInvariant(), example.Path);
+
+                // And every way of writing something close to the declared path.
+                foreach (string target in NearMisses(route, example.Path))
+                {
+                    foreach (string method in route.Methods)
+                        AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, method, target, method == "POST" ? "{}" : null), method, target);
+                }
+            }
+
+            // The service's own token-protected paths and the health lookalikes are still what they were: PathContract proves those.
+        }
+
+        /// <summary>
+        /// The paths that are not the route's and must be refused. An exact path is varied as a whole; a prefix is varied in its own part and the name under it is left
+        /// alone, because what comes under a prefix is the service's to answer.
+        /// </summary>
+        public static IEnumerable<string> NearMisses(TokenExemptRoute route, string examplePath)
+        {
+            string path = route.Path;
+            string upper = path.ToUpperInvariant();
+            string swapped = String.Concat(path.Select(c => Char.IsLower(c) ? Char.ToUpperInvariant(c) : c));
+            List<string> misses = new List<string>();
+
+            if (!route.IsPrefix)
+            {
+                misses.Add(path.EndsWith("/", StringComparison.Ordinal) ? path.TrimEnd('/') : path + "/");
+                misses.Add(path + ".");
+                misses.Add(path + "x");
+                misses.Add(path + "%2e");
+                misses.Add(path + "%3Fx");
+                misses.Add(path + "%3F");
+                misses.Add(path + ";x");
+                misses.Add(path + "%23x");
+                misses.Add(path + "%20");
+                misses.Add(path + "%2F");
+                misses.Add(path + "//");
+                misses.Add(path.Substring(0, path.Length - 1));
+                misses.Add("/" + path);
+                misses.Add(path.Replace("/", "//"));
+                misses.Add(path.Replace("/", "%2F"));
+                misses.Add(path + "%C3%A9");
+                if (path.Length > 3)
+                    misses.Add(path.Substring(0, 2) + "%2e" + path.Substring(2));
+            }
+            else
+            {
+                string stem = path.TrimEnd('/');
+                misses.Add(stem);                                         // the prefix without its slash
+                misses.Add(stem + "X/" + "a");                            // a sibling that begins with the same letters
+                misses.Add(stem + "X");
+                misses.Add(stem + ".");
+                misses.Add("/" + stem + "/a");                            // //pages/a
+                misses.Add(stem.Replace("/", "//") + "/a");
+                misses.Add(stem.Replace("/", "%2F") + "/a");
+                misses.Add(stem + "%2F" + "a");
+                misses.Add(stem + "%3Fx/a");
+            }
+
+            // Case: only where it makes a different path.
+            if (upper != path)
+                misses.Add(upper + (route.IsPrefix ? "a" : String.Empty));
+            if (swapped != path)
+                misses.Add(swapped + (route.IsPrefix ? "a" : String.Empty));
+
+            if (route.IsPrefix)
+            {
+                // Ways up out of the prefix, and ways of writing the name that are not a name: all of them end up outside it or are not clean.
+                misses.Add(path + "../health");                          // /pages/../health: a health lookalike, normalised away from the prefix
+                misses.Add(path + "../" + UnknownPath.TrimStart('/'));
+                misses.Add(path + "%2e%2e/" + UnknownPath.TrimStart('/'));
+                misses.Add(path + "..%2f" + UnknownPath.TrimStart('/'));
+                misses.Add(path + "%2e%2e%2f" + UnknownPath.TrimStart('/'));
+                misses.Add(path + "a//b");
+                misses.Add(path + "a%3Fb");
+                misses.Add(path + "a;b");
+                misses.Add(path + "a%2Fb");
+                misses.Add(path + "a%5Cb");
+                misses.Add(path + "a%C3%A9");
+                misses.Add(path + "a%20b");
+                misses.Add(path + new string('a', TokenExemptRoute.MaximumPathLength));
+            }
+
+            return misses.Distinct(StringComparer.Ordinal).Where(m => m != path && m != examplePath);
+        }
+
+        private static void AssertRefused(RawAnswer baseline, RawAnswer baselineHead, RawAnswer actual, string method, string target)
+        {
+            RawAnswer expected = method == "HEAD" ? baselineHead : baseline;
+            string what = method + " " + (target.Length > 80 ? target.Substring(0, 80) + "..." : target);
+            NUnitAssert.That(actual.Status, Is.EqualTo(401), what + " must be refused (the answer was " + actual.Status + " " + actual.Body + ")");
+            NUnitAssert.That(actual.Body, Is.EqualTo(expected.Body), what + " got a different body from an unknown path's");
+            NUnitAssert.That(actual.Headers, Is.EqualTo(expected.Headers), what + " got different headers from an unknown path's");
+        }
+    }
+}

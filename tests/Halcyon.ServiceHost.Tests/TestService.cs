@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -81,6 +84,60 @@ namespace Halcyon.ServiceHost.Tests
 #pragma warning disable CS0162
                 return "unreachable";
 #pragma warning restore CS0162
+            });
+        }
+
+        /// <summary>The secret in the path of the self-authenticated route, as a bridge's would be: at least 32 URL-safe characters.</summary>
+        public const string HookSecret = "hook-secret-0123456789-abcdefghij_KLMN";
+
+        /// <summary>
+        /// What the exempting variant of the service declares: a prefix of public pages, one exact public page, and a prefix for a route that
+        /// authenticates itself with a secret in the path (the shape of a region's call to <c>OfflineMessageURL</c>, which cannot send a header).
+        /// </summary>
+        public static TokenExemptRoute[] Exemptions()
+        {
+            return new[]
+            {
+                TokenExemptRoute.Prefix("/pages/", TokenExemptionMode.Public, "GET", "HEAD"),
+                TokenExemptRoute.Exact("/terms", TokenExemptionMode.Public, "GET", "HEAD"),
+                TokenExemptRoute.Prefix("/hook/", TokenExemptionMode.SelfAuthenticated, "POST"),
+            };
+        }
+
+        /// <summary>Declares <see cref="Exemptions"/> and maps what they serve. Apart from these the service is as it always was: every other path needs the token.</summary>
+        public static void DeclareExemptions(ServiceAppBuilder builder)
+        {
+            builder.ExemptFromToken(Exemptions());
+            builder.MapRoutes(app =>
+            {
+                string[] getAndHead = { "GET", "HEAD" };
+                app.MapMethods("/pages/{name}", getAndHead, (string name) =>
+                {
+                    if (name == "boom")
+                        throw new FakeDatabaseException(SecretSql + " -- for " + name);
+                    return Results.Text("page " + name);
+                });
+                // Honours the request timeout like any route that passes RequestAborted on.
+                app.MapGet("/pages/slow", async (HttpContext context) =>
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);
+                    return "late";
+                });
+                app.MapMethods("/terms", getAndHead, () => Results.Text("terms"));
+
+                // A self-authenticated route: checks its own secret in constant time, refuses with the host's own 401 bytes, and only then says the connection is a caller's.
+                app.MapPost("/hook/{secret}/save/", async (HttpContext context, string secret) =>
+                {
+                    if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(secret)), SHA256.HashData(Encoding.UTF8.GetBytes(HookSecret))))
+                    {
+                        await ServiceResponses.WriteUnauthorizedAsync(context);
+                        return Results.Empty;
+                    }
+                    context.MarkConnectionAuthenticated();
+                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
+                        await reader.ReadToEndAsync();
+                    return Results.Text("saved");
+                });
             });
         }
 
