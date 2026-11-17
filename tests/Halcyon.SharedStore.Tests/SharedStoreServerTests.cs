@@ -118,9 +118,9 @@ namespace Halcyon.SharedStore.Tests
             using SharedStoreConnection connection = Open(SharedStoreFeatures.Counters);
             RedisKey key = SharedKeys.Throttle.Key("test:counter:" + Guid.NewGuid().ToString("N"));
 
-            Assert.That(await connection.IncrementAsync(key, TimeSpan.FromSeconds(30)), Is.EqualTo(1));
-            Assert.That(await connection.IncrementAsync(key, TimeSpan.FromSeconds(30)), Is.EqualTo(2));
-            Assert.That(await connection.IncrementAsync(key, TimeSpan.FromSeconds(30)), Is.EqualTo(3));
+            Assert.That((await connection.IncrementAsync(key, TimeSpan.FromSeconds(30))).Count, Is.EqualTo(1));
+            Assert.That((await connection.IncrementAsync(key, TimeSpan.FromSeconds(30))).Count, Is.EqualTo(2));
+            Assert.That((await connection.IncrementAsync(key, TimeSpan.FromSeconds(30))).Count, Is.EqualTo(3));
 
             TimeSpan? ttl = (await connection.GetWithTtlAsync(key)).Ttl;
             Assert.That(ttl, Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromSeconds(30)));
@@ -128,7 +128,7 @@ namespace Halcyon.SharedStore.Tests
             RedisKey brief = SharedKeys.Throttle.Key("test:counter:" + Guid.NewGuid().ToString("N"));
             await connection.IncrementAsync(brief, TimeSpan.FromMilliseconds(300));
             await Task.Delay(800);
-            Assert.That(await connection.IncrementAsync(brief, TimeSpan.FromSeconds(30)), Is.EqualTo(1), "the window lapsed");
+            Assert.That((await connection.IncrementAsync(brief, TimeSpan.FromSeconds(30))).Count, Is.EqualTo(1), "the window lapsed");
         }
 
         [Test]

@@ -191,7 +191,7 @@ namespace Halcyon.SharedStore.Tests
         public async Task TheProbeNamesTheFamilyAConsumerNeedsAndTheServerRefuses()
         {
             // An ACL user that may run everything but the sorted-set commands.
-            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited on >" + Canary + " ~* &* +@all -@sortedset");
+            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-@sortedset");
             await server.StartAsync();
             try
             {
@@ -220,7 +220,7 @@ namespace Halcyon.SharedStore.Tests
         [Category("Integration")]
         public async Task TheProbeNamesTheStringFamilyWhenTheServerRefusesAStringCommandEveryConnectionNeeds()
         {
-            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited on >" + Canary + " ~* &* +@all -pexpireat -pttl");
+            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-pexpireat", "-pttl");
             await server.StartAsync();
             try
             {

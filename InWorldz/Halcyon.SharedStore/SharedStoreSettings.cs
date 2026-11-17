@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using Halcyon.Configuration;
+using OpenSim.Framework;
 
 namespace Halcyon.SharedStore
 {
@@ -24,36 +26,117 @@ namespace Halcyon.SharedStore
         internal bool ConnectionFromEnvironment { get; set; }
 
         /// <summary>Whether a connection or a file is named: every consumer in the process then uses the store.</summary>
-        public bool IsConfigured { get { throw new NotImplementedException(); } }
+        public bool IsConfigured
+        {
+            get { return !String.IsNullOrWhiteSpace(Connection) || !String.IsNullOrWhiteSpace(ConnectionFile); }
+        }
 
         public static SharedStoreSettings FromConfig(IConfigSource source)
         {
-            throw new NotImplementedException();
+            return FromConfig(source, Environment.GetEnvironmentVariables());
         }
 
         /// <param name="environment">The process's environment variables, to tell whether the connection came from them.</param>
         public static SharedStoreSettings FromConfig(IConfigSource source, IDictionary environment)
         {
-            throw new NotImplementedException();
+            SharedStoreSettings settings = new SharedStoreSettings();
+
+            IConfig config = source == null ? null : source.Configs[Section];
+            if (config == null)
+                return settings;
+
+            settings.Connection = config.GetString("connection", settings.Connection);
+            settings.ConnectionFile = config.GetString("connection_file", settings.ConnectionFile);
+
+            if (!String.IsNullOrEmpty(settings.Connection) && environment != null)
+            {
+                IConfig fromEnvironment = new EnvironmentConfigSource(environment).Configs[Section];
+                settings.ConnectionFromEnvironment = fromEnvironment != null
+                    && String.Equals(fromEnvironment.Get("connection"), settings.Connection, StringComparison.Ordinal);
+            }
+
+            return settings;
         }
 
-        /// <summary>A path from the settings, relative to the configuration directory unless it is absolute.</summary>
+        /// <summary>A path from the settings, relative to the configuration directory (AGENTS.md rule 11) unless it is absolute.</summary>
         public static string ResolvePath(string path)
         {
-            throw new NotImplementedException();
+            if (String.IsNullOrWhiteSpace(path))
+                return path;
+            return Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(Util.configDir(), path));
         }
 
-        /// <summary>The connection to use. A secret: the caller must not log it.</summary>
+        /// <summary>
+        /// The connection to use: <see cref="Connection"/>, or the content of <see cref="ConnectionFile"/>. Empty when neither is set.
+        /// A secret: the caller must not log it.
+        /// </summary>
         /// <exception cref="ConfigException">The file cannot be read. The message names the file, never its content.</exception>
         public string EffectiveConnection()
         {
-            throw new NotImplementedException();
+            if (!String.IsNullOrWhiteSpace(Connection))
+                return Connection.Trim();
+
+            if (String.IsNullOrWhiteSpace(ConnectionFile))
+                return String.Empty;
+
+            string path = ResolvePath(ConnectionFile);
+            try
+            {
+                return File.ReadAllText(path).Trim();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException || e is ArgumentException)
+            {
+                throw new ConfigException("[SharedStore] connection_file " + path + " cannot be read (" + e.GetType().Name + ").");
+            }
+        }
+
+        private static bool CarriesPassword(string connection)
+        {
+            foreach (string part in connection.Split(','))
+            {
+                string option = part.Trim();
+                if (option.StartsWith("password", StringComparison.OrdinalIgnoreCase) && option.IndexOf('=') > 0)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>What stops a process using the store, as sentences for the log; empty when it can. Never contains a secret.</summary>
         public IEnumerable<string> Problems()
         {
-            throw new NotImplementedException();
+            bool inline = !String.IsNullOrWhiteSpace(Connection);
+            bool fromFile = !String.IsNullOrWhiteSpace(ConnectionFile);
+
+            if (inline && fromFile)
+            {
+                yield return "[SharedStore] connection and connection_file are both set; set one.";
+                yield break;
+            }
+
+            if (inline && !ConnectionFromEnvironment && CarriesPassword(Connection))
+            {
+                yield return "[SharedStore] connection carries a password and is in a configuration file. Set it in the environment "
+                    + "variable HALCYON__SHAREDSTORE__CONNECTION, or put it in a file of its own and name that file in connection_file.";
+            }
+
+            if (fromFile)
+            {
+                string content = null;
+                string readError = null;
+                try
+                {
+                    content = EffectiveConnection();
+                }
+                catch (ConfigException e)
+                {
+                    readError = e.Message;
+                }
+
+                if (readError != null)
+                    yield return readError;
+                else if (String.IsNullOrWhiteSpace(content))
+                    yield return "[SharedStore] connection_file " + ResolvePath(ConnectionFile) + " is empty.";
+            }
         }
     }
 }
