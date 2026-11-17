@@ -35,42 +35,52 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Starts the real simulator executable, standalone, against the MySQL container, with
-    /// assets on local disk or on the WHIP server and the Jolt physics engine, and waits for it
-    /// to answer HTTP. This is the test that notices when start-up wiring breaks.
+    /// Starts the real simulator executable as a region of a grid (the user, grid and messaging servers run beside it, one set for the whole
+    /// fixture) against the MySQL container, with assets on local disk or on the WHIP server and the Jolt physics engine, and waits for it
+    /// to answer HTTP. This is the test that notices when start-up wiring breaks. (Until handoff brief 47 these tests ran a standalone
+    /// simulator; ADR 0040 removes that mode, so the same claims are made of a grid region.)
     /// </summary>
     [TestFixture]
     public class SimulatorBootTests
     {
-        private string m_runDirectory;
+        private TestGrid m_grid;
         private ChildProcess m_simulator;
+
+        [OneTimeSetUp]
+        public async Task StartTheGridServers()
+        {
+            m_grid = await TestGrid.Start();
+        }
+
+        [OneTimeTearDown]
+        public void StopTheGridServers()
+        {
+            m_grid?.Dispose();
+            m_grid = null;
+        }
 
         [TearDown]
         public void StopSimulator()
         {
-            if (m_simulator != null)
-            {
-                m_simulator.Dispose();
-                m_simulator = null;
-            }
-
-            if (m_runDirectory != null && Directory.Exists(m_runDirectory))
-            {
-                try { Directory.Delete(m_runDirectory, true); } catch (IOException) { }
-            }
+            m_simulator?.Dispose();
+            m_simulator = null;
         }
 
-        [TestCase(false, TestName = "StandaloneSimulatorStartsAndAnswersHttp(assets on local disk)")]
-        [TestCase(true, TestName = "StandaloneSimulatorStartsAndAnswersHttp(assets on a WHIP server)")]
-        public async Task StandaloneSimulatorStartsAndAnswersHttp(bool assetsOnWhip)
+        /// <summary>A region process reaches HTTP before the region exists; /health/live answers as soon as it does (a grid region has no get_grid_info: the user server serves that).</summary>
+        private static string Live(int httpPort)
+        {
+            return "http://127.0.0.1:" + httpPort + "/health/live";
+        }
+
+        [TestCase(false, TestName = "SimulatorStartsAndAnswersHttp(assets on local disk)")]
+        [TestCase(true, TestName = "SimulatorStartsAndAnswersHttp(assets on a WHIP server)")]
+        public async Task SimulatorStartsAndAnswersHttp(bool assetsOnWhip)
         {
             int httpPort = ChildProcess.FreeTcpPort();
-            int regionPort = ChildProcess.FreeUdpPort();
 
-            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, assetsOnWhip ? WhipServer.Url : null, null, Guid.NewGuid());
-            m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), assetsOnWhip ? WhipServer.Url : null, regionX: TestGrid.UniqueRegionX());
 
-            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForHttp(Live(httpPort), TimeSpan.FromSeconds(120));
 
             // Answering HTTP comes before the region is created; give region start-up a
             // moment, then make sure nothing fell over.
@@ -100,13 +110,10 @@ namespace Halcyon.IntegrationTests
         public async Task ASimulatorWithNoEconomySectionStartsAsAFreeEconomy()
         {
             int httpPort = ChildProcess.FreeTcpPort();
-            int regionPort = ChildProcess.FreeUdpPort();
 
-            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), null,
-                config => config.Configs.Remove(config.Configs["Economy"]));
-            m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), null, config => config.Configs.Remove(config.Configs["Economy"]), TestGrid.UniqueRegionX());
 
-            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForHttp(Live(httpPort), TimeSpan.FromSeconds(120));
             await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
             await Task.Delay(TimeSpan.FromSeconds(10));
 
@@ -122,14 +129,11 @@ namespace Halcyon.IntegrationTests
         /// aperture_server_caps_token stops at start-up and the log names the setting.
         /// </summary>
         [Test]
-        public async Task TheSimulatorRefusesToStartWithoutAnApertureToken()
+        public void TheSimulatorRefusesToStartWithoutAnApertureToken()
         {
             int httpPort = ChildProcess.FreeTcpPort();
-            int regionPort = ChildProcess.FreeUdpPort();
 
-            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), null,
-                config => config.Configs["Startup"].Remove("aperture_server_caps_token"));
-            m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), null, config => config.Configs["Startup"].Remove("aperture_server_caps_token"), TestGrid.UniqueRegionX());
 
             Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
             Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
@@ -141,18 +145,15 @@ namespace Halcyon.IntegrationTests
         /// arrives as a HALCYON__SECTION__KEY environment variable. The simulator has to reach the databases with them.
         /// </summary>
         [Test]
-        public async Task StandaloneSimulatorTakesItsDatabaseSettingsFromTheEnvironment()
+        public async Task SimulatorTakesItsDatabaseSettingsFromTheEnvironment()
         {
             int httpPort = ChildProcess.FreeTcpPort();
-            int regionPort = ChildProcess.FreeUdpPort();
             Dictionary<string, string> environment = new Dictionary<string, string>();
 
-            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), environment);
-            Assert.That(File.ReadAllText(Path.Combine(m_runDirectory, "Halcyon.toml")), Does.Not.Contain(HalcyonDatabase.CoreConnectionString), "the file must not hold the secret");
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), regionX: TestGrid.UniqueRegionX(), environment: environment);
+            Assert.That(File.ReadAllText(Path.Combine(m_grid.RunDirectoryOf(m_simulator), "Halcyon.toml")), Does.Not.Contain(HalcyonDatabase.CoreConnectionString), "the file must not hold the secret");
 
-            m_simulator = new ChildProcess("Halcyon", "Halcyon", m_runDirectory, new[] { "-background=true" }, environment);
-
-            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForHttp(Live(httpPort), TimeSpan.FromSeconds(120));
             await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
             await Task.Delay(TimeSpan.FromSeconds(10));
 

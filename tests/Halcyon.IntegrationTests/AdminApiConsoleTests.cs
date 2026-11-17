@@ -20,9 +20,11 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The admin API's console routes end to end (handoff brief 10 stage 4 item 3): the real simulator, standalone, with the
-    /// API on and its tokens in a Valkey container; a god-level account logs in, runs a console command and gets its output,
-    /// streams the console, revokes its tokens, and the next call is refused at once and the stream ends.
+    /// The admin API's console routes end to end (handoff brief 10 stage 4 item 3): a grid region (the user, grid and messaging servers beside it,
+    /// one set for the fixture) with the API on, and the user server's API on too, both with their tokens in one Valkey container, as in a grid.
+    /// A god-level account logs in at the user server (a region serves no <c>auth</c>), takes its token to the region, runs a console command and gets
+    /// its output, streams the console, revokes its tokens, and the next call is refused at once and the stream ends. (Until handoff brief 47 the simulator
+    /// here was standalone and served the login itself; ADR 0040 removes that mode.)
     /// </summary>
     [TestFixture]
     public class AdminApiConsoleTests
@@ -33,7 +35,8 @@ namespace Halcyon.IntegrationTests
         private const string Password = "console-test-password";
 
         private IContainer m_valkey;
-        private string m_runDirectory;
+        private TestGrid m_grid;
+        private HttpClient m_users;
         private ChildProcess m_simulator;
 
         [OneTimeSetUp]
@@ -47,11 +50,29 @@ namespace Halcyon.IntegrationTests
                 .Build();
             using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             await m_valkey.StartAsync(timeout.Token);
+
+            // The user server serves auth, the access routes and the regions group; its token store is the Valkey every region shares.
+            int usersApiPort = ChildProcess.FreeTcpPort();
+            m_grid = await TestGrid.Start(userServerEnvironment: new Dictionary<string, string>
+            {
+                ["HALCYON__ADMINAPI__ENABLED"] = "true",
+                ["HALCYON__ADMINAPI__LISTEN"] = "127.0.0.1:" + usersApiPort,
+                ["HALCYON__ADMINAPI__TOKEN_STORE"] = "resp",
+                // A login idles out after a minute (the least the setting takes), which the stream test below needs; the login is the user server's, so the setting is too.
+                ["HALCYON__ADMINAPI__SESSION_IDLE_MINUTES"] = "1",
+                ["HALCYON__SHAREDSTORE__CONNECTION"] = Resp,
+            });
+            await m_grid.UserServer.WaitForOutput("[ADMIN API]: Listening on", TimeSpan.FromSeconds(60));
+            m_users = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + usersApiPort), Timeout = TimeSpan.FromSeconds(60) };
         }
+
+        private string Resp { get { return m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379); } }
 
         [OneTimeTearDown]
         public async Task StopValkey()
         {
+            m_users?.Dispose();
+            m_grid?.Dispose();
             if (m_valkey != null)
                 await m_valkey.DisposeAsync();
         }
@@ -61,10 +82,6 @@ namespace Halcyon.IntegrationTests
         {
             m_simulator?.Dispose();
             m_simulator = null;
-            if (m_runDirectory != null && Directory.Exists(m_runDirectory))
-            {
-                try { Directory.Delete(m_runDirectory, true); } catch (IOException) { }
-            }
         }
 
         private static HttpRequestMessage With(HttpMethod method, string path, string token, object json = null)
@@ -78,10 +95,10 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// Starts the standalone simulator with the API on (tokens in the Valkey container), a god-level account registered, and
-        /// waits for its listener.
+        /// Starts a grid region with the API on (tokens in the Valkey container the user server shares), a god-level account registered, and
+        /// waits for its listener. The client returned is the region's; the user server's is <c>m_users</c>.
         /// </summary>
-        private async Task<(HttpClient Http, UUID Admin, string Last, string Resp, int ApiPort)> StartSimulator(Action<Halcyon.Configuration.IConfig> moreApiSettings = null)
+        private async Task<(HttpClient Http, UUID Admin, string Last, string Resp, int ApiPort)> StartSimulator()
         {
             string last = WebsiteAccountTests.UniqueSurname();
             // The website's owner: god level 250 by a direct write to users, as the toolkit does. God level gives nothing in the API (ADR 0036), so the
@@ -90,10 +107,9 @@ namespace Halcyon.IntegrationTests
             AdminAccessSupport.GrantEverything(admin);
 
             int httpPort = ChildProcess.FreeTcpPort();
-            int regionPort = ChildProcess.FreeUdpPort();
             int apiPort = ChildProcess.FreeTcpPort();
-            string resp = m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379);
-            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), null, config =>
+            string resp = Resp;
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), null, config =>
             {
                 Halcyon.Configuration.IConfig api = config.Configs["AdminApi"] ?? config.AddConfig("AdminApi");
                 api.Set("enabled", true);
@@ -101,11 +117,9 @@ namespace Halcyon.IntegrationTests
                 api.Set("token_store", "resp");
                 Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
                 store.Set("connection", resp);
-                moreApiSettings?.Invoke(api);
-            });
-            m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
+            }, TestGrid.UniqueRegionX());
 
-            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/health/live", TimeSpan.FromSeconds(120));
             await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
             await m_simulator.WaitForOutput("[ADMIN API]: Listening on", TimeSpan.FromSeconds(60));
 
@@ -113,11 +127,12 @@ namespace Halcyon.IntegrationTests
             return (http, admin, last, resp, apiPort);
         }
 
-        private async Task<string> Login(HttpClient http, string last)
+        /// <summary>Logs in at the user server (the region serves no <c>auth</c>); the token works at the region through the shared store.</summary>
+        private async Task<string> Login(string last)
         {
-            using HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password });
+            using HttpResponseMessage login = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password });
             string body = await login.Content.ReadAsStringAsync();
-            Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body + "\n" + m_simulator.OutputTail());
+            Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body + "\n" + m_grid.UserServer.OutputTail() + "\n" + m_simulator.OutputTail());
             return JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
         }
 
@@ -152,10 +167,18 @@ namespace Halcyon.IntegrationTests
             (HttpClient httpClient, UUID admin, string last, string resp, _) = await StartSimulator();
             using HttpClient http = httpClient;
 
+            // A grid region serves tokens and the console and nothing else: its accounts are the user server's, which serves auth, the access routes and the regions.
             using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
-                Assert.That(await capabilities.Content.ReadAsStringAsync(), Does.Contain("\"console\""), m_simulator.OutputTail());
+            {
+                JsonElement groups = JsonDocument.Parse(await capabilities.Content.ReadAsStringAsync()).RootElement.GetProperty("groups");
+                Assert.That(groups.EnumerateArray().Select(e => e.GetString()), Is.EquivalentTo(new[] { "tokens", "console" }), m_simulator.OutputTail());
+            }
+            using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password }))
+                Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a region serves no auth");
+            using (HttpResponseMessage usersCapabilities = await m_users.GetAsync("/v1/capabilities"))
+                Assert.That(await usersCapabilities.Content.ReadAsStringAsync(), Does.Contain("\"auth\""), "the user server serves it");
 
-            string token = await Login(http, last);
+            string token = await Login(last);
 
             // The stream, opened before the command so it sees the command's lines as they are written.
             using HttpRequestMessage streamRequest = With(HttpMethod.Get, "/v1/console/stream", token);
@@ -192,17 +215,20 @@ namespace Halcyon.IntegrationTests
                 Assert.That(body, Does.Contain("forbidden_command"), refused + ": " + body);
             }
 
-            // A command line that holds a secret (a new account's password) leaves it nowhere: not in the answer, not in the console
-            // stream, not in the process's log (the line itself is never logged; the audit line names the command only).
+            // A command line that holds a secret leaves it nowhere: not in the answer, not in the console stream, not in the process's log (the
+            // line itself is never logged; the audit line names the command only). A region has no "create user" (accounts are made on the user server), so
+            // the line the old test sent is now one the region does not know, and a known command carries the secret as an argument too: both paths are the route's.
             string secretLast = WebsiteAccountTests.UniqueSurname();
             const string NewPassword = "n3w-account-s3cret-pw";
-            using (HttpRequestMessage create = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "create user Secret " + secretLast + " " + NewPassword + " 1000 1000 secret-" + secretLast + "@example.org" }))
-            using (HttpResponseMessage created = await http.SendAsync(create))
+            foreach (string line in new[] { "show regions " + NewPassword, "create user Secret " + secretLast + " " + NewPassword + " 1000 1000 secret-" + secretLast + "@example.org" })
             {
-                string body = await created.Content.ReadAsStringAsync();
-                Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-                Assert.That(JsonDocument.Parse(body).RootElement.GetProperty("status").GetString(), Is.EqualTo("completed"), body + m_simulator.OutputTail());
-                Assert.That(body, Does.Not.Contain(NewPassword), "the password is in the command's answer");
+                using (HttpRequestMessage create = With(HttpMethod.Post, "/v1/console/commands", token, new { command = line }))
+                using (HttpResponseMessage created = await http.SendAsync(create))
+                {
+                    string body = await created.Content.ReadAsStringAsync();
+                    Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+                    Assert.That(body, Does.Not.Contain(NewPassword), "the password is in the command's answer: " + line);
+                }
             }
 
             // The same line arrives on the stream (after the scrollback of start-up's lines).
@@ -268,10 +294,10 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AStreamEndsWhenItsTokenIsRevokedOneByOneAndWhenItsLoginLapses()
         {
-            // A login idles out after a minute (the least the setting takes): an open stream must not keep it alive.
-            (HttpClient httpClient, _, string last, _, _) = await StartSimulator(api => api.Set("session_idle_minutes", 1));
+            // A login idles out after a minute (the user server's setting for this fixture): an open stream at the region must not keep it alive.
+            (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
             using HttpClient http = httpClient;
-            string login = await Login(http, last);
+            string login = await Login(last);
 
             // A service token with console:read, revoked by its identifier (not the user's marker).
             string service;
@@ -362,11 +388,11 @@ namespace Halcyon.IntegrationTests
             // God level 255 and no grant: not in.
             string godLast = WebsiteAccountTests.UniqueSurname();
             WebsiteAccountTests.RegisterLikeTheWebsite("Plain", godLast, Password, "plain-" + godLast + "@example.org", godLevel: 255);
-            using (HttpResponseMessage refused = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Plain " + godLast, password = Password }))
+            using (HttpResponseMessage refused = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = "Plain " + godLast, password = Password }))
                 Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "god level alone gives nothing");
 
-            string token = await Login(http, last);
-            Assert.That(await ScopesOf(await WhoAmI(http, token)), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+            string token = await Login(last);
+            Assert.That(await ScopesOf(await WhoAmI(m_users, token)), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
 
             // hc-database removes a scope; the running simulator, which the tool cannot reach, collects the recorded revocation within seconds.
             string account = "Console " + last;
@@ -378,16 +404,28 @@ namespace Halcyon.IntegrationTests
             HttpStatusCode status;
             do
             {
-                using HttpResponseMessage poll = await WhoAmI(http, token);
+                using HttpResponseMessage poll = await WhoAmI(m_users, token);
                 status = poll.StatusCode;
                 if (status != HttpStatusCode.Unauthorized)
                     await Task.Delay(1000);
             }
             while (status != HttpStatusCode.Unauthorized && DateTime.UtcNow < until);
-            Assert.That(status, Is.EqualTo(HttpStatusCode.Unauthorized), "the old token is refused once the process has collected the revocation\n" + m_simulator.OutputTail());
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Unauthorized), "the old token is refused once the user server has collected the revocation\n" + m_grid.UserServer.OutputTail());
 
-            string second = await Login(http, last);
-            string[] without = await ScopesOf(await WhoAmI(http, second));
+            // The region is another process of the grid: it collects the recorded revocation too, so the token stops working there.
+            until = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+            do
+            {
+                using HttpResponseMessage poll = await http.SendAsync(With(HttpMethod.Get, "/v1/tokens", token));
+                status = poll.StatusCode;
+                if (status != HttpStatusCode.Unauthorized)
+                    await Task.Delay(1000);
+            }
+            while (status != HttpStatusCode.Unauthorized && DateTime.UtcNow < until);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Unauthorized), "the old token is refused at the region once it has collected the revocation\n" + m_simulator.OutputTail());
+
+            string second = await Login(last);
+            string[] without = await ScopesOf(await WhoAmI(m_users, second));
             Assert.That(without, Does.Not.Contain(AdminScopes.ConsoleRead));
             Assert.That(without, Does.Contain(AdminScopes.ConsoleExecute));
 
@@ -395,73 +433,17 @@ namespace Halcyon.IntegrationTests
             (exit, output) = HcDatabase("--access-grant", AdminScopes.ConsoleRead, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
             await Task.Delay(TimeSpan.FromSeconds(14));
-            Assert.That(await ScopesOf(await WhoAmI(http, second)), Is.EquivalentTo(without), "still valid, and without the new scope");
-            Assert.That(await ScopesOf(await WhoAmI(http, await Login(http, last))), Does.Contain(AdminScopes.ConsoleRead), "a new login has it");
+            Assert.That(await ScopesOf(await WhoAmI(m_users, second)), Is.EquivalentTo(without), "still valid, and without the new scope");
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Does.Contain(AdminScopes.ConsoleRead), "a new login has it");
 
             // Removing auth:login ends access and keeps the prepared set: granting it back restores exactly what the account had.
             (exit, output) = HcDatabase("--access-remove", AdminScopes.AuthLogin, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
-            using (HttpResponseMessage closed = await http.PostAsJsonAsync("/v1/auth/login", new { name = account, password = Password }))
+            using (HttpResponseMessage closed = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = account, password = Password }))
                 Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "no auth:login, whatever else it holds");
             (exit, output) = HcDatabase("--access-grant", AdminScopes.AuthLogin, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
-            Assert.That(await ScopesOf(await WhoAmI(http, await Login(http, last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
-        }
-
-        [Test]
-        public async Task TheStandaloneSimulatorServesTheAccessRoutesAndARemovalThroughThemRevokesAtOnce()
-        {
-            (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
-            using HttpClient http = httpClient;
-            string admin = await Login(http, last);
-
-            using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
-                Assert.That(await capabilities.Content.ReadAsStringAsync(), Does.Contain("role-templates").And.Contain("\"users\"").And.Contain("\"scopes\""), m_simulator.OutputTail());
-
-            string otherLast = WebsiteAccountTests.UniqueSurname();
-            UUID other = WebsiteAccountTests.RegisterLikeTheWebsite("Other", otherLast, Password, "other-" + otherLast + "@example.org");
-
-            async Task<(HttpStatusCode Status, JsonElement Body)> Call(HttpMethod method, string path, string token, object json = null)
-            {
-                using HttpRequestMessage request = With(method, path, token, json);
-                using HttpResponseMessage response = await http.SendAsync(request);
-                using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                return (response.StatusCode, body.RootElement.Clone());
-            }
-
-            (HttpStatusCode status, JsonElement applied) = await Call(HttpMethod.Post, "/v1/users/" + other + "/scopes:apply", admin, new { template = "observer" });
-            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), applied.GetRawText() + m_simulator.OutputTail());
-
-            string otherToken;
-            using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Other " + otherLast, password = Password }))
-            {
-                string body = await login.Content.ReadAsStringAsync();
-                Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-                otherToken = JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
-            }
-            (status, JsonElement shown) = await Call(HttpMethod.Get, "/v1/users/" + other + "/scopes", otherToken);
-            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), shown.GetRawText());
-            Assert.That(shown.GetProperty("scopes").EnumerateArray().Select(e => e.GetProperty("scope").GetString()), Is.EquivalentTo(AdminScopes.Observer));
-
-            // A removal through the API ends the account's token on the next request (the simulator's store is the shared Valkey); the administrator's goes on.
-            (status, JsonElement removed) = await Call(HttpMethod.Delete, "/v1/users/" + other + "/scopes/" + AdminScopes.RegionsRead, admin);
-            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), removed.GetRawText());
-            Assert.That(removed.GetProperty("revoked").GetBoolean(), Is.True);
-            Assert.That((await Call(HttpMethod.Get, "/v1/auth/whoami", otherToken)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
-            Assert.That((await Call(HttpMethod.Get, "/v1/auth/whoami", admin)).Status, Is.EqualTo(HttpStatusCode.OK));
-
-            // A grant revokes nothing, and an escalation is refused: the observer holds access:read only.
-            string again;
-            using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Other " + otherLast, password = Password }))
-                again = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement.GetProperty("token").GetString();
-            (status, JsonElement granted) = await Call(HttpMethod.Put, "/v1/users/" + other + "/scopes/" + AdminScopes.RegionsRead, admin);
-            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), granted.GetRawText());
-            Assert.That((await Call(HttpMethod.Get, "/v1/auth/whoami", again)).Status, Is.EqualTo(HttpStatusCode.OK), "a grant ends no token");
-            Assert.That((await Call(HttpMethod.Put, "/v1/users/" + other + "/scopes/" + AdminScopes.UsersWrite, again)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
-
-            string log = m_simulator.Output();
-            Assert.That(log, Does.Contain("op access.remove target " + other.Guid.ToString("D") + " scope regions:read via - outcome removed"));
-            Assert.That(log, Does.Not.Contain(admin), "the token was logged");
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
         }
 
         [Test]
@@ -469,7 +451,7 @@ namespace Halcyon.IntegrationTests
         {
             (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
             using HttpClient http = httpClient;
-            string token = await Login(http, last);
+            string token = await Login(last);
 
             using (HttpRequestMessage run = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "quit" }))
             using (HttpResponseMessage answer = await http.SendAsync(run))

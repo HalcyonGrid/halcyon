@@ -59,8 +59,8 @@ namespace Halcyon.IntegrationTests.OperatorTooling
     {
         private const string NoPass = "NoPass";
 
-        // The simulator's grid-mode login (the base class) and its standalone one both authenticate.
-        private static readonly string[] s_services = { "grid", "standalone" };
+        // The simulator's login is the grid's (the base class); its standalone one is gone (ADR 0040, brief 47).
+        private static readonly string[] s_services = { "grid" };
 
         /// <summary>Just enough of a login service to call the real AuthenticateUser.</summary>
         private sealed class GridModeLoginService : LoginService
@@ -174,11 +174,8 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             UserProfileData profile = ReadProfile(first, last);
             Assert.That(profile, Is.Not.Null, "the simulator cannot read the account the website wrote");
 
-            if (service == "grid")
-                return new GridModeLoginService().AuthenticateUser(profile, passwordAsSent);
-
-            var standalone = new LLStandaloneLoginService(null, null, null, null, new NetworkServersInfo(1000, 1000), true, null, null);
-            return standalone.AuthenticateUser(profile, passwordAsSent);
+            Assert.That(service, Is.EqualTo("grid"));
+            return new GridModeLoginService().AuthenticateUser(profile, passwordAsSent);
         }
 
         /// <summary>What a stock viewer sends: "$1$" and the md5 of the password.</summary>
