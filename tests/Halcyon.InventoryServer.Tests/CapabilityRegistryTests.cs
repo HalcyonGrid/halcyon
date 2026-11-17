@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.SharedStore;
 using LibreMetaverse;
@@ -252,17 +253,19 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(CapabilityRegistry.MaxCached, Is.EqualTo(20000));
             Assert.That(CapabilityRegistry.MaxUnknown, Is.EqualTo(2000));
 
+            // The miss limit is lifted here: this test is about the sizes, in one fake second.
+            CapabilityRegistry reader = new CapabilityRegistry(m_store, Lease, CacheFor, m_time, maxMissesPerSecond: Int32.MaxValue, maxConcurrentMisses: 64);
             for (int i = 0; i < CapabilityRegistry.MaxCached + 50; i++)
             {
                 UUID cap = UUID.Random();
                 await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
-                await m_b.FindAsync(cap);
+                await reader.FindAsync(cap);
             }
-            Assert.That(m_b.CachedCount, Is.EqualTo(CapabilityRegistry.MaxCached), "a new entry replaces the oldest when full");
+            Assert.That(reader.CachedCount, Is.EqualTo(CapabilityRegistry.MaxCached), "a new entry replaces the oldest when full");
 
             for (int i = 0; i < CapabilityRegistry.MaxUnknown + 50; i++)
-                await m_b.FindAsync(UUID.Random());
-            Assert.That(m_b.UnknownCount, Is.EqualTo(CapabilityRegistry.MaxUnknown));
+                await reader.FindAsync(UUID.Random());
+            Assert.That(reader.UnknownCount, Is.EqualTo(CapabilityRegistry.MaxUnknown));
         }
 
         [Test]
@@ -283,6 +286,191 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(await uncached.FindAsync(cap), Is.Null, "a removal is seen at once");
         }
 
+        // ----- a flood of distinct random ids (review item 2) ----------------------------------------------------------
+
+        [Test]
+        public async Task AFloodOfDistinctRandomIdsReadsTheStoreAtMostTheMissRateAndTheRestAreBusyWithoutTouchingIt()
+        {
+            Assert.That(CapabilityRegistry.MaxMissesPerSecond, Is.EqualTo(500));
+            int reads = m_store.Reads;
+            int busy = 0, unknown = 0;
+
+            for (int i = 0; i < 2000; i++)
+            {
+                try
+                {
+                    Assert.That(await m_b.FindAsync(UUID.Random()), Is.Null);
+                    unknown++;
+                }
+                catch (RegistryBusyException)
+                {
+                    busy++;
+                }
+            }
+
+            Assert.That(m_store.Reads - reads, Is.EqualTo(CapabilityRegistry.MaxMissesPerSecond), "no more than the rate, in one second");
+            Assert.That(unknown, Is.EqualTo(CapabilityRegistry.MaxMissesPerSecond));
+            Assert.That(busy, Is.EqualTo(1500));
+
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            Assert.That(await m_b.FindAsync(UUID.Random()), Is.Null, "the next second has its own allowance");
+        }
+
+        [Test]
+        public async Task TheMissLimitsDoNotTouchCachedHitsOrRefreshesOfKnownCapabilities()
+        {
+            UUID known = UUID.Random();
+            await m_a.AddAsync(known, UUID.Random(), UUID.Random());
+            Assert.That(await m_b.FindAsync(known), Is.Not.Null);
+            for (int i = 0; i < 2000; i++)
+            {
+                try { await m_b.FindAsync(UUID.Random()); } catch (RegistryBusyException) { }
+            }
+
+            Assert.That(await m_b.FindAsync(known), Is.Not.Null, "a cached hit during the flood");
+            m_time.Advance(CacheFor);                                  // due for a refresh: a read of a capability this copy knows
+            for (int i = 0; i < 2000; i++)
+            {
+                try { await m_b.FindAsync(UUID.Random()); } catch (RegistryBusyException) { }
+            }
+            Assert.That(await m_b.FindAsync(known), Is.Not.Null, "a refresh of a known capability is not a miss");
+        }
+
+        /// <summary>A store whose reads wait until the test lets them go, to hold reads in flight.</summary>
+        private sealed class HeldStore : IRegistrationStore
+        {
+            private readonly TaskCompletionSource<bool> m_release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int m_started;
+
+            public int Started { get { return Volatile.Read(ref m_started); } }
+
+            public void Release() { m_release.TrySetResult(true); }
+
+            public Task SetAsync(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan lease) { return Task.CompletedTask; }
+
+            public async Task<StoredRegistration> GetAsync(UUID capabilityId)
+            {
+                Interlocked.Increment(ref m_started);
+                await m_release.Task;
+                return null;
+            }
+
+            public Task RemoveAsync(UUID capabilityId) { return Task.CompletedTask; }
+        }
+
+        [Test]
+        public async Task NoMoreThanTheConcurrencyCapOfMissReadsAreInFlightAndTheRestAreBusy()
+        {
+            Assert.That(CapabilityRegistry.MaxConcurrentMisses, Is.EqualTo(64));
+            HeldStore held = new HeldStore();
+            CapabilityRegistry registry = new CapabilityRegistry(held, Lease, CacheFor, m_time, maxMissesPerSecond: 100000);
+
+            List<Task<CapabilityGrant>> calls = Enumerable.Range(0, 100).Select(_ => registry.FindAsync(UUID.Random())).ToList();
+            await Task.Delay(200);
+
+            Assert.That(held.Started, Is.EqualTo(64), "the store was asked 64 times and no more");
+            Assert.That(calls.Count(c => c.IsFaulted && c.Exception.InnerException is RegistryBusyException), Is.EqualTo(36));
+
+            held.Release();
+            Assert.That(await Task.WhenAll(calls.Where(c => !c.IsFaulted)), Has.All.Null);
+            Assert.That(await registry.FindAsync(UUID.Random()), Is.Null, "the slots came back");
+        }
+
+        // ----- a read in flight while this copy registers or removes the same capability (review item 4) --------------------
+
+        /// <summary>Reads the inner store at once, then holds the answer until the test lets it go: the read has "happened", its result arrives late.</summary>
+        private sealed class LateAnswerStore : IRegistrationStore
+        {
+            private readonly IRegistrationStore m_inner;
+            private TaskCompletionSource<bool> m_gate;
+            private readonly TaskCompletionSource<bool> m_read = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public LateAnswerStore(IRegistrationStore inner) { m_inner = inner; }
+
+            /// <summary>The next read's answer is held until <see cref="Release"/>.</summary>
+            public void HoldNextRead() { m_gate = m_held = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); }
+
+            public Task ReadHappened { get { return m_read.Task; } }
+
+            public void Release() { m_held.TrySetResult(true); }
+
+            private TaskCompletionSource<bool> m_held;
+
+            public Task SetAsync(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan lease) { return m_inner.SetAsync(capabilityId, agentId, secureSessionId, lease); }
+
+            public Task RemoveAsync(UUID capabilityId) { return m_inner.RemoveAsync(capabilityId); }
+
+            public async Task<StoredRegistration> GetAsync(UUID capabilityId)
+            {
+                StoredRegistration read = await m_inner.GetAsync(capabilityId);
+                TaskCompletionSource<bool> gate = m_gate;
+                if (gate != null)
+                {
+                    m_gate = null;
+                    m_read.TrySetResult(true);
+                    await gate.Task;
+                }
+                return read;
+            }
+        }
+
+        [Test]
+        public async Task ARemovalThatHappensWhileAReadIsInFlightIsNotUndoneWhenTheReadArrives()
+        {
+            LateAnswerStore late = new LateAnswerStore(m_store);
+            CapabilityRegistry copy = new CapabilityRegistry(late, Lease, CacheFor, m_time);
+            UUID cap = UUID.Random();
+            await copy.AddAsync(cap, UUID.Random(), UUID.Random());
+            m_time.Advance(CacheFor);                                   // due a refresh
+
+            late.HoldNextRead();
+            Task<CapabilityGrant> finding = copy.FindAsync(cap);        // reads the registration, which is still there
+            await late.ReadHappened;
+            await copy.RemoveAsync(cap);                                // the viewer logs out: REMCAP on this copy
+            late.Release();
+            await finding;
+
+            Assert.That(copy.CachedCount, Is.EqualTo(0), "the late answer was not installed over the removal");
+            Assert.That(await copy.FindAsync(cap), Is.Null, "and it is gone for the next request too");
+        }
+
+        [Test]
+        public async Task ARegistrationForAnotherAgentThatHappensWhileAReadIsInFlightIsNotOverwrittenByTheOldAnswer()
+        {
+            LateAnswerStore late = new LateAnswerStore(m_store);
+            CapabilityRegistry copy = new CapabilityRegistry(late, Lease, CacheFor, m_time);
+            UUID cap = UUID.Random(), oldAgent = UUID.Random(), newAgent = UUID.Random(), session = UUID.Random();
+            await copy.AddAsync(cap, oldAgent, session);
+            m_time.Advance(CacheFor);
+
+            late.HoldNextRead();
+            Task<CapabilityGrant> finding = copy.FindAsync(cap);        // reads the old agent's registration
+            await late.ReadHappened;
+            await copy.AddAsync(cap, newAgent, session);                // the region re-registers it for another agent
+            late.Release();
+            await finding;
+
+            CapabilityGrant now = await copy.FindAsync(cap);
+            Assert.That(now.AgentId, Is.EqualTo(newAgent), "the old agent's answer did not replace the new registration in the cache");
+        }
+
+        [Test]
+        public async Task AnUnknownAnswerThatArrivesAfterARegistrationDoesNotHideIt()
+        {
+            LateAnswerStore late = new LateAnswerStore(m_store);
+            CapabilityRegistry copy = new CapabilityRegistry(late, Lease, CacheFor, m_time);
+            UUID cap = UUID.Random();
+
+            late.HoldNextRead();
+            Task<CapabilityGrant> finding = copy.FindAsync(cap);        // the store has nothing yet
+            await late.ReadHappened;
+            await copy.AddAsync(cap, UUID.Random(), UUID.Random());
+            late.Release();
+            await finding;
+
+            Assert.That(await copy.FindAsync(cap), Is.Not.Null, "the 'unknown' answer was not remembered over the registration");
+        }
+
         // ----- while the store cannot be reached (decision 6.5) ------------------------------------------------------------
 
         [Test]
@@ -299,6 +487,21 @@ namespace Halcyon.InventoryServer.Tests
 
             m_time.Advance(TimeSpan.FromSeconds(1));
             await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.FindAsync(cap), "the lease would have ended: 503, not 404");
+        }
+
+        [Test]
+        public async Task ALifetimeTheStoreReportsAboveTheLeaseIsClampedToTheLease()
+        {
+            // A store that answers with more than a lease (a planted key, a changed lease) must not make the stale-serving window longer.
+            UUID cap = UUID.Random();
+            await m_store.SetAsync(cap, UUID.Random(), UUID.Random(), TimeSpan.FromDays(300));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null);
+
+            m_store.Down = true;
+            m_time.Advance(TimeSpan.FromSeconds(179));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null, "within the lease");
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.FindAsync(cap), "past the lease, whatever the store said");
         }
 
         [Test]

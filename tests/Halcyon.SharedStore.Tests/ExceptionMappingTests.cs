@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -163,7 +164,66 @@ namespace Halcyon.SharedStore.Tests
             Assert.Catch<ArgumentException>(() => connection.SetAsync(key, "v", TimeSpan.Zero));
             Assert.Catch<ArgumentException>(() => connection.SetAsync(key, "v", TimeSpan.FromDays(500)));
             Assert.Catch<ArgumentException>(() => connection.IncrementAsync(key, TimeSpan.Zero));
-            Assert.Catch<ArgumentException>(() => connection.ExpireAtAsync(key, DateTimeOffset.UtcNow.AddDays(500)));
+        }
+
+        /// <summary>A database whose clock (<c>TIME</c>) is a fixed time of the test's choosing, and whose expiry call records what it was given.</summary>
+        public class SkewedClockDatabase : DispatchProxy
+        {
+            public DateTimeOffset ServerTime { get; set; }
+
+            public DateTime? ExpiredAt { get; set; }
+
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                if (targetMethod.Name == nameof(IDatabase.ExecuteAsync))
+                {
+                    long seconds = ServerTime.ToUnixTimeSeconds();
+                    return Task.FromResult(RedisResult.Create(new[] { RedisResult.Create((RedisValue)seconds), RedisResult.Create((RedisValue)0L) }));
+                }
+                if (targetMethod.Name == nameof(IDatabase.KeyExpireAsync))
+                {
+                    ExpiredAt = args.OfType<DateTime>().FirstOrDefault();
+                    return Task.FromResult(true);
+                }
+                throw new NotSupportedException(targetMethod.Name);
+            }
+        }
+
+        private static (SharedStoreConnection Connection, SkewedClockDatabase Database) ConnectionWithServerClock(DateTimeOffset serverTime)
+        {
+            IDatabase proxy = DispatchProxy.Create<IDatabase, SkewedClockDatabase>();
+            SkewedClockDatabase database = (SkewedClockDatabase)(object)proxy;
+            database.ServerTime = serverTime;
+            return (SharedStoreConnection.ForTesting(proxy), database);
+        }
+
+        [Test]
+        public async Task AnAbsoluteExpiryIsRangeCheckedAgainstTheStoresClockNotThisHosts()
+        {
+            // The host's clock is not the store's: here the store is 500 days ahead. A time a day after the store's now is fine
+            // whatever this host thinks, and one 500 days after the store's now is refused.
+            DateTimeOffset serverNow = DateTimeOffset.UtcNow.AddDays(500);
+            (SharedStoreConnection connection, SkewedClockDatabase database) = ConnectionWithServerClock(serverNow);
+            using (connection)
+            {
+                RedisKey key = SharedKeys.Registration.Key(Guid.NewGuid());
+
+                Assert.That(await connection.ExpireAtAsync(key, serverNow.AddDays(1)), Is.True);
+                Assert.That(database.ExpiredAt, Is.Not.Null);
+
+                // Refused as the caller's mistake (an ArgumentException), not as "the store is unavailable".
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => connection.ExpireAtAsync(key, serverNow.AddDays(500)));
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => connection.ExpireAtAsync(key, serverNow.AddDays(-30)));
+            }
+        }
+
+        [Test]
+        public async Task AHostWhoseClockIsFarFromTheStoresStillCanExpireAtAStoreTime()
+        {
+            DateTimeOffset serverNow = DateTimeOffset.UtcNow.AddDays(-500);
+            (SharedStoreConnection connection, _) = ConnectionWithServerClock(serverNow);
+            using (connection)
+                Assert.That(await connection.ExpireAtAsync(SharedKeys.Registration.Key(Guid.NewGuid()), serverNow.AddMinutes(1)), Is.True);
         }
     }
 }

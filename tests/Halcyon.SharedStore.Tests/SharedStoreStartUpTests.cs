@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using DotNet.Testcontainers.Containers;
 using Halcyon.Configuration;
@@ -31,6 +32,61 @@ namespace Halcyon.SharedStore.Tests
             Assert.That(e.ToString(), Does.Not.Contain(Canary));
             Assert.That(e.ToString(), Does.Not.Contain("frobnicate"));
             Assert.That(e.InnerException, Is.Null);
+            Assert.That(log.All, Does.Not.Contain(Canary));
+        }
+
+        [TestCase("redis://user:" + Canary + "@127.0.0.1:6379")]
+        [TestCase("rediss://:" + Canary + "@127.0.0.1:6379")]
+        [TestCase("user:" + Canary + "@127.0.0.1:6379")]
+        [TestCase("127.0.0.1:1," + Canary)]
+        [TestCase(Canary + ",127.0.0.1:1")]
+        [TestCase("127.0.0.1:1, " + Canary + " ,ssl=true")]
+        [TestCase("127.0.0.1:1/" + Canary)]
+        [TestCase("127.0.0.1:1\n" + Canary)]
+        public void AConnectionThatIsNotPlainHostsAndPortsIsRefusedWithAFixedMessageThatQuotesNothingAndNothingIsLogged(string connection)
+        {
+            using LogCapture log = new LogCapture();
+
+            ConfigException e = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(connection, SharedStoreFeatures.None, TimeProvider.System));
+
+            Assert.That(e.ToString(), Does.Not.Contain(Canary));
+            Assert.That(e.InnerException, Is.Null);
+            Assert.That(e.Message, Does.StartWith("[SharedStore] connection"));
+            Assert.That(log.All, Does.Not.Contain(Canary));
+            Assert.That(log.All, Does.Not.Contain("user"));
+        }
+
+        [TestCase("redis://user:" + Canary + "@127.0.0.1:6379")]
+        [TestCase("user:" + Canary + "@127.0.0.1:6379")]
+        [TestCase("127.0.0.1:1," + Canary)]
+        public void TheSameFormsFromTheEnvironmentOrAFileNeverReachALogLineOrAMessageEither(string connection)
+        {
+            using LogCapture log = new LogCapture();
+
+            // From the environment the password rule lets a secret through (that is what the environment is for), so the connection
+            // itself must refuse what it cannot show.
+            SharedStoreSettings fromEnvironment = new SharedStoreSettings { Connection = connection, ConnectionFromEnvironment = true };
+            Assert.That(fromEnvironment.Problems(), Is.Empty);
+            ConfigException a = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(fromEnvironment));
+            Assert.That(a.ToString(), Does.Not.Contain(Canary));
+
+            // From a file of settings the rule itself refuses it, and says nothing of the content.
+            string[] problems = new SharedStoreSettings { Connection = connection }.Problems().ToArray();
+            Assert.That(problems, Has.Length.EqualTo(1));
+            Assert.That(String.Join(" ", problems), Does.Not.Contain(Canary));
+
+            string path = System.IO.Path.GetTempFileName();
+            try
+            {
+                System.IO.File.WriteAllText(path, connection);
+                ConfigException b = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(new SharedStoreSettings { ConnectionFile = path }));
+                Assert.That(b.ToString(), Does.Not.Contain(Canary));
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+
             Assert.That(log.All, Does.Not.Contain(Canary));
         }
 

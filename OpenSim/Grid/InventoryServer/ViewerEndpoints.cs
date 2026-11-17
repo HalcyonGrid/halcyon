@@ -106,6 +106,10 @@ namespace Halcyon.InventoryServer
             {
                 return (null, StoreOutage.Unavailable(context));
             }
+            catch (RegistryBusyException)
+            {
+                return (null, StoreOutage.Busy(context));
+            }
         }
 
         private static async Task<IResult> Fetch(HttpContext context, CapabilityRegistry registry, Func<CapabilityGrant, string, byte[]> handler)

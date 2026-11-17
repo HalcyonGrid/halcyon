@@ -41,8 +41,12 @@ namespace Halcyon.InventoryServer
             if (value == null)
                 return null;
 
-            // A registration always has a lifetime; a key without one cannot be ours and would never end.
-            if (ttl == null || !TryParse(value, out UUID agent, out UUID session))
+            // A registration always has a lifetime. None reads the same as a key that expired between the GET and the PTTL, which is
+            // common at a lease's end, so it is a miss and not worth a warning.
+            if (ttl == null)
+                return null;
+
+            if (!TryParse(value, out UUID agent, out UUID session))
             {
                 // Never the value (it holds a secure session id) and never the capability id.
                 m_log.Warn("[INVENTORY SERVER]: A key in the shared store's registration namespace holds something this service did not write; it is treated as not registered.");

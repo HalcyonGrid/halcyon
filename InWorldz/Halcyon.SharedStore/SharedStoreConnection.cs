@@ -30,15 +30,15 @@ namespace Halcyon.SharedStore
     {
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(typeof(SharedStoreConnection));
 
-        private static readonly TimeSpan WarningInterval = TimeSpan.FromSeconds(10);
-
         private readonly ConnectionMultiplexer m_connection;
         private readonly IDatabase m_db;
         private readonly string m_server;
         private bool m_disposed;
 
-        private long m_lastWarningTick = Int64.MinValue;
-        private long m_suppressed;
+        // One state for the whole connection: the client's own events and every failing operation feed it, so an outage is one warning
+        // (however long it lasts and however many requests fail or reconnects are tried) and its end is one line.
+        private int m_inOutage;
+        private long m_failures;
 
         private SharedStoreConnection(ConnectionMultiplexer connection, IDatabase database, string server)
         {
@@ -48,10 +48,10 @@ namespace Halcyon.SharedStore
 
             if (connection != null)
             {
-                connection.ConnectionFailed += (sender, e) =>
-                    m_log.WarnFormat("[SHARED STORE]: Lost the connection to the shared store ({0}); the services that use it answer as their documentation says until it is back.", e.FailureType);
-                connection.ConnectionRestored += (sender, e) =>
-                    m_log.Info("[SHARED STORE]: The shared store is reachable again.");
+                connection.ConnectionFailed += (sender, e) => EnterOutage(e.FailureType.ToString());
+                // The event is not the end of the outage: a connection reports itself restored before it can answer, and an operation that
+                // fails right after would start a second outage. The first operation that succeeds ends it.
+                connection.ConnectionRestored += (sender, e) => m_log.Debug("[SHARED STORE]: The connection to the shared store was restored.");
             }
         }
 
@@ -108,6 +108,14 @@ namespace Halcyon.SharedStore
 
             localClock ??= TimeProvider.System;
 
+            // Only host:port endpoints and name=value options are accepted: any other form (a URI with a user and a password, user:pw@host, a
+            // bare word) cannot be told from a secret, and the library would read it as a host name and this process would print it. The
+            // message is fixed: nothing of the string is in it.
+            const string NotPlain = "[SharedStore] connection is not a list of host:port endpoints and name=value options (for example valkey:6379,password=...); "
+                + "what it holds is not printed. A URI (redis://user:password@host) is not accepted.";
+            if (!SharedStoreSettings.IsHostsAndOptionsOnly(connection))
+                throw new ConfigException(NotPlain);
+
             ConfigurationOptions options;
             try
             {
@@ -119,6 +127,11 @@ namespace Halcyon.SharedStore
                 throw new ConfigException("[SharedStore] connection is not a StackExchange.Redis configuration string (" + e.GetType().Name + ").");
             }
 
+            // Every endpoint is printed from here on (the start-up line, every error), so each must be a plain host and port.
+            string servers = DescribeEndpoints(options);
+            if (servers == null)
+                throw new ConfigException(NotPlain);
+
             // Exceptions without key names, and nothing the library logs on its own.
             options.IncludeDetailInExceptions = false;
             options.IncludePerformanceCountersInExceptions = false;
@@ -129,8 +142,6 @@ namespace Halcyon.SharedStore
             options.BacklogPolicy = BacklogPolicy.FailFast;
             if (String.IsNullOrEmpty(options.ClientName))
                 options.ClientName = clientName ?? "halcyon-shared-store";
-
-            string servers = options.EndPoints.Count == 0 ? "(no address)" : String.Join(", ", options.EndPoints.Select(Format));
 
             ConnectionMultiplexer multiplexer;
             try
@@ -302,9 +313,28 @@ namespace Halcyon.SharedStore
             }
         }
 
-        private static string Format(System.Net.EndPoint endpoint)
+        /// <summary>The endpoints as <c>host:port</c> for logs and errors, or null when one is not a plain host name or IP literal with a port.</summary>
+        private static string DescribeEndpoints(ConfigurationOptions options)
         {
-            return endpoint is System.Net.DnsEndPoint dns ? dns.Host + ":" + dns.Port : endpoint.ToString();
+            if (options.EndPoints.Count == 0)
+                return null;
+
+            List<string> described = new List<string>();
+            foreach (System.Net.EndPoint endpoint in options.EndPoints)
+            {
+                switch (endpoint)
+                {
+                    case System.Net.DnsEndPoint dns when SharedStoreSettings.IsPrintableHost(dns.Host) && dns.Port > 0 && dns.Port <= 65535:
+                        described.Add(dns.Host + ":" + dns.Port);
+                        break;
+                    case System.Net.IPEndPoint ip when ip.Port > 0 && ip.Port <= 65535:
+                        described.Add(ip.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[" + ip.Address + "]:" + ip.Port : ip.Address + ":" + ip.Port);
+                        break;
+                    default:
+                        return null;
+                }
+            }
+            return String.Join(", ", described);
         }
 
         /// <summary>
@@ -367,7 +397,7 @@ namespace Halcyon.SharedStore
                 throw new ArgumentNullException(nameof(operation));
             if (m_disposed)
                 return Task.FromException<T>(new SharedStoreUnavailableException());
-            return Run(operation, caller, OnFailure);
+            return Run(operation, caller, OnFailure, LeaveOutage);
         }
 
         public async Task Guard(Func<Task> operation, CancellationToken caller = default)
@@ -381,11 +411,13 @@ namespace Halcyon.SharedStore
             }, caller);
         }
 
-        internal static async Task<T> Run<T>(Func<Task<T>> operation, CancellationToken caller = default, Action<Exception> onFailure = null)
+        internal static async Task<T> Run<T>(Func<Task<T>> operation, CancellationToken caller = default, Action<Exception> onFailure = null, Action onSuccess = null)
         {
             try
             {
-                return await operation();
+                T result = await operation();
+                onSuccess?.Invoke();
+                return result;
             }
             catch (SharedStoreUnavailableException)
             {
@@ -408,23 +440,36 @@ namespace Halcyon.SharedStore
             m_log.DebugFormat("[SHARED STORE]: An operation failed ({0}).", e.GetType().Name);
         }
 
-        /// <summary>A failure is a warning, at most one every ten seconds with a count of the ones left out, and a debug line otherwise.</summary>
+        /// <summary>
+        /// A failed operation starts an outage (one warning) unless it is the server answering with an error for one command, which is
+        /// not an outage; every one is a debug line with its exception's type name.
+        /// </summary>
         private void OnFailure(Exception e)
         {
-            long now = Environment.TickCount64;
-            long last = Interlocked.Read(ref m_lastWarningTick);
-            if (last == Int64.MinValue || now - last >= (long)WarningInterval.TotalMilliseconds)
-            {
-                if (Interlocked.CompareExchange(ref m_lastWarningTick, now, last) == last)
-                {
-                    long left = Interlocked.Exchange(ref m_suppressed, 0);
-                    m_log.WarnFormat("[SHARED STORE]: An operation on the shared store failed ({0}); {1} like it since the last of these lines.", e.GetType().Name, left);
-                    return;
-                }
-            }
-
-            Interlocked.Increment(ref m_suppressed);
             LogFailureDebug(e);
+            if (!(e is RedisServerException))
+                EnterOutage(e.GetType().Name);
+        }
+
+        private void EnterOutage(string cause)
+        {
+            if (m_disposed)
+                return;
+
+            Interlocked.Increment(ref m_failures);
+            if (Interlocked.CompareExchange(ref m_inOutage, 1, 0) == 0)
+            {
+                m_log.WarnFormat("[SHARED STORE]: The shared store cannot be reached ({0}); the services that use it answer as their documentation says until it is back. "
+                    + "This is the only warning for this outage.", cause);
+            }
+        }
+
+        private void LeaveOutage()
+        {
+            if (Volatile.Read(ref m_inOutage) == 0)
+                return;
+            if (Interlocked.CompareExchange(ref m_inOutage, 0, 1) == 1)
+                m_log.InfoFormat("[SHARED STORE]: The shared store is reachable again ({0} failures during the outage).", Interlocked.Exchange(ref m_failures, 0));
         }
 
         /// <summary>Writes a value with a lifetime (<c>SET PX</c>, or <c>SET XX</c> with <paramref name="when"/>); false when the condition was not met.</summary>
@@ -471,13 +516,16 @@ namespace Halcyon.SharedStore
         /// Gives a key an absolute expiry (<c>PEXPIREAT</c>) so its lifetime does not depend on the writer's clock: pass a time from
         /// <see cref="ServerNowAsync"/> plus a lifetime. False when the key is absent.
         /// </summary>
-        /// <exception cref="ArgumentOutOfRangeException">The time is more than 400 days (a day's skew allowed) from this process's clock.</exception>
-        public Task<bool> ExpireAtAsync(RedisKey key, DateTimeOffset at, CancellationToken caller = default)
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// The time is more than 400 days after the store's clock, or more than a day before it (checked against <see cref="ServerNowAsync"/>,
+        /// one more round trip: this host's own clock is not the one the time is relative to). Thrown from the returned task.
+        /// </exception>
+        public async Task<bool> ExpireAtAsync(RedisKey key, DateTimeOffset at, CancellationToken caller = default)
         {
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            if (at > now + SharedKeys.MaxTtl + TimeSpan.FromDays(1) || at < now - TimeSpan.FromDays(1))
-                throw new ArgumentOutOfRangeException(nameof(at), "An expiry is within 400 days of now.");
-            return Guard(() => m_db.KeyExpireAsync(key, at.UtcDateTime), caller);
+            DateTimeOffset now = await Guard(ServerNowCore, caller);
+            if (at > now + SharedKeys.MaxTtl || at < now - TimeSpan.FromDays(1))
+                throw new ArgumentOutOfRangeException(nameof(at), "An expiry is within 400 days after the store's clock.");
+            return await Guard(() => m_db.KeyExpireAsync(key, at.UtcDateTime), caller);
         }
 
         /// <summary>

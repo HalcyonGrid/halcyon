@@ -249,13 +249,17 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
-        public async Task AKeyWithNoLifetimeIsNotARegistration()
+        public async Task AKeyWithNoLifetimeIsASilentMissNotAWarning()
         {
-            // A registration always has a lifetime; one without cannot be ours and would never end.
+            // A registration always has a lifetime. No lifetime reads the same as a key that expired between the GET and the PTTL (which
+            // is common at a lease's end), so it is a miss and not worth a warning.
             UUID cap = UUID.Random();
             await Inspect.StringSetAsync("halcyon:invreg:" + cap.ToString(), UUID.Random() + ":" + UUID.Random());
+            using LogCapture log = new LogCapture();
 
             Assert.That(await m_store.GetAsync(cap), Is.Null);
+
+            Assert.That(log.Warnings, Is.Empty);
         }
 
         [Test]

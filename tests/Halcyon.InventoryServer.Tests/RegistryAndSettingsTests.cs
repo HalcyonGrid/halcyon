@@ -108,6 +108,23 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void ALeaseTheStoreCannotHoldIsAStartUpProblemNotARuntimeError()
+        {
+            // The lease is the key's lifetime in the shared store, whose maximum is 400 days; a longer one would fail every ADDCAP.
+            InventoryServerSettings fine = new InventoryServerSettings { Token = "t", InventoryConnectionString = "c", Lease = TimeSpan.FromDays(400) };
+            Assert.That(fine.Problems(), Is.Empty);
+
+            foreach (int seconds in new[] { 400 * 86400 + 1, Int32.MaxValue })
+            {
+                InventoryServerSettings settings = InventoryServerSettings.FromConfig(TomlConfigSource.Parse(
+                    "[InventoryServer]\ntoken = \"t\"\ninventory_connection_string = \"c\"\nlease_seconds = " + seconds + "\n", "test"));
+                Assert.That(settings.Problems().Single(), Does.Contain("lease_seconds").And.Contain("400 days"));
+            }
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CapabilityRegistry(new MemoryRegistrationStore(), TimeSpan.FromDays(401), TimeSpan.FromSeconds(5)));
+        }
+
+        [Test]
         public void ANegativeDrainIsAProblem()
         {
             InventoryServerSettings settings = new InventoryServerSettings { Token = "t", InventoryConnectionString = "c", ShutdownDrain = TimeSpan.FromSeconds(-1) };
