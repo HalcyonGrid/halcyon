@@ -11,5 +11,8 @@ namespace Halcyon.Database
 
         /// <summary>Bring a database made by an older version up to date.</summary>
         Upgrade,
+
+        /// <summary>Show or change which scopes an account holds for the admin API (<c>--access-*</c>, ADR 0036), directly in the core database.</summary>
+        Access,
     }
 }

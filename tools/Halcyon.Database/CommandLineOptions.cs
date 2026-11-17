@@ -30,6 +30,12 @@ namespace Halcyon.Database
             new Spec { Name = "user", Short = "u", TakesValue = true, Description = "Specifies the database username" },
             new Spec { Name = "password", Short = "p", TakesValue = true, Description = "Specifies the database password (default: none)" },
             new Spec { Name = "schema", Short = "s", TakesValue = true, Description = "Specifies the name of the database schema (default: halcyon for core, halcyon_rdb for rdb)" },
+            new Spec { Name = "access-apply", TakesValue = true, Description = "Applies a role template (administrator, observer, or a custom one) to the account named by --account: grants each scope on its list the account lacks, and nothing else. Run on the server with the database credentials, not through the API; safe to repeat" },
+            new Spec { Name = "access-grant", TakesValue = true, Description = "Grants one scope (for example auth:login) to the account named by --account; safe to repeat" },
+            new Spec { Name = "access-remove", TakesValue = true, Description = "Removes one scope, or 'all' of them, from the account named by --account, and revokes the account's admin API tokens (running API processes pick that up within seconds)" },
+            new Spec { Name = "access-show", TakesValue = false, Description = "Shows the scopes the account named by --account holds" },
+            new Spec { Name = "access-holders", TakesValue = true, Description = "Lists the accounts (by id) that hold a scope" },
+            new Spec { Name = "account", TakesValue = true, Description = "The avatar's name for the --access-* commands, as \"First Last\" (--user is the database account)" },
             new Spec { Name = "if-empty", TakesValue = false, Description = "Does nothing, successfully, when the schema already has tables (for a command that runs on every start)" },
             new Spec { Name = "help", Short = "?", TakesValue = false, Description = "Prints this help message" },
         };
@@ -42,6 +48,20 @@ namespace Halcyon.Database
         public string User { get; private set; }
         public string Password { get; private set; }
         public string Schema { get; private set; }
+
+        /// <summary>The template to apply (<c>--access-apply</c>), the scope to grant (<c>--access-grant</c>) or remove (<c>--access-remove</c>, or <c>all</c>), or to list the holders of (<c>--access-holders</c>).</summary>
+        public string AccessApply { get; private set; }
+
+        public string AccessGrant { get; private set; }
+
+        public string AccessRemove { get; private set; }
+
+        public bool AccessShow { get; private set; }
+
+        public string AccessHolders { get; private set; }
+
+        /// <summary>The avatar's name, "First Last", for the access commands.</summary>
+        public string Account { get; private set; }
 
         /// <summary>Succeed without doing anything when the schema already has tables, instead of refusing.</summary>
         public bool IfEmpty { get; private set; }
@@ -144,8 +164,14 @@ namespace Halcyon.Database
         {
             switch (spec.Name)
             {
-                case "init": Operation = DatabaseOperation.Init; break;
-                case "upgrade": Operation = DatabaseOperation.Upgrade; break;
+                case "init": SetOperation(DatabaseOperation.Init); break;
+                case "upgrade": SetOperation(DatabaseOperation.Upgrade); break;
+                case "access-apply": SetOperation(DatabaseOperation.Access); AccessApply = value; break;
+                case "access-grant": SetOperation(DatabaseOperation.Access); AccessGrant = value; break;
+                case "access-remove": SetOperation(DatabaseOperation.Access); AccessRemove = value; break;
+                case "access-show": SetOperation(DatabaseOperation.Access); AccessShow = true; break;
+                case "access-holders": SetOperation(DatabaseOperation.Access); AccessHolders = value; break;
+                case "account": Account = value; break;
                 case "type": Type = value.ToLowerInvariant(); break;
                 case "host": Host = value; break;
                 case "user": User = value; break;
@@ -162,10 +188,20 @@ namespace Halcyon.Database
             }
         }
 
+        /// <summary>One operation per run: an init, an upgrade and the access commands do not mix, and neither do two access commands (which account, which change, would be a guess).</summary>
+        private void SetOperation(DatabaseOperation operation)
+        {
+            if (Operation != DatabaseOperation.None)
+                Errors.Add("Give one operation: --init, --upgrade, or one of the --access-* commands.");
+            Operation = operation;
+        }
+
         public static void WriteUsage(TextWriter writer)
         {
             writer.WriteLine();
             writer.WriteLine("Usage: hc-database --init|--upgrade --type core|rdb|both --host HOST --user USER [--password PASSWORD]");
+            writer.WriteLine("       hc-database --access-apply TEMPLATE|--access-grant SCOPE|--access-remove SCOPE|all|--access-show --account \"First Last\" --host HOST --user USER [--password PASSWORD] [--schema SCHEMA]");
+            writer.WriteLine("       hc-database --access-holders SCOPE --host HOST --user USER [--password PASSWORD] [--schema SCHEMA]");
             writer.WriteLine();
             writer.WriteLine("Options:");
             foreach (Spec spec in Specs)

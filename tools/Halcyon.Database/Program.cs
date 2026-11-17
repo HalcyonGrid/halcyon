@@ -41,6 +41,9 @@ namespace Halcyon.Database
             if (options.Operation == DatabaseOperation.Upgrade)
                 return Upgrade(options, output, error);
 
+            if (options.Operation == DatabaseOperation.Access)
+                return AccessCommands.Run(options, output, error);
+
             return Init(options, output, error);
         }
 

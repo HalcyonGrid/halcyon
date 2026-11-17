@@ -4,10 +4,19 @@
 #        id-unicode = an identifier kept as utf8mb3 / utf8mb3_unicode_ci (LoginHistory).
 #        id-mb4 = an identifier in the offline message service's own columns (core upgrade 6, brief 37): utf8mb4 / utf8mb4_unicode_520_ci from the start,
 #        so that no column of those is three-byte by accident. They hold ids, not a resident's text, and are not among the 39.
+#        Core upgrade 7 (brief 44) adds the admin API's three access tables the same way: user ids, scope and template names, a via label and an operator's description.
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
 # users.username, users.lastname and regions.regionName are identifiers on purpose: the login lookup and the unique key depend on their collation.
 # A new character column (a later brief that adds a table or a column) adds its row here in the same commit; TextColumnTests names the one that is missing.
+core	adminapi_account_scopes	grantedBy	id-mb4	no
+core	adminapi_account_scopes	scope	id-mb4	no
+core	adminapi_account_scopes	userId	id-mb4	no
+core	adminapi_account_scopes	via	id-mb4	no
 core	adminapi_pending_revocations	userId	id	no
+core	adminapi_role_template_scopes	scope	id-mb4	no
+core	adminapi_role_template_scopes	template	id-mb4	no
+core	adminapi_role_templates	description	id-mb4	no
+core	adminapi_role_templates	name	id-mb4	no
 core	agents	agentIP	id	yes
 core	agents	currentLookAt	id	yes
 core	agents	currentPos	id	yes

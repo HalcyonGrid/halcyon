@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Halcyon.Security
+{
+    /// <summary>A role template: a name and a list of scopes that is copied onto an account when it is applied (ADR 0036 point 2).</summary>
+    public sealed record RoleTemplate(string Name, string Description, IReadOnlyList<string> Scopes, bool BuiltIn);
+
+    /// <summary>What applying a template to an account would do (<see cref="AdminScopes.PlanApply"/>): the scopes to grant, the ones already held, and the ones skipped because an account may not hold them (a stored template can name a scope the code no longer knows).</summary>
+    public sealed record ApplyPlan(IReadOnlyList<string> ToGrant, IReadOnlyList<string> AlreadyHeld, IReadOnlyList<string> Skipped);
+
+    /// <summary>
+    /// The scopes of the admin API (ADR 0019 point 7, ADR 0036) and the two built-in role templates. They are here, in the
+    /// framework, and not in <c>Halcyon.AdminApi</c>, because <c>hc-database</c> applies a template without the API's assembly
+    /// (ADR 0031, ADR 0036 point 7); <c>Halcyon.AdminApi.Auth.Scopes</c> repeats the names for the routes.
+    ///
+    /// <para>An account holds the scopes it was granted, and that is all that decides what a login may do: god level plays no
+    /// part (ADR 0036 point 1). A role is a template, applied once: changing it changes no account.</para>
+    /// </summary>
+    public static class AdminScopes
+    {
+        /// <summary>Logging in with a password. Checked at login and not carried in the token, so no service token can hold it.</summary>
+        public const string AuthLogin = "auth:login";
+
+        public const string ConsoleExecute = "console:execute";
+        public const string ConsoleRead = "console:read";
+        public const string RegionsRead = "regions:read";
+        public const string RegionsWrite = "regions:write";
+        public const string UsersRead = "users:read";
+        public const string UsersWrite = "users:write";
+        public const string TokensAdmin = "tokens:admin";
+        public const string AccessRead = "access:read";
+        public const string AccessWrite = "access:write";
+
+        /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
+        public const string RegionSelf = "region:self";
+
+        public const string AdministratorName = "administrator";
+        public const string ObserverName = "observer";
+
+        public const int MaxScopeLength = 64;
+        public const int MaxTemplateNameLength = 32;
+        public const int MinTemplateNameLength = 2;
+        public const int MaxDescriptionLength = 200;
+
+        /// <summary>Every scope the code knows.</summary>
+        public static readonly IReadOnlyList<string> All = new[]
+        {
+            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, RegionSelf,
+        };
+
+        /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
+        public static readonly IReadOnlyList<string> Grantable = new[]
+        {
+            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite,
+        };
+
+        /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>
+        public static readonly IReadOnlyList<string> AccountGrantable = new[] { AuthLogin }.Concat(Grantable).ToArray();
+
+        /// <summary>
+        /// <c>administrator</c>: every scope an account may hold, <b>as defined when it is applied</b>, except the two console scopes
+        /// (ADR 0019 Amendment 2: the console routes are removed at the end of brief 43, so they are granted only one by one,
+        /// deliberately, by someone who holds them).
+        /// </summary>
+        public static readonly IReadOnlyList<string> Administrator = AccountGrantable.Where(s => s != ConsoleExecute && s != ConsoleRead).ToArray();
+
+        /// <summary><c>observer</c>: logging in, and looking, not changing. Not the console (ADR 0019, review of stage 4, F1).</summary>
+        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead };
+
+        /// <summary>The built-in templates, in code: they cannot be edited or deleted.</summary>
+        public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = new[]
+        {
+            new RoleTemplate(AdministratorName, "Every scope an account may hold, except the console's, as defined when it is applied.", Administrator, true),
+            new RoleTemplate(ObserverName, "Logging in and looking: regions, users and access, changing nothing.", Observer, true),
+        };
+
+        private static readonly Regex s_templateName = new Regex("^[a-z0-9-]{" + MinTemplateNameLength + "," + MaxTemplateNameLength + "}$", RegexOptions.CultureInvariant);
+
+        // What a scope name is made of: lower-case letters, digits, a colon between two words, a dash or an underscore. Safe to log.
+        private static readonly Regex s_scopeShape = new Regex("^[a-z0-9_:-]{1," + MaxScopeLength + "}$", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Applying a template grants each scope on its list that the account does not hold, and nothing else: it never removes one
+        /// (there is no "un-apply") and records no membership. A scope an account may not hold is skipped and reported. The result is in scope order.
+        /// </summary>
+        public static ApplyPlan PlanApply(IEnumerable<string> held, RoleTemplate template)
+        {
+            HashSet<string> already = new HashSet<string>(held ?? Array.Empty<string>(), StringComparer.Ordinal);
+            List<string> toGrant = new List<string>();
+            List<string> alreadyHeld = new List<string>();
+            List<string> skipped = new List<string>();
+            foreach (string scope in template.Scopes.Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
+            {
+                if (!CanBeHeld(scope))
+                    skipped.Add(scope);
+                else if (already.Contains(scope))
+                    alreadyHeld.Add(scope);
+                else
+                    toGrant.Add(scope);
+            }
+
+            return new ApplyPlan(toGrant, alreadyHeld, skipped);
+        }
+
+        public static bool IsKnown(string scope)
+        {
+            return scope != null && All.Contains(scope, StringComparer.Ordinal);
+        }
+
+        /// <summary>True for a scope an account may hold (<see cref="AccountGrantable"/>).</summary>
+        public static bool CanBeHeld(string scope)
+        {
+            return scope != null && AccountGrantable.Contains(scope, StringComparer.Ordinal);
+        }
+
+        /// <summary>True when the text has the shape of a scope name, so it is safe to write to a log or an answer; says nothing about whether the code knows it.</summary>
+        public static bool LooksLikeAScope(string scope)
+        {
+            return scope != null && s_scopeShape.IsMatch(scope);
+        }
+
+        public static bool IsBuiltIn(string templateName)
+        {
+            return BuiltInTemplates.Any(t => String.Equals(t.Name, templateName, StringComparison.Ordinal));
+        }
+
+        /// <summary>The built-in template with this name, or null.</summary>
+        public static RoleTemplate BuiltIn(string templateName)
+        {
+            return BuiltInTemplates.FirstOrDefault(t => String.Equals(t.Name, templateName, StringComparison.Ordinal));
+        }
+
+        /// <summary>A custom template's name: lower-case letters, digits and dashes, 2 to 32 characters, not a built-in's.</summary>
+        public static bool IsValidCustomTemplateName(string name)
+        {
+            return name != null && s_templateName.IsMatch(name) && !IsBuiltIn(name);
+        }
+
+        /// <summary>A template name that can be looked up (a built-in's included): the shape only.</summary>
+        public static bool HasTemplateNameShape(string name)
+        {
+            return name != null && s_templateName.IsMatch(name);
+        }
+    }
+}

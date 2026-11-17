@@ -114,6 +114,29 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheSeventhCoreUpgradeAddsTheAccessTablesAndGrantsTheLiteralListToGodLevel250AndAbove()
+        {
+            UpgradeScript seventh = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 7);
+            string text = seventh.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(seventh.Name, Is.EqualTo("adminapi-access-by-granted-scopes"));
+            foreach (string table in new[] { "adminapi_account_scopes", "adminapi_role_templates", "adminapi_role_template_scopes" })
+            {
+                Assert.That(statements, Has.Some.StartWith("CREATE TABLE IF NOT EXISTS `" + table + "`").And.Some.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"), table + ": safe twice, utf8mb4 from the start");
+                Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("CREATE TABLE `" + table + "`"), table + " is in the base dump too");
+            }
+
+            // The literal list of every scope that exists at this release (frozen: a later brief adds its own script, it does not edit this one).
+            string[] listed = Regex.Matches(text, @"(?:SELECT|UNION ALL SELECT) '([a-z:]+)'").Select(m => m.Groups[1].Value).ToArray();
+            Assert.That(listed, Is.EqualTo(new[] { "auth:login", "console:execute", "console:read", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write" }));
+            Assert.That(text, Does.Contain("WHERE u.`godLevel` >= 250").And.Contain("INSERT IGNORE INTO `adminapi_account_scopes`").And.Contain("'administrator'"));
+            Assert.That(text, Does.Contain("'00000000-0000-0000-0000-000000000000'"), "granted by nobody");
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE").And.Not.Contain("ALTER"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -256,10 +279,11 @@ namespace Halcyon.Database.Tests
                 string dump = Schemas.Read(kind);
                 int converted = Regex.Matches(dump, @"CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").Count;
 
-                // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start.
-                int idColumnsOfTheOfflineService = schema == "core" ? 1 : 0;
+                // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start, and the eight
+                // columns of the admin API's three access tables (core 7: user and grantor ids, scope and template names, a label, a description).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 : 0;
 
-                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsOfTheOfflineService), schema + " dump");
+                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }
         }
     }
