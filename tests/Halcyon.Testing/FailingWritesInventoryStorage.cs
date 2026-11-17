@@ -10,14 +10,14 @@ namespace InWorldz.Testing
     /// <summary>
     /// A decorator for tests (handoff brief 36): reads, and the writes it is not told to fail, pass through to the wrapped
     /// storage; while <see cref="FailWrites"/> is true, or for a write <see cref="FailOnly"/> names, the write throws the
-    /// <see cref="InventoryStorageException"/> the real storage throws when its transaction does not commit
+    /// <see cref="InventoryWriteFailedException"/> the real storage throws when its transaction does not commit
     /// (<see cref="FailureMessage"/>) and changes nothing. A test double with one purpose: the real storage is exercised
     /// with triggers in the integration tests of <c>MysqlStorageImpl.Write</c>.
     /// </summary>
     public sealed class FailingWritesInventoryStorage : IInventoryStorage
     {
         /// <summary>The fixed text of the exception a failed write throws.</summary>
-        public const string FailureMessage = "The inventory store did not complete the change.";
+        public const string FailureMessage = InventoryWriteFailedException.FixedMessage;
 
         private readonly IInventoryStorage m_inner;
         private int m_failed;
@@ -46,7 +46,7 @@ namespace InWorldz.Testing
             if (!fail)
                 return;
             System.Threading.Interlocked.Increment(ref m_failed);
-            throw new InventoryStorageException(FailureMessage);
+            throw new InventoryWriteFailedException();
         }
 
         public List<InventoryFolderBase> GetInventorySkeleton(UUID userId) { return m_inner.GetInventorySkeleton(userId); }

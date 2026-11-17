@@ -66,7 +66,7 @@ namespace Halcyon.InventoryServer.Tests
         private void ThrowIfWritesFail()
         {
             if (FailWrites || m_failAfter == 0)
-                throw new InventoryStorageException("The inventory store did not complete the change.");
+                throw new InventoryWriteFailedException();
             if (m_failAfter > 0)
                 m_failAfter--;
         }

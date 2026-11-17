@@ -40,6 +40,7 @@ namespace OpenSim.Region.FrameworkTests
         public void OnlyThePlainExceptionIsAFailure()
         {
             Assert.That(InventoryWriteGuard.IsFailure(new InventoryStorageException(s_failure)), Is.True);
+            Assert.That(InventoryWriteGuard.IsFailure(new InventoryWriteFailedException()), Is.True);
 
             Assert.That(InventoryWriteGuard.IsFailure(new InventoryObjectMissingException("gone")), Is.False);
             Assert.That(InventoryWriteGuard.IsFailure(new InventorySecurityException("not yours")), Is.False);
