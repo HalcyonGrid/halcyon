@@ -473,6 +473,19 @@ namespace Halcyon.IntegrationTests
             Assert.That(GroupInventoryItems(), Is.Zero, "nothing was copied into the group's inventory either");
         }
 
+        [Test]
+        public void ANoticeThatBeginsWithTheBarHasAnEmptySubjectAndIsStoredWithNoAlert()
+        {
+            // Brief 36, stage 2 item 7(b): the bar guard refuses a message with no bar, and a message that begins with one is valid.
+            GridInstantMessage im = NoticeIM("", "A text with no subject", new byte[0]);
+            Assert.That(im.message, Does.StartWith("|"));
+
+            Assert.That(() => SendNotice(im), Throws.Nothing);
+
+            Assert.That(m_sender.Alerts, Is.Empty);
+            Assert.That(Notices().Single().Subject, Is.Empty);
+        }
+
         /// <summary>How many items the group's inventory holds (its items are stored under the group's id).</summary>
         private int GroupInventoryItems()
         {
