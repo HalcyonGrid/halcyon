@@ -6,8 +6,9 @@ namespace Halcyon.Configuration
 {
     /// <summary>
     /// Settings that used to choose a plug-in DLL or a cache class, and now choose nothing: nothing is loaded by name
-    /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch), and the settings
-    /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8). A configuration
+    /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch), the settings
+    /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8), and <c>Stats_URI</c>
+    /// (the statistics JSON is removed: ADR 0038 point 8). A configuration
     /// that still has one keeps working, and gets one warning per key that says so.
     /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names.)
     /// </summary>
@@ -36,6 +37,7 @@ namespace Halcyon.Configuration
             ("Network", "console_port", null, RemoteConsoleGone),
             ("Network", "ConsoleAllowedOrigin", null, RemoteConsoleGone + "; [AdminApi] allowed_origins names the origins that may call the API from a browser"),
             ("JWT", "enabled", null, JwtGone),
+            ("Startup", "Stats_URI", null, "statistics are exported as metrics over OTLP (ADR 0038, docs/metrics.md); the statistics JSON is no longer served"),
             ("Network", "SSLCertFile", null, JwtGone + "; it no longer stands in for http_listener_ssl_cert either (the HTTPS server looks its certificate up by http_listener_cn)"),
         };
 
