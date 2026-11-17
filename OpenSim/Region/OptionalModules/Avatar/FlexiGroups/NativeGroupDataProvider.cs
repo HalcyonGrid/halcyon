@@ -149,6 +149,26 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         /// regions may run them at once and a row that is still good is never touched (ADR 0032, point 3). Ages are the database's own
         /// clock (an invitation's TMStamp is set by MySQL itself).
         /// </summary>
+        private const int PurgeBatch = 500;
+
+        /// <summary>
+        /// A statement of the form DELETE ... WHERE &lt;age&gt;, run <c>LIMIT 500</c> at a time until a batch is short, so a backlog is not one long statement
+        /// holding locks that block (or deadlock with) the inserts of invitations and notices. Each batch is the same safe age test.
+        /// </summary>
+        private static int DeleteInBatches(ISimpleDB db, string statement, Dictionary<string, object> parms)
+        {
+            int total = 0;
+            int batch;
+            int rounds = 0;
+            do
+            {
+                batch = db.QueryNoResults(statement + " LIMIT " + PurgeBatch, parms);
+                total += batch;
+            }
+            while (batch >= PurgeBatch && ++rounds < 100000);
+            return total;
+        }
+
         public int DeleteExpired()
         {
             int removed = 0;
@@ -159,13 +179,13 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 if (InviteTtlDays > 0)
                 {
-                    removed += db.QueryNoResults("DELETE FROM osgroupinvite WHERE TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)",
+                    removed += DeleteInBatches(db, "DELETE FROM osgroupinvite WHERE TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)",
                         new Dictionary<string, object> { { "?days", InviteTtlDays } });
                 }
 
                 if (NoticeTtlDays > 0)
                 {
-                    removed += db.QueryNoResults("DELETE FROM osgroupnotice WHERE " + NoticeIsPastItsLife,
+                    removed += DeleteInBatches(db, "DELETE FROM osgroupnotice WHERE " + NoticeIsPastItsLife,
                         new Dictionary<string, object> { { "?noticeDays", NoticeTtlDays } });
                 }
             }
@@ -176,6 +196,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public LibreMetaverse.UUID CreateGroup(GroupRequestID requestID, string name, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish, LibreMetaverse.UUID founderID)
         {
+            name = GroupText.Name(name);
+            charter = GroupText.Body(charter);
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
@@ -210,7 +232,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 this.AddGroupRole(requestID, groupID, EVERYONE_ROLEID, "Everyone", "Everyone in the group is in the everyone role.", "Member of " + name, (ulong)Constants.DefaultEveryonePowers, true);
                 this.AddGroupRole(requestID, groupID, ownerRoleID, "Owners", "Owners of " + name, "Owner of " + name, (ulong) ownerPowers, true);
-                this.AddAgentToGroup(requestID, founderID, groupID, ownerRoleID, true);
+                if (!this.AddAgentToGroup(requestID, founderID, groupID, ownerRoleID, true))
+                {
+                    // The founder could not be put in (they are in as many groups as there may be, or the database failed): a group nobody owns is
+                    // not left behind. These are the rows made above, by this call's own ids.
+                    m_log.WarnFormat("[GROUPS]: {0} could not be made the owner of a new group; it is removed again", founderID);
+                    Dictionary<string, object> undo = new Dictionary<string, object> { { "?groupID", groupID } };
+                    db.QueryNoResults("DELETE FROM osgrouprolemembership WHERE GroupID = ?groupID", undo);
+                    db.QueryNoResults("DELETE FROM osgroupmembership WHERE GroupID = ?groupID", undo);
+                    db.QueryNoResults("DELETE FROM osrole WHERE GroupID = ?groupID", undo);
+                    db.QueryNoResults("DELETE FROM osgroup WHERE GroupID = ?groupID", undo);
+                    return UUID.Zero;
+                }
                 this.SetAgentGroupSelectedRole(db, founderID, groupID, ownerRoleID);
                 this.SetAgentActiveGroup(requestID, founderID, groupID);
 
@@ -231,6 +264,31 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             parms.Add("?groupID", groupID);
 
             db.QueryNoResults(query, parms);
+        }
+
+        /// <summary>The powers an agent holds in a group: the union of their roles' (0 for a stranger).</summary>
+        private ulong PowersHeldBy(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID)
+        {
+            GroupMembershipData membership = GetAgentGroupMembership(requestID, agentID, groupID);
+            return membership == null ? 0UL : membership.GroupPowers;
+        }
+
+        /// <summary>
+        /// What a role's powers become when a sender asks for <paramref name="requested"/>: they may set or clear only the powers they hold themselves, and
+        /// every power they do not hold stays as it is (the role's stored powers, or none for a role being made). So a role made by someone who lacks a
+        /// power does not have it, and a power cannot be given to a role by someone who could not use it (brief 38 review, item 2).
+        /// </summary>
+        private static ulong WithinThePowersHeld(ulong requested, ulong stored, ulong held)
+        {
+            return (requested & held) | (stored & ~held);
+        }
+
+        private bool IsOwner(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID ownerRoleID)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                return db != null && IsAgentInRole(db, agentID, groupID, ownerRoleID);
+            }
         }
 
         bool TestForPower(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, ulong power)
@@ -254,6 +312,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             // The viewer's meaning of the powers (roles_constants.h): ChangeIdentity is the charter, insignia, "show in group list", "publish on
             // the web" and "mature"; ChangeOptions (GP_MEMBER_OPTIONS) is open enrollment and the signup fee. A request that changes a field its
             // sender may not change has that field left as it was, and the rest applies.
+            charter = GroupText.Body(charter);
             GroupRecord stored = GetGroupRecord(requestID, groupID, null);
             if (stored == null)
                 return;
@@ -382,28 +441,48 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return record;
         }
 
+        // Limits on what one group can hold (brief 38 review, item 10). Making a group is not limited (the owner's choice).
+        public const int MaximumRolesPerGroup = 50;
+        public const int MaximumPendingInvitesPerGroup = 500;
+        public const int MaximumNoticesPerGroup = 200;
+
+        public const int MinimumSearchLength = 3;
+        public const int MaximumSearchLength = 100;
+        public const int MaximumSearchResults = 100;
+
+        /// <summary>
+        /// The group search the viewer's Find shows: groups that are shown in the list, whose name or charter contains the text. The text is
+        /// text: its % and _ match themselves, nothing in it is a pattern, and a query under three characters (after the spaces are trimmed) finds
+        /// nothing, so one packet cannot list every group or make the database evaluate a regular expression a stranger wrote. At most a hundred
+        /// are answered (brief 38 review, item 4).
+        /// </summary>
         public List<OpenSim.Framework.DirGroupsReplyData> FindGroups(GroupRequestID requestID, string search)
         {
             List<OpenSim.Framework.DirGroupsReplyData> replyData = new List<OpenSim.Framework.DirGroupsReplyData>();
+
+            search = (search ?? String.Empty).Trim();
+            if (search.Length > MaximumSearchLength)
+                search = search.Substring(0, MaximumSearchLength);
+            if (search.Length < MinimumSearchLength)
+                return replyData;
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
                     return replyData;
 
+                // ESCAPE '|' and not a backslash: a backslash is itself escaped by the string literal unless the server is told otherwise.
                 string query = " SELECT osgroup.GroupID, osgroup.Name, count(osgroupmembership.AgentID) as Members " +
                                 " FROM osgroup " +
                                     "LEFT JOIN osgroupmembership ON (osgroup.GroupID = osgroupmembership.GroupID) " +
-                                /*" WHERE MATCH (osgroup.name) AGAINST (?search IN BOOLEAN MODE) " +*/
-                                " WHERE osgroup.name LIKE ?likeSearch " +
-                                " OR osgroup.name REGEXP ?search " +
-                                " OR osgroup.charter LIKE ?likeSearch " +
-                                " OR osgroup.charter REGEXP ?search " +
-                                " GROUP BY osgroup.GroupID, osgroup.Name ";
+                                " WHERE osgroup.ShowInList = 1 " +
+                                " AND (osgroup.name LIKE ?likeSearch ESCAPE '|' OR osgroup.charter LIKE ?likeSearch ESCAPE '|') " +
+                                " GROUP BY osgroup.GroupID, osgroup.Name " +
+                                " ORDER BY osgroup.Name " +
+                                " LIMIT " + MaximumSearchResults;
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
-                parms.Add("?search", search);
-                parms.Add("?likeSearch", "%" + search + "%");
+                parms.Add("?likeSearch", "%" + search.Replace("|", "||").Replace("%", "|%").Replace("_", "|_") + "%");
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
                 foreach (Dictionary<string, string> result in results)
@@ -503,22 +582,38 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return membersData;
         }
 
-        public void AddGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, string name, 
+        public bool AddGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, string name, 
             string description, string title, ulong powers, bool skipPermissionTests)
         {
+            name = GroupText.Name(name);
+            description = GroupText.Name(description);
+            title = GroupText.Name(title);
+
             if (!skipPermissionTests)
             {
                 if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.CreateRole))
                 {
                     m_log.WarnFormat("[GROUPS]: {0} No permission to add group roles", requestID.AgentID);
-                    return;
+                    return false;
                 }
+
+                if (GetGroupRoles(requestID, groupID).Count >= MaximumRolesPerGroup)
+                {
+                    m_log.WarnFormat("[GROUPS]: {0} Group {1} already has {2} roles; no more are made", requestID.AgentID, groupID, MaximumRolesPerGroup);
+                    return false;
+                }
+
+                // A role is made with the powers its maker holds and no more (the rest of the request applies).
+                ulong trimmed = WithinThePowersHeld(powers, 0, PowersHeldBy(requestID, requestID.AgentID, groupID));
+                if (trimmed != powers)
+                    m_log.WarnFormat("[GROUPS]: {0} asked for powers they do not hold in a new role of group {1}; they are left out", requestID.AgentID, groupID);
+                powers = trimmed;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 string query
                     =   "INSERT INTO osrole (GroupID, RoleID, Name, Description, Title, Powers) " +
@@ -534,21 +629,39 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 db.QueryNoResults(query, parms);
             }
+
+            return true;
         }
 
-        public void UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
+        public bool UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
             string name, string description, string title, ulong powers)
         {
+            if (name != null) name = GroupText.Name(name);
+            if (description != null) description = GroupText.Name(description);
+            if (title != null) title = GroupText.Name(title);
+
             // The viewer's meaning (roles_constants.h): RoleProperties changes a role's name, title and description; ChangeActions changes what the
             // role may do. Each part of a request is applied only when its sender has that power, and only when it is a change.
             List<GroupRolesData> roles = GetGroupRoles(requestID, groupID);
             int found = roles.FindIndex(r => r.RoleID == roleID);
             if (found < 0)
-                return;
+                return false;
             GroupRolesData stored = roles[found];
 
             bool dataChanged = (name != null && name != stored.Name) || (description != null && description != stored.Description) || (title != null && title != stored.Title);
-            bool powersChanged = powers != stored.Powers;
+
+            // What may change is the powers the sender holds; the others stay as they are. The Owners role's powers are the owners' to change.
+            ulong newPowers = WithinThePowersHeld(powers, stored.Powers, PowersHeldBy(requestID, requestID.AgentID, groupID));
+            bool powersChanged = newPowers != stored.Powers;
+            if (powersChanged && roleID != EVERYONE_ROLEID)
+            {
+                GroupRecord group = GetGroupRecord(requestID, groupID, null);
+                if (group != null && roleID == group.OwnerRoleID && !IsOwner(requestID, requestID.AgentID, groupID, group.OwnerRoleID))
+                {
+                    m_log.WarnFormat("[GROUPS]: {0} Only an owner may change what the Owners role of group {1} may do", requestID.AgentID, groupID);
+                    powersChanged = false;
+                }
+            }
 
             if (dataChanged && !TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.RoleProperties))
             {
@@ -563,7 +676,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
 
             if (!dataChanged && !powersChanged)
-                return;
+                return false;
 
             string query = "UPDATE osrole SET RoleID = ?roleID ";
 
@@ -590,7 +703,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (powersChanged)
             {
                 query += ", Powers = ?powers ";
-                parms.Add("?powers", powers);
+                parms.Add("?powers", newPowers);
             }
             
             query += " WHERE GroupID = ?groupID AND RoleID = ?roleID";
@@ -599,17 +712,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             using (ISimpleDB db = GetConnection())
             {
-                if (db != null)
-                    db.QueryNoResults(query, parms);
+                if (db == null)
+                    return false;
+
+                return db.QueryNoResults(query, parms) > 0;
             }
         }
 
-        public void RemoveGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
+        public bool RemoveGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
         {
             if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.DeleteRole))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to remove group roles", requestID.AgentID);
-                return;
+                return false;
             }
 
             // Every member is in the Everyone role, and the group's owners are the Owners role: a group without either has nobody it can be run by.
@@ -617,27 +732,28 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (group == null || roleID == EVERYONE_ROLEID || roleID == group.OwnerRoleID)
             {
                 m_log.WarnFormat("[GROUPS]: {0} Cannot remove the Everyone or Owners role of group {1}", requestID.AgentID, groupID);
-                return;
+                return false;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 Dictionary<string, object> parms = new Dictionary<string,object>();
                 parms.Add("?groupID", groupID);
                 parms.Add("?roleID", roleID);
 
-                string query = "DELETE FROM osgrouprolemembership WHERE GroupID = ?groupID AND RoleID = ?roleID";
-                db.QueryNoResults(query, parms);
-
-                query = "UPDATE osgroupmembership SET SelectedRoleID = '" +
-                    EVERYONE_ROLEID.ToString() + "' WHERE GroupID = ?groupID AND SelectedRoleID = ?roleID";
-                db.QueryNoResults(query, parms);
-
-                query = "DELETE FROM osrole WHERE GroupID = ?groupID AND RoleID = ?roleID";
-                db.QueryNoResults(query, parms);
+                // One transaction: a role is never half gone (members still in it, a title pointing at it, an invitation to it that can be accepted).
+                using (ITransaction transaction = db.BeginTransaction())
+                {
+                    db.QueryNoResults("DELETE FROM osgrouprolemembership WHERE GroupID = ?groupID AND RoleID = ?roleID", parms);
+                    db.QueryNoResults("UPDATE osgroupmembership SET SelectedRoleID = '" + EVERYONE_ROLEID.ToString() + "' WHERE GroupID = ?groupID AND SelectedRoleID = ?roleID", parms);
+                    db.QueryNoResults("DELETE FROM osgroupinvite WHERE GroupID = ?groupID AND RoleID = ?roleID", parms);
+                    bool removed = db.QueryNoResults("DELETE FROM osrole WHERE GroupID = ?groupID AND RoleID = ?roleID", parms) > 0;
+                    transaction.Commit();
+                    return removed;
+                }
             }
         }
 
@@ -1000,6 +1116,22 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
             }
 
+            // A group does not hold more invitations than it has had time to answer or expire (the invitee's own, if any, is replaced below).
+            using (ISimpleDB counting = GetConnection())
+            {
+                if (counting != null)
+                {
+                    List<Dictionary<string, string>> pending = counting.QueryWithResults("SELECT COUNT(*) AS Pending FROM osgroupinvite WHERE GroupID = ?groupID AND AgentID <> ?agentID",
+                        new Dictionary<string, object> { { "?groupID", groupID }, { "?agentID", agentID } });
+                    if (pending.Count > 0 && Int64.Parse(pending[0]["Pending"]) >= MaximumPendingInvitesPerGroup)
+                    {
+                        m_log.WarnFormat("[GROUPS]: Group {0} has {1} pending invitations; {2}'s was refused", groupID, MaximumPendingInvitesPerGroup, inviterID);
+                        reason = "This group already has " + MaximumPendingInvitesPerGroup + " pending invitations (the most there can be). Try again when some have been answered or have expired.";
+                        return (int)Constants.GenericReturnCodes.ERROR;
+                    }
+                }
+            }
+
             // In case they didn't get the IM or just closed it, offer them the invite again even if it's redundant.
             // if (AgentHasBeenInvitedToGroup(agentID, groupID, roleID))
             //    return (int)Constants.GenericReturnCodes.NOCHANGE;  // redundant request
@@ -1152,6 +1284,23 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return IsAgentInRole(db, AgentID, GroupID, groupInfo.OwnerRoleID);
         }
 
+        /// <summary>The role exists, and every power it carries is one the agent holds (the Everyone role is every member's already).</summary>
+        private bool RoleIsWithinPowersOf(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
+        {
+            if (roleID == EVERYONE_ROLEID)
+                return true;
+
+            List<GroupRolesData> roles = GetGroupRoles(requestID, groupID);
+            int found = roles.FindIndex(r => r.RoleID == roleID);
+            if (found < 0)
+                return false;
+
+            ulong missing = roles[found].Powers & ~PowersHeldBy(requestID, agentID, groupID);
+            if (missing != 0)
+                m_log.WarnFormat("[GROUPS]: {0} does not hold every power of a role of group {1}, so cannot give it", agentID, groupID);
+            return missing == 0;
+        }
+
         public bool CanAddAgentToRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID, bool bypassChecks)
         {
             bool success = false;
@@ -1178,9 +1327,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
             }
 
-            if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMember)) 
+            if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMember))
             {
-                success = true;
+                // GP_ROLE_ASSIGN_MEMBER assigns members to roles; it does not let anyone hand out powers they lack, or a member who could make a role and
+                // assign it could make themselves anything (review item 2). The role must hold no power its giver does not.
+                success = RoleIsWithinPowersOf(requestID, inviterID, GroupID, RoleID);
             }
             else
             if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMemberLimited))
@@ -1196,25 +1347,25 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return success;
         }
 
-        public void AddAgentToGroupRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID,
+        public bool AddAgentToGroupRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID,
             bool bypassChecks)
         {
             if (!CanAddAgentToRole(requestID, inviterID, AgentID, GroupID, RoleID, bypassChecks))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to assign new role for user {1} in group {2}.", inviterID, AgentID, GroupID);
-                return;
+                return false;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 // A role is given to a member. (An invitation that carries a role makes the agent a member first, and asks for no check.)
                 if (!bypassChecks && !IsAgentMemberOfGroup(db, AgentID, GroupID))
                 {
                     m_log.WarnFormat("[GROUPS]: {0} Cannot give a role of group {1} to {2}, who is not a member", inviterID, GroupID, AgentID);
-                    return;
+                    return false;
                 }
 
                 if (! IsAgentInRole(db, AgentID, GroupID, RoleID))
@@ -1228,27 +1379,29 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     parms.Add("?groupID", GroupID);
                     parms.Add("?roleID", RoleID);
 
-                    db.QueryNoResults(query, parms);
+                    return db.QueryNoResults(query, parms) > 0;
                 }
             }
+
+            return false;   // already in the role: nothing changed
         }
 
-        public void RemoveAgentFromGroupRole(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
+        public bool RemoveAgentFromGroupRole(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID)
         {
             if (!this.TestForPower(requestID, requestID.AgentID, GroupID, (ulong)GroupPowers.RemoveMember))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to remove role from user {1} in group {2}", requestID.AgentID, AgentID, GroupID);
-                return;
+                return false;
             }
 
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return;
+                    return false;
 
                 // Extra check needed for group owner removals - cannot remove the Owner role unless you are the user
                 GroupRecord groupRec = GetGroupRecord(requestID, GroupID, null);
-                if (groupRec == null) return;
+                if (groupRec == null) return false;
                 if (RoleID == groupRec.OwnerRoleID)
                 {
                     // Is this the last owner in a group? Don't let group managers shoot themselves in the foot.
@@ -1256,14 +1409,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     if (groupOwners.Count < 2)
                     {
                         m_log.WarnFormat("[GROUPS]: {0} Cannot remove the only owner {1} in group {2}", requestID.AgentID, AgentID, GroupID);
-                        return;
+                        return false;
                     }
 
                     // Is the requesting agent the one being removed? Allow them to remove their own Ownership (if not the last owner).
                     if (requestID.AgentID != AgentID)
                     {
                         m_log.WarnFormat("[GROUPS]: {0} No permission to modify group owner roles for {1} in {2}", requestID.AgentID, AgentID, GroupID);
-                        return;
+                        return false;
                     }
                 }
 
@@ -1282,7 +1435,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 query =     " DELETE FROM osgrouprolemembership " +
                             " WHERE AgentID = ?agentID AND GroupID = ?groupID AND RoleID = ?roleID";
 
-                db.QueryNoResults(query, parms);
+                return db.QueryNoResults(query, parms) > 0;
             }
         }
 
@@ -1691,6 +1844,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 return false;
             }
 
+            fromName = GroupText.Name(fromName);
+            subject = GroupText.Name(subject);
+            message = GroupText.Body(message);
+
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
@@ -1701,18 +1858,22 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 string query = " INSERT INTO osgroupnotice" +
                                 " (GroupID, NoticeID, Timestamp, FromName, Subject, Message, BinaryBucket)" +
                                 " VALUES " +
-                                " (?groupID, ?noticeID, ?timeStamp, ?fromName, ?subject, ?message, ?binaryBucket)";
+                                " (?groupID, ?noticeID, CAST(UNIX_TIMESTAMP() AS UNSIGNED), ?fromName, ?subject, ?message, ?binaryBucket)";
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?groupID", groupID);
                 parms.Add("?noticeID", noticeID);
-                parms.Add("?timeStamp", ((uint)Util.UnixTimeSinceEpoch()).ToString());
                 parms.Add("?fromName", fromName);
                 parms.Add("?subject", subject);
                 parms.Add("?message", message);
                 parms.Add("?binaryBucket", binBucketString);
 
                 db.QueryNoResults(query, parms);
+
+                // A group keeps its newest notices: the oldest beyond the limit go (never the one just made).
+                db.QueryNoResults("DELETE FROM osgroupnotice WHERE GroupID = ?groupID AND NoticeID <> ?noticeID AND NoticeID NOT IN " +
+                    "(SELECT NoticeID FROM (SELECT NoticeID FROM osgroupnotice WHERE GroupID = ?groupID AND NoticeID <> ?noticeID ORDER BY Timestamp DESC, NoticeID LIMIT " + (MaximumNoticesPerGroup - 1) + ") AS newest)",
+                    new Dictionary<string, object> { { "?groupID", groupID }, { "?noticeID", noticeID } });
             }
 
             return true;

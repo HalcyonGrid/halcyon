@@ -64,6 +64,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public const int DefaultInviteTtlDays = 90;
 
+        /// <summary>Ten years. A longer life is not a usable setting: the database's date arithmetic is NULL beyond its range, and NULL compares as neither old nor new.</summary>
+        public const int MaximumDays = 3650;
+
         /// <summary>How long an invitation to join a group is good for, in days (default 90, the offline queue's); 0 keeps it for ever. Not a number, or below 0: the default.</summary>
         public static int InviteTtlDays(IConfigSource source)
         {
@@ -80,7 +83,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             string text = Get(source, key, null);
             int days;
-            if (text == null || !int.TryParse(text.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out days) || days < 0)
+            if (text == null || !int.TryParse(text.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out days) || days < 0 || days > MaximumDays)
                 return fallback;
             return days;
         }

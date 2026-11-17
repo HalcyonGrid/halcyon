@@ -4784,9 +4784,19 @@ namespace OpenSim.Region.Framework.Scenes
             return true;
         }
 
+        /// <summary>An agent may activate no group (to clear it) or a group they are in, as their own client knows it.</summary>
+        internal static bool MayActivateGroup(IClientAPI client, UUID groupID)
+        {
+            return groupID == UUID.Zero || (client != null && client.IsGroupMember(groupID));
+        }
+
         public void HandleActivateGroup(IClientAPI remoteClient, UUID groupID)
         {
             if (IsChildAgent)
+                return;
+
+            // Defence in depth: the packet handler checks too. A group the agent is not in is not put on their attachments.
+            if (!MayActivateGroup(remoteClient, groupID))
                 return;
 
             lock (m_attachments)

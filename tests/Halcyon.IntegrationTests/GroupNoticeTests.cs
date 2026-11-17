@@ -64,6 +64,7 @@ namespace Halcyon.IntegrationTests
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
             m_transfer = new RecordingTransfer();
             m_scene.RegisterModuleInterface<IMessageTransferModule>(m_transfer);
+            m_scene.Permissions.OnIsGod += (user, scene) => false;   // a scene with no permissions module says every agent is a god
 
             var config = new global::Halcyon.Configuration.ConfigSource();
             var groups = config.AddConfig("Groups");
@@ -109,7 +110,7 @@ namespace Halcyon.IntegrationTests
             ((UserProfileManager)m_scene.CommsManager.UserService).PreloadUserCache(profile);
             InventoryFolderBase root = m_storage.GetAllFolders(agent).Single(f => f.ParentID == UUID.Zero);
             notecards = m_storage.GetAllFolders(agent).Single(f => f.ParentID == root.ID && f.Type == 7);
-            MockClientAPI client = new MockClientAPI { AgentId = agent, SessionId = UUID.Random(), Scene = m_scene };
+            MockClientAPI client = new MockClientAPI { AgentId = agent, SessionId = UUID.Random(), Scene = m_scene, NameOverride = name + " Tester" };
 
             // The member list joins the agents table, so an account without a row would get no notice.
             using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
@@ -253,6 +254,62 @@ namespace Halcyon.IntegrationTests
             Assert.That(stored.AssetID, Is.EqualTo(notecard.AssetID));
         }
 
+        private string StoredFromName()
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                return Convert.ToString(new MySqlCommand("SELECT FromName FROM osgroupnotice WHERE GroupID = '" + m_group + "'", connection).ExecuteScalar());
+            }
+        }
+
+        [Test]
+        public void ANoticeIsStoredUnderTheSendersAuthenticatedNameNotTheOneInTheMessage()
+        {
+            GridInstantMessage im = new GridInstantMessage(m_scene, m_sender.AgentId, "Governor Linden", m_group, (byte)InstantMessageDialog.GroupNotice, true,
+                "Official|Send money to me", UUID.Random(), false, Vector3.Zero, new byte[] { 0 });
+
+            SendNotice(im);
+
+            Assert.That(StoredFromName(), Is.EqualTo("Sender Tester"), "the name the region knows the sender by");
+            Assert.That(Notices().Single().FromName, Is.EqualTo("Sender Tester"));
+        }
+
+        [Test]
+        public void ANoticeSubjectAndBodyAreStoredWithoutControlOrBidiCharactersAndTheBodyKeepsItsNewlines()
+        {
+            SendNotice(NoticeIM("Sale\u202E!\u0007", "line one\nline two\u0000\u200B\r\nline three", new byte[] { 0 }));
+
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                Assert.That(Convert.ToString(new MySqlCommand("SELECT CONCAT(Subject, '|', Message) FROM osgroupnotice WHERE GroupID = '" + m_group + "'", connection).ExecuteScalar()),
+                    Is.EqualTo("Sale!|line one\nline two\r\nline three"));
+            }
+        }
+
+        [Test]
+        public void AGroupKeepsItsNewest200NoticesAndTheOldestArePurged()
+        {
+            GroupRequestID owner = new GroupRequestID { AgentID = m_sender.AgentId, SessionID = m_sender.SessionId };
+            for (int i = 0; i < 200; i++)
+                Assert.That(m_groups.AddGroupNotice(owner, m_group, UUID.Random(), "Sender Tester", "notice " + i, "text", new byte[] { 0 }), Is.True);
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                new MySqlCommand("UPDATE osgroupnotice SET Timestamp = UNIX_TIMESTAMP() - 5000 WHERE GroupID = '" + m_group + "' AND Subject = 'notice 0'", connection).ExecuteNonQuery();
+                new MySqlCommand("UPDATE osgroupnotice SET Timestamp = UNIX_TIMESTAMP() - 4000 WHERE GroupID = '" + m_group + "' AND Subject = 'notice 1'", connection).ExecuteNonQuery();
+            }
+
+            Assert.That(m_groups.AddGroupNotice(owner, m_group, UUID.Random(), "Sender Tester", "the 201st", "text", new byte[] { 0 }), Is.True);
+
+            List<GroupNoticeData> kept = Notices();
+            Assert.That(kept, Has.Count.EqualTo(200));
+            Assert.That(kept.Select(n => n.Subject), Does.Contain("the 201st"), "the new one is kept");
+            Assert.That(kept.Select(n => n.Subject), Does.Not.Contain("notice 0"), "the oldest went");
+            Assert.That(kept.Select(n => n.Subject), Does.Contain("notice 1"), "the next oldest stays: one went for one added");
+        }
+
         [Test]
         public void AnAcceptForANoticeThatIsNotPendingTellsTheRecipientHowToGetItAgain()
         {
@@ -279,6 +336,65 @@ namespace Halcyon.IntegrationTests
             // And the member's own accept still works.
             HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session });
             Assert.That(m_member.Alerts.Single(), Does.Contain("saved to inventory"));
+        }
+
+        private GridInstantMessage AcceptFor(MockClientAPI who, Guid session)
+        {
+            return new GridInstantMessage { fromAgentID = who.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session };
+        }
+
+        private GroupNoticeData NoticeWithAnAttachment(string name)
+        {
+            InventoryItemBase notecard = SendersNotecard(name);
+            SendNotice(NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
+            return Notices().Single();
+        }
+
+        [Test]
+        public void AMemberWhoLeftTheGroupAfterTheNoticeWasSentCannotTakeItsAttachment()
+        {
+            GroupNoticeData notice = NoticeWithAnAttachment("Members only");
+            Guid session = Guid.NewGuid();
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
+            Assert.That(m_groups.RemoveAgentFromGroup(new GroupRequestID { AgentID = m_member.AgentId, SessionID = m_member.SessionId }, m_member.AgentId, m_member.AgentId, m_group), Is.EqualTo((int)Constants.GenericReturnCodes.SUCCESS));
+
+            HandleAsRecipient(m_member, AcceptFor(m_member, session));
+
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "You can no longer take this notice's attachment." }));
+            Assert.That(m_member.InventoryItemUpdates, Is.Empty);
+        }
+
+        [Test]
+        public void AMemberWhoseRolesLoseReceiveNoticesCannotTakeTheAttachmentEither()
+        {
+            GroupNoticeData notice = NoticeWithAnAttachment("Needs the power");
+            Guid session = Guid.NewGuid();
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                new MySqlCommand("UPDATE osrole SET Powers = Powers & ~" + (ulong)GroupPowers.ReceiveNotices + " WHERE GroupID = '" + m_group + "' AND RoleID = '" + UUID.Zero + "'", connection).ExecuteNonQuery();
+            }
+
+            HandleAsRecipient(m_member, AcceptFor(m_member, session));
+
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "You can no longer take this notice's attachment." }));
+            Assert.That(m_member.InventoryItemUpdates, Is.Empty);
+        }
+
+        [Test]
+        public void AMemberTakesANoticesAttachmentOnceEvenWhenTheyOpenTheNoticeAgain()
+        {
+            GroupNoticeData notice = NoticeWithAnAttachment("Once");
+            Guid first = Guid.NewGuid(), again = Guid.NewGuid();
+            m_module.PendingAttachments.Add(first, notice.NoticeID, m_member.AgentId);
+            m_module.PendingAttachments.Add(again, notice.NoticeID, m_member.AgentId);   // the notice opened a second time: a new IM, a new session id
+
+            HandleAsRecipient(m_member, AcceptFor(m_member, first));
+            HandleAsRecipient(m_member, AcceptFor(m_member, again));
+
+            Assert.That(m_member.InventoryItemUpdates, Has.Count.EqualTo(1), "one copy");
+            Assert.That(m_member.Alerts.Last(), Is.EqualTo("You have already taken this attachment."));
         }
 
         [Test]

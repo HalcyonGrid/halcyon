@@ -6278,6 +6278,11 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             }
             #endregion
 
+            // A group is activated by one of its members, or none at all to clear it: nothing else reaches the module or the presence's attachments.
+            UUID activeGroup = activateGroupPacket.AgentData.GroupID;
+            if (activeGroup != UUID.Zero && (m_GroupsModule == null || !m_GroupsModule.IsAgentInGroup(this, activeGroup)))
+                return true;
+
             if (m_GroupsModule != null)
             {
                 m_GroupsModule.ActivateGroup(this, activateGroupPacket.AgentData.GroupID);
@@ -6934,7 +6939,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                                                    d.Powers,
                                                    d.UpdateType);
                 }
-                m_GroupsModule.NotifyChange(groupRoleUpdate.AgentData.GroupID);
             }
             return true;
         }
@@ -6965,7 +6969,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                                                     d.MemberID,
                                                     d.Change);
                 }
-                m_GroupsModule.NotifyChange(groupRoleChanges.AgentData.GroupID);
             }
             return true;
         }

@@ -42,10 +42,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         List<DirGroupsReplyData> FindGroups(GroupRequestID requestID, string search);
         List<GroupMembersData> GetGroupMembers(GroupRequestID requestID, UUID GroupID, bool ownersOnly);
 
-        void AddGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, 
+        bool AddGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, 
             string description, string title, ulong powers, bool skipPermissionTests);
-        void UpdateGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, string description, string title, ulong powers);
-        void RemoveGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID);
+        bool UpdateGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID, string name, string description, string title, ulong powers);
+        bool RemoveGroupRole(GroupRequestID requestID, UUID groupID, UUID roleID);
         List<GroupRolesData> GetGroupRoles(GroupRequestID requestID, UUID GroupID);
         List<GroupRoleMembersData> GetGroupRoleMembers(GroupRequestID requestID, UUID GroupID);
 
@@ -59,8 +59,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
 
 
-        void AddAgentToGroupRole(GroupRequestID requestID, UUID inviterID, UUID AgentID, UUID GroupID, UUID RoleID, bool bypassChecks);
-        void RemoveAgentFromGroupRole(GroupRequestID requestID, UUID AgentID, UUID GroupID, UUID RoleID);
+        bool AddAgentToGroupRole(GroupRequestID requestID, UUID inviterID, UUID AgentID, UUID GroupID, UUID RoleID, bool bypassChecks);
+        bool RemoveAgentFromGroupRole(GroupRequestID requestID, UUID AgentID, UUID GroupID, UUID RoleID);
         List<GroupRolesData> GetAgentGroupRoles(GroupRequestID requestID, UUID AgentID, UUID GroupID);
 
         void SetAgentActiveGroup(GroupRequestID requestID, UUID AgentID, UUID GroupID);

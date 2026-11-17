@@ -208,7 +208,50 @@ Reading the toolkit's source to build them showed the following; none of it is a
   not changed by this.
 - **A role change reaches the members in the same process at once (behaviour change, brief 38 stage 3).** `NotifyChange` was empty: only the
   one who made a change saw it, and the others at their next relog or region crossing. Every online member in the region process now gets
-  their group data again. Members in another simulator process learn at their next group data update (login, region crossing).
+  their group data again, at most once a second for a group (the first change at once, the rest as one push a second later, so the last state is
+  always the one sent), and only when a change was stored: an unauthorised or empty packet announces nothing. Members in another simulator process
+  learn at their next group data update (login, region crossing).
+- **What a demoted, role-removed or ejected member can still do in another process (a bound, brief 38 review).** A viewer's powers are cached by
+  the region process it is logged in to (the client's own map of its groups and their powers, `IsGroupMember`/`GetGroupPowers`) and refreshed
+  only by a group data update in that process: at login, at a region crossing, and when a role change is announced *in that process*. The
+  announcement does not cross processes, so a member who loses a role, a power or the group (demoted, role deleted, ejected, the group's role edited)
+  keeps what they had in a process other than the one that made the change **until they log in again or cross a region border**, however long that
+  is. That cached map is what the *permission* side reads: land powers (`LandManagementModule`), object and item group checks (`Scene.MayChangeGroup`,
+  `FastConfirmGroupMember`, the object group handlers, group deeding) and the UDP handlers that check the client's cache first. It is longer than the
+  30 seconds the scene's own membership cache (`UserMembershipInfo.EXPIRY`) allows the other kind of check, and longer than the group data push's
+  bound for what a viewer displays. The group module's own actions (notices, role edits, invitations, ejection, the notice list and detail) read the
+  database at each call and do not have this lag. A push across processes is a later design (the shared store of ADR 0032 or the optional broker of
+  ADR 0029).
+- **A notice's attachment is taken once, by a member who is still allowed to (behaviour change, brief 38 review item 8).** Accepting an
+  attachment checks again, at the time of the accept, that the member is still in the group and their roles still have "Receive Notices and View
+  Notice History"; a member who left, or lost the power, after the notice was sent is told "You can no longer take this notice's attachment." A
+  member takes a given notice's attachment once: opening the notice again and accepting again says "You have already taken this attachment."
+  The record of what was taken is kept by the region process (the last 24 hours, at most 10,000), so across processes the rule is **once per
+  process** (a member who takes it, moves to a region on another process within the day, and opens the notice again can take a second copy).
+  The pending offers are also limited to the newest twenty a member holds and a thousand in all in a process.
+- **Group checks added by the stage 3 review (behaviour changes, brief 38).** (1) A role is made, or its powers changed, only with powers the sender
+  holds themselves: a power they lack stays as it was (none, for a new role) and the rest of the request applies; the Owners role's powers are the
+  owners' to change; assigning a member to a role (and inviting into one) needs the sender to hold every power the role carries, so making an
+  all-powers role and joining it gains nothing. (2) The group search lists only groups shown in the list, needs at least three characters, treats
+  `%` and `_` as themselves and the text as text (no pattern), and answers at most 100 groups. (3) A group is activated only by one of its members
+  (or none, to clear it). (4) An invitation names a role that exists and that the inviter may give; at accept the role must still be there
+  ("This invitation is no longer valid."), a failed join is reported as such and not as "You have been added to the group", deleting a role also
+  deletes the pending invitations to it and members' selections of it, in one transaction, and a group that cannot have its founder added is not
+  left behind. **The Owners role is not given by an invitation**: the invitation row does not record who sent it, so whether the sender is still an
+  owner cannot be checked at accept; the invitee joins as a member and an owner gives the role (a recorded inviter needs a new column, an upgrade
+  script, and is left for the owner). (5) Messages that arrive from the grid (no client behind them) send no notice and answer no invitation, and the
+  message of dialog 210 ("drop this group") is ignored. (6) A notice is stored under the sender's authenticated name, not the name in the message.
+  (7) Group names, role names, titles and descriptions, notice subjects and the sender's name are written as one line without control, format
+  (bidi override, zero width), unpaired surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines and lose
+  the rest. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
+  refused role or invitation says why). **Making a group is not limited** by number or by rate (the owner's choice); a resident can found up to the
+  100 groups anyone can be in.
+- **An instant message to an avatar who is logging out is stored offline, not dropped (bug fix, brief 38 review).** The region marks an agent
+  offline in the grid before it takes the presence out of its scene, and a message sent in that moment was handed to the closing client, which
+  dropped it, and reported delivered. The message transfer module's two local lookups and the groups module skip a client whose `IsActive` is false,
+  so the message goes on to the grid and, there being nobody, to the offline store. A group notice's time stamp is the database's clock too
+  (`UNIX_TIMESTAMP()` in the insert), the expiry settings are limited to 0 to 3650 days (anything else is the default), and the purge deletes 500 rows
+  a statement so that it does not hold locks against the inserts.
 - **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for
   ever. It is good for `[Groups] InviteTtlDays` (90) now; an older one cannot be accepted or used to join and is deleted. `[Groups]
   NoticeTtlDays` (default 0, keep) can give notices a life as well. No column changes; the toolkit reads neither limit.

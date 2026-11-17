@@ -105,7 +105,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 if (done == null ? value != null : done(value))
                     return value;
                 if (DateTime.UtcNow > deadline)
-                    Assert.Fail("Gave up waiting for " + what + "." + (detail == null ? "" : "\n" + detail()) + "\n" + World.Logs(m_secondStatic));
+                    Assert.Fail("Gave up after " + (patience ?? Patience).TotalSeconds + " s waiting for " + what + "." + (detail == null ? "" : "\n" + detail()) + "\n" + World.Logs(m_secondStatic));
                 await Task.Delay(100);
             }
         }
@@ -196,11 +196,20 @@ namespace Halcyon.IntegrationTests.Viewer
             return string.Join("\n", resident.Messages.Select(m => "IM dialog=" + m.Dialog + " from=" + m.FromAgentName + " session=" + m.IMSessionID + " group=" + m.GroupIM + " message=[" + m.Message + "] bucket=" + (m.BinaryBucket == null ? -1 : m.BinaryBucket.Length)));
         }
 
+        /// <summary>
+        /// A simulator log line as the harness captures it: a time, an optional level and a dash, then the text. A whole line is matched, so an id that is a prefix of
+        /// another, or a message that merely contains the words, is not taken for the line that was waited for. Regular expression text in, so escape what is literal.
+        /// </summary>
+        private static System.Text.RegularExpressions.Regex LogLine(string text)
+        {
+            return new System.Text.RegularExpressions.Regex(@"\d\d:\d\d:\d\d(?: [A-Z]+)? +- " + text);
+        }
+
         /// <summary>Logs the account in and out, and returns when the simulator has taken the avatar out of its scene (the grid hears of the logout slightly before).</summary>
         private static async Task LogInAndOut(ViewerAccount account)
         {
             await using (await ViewerSession.LogIn(World, account)) { }
-            await Eventually(() => World.Simulator.Output().Contains("Deregister caps for client " + account.Id), "the simulator to take " + account.Id + " out of the scene", done: gone => gone);
+            await Eventually(() => World.Simulator.HasLine(LogLine(@"\[EVENTQUEUE\]: Deregister caps for client " + account.Id + " in region .*")), "the simulator's line that it took " + account.Id + " out of the scene", done: gone => gone);
         }
 
         // ---- create ----
@@ -338,7 +347,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await Heard(alice, m => m.Message == "hello from Bob", "Bob's chat at Alice");
 
             bob.Client.Self.RequestLeaveGroupChat(group);
-            await Eventually(() => m_second.Output().Contains("Dropped " + bob.Id + " from session"), "the second process to record that Bob dropped the chat session", done: dropped => dropped);
+            await Eventually(() => m_second.HasLine(LogLine(@"\[GROUPS-MESSAGING\]: Dropped " + bob.Id + @" from session [0-9a-f-]+")), "the second process's line that Bob dropped the chat session", done: dropped => dropped);
             alice.Client.Self.InstantMessageGroup(group, "after Bob left");
             await Quiet(() => bob.Messages.Any(m => m.Message == "after Bob left"), "a chat message after the session was dropped");
         }
@@ -359,7 +368,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // Carol is a plain member: she may not invite.
             dave.AcceptInvitations = true;
             carol.Client.Groups.Invite(group, new List<UUID> { UUID.Zero }, dave.Id);
-            await Eventually(() => World.Simulator.Output().Contains("No permission to invite " + dave.Id + " to group " + group), "the region to refuse Carol's invitation", done: refused => refused);
+            await Eventually(() => World.Simulator.HasLine(LogLine(@"\[GROUPS\]: " + carol.Id + " No permission to invite " + dave.Id + " to group " + group)), "the region's line that it refused Carol's invitation", done: refused => refused);
             Assert.That(dave.Invitations, Is.Empty, "an invitation from a member without the power");
             Assert.That(Count("SELECT COUNT(*) FROM osgroupinvite WHERE GroupID = @g AND AgentID = @a", group, dave.Id), Is.EqualTo(0), "nothing stored for a refused invitation");
 
@@ -541,19 +550,11 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount dave = await World.CreateAccount("Dave", "Groups" + Guid.NewGuid().ToString("N").Substring(0, 6));
             await LogInAndOut(dave);   // a first login, so the account has a presence record
 
-            // The grid marks an agent offline in the middle of the region removing them, so the message to an avatar who has just gone can still reach their closing
-            // client, which drops it (found by repeating this test): an invitation sent at that moment is not stored. Asking again is what the resident would do,
-            // and each ask replaces the invitation, so a row stored for the one that was lost and the one after is still one invitation.
-            DateTime nextAsk = DateTime.MinValue;
-            await Eventually(() =>
-            {
-                if (DateTime.UtcNow >= nextAsk)
-                {
-                    alice.Client.Groups.Invite(group, new List<UUID> { UUID.Zero }, dave.Id);
-                    nextAsk = DateTime.UtcNow + TimeSpan.FromSeconds(4);
-                }
-                return Count("SELECT COUNT(*) FROM offlines WHERE toAgentId = @a AND dialogVal = 3 AND @g IS NOT NULL", group, dave.Id) >= 1;
-            }, "the invitation to be stored for the offline avatar", done: stored => stored);
+            // The grid marks an agent offline before the region takes the presence out of its scene, so a message sent in that moment found a closing client, which
+            // dropped it and said it was delivered (found by repeating this test). The transfer module and the groups module skip a client that is closing, so the
+            // invitation is stored the first time it is sent.
+            alice.Client.Groups.Invite(group, new List<UUID> { UUID.Zero }, dave.Id);
+            await Eventually(() => Count("SELECT COUNT(*) FROM offlines WHERE toAgentId = @a AND dialogVal = 3 AND @g IS NOT NULL", group, dave.Id) == 1, "the invitation to be stored for the offline avatar", done: stored => stored);
 
             // The invitation arrives during the login: the handler is hooked before it. LibreMetaverse's client does not ask for offline messages by itself, so
             // the test asks as a viewer does, with the RetrieveInstantMessages packet.

@@ -118,14 +118,20 @@ namespace InWorldz.Testing
             get { return 0; }
         }
 
+        /// <summary>The name the client reports (the authenticated one); "Mock User" unless a test sets it.</summary>
+        public string NameOverride { get; set; }
+
         public string Name
         {
-            get { return "Mock User"; }
+            get { return NameOverride ?? "Mock User"; }
         }
+
+        /// <summary>Whether the client is active (not closing); true unless a test says otherwise.</summary>
+        public bool IsActiveOverride { get; set; } = true;
 
         public bool IsActive
         {
-            get { return true; }
+            get { return IsActiveOverride; }
         }
 
         public bool SendLogoutPacketWhenClosing
@@ -1310,9 +1316,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>The groups this client was told to drop.</summary>
+        public List<LibreMetaverse.UUID> DroppedGroups { get; } = new List<LibreMetaverse.UUID>();
+
         public void SendAgentDropGroup(LibreMetaverse.UUID groupID)
         {
-            
+            DroppedGroups.Add(groupID);
         }
 
         /// <summary>How many times the group power cache was refreshed.</summary>
