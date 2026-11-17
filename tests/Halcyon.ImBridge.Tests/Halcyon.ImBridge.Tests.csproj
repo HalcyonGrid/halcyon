@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The instant-message bridge's own tests (brief 41): the component stream against a fake XMPP server (the contract test that pins the traps of
+    docs/in-world-messaging.md section 12.1), the settings, the offline routes' wire contract and parsers, and the messaging logic over fakes. No Docker and no
+    MySQL; the bridge against a real ejabberd and the real grid is in tests/Halcyon.ContainerTests. The contract-test scaffolding is the service host's,
+    compiled in (docs/service-host.md).
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.ImBridge.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />
+    <!-- The real-process half of the contract (ServiceProcessContractTests) starts the built executable with this. -->
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>
