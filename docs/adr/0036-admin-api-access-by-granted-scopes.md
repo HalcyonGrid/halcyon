@@ -197,3 +197,15 @@ struck through above.
   A login holds `auth:login`, a service token does not, so the website's service token manages players (who hold no scope) and cannot touch an account that can log in. Creating an account grants it no scope.
 - **There is no `users:godlevel` and no god-level route**: the brief's earlier text is superseded. God level stays out of the admin API, in requests and answers.
 - Each of those writes that ends a credential (a password change, a block, a delete) revokes the account's tokens and reports `revocation` as the access routes do.
+
+## Fourth amendment (handoff brief 11, after the fresh-context review of the account routes)
+
+- **A block never resurrects a replaced password.** `NoPass` is the lossless block only when the Argon2id hash is the account's current credential (`passwordHash` equals `passwordMarker`); otherwise the block
+  clears the stale Argon2id columns (or uses the website's salt marker when that loses nothing), so an unblock cannot copy an old marker back. **Residual risk:** an account a website blocked itself with `NoPass`
+  while stale Argon2id columns exist is still restored to the password they hold by an unblock.
+- **`users:write` does not set a god avatar's password.** The account's god level is read in the same locked read as its grants; a password change for one is `403 forbidden` (managed on the server) until a
+  scope for in-world god powers exists (`users:godlevel` was proposed and is not built). Block, unblock and delete stay allowed. The takeover check itself is `EscalationByTakingOver`, tested directly against storage
+  for a caller lacking `users:write` (which the HTTP route's own scope check hides), and against a grant arriving while it runs.
+- **Every account write takes the `auth:login` rows first**, as every guarded removal does, so two writes cannot wait for each other in a cycle.
+- **Time-of-grant takeover, stated:** a `users:write` holder can set the password of a grant-less account and a later template application gives that holder a working admin login. Grant access only to accounts whose
+  credentials the grantor controls. `users:read` lists emails and last login, and `observer` includes it.

@@ -81,21 +81,21 @@ namespace Halcyon.AdminApi.Auth
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                     StatusCodes.Status503ServiceUnavailable);
 
-            group.MapPost("/{id}/block", (string id, HttpContext context) => Block(accounts, id, context))
+            group.MapPost("/{id}/block", (string id, HttpContext context) => Block(users, accounts, id, context))
                 .RequireScope(Scopes.UsersWrite)
                 .WithName("blockAccount")
                 .WithSummary("Blocks an account: it cannot log in, and its tokens are revoked. The caller must hold every scope the account holds (403 otherwise); 409 last_holder when the account is the only holder that counts of a scope. Safe to repeat.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                     StatusCodes.Status409Conflict, StatusCodes.Status503ServiceUnavailable);
 
-            group.MapPost("/{id}/unblock", (string id, HttpContext context) => Unblock(accounts, id, context))
+            group.MapPost("/{id}/unblock", (string id, HttpContext context) => Unblock(users, accounts, id, context))
                 .RequireScope(Scopes.UsersWrite)
                 .WithName("unblockAccount")
                 .WithSummary("Unblocks an account. The caller must hold every scope the account holds (403 otherwise). 409 password_required when the block cannot be undone (no Argon2id hash is stored: set a password first). Safe to repeat.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                     StatusCodes.Status409Conflict, StatusCodes.Status503ServiceUnavailable);
 
-            group.MapDelete("/{id}", (string id, HttpContext context) => Delete(accounts, id, context))
+            group.MapDelete("/{id}", (string id, HttpContext context) => Delete(users, accounts, id, context))
                 .RequireScope(Scopes.UsersWrite)
                 .WithName("deleteAccount")
                 .WithSummary("Soft-deletes an account: blocked for good, its password and email replaced, its tokens revoked; every row and the name are kept. The same refusals as block.")
@@ -235,12 +235,12 @@ namespace Halcyon.AdminApi.Auth
             }
 
             AccountChange change = await Task.Run(() => accounts.SetPassword(userId, held, phc, placeholder));
-            return await Answer(caller, "user.password", userId, change, revoke: true, "password set", accounts);
+            return await Answer(caller, "user.password", userId, change, revoke: true, "password set", users, accounts);
         }
 
         // ---- block, unblock, delete ----
 
-        private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Block(MySQLAdminAccounts accounts, string id, HttpContext context)
+        private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Block(UserProfileManager users, MySQLAdminAccounts accounts, string id, HttpContext context)
         {
             if (!AccessRoutes.TryUserId(id, out Guid userId))
                 return AccessRoutes.BadUserId();
@@ -250,10 +250,10 @@ namespace Halcyon.AdminApi.Auth
             AccountChange change = await Task.Run(() => accounts.Block(userId, held));
 
             // Revoked even when the account was blocked already: a block the website wrote does not end tokens, and this one is the operator saying it should.
-            return await Answer(caller, "user.block", userId, change, revoke: true, "blocked", accounts);
+            return await Answer(caller, "user.block", userId, change, revoke: true, "blocked", users, accounts);
         }
 
-        private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Unblock(MySQLAdminAccounts accounts, string id, HttpContext context)
+        private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Unblock(UserProfileManager users, MySQLAdminAccounts accounts, string id, HttpContext context)
         {
             if (!AccessRoutes.TryUserId(id, out Guid userId))
                 return AccessRoutes.BadUserId();
@@ -263,10 +263,10 @@ namespace Halcyon.AdminApi.Auth
             AccountChange change = await Task.Run(() => accounts.Unblock(userId, held));
 
             // Letting someone in revokes nothing: tokens made before the block were revoked then.
-            return await Answer(caller, "user.unblock", userId, change, revoke: false, "unblocked", accounts);
+            return await Answer(caller, "user.unblock", userId, change, revoke: false, "unblocked", users, accounts);
         }
 
-        private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Delete(MySQLAdminAccounts accounts, string id, HttpContext context)
+        private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Delete(UserProfileManager users, MySQLAdminAccounts accounts, string id, HttpContext context)
         {
             if (!AccessRoutes.TryUserId(id, out Guid userId))
                 return AccessRoutes.BadUserId();
@@ -274,13 +274,13 @@ namespace Halcyon.AdminApi.Auth
             PrincipalDocument caller = context.Principal();
             IReadOnlyList<string> held = AccessRoutes.Held(caller);
             AccountChange change = await Task.Run(() => accounts.SoftDelete(userId, held));
-            return await Answer(caller, "user.delete", userId, change, revoke: true, "deleted", accounts);
+            return await Answer(caller, "user.delete", userId, change, revoke: true, "deleted", users, accounts);
         }
 
         // ---- answers ----
 
         private static async Task<Results<Ok<AccountActionResult>, JsonHttpResult<ApiError>>> Answer(PrincipalDocument caller, string op, Guid userId, AccountChange change,
-            bool revoke, string did, MySQLAdminAccounts accounts)
+            bool revoke, string did, UserProfileManager users, MySQLAdminAccounts accounts)
         {
             switch (change.Outcome)
             {
@@ -288,6 +288,10 @@ namespace Halcyon.AdminApi.Auth
                     return AccessRoutes.UserNotFound();
                 case AccountOutcome.Escalation:
                     return Refused(caller, op, userId, change.Lacking);
+                case AccountOutcome.GodAccount:
+                    Audit(caller, op, userId, "refused: in-world god account");
+                    return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden,
+                        "This account has an in-world god level, so its password is not set through the API: it is managed on the server (the console's reset user password) until a scope for it exists. Nothing was changed.");
                 case AccountOutcome.LastHolder:
                     Audit(caller, op, userId, "refused: last holder of " + (AdminScopes.LooksLikeAScope(change.LastHolderOf) ? change.LastHolderOf : "(not a scope name)"));
                     return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.LastHolder,
@@ -299,6 +303,8 @@ namespace Halcyon.AdminApi.Auth
                         "The password this account had was lost when it was blocked (or it was deleted), so it cannot be unblocked as it is: set a password with PUT /v1/users/{id}/password, then unblock.");
             }
 
+            // A copy of the profile kept in this process (a region's, or a user server with profile_cache_seconds) must not outlive the change.
+            users.ForgetProfile(new UUID(userId));
             (bool revoked, string revocation, string note) = revoke ? Revoke(userId) : (false, "not_needed", null);
             Audit(caller, op, userId, (change.Changed ? did : "already as asked") + "; revocation " + revocation);
 
