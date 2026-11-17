@@ -63,11 +63,11 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 1 | Account creation by an operator | Partial | User server console `create user` and `ensure user` (`UserServerCommandModule`) call `UserProfileManager.AddUser`: the `users` row (Argon2id, ADR 0021), the starting inventory folders (`InventorySkeleton`). No API yet (brief 11), no web |
+| 1 | Account creation by an operator | Partial | User server console `create user` and `ensure user` (`UserServerCommandModule`) call `UserProfileManager.AddUser`: the `users` row (Argon2id, ADR 0021), the starting inventory folders (`InventorySkeleton`). The admin API creates an account the same way (`POST /v1/users`, [admin-api.md](admin-api.md#accounts-through-the-api)); no web |
 | 2 | Self-registration (a web form, email confirmation) | Toolkit only | `Register.aspx`: name, password, email, avatar pick, terms pop-up, two preferences |
 | 3 | Passwords: storage, login check, operator reset | Complete | `UserProfileManager.AuthenticatePassword`, `reset user password`; ADR 0021 |
 | 4 | Password reset by the resident | Toolkit only | `ResetPass.aspx` and `ConfirmReset.aspx` (an emailed link) |
-| 5 | Block, unblock and delete an account | Toolkit only | The toolkit's user pages set the marker (`passwordHash = 'NoPass'`, or the salt set to the email); Halcyon refuses a blocked account at login (`PasswordVerifier.IsBlocked`) but nothing in Halcyon sets or clears the marker |
+| 5 | Block, unblock and delete an account | Partial | The admin API blocks, unblocks and soft-deletes an account and revokes its tokens (`POST /v1/users/{id}/block`, `unblock`, `DELETE`; the same two markers the toolkit writes, [admin-api.md](admin-api.md#accounts-through-the-api)); no web page. Halcyon refuses a blocked account at login (`PasswordVerifier.IsBlocked`) |
 | 6 | Avatar names and display names | Partial | First and last names complete; `GetDisplayNames`/`SetDisplayName` not offered (brief 20) |
 | 7 | Starting avatar, home and start region, default group | Partial | Halcyon: a default appearance (`AvatarAppearance`), start region X and Y given at creation, home fixed at (128, 128, 100). Toolkit: copies a chosen avatar's items from a library account into the new inventory and sets the welcome region, home region and a default group (`Register.aspx`) |
 | 8 | Login, sessions, login level | Complete | `LoginService`, `UserLoginService`; `login level`, `login enable/disable`, `logoff-user`. Per-account throttling is brief 30 |

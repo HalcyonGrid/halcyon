@@ -5,7 +5,9 @@ using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
 using Halcyon.Security;
 using LibreMetaverse;
+using Microsoft.AspNetCore.Routing;
 using OpenSim.Data.MySQL;
+using OpenSim.Framework.Communications;
 using MySqlConnector;
 
 namespace Halcyon.AdminApi.Auth
@@ -114,11 +116,14 @@ namespace Halcyon.AdminApi.Auth
         /// The access routes (role templates, an account's scopes, the holders of a scope: <see cref="AccessRoutes"/>), served wherever <c>auth</c> is. No core
         /// database (null or empty connection): none, as there is nothing to read or write (<see cref="GrantsFrom(string)"/> says so at start-up).
         /// </summary>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection)
+        /// <param name="users">The process's user data layer: when given, the account routes (<see cref="AccountRoutes"/>: create, read, search, password, block, unblock, delete) are served in the <c>users</c> group beside the access routes, which share its path segment.</param>
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
-            return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection));
+
+            Action<RouteGroupBuilder> accountRoutes = users == null ? null : group => AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
+            return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes);
         }
 
         /// <summary>The estate roles of an account, read from the core database.</summary>

@@ -46,14 +46,16 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>The three groups, for a process that serves <c>auth</c> (the user server, a standalone simulator).</summary>
         /// <param name="accounts">Looks an account up (<see cref="AdminAccounts.ReadFresh"/>): <c>404 user_not_found</c> when there is none.</param>
         /// <param name="access">The grants and the custom templates, in the core database.</param>
-        public static IReadOnlyList<AdminApiRouteGroup> Groups(AdminAccounts accounts, MySQLAdminAccess access)
+        /// <param name="alsoOnUsers">More routes for the <c>users</c> group, which is one path segment and so can be given to a server only once: the account routes
+        /// (<see cref="AccountRoutes"/>) are mapped into this group by passing them here. Null: the access routes alone.</param>
+        public static IReadOnlyList<AdminApiRouteGroup> Groups(AdminAccounts accounts, MySQLAdminAccess access, Action<RouteGroupBuilder> alsoOnUsers = null)
         {
             if (accounts == null)
                 throw new ArgumentNullException(nameof(accounts));
             if (access == null)
                 throw new ArgumentNullException(nameof(access));
 
-            return new[] { TemplatesGroup(access), UsersGroup(accounts, access), ScopesGroup(access) };
+            return new[] { TemplatesGroup(access), UsersGroup(accounts, access, alsoOnUsers), ScopesGroup(access) };
         }
 
         // ---- who holds what: the caller's side of the no-escalation rule ----
@@ -204,10 +206,14 @@ namespace Halcyon.AdminApi.Auth
 
         // ---- an account's scopes ----
 
-        private static AdminApiRouteGroup UsersGroup(AdminAccounts accounts, MySQLAdminAccess access)
+        private static AdminApiRouteGroup UsersGroup(AdminAccounts accounts, MySQLAdminAccess access, Action<RouteGroupBuilder> alsoOnUsers)
         {
-            return new AdminApiRouteGroup("users", group =>
+            return new AdminApiRouteGroup("users", users =>
             {
+                // The account routes share the path segment but not the tag: each gets a nested group of its own.
+                alsoOnUsers?.Invoke(users.MapGroup(String.Empty));
+
+                RouteGroupBuilder group = users.MapGroup(String.Empty);
                 group.WithTags(AccessTag);
 
                 group.MapGet("/{id}/scopes", (string id) => AccountScopes(accounts, access, id))
@@ -247,12 +253,12 @@ namespace Halcyon.AdminApi.Auth
             });
         }
 
-        private static bool TryUserId(string id, out Guid userId)
+        internal static bool TryUserId(string id, out Guid userId)
         {
             return Guid.TryParse(id, out userId) && userId != Guid.Empty;
         }
 
-        private static JsonHttpResult<ApiError> BadUserId()
+        internal static JsonHttpResult<ApiError> BadUserId()
         {
             return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest, "The id must be an account's id.");
         }
@@ -498,7 +504,7 @@ namespace Halcyon.AdminApi.Auth
                 "That is not a scope an account may hold, or it is not spelled exactly: " + String.Join(", ", AdminScopes.AccountGrantable) + ".");
         }
 
-        private static JsonHttpResult<ApiError> UserNotFound()
+        internal static JsonHttpResult<ApiError> UserNotFound()
         {
             return AuthRoutes.Error(StatusCodes.Status404NotFound, ApiErrors.UserNotFound, "There is no account with that id.");
         }

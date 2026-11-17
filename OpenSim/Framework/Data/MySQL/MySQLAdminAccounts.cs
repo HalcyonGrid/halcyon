@@ -1,0 +1,375 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Halcyon.Security;
+using OpenSim.Data.SimpleDB;
+using OpenSim.Framework.Communications;
+
+namespace OpenSim.Data.MySQL
+{
+    /// <summary>An account as the admin API shows it (<c>users</c>): never a hash, a salt, a placeholder or a god level. <see cref="Blocked"/> is the website's two markers (<see cref="PasswordVerifier.IsBlocked(string, string, string)"/>).</summary>
+    public sealed record AccountRow(Guid Id, string FirstName, string LastName, string Email, int Created, int LastLogin, bool Blocked);
+
+    /// <summary>What an account change came to (<see cref="MySQLAdminAccounts"/>).</summary>
+    public enum AccountOutcome
+    {
+        /// <summary>Done (or already as asked: see <see cref="AccountChange.Changed"/>).</summary>
+        Done,
+
+        /// <summary>There is no such account; nothing was written.</summary>
+        NotFound,
+
+        /// <summary>The caller lacks a scope the account holds (<see cref="AdminScopes.EscalationByTakingOver"/>); nothing was written.</summary>
+        Escalation,
+
+        /// <summary>The change would leave a scope with no holder that can use it (<see cref="AccountChange.LastHolderOf"/>); nothing was written.</summary>
+        LastHolder,
+
+        /// <summary>Unblocking an account whose password cannot be restored (a legacy hash that the block overwrote, or a deleted account): set one first. Nothing was written.</summary>
+        NeedsPassword,
+    }
+
+    /// <summary>The result of one account change. <see cref="Lacking"/> and <see cref="LastHolderOf"/> are scope names, for the audit line, never for the answer's text of a refusal's reason.</summary>
+    public sealed record AccountChange(AccountOutcome Outcome, bool Changed, string LastHolderOf, IReadOnlyList<string> Lacking)
+    {
+        public static AccountChange Of(AccountOutcome outcome)
+        {
+            return new AccountChange(outcome, false, null, Array.Empty<string>());
+        }
+    }
+
+    /// <summary>
+    /// The admin API's reads and writes of accounts in the core database (handoff brief 11 stage 1). Creating an account and the console's password
+    /// reset stay in <c>UserProfileManager</c> (one implementation each); what is here is what needs a transaction of its own: blocking, unblocking,
+    /// deleting and setting a password, because each decides who can use an account.
+    ///
+    /// <para><b>Every write is one transaction that takes the account's row and its grants under lock</b>, checks the no-takeover rule against the grants it
+    /// just read (<see cref="AdminScopes.EscalationByTakingOver"/>: a grant made while the check ran waits for the commit, so a scope the caller lacks
+    /// cannot arrive between the check and the write), and then writes. <b>A block or delete also closes the last-holder gap</b> ADR 0036 documented:
+    /// it takes the <c>auth:login</c> rows and then the holders of each scope the account holds, in the order <see cref="MySQLAdminAccess.RemoveGuarded"/>
+    /// takes them, so a removal and a block (or two blocks) at once wait for each other, and refuses (<see cref="AccountOutcome.LastHolder"/>) when the account is
+    /// the only holder that counts of any scope. A block that <i>website software</i> writes straight into <c>users</c> is not covered: nothing can be.</para>
+    ///
+    /// <para>The markers: an account that holds an Argon2id hash is blocked with <c>passwordHash = 'NoPass'</c>, which loses nothing (its placeholder is in
+    /// <c>passwordMarker</c>, and unblocking copies it back); a legacy account whose salt is empty and whose email fits the salt column (32 characters) is blocked the
+    /// way the website does it, <c>passwordSalt = email</c>, which is just as lossless; any other legacy account can only be blocked with <c>NoPass</c>, which
+    /// overwrites its only hash, so unblocking it needs a new password (<see cref="AccountOutcome.NeedsPassword"/>). Setting a password on a blocked account leaves it blocked.
+    /// Nothing here logs a value: the callers audit by id.</para>
+    /// </summary>
+    public sealed class MySQLAdminAccounts
+    {
+        /// <summary>The most one search page holds, and the furthest offset it may start from.</summary>
+        public const int MaxPage = 200;
+
+        public const int MaxOffset = 100000;
+
+        /// <summary>The longest name or email a search takes (a longer one cannot match a column).</summary>
+        public const int MaxSearchLength = 255;
+
+        private const string Columns = "UUID, username, lastname, email, created, lastLogin, passwordHash, passwordSalt";
+
+        private readonly ConnectionFactory m_connections;
+
+        /// <param name="connect">The core database's connection string (the schema that holds <c>users</c> and the grants).</param>
+        public MySQLAdminAccounts(string connect)
+        {
+            m_connections = new ConnectionFactory("MySQL", connect);
+        }
+
+        // ---- reads ----
+
+        /// <summary>The account with this id as the database has it now, or null.</summary>
+        public AccountRow Find(Guid id)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT " + Columns + " FROM users WHERE UUID = ?id",
+                    new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                return rows.Count == 0 ? null : ToRow(rows[0]);
+            }
+        }
+
+        /// <summary>
+        /// Accounts by name and email, <paramref name="take"/> from <paramref name="skip"/>, ordered by name. <paramref name="name"/> is one word (a first or last name
+        /// that begins with it) or two (a first name and a last name that begin with them); <paramref name="email"/> is the exact address; both given: both must match;
+        /// neither: every account. A value no stored name or address could equal (a character outside the Basic Multilingual Plane) finds nothing.
+        /// </summary>
+        public IReadOnlyList<AccountRow> Search(string name, string email, int skip, int take)
+        {
+            List<string> where = new List<string>();
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+
+            if (name != null)
+            {
+                string[] words = name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 0 || words.Length > 2 || words.Any(IdentifierText.CannotMatchAnIdentifier))
+                    return Array.Empty<AccountRow>();
+
+                parms["?first"] = Prefix(words[0]);
+                if (words.Length == 1)
+                {
+                    where.Add("(username LIKE ?first ESCAPE '|' OR lastname LIKE ?first ESCAPE '|')");
+                }
+                else
+                {
+                    parms["?last"] = Prefix(words[1]);
+                    where.Add("(username LIKE ?first ESCAPE '|' AND lastname LIKE ?last ESCAPE '|')");
+                }
+            }
+
+            if (email != null)
+            {
+                if (email.Length == 0 || IdentifierText.CannotMatchAnIdentifier(email))
+                    return Array.Empty<AccountRow>();
+
+                parms["?email"] = email;
+                where.Add("email = ?email");
+            }
+
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryWithResults(
+                        "SELECT " + Columns + " FROM users" + (where.Count == 0 ? String.Empty : " WHERE " + String.Join(" AND ", where))
+                        + " ORDER BY username, lastname, UUID LIMIT " + Math.Max(0, skip) + ", " + Math.Max(0, take), parms)
+                    .Select(ToRow).Where(r => r != null).ToList();
+            }
+        }
+
+        // A prefix pattern: the value with LIKE's wildcards (and the escape itself) made literal, then a wildcard.
+        private static string Prefix(string word)
+        {
+            return word.Replace("|", "||", StringComparison.Ordinal).Replace("%", "|%", StringComparison.Ordinal).Replace("_", "|_", StringComparison.Ordinal) + "%";
+        }
+
+        private static AccountRow ToRow(Dictionary<string, string> row)
+        {
+            if (!Guid.TryParse(row["UUID"], out Guid id))
+                return null;
+
+            return new AccountRow(id, row["username"] ?? String.Empty, row["lastname"] ?? String.Empty, row["email"] ?? String.Empty,
+                Int(row["created"]), Int(row["lastLogin"]), PasswordVerifier.IsBlocked(row["passwordHash"], row["passwordSalt"], row["email"]));
+        }
+
+        private static int Int(string text)
+        {
+            return Int32.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0;
+        }
+
+        /// <summary>
+        /// A look before the work: whether the account exists, and which scopes it holds that the caller lacks. Not a decision (the write decides, under lock): it lets a route
+        /// refuse before it spends an Argon2id hash on a request that cannot succeed. Null when there is no such account.
+        /// </summary>
+        public IReadOnlyList<string> LacksToTakeOver(Guid id, IEnumerable<string> callerHeld)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                if (conn.QueryWithResults("SELECT UUID FROM users WHERE UUID = ?id", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) }).Count == 0)
+                    return null;
+
+                return AdminScopes.EscalationByTakingOver(callerHeld, MySQLAdminAccess.ReadGrants(conn, id, false).Select(g => g.Scope));
+            }
+        }
+
+        // ---- writes ----
+
+        /// <summary>The columns of the account that a write reads under lock.</summary>
+        private sealed class Stored
+        {
+            public string Hash;
+            public string Salt;
+            public string Hash2;
+            public string Marker;
+            public string Email;
+
+            public bool NoPass
+            {
+                get { return Hash == PasswordVerifier.NoPassMarker; }
+            }
+
+            public bool SaltMarker
+            {
+                get { return !String.IsNullOrEmpty(Salt) && String.Equals(Salt, Email, StringComparison.Ordinal); }
+            }
+
+            public bool Blocked
+            {
+                get { return PasswordVerifier.IsBlocked(Hash, Salt, Email); }
+            }
+
+            /// <summary>The Argon2id hash and its placeholder are both there, so <c>NoPass</c> can be undone by copying the placeholder back.</summary>
+            public bool Restorable
+            {
+                get { return !String.IsNullOrEmpty(Hash2) && !String.IsNullOrEmpty(Marker) && Marker.Length == LoginSecret.HexLength; }
+            }
+        }
+
+        private delegate AccountChange Apply(ISimpleDB conn, Stored stored);
+
+        /// <summary>
+        /// The skeleton of every write: under one transaction, the grants rows that decide who counts (when the change can remove a holder), the account's row and
+        /// its grants, locked; the no-takeover check against what was just read; then <paramref name="apply"/>. Deadlocks are retried, as the grants' own writes are.
+        /// </summary>
+        private AccountChange Change(Guid id, IEnumerable<string> callerHeld, bool mayRemoveAHolder, Apply apply)
+        {
+            IReadOnlyList<string> held = callerHeld as IReadOnlyList<string> ?? callerHeld.ToList();
+            return MySQLAdminAccess.Retrying(() =>
+            {
+                using (ISimpleDB conn = m_connections.GetConnection())
+                using (ITransaction transaction = conn.BeginTransaction())
+                {
+                    // The same order as MySQLAdminAccess.RemoveGuarded: the auth:login rows first, then scope by scope.
+                    HashSet<Guid> loginHolders = mayRemoveAHolder ? MySQLAdminAccess.LockLoginHolders(conn) : null;
+
+                    List<Dictionary<string, string>> rows = conn.QueryWithResults(
+                        "SELECT passwordHash, passwordSalt, passwordHash2, passwordMarker, email FROM users WHERE UUID = ?id FOR UPDATE",
+                        new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                    if (rows.Count == 0)
+                        return AccountChange.Of(AccountOutcome.NotFound);
+
+                    Stored stored = new Stored
+                    {
+                        Hash = rows[0]["passwordHash"],
+                        Salt = rows[0]["passwordSalt"],
+                        Hash2 = rows[0]["passwordHash2"],
+                        Marker = rows[0]["passwordMarker"],
+                        Email = rows[0]["email"],
+                    };
+
+                    // The grants are locked, so a scope granted to the account while this runs waits for the commit: the check below is about the account as it is written.
+                    HashSet<string> grants = new HashSet<string>(MySQLAdminAccess.ReadGrants(conn, id, true).Select(g => g.Scope), StringComparer.Ordinal);
+                    IReadOnlyList<string> lacking = AdminScopes.EscalationByTakingOver(held, grants);
+                    if (lacking.Count > 0)
+                        return new AccountChange(AccountOutcome.Escalation, false, null, lacking);
+
+                    if (mayRemoveAHolder && !stored.Blocked && grants.Contains(AdminScopes.AuthLogin))
+                    {
+                        // The account counts as a holder of everything it holds, today. After the change it will not, so each scope needs another holder that counts.
+                        foreach (string scope in grants.Where(AdminScopes.CanBeHeld).OrderBy(s => s, StringComparer.Ordinal))
+                        {
+                            List<Guid> holders = new List<Guid>();
+                            foreach (Dictionary<string, string> row in conn.QueryWithResults(
+                                "SELECT userId FROM adminapi_account_scopes WHERE " + MySQLAdminAccess.ScopeIs + " ORDER BY userId FOR UPDATE", new Dictionary<string, object> { ["?scope"] = scope }))
+                            {
+                                if (Guid.TryParse(row["userId"], out Guid holder))
+                                    holders.Add(holder);
+                            }
+
+                            HashSet<Guid> counting = MySQLAdminAccess.Counting(conn, holders, loginHolders);
+                            if (!counting.Any(h => h != id))
+                                return new AccountChange(AccountOutcome.LastHolder, false, scope, Array.Empty<string>());
+                        }
+                    }
+
+                    AccountChange result = apply(conn, stored);
+                    if (result.Outcome == AccountOutcome.Done)
+                        transaction.Commit();
+                    return result;
+                }
+            });
+        }
+
+        private static AccountChange Done(bool changed)
+        {
+            return new AccountChange(AccountOutcome.Done, changed, null, Array.Empty<string>());
+        }
+
+        /// <summary>
+        /// Blocks an account: it cannot log in, to the viewer or the admin API, and no longer counts as a holder of any scope. Refused when the caller lacks a scope the account
+        /// holds, and when the account is the only holder that counts of one (checked in the same transaction as the write). Blocking a blocked account is <c>Done</c> with nothing changed.
+        /// </summary>
+        public AccountChange Block(Guid id, IEnumerable<string> callerHeld)
+        {
+            return Change(id, callerHeld, true, (conn, stored) =>
+            {
+                if (stored.Blocked)
+                    return Done(false);
+
+                // Lossless first: NoPass over an Argon2id hash (the placeholder is kept in the marker); then the website's own marker when the email fits the salt column.
+                string sql;
+                if (stored.Restorable)
+                    sql = "UPDATE users SET passwordHash = 'NoPass' WHERE UUID = ?id";
+                else if (String.IsNullOrEmpty(stored.Salt) && !String.IsNullOrEmpty(stored.Email) && stored.Email.Length <= 32)
+                    sql = "UPDATE users SET passwordSalt = email WHERE UUID = ?id";
+                else
+                    sql = "UPDATE users SET passwordHash = 'NoPass' WHERE UUID = ?id";
+
+                conn.QueryNoResults(sql, new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                return Done(true);
+            });
+        }
+
+        /// <summary>
+        /// Soft-deletes an account: blocked for good (<c>NoPass</c>, no Argon2id hash, no salt), its email replaced by an address that cannot receive mail
+        /// (<see cref="AccountRules.DeletedEmail"/>); every row of the account and its name are kept. The same refusals as <see cref="Block"/>. It is undone only by setting a
+        /// password and unblocking, which an operator may do on purpose.
+        /// </summary>
+        public AccountChange SoftDelete(Guid id, IEnumerable<string> callerHeld)
+        {
+            return Change(id, callerHeld, true, (conn, stored) =>
+            {
+                bool already = stored.NoPass && String.IsNullOrEmpty(stored.Hash2) && String.IsNullOrEmpty(stored.Marker) && String.IsNullOrEmpty(stored.Salt)
+                    && AccountRules.IsDeletedEmail(id, stored.Email);
+                if (already)
+                    return Done(false);
+
+                conn.QueryNoResults(
+                    "UPDATE users SET passwordHash = 'NoPass', passwordSalt = '', passwordHash2 = NULL, passwordScheme = NULL, passwordMarker = NULL, email = ?email WHERE UUID = ?id",
+                    new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id), ["?email"] = AccountRules.DeletedEmail(id) });
+                return Done(true);
+            });
+        }
+
+        /// <summary>
+        /// Unblocks an account: clears the marker the block wrote (<c>NoPass</c> gives way to the placeholder in <c>passwordMarker</c>; a salt equal to the email is emptied).
+        /// <see cref="AccountOutcome.NeedsPassword"/> when <c>NoPass</c> cannot be undone because no Argon2id hash is stored: set a password first. Unblocking an account that is not blocked is <c>Done</c> with nothing changed.
+        /// </summary>
+        public AccountChange Unblock(Guid id, IEnumerable<string> callerHeld)
+        {
+            return Change(id, callerHeld, false, (conn, stored) =>
+            {
+                if (!stored.Blocked)
+                    return Done(false);
+
+                string hash = stored.Hash;
+                string salt = stored.Salt;
+                if (stored.NoPass)
+                {
+                    if (!stored.Restorable)
+                        return AccountChange.Of(AccountOutcome.NeedsPassword);
+                    hash = stored.Marker;
+                }
+
+                if (stored.SaltMarker)
+                    salt = String.Empty;
+
+                conn.QueryNoResults("UPDATE users SET passwordHash = ?hash, passwordSalt = ?salt WHERE UUID = ?id",
+                    new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id), ["?hash"] = hash, ["?salt"] = salt });
+                return Done(true);
+            });
+        }
+
+        /// <summary>
+        /// Stores a new password (the Argon2id hash and placeholder the caller made: <see cref="PasswordVerifier.HashNewPassword"/>) as the console's reset does, in all five
+        /// columns at once, so a website's older hash and salt are gone. <b>A blocked account stays blocked</b>: its marker is kept (the password is stored for when it is
+        /// unblocked), so a password change can never be a way to unblock. The same takeover refusal as the other writes.
+        /// </summary>
+        public AccountChange SetPassword(Guid id, IEnumerable<string> callerHeld, string passwordHash2, string placeholder)
+        {
+            return Change(id, callerHeld, false, (conn, stored) =>
+            {
+                conn.QueryNoResults(
+                    "UPDATE users SET passwordHash = ?hash, passwordSalt = ?salt, passwordHash2 = ?hash2, passwordScheme = 1, passwordMarker = ?marker WHERE UUID = ?id",
+                    new Dictionary<string, object>
+                    {
+                        ["?id"] = MySQLAdminAccess.Text(id),
+                        ["?hash"] = stored.NoPass ? PasswordVerifier.NoPassMarker : placeholder,
+                        ["?salt"] = stored.SaltMarker ? stored.Salt : String.Empty,
+                        ["?hash2"] = passwordHash2,
+                        ["?marker"] = placeholder,
+                    });
+                return Done(true);
+            });
+        }
+    }
+}
