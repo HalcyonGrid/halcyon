@@ -754,11 +754,78 @@ namespace OpenSim.Framework.Console
                 Output(s);
         }
 
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>How often a failing output subscriber is reported, whatever the number of lines it fails on.</summary>
+        private const long SubscriberReportIntervalMilliseconds = 60 * 1000;
+
+        private readonly object m_subscriberReportLock = new object();
+        private long m_nextSubscriberReport;
+        private int m_subscriberFailuresSkipped;
+
+        // Reporting logs, and a log line is output: a subscriber that fails on that line must not be reported again from inside the report.
+        [ThreadStatic]
+        private static bool t_reportingSubscriber;
+
+        /// <summary>
+        /// Hands a line to every output subscriber, each on its own: one that throws (a viewer's console of a region that is gone,
+        /// say) is reported and skipped, and does not stop the rest, or the command that wrote the line.
+        /// </summary>
         protected void FireOnOutput(string text)
         {
             OnOutputDelegate onOutput = OnOutput;
-            if (onOutput != null)
-                onOutput(ConsoleRedaction.ForOutputEvent(text));
+            if (onOutput == null)
+                return;
+
+            text = ConsoleRedaction.ForOutputEvent(text);
+            foreach (OnOutputDelegate subscriber in onOutput.GetInvocationList())
+            {
+                try
+                {
+                    subscriber(text);
+                }
+                catch (Exception e)
+                {
+                    ReportFailedSubscriber(subscriber, e);
+                }
+            }
+        }
+
+        private void ReportFailedSubscriber(OnOutputDelegate subscriber, Exception e)
+        {
+            if (t_reportingSubscriber)
+                return;
+
+            int skipped;
+            lock (m_subscriberReportLock)
+            {
+                long now = Environment.TickCount64;
+                if (now < m_nextSubscriberReport)
+                {
+                    m_subscriberFailuresSkipped++;
+                    return;
+                }
+                m_nextSubscriberReport = now + SubscriberReportIntervalMilliseconds;
+                skipped = m_subscriberFailuresSkipped;
+                m_subscriberFailuresSkipped = 0;
+            }
+
+            t_reportingSubscriber = true;
+            try
+            {
+                // The types only: the exception's message can quote the line, and a line can hold anything.
+                m_log.WarnFormat("[CONSOLE]: An output subscriber ({0}.{1}) failed with {2} and is skipped for that line; reported at most once a minute{3}.",
+                    subscriber.Method.DeclaringType?.FullName, subscriber.Method.Name, e.GetType().FullName,
+                    skipped > 0 ? " (" + skipped + " more failures since the last report)" : String.Empty);
+            }
+            catch (Exception)
+            {
+                // A log that cannot be written is not worth failing the console's writing for.
+            }
+            finally
+            {
+                t_reportingSubscriber = false;
+            }
         }
 
         /// <summary>The plain console's output, reported by <see cref="OnOutput"/> as the other consoles report theirs.</summary>

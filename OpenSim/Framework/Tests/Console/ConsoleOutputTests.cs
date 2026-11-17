@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenSim.Framework.Console;
@@ -112,6 +113,64 @@ namespace OpenSim.Framework.Tests.Console
 
             Assert.That(started, Is.True, "work started inside the scope");
             Assert.That(elsewhere, Is.False, "work started after it");
+        }
+
+        [Test]
+        public void ASubscriberThatThrowsDoesNotAbortTheCommandOrStarveTheOthers()
+        {
+            CommandConsole console = new CommandConsole("Test");
+            console.Commands.AddCommand("test", false, "work", "work", "Writes three lines", (module, args) =>
+            {
+                console.Notice("one");
+                console.Warn("two");
+                console.Output("three");
+                console.Output("four", "warn");
+            });
+            console.OnOutput += text => throw new NullReferenceException("a stale viewer console");
+            List<string> lines = Watch(console);
+            console.OnOutput += text => throw new InvalidOperationException("after the watcher");
+
+            bool ran = false;
+            Assert.DoesNotThrow(() => ran = console.RunCommand("work"));
+
+            Assert.That(ran, Is.True);
+            Assert.That(lines, Is.EqualTo(new[] { "one", "two", "three", "four" }), "the subscriber after the failing one still got every line the command wrote");
+        }
+
+        [Test]
+        public void AFailingSubscriberIsLoggedByTypeOnlyAndNotOnEveryLine()
+        {
+            log4net.Appender.MemoryAppender appender = new log4net.Appender.MemoryAppender();
+            log4net.Repository.Hierarchy.Hierarchy repository = (log4net.Repository.Hierarchy.Hierarchy)log4net.LogManager.GetRepository(typeof(CommandConsole).Assembly);
+            log4net.Core.Level previous = repository.Root.Level;
+            appender.Threshold = log4net.Core.Level.All;
+            appender.ActivateOptions();
+            repository.Root.AddAppender(appender);
+            repository.Root.Level = log4net.Core.Level.All;
+            repository.Configured = true;
+            try
+            {
+                CommandConsole console = new CommandConsole("Test");
+                console.OnOutput += text => throw new InvalidOperationException("secret-in-the-message " + text);
+
+                for (int i = 0; i < 25; i++)
+                    console.Output("line " + i);
+
+                List<string> logged = new List<string>();
+                foreach (log4net.Core.LoggingEvent e in appender.GetEvents())
+                    logged.Add(e.RenderedMessage + (e.ExceptionObject == null ? "" : e.ExceptionObject.ToString()));
+                string[] mine = logged.Where(l => l.Contains("[CONSOLE]")).ToArray();
+
+                Assert.That(mine, Has.Length.EqualTo(1), "25 failures, one report: " + String.Join("\n", logged));
+                Assert.That(mine[0], Does.Contain("InvalidOperationException"));
+                Assert.That(String.Join("\n", logged), Does.Not.Contain("secret-in-the-message"), "the exception's message is not logged");
+                Assert.That(String.Join("\n", logged), Does.Not.Contain("line 1"), "nor the line");
+            }
+            finally
+            {
+                repository.Root.RemoveAppender(appender);
+                repository.Root.Level = previous;
+            }
         }
 
         /// <summary>What the terminal gets for a console's writes while <paramref name="write"/> runs.</summary>

@@ -139,6 +139,19 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task AnOutputSubscriberThatThrowsDoesNotFailTheCommand()
+        {
+            using ConsoleFixture fixture = new ConsoleFixture();
+            string token = await fixture.Auth.TokenFor("Grid Owner");
+            fixture.Console.OnOutput += text => throw new NullReferenceException("a stale viewer console");
+
+            (_, JsonElement body) = await fixture.Run(token, "mixed");
+
+            Assert.That(body.GetProperty("status").GetString(), Is.EqualTo(CommandStatus.Completed));
+            Assert.That(Output(body), Is.EqualTo(new[] { "mine", "my notice 1", "my child" }));
+        }
+
+        [Test]
         public async Task AnAbbreviationRunsTheCommandItNamesAndHelpWorks()
         {
             using ConsoleFixture fixture = new ConsoleFixture();
