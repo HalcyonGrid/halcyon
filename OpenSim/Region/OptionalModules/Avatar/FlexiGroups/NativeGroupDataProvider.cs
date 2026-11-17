@@ -136,6 +136,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             m_log.Info("[GROUPS]: Testing connection succeeded");
         }
 
+        public int InviteTtlDays { get; set; }
+        public int NoticeTtlDays { get; set; }
+
+        public int DeleteExpired()
+        {
+            throw new NotImplementedException();
+        }
+
         #region IGroupDataProvider Members
 
         public LibreMetaverse.UUID CreateGroup(GroupRequestID requestID, string name, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish, LibreMetaverse.UUID founderID)

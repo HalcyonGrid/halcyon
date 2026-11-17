@@ -218,5 +218,35 @@ namespace Halcyon.Region.Tests.Groups
 
             Assert.DoesNotThrow(() => module.Initialize(With(CoreString(Unreachable) + "[Groups]\nEnabled = false\n")));
         }
+
+        // ---- the limits of brief 38 stage 3 (decision 11) ----
+
+        [Test]
+        public void InvitationsLastNinetyDaysAndNoticesAreKeptByDefault()
+        {
+            IConfigSource config = With(CoreString(Unreachable));
+
+            Assert.That(GroupsSettings.InviteTtlDays(config), Is.EqualTo(90));
+            Assert.That(GroupsSettings.NoticeTtlDays(config), Is.EqualTo(0), "0 keeps notices for ever");
+        }
+
+        [Test]
+        public void TheLimitsAreReadFromTheSection()
+        {
+            IConfigSource config = With("[Groups]\nInviteTtlDays = 30\nNoticeTtlDays = 365\n");
+
+            Assert.That(GroupsSettings.InviteTtlDays(config), Is.EqualTo(30));
+            Assert.That(GroupsSettings.NoticeTtlDays(config), Is.EqualTo(365));
+        }
+
+        [Test]
+        public void AnInvitationLifeOfZeroMeansForEverAndANegativeOrUnreadableValueMeansTheDefault()
+        {
+            Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 0\n")), Is.Zero);
+            Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = -5\n")), Is.EqualTo(90));
+            Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = \"soon\"\n")), Is.EqualTo(90));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = -1\n")), Is.Zero);
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = \"never\"\n")), Is.Zero);
+        }
     }
 }

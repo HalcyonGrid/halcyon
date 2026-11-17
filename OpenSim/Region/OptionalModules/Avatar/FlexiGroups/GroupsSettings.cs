@@ -62,6 +62,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return Enabled(source) && Module(source) == FlexiGroups;
         }
 
+        /// <summary>How long an invitation to join a group is good for, in days; 0 keeps it for ever.</summary>
+        public static int InviteTtlDays(IConfigSource source)
+        {
+            throw new System.NotImplementedException();
+        }
+
+        /// <summary>How long a group notice is kept and shown, in days; 0 (the default) keeps it for ever.</summary>
+        public static int NoticeTtlDays(IConfigSource source)
+        {
+            throw new System.NotImplementedException();
+        }
+
         private static string Get(IConfigSource source, string key, string fallback)
         {
             IConfig groups = source.Configs["Groups"];

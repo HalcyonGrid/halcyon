@@ -91,6 +91,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         private Dictionary<Guid, UUID> GroupAttachmentCache = new Dictionary<Guid, UUID>();
 
+        /// <summary>The notices with an attachment this process is waiting for an answer to.</summary>
+        internal readonly PendingNoticeAttachments PendingAttachments = new PendingNoticeAttachments();
+
+        /// <summary>Finds the root client of an agent in this process, or null. A test sets it; the default looks in the scenes.</summary>
+        internal Func<UUID, IClientAPI> RootClientOf;
+
+        /// <summary>Deletes the invitations (and notices, when a notice life is set) that are past their time; returns how many rows went.</summary>
+        internal int PurgeExpired()
+        {
+            return 0;
+        }
+
         #region IRegionModuleBase Members
 
         public void Initialize(IConfigSource config)

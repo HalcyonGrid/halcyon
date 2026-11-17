@@ -73,6 +73,15 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return false;
         }
 
+        // The remote service keeps its own invitations and notices; it is the one that expires them, if it does.
+        public int InviteTtlDays { get; set; }
+        public int NoticeTtlDays { get; set; }
+
+        public int DeleteExpired()
+        {
+            return 0;
+        }
+
         /// <summary>
         /// Create a Group, including Everyone and Owners Role, place FounderID in both groups, select Owner as selected role, and newly created group as agent's active role.
         /// </summary>
