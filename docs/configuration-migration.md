@@ -82,6 +82,59 @@ region, with one error-level line if it has a `[StandAlone]` section. Move `[Sta
 setting-by-setting list is in [configuration.md](configuration.md#settings-that-are-read-and-ignored); the compatibility row is
 [compatibility.md](compatibility.md) row 14.
 
+## Upgrading to the Halcyon names
+
+ADR 0039 (handoff brief 46) makes Halcyon's own code, settings and defaults say Halcyon where they said InWorldz or OpenSim. This branch is already
+a major version, so **no old spelling is kept as an alias**: a setting under its old name is not read. Where a warning can say so, the simulator or the grid
+server logs one line per stale name (section, key or attribute) and tells you the new one; `[Startup] storage_plugin` is the one that stops start-up
+instead, because guessing which store was meant could start a database a region did not ask for. This is the whole list; the first column of each
+table is the old name.
+
+### Settings you wrote in your files
+
+| Old | New | If you leave it |
+| --- | --- | --- |
+| `["InWorldz.Phlox"]` section of `Halcyon.toml` (the script engine: `AllowGodFunctions` and the rest) | `[Phlox]`, same keys (no dot, so no quotes) | One warning; nothing in the old section is read, so `AllowGodFunctions` is off and the other keys take their defaults |
+| `["InWorldz.Thoosa"]` section (`enable_serialization_engine`) | `[Thoosa]`, same keys | One warning; the serialization engine runs even if the old section turned it off |
+| `[InWorldz.PhysxPhysics]` section (it was an accepted old name for `[Jolt]`) | `[Jolt]` | One warning; its keys are not read, so gravity and the limits take their defaults |
+| `[Startup] storage_plugin = "OpenSim.Data.MySQL.dll"` or `"OpenSim.Data.Null.dll"` | `"mysql"` or `"null"` (the default is `mysql`) | **The simulator does not start**: exit code 1 and a message that names the two words (the converter, `--convert-config`, still carries an old file's DLL name across unchanged: edit it) |
+| `[Modules] Setup_InWorldzChatLogModule`, `Setup_InWorldzPhloxEngine`, `Setup_InWorldzThoosa`, `Setup_InWorldzVivoxVoice` | `Setup_ChatLogModule`, `Setup_PhloxEngine`, `Setup_Thoosa`, `Setup_VivoxVoice` | One warning each; the module loads as if the key were not there (a `disabled` in the old key no longer disables it) |
+| `database_provider` and `region_comms_provider` in `UserServer_Config.xml`, `GridServer_Config.xml`, `MessagingServer_Config.xml` (they named plug-in DLLs; nothing has loaded one since ADR 0012) | removed: delete them | One warning per attribute, naming the file; nothing was reading them |
+| `[Startup] DefaultScriptEngine = "InWorldz.Phlox"` (the default) | `Phlox` | Nothing: the value never chose an engine; delete the line |
+
+### Defaults a grid that set nothing now shows its residents
+
+A grid that set one of these keeps what it set.
+
+| Old | New | Where an operator sets their own |
+| --- | --- | --- |
+| The grid is called `InWorldz` where `[GridInfo]` does not say (`llGetEnv` `grid_management`, `grid_nick`, `grid_name` and `shard`) | `Halcyon` | `[GridInfo] gridmanagement`, `gridnick`, `gridname`; `[Network] shard` |
+| The login message `Welcome to InWorldz`, `Welcome to InWorldz!` and `Welcome to an InWorldz compatible grid` | one text, `Welcome to Halcyon`, on every login path | `default_startup_message` in `UserServer_Config.xml`, or the login message in the `gridsettings` table |
+| The login page's title `InWorldz Login` | `Halcyon Login` | `http_loginform.html` in the configuration directory |
+| The user server's library name `InWorldz Library` | `Halcyon Library` | `library_name` in `UserServer_Config.xml` |
+
+### What scripts and viewers see
+
+| Old | New | Note |
+| --- | --- | --- |
+| `llHTTPRequest` announces itself as `InWorldz LSL/<version> (Mozilla Compatible)` | `Halcyon LSL/<version> (Mozilla Compatible)` | `[Network] user_agent` still overrides it. A web service that matched the old string: set the old value there, or match the new one |
+| `[SMTP] internal_object_host` default `lsl.inworldz.local` | `lsl.halcyon.local` | Read and used by nothing (every `llEmail` goes through the SMTP server), so no script's mail changes; the old host is not accepted |
+| `llSetContentType` served a request whose agent contained `SecondLife` or `InWorldz` | only `SecondLife` (Firestorm's and the Cool VL Viewer's embedded browsers both send it) | The dead InWorldz viewer's agent is no longer special |
+| `llGetEnv("inworldz")` | unchanged: `1` only where `[GridInfo] gridmanagement` says `InWorldz`, otherwise empty (it no longer throws with no `[GridInfo]` section) | `llGetEnv("halcyon")` is `1` and is the key for this product |
+| A bot whose first or last name contained `inworldz` was refused | no longer refused for that | A grid-configurable list of reserved names is a later brief |
+| A 1.x viewer called `InWorldz Release 1.` was sent 15 wearables | sent all 16 | Imprudence still gets 15 |
+| The account types `inworldz co-founder`, `inworldz grid monkey` and `inworldz employee` counted as Plus users | they do not | `plus`, `cornerstone`, `cornerstone plus`, `founding member` and `retired founding member` still do |
+
+**The library and asset set folders** are renamed (`HalcyonLibrary` and `HalcyonAssetSet`, with the files in them, and the root folder's display name
+in `Libraries.xml`); the folder and item ids are unchanged, so nothing stored changes. A configuration that names the old files
+(`LibrariesXMLFile`, `AssetSetsXMLFile`) is edited to the new paths. The shipped `bin/inventory/Libraries.xml` and `bin/assets/AssetSets.xml` are
+already.
+
+**Still to come in this brief (stage C, which renames the namespaces; this list is completed then):** the log4net appender type in `app.config` and
+`log4net.*.config` files (`OpenSim.Framework.Console.OpenSimAppender` becomes `Halcyon.Framework.Console.AnsiConsoleAppender`), the logger names an
+operator's `<logger name="OpenSim.Region...">` filter matches (every logger is named after its class's namespace, so each prefix changes), and the
+`[Modules] Setup_<Id>` keys whose id is a full class name.
+
 ## If you do nothing for one release
 
 If there is no `Halcyon.toml` but there is a `Halcyon.ini`, Halcyon reads the old file and carries on, and it logs a
