@@ -31,6 +31,7 @@ using System.Linq;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
+using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Data.SimpleDB;
 using System.Data;
@@ -703,7 +704,14 @@ namespace Halcyon.Data.Inventory.MySQL
         /// <summary>
         /// Runs a write and the version increments it makes in one transaction, so a change and the versions that record
         /// it are stored together or not at all. Returns the new version of each folder raised (ADR inventory/0002 point 8).
-        /// A database failure is logged and answers an empty set, as the writes here always have.
+        /// A deadlock reruns the whole write (up to <see cref="MaxDeadlockAttempts"/> attempts). A write that still does not commit,
+        /// or fails for any other reason, throws <see cref="InventoryWriteFailedException"/>: the fixed text and nothing else
+        /// (handoff brief 36). The cause is logged once, here: the write's description (a verb and ids), the number of attempts,
+        /// and for a MySQL error its type, number and state and never its message, which may quote SQL or data; any other
+        /// exception is a bug of ours with no SQL in it and is logged whole. An empty result is not a failure: a write that has
+        /// nothing to write (an item with no folder, a folder row that is gone) still returns no versions.
+        /// A limit that cannot be removed: a connection that drops while the commit is on its way may have committed, so a throw
+        /// means "did not report a commit", and a caller that must not lose something prefers a duplicate.
         /// </summary>
         private Dictionary<UUID, int> Write(string what, Action<ISimpleDB, Dictionary<UUID, int>> write)
         {
@@ -730,9 +738,12 @@ namespace Halcyon.Data.Inventory.MySQL
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[Inventory]: {0} failed: {1}", what, e);
-                    versions.Clear();
-                    return versions;
+                    MySqlConnector.MySqlException mysql = e as MySqlConnector.MySqlException;
+                    if (mysql != null)
+                        m_log.ErrorFormat("[Inventory]: {0} failed after {1} attempt(s): {2}, error {3}, state {4}", what, attempt, mysql.GetType().Name, mysql.Number, mysql.SqlState);
+                    else
+                        m_log.ErrorFormat("[Inventory]: {0} failed after {1} attempt(s): {2}", what, attempt, e);
+                    throw new InventoryWriteFailedException();
                 }
             }
         }
@@ -898,8 +909,8 @@ namespace Halcyon.Data.Inventory.MySQL
         {
             if (folder.ID == UUID.Zero)
             {
-                m_log.Error("[Inventory]: Not storing zero UUID folder for " + folder.Owner.ToString());
-                return new Dictionary<UUID, int>();
+                // What the checked storage says, so the raw storage (the user server's skeleton, the account repair) behaves as it does.
+                throw new InventoryRuleException("ZeroFolderId", String.Format("Not creating folder {0} for user {1}: {2}", folder.ID, folder.Owner, InventoryFolderRules.Describe(InventoryFolderRule.ZeroFolderId)));
             }
 
             string query =
@@ -979,8 +990,9 @@ namespace Halcyon.Data.Inventory.MySQL
                 IncrementFolderVersions(conn, versions, oldParent.Value, parentId);
             });
 
+            // A failed write threw above, so nothing is set for it. An empty result is a folder row that was gone: nothing changed.
             if (result.Count > 0)
-                folder.ParentID = parentId; // Only change if the above succeeded.
+                folder.ParentID = parentId;
 
             return result;
         }
@@ -1188,6 +1200,13 @@ namespace Halcyon.Data.Inventory.MySQL
         {
             // Get a flattened list of all subfolders.
             List<InventoryFolderBase> subFolders = getFolderHierarchy(folder.ID);
+            if (subFolders == null)
+            {
+                // The hierarchy could not be read (getFolderHierarchy logged why): purging with a list that is not there would
+                // delete the folder and leave what is under it. Nothing is written.
+                m_log.ErrorFormat("[Inventory]: Purging folder {0} failed: its subfolders could not be read", folder.ID);
+                throw new InventoryWriteFailedException();
+            }
 
             // One transaction: it'd be bad to have a partial delete of the tree!
             return Write("Purging folder " + folder.ID, (conn, versions) =>
