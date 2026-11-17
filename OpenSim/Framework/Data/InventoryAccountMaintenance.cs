@@ -46,7 +46,7 @@ namespace OpenSim.Data
 
         /// <summary>
         /// Brings the account's inventory to what the login can serve: repairs a damaged root, then adds the system
-        /// folders the account lacks. Throws if the database cannot be read. An account that is as it should be costs one query.
+        /// folders the account lacks. Throws if the database cannot be read, and throws the write failure of a folder it could not create (InventoryWriteFailedException): the login is then refused and the next one adds what is missing. An account that is as it should be costs one query.
         /// </summary>
         public static void PrepareForLogin(IInventoryStorage storage, UUID agentId)
         {
@@ -87,7 +87,6 @@ namespace OpenSim.Data
                 {
                     foreach (InventoryFolderBase folder in skeleton)
                         storage.CreateFolder(folder);
-                    RequireStored(storage, agentId, skeleton[0]);
                 }
                 catch (InventoryStorageException)
                 {
@@ -114,7 +113,6 @@ namespace OpenSim.Data
             {
                 root = InventorySkeleton.NewFolder(agentId, UUID.Zero, InventorySkeleton.RootName, InventorySkeleton.RootType);
                 storage.CreateFolder(root);
-                RequireStored(storage, agentId, root);
                 Record(changes, "Agent {0} has no root folder (type {1}): created a new root {2} \"{3}\"", agentId, InventorySkeleton.RootType, root.ID, root.Name);
             }
             else if (root.ParentID != UUID.Zero)
@@ -133,21 +131,6 @@ namespace OpenSim.Data
             }
 
             return changes;
-        }
-
-        /// <summary>
-        /// The storage logs a failed write and carries on, so a create proves nothing: read the folder back before
-        /// anything is moved under it. Refusing the login is better than pointing folders at a row that does not exist.
-        /// </summary>
-        private static void RequireStored(IInventoryStorage storage, UUID agentId, InventoryFolderBase folder)
-        {
-            if (storage.GetFolderAttributes(folder.ID) == null)
-            {
-                string message = string.Format("The folder {0} \"{1}\" for agent {2} was not stored; the repair of the inventory root stops here and nothing was moved",
-                    folder.ID, folder.Name, agentId);
-                m_log.Error("[AGENT INVENTORY]: " + message);
-                throw new InventoryStorageException(message);
-            }
         }
 
         private static void Record(List<string> changes, string format, params object[] args)
@@ -252,13 +235,9 @@ namespace OpenSim.Data
                     continue;
 
                 InventoryFolderBase folder = InventorySkeleton.NewFolder(agentId, root.ID, wanted.Name, wanted.Type);
+                // A create the store did not complete throws (InventoryWriteFailedException): the login is refused, and the next one
+                // adds what is still missing. There is no read-back and no "log and carry on without the folder".
                 storage.CreateFolder(folder);
-                if (storage.GetFolderAttributes(folder.ID) == null)
-                {
-                    m_log.ErrorFormat("[AGENT INVENTORY]: The missing system folder \"{0}\" (type {1}) of agent {2} could not be created under the root {3}",
-                        folder.Name, folder.Type, agentId, root.ID);
-                    continue;
-                }
                 created.Add(folder);
                 m_log.WarnFormat("[AGENT INVENTORY]: Created the missing system folder \"{0}\" (type {1}, folder {2}) under the root {3} of agent {4}",
                     folder.Name, folder.Type, folder.ID, root.ID, agentId);

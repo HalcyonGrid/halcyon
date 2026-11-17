@@ -476,33 +476,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     // Since there's no LastOwner field here, store it in the unused group ID field.
                     item.GroupID = item.Owner;
                     item.Owner = groupId;   // required by the Cassandra group storage
+                    // A write the store did not complete throws (InventoryWriteFailedException), caught below: a notice must never point
+                    // at an item that is not there (issue #77), and that is now the store's doing and not a read-back's (brief 36).
                     storage.CreateItem(groupId, item);
-
-                    // The MySQL storage logs a write that failed and returns as if it had worked (MysqlStorageImpl.Write), so
-                    // look for the item: a notice must never point at an item that is not there (issue #77). FindItem says
-                    // "not there" (null) and "could not read" (an exception) apart; GetItem answers null for both, which
-                    // reported a failure for an item that had been written well.
-                    for (int attempt = 1; attempt <= 2; attempt++)
-                    {
-                        try
-                        {
-                            if (storage.FindItem(groupId, item.ID) != null)
-                                return true;
-
-                            m_log.ErrorFormat("[INVENTORY] Item {0} was not found in the inventory of group {1} after it was written", item.ID, groupId);
-                            return false;   // the write did not happen: nothing to clean up
-                        }
-                        catch (InventoryStorageException e)
-                        {
-                            // A transient error after a good write: read again before calling the write failed.
-                            m_log.WarnFormat("[INVENTORY] Could not read back item {0} of group {1} (attempt {2} of 2): {3}", item.ID, groupId, attempt, e.Message);
-                        }
-                    }
-
-                    // Neither read worked, so it is not known whether the item is there. Report the failure and take the item
-                    // out if it is, so that a refused notice never leaves one in the group's inventory.
-                    PurgeGroupItem(groupId, item.ID);
-                    return false;
+                    return true;
                 }
                 m_log.ErrorFormat("[INVENTORY] No inventory root for group {0}; item {1} not stored", groupId, item.ID);
             }
