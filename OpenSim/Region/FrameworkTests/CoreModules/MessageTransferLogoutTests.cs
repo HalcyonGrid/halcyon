@@ -8,6 +8,7 @@ using XmlRpcCore;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.Agent.BotManager;
 using OpenSim.Region.CoreModules.Avatar.InstantMessage;
+using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
@@ -23,6 +24,15 @@ namespace Halcyon.Region.Tests.CoreModules
         private sealed class Probe : MessageTransferModule
         {
             public void Use(Scene scene) { m_Scenes.Add(scene); }
+
+            /// <summary>
+            /// A region is always a grid region (ADR 0040): a message its own scene cannot hand to a client takes the grid route. The route is
+            /// run here on the caller's thread (the module starts it on a pool thread), so the test sees where it ends.
+            /// </summary>
+            protected override void SendGridInstantMessageViaXMLRPC(GridInstantMessage im, MessageResultNotification result)
+            {
+                SendGridInstantMessageViaXMLRPCAsync(im, result, 0, 0);
+            }
 
             /// <summary>What another region's grid_instant_message call reaches: the handler the HTTP server registers.</summary>
             public XmlRpcResponse Receive(Hashtable data)
