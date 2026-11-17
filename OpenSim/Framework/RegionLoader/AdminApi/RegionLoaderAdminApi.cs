@@ -261,7 +261,10 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
                 foreach (KeyValuePair<string, string> attribute in definition.Attributes)
                     config.SetAttribute(attribute.Key, attribute.Value);
                 root.AppendChild(config);
-                regions.Add(new RegionInfo("REGION CONFIG #" + number, root, false, m_configSource));
+
+                // skipConsoleConfig: a missing attribute takes its default and nothing is asked. (RegionInfo asks for the master avatar's names when the owner is the nil
+                // UUID, which is what a definition made with no owner has, and a process with no terminal then stops: "master_avatar_first is missing".)
+                regions.Add(new RegionInfo("REGION CONFIG #" + number, root, true, m_configSource));
             }
 
             m_log.InfoFormat("[ADMINAPILOADER]: Loaded {0} of {1} region definition(s) for port {2} from {3}.", regions.Count, definitions.Count, port, where);
