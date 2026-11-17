@@ -305,36 +305,6 @@ namespace OpenSim.Region.Communications.OGS1
         }
 
 
-        /// <summary>
-        /// Used by the login to inform a region of a connection user/session
-        /// </summary>
-        /// <param name="regionHandle"></param>
-        /// <param name="loginData"></param>
-        /// <returns></returns>
-        public void AddNewSession(ulong regionHandle, Login loginData)
-        {
-            AgentCircuitData agent = new AgentCircuitData();
-            agent.AgentID = loginData.Agent;
-            agent.FirstName = loginData.First;
-            agent.LastName = loginData.Last;
-            agent.SessionID = loginData.Session;
-            agent.SecureSessionID = loginData.SecureSession;
-            agent.CircuitCode = loginData.CircuitCode;
-            agent.BaseFolder = loginData.BaseFolder;
-            agent.InventoryFolder = loginData.InventoryFolder;
-            agent.startpos = loginData.StartPos;
-            agent.CapsPath = loginData.CapsPath;
-            if (loginData.Appearance != null)
-                agent.Appearance = loginData.Appearance;
-            else
-            {
-                m_log.WarnFormat("[INTER]: Appearance not found for {0} {1}. Creating default.", agent.FirstName, agent.LastName);
-                agent.Appearance = new AvatarAppearance(agent.AgentID);
-            }
-
-            TriggerExpectUser(regionHandle, agent);
-        }
-
         public void TriggerExpectUser(ulong regionHandle, AgentCircuitData agent)
         {
             //m_log.Info("[INTER]: " + rdebugRegionName + ":Local BackEnd: Other region is sending child agent our way: " + agent.firstname + " " + agent.lastname);

@@ -3890,7 +3890,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// <summary>
         /// A handler for the SceneCommunicationService event, to match that events return type of void.
         /// Use NewUserConnection() directly if possible so the return type can refuse connections.
-        /// Standalone services seems to be the only caller to this
+        /// It handles the scene grid service's OnExpectUser event (a grid region's expect_user call).
         /// </summary>
         /// <param name="agent"></param>
         public void HandleNewUserConnection(AgentCircuitData agent)

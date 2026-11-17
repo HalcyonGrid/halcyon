@@ -170,6 +170,18 @@ namespace Halcyon.IntegrationTests
             AssertRefusedForStandaloneMode();
         }
 
+        /// <summary>A value that is not true or false (a typo for false, say) is not guessed at: the process stops and says so.</summary>
+        [Test]
+        public void TheSimulatorRefusesToStartWhenGridModeIsNotTrueOrFalse()
+        {
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("gridmode", "flase"), TestGrid.UniqueRegionX());
+
+            Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
+            Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
+            Assert.That(m_simulator.Output(), Does.Contain("[Startup] gridmode is not true or false"), m_simulator.OutputTail());
+            Assert.That(m_simulator.Output(), Does.Not.Contain("[LOADREGIONS]"), m_simulator.OutputTail());
+        }
+
         private void AssertRefusedForStandaloneMode()
         {
             Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());

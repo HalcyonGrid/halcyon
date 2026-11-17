@@ -75,8 +75,9 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
    are an ordered list in `OpenSimBase.RunStartupSteps`.
 2. **An abstraction needs two real implementations.** Do not add an interface,
    factory or provider for a thing that has one implementation; construct it.
-   Keep an interface where two exist today (region storage: MySQL and null;
-   communications: standalone and grid). Physics is Jolt only (ADR
+   Keep an interface where two exist today (region storage: MySQL and null).
+   Communications had two (standalone and grid) until ADR 0040 removed
+   standalone mode. Physics is Jolt only (ADR
    physics/0003, physics/0004): the region uses `JoltScene`, `JoltPrim` and
    `JoltCharacter` directly. `PhysicsActor` is their shared base, not a seam;
    it holds only what both kinds have.

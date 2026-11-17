@@ -19,7 +19,7 @@ Section and key names are not case-sensitive. A value is looked up in layers, ea
 5. environment variables `HALCYON__<SECTION>__<KEY>` (two underscores between the parts), for example
    `HALCYON__STARTUP__CORE_CONNECTION_STRING`. Typed like the file: `true`, `42`, `1.5` are read as such. The log
    names the variable, never the value, so a secret can go here;
-6. the command line: these `[Startup]` switches, written `-name=value` or `-name value`: `-gridmode`, `-config` (or
+6. the command line: these `[Startup]` switches, written `-name=value` or `-name value`: `-gridmode` (accepted so that an old launch line parses; see `gridmode` below), `-config` (or
    `-config_file`), `-config_master`, `-config_directory`, `-background`, `-console`, `-gui`, `-save_crashes`, `-crash_dir`,
    `-pidfile`, `-logconfig`, and the old names `-inifile`, `-inimaster`, `-inidirectory`. Nothing else can be set there.
 
@@ -48,7 +48,7 @@ How the process starts and the settings that belong to no one module.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `gridmode` | `false` | `false` runs standalone (user and grid services inside the simulator); `true` connects to the user, grid and messaging servers. |
+| `gridmode` | none | **Removed** (ADR 0040): the simulator always runs as a region of a grid and connects to the user, grid and messaging servers. `true` is ignored with one warning. `false`, or any value that is not `true` or `false` (`0`, a misspelling, empty), from the file, the environment (`HALCYON__STARTUP__GRIDMODE`) or the `-gridmode` switch, **stops start-up** with exit code 1 and a message that says why; an absent key starts normally. |
 | `config_file` | `Halcyon.toml` | The main configuration file, relative to the working directory. The command line spelling is `-config`. Old names: `inifile`. |
 | `config_master` | none | A master file read first (a path; a URL is no longer accepted). Old name: `inimaster`. |
 | `config_directory` | `config` | A directory whose `*.toml` files are read in name order after the master file. Old name: `inidirectory`. |
@@ -73,7 +73,7 @@ How the process starts and the settings that belong to no one module.
 | `storage_plugin` | `mysql` | `mysql` keeps regions and estates in MySQL; `null` stores nothing (tests and throwaway regions). The old DLL names `OpenSim.Data.MySQL.dll` and `OpenSim.Data.Null.dll` still work. |
 | `storage_connection_string` | none | MySQL connection string of the region database: prims, terrain, parcels, region settings. |
 | `estate_connection_string` | the `storage_connection_string` | MySQL connection string for estate data. |
-| `core_connection_string` | none | MySQL connection string of the core database: inventory, and in standalone mode users and the grid tables. |
+| `core_connection_string` | none | MySQL connection string of the core database: inventory, the admin API's grants and revocations, and the friend permissions module's writes (it is also what that module uses when there is no `[UserService] ConnectionString`). |
 | `physical_prim` | `true` | Allow prims to be physical. |
 | `see_into_this_sim_from_neighbor` | `true` | Let avatars in neighbouring regions see into this one. |
 | `MaxRootAgents` | `100` | The most avatars a region admits at once. |
@@ -133,24 +133,21 @@ Where this simulator listens and where the grid is.
 | `proxy_url` | none | URL of a port proxy to register each region's port with. |
 | `proxy_offset` | `0` | The port offset the proxy applies. |
 
-## [StandAlone]
+## [Library]
 
-Used only when `gridmode = false`.
+The library folder every user sees, and the default asset sets (the inventory service reads the first two keys from the same section of its own
+file). These three keys used to be in `[StandAlone]`; a file that still has one there is read, with one warning per key that names the new place,
+and if `[Library]` also has the key (the sample, which is the master file in the containers, does) the old one is ignored with a warning.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `accounts_authenticate` | `true` | Check passwords at login. |
-| `welcome_message` | none | The message shown at login (the sample sets `Welcome to Halcyon`). |
-| `user_source` | none | MySQL connection string for user data. |
-| `default_location_x` | `1000` | X of the default home location of a new user, in regions. (Read from `[StandAlone]`, although the sample lists it under `[Network]`.) |
-| `default_location_y` | `1000` | Y of the default home location. |
-| `inventory_connection_string` | none | MySQL connection string for inventory. |
-| `LibraryName` | none | The name of the library folder every user sees (`Library`; other values cause translation problems in viewers). |
+| `LibraryName` | `Library` | The name of the library folder every user sees (other values cause translation problems in viewers). |
 | `LibrariesXMLFile` | `./inventory/Libraries.xml` | The library inventory definition. |
 | `AssetSetsXMLFile` | `./assets/AssetSets.xml` | The default asset sets to load into an empty asset store. |
-| `dump_assets_to_file` | `false` | Write uploaded assets to files as well (debugging). |
-| `map_server_uri` | none | Map server URI given to viewers at login. |
-| `profile_server_uri` | none | Profile server URI given to viewers at login. |
+
+The rest of the old `[StandAlone]` section is removed with standalone mode (ADR 0040) and is ignored with one warning per key (see "Settings that are read
+and ignored" below); a file that has any `[StandAlone]` key also gets one error-level line at start-up saying that standalone mode is gone and that the
+process starts as a region of a grid.
 
 ## [Assets]
 
@@ -178,7 +175,7 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 | Key | Default | What it does |
 | --- | --- | --- |
 | `Setup_<Id>` | none | `<Id>` is the module's name in `RegionModuleCatalog`. `disabled` stops it loading. |
-| `UserServices` | none | Names the user services connector to activate: `LocalUserServicesConnector` (reads `[UserService] ConnectionString` directly) or `RemoteUserServicesConnector`. |
+| `UserServices` | none | Read by `RemoteUserServicesConnector`, which does nothing else. `LocalUserServicesConnector` (it read `[UserService] ConnectionString` directly) is removed with standalone mode (ADR 0040) and ignored with one warning. |
 
 ## [Inventory]
 
@@ -202,8 +199,8 @@ hands viewers its URLs and registers each agent's capability with it. The servic
 
 ## [Security]
 
-How account passwords are stored and checked (ADR 0021; the full account is [security.md](security.md)). Read by the user server
-and, in standalone mode, the simulator.
+How account passwords are stored and checked (ADR 0021; the full account is [security.md](security.md)). Read by the user server.
+A region reads none of it (ADR 0040).
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -214,7 +211,7 @@ and, in standalone mode, the simulator.
 | `throttle_viewer_logins` | `true` | Throttle viewer logins; see [security.md](security.md#throttled-logins). |
 | `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. |
 | `throttle_viewer_address_failures` | `120` | Failed viewer logins from one address, whatever the name, in the window, before that address is refused. |
-| `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts it: the user server, and a standalone simulator). |
+| `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts the login: the user server). |
 | `throttle_admin_address_failures` | `30` | |
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits. 1 to 1440. |
 | `login_max_pending` | eight per processor (at least 4) | How many logins, viewer and admin API together, may be checking a password or waiting for a hash slot at once in this process. A login past it is refused at once (a viewer is told the login server is busy; the admin API answers `503` with `Retry-After: 1`) and is not counted as a failure. 1 to 100000. See [security.md](security.md#bounding-logins-checked-at-once). |
@@ -766,7 +763,7 @@ The script engine (the section is named by `[Startup] DefaultScriptEngine`).
 
 ## [Jolt]
 
-The physics engine (ADR physics/0002). `[InWorldz.PhysxPhysics]` is read when there is no `[Jolt]` section. `[Startup] gridmode` is also read.
+The physics engine (ADR physics/0002). `[InWorldz.PhysxPhysics]` is read when there is no `[Jolt]` section.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -796,7 +793,9 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[AdminApi] admin_min_god_level` | One warning when the API's process starts, whatever the value, and no error. **Removed** (ADR 0036): who may use the admin API follows the scopes an account was granted, and god level plays no part. The upgrade (core upgrade 7) granted every scope to every account of god level 250 or more; give an account in a lower band access with `hc-database --access-apply observer --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)). |
 | `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
 | `[Startup] StrictAccessControl` | Read into the scene and consulted by nothing. |
-| `[StandAlone] asset_source` | Read into the settings and used by nothing (assets come from `[Network] asset_server_url`). |
+| `[Startup] gridmode = true` | One warning at start-up (ADR 0040): the simulator always runs as a grid region. `gridmode = false`, or a value that is not true or false, is not ignored: it stops start-up with exit code 1 and the reason. |
+| `[StandAlone] accounts_authenticate`, `welcome_message`, `inventory_connection_string`, `user_source`, `asset_source`, `map_server_uri`, `profile_server_uri`, `dump_assets_to_file`; `[StandAlone] default_location_x`, `default_location_y` and `[Network] default_location_x`, `default_location_y`; `[Modules] UserServices = "LocalUserServicesConnector"` | One warning each at start-up: standalone mode is removed (ADR 0040) and nothing reads them. The user server holds the accounts, their start region and the login message; a region reads the friend permissions from `[Startup] core_connection_string`; `dump_assets_to_file` is gone with its code. A configuration with any `[StandAlone]` key also gets one error-level line saying that standalone mode is removed and the process starts as a region of a grid. |
+| `[StandAlone] LibraryName`, `LibrariesXMLFile`, `AssetSetsXMLFile` | **Still read**, with one warning each that names `[Library]`, when `[Library]` lacks the key; ignored with a warning when it has it. Move them to `[Library]`. |
 
 ## Region files
 
@@ -813,7 +812,7 @@ older XML form has the same names as attributes of `<Config>`. Defaults apply to
 | `allow_alternate_ports` | `false` | Take the next free UDP port when this one is in use. |
 | `external_host_name` | `127.0.0.1` | The host name viewers and neighbours use to reach it. |
 | `outside_ip` | none | The address as seen from outside, when it differs. |
-| `master_avatar_uuid`, `master_avatar_first`, `master_avatar_last`, `master_avatar_pass` | none, `Test`, `User`, `test` | The region's master avatar (standalone mode; the password is sandbox-only). |
+| `master_avatar_uuid`, `master_avatar_first`, `master_avatar_last`, `master_avatar_pass` | none, `Test`, `User`, `test` | The region's master avatar; the password is used only when no `master_avatar_uuid` is given. |
 | `nonphysical_prim_max`, `physical_prim_max` | `0` | Largest prim size on any axis for this region; 0 uses `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax`. |
 | `clamp_prim_size` | `false` | Clamp prims to those maximums in this region. |
 | `object_capacity` | `0` | The most objects the region holds; 0 uses the built-in limit. |
@@ -961,8 +960,7 @@ Compared on 2026-11-15.
   `MinimumTaintedMapTileWaitTime`, `MaximumTaintedMapTileWaitTime`): the world map module reads no configuration.
 - `[Startup] DrawPrimOnMapTile`, `TextureOnMapTile`; `[Messaging] MuteListURL`; `[Economy] CurrencyServer`, `LandServer`,
   `EconomyBaseAccount`.
-- `[Network] default_location_x` and `default_location_y`: the code reads them from `[StandAlone]`, so in `[Network]` they do nothing.
-- `[StandAlone] asset_source`, and the keys under "Settings that are read and ignored" above.
+- The keys under "Settings that are read and ignored" above (the sample no longer carries the `[StandAlone]` ones).
 
 **Read by the code and absent from the sample**
 

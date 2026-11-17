@@ -4,7 +4,7 @@ A Halcyon grid keeps its data in MySQL, in two kinds of database:
 
 | Type | What is in it | Who connects |
 | --- | --- | --- |
-| `core` | users, inventory, the grid's region list, the economy | the grid servers, and every simulator (`core_connection_string`, `estate_connection_string`, `user_source`) |
+| `core` | users, inventory, the grid's region list, the economy | the grid servers, and every simulator (`core_connection_string`, `estate_connection_string`) |
 | `rdb` | what a region stores: prims, terrain, parcels, region settings | the simulator that runs the region (`storage_connection_string`) |
 
 `hc-database` creates them from the schema dumps in [`database/`](../database/), which are embedded in the

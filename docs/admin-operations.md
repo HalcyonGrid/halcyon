@@ -20,11 +20,13 @@ token, `docs/aperture/api.md`; it is not an operator surface).
 | Process | `help all` lines | Registrations | Brief 43's count | Why they differ |
 | --- | --- | --- | --- | --- |
 | Simulator, grid mode | 133 | 132 | 128 | `help terrain`, `help export`, `terrain` and `export` (the two commanders' topic entries) are registrations the brief did not count; `sun` also puts one pseudo-entry (a help line, not a command) at the top of the tree |
-| Simulator, standalone | 136 | 135 | 131 | the same, plus `create user`, `reset user password` and `show password-stats`, which only a standalone simulator registered (**removed with standalone mode, ADR 0040**) |
+| Simulator, standalone (**this process no longer exists: standalone mode is removed, ADR 0040**) | 136 | 135 | 131 | the same, plus `create user`, `reset user password` and `show password-stats`, which only a standalone simulator registered (**removed with standalone mode, ADR 0040**) |
 | User server | 22 | 22 | 22 | none |
 | Grid server | 13 | 13 | 13 | none |
 | Messaging server | 12 | 12 | 12 | none |
 | **Total** | | **182** (with the standalone three) | 178 | **+4**: the commander topic entries |
+
+Revised 2026-11-17 (brief 47, ADR 0040): the standalone simulator is gone, and with it the three lines only it registered; the counts above are the audit as it was made, the simulator now has the grid-mode row's 132 registrations and the user server keeps its own `create user`, `reset user password` and `show password-stats`.
 
 **Distinct command lines: 148** (the brief said about 144; the same +4). The nine base commands and `help` are registered by each of the four
 processes, `trust reload` by two, and `create user`, `reset user password` and `show password-stats` by two. This page has one row per distinct
@@ -223,7 +225,7 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `httprequest queuelength` | reports the LSL HTTP request queue length | developer-only | no | none | **console-only**: a diagnostic of one scripting module, no operator need known | none |
 | `httprequest debug <level>` | switches debug logging of that queue | developer-only | no | a level | **console-only**: a developer's switch | none |
 
-### Accounts (standalone only)
+### Accounts (standalone only; removed with standalone mode, ADR 0040)
 
 | Command | What it does (from the code) | Class | Destructive | Input | Verdict | Route and scope |
 | --- | --- | --- | --- | --- | --- | --- |

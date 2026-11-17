@@ -45,7 +45,12 @@ namespace Halcyon.Simulator.Tests
         [TestCase("on")]
         public void TrueIsNotARefusal(string value)
         {
-            Assert.That(GridModeSetting.Problem(FileWith(value)), Is.Null);
+            // As the loader has it: the command line's source brings the aliases (On, Off, Yes, No).
+            IConfigSource source = new ConfigSource();
+            source.Merge(FileWith(value));
+            source.Merge(Application.CreateArgumentSource(new string[0]));
+
+            Assert.That(GridModeSetting.Problem(source), Is.Null);
         }
 
         [TestCase("false")]
@@ -98,10 +103,39 @@ namespace Halcyon.Simulator.Tests
             Assert.That(GridModeSetting.Problem(source), Is.Null, "the merged value is what counts, as for every setting");
         }
 
-        [Test]
-        public void ANonBooleanValueIsNotARequestForStandaloneMode()
+        /// <summary>
+        /// A value that is present and is not true or false may have been meant as false (<c>0</c>, a typo, <c>disabled</c>, nothing at all):
+        /// the simulator does not guess and start a grid region; it stops, with a message that says so and does not echo the value.
+        /// </summary>
+        [TestCase("0")]
+        [TestCase("flase")]
+        [TestCase("disabled")]
+        [TestCase("sometimes")]
+        [TestCase("")]
+        public void AValueThatIsNotTrueOrFalseStopsStartUpWithoutEchoingIt(string value)
         {
-            Assert.That(GridModeSetting.Problem(FileWith("sometimes")), Is.Null);
+            string problem = GridModeSetting.Problem(FileWith(value));
+
+            Assert.That(problem, Does.Contain("[Startup] gridmode is not true or false"));
+            Assert.That(problem, Does.Contain("ADR 0040"));
+            Assert.That(problem, Does.Contain("docs/developing.md"));
+            if (value.Length > 2)
+                Assert.That(problem, Does.Not.Contain(value));
+        }
+
+        [Test]
+        public void ANonBooleanValueFromTheEnvironmentOrTheCommandLineStopsStartUpToo()
+        {
+            Environment.SetEnvironmentVariable(Variable, "flase");
+            IConfigSource fromEnvironment = new ConfigSource();
+            fromEnvironment.Merge(FileWith("true"));
+            fromEnvironment.Merge(new EnvironmentConfigSource());
+            Assert.That(GridModeSetting.Problem(fromEnvironment), Does.Contain("is not true or false"));
+
+            IConfigSource fromSwitch = new ConfigSource();
+            fromSwitch.Merge(FileWith("true"));
+            fromSwitch.Merge(Application.CreateArgumentSource(new[] { "--gridmode=0" }));
+            Assert.That(GridModeSetting.Problem(fromSwitch), Does.Contain("is not true or false"));
         }
     }
 }

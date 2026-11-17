@@ -71,6 +71,17 @@ after the tool:
 The sample that ships is now `bin/Halcyon.sample.toml`. It was made by the tool and then edited by hand (a new header,
 `yes` is `true`); every setting of the old sample is in it with the same value.
 
+## Standalone mode is removed (ADR 0040)
+
+The simulator now runs only as a region of a grid, so a few settings changed place or went. `[Startup] gridmode = false` (file,
+`HALCYON__STARTUP__GRIDMODE`, or `-gridmode`) and any `gridmode` value that is not `true` or `false` **stop start-up** with exit code 1 and a
+message that says why; `gridmode = true` is ignored with one warning, and a file with no `gridmode` (as every standalone file was) starts a grid
+region, with one error-level line if it has a `[StandAlone]` section. Move `[StandAlone] LibraryName`, `LibrariesXMLFile` and `AssetSetsXMLFile` to
+`[Library]` (the old place is still read, with one warning per key). The rest of `[StandAlone]`, `[Network] default_location_x` and `_y`, and
+`[Modules] UserServices = "LocalUserServicesConnector"` are ignored with one warning each: the user server holds the accounts, so make them there. The
+setting-by-setting list is in [configuration.md](configuration.md#settings-that-are-read-and-ignored); the compatibility row is
+[compatibility.md](compatibility.md) row 14.
+
 ## If you do nothing for one release
 
 If there is no `Halcyon.toml` but there is a `Halcyon.ini`, Halcyon reads the old file and carries on, and it logs a

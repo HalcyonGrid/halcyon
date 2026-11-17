@@ -67,8 +67,8 @@ right password, until an operator runs `reset user password` for them. Nothing i
 
 ## Settings
 
-The `[Security]` section of `Halcyon.toml`, read by the user server (where a grid's logins are checked) and by the simulator
-(standalone mode). Every key has a default; `bin/Halcyon.sample.toml` has the section commented out.
+The `[Security]` section of `Halcyon.toml`, read by the user server (where a grid's logins are checked); a region reads none
+of it (ADR 0040). Every key has a default; `bin/Halcyon.sample.toml` has the section commented out.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ does not say whether a name is in use. (A wrong password for an account that has
 
 ## Seeing where the migration stands
 
-The console command `show password-stats` (on the user server, and on the simulator in standalone mode) prints how many accounts have
+The console command `show password-stats` (on the user server) prints how many accounts have
 Argon2id, how many have only the old hash (and how many of those have no salt), and how many are blocked. The same
 numbers are written to the log at debug level when the server starts. `halcyon-admin` will report them too.
 
