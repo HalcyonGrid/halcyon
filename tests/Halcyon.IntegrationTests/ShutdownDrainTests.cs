@@ -85,7 +85,7 @@ namespace Halcyon.IntegrationTests
             await Task.Delay(500);
 
             Assert.That(grid.UserServer.HasExited, Is.False, "the drain goes on");
-            Assert.That(System.Text.RegularExpressions.Regex.Matches(grid.UserServer.Output(), "already stopping").Count, Is.EqualTo(2), "one line for each extra request\n" + grid.UserServer.OutputTail());
+            Assert.That(System.Text.RegularExpressions.Regex.Matches(grid.UserServer.Output(), "Already stopping").Count, Is.EqualTo(2), "one line for each extra request\n" + grid.UserServer.OutputTail());
             Assert.That(grid.UserServer.WaitForExit(TimeSpan.FromSeconds(30)), Is.True);
             Assert.That(grid.UserServer.ExitCode, Is.EqualTo(0), "the first request decides the exit code");
             Assert.That(DateTime.UtcNow - signalled, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(DrainSeconds - 0.5)));
@@ -102,7 +102,7 @@ namespace Halcyon.IntegrationTests
             await Task.Delay(500);
 
             Assert.That(grid.UserServer.HasExited, Is.False, "quit does not cut the drain short");
-            Assert.That(grid.UserServer.Output(), Does.Contain("already stopping"), grid.UserServer.OutputTail());
+            Assert.That(grid.UserServer.Output(), Does.Contain("Already stopping"), grid.UserServer.OutputTail());
             Assert.That(grid.UserServer.WaitForExit(TimeSpan.FromSeconds(30)), Is.True);
             Assert.That(grid.UserServer.ExitCode, Is.EqualTo(0), "not the 64 of an explicit quit: the signal came first");
         }
