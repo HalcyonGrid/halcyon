@@ -24,14 +24,16 @@ Two kinds of token come from this API:
 
 - **A login** (`POST /v1/auth/login`): an avatar's name and password, checked as the viewer login checks them
   ([security.md](security.md)). It lapses after `session_idle_minutes` (60) unused, and in any case `session_absolute_hours` (12)
-  after the login. Only accounts with at least `admin_min_god_level` (250) may log in.
+  after the login. Only an account that holds the scope `auth:login` may log in, and the token holds the scopes the account was
+  granted ([what a login gets](#what-a-login-gets)); **god level plays no part**.
 - **A service token** (`POST /v1/tokens`), for automation such as a grid website: made by someone holding `tokens:admin`, with
   a label, chosen scopes and, if wanted, an absolute expiry; with none it lasts until revoked. It never lapses by idling.
 
-**What a token holds** is fixed when it is issued: its user, its scopes, the god level and estate roles read at that moment.
-It is never changed afterwards. When an account's permissions change (its god level, its estate manager roles, its password
-reset by an operator) Halcyon **revokes every token of that account**, service tokens it made included, in every process at
-once; the next login reads the new permissions. A website that blocks an account by writing the `users` table directly is not
+**What a token holds** is fixed when it is issued: its user, its scopes (for a login, the scopes the account was granted) and the
+estate roles read at that moment. It is never changed afterwards. When an account **loses** access (a scope of it is removed, its
+estate manager roles change, its password is reset by an operator) Halcyon **revokes every token of that account**, service tokens
+it made included, in every process at once; the next login reads the new set. **Adding** a scope revokes nothing: the account logs
+in again to use it. A website that blocks an account by writing the `users` table directly is not
 seen by Halcyon: revoke that account's tokens as well (`POST /v1/tokens/revoke-all?user=`).
 
 **If the token store is away when a permission changes**, the revocation is not lost. The change is already made, so the process
@@ -49,7 +51,7 @@ when this happens. Each hook call waits at most two seconds for the store; a sto
 
 **Refusals say nothing.** Every refused token, whether malformed, unknown, revoked or expired, and a request without one, gets
 the same `401` with `WWW-Authenticate: Bearer` and the same body. Every failed login, whether the name does not exist, the
-password is wrong, the account is blocked or its god level is too low, gets the same `401 invalid_credentials`, no sooner than a
+password is wrong, the account is blocked or does not hold `auth:login`, gets the same `401 invalid_credentials`, no sooner than a
 second after it was sent; **so does every other way a login can fail**: a body it cannot use (`400`), a throttled caller (`429`) and a token store that is down (`503`), each held to the same second (once, not added to the wait of a refused password). A token without the scope a route needs gets `403 forbidden`. While the token store cannot be reached
 every request that needs a token is refused with `503 unavailable` (fail closed); viewers and regions are not affected.
 
@@ -80,15 +82,14 @@ administrators' network). A service token is not affected by any of this.
 
 **Synchronous store calls.** Two places call the token store without being able to await: the permission-change hooks
 (`PrincipalInvalidation.User`, which runs on whatever thread changed the permission: a region's packet thread for an estate
-manager change, the user server's handler for a god-level change or a password reset) and the viewer login's throttle. Each call
+manager change, the user server's handler for a password reset) and the viewer login's throttle. Each call
 waits at most **two seconds** (`BoundedWait`) and treats a store that has not answered as away (the hook records the revocation
 and retries, above; the viewer login goes ahead unthrottled). They are not re-architected into awaited calls on purpose: the
-code they sit in is synchronous. Also, with an admin API token store in the process, `UserProfileManager.UpdateUserProfile` reads
-the account's stored god level before every update (one extra `SELECT` on each login, logoff and agent commit of a user server with
-the API on), to tell a god-level change from any other; a process without the API pays nothing.
+code they sit in is synchronous. (`UserProfileManager.UpdateUserProfile` no longer reads the stored god level before every update: a
+token's scopes do not depend on it, ADR 0036.)
 
 **For the routes that come next (handoff brief 11 and the console routes).**
-- A **service token carries its creator's user id**, with god level 0 and no estate roles. A route that decides by `UserId` (own
+- A **service token carries its creator's user id**, with no estate roles. A route that decides by `UserId` (own
   estate, "me") must also check the principal's **kind** (`context.Principal().Kind`), or the website's service token will act
   with the administrator's identity. Decide by scope first; use the user id only for what a login (kind `User`) is allowed to
   mean by it.
@@ -103,11 +104,13 @@ the API on), to tell a god-level change from any other; a process without the AP
 
 | Scope | Allows |
 | --- | --- |
+| `auth:login` | Logging in with a password (`POST /v1/auth/login`). Checked at login and **not carried in the token**, so `whoami` does not list it and no service token can hold it |
 | `console:execute` | Running a console command (`POST /v1/console/commands`). **Arbitrary administration**: anything the console can do, destructive commands included; grant it rarely ([the console](#the-console)) |
 | `console:read` | Reading the console's output (`GET /v1/console/stream`) |
 | `regions:read`, `regions:write` | Region definitions (a later brief) |
 | `users:read`, `users:write` | Accounts (a later brief) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
+| `access:read`, `access:write` | Who holds which scope, and the role templates (read), and granting, applying and removing scopes (write): routes of a later stage of the same brief |
 | `region:self` | A region process reading its own definition (ADR 0020). Never from a login, never in a service token made here |
 
 Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
@@ -115,14 +118,45 @@ Every route names the one scope it needs; a route that names none does not start
 
 ### What a login gets
 
-Read top to bottom; the first row that applies wins. This is `Scopes.LoginTable` in
-`InWorldz/Halcyon.AdminApi/Auth/Scopes.cs`, and a test holds the two to each other.
+**An account holds the scopes it was granted, and a login gets exactly those** (less `auth:login`, which is checked and not carried). Nothing is
+allowed by default: an account that was granted nothing cannot log in, whatever its god level, which is an in-world power and plays no part here.
+**Logging in is a scope of its own, `auth:login`**: an account that does not hold it is refused with the same `401 invalid_credentials` as a wrong
+password, whatever else it holds, so access is ended by removing one scope and not all of them, and granting `auth:login` again restores exactly what
+the account had. An account that holds `auth:login` and nothing else logs in to a token that can only `whoami` and log out, so **access can be
+prepared before it is opened**: grant or apply the scopes, check them, then grant `auth:login`.
 
-| Account | Scopes |
+**A role is a template.** A role is a name and a list of scopes that is **applied** to an account: applying it grants the account each scope on the
+list that it does not already hold, and that is all. The account then holds scopes, not the role. **Changing or deleting a role changes no account**
+and revokes no token; adding a scope to a role reaches only the accounts it is applied to afterwards, or again. Applying again never removes a scope,
+and there is no un-apply: removing access is removing scopes. Two templates are built into the code (they cannot be edited or deleted); this is
+`Scopes.BuiltInTemplates` in `InWorldz/Halcyon.AdminApi/Auth/Scopes.cs`, and a test holds the two to each other:
+
+| Template | Scopes |
 | --- | --- |
-| God level below `admin_min_god_level` | none: the login is refused |
-| God level 250 or more | `console:execute`, `console:read`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin` |
-| God level from `admin_min_god_level` to 249 (only when the operator sets the minimum below 250) | `regions:read`, `users:read` |
+| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write` |
+| `observer` | `auth:login`, `regions:read`, `users:read`, `access:read` |
+
+`administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
+`console:read` (the console routes are going away, [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) Amendment 2: those two are granted one by one,
+deliberately, by someone who holds them). **A scope added by a later release reaches nobody until someone applies the template again** (or grants
+it): re-apply `administrator` after an upgrade that adds scopes; the release notes say so.
+
+**Who gets access on the day this lands.** The upgrade (core upgrade 7) grants every scope that exists at that release, `auth:login` and, this once,
+the two console scopes included, to every account whose god level is 250 or more, so an existing grid's administrators keep what they had (the
+default `admin_min_god_level` was 250). An account in a lower band that an operator had let in gets nothing: apply `observer` to it. **A fresh
+grid, a website-toolkit grid whose owner registered through the website, and a grid that lost every holder of a scope** give access from the server,
+with the database credentials and not through the API or the console:
+
+```sh
+hc-database --access-apply administrator --account "Grid Admin" --host HOST --user USER --password PASSWORD
+hc-database --access-show --account "Grid Admin" --host HOST --user USER --password PASSWORD     # what it holds
+hc-database --access-grant console:read --account "Grid Admin" ...                                # one scope
+hc-database --access-remove all --account "Former Admin" ...                                     # and revoke its tokens
+hc-database --access-holders console:execute ...                                                 # who holds a scope
+```
+
+These commands are not subject to the API's no-escalation rule (the credentials already open everything), and they print what they did. A removal
+records the revocation of the account's tokens in the database, and every running API process applies it within about ten seconds.
 
 **Estate roles add no scope.** Owning or managing an estate is a right over that estate, not over the grid, so the estates a
 login owns or manages travel in its token (`estateRoles` in `whoami`) for a route that acts on one estate to check, and grant
@@ -131,7 +165,7 @@ nothing grid-wide.
 ### What a service token gets
 
 The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
-lot), from the first seven above (`region:self`, or any name that is not a scope, is a `400 invalid_request`). A service token carries **its creator's user id**: revoking
+lot), from the scopes above other than `auth:login` and `region:self` (those, or any name that is not a scope, are a `400 invalid_request`). A service token carries **its creator's user id**: revoking
 everything of that administrator, or a change to their permissions, ends the service tokens they made too. A service token
 holding `tokens:admin` can make service tokens with no more than its own scopes.
 
@@ -142,9 +176,9 @@ Neither needs a token, nor does `GET /v1/health`.
 
 | Route | Needs | What it does |
 | --- | --- | --- |
-| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}`. If the account's permissions changed while the token was being issued (an operator changed its god level at that moment), the token would be born revoked, so nothing is issued: `503` with `Retry-After: 1`, and logging in again reads the new permissions |
+| `POST /v1/auth/login` `{"name": "First Last", "password": "..."}` | nothing | Issues a login token: `{"token", "tokenType": "Bearer", "details": {...}}`. If the account's access changed while the token was being issued (an operator removed a scope at that moment), the token would be born revoked, so nothing is issued: `503` with `Retry-After: 1`, and logging in again reads the new permissions |
 | `POST /v1/auth/logout` | a token | Revokes the token the request carries |
-| `GET /v1/auth/whoami` | a token | What the token holds: `tokenId`, `kind`, `userId`, `userName`, `scopes`, `godLevel`, `estateRoles`, `issuedAt`, `expiresAt`, `idleTimeoutSeconds`, `label`, `origin` |
+| `GET /v1/auth/whoami` | a token | What the token holds: `tokenId`, `kind`, `userId`, `userName`, `scopes`, `estateRoles`, `issuedAt`, `expiresAt`, `idleTimeoutSeconds`, `label`, `origin` |
 | `POST /v1/tokens` `{"label": "...", "scopes": [...], "expiresAt": "2027-01-01T00:00:00Z"}` | `tokens:admin` | Makes a service token (`201`, the token shown this once). `expiresAt` at least a minute and at most ten years ahead, or left out |
 | `GET /v1/tokens[?user=<id>]` | `tokens:admin` | A user's live tokens (the caller's own by default), oldest first: labels, scopes, expiry, last use (to within a minute). For display: best effort |
 | `DELETE /v1/tokens/{id}` | `tokens:admin` | Revokes one token by its identifier; `404` when no live token has it |
@@ -255,9 +289,9 @@ command scripts, load and save region archives and stop the process. It could wr
 into the token store. Give it to the one service that needs to run commands (the website's grid manager) and to nobody else; the
 other scopes are separate only in the routes they open, not in what a holder of `console:execute` can arrange.
 
-**`console:read` needs god level 250, whatever `admin_min_god_level` says.** A login below 250 that an operator lets in gets
-`regions:read` and `users:read`, never the console: the stream is the operator's terminal, which shows every command's output and
-every log line, and is for administrators. A service token can carry `console:read` only when its creator holds it.
+**`console:read` is granted on its own and is in no template.** The stream is the operator's terminal, which shows every command's output and
+every log line, and is for administrators: neither built-in template includes it, so it is granted one account at a time, by someone who holds it. A
+service token can carry `console:read` only when its creator holds it.
 
 **What the API's output leaves out.** The console's output event (what the stream, its scrollback and a command's answer are made
 of) differs from the terminal in two ways:
@@ -404,8 +438,8 @@ started with `--requirepass`, `--protected-mode yes`, `--maxmemory-policy noevic
 `valkey-data` volume, a `valkey-cli ping` healthcheck, and **no published port**. The user server and both regions have the
 API on (`*:9701`, `*:9702`, `*:9703`, not published), `token_store = resp`, a `service_healthy` dependency on `valkey`, and
 the connection in `HALCYON__ADMINAPI__RESP_CONNECTION`. Its password is a **throwaway that is in the repository**
-(`HALCYON_VALKEY_PASSWORD`, default `halcyon-test-valkey`). The seeded Test User has god level 0 and cannot log in to the API; the
-README has the one SQL line that changes that. The developer overlay publishes Valkey and the three listeners on `127.0.0.1`.
+(`HALCYON_VALKEY_PASSWORD`, default `halcyon-test-valkey`). The seeded Test User has been granted nothing and cannot log in to the API; the
+README has the one command (`hc-database --access-apply administrator`) that changes that. The developer overlay publishes Valkey and the three listeners on `127.0.0.1`.
 
 A real deployment changes:
 
@@ -415,7 +449,8 @@ A real deployment changes:
   not on the same host; the admin API listeners on loopback, a private network or behind TLS ([below](#the-listener-and-tls));
 - **persistence**: the data volume on storage that you back up and that survives the host, and a check that `appendonly` is on;
 - **the image**: a version you choose and pin, and a plan to update it;
-- **the account**: a god level 250 account (the grid owner's, or better a dedicated administrator) for logging in.
+- **the account**: one that holds `auth:login` and the scopes it needs (the grid owner's, or better a dedicated administrator account, given
+  access with `hc-database --access-apply administrator`) for logging in.
 
 ### The listener and TLS
 
@@ -429,8 +464,8 @@ one address (each process's console is its own). Behind a proxy every login come
 ## Examples
 
 Run these against a process whose API is on: a standalone simulator (`[AdminApi] enabled = true`), or the user server of a grid
-(for the Compose grid the address is `http://net:9701` from inside the network, or a published port). The account must have a god
-level of 250 or more.
+(for the Compose grid the address is `http://net:9701` from inside the network, or a published port). The account must hold
+`auth:login` ([what a login gets](#what-a-login-gets)).
 
 **Log in** (the token is shown once; a login lasts 60 minutes unused and 12 hours at most):
 
@@ -482,7 +517,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9701/v1/console/commands -H
     -ContentType 'application/json' -Body (@{ command = 'show regions' } | ConvertTo-Json)
 ```
 
-**Follow the console's output** (needs `console:read`, which a login of god level 250 or more has; `-N` stops curl buffering; resume with
+**Follow the console's output** (needs `console:read`, which an account is granted on its own, in no template; `-N` stops curl buffering; resume with
 `-H 'Last-Event-ID: <the last id>'`):
 
 ```sh
@@ -517,8 +552,8 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | **`503` on everything but `/v1/health`, and `/v1/health` says `down`**: the **store is down** | The API fails closed. Check the Valkey or Garnet server and the network to it; the log says "Lost the connection to the RESP token store" and, when it is back, "reachable again". Viewers and regions are not affected. A store that is full under `noeviction` also refuses writes (`503`): raise `maxmemory` or find what filled it |
 | `503` with `Retry-After: 1` on a login | This process is already checking its limit of logins (`login_max_pending`), or the account's permissions changed while the token was being issued: try again |
 | `503` on `GET /v1/console/stream` | Sixteen streams are already open on that process; close one |
-| **`401` on a token that worked** (it is **revoked**, or has lapsed) | Every refusal looks the same on purpose. Causes: the token was revoked (logout, `DELETE`, a revoke-all); a login passed its idle timeout (60 minutes) or its 12-hour cap; a service token reached its `expiresAt`; the **account's permissions changed** (god level, estate manager roles, an operator's password reset), which revokes every token it holds, service tokens it made included; the store lost the data (no persistence) or you changed to another store; the process uses `memory` and restarted; a proxy dropped the `Authorization` header. Make a new token. `401` is never retried by a program |
-| `401 invalid_credentials` on a login | The name or password is wrong, the account is blocked, or its god level is below `admin_min_god_level` (250): all the same answer, no sooner than a second after the request |
+| **`401` on a token that worked** (it is **revoked**, or has lapsed) | Every refusal looks the same on purpose. Causes: the token was revoked (logout, `DELETE`, a revoke-all); a login passed its idle timeout (60 minutes) or its 12-hour cap; a service token reached its `expiresAt`; the **account lost access** (a scope removed, estate manager roles changed, an operator's password reset), which revokes every token it holds, service tokens it made included; the store lost the data (no persistence) or you changed to another store; the process uses `memory` and restarted; a proxy dropped the `Authorization` header. Make a new token. `401` is never retried by a program |
+| `401 invalid_credentials` on a login | The name or password is wrong, the account is blocked, or it does not hold `auth:login`: all the same answer, no sooner than a second after the request |
 | `400 token_in_query` | A token was in the URL, query or path. It is **revoked** if it was valid. Send it in the `Authorization` header only |
 | `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. `403 forbidden_command`: the command is for the terminal only |
 | **`429` with `Retry-After`** on a login: **throttled** | This address failed 10 times in 15 minutes to log in as one name (`throttle_admin_name_failures`), or 30 times whatever the name (`throttle_admin_address_failures`). The refusal ends with the window, whatever the password. Other addresses are not affected. **Slowing:** separately, after five failures against a name from anywhere, each further failed login is answered a quarter second later, up to three seconds (`throttle_slowing_max_seconds`); a correct password is never held back by it. Behind a reverse proxy everyone shares one address, so one attacker can lock the administrator out for the window: raise the two limits or reach the login directly ([Concepts](#concepts), [security.md](security.md#throttled-logins)) |
@@ -544,7 +579,7 @@ Before the API is reachable from anywhere but the machine itself:
    a firewall admits only the hosts that need it. Never publish an admin API port to the internet.
 4. **Set `token_store = "resp"` and the connection** in every process that serves the API, the password from the environment or a
    file, never a settings file.
-5. **Use a dedicated administrator account** (god level 250 or more, a long password) for making tokens. Log in, make what you need,
+5. **Use a dedicated administrator account** (granted `administrator`, with a long password) for making tokens. Log in, make what you need,
    log out.
 6. **Make service tokens with the fewest scopes, an expiry, and a label that says what each is for**, and store them as secrets.
    Remember that **`console:execute` equals every scope**: grant it to one service that needs it, rarely, and to nothing else.

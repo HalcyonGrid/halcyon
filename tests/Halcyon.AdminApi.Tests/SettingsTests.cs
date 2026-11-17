@@ -53,7 +53,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(settings.TlsEnabled, Is.False);
             Assert.That(settings.AllowedOrigins, Is.Empty);
             Assert.That(settings.TokenStoreKind, Is.EqualTo(TokenStoreKind.Memory));
-            Assert.That(settings.AdminMinGodLevel, Is.EqualTo(250));
+            Assert.That(settings.RemovedAdminMinGodLevel, Is.Null, "the removed setting is not there unless the configuration sets it");
             Assert.That(settings.SessionIdle, Is.EqualTo(TimeSpan.FromMinutes(60)));
             Assert.That(settings.SessionAbsolute, Is.EqualTo(TimeSpan.FromHours(12)));
             Assert.That(settings.Problems(), Is.Empty);
@@ -86,7 +86,6 @@ namespace Halcyon.AdminApi.Tests
                 "allowed_origins = [\"https://admin.example.org\", \"http://localhost:8080\"]\n" +
                 "token_store = \"resp\"\n" +
                 "resp_connection = \"valkey:6379\"\n" +
-                "admin_min_god_level = 200\n" +
                 "session_idle_minutes = 15\n" +
                 "session_absolute_hours = 4\n");
 
@@ -99,7 +98,6 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(settings.NormalizedOrigins, Is.EqualTo(new[] { "https://admin.example.org", "http://localhost:8080" }));
             Assert.That(settings.TokenStoreKind, Is.EqualTo(TokenStoreKind.Resp));
             Assert.That(settings.EffectiveRespConnection(), Is.EqualTo("valkey:6379"));
-            Assert.That(settings.AdminMinGodLevel, Is.EqualTo(200));
             Assert.That(settings.SessionIdle, Is.EqualTo(TimeSpan.FromMinutes(15)));
             Assert.That(settings.SessionAbsolute, Is.EqualTo(TimeSpan.FromHours(4)));
             Assert.That(settings.Problems(), Is.Empty);
@@ -269,11 +267,16 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [TestCase(0)]
-        [TestCase(-1)]
+        [TestCase(200)]
         [TestCase(256)]
-        public void AGodLevelOutsideTheRangeIsAProblem(int level)
+        public void TheRemovedMinimumGodLevelIsReadAsRemovedAndIsNeverAProblem(int level)
         {
-            Assert.That(ProblemsOf("[AdminApi]\nadmin_min_god_level = " + level + "\n"), Has.Exactly(1).Contains("admin_min_god_level"));
+            // ADR 0036: access follows the scopes an account was granted. A configuration that still sets the key is told so once (AdminApiServer.FromConfig
+            // logs it); the key does nothing and stops nothing from starting, whatever its value.
+            AdminApiSettings settings = Read("[AdminApi]\nadmin_min_god_level = " + level + "\n");
+
+            Assert.That(settings.RemovedAdminMinGodLevel, Is.EqualTo(level.ToString()));
+            Assert.That(settings.Problems(), Is.Empty);
         }
 
         [Test]

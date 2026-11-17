@@ -39,6 +39,19 @@ namespace Halcyon.AdminApi.Auth
             LoginThrottle.ConfigureViewer(security, null);
         }
 
+        /// <summary>
+        /// The scopes each account was granted, read from the core database (<c>adminapi_account_scopes</c>, ADR 0036) at each login.
+        /// No core database (null or empty connection): nothing is granted to anyone, so nobody can log in (deny by default).
+        /// </summary>
+        public static Func<Guid, IReadOnlyList<string>> GrantsFrom(string coreConnection)
+        {
+            if (String.IsNullOrWhiteSpace(coreConnection))
+                return null;
+
+            MySQLAdminAccess access = new MySQLAdminAccess(coreConnection);
+            return userId => access.GrantsOf(userId).Select(g => g.Scope).ToArray();
+        }
+
         /// <summary>The estate roles of an account, read from the core database.</summary>
         public static Func<Guid, IReadOnlyList<EstateRole>> EstateRolesFrom(string coreConnection)
         {

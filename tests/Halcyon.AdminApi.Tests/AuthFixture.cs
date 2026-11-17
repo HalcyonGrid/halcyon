@@ -31,6 +31,39 @@ namespace Halcyon.AdminApi.Tests
 
         public Dictionary<Guid, IReadOnlyList<EstateRole>> EstateRoles { get; } = new Dictionary<Guid, IReadOnlyList<EstateRole>>();
 
+        private readonly ConcurrentDictionary<Guid, string[]> m_grants = new ConcurrentDictionary<Guid, string[]>();
+
+        /// <summary>What the account holds, as the grants table would say (nothing for an account never granted anything: it cannot log in).</summary>
+        public string[] GrantsOf(UserProfileData profile)
+        {
+            return m_grants.TryGetValue(profile.ID.Guid, out string[] scopes) ? scopes : Array.Empty<string>();
+        }
+
+        /// <summary>Grants scopes the way an operator applying a template does: each one the account does not hold yet.</summary>
+        public void Grant(UserProfileData profile, IEnumerable<string> scopes)
+        {
+            m_grants.AddOrUpdate(profile.ID.Guid, _ => scopes.Distinct().ToArray(), (_, held) => held.Concat(scopes).Distinct().ToArray());
+        }
+
+        public void Grant(UserProfileData profile, params string[] scopes)
+        {
+            Grant(profile, (IEnumerable<string>)scopes);
+        }
+
+        /// <summary>Applies a role template as the code does (<see cref="AdminScopes.PlanApply"/>): grants what the account lacks, copies nothing else, remembers no role.</summary>
+        public ApplyPlan Apply(UserProfileData profile, RoleTemplate template)
+        {
+            ApplyPlan plan = AdminScopes.PlanApply(GrantsOf(profile), template);
+            Grant(profile, plan.ToGrant);
+            return plan;
+        }
+
+        /// <summary>Removes scopes (the stored rows only: revoking tokens is the caller's, as it is in the code).</summary>
+        public void Remove(UserProfileData profile, params string[] scopes)
+        {
+            m_grants.AddOrUpdate(profile.ID.Guid, _ => Array.Empty<string>(), (_, held) => held.Except(scopes).ToArray());
+        }
+
         public UserProfileData Add(string first, string last, string password, int godLevel)
         {
             Verifier.HashNewPassword(password, out string phc, out string placeholder);
@@ -95,7 +128,8 @@ namespace Halcyon.AdminApi.Tests
                 id => Copy(m_byId.TryGetValue(id, out UserProfileData p) ? p : null),
                 (profile, password) => Verifier.Check(profile, password).Outcome,
                 () => Verifier.CheckUnknownAccount(),
-                id => EstateRoles.TryGetValue(id, out IReadOnlyList<EstateRole> roles) ? roles : Array.Empty<EstateRole>());
+                id => EstateRoles.TryGetValue(id, out IReadOnlyList<EstateRole> roles) ? roles : Array.Empty<EstateRole>(),
+                id => m_grants.TryGetValue(id, out string[] scopes) ? scopes : Array.Empty<string>());
         }
     }
 
@@ -215,6 +249,10 @@ namespace Halcyon.AdminApi.Tests
         {
             Accounts = new TestAccounts();
             Admin = Accounts.Add("Grid", "Owner", Password, 255);
+
+            // What the upgrade gives an administrator of the old kind: every scope an account may hold, the console's included (god level
+            // is no part of it: Accounts.Add's level is only what the account has in the world).
+            Accounts.Grant(Admin, Scopes.AccountGrantable);
             Store = new SteeredTokenStore(new MemoryTokenStore());
 
             AdminApiSettings settings = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" };

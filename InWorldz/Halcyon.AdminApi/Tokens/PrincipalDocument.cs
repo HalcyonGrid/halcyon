@@ -70,7 +70,8 @@ namespace Halcyon.AdminApi.Tokens
         /// <summary>The flat set of scopes (ADR 0019 point 7), sorted.</summary>
         public IReadOnlyList<string> Scopes { get; init; } = Array.Empty<string>();
 
-        public int GodLevel { get; init; }
+        // No god level (ADR 0036): a token's scopes are the account's granted scopes. A token issued before this change that still holds a
+        // "godLevel" member is read all the same: the serializer skips members it does not know.
 
         public IReadOnlyList<EstateRole> EstateRoles { get; init; } = Array.Empty<EstateRole>();
 
@@ -121,8 +122,6 @@ namespace Halcyon.AdminApi.Tokens
         public string UserName { get; init; } = String.Empty;
 
         public IReadOnlyCollection<string> Scopes { get; init; } = Array.Empty<string>();
-
-        public int GodLevel { get; init; }
 
         public IReadOnlyCollection<EstateRole> EstateRoles { get; init; } = Array.Empty<EstateRole>();
 

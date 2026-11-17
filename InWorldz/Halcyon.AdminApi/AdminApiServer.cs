@@ -316,6 +316,15 @@ namespace Halcyon.AdminApi
             try
             {
                 AdminApiSettings settings = AdminApiSettings.FromConfig(source);
+
+                // A removed setting is not an error: one warning, and it does nothing (ADR 0036).
+                if (settings.RemovedAdminMinGodLevel != null)
+                {
+                    m_log.Warn("[ADMIN API]: [AdminApi] admin_min_god_level is removed and ignored: access to the API follows the scopes an account was granted "
+                        + "(docs/admin-api.md, ADR 0036), and god level plays no part. The upgrade granted every account of god level 250 or more its scopes; give an "
+                        + "account of a lower band access with hc-database --access-apply observer --user \"First Last\".");
+                }
+
                 if (!settings.Enabled)
                 {
                     m_log.Info("[ADMIN API]: Off ([AdminApi] enabled is false).");

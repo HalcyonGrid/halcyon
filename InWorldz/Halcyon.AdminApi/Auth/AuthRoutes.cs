@@ -45,7 +45,7 @@ namespace Halcyon.AdminApi.Auth
                 group.MapGet("/whoami", WhoAmI)
                     .RequireToken()
                     .WithName("whoami")
-                    .WithSummary("What the request's token holds: its user, scopes, god level, estate roles and lifetimes. Never the token.")
+                    .WithSummary("What the request's token holds: its user, scopes (an account's granted scopes), estate roles and lifetimes. Never the token.")
                     .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status503ServiceUnavailable);
             });
         }

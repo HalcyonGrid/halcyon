@@ -56,12 +56,8 @@ namespace Halcyon.AdminApi
         public const string Section = "AdminApi";
 
         public const string DefaultListen = "127.0.0.1:9701";
-        public const int DefaultAdminMinGodLevel = 250;
         public const int DefaultSessionIdleMinutes = 60;
         public const int DefaultSessionAbsoluteHours = 12;
-
-        /// <summary>The highest god level an account can have.</summary>
-        public const int MaxGodLevel = 255;
 
         /// <summary>Whether the process serves the API at all. Off by default.</summary>
         public bool Enabled { get; set; }
@@ -87,8 +83,11 @@ namespace Halcyon.AdminApi
         /// <summary>A file whose content is <see cref="RespConnection"/> (a mounted Kubernetes or Compose secret). Relative to the configuration directory.</summary>
         public string RespConnectionFile { get; set; } = String.Empty;
 
-        /// <summary>The lowest god level that may log in to the API with a password.</summary>
-        public int AdminMinGodLevel { get; set; } = DefaultAdminMinGodLevel;
+        /// <summary>
+        /// The removed setting <c>admin_min_god_level</c> (ADR 0036: access follows the scopes an account was granted, and god level plays no part),
+        /// as written, when the configuration still sets it; null otherwise. It is ignored; <see cref="AdminApiServer.FromConfig"/> warns once.
+        /// </summary>
+        public string RemovedAdminMinGodLevel { get; private set; }
 
         /// <summary>A user login's token lapses after this long unused (sliding).</summary>
         public int SessionIdleMinutes { get; set; } = DefaultSessionIdleMinutes;
@@ -181,7 +180,8 @@ namespace Halcyon.AdminApi
             settings.TokenStore = config.GetString("token_store", settings.TokenStore);
             settings.RespConnection = config.GetString("resp_connection", settings.RespConnection);
             settings.RespConnectionFile = config.GetString("resp_connection_file", settings.RespConnectionFile);
-            settings.AdminMinGodLevel = config.GetInt("admin_min_god_level", settings.AdminMinGodLevel);
+            if (config.Contains("admin_min_god_level"))
+                settings.RemovedAdminMinGodLevel = config.GetString("admin_min_god_level", String.Empty);
             settings.SessionIdleMinutes = config.GetInt("session_idle_minutes", settings.SessionIdleMinutes);
             settings.SessionAbsoluteHours = config.GetInt("session_absolute_hours", settings.SessionAbsoluteHours);
 
@@ -334,9 +334,6 @@ namespace Halcyon.AdminApi
                     yield return "[AdminApi] token_store is \"resp\" but no RESP server is configured: set resp_connection "
                         + "(HALCYON__ADMINAPI__RESP_CONNECTION) or resp_connection_file.";
             }
-
-            if (AdminMinGodLevel < 1 || AdminMinGodLevel > MaxGodLevel)
-                yield return "[AdminApi] admin_min_god_level " + AdminMinGodLevel + " is not from 1 to " + MaxGodLevel + ".";
 
             if (SessionIdleMinutes < 1)
                 yield return "[AdminApi] session_idle_minutes must be at least 1.";

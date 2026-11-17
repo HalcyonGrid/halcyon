@@ -85,11 +85,13 @@ consoles (`POST /v1/console/commands`, `GET /v1/console/stream`) and a revoke is
 **not published**: a container on the Compose network reaches them on the `net` service (`http://net:9701/`), and a port line
 on `net` (`"127.0.0.1:9701:9701"`) publishes one to this machine. Without TLS the API is for a test grid only (the processes
 say so in their logs). The developer grid (`compose.dev.yaml`) listens on `127.0.0.1:9701` to `9703` and publishes Valkey on
-`127.0.0.1:6379` (`HALCYON_DEV_VALKEY_PORT` moves it). Test User's god level is 0, so it cannot log in to the API; to let it:
+`127.0.0.1:6379` (`HALCYON_DEV_VALKEY_PORT` moves it). Test User has been granted no scope, so it cannot log in to the API (access follows the scopes an account was granted, not its god level;
+[admin-api.md](../../docs/admin-api.md#what-a-login-gets)); to give it the `administrator` template, run the schema tool once against the
+Compose database (it is the same image and credentials that made the schema):
 
 ```sh
-docker compose -f deploy/compose/compose.yaml exec -e MYSQL_PWD=halcyon-test-root mysql \
-  mysql -uroot halcyon -e "UPDATE users SET godLevel = 250 WHERE username = 'Test' AND lastname = 'User'"
+docker compose -f deploy/compose/compose.yaml run --rm db-init-core --access-apply administrator --account "Test User" \
+  --host mysql --user root --password halcyon-test-root
 ```
 
 Valkey runs with `--maxmemory-policy noeviction --appendonly yes` and keeps its data in the `valkey-data` volume, so a

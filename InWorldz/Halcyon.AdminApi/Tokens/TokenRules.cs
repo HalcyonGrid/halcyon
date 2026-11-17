@@ -243,7 +243,6 @@ namespace Halcyon.AdminApi.Tokens
                 UserId = principal.UserId,
                 UserName = principal.UserName ?? String.Empty,
                 Scopes = (principal.Scopes ?? Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray(),
-                GodLevel = principal.GodLevel,
                 EstateRoles = (principal.EstateRoles ?? Array.Empty<EstateRole>()).ToArray(),
                 IssuedAt = issuedAt,
                 ExpiresAt = principal.Lifetime == null ? null : issuedAt + principal.Lifetime.Value,

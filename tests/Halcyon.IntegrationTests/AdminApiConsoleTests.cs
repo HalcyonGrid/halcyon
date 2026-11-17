@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Halcyon.IntegrationTests.OperatorTooling;
+using Halcyon.Security;
 using LibreMetaverse;
 using NUnit.Framework;
 
@@ -83,7 +84,10 @@ namespace Halcyon.IntegrationTests
         private async Task<(HttpClient Http, UUID Admin, string Last, string Resp, int ApiPort)> StartSimulator(Action<Halcyon.Configuration.IConfig> moreApiSettings = null)
         {
             string last = WebsiteAccountTests.UniqueSurname();
+            // The website's owner: god level 250 by a direct write to users, as the toolkit does. God level gives nothing in the API (ADR 0036), so the
+            // account is then given what a grid's administrator holds with hc-database's data layer: the administrator template, and the two console scopes.
             UUID admin = WebsiteAccountTests.RegisterLikeTheWebsite("Console", last, Password, "console-" + last + "@example.org", godLevel: 250);
+            AdminAccessSupport.GrantEverything(admin);
 
             int httpPort = ChildProcess.FreeTcpPort();
             int regionPort = ChildProcess.FreeUdpPort();
@@ -312,6 +316,95 @@ namespace Halcyon.IntegrationTests
             using (HttpRequestMessage lapsed = With(HttpMethod.Post, "/v1/console/commands", login, new { command = "show regions" }))
             using (HttpResponseMessage answer = await http.SendAsync(lapsed))
                 Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the login lapsed");
+        }
+
+        // ---- access by granted scopes (handoff brief 44, ADR 0036): the real simulator, MySQL, Valkey and hc-database ----
+
+        /// <summary>Runs the real hc-database against the shared core database, as the operator on the server does.</summary>
+        private (int ExitCode, string Output) HcDatabase(params string[] command)
+        {
+            MySqlConnector.MySqlConnectionStringBuilder server = new MySqlConnector.MySqlConnectionStringBuilder(HalcyonDatabase.ServerConnectionString);
+            string[] connection = { "--host", server.Server, "--port", server.Port.ToString(), "--user", server.UserID, "--password", server.Password, "--schema", HalcyonDatabase.CoreDatabase };
+            using (ChildProcess tool = new ChildProcess("Halcyon.Database", "hc-database", Path.GetTempPath(), command.Concat(connection).ToArray()))
+            {
+                Assert.That(tool.WaitForExit(TimeSpan.FromMinutes(2)), Is.True, tool.OutputTail());
+                Thread.Sleep(200);
+                string output = tool.Output();
+                Assert.That(output, Does.Not.Contain(server.Password), "the tool never prints the database password");
+                return (tool.ExitCode, output);
+            }
+        }
+
+        private static async Task<HttpResponseMessage> WhoAmI(HttpClient http, string token)
+        {
+            return await http.SendAsync(With(HttpMethod.Get, "/v1/auth/whoami", token));
+        }
+
+        private static async Task<string[]> ScopesOf(HttpResponseMessage whoami)
+        {
+            using (whoami)
+            {
+                string body = await whoami.Content.ReadAsStringAsync();
+                Assert.That(whoami.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+                JsonElement root = JsonDocument.Parse(body).RootElement;
+                Assert.That(root.TryGetProperty("godLevel", out _), Is.False, "whoami carries no god level");
+                return root.GetProperty("scopes").EnumerateArray().Select(e => e.GetString()).ToArray();
+            }
+        }
+
+        [Test]
+        public async Task GodLevelGivesNothingAndARemovalByHcDatabaseRevokesTheRunningProcessWhileAGrantRevokesNothing()
+        {
+            (HttpClient httpClient, UUID admin, string last, _, _) = await StartSimulator();
+            using HttpClient http = httpClient;
+
+            // God level 255 and no grant: not in.
+            string godLast = WebsiteAccountTests.UniqueSurname();
+            WebsiteAccountTests.RegisterLikeTheWebsite("Plain", godLast, Password, "plain-" + godLast + "@example.org", godLevel: 255);
+            using (HttpResponseMessage refused = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Plain " + godLast, password = Password }))
+                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "god level alone gives nothing");
+
+            string token = await Login(http, last);
+            Assert.That(await ScopesOf(await WhoAmI(http, token)), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+
+            // hc-database removes a scope; the running simulator, which the tool cannot reach, collects the recorded revocation within seconds.
+            string account = "Console " + last;
+            (int exit, string output) = HcDatabase("--access-remove", AdminScopes.ConsoleRead, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            Assert.That(output, Does.Contain("Recorded the revocation").And.Not.Contain(last), "the account's name is not echoed");
+
+            DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+            HttpStatusCode status;
+            do
+            {
+                using HttpResponseMessage poll = await WhoAmI(http, token);
+                status = poll.StatusCode;
+                if (status != HttpStatusCode.Unauthorized)
+                    await Task.Delay(1000);
+            }
+            while (status != HttpStatusCode.Unauthorized && DateTime.UtcNow < until);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Unauthorized), "the old token is refused once the process has collected the revocation\n" + m_simulator.OutputTail());
+
+            string second = await Login(http, last);
+            string[] without = await ScopesOf(await WhoAmI(http, second));
+            Assert.That(without, Does.Not.Contain(AdminScopes.ConsoleRead));
+            Assert.That(without, Does.Contain(AdminScopes.ConsoleExecute));
+
+            // A grant revokes nothing: the second token keeps working (through a whole collection cycle) and keeps what it was issued with.
+            (exit, output) = HcDatabase("--access-grant", AdminScopes.ConsoleRead, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            await Task.Delay(TimeSpan.FromSeconds(14));
+            Assert.That(await ScopesOf(await WhoAmI(http, second)), Is.EquivalentTo(without), "still valid, and without the new scope");
+            Assert.That(await ScopesOf(await WhoAmI(http, await Login(http, last))), Does.Contain(AdminScopes.ConsoleRead), "a new login has it");
+
+            // Removing auth:login ends access and keeps the prepared set: granting it back restores exactly what the account had.
+            (exit, output) = HcDatabase("--access-remove", AdminScopes.AuthLogin, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            using (HttpResponseMessage closed = await http.PostAsJsonAsync("/v1/auth/login", new { name = account, password = Password }))
+                Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "no auth:login, whatever else it holds");
+            (exit, output) = HcDatabase("--access-grant", AdminScopes.AuthLogin, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            Assert.That(await ScopesOf(await WhoAmI(http, await Login(http, last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
         }
 
         [Test]
