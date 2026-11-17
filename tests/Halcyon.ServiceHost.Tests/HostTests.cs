@@ -96,6 +96,51 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [Test]
+        public void ThePlainHttpWarningNamesTheSettingThatSilencesIt()
+        {
+            using (LogCapture log = new LogCapture())
+            using (TestService.Start(adjust: settings => settings.ListenAddress = "*"))
+            {
+                string warning = log.Lines(Level.Warn).Single(w => w.Contains("TLS"));
+
+                Assert.That(warning, Does.Contain("behind_tls_proxy"), "the operator who has a proxy or a private network is told how to say so");
+                Assert.That(warning, Does.Contain("[" + TestSettings.SectionName + "]"));
+            }
+        }
+
+        [TestCase("*")]
+        [TestCase("0.0.0.0")]
+        public void SayingATlsProxyOrAPrivateNetworkFrontsTheServiceSilencesThePlainHttpWarning(string address)
+        {
+            using (LogCapture log = new LogCapture())
+            using (TestService.Start(adjust: settings => { settings.ListenAddress = address; settings.BehindTlsProxy = true; }))
+            {
+                Assert.That(log.Lines(Level.Warn).Where(w => w.Contains("TLS")), Is.Empty, log.Text());
+                Assert.That(log.Lines(Level.Info).Count(l => l.Contains("behind_tls_proxy")), Is.EqualTo(1),
+                    "the acknowledgement is recorded once, so a log reader sees it was a decision and not an oversight");
+            }
+        }
+
+        [Test]
+        public void BehindTlsProxyIsOffByDefaultAndReadStrictlyFromItsKey()
+        {
+            Assert.That(new TestSettings().BehindTlsProxy, Is.False, "the warning is on unless the operator says otherwise");
+
+            ConfigSource source = new ConfigSource();
+            IConfig config = source.AddConfig(TestSettings.SectionName);
+            config.Set("behind_tls_proxy", "true");
+            TestSettings on = new TestSettings();
+            on.ReadFrom(source);
+            Assert.That(on.BehindTlsProxy, Is.True);
+            Assert.That(on.Problems(), Is.Empty);
+
+            config.Set("behind_tls_proxy", "yes please");
+            TestSettings typo = new TestSettings();
+            typo.ReadFrom(source);
+            Assert.That(typo.Problems().Single(), Does.Contain("behind_tls_proxy").And.Contain("true or false"));
+        }
+
         // (e) the admin API hook
 
         [Test]

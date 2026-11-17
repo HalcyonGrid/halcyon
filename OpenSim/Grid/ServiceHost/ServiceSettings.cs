@@ -63,6 +63,12 @@ namespace Halcyon.ServiceHost
         public bool AllowTestToken { get; set; }
 
         /// <summary>
+        /// <c>behind_tls_proxy</c>: the operator states that a TLS-terminating proxy or a private network fronts this service, so the
+        /// plain-HTTP warning at start-up is not logged. Off by default. (Not read yet.)
+        /// </summary>
+        public bool BehindTlsProxy { get; set; }
+
+        /// <summary>
         /// The token that was the main one before a rotation, still accepted until it is removed, or empty (the usual case). Never logged.
         /// </summary>
         public string PreviousToken { get; set; } = String.Empty;
