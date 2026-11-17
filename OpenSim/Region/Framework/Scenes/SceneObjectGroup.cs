@@ -1688,7 +1688,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// Delete this group from its scene and tell all the scene presences about that deletion.
         /// </summary>        
         /// <param name="silent">Broadcast deletions to all clients.</param>
-        public void DeleteGroup(bool silent, bool fromCrossing)
+        public virtual void DeleteGroup(bool silent, bool fromCrossing)
         {
             int threadId = Thread.CurrentThread.ManagedThreadId;
             if (!IsAttachment)
@@ -1720,9 +1720,12 @@ namespace OpenSim.Region.Framework.Scenes
                 });
                 
                 // We need to keep track of this state in case this group is still queued for backup.
+                // Only the first delete knows whether the group was on the backup list: a second one (llDie, an estate return)
+                // finds it detached already.
+                if (!m_isDeleted)
+                    m_wasBackedUpWhenDeleted = m_isBackedUp;
                 m_isDeleted = true;
 
-                m_wasBackedUpWhenDeleted = m_isBackedUp;
                 DetachFromBackup();
                 Scene.RemoveFromPotentialReturns(this);
                 if (!silent)
@@ -1743,10 +1746,18 @@ namespace OpenSim.Region.Framework.Scenes
         /// every viewer is sent the object, which they were told had gone. A script that serializing the object for the take stopped
         /// stays stopped (the engine has no restart for a derez stop); reset the object to run it again.
         /// </summary>
-        public void RestoreAfterFailedDerez()
+        public virtual void RestoreAfterFailedDerez()
         {
             lock (Scene.SyncRoot)
             {
+                // Another path (llDie, an estate or god return, running while the group was hidden) may have removed it from the
+                // scene: what is no longer there is not brought back (final review of brief 36, item 3).
+                if (!ReferenceEquals(Scene.GetSceneObjectPart(RootPart.LocalId), RootPart))
+                {
+                    m_log.InfoFormat("[SCENE]: Object {0} was removed from the scene while its take was pending; not restored", UUID);
+                    return;
+                }
+
                 m_isDeleted = false;
                 IsBeingDerezzed = false;
                 if (m_wasBackedUpWhenDeleted)

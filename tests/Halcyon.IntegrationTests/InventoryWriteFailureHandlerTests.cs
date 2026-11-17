@@ -7,6 +7,7 @@ using Halcyon.Data.Inventory.MySQL;
 using Halcyon.Security;
 using InWorldz.Testing;
 using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
@@ -77,6 +78,8 @@ namespace Halcyon.IntegrationTests
             m_system = all.Where(f => f.ParentID == m_root.ID).ToDictionary(f => f.Type);
 
             m_money.Charges = 0;
+            m_money.MeshCharges = 0;
+            m_money.MeshAmount = 0;
             m_failing = new FailingWritesInventoryStorage(m_storage);
             m_swap = new InventoryProvidersSwap(new InventoryProviders(m_failing));
         }
@@ -92,13 +95,16 @@ namespace Halcyon.IntegrationTests
         private sealed class RecordingMoney : IMoneyModule
         {
             public int Charges;
+            public int MeshCharges;
+            public int MeshAmount;
+            public int MeshCount, TextureCount;
             public string GetCurrencySymbol() { return "$"; }
             public bool UploadChargeApplies(AssetType type) { return true; }
             public bool UploadCovered(UUID agentID) { return true; }
             public void ApplyUploadCharge(UUID agentID) { Charges++; }
-            public int MeshUploadCharge(int meshCount, int textureCount) { return 0; }
+            public int MeshUploadCharge(int meshCount, int textureCount) { return meshCount * 20 + textureCount * 10; }
             public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
-            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { }
+            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { MeshCharges++; MeshCount = meshCount; TextureCount = textureCount; MeshAmount += MeshUploadCharge(meshCount, textureCount); }
             public bool GroupCreationCovered(UUID agentID) { return true; }
             public void ApplyGroupCreationCharge(UUID agentID) { }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
@@ -642,6 +648,147 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
         }
 
+        // ---- the deleter's other failures (final review of brief 36, items 2 and 3) ----
+
+        /// <summary>A group a test can make fail at each step the deleter takes.</summary>
+        private sealed class PoisonedGroup : SceneObjectGroup
+        {
+            public bool ThrowOnName, ThrowOnRestore, ThrowOnDelete;
+            private int m_deletes;
+
+            public PoisonedGroup(SceneObjectPart part) : base(part) { }
+
+            public override string Name
+            {
+                get { if (ThrowOnName) throw new InvalidOperationException("poisoned (test)"); return base.Name; }
+                set { base.Name = value; }
+            }
+
+            public override void RestoreAfterFailedDerez()
+            {
+                if (ThrowOnRestore) throw new InvalidOperationException("poisoned (test)");
+                base.RestoreAfterFailedDerez();
+            }
+
+            public override void DeleteGroup(bool silent, bool fromCrossing)
+            {
+                // The first call is the deleter hiding the object from the viewers; the second is the real delete.
+                bool secondOrLater = m_deletes++ >= 1;
+                if (ThrowOnDelete && secondOrLater) throw new InvalidOperationException("poisoned (test)");
+                base.DeleteGroup(silent, fromCrossing);
+            }
+        }
+
+        private PoisonedGroup NewPoisonedObject(string name)
+        {
+            SceneObjectPart part = new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            PoisonedGroup group = new PoisonedGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+            return group;
+        }
+
+        private void ReturnObjects(params SceneObjectGroup[] groups)
+        {
+            m_scene.DeRezObjects(m_client, groups.Select(g => g.LocalId).ToList(), UUID.Zero, DeRezAction.Return, UUID.Zero);
+        }
+
+        [Test]
+        public void ATakeThatIsRefusedBecauseTheAccountHasNoRootAlertsOnceAndTheObjectComesBack()
+        {
+            // Final review of brief 36, item 6d: a refusal (no root folder to take into) alerted nobody: the object vanished and
+            // reappeared with no message.
+            SceneObjectGroup group = NewObjectInScene(m_agent, "nowhere to go");
+            InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE agentID = @a", ("@a", m_agent.ToString()));
+            m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, UUID.Zero);
+
+            Logged(() => RunTheDeleter());
+
+            Assert.That(group.IsDeleted, Is.False);
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Not.Null);
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
+        [Test]
+        public void AFailureOutsideTheUnitsPutsEveryObjectBackAndLogsAtError()
+        {
+            PoisonedGroup first = NewPoisonedObject("first");
+            SceneObjectGroup second = NewObjectInScene(m_agent, "second");
+            ReturnObjects(first, second);
+            first.ThrowOnName = true;     // StoreToInventory lists the names before it stores anything
+
+            string[] lines = Logged(() => RunTheDeleter());
+
+            Assert.That(first.IsDeleted, Is.False);
+            Assert.That(second.IsDeleted, Is.False, "nothing is left invisible but in the scene");
+            Assert.That(m_scene.GetSceneObjectPart(first.LocalId), Is.Not.Null);
+            Assert.That(m_scene.GetSceneObjectPart(second.LocalId), Is.Not.Null);
+            Assert.That(m_storage.GetItemsInFolders(new[] { m_system[16].ID }), Is.Empty, "and nothing was stored");
+            Assert.That(lines.Any(l => l.Contains(first.UUID.ToString()) && l.Contains(second.UUID.ToString())), Is.True, "an error line with the ids: " + string.Join("\n", lines));
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
+        [Test]
+        public void ARestoreThatThrowsOnTheFirstObjectDoesNotStopTheRestoreOfTheOthers()
+        {
+            PoisonedGroup first = NewPoisonedObject("first");
+            SceneObjectGroup second = NewObjectInScene(m_agent, "second");
+            m_failing.FailWrites = true;
+            ReturnObjects(first, second);
+            first.ThrowOnRestore = true;
+
+            RunTheDeleter();
+
+            Assert.That(second.IsDeleted, Is.False);
+            Assert.That(second.IsBeingDerezzed, Is.False);
+        }
+
+        [Test]
+        public void ADeleteThatThrowsOnAStoredObjectDoesNotLeaveTheOthersStoredAndUndeleted()
+        {
+            // The two poisoned objects bracket the healthy one, so whichever order the stored list has, a delete that throws
+            // comes before it.
+            PoisonedGroup first = NewPoisonedObject("first");
+            SceneObjectGroup middle = NewObjectInScene(m_agent, "middle");
+            PoisonedGroup last = NewPoisonedObject("last");
+            ReturnObjects(first, middle, last);
+            first.ThrowOnDelete = true;
+            last.ThrowOnDelete = true;
+
+            Logged(() => RunTheDeleter());
+
+            Assert.That(m_storage.GetItemsInFolders(new[] { m_system[16].ID }).Count, Is.EqualTo(3), "all three copies were stored");
+            Assert.That(m_scene.GetSceneObjectPart(middle.LocalId), Is.Null, "so the healthy object is gone from the scene");
+        }
+
+        [Test]
+        public void AnObjectAnotherPathRemovedWhileItWasHiddenIsNotResurrected()
+        {
+            // llDie, an estate return or a god delete running while the take is queued: the group is already out of the scene.
+            SceneObjectGroup group = NewObjectInScene(m_agent, "doomed");
+            m_failing.FailWrites = true;
+            m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, Objects.ID);
+            m_scene.DeleteSceneObject(group, true);
+
+            Logged(() => RunTheDeleter());
+
+            Assert.That(group.IsDeleted, Is.True, "a removed object stays removed");
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Null);
+        }
+
+        [Test]
+        public void ASecondDeleteOfAHiddenGroupDoesNotForgetThatItWasOnTheBackupList()
+        {
+            SceneObjectGroup group = NewObjectInScene(m_agent, "persisted");
+            FieldInfo backedUp = typeof(SceneObjectGroup).GetField("m_isBackedUp", BindingFlags.Instance | BindingFlags.NonPublic);
+            backedUp.SetValue(group, true);
+
+            group.DeleteGroup(false);       // the deleter hides it
+            group.DeleteGroup(true);        // another path deletes it too: the group was no longer on the backup list by then
+            group.RestoreAfterFailedDerez();
+
+            Assert.That((bool)backedUp.GetValue(group), Is.True, "the state of the first delete is the one restored");
+        }
+
         // ---- scripts and bots ----
 
         private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem, uint current = (uint)(PermissionMask.Transfer | PermissionMask.Modify))
@@ -675,6 +822,24 @@ namespace Halcyon.IntegrationTests
             Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null, "the item was not removed from the prim");
             Assert.That(ItemsOf(m_agent), Is.EqualTo(0));
             AssertLoggedWithIds(lines, m_agent, taskItem.ItemID);
+        }
+
+        [Test]
+        public void AScriptGiveToAnAgentWhoseInventoryCannotBeResolvedKeepsTheNoCopyItemInThePrimAndStoresNothing()
+        {
+            // Final review of brief 36, item 6a: AddInventoryItem returned silently for an agent it could not resolve, the guard
+            // reported success, and the no-copy item was removed from the prim with nothing stored.
+            TaskInventoryItem taskItem;
+            SceneObjectPart part = PartWithAnItem(m_agent, out taskItem);
+            UUID nobody = UUID.Random();
+
+            string reason = null;
+            InventoryItemBase moved = new InventoryItemBase();
+            Logged(() => moved = m_scene.MoveTaskInventoryItem(nobody, m_client, Objects.ID, part, taskItem.ItemID, true, out reason));
+
+            Assert.That(moved, Is.Null);
+            Assert.That(reason, Is.EqualTo("user"));
+            Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null, "the item stayed in the prim");
         }
 
         [Test]
@@ -747,6 +912,106 @@ namespace Halcyon.IntegrationTests
             Assert.That(client.InventoryItemUpdates, Is.Empty);
             Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
             Assert.That(m_money.Charges, Is.EqualTo(0), "the charge follows the add");
+        }
+
+        /// <summary>The LLSD a viewer sends for a mesh upload: one mesh, one texture, one prim.</summary>
+        private static byte[] MeshUploadRequest()
+        {
+            OSDMap face = new OSDMap
+            {
+                ["image"] = OSD.FromInteger(0), ["imagerot"] = OSD.FromInteger(0), ["offsets"] = OSD.FromReal(0), ["offsett"] = OSD.FromReal(0),
+                ["scales"] = OSD.FromReal(1), ["scalet"] = OSD.FromReal(1), ["fullbright"] = OSD.FromBoolean(false), ["diffuse_color"] = OSD.FromColor4(Color4.White),
+            };
+            OSDMap instance = new OSDMap
+            {
+                ["face_list"] = new OSDArray { face }, ["scale"] = OSD.FromVector3(new Vector3(1, 1, 1)), ["position"] = OSD.FromVector3(new Vector3(10, 10, 10)),
+                ["rotation"] = OSD.FromQuaternion(Quaternion.Identity),
+            };
+            OSDMap request = new OSDMap
+            {
+                ["instance_list"] = new OSDArray { instance },
+                ["mesh_list"] = new OSDArray { OSD.FromBinary(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }) },
+                ["texture_list"] = new OSDArray { OSD.FromBinary(new byte[] { 9, 9, 9, 9 }) },
+            };
+            return OSDParser.SerializeLLSDXmlBytes(request);
+        }
+
+        private sealed class RefusingAssetServer : Chattel.IAssetServer
+        {
+            public InWorldz.Data.Assets.Stratus.StratusAsset RequestAssetSync(Guid assetID) { return null; }
+            private int m_stored;
+            /// <summary>The first <c>Accept</c> writes work, then every one fails.</summary>
+            public int Accept = 0;
+            public void StoreAssetSync(InWorldz.Data.Assets.Stratus.StratusAsset asset)
+            {
+                if (m_stored++ >= Accept)
+                    throw new InvalidOperationException("the asset server is down (test)");
+            }
+            public void Dispose() { }
+        }
+
+        private void MeshUpload(UUID item, UUID folder, bool assetStoreFails = false, int acceptedWrites = 0)
+        {
+            Type handlerType = typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
+            OpenSim.Framework.Communications.Capabilities.Caps caps = new OpenSim.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
+            object handler = Activator.CreateInstance(handlerType, new object[] { m_scene, m_agent, caps });
+            if (assetStoreFails)
+            {
+                // An asset store whose upstream server refuses every write: AddAsset throws AssetServerException.
+                OpenSim.Framework.AssetStore broken = new OpenSim.Framework.AssetStore(new Chattel.ChattelConfiguration((string)null, new RefusingAssetServer { Accept = acceptedWrites }));
+                    handlerType.GetField("m_assetCache", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(handler, broken);
+            }
+            try
+            {
+                handlerType.GetMethod("UploadCompleteHandler").Invoke(handler, new object[]
+                {
+                    "uploaded mesh", "d", UUID.Random(), item, folder, MeshUploadRequest(), "object", "", PermissionMask.All, PermissionMask.None, PermissionMask.None,
+                });
+            }
+            catch (TargetInvocationException e) when (e.InnerException is AssetServerException || e.InnerException is OpenSim.Framework.AssetServerException)
+            {
+                // The upload failed on the asset service: what the caps layer does with it is not this test's business.
+            }
+        }
+
+        [Test]
+        public void AMeshUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
+        {
+            // Review of brief 36 (final), item 1: the mesh charge was applied inside ObjectUploadComplete, before the item.
+            UUID item = UUID.Random();
+            m_failing.FailWrites = true;
+
+            Assert.That(() => MeshUpload(item, Objects.ID), Throws.Nothing);
+
+            Assert.That(m_money.MeshCharges, Is.EqualTo(0));
+            Assert.That(m_money.Charges, Is.EqualTo(0));
+            Assert.That(StoredItem(item), Is.Null);
+        }
+
+        [Test]
+        public void AMeshUploadWhoseAssetCannotBeStoredIsNotChargedFor()
+        {
+            UUID item = UUID.Random();
+
+            // The texture and the mesh are stored (two writes), the whole object's asset is refused: the last of the three writes.
+            MeshUpload(item, Objects.ID, assetStoreFails: true, acceptedWrites: 2);
+
+            Assert.That(m_money.MeshCharges, Is.EqualTo(0));
+            Assert.That(StoredItem(item), Is.Null);
+        }
+
+        [Test]
+        public void AMeshUploadThatWorksIsChargedForExactlyOnceAfterTheItemWithTheRightCounts()
+        {
+            UUID item = UUID.Random();
+
+            MeshUpload(item, Objects.ID);
+
+            Assert.That(StoredItem(item), Is.Not.Null);
+            Assert.That(m_money.MeshCharges, Is.EqualTo(1));
+            Assert.That(m_money.MeshCount, Is.EqualTo(1));
+            Assert.That(m_money.TextureCount, Is.EqualTo(1));
+            Assert.That(m_money.MeshAmount, Is.EqualTo(30));
         }
 
         private void CapsUpload(UUID item, UUID folder)

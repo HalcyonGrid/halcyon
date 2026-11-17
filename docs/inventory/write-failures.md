@@ -207,6 +207,21 @@ another project is named.
   inventory.
 - **Attachments.** `AttachObjectAssetStore` sets the object's item id only after the item was stored.
 
+## Known outcomes accepted by the final review
+
+- **A take whose copy committed and whose notification then threw is a duplicate, not a loss.** `CopyItemsToFolder` and
+  `PerformSaveToExistingUserInventoryItem` call `InformClientOfInvChange` after the store write; if that throws, `StoreUnit` does
+  not count the object as stored, so the object is restored and its copy is in inventory. This is the same outcome as policy 1a
+  (a throw that may still have committed): a duplicate is preferred to a loss, accepted.
+- **A purchase of contents can deliver part of them unpaid.** `PerformObjectBuy` case 3 gives the contents one item at a time
+  (`MoveTaskInventoryItems`); a failure on item N leaves items 1 to N-1 in the buyer's new folder, the purchase answers false
+  and the buyer is not charged. Not fixed: no money moves and the seller's items are copies, so the cost is some copies given
+  away; rolling back the delivered ones would need a delete that can itself fail.
+- **A mesh upload is charged after its item** (as every other upload), through `ObjectUploadComplete`'s returned counts, with the
+  same discipline as the texture charge.
+- **`FindFolderForType` for a legacy root** (type 9) is made right although the branch is not reachable today:
+  `findUserFolderForType(8)` answers the zero-parent root by convention.
+
 ## Read-side follow-ups (not changed here)
 
 - `ActivateGestures` and `DeactivateGestures` of the MySQL storage read each item through `getInventoryItem`, which swallows

@@ -530,6 +530,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 sbyte assType = (sbyte)AssetType.Texture;
                 sbyte inType = (sbyte)InventoryType.Texture;
+                int meshCount = 0, textureCount = 0;   // of a mesh upload: billed after the item is stored, below
 
                 if (inventoryType == "sound")
                 {
@@ -563,7 +564,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 {   
                     inType = (sbyte)InventoryType.Object;
                     assType = (sbyte)AssetType.Object;
-                    data = ObjectUploadComplete(assetName, data);
+                    data = ObjectUploadComplete(assetName, data, out meshCount, out textureCount);
                 }
 
                 AssetBase asset;
@@ -609,17 +610,22 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
                 // An item the store did not complete is logged and the viewer told, nothing is sent as created, and nothing is
                 // charged: the upload is billed after the asset and the item are stored (owner decision, review of brief 36, A5).
-                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                bool stored = false;
+                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => stored = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !stored)
                     return;
 
                 // Bill for upload (mesh is separately billed). The charge cannot say it failed; an exception from it is the
                 // asset-write failure path: logged (the type only), the viewer told, and the upload stands.
                 IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
-                if (mm != null && mm.UploadChargeApplies((AssetType)assType))
+                bool meshUpload = meshCount > 0 || textureCount > 0;
+                if (mm != null && (meshUpload || mm.UploadChargeApplies((AssetType)assType)))
                 {
                     try
                     {
-                        mm.ApplyUploadCharge(m_Caps.AgentID);
+                        if (meshUpload)
+                            ApplyMeshCharges(m_Caps.AgentID, meshCount, textureCount);   // also notifies the user
+                        else
+                            mm.ApplyUploadCharge(m_Caps.AgentID);
                     }
                     catch (Exception e)
                     {
@@ -632,8 +638,10 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     client.SendInventoryItemCreateUpdate(item,0);
             }
 
-            private byte[] ObjectUploadComplete(string assetName, byte[] data)
+            private byte[] ObjectUploadComplete(string assetName, byte[] data, out int meshCountOut, out int textureCountOut)
             {
+                meshCountOut = 0;
+                textureCountOut = 0;
                 List<Vector3> positions = new List<Vector3>();
                 List<Quaternion> rotations = new List<Quaternion>();
                 OSDMap request = (OSDMap)OSDParser.DeserializeLLSDXml(data); 
@@ -690,7 +698,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
                         };
 
                     // A texture of a mesh upload that the store did not complete is logged and the viewer told; the rest go on.
-                    if (!InventoryWriteGuard.Run(remoteClient, "Storing the uploaded texture item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                    bool texStored = false;
+                    if (!InventoryWriteGuard.Run(remoteClient, "Storing the uploaded texture item " + item.ID + " for " + m_Caps.AgentID, () => texStored = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !texStored)
                         continue;
 
                     if (remoteClient != null)
@@ -840,8 +849,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     grp.UpdateGroupRotation(rotations[0], false);
                 }
 
-                // This also notifies the user.
-                ApplyMeshCharges(m_Caps.AgentID, mesh_list.Count, texture_list.Count);
+                // The counts are billed by the caller after the asset and the item are stored (final review of brief 36, item 1).
+                meshCountOut = mesh_list.Count;
+                textureCountOut = texture_list.Count;
 
                 ISerializationEngine engine;
                 if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine))
@@ -946,7 +956,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
                             if (item != null)
                             {
-                                if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                                bool copied = false;
+                                if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => copied = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !copied)
                                 {
                                     // The guard has logged it and alerted the viewer; the reply is the one of the failure case below.
                                     return LLSDHelpers.SerializeLLSDReply(response);

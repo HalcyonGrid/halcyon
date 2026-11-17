@@ -124,6 +124,95 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }            
 
+        private static string Ids(IEnumerable<SceneObjectGroup> groups)
+        {
+            // Ids only: a root part that has gone, a name nobody should have to read in an error line.
+            return String.Join(", ", groups.Select(g => g.UUID.ToString()));
+        }
+
+        /// <summary>
+        /// Stores the objects, then deletes from the scene the ones whose copy was stored and restores the rest (review of brief 36,
+        /// A4 and the final review's items 2 and 6d). Every step has its own try: whatever fails, no object is left hidden from
+        /// the viewers and still in the scene (everything not known to be stored is restored), and none that was stored is left
+        /// undeleted for want of another's failure. A failure is logged at Error with ids only, and the viewer is told once.
+        /// </summary>
+        private void FinishTake(DeleteToInventoryHolder x)
+        {
+            Scene.DerezOutcome outcome = new Scene.DerezOutcome();
+            Exception failure = null;
+
+            try
+            {
+                m_scene.StoreToInventory(x.action, x.folderID, x.objectGroups, x.remoteClient, outcome);
+            }
+            catch (Exception e)
+            {
+                failure = e;
+                m_log.ErrorFormat("[SCENE]: Taking objects {0} failed ({1}); what was not stored is put back", Ids(x.objectGroups), e.GetType().Name);
+                m_log.Debug("[SCENE] The failure of the take: " + e);
+            }
+
+            if (failure == null)
+                failure = outcome.FirstFailure;
+
+            if (failure != null)
+            {
+                // One alert for the request, for a failure and for a refusal alike: the viewer saw the objects vanish and they come
+                // back. The asset service's failure was told where it happened.
+                try
+                {
+                    if (!(failure is AssetServerException))
+                        InventoryWriteGuard.Failed(x.remoteClient, "Taking objects " + Ids(x.objectGroups) + " (" + outcome.Stored.Count + " of " + x.objectGroups.Count + " stored)");
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[SCENE]: The viewer could not be told that objects {0} were not taken ({1})", Ids(x.objectGroups), e.GetType().Name);
+                }
+            }
+
+            if (!x.permissionToDelete)
+                return;
+
+            // DeleteToInventory told the viewers that all of the objects had gone: only an object whose copy was stored leaves the
+            // scene, and every other one is put back. A no-copy object is never in two places and never invisible.
+            List<SceneObjectGroup> stored = outcome.Stored.ToList();
+            foreach (SceneObjectGroup group in x.objectGroups.Where(g => !stored.Contains(g)))
+            {
+                try
+                {
+                    group.RestoreAfterFailedDerez();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[SCENE]: Object {0} could not be put back after its take failed ({1})", group.UUID, e.GetType().Name);
+                }
+            }
+
+            if (stored.Count == 0)
+                return;
+
+            try
+            {
+                m_scene.DeleteSceneObjects(stored, false);
+            }
+            catch (Exception e)
+            {
+                // One object's delete must not leave the others stored and still in the scene: each is deleted on its own now.
+                m_log.ErrorFormat("[SCENE]: Deleting the taken objects {0} failed together ({1}); deleting them one at a time", Ids(stored), e.GetType().Name);
+                foreach (SceneObjectGroup group in stored)
+                {
+                    try
+                    {
+                        m_scene.DeleteSceneObjects(new List<SceneObjectGroup> { group }, false);
+                    }
+                    catch (Exception e2)
+                    {
+                        m_log.ErrorFormat("[SCENE]: Object {0} was stored but could not be deleted from the scene ({1})", group.UUID, e2.GetType().Name);
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// Move the next object in the queue to inventory.  Then delete it properly from the scene.
         /// </summary>
@@ -145,43 +234,7 @@ namespace OpenSim.Region.Framework.Scenes
 
                 if (x != null)
                 {
-                    try
-                    {
-                        Scene.DerezOutcome outcome = m_scene.StoreToInventory(x.action, x.folderID, x.objectGroups, x.remoteClient);
-
-                        if (outcome.FirstFailure != null)
-                        {
-                            // One alert for the request. The text of a failure of the asset service was sent where it happened.
-                            if (InventoryWriteGuard.IsFailure(outcome.FirstFailure))
-                                InventoryWriteGuard.Failed(x.remoteClient, "Taking " + x.objectGroups.Count + " objects (" + (x.objectGroups.Count - outcome.Stored.Count) + " not stored)");
-                            else
-                                m_log.ErrorFormat("[SCENE] Objects were not taken: {0} of {1} were not stored", x.objectGroups.Count - outcome.Stored.Count, x.objectGroups.Count);
-                        }
-
-                        if (x.permissionToDelete)
-                        {
-                            // Only an object whose copy was stored leaves the scene; DeleteToInventory told the viewers that all of
-                            // them had gone, so the others are put back (review of brief 36, A4). No object is hidden that is not
-                            // stored, and none is stored and kept: a no-copy object is never in two places.
-                            List<SceneObjectGroup> notStored = x.objectGroups.Where(g => !outcome.Stored.Contains(g)).ToList();
-                            foreach (SceneObjectGroup group in notStored)
-                                group.RestoreAfterFailedDerez();
-                            if (outcome.Stored.Count > 0)
-                                m_scene.DeleteSceneObjects(outcome.Stored, false);
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        System.Text.StringBuilder objectNames = new System.Text.StringBuilder();
-                        foreach (var obj in x.objectGroups)
-                        {
-                            objectNames.Append(obj.Name);
-                            objectNames.Append(", ");
-                        }
-
-                        m_log.DebugFormat("[SCENE] Exception background sending object(s) {0}: {1}", objectNames.ToString(), e);
-                    }
-                    
+                    FinishTake(x);
                     return true;
                 }   
                 
@@ -190,9 +243,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 // We can't put the object group details in here since the root part may have disappeared (which is where these sit).
                 // FIXME: This needs to be fixed.
-                m_log.ErrorFormat(
-                    "[SCENE]: Queued sending of scene object to agent {0} {1} failed: {2}",
-                    (x != null ? x.remoteClient.Name : "unavailable"), (x != null ? x.remoteClient.AgentId.ToString() : "unavailable"), e.ToString());
+                m_log.ErrorFormat("[SCENE]: Queued sending of scene objects {0} to inventory failed ({1})", x != null ? Ids(x.objectGroups) : "unavailable", e.GetType().Name);
             }
 
             return false;
