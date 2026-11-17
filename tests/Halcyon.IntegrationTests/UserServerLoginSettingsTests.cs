@@ -32,6 +32,9 @@ namespace Halcyon.IntegrationTests
         public async Task StartTwoCopies()
         {
             Sql("DELETE FROM gridsettings");
+            // The regions of the tests before this fixture are gone but their rows are not, and a user server remembers the region it was last told a login goes to:
+            // a login that finds a dead region's row here (and the polling below makes many) would still send the message-of-the-day test's login to it.
+            UserServerMessageServerRegistryTests.ForgetTheRegionsOfEarlierTests();
             m_grid = await TestGrid.Start(userServerConsole: true);
             m_urlA = m_grid.LoginUri;
             var second = await m_grid.StartSecondUserServer();
@@ -190,12 +193,20 @@ namespace Halcyon.IntegrationTests
         public async Task TheMessageOfTheDayIsWhatALoginThroughEitherCopyShowsWithinTheBound()
         {
             var plain = await PlainAccount();
+            UserServerMessageServerRegistryTests.ForgetTheRegionsOfEarlierTests();
             int simulatorPort = ChildProcess.FreeTcpPort();
             ChildProcess simulator = m_grid.StartSimulator(simulatorPort, Guid.NewGuid());
-            await simulator.WaitForReady(simulatorPort, TimeSpan.FromSeconds(180));
+            try
+            {
+                await simulator.WaitForReady(simulatorPort, TimeSpan.FromSeconds(180));
+            }
+            catch (Exception e)
+            {
+                throw new Exception(e.Message + "\n--- the grid server ---\n" + m_grid.GridServer.OutputTail(), e);
+            }
 
             Hashtable first = LogIn(m_urlB, plain.First, plain.Last);
-            Assert.That(first["login"].ToString(), Is.EqualTo("true"), "the login through B: " + first["reason"] + " " + first["message"] + "\n" + m_grid.UserServer.OutputTail());
+            Assert.That(first["login"].ToString(), Is.EqualTo("true"), "the login through B (the region is on port " + simulatorPort + "): " + first["reason"] + " " + first["message"] + "\n" + simulator.OutputTail() + "\n" + m_grid.GridServer.OutputTail());
             string configured = first["message"].ToString();
             Assert.That(configured, Is.EqualTo("Integration test grid"), "no row: the configured default_startup_message");
 

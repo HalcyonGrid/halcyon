@@ -139,6 +139,20 @@ namespace Halcyon.IntegrationTests
                 await m_valkey.DisposeAsync();
         }
 
+        /// <summary>
+        /// A new account's home region is the default one (1000, 1000), and two regions cannot be at one place: the regions of the tests before this one stay in the shared grid
+        /// database, and the grid server refuses to register another at their location ("Another region already exists at that location"). Their processes are gone.
+        /// </summary>
+        internal static void ForgetTheRegionsOfEarlierTests()
+        {
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand("DELETE FROM regions WHERE locX = 1000 AND locY = 1000", connection))
+                    command.ExecuteNonQuery();
+            }
+        }
+
         private string MessagingUri(int port)
         {
             return "http://127.0.0.1:" + port;
@@ -159,9 +173,17 @@ namespace Halcyon.IntegrationTests
         {
             string last = "Notice" + Guid.NewGuid().ToString("N").Substring(0, 10);
             await m_grid.CreateUser("Reg", last, "Regpass12");
+            ForgetTheRegionsOfEarlierTests();
             int simulatorPort = ChildProcess.FreeTcpPort();
             ChildProcess simulator = m_grid.StartSimulator(simulatorPort, Guid.NewGuid());
-            await simulator.WaitForReady(simulatorPort, TimeSpan.FromSeconds(180));
+            try
+            {
+                await simulator.WaitForReady(simulatorPort, TimeSpan.FromSeconds(180));
+            }
+            catch (Exception e)
+            {
+                throw new Exception(e.Message + "\n--- the grid server ---\n" + m_grid.GridServer.OutputTail(), e);
+            }
             int before = MessageServerTestSupport.Notices(m_copyB, "Login").Count;
 
             Hashtable data = new Hashtable
