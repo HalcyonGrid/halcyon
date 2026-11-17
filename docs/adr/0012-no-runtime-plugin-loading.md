@@ -1,6 +1,6 @@
 # 0012. No run-time plugin loading; eight assemblies; an abstraction needs two implementations
 
-- Status: Accepted; its example of a physics seam (PhysX, basic) is amended by physics/0003
+- Status: Accepted; its example of a physics seam (PhysX, basic) is amended by physics/0003; its point that namespaces did not change is amended by 0039
 - Date: 2026-11-11
 
 ## Context
@@ -30,3 +30,8 @@ The rule, from the project owner: keep clean, separable boundaries, but add an a
 ## Evidence
 
 - Commits 56864dfa, d10bedc7, f21253c5. `InWorldz/Halcyon/Startup/RegionModuleCatalog.cs`, `InWorldz/Halcyon/OpenSimBase.cs`.
+
+## Note, 2026-11-17
+
+ADR 0039 reverses the point "Namespaces did not change": namespaces, types, settings and directories are renamed to Halcyon's own, by `eng/rename-legacy-names`
+(handoff brief 46, stages C and D). Everything else in this record stands.

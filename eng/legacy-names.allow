@@ -1,0 +1,82 @@
+# Where the old names may stay (ADR 0039).
+#
+# Halcyon's own code, text and settings say Halcyon. The old product names survive only
+# where one of these categories says so, and each surviving line is covered here:
+#
+#   K1  licence and copyright: headers, LICENSE files, copyright holders' names, the BSD clause
+#   K2  history and attribution: prose that says where Halcyon came from or compares its
+#       behaviour with what the old projects did; the ADR directories; imported projects' records
+#   K3  other people's names and protocols: what a viewer or third-party tool reads on the wire,
+#       a viewer's own name for its build, a package's published name in an audit record
+#   K4  stored identifiers a rename would orphan (a database's own name on an existing grid, ...)
+#   K5  third-party code kept verbatim (none today)
+#
+# Read by the guard test (tests/Halcyon.Repository.Tests, LegacyNamesGuardTests) and by
+# eng/rename-legacy-names (which never edits a line covered here). Nothing else is read.
+#
+# Format: one entry per line, four fields separated by " | " (a space, a pipe, a space):
+#
+#     path glob | line regex | category | reason
+#
+# The path is relative to the repository root with forward slashes. In the glob, "**" matches
+# any characters (slashes too) and "*" matches any characters except a slash. The regex is
+# searched, not anchored, in the line without its line ending; keep it to what .NET, Perl and
+# Python share (literals, character classes, \s, \d, (?i), alternation, {n,m}); write a
+# literal pipe as \| (a bare " | " would split the entry). A regex of ".*" covers every line of
+# the files the glob names. Blank lines and lines starting with "#" are ignored.
+# A line is covered when ANY entry's glob matches its path and its regex is found in it.
+#
+# Keep entries as narrow as the line allows. A whole-path entry (".*") is for the ADR
+# directories and for a record that must stay verbatim; give the reason.
+
+# ---- K1: licence and copyright ------------------------------------------------------------
+**                                                      | (?i)copyright                                    | K1 | a copyright line or a copyright holder's name, in a header, a LICENSE file or an assembly attribute
+**                                                      | (?i)neither the name of the OpenSim             | K1 | the BSD clause that names the OpenSimulator Project
+**                                                      | (?i)\(c\)\s*\d{4}\s*InWorldz                    | K1 | a copyright line of the old company in a header
+**                                                      | modified from it's original version by InWorldz   | K1 | attribution header of a modified file (AvatarSearchModule.cs, AvatarCurrency.cs)
+OpenSim/Region/OptionalModules/Avatar/FlexiGroups/FlexiGroupsModule.cs | Heavily modified version of XmlRpcGroups by D. Daeschler for inworldz | K1 | attribution header of a modified file
+
+# ---- K2: history and attribution, by path -------------------------------------------------
+docs/adr/**                                             | .*                                               | K2 | accepted records are not rewritten; an ADR gains a dated note pointing at ADR 0039, nothing more
+docs/*/adr/**                                           | .*                                               | K2 | the project series' records, as docs/adr/
+docs/chattel/modernization/**                           | .*                                               | K2 | Chattel's modernization audit: a record of what was measured, including package names as published (K3)
+docs/issue-triage.md                                    | .*                                               | K2 | a dated record of the triage of the old trackers' issues, whose titles and comments name the old products
+
+# ---- K2: history, by line -----------------------------------------------------------------
+README.md                                               | fork of \[OpenSimulator\]                         | K2 | the history paragraph: where Halcyon came from
+README.md                                               | made to give the \[InWorldz\]                     | K2 | the history paragraph
+README.md                                               | differ from OpenSimulator's                       | K2 | the history paragraph
+docs/compatibility.md                                   | \(as OpenSim before it\)                          | K2 | compares Halcyon's behaviour with the old one's
+docs/transit/avatar_transit_sequence.txt                | Developer notes from the InWorldz period          | K2 | says where the notes came from
+database/*.sql                                          | -- Host: .*Database: inworldz                     | K2 | the generated dump header names the database it was dumped from
+tests/Halcyon.IntegrationTests/Fixtures/*.sql           | -- Host: .*Database: inworldz                     | K2 | the dump header of an old schema fixture, verbatim
+ThirdPartyLicenses/Phlox.txt                            | Originally InWorldz\.Phlox                        | K2 | where the imported project came from
+ThirdPartyLicenses/f-stop.txt                           | InWorldz Aperture                                 | K2 | what the imported project re-implements
+InWorldz/Halcyon.Phlox/README.md                        | Phlox began as `InWorldz\.Phlox` inside InWorldz  | K2 | the imported project's provenance
+OpenSim/Framework/Tests/LocationUrlTests.cs             | Does\.Not\.Contain\("inworldz"\)                  | K2 | the regression test that no default link names the old grid (issue 139)
+OpenSim/Region/Framework/Scenes/Scene.cs                | // false in InWorldz                              | K2 | compares the old behaviour
+InWorldz/Halcyon.Physics/JoltPrim.Events.cs             | InWorldz-era code                                 | K2 | says where the code came from
+InWorldz/Halcyon.Physics/Manager/Vehicle/VehicleFlags.cs | // Inworldz extensions                           | K2 | says where the extensions came from
+InWorldz/InWorldz.Phlox.Engine/LSLSystemAPI.cs          | // note: in OpenSim, sitting seems to cancel      | K2 | compares the old behaviour with Second Life's
+InWorldz/InWorldz.Phlox.Engine/LSLSystemAPI.cs          | currently always true in InWorldz                 | K2 | compares the old behaviour
+OpenSim/Region/Framework/Scenes/SceneObjectGroup.cs     | Kludge to get around opensims IsSelected          | K2 | explains a quirk by what the old project did
+OpenSim/Region/Framework/Scenes/SceneObjectPart.cs      | I have no idea why opensim did it this way        | K2 | explains a quirk by what the old project did
+OpenSim/Region/Data/MySQL/MySQLRegionData.cs            | this is an opensim artifact                       | K2 | explains a quirk by what the old project did
+
+# ---- K3: other people's names and protocols -----------------------------------------------
+**                                                      | OpenSimExtra                                      | K3 | the SimulatorFeatures key that viewers read, and the prose that describes it
+**                                                      | (?i)Firestorm(?:'s)?(?: viewer)?[ ,(]+(?:its |the )?OpenSim  | K3 | the viewer's own name for its build
+**                                                      | OpenSim-capable source                            | K3 | the viewer's source, as read
+**                                                      | viewers' OpenSim builds                           | K3 | the viewers' own name for their builds
+docs/developing.md                                      | Preferences, Opensim, Grid Manager                | K3 | a menu name in the viewer
+OpenSim/Region/Framework/Scenes/Scene.cs                | case "inworldz":                                  | K3 | a key scripts may ask a region for (an LSL-visible contract, AGENTS.md rule 6); provisional, owner to decide in stage B
+OpenSim/Region/Framework/Scenes/Scene.cs                | == "InWorldz"\) \? "1"                            | K3 | the same key's test; provisional
+InWorldz/Chattel/CHANGELOG.md                           | InWorldz\.Whip\.Client                            | K3 | the published package's name
+InWorldz/Halcyon.Whip.Client/README.md                  | InWorldz\.Whip\.Client                            | K3 | the old package's published name, in the rename's upgrade note
+docs/chattel/releasing.md                               | InWorldz\.Whip\.Client                            | K3 | the old package's published name, in the rename's upgrade note
+bin/Halcyon.sample.toml                                 | opensimulator\.org/wiki/GridInfo                  | K3 | the only reference for the GridInfo protocol; stage B checks that it still resolves (no network in stage A)
+
+# ---- the guard and the rename script name the words they look for -------------------------
+tests/Halcyon.Repository.Tests/**                       | .*                                               | K2 | the guard's own tests name the words they look for
+eng/legacy-names.*                                      | .*                                               | K2 | the allow-list and the map are the files that name the old names, to keep or to rename (brief 99 removes the map)
+eng/rename-legacy-names                                 | .*                                               | K2 | the rename script names the old names it replaces (brief 99 removes it)

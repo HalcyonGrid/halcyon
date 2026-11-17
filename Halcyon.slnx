@@ -49,6 +49,7 @@
     <Project Path="tests/Halcyon.OfflineMessages.Tests/Halcyon.OfflineMessages.Tests.csproj" />
     <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
     <Project Path="tests/Halcyon.Physics.Tests/Halcyon.Physics.Tests.csproj" />
+    <Project Path="tests/Halcyon.Repository.Tests/Halcyon.Repository.Tests.csproj" />
     <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />

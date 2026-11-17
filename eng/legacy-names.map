@@ -1,0 +1,116 @@
+# The rename map of ADR 0039, read by eng/rename-legacy-names (stages C and D of brief 46).
+#
+# One rule per line, fields separated by " | ". Blank lines and lines starting with "#" are ignored.
+# Rules of a kind are applied in the order written; for namespaces the longest matching prefix wins.
+#
+#   namespace | old dotted name | new dotted name
+#       Every dotted name in a file (code, project files, docs) that starts with the old name, on a
+#       segment boundary and with every following segment capitalised, gets the new prefix. A name
+#       with no rule of its own is left alone. A bare "OpenSim" is renamed only in "namespace OpenSim",
+#       "using OpenSim;" and <RootNamespace>.
+#   ident | old | new
+#       A whole word (code identifiers, module names, prose that quotes them) renamed everywhere.
+#   file | old file name | new file name
+#       A tracked file with this base name, in any directory, is renamed with git mv.
+#   segments | old text | new text
+#       A path written as separate string arguments, such as "InWorldz", "Halcyon.AdminApi"; any
+#       space after a comma or around a slash is accepted. Applied with the directories.
+#   dir | old directory | new directory
+#       Repo-relative, applied in the order written (so a nested directory goes before its parent).
+#       The directory is moved with git mv; every reference to it in a text file is rewritten:
+#       root-relative paths in any text file, relative paths in project files and in Markdown links.
+#
+# A line covered by eng/legacy-names.allow is never edited, so a kept name is never renamed.
+
+# ---- namespaces (D2) ------------------------------------------------------------------------
+# Exceptions first in spirit (the longest prefix wins, so order does not matter): where the plain
+# rule would collide, the assembly's name wins.
+namespace | OpenSim.Region.FrameworkTests | Halcyon.Region.Tests
+namespace | OpenSim.Region.Physics | Halcyon.Physics
+namespace | OpenSim.Region.ScriptEngine | Halcyon.Scripting
+namespace | InWorldz.Phlox.Engine | Halcyon.Scripting
+namespace | OpenSimProfile.Modules.OpenProfile | Halcyon.Region.CoreModules.Avatar.Profiles
+namespace | InWorldz.Data.Assets.Stratus | Chattel.Stratus
+
+# The plain rule: the first part becomes Halcyon.
+namespace | OpenSim.Framework | Halcyon.Framework
+namespace | OpenSim.Data | Halcyon.Data
+namespace | OpenSim.Grid | Halcyon.Grid
+namespace | OpenSim.Region | Halcyon.Region
+namespace | OpenSim.Services | Halcyon.Services
+namespace | OpenSim.Servers | Halcyon.Servers
+namespace | OpenSim.Client | Halcyon.Client
+namespace | OpenSim.ApplicationPlugins | Halcyon.ApplicationPlugins
+namespace | InWorldz.Region | Halcyon.Region
+namespace | InWorldz.Testing | Halcyon.Testing
+namespace | InWorldz.ApplicationPlugins | Halcyon.ApplicationPlugins
+namespace | InWorldz.VivoxVoice | Halcyon.VivoxVoice
+# The simulator executable's own namespace holds Application, ApplicationBase, ConfigurationLoader,
+# HalcyonSimulator, IStartupStep, SimStatusHandler, AdminApiStartup, RegionModuleCatalog,
+# RegionModuleEntry, VersionInfo and the three types renamed below.
+namespace | OpenSim | Halcyon
+
+# ---- identifiers (types, members, module names) ---------------------------------------------
+ident | OpenSimBase | HalcyonBase
+ident | BaseOpenSimServer | BaseHalcyonServer
+ident | OpenSimBackground | HalcyonBackground
+ident | OpenSimConfigSource | HalcyonConfigSource
+ident | OpenSimAppender | AnsiConsoleAppender
+ident | OpenSimUDPBase | UdpServerBase
+ident | InWorldzChatLogModule | ChatLogModule
+ident | InWorldzPhloxEngine | PhloxEngine
+ident | InWorldzThoosa | Thoosa
+ident | InWorldzVivoxVoice | VivoxVoice
+ident | m_openSim | m_halcyon
+ident | openSim | halcyon
+
+# ---- files ----------------------------------------------------------------------------------
+file | OpenSimBase.cs | HalcyonBase.cs
+file | OpenSimBackground.cs | HalcyonBackground.cs
+file | OpenSimAppender.cs | AnsiConsoleAppender.cs
+file | BaseOpenSimServer.cs | BaseHalcyonServer.cs
+file | OpenSimUDPBase.cs | UdpServerBase.cs
+# The default asset set and the default library (stage B renames them with their references and
+# keeps every UUID; listed so the script is complete if B has not run).
+file | OpenSimAssetSet.xml | HalcyonAssetSet.xml
+file | OpenSimLibrary.xml | HalcyonLibrary.xml
+file | OpenSimLibraryFolders.xml | HalcyonLibraryFolders.xml
+
+# ---- path segments written as separate strings (Path.Combine and friends) --------------------
+# Only where the new path is one-to-one; a call that scans a whole old tree (all of OpenSim/Grid,
+# or the roots OpenSim and InWorldz) is a hand edit in stage D.
+segments | "InWorldz", "Halcyon.AdminApi" | "src", "Halcyon.AdminApi"
+segments | "InWorldz", "Halcyon" | "src", "Halcyon"
+segments | "OpenSim", "Grid", "UserServer" | "src", "Halcyon.UserServer"
+segments | 'InWorldz' / 'Halcyon.Phlox' | 'src' / 'Halcyon.Phlox'
+segments | { "OpenSim", "InWorldz" } | { "src" }
+segments | new[] { "OpenSim", "InWorldz", "tools" } | new[] { "src", "tools" }
+
+# ---- directories (D1) -----------------------------------------------------------------------
+# Inner renames and nested projects first.
+dir | OpenSim/Region/InWorldzModules | OpenSim/Region/ApplicationPlugins
+dir | bin/assets/OpenSimAssetSet | bin/assets/HalcyonAssetSet
+dir | bin/inventory/OpenSimLibrary | bin/inventory/HalcyonLibrary
+dir | OpenSim/Framework/Tests | tests/Halcyon.Framework.Tests
+dir | OpenSim/Region/FrameworkTests | tests/Halcyon.Region.Tests
+# Every project moves to src/<project name>.
+dir | OpenSim/Framework | src/Halcyon.Framework
+dir | OpenSim/Region | src/Halcyon.Region
+dir | OpenSim/Grid/GridPages | src/Halcyon.GridPages
+dir | OpenSim/Grid/GridServer | src/Halcyon.GridServer
+dir | OpenSim/Grid/ImBridge | src/Halcyon.ImBridge
+dir | OpenSim/Grid/InventoryServer | src/Halcyon.InventoryServer
+dir | OpenSim/Grid/MessagingServer | src/Halcyon.MessagingServer
+dir | OpenSim/Grid/OfflineMessages | src/Halcyon.OfflineMessages
+dir | OpenSim/Grid/ServiceHost | src/Halcyon.ServiceHost
+dir | OpenSim/Grid/UserServer | src/Halcyon.UserServer
+dir | InWorldz/InWorldz.Phlox.Engine | src/Halcyon.Scripting
+dir | InWorldz/Halcyon.AdminApi | src/Halcyon.AdminApi
+dir | InWorldz/Halcyon.Aperture | src/Halcyon.Aperture
+dir | InWorldz/Halcyon.Phlox | src/Halcyon.Phlox
+dir | InWorldz/Halcyon.Physics | src/Halcyon.Physics
+dir | InWorldz/Halcyon.SharedStore | src/Halcyon.SharedStore
+dir | InWorldz/Halcyon.Whip.Client | src/Halcyon.Whip.Client
+dir | InWorldz/Chattel-AssetTools | src/Chattel-AssetTools
+dir | InWorldz/Chattel | src/Chattel
+dir | InWorldz/Halcyon | src/Halcyon

@@ -1,0 +1,451 @@
+#!/usr/bin/env perl
+# Renames Halcyon's old product names by the rules in eng/legacy-names.map (ADR 0039, brief 46).
+#
+#   eng/rename-legacy-names [options]
+#
+#   --stage LIST   comma list of: namespaces, identifiers, files, directories (default: all four,
+#                  in that order). Brief 46's stage C is "namespaces,identifiers,files", stage D is
+#                  "directories".
+#   --only PREFIX  (repeatable) with "namespaces": only the namespace rules whose old name starts
+#                  with PREFIX, e.g. --only OpenSim.Framework for the Framework group's commit.
+#   --apply        write the changes (and run git mv). Without it nothing changes: the script prints
+#                  what it would do, per rule, per stage.
+#   --root DIR     work in this repository (default: the current directory). Run it on a copy
+#                  to try it; a branch made before stage C is brought across by running it there.
+#   --check        read-only consistency check of the map and the allow-list; exits 1 on a finding.
+#   --uncovered    print how many lines still name an old product without an allow-list entry (the
+#                  number the guard test reports; the two must agree).
+#   --verbose      print every changed line (dry run) or file name.
+#
+# Running it twice changes nothing: a renamed name no longer matches an old-name rule. A line that
+# eng/legacy-names.allow covers is never edited. Files are handled as bytes, so line endings and
+# byte order marks are kept; only tracked files are touched. Needs perl 5.10+ and git.
+use strict;
+use warnings;
+use Cwd qw(getcwd abs_path);
+use File::Basename qw(dirname basename);
+use File::Path qw(make_path);
+use Getopt::Long;
+
+my ($apply, $root, $stage_arg, $verbose, $check, $uncovered) = (0, '.', 'all', 0, 0, 0);
+my @only;
+GetOptions('apply' => \$apply, 'root=s' => \$root, 'stage=s' => \$stage_arg, 'only=s' => \@only,
+           'verbose' => \$verbose, 'check' => \$check, 'uncovered' => \$uncovered) or die "usage: see the top of $0\n";
+chdir $root or die "cannot enter $root: $!\n";
+$root = getcwd();
+
+my %known = map { $_ => 1 } qw(namespaces identifiers files directories);
+my @stages = $stage_arg eq 'all' ? qw(namespaces identifiers files directories) : split /,/, $stage_arg;
+for my $s (@stages) { die "unknown stage '$s'\n" unless $known{$s}; }
+
+# ---------- the map ----------
+my (@ns_rules, @ident_rules, @file_rules, @dir_rules, @seg_rules);
+open my $mf, '<', 'eng/legacy-names.map' or die "eng/legacy-names.map: $!\n";
+while (my $l = <$mf>) {
+    $l =~ s/\r?\n$//;
+    next if $l =~ /^\s*(#|$)/;
+    my @p = split / \| /, $l;
+    s/^\s+|\s+$//g for @p;
+    die "bad map line $.: $l\n" unless @p == 3;
+    my ($kind, $old, $new) = @p;
+    if    ($kind eq 'namespace') { push @ns_rules, [$old, $new]; }
+    elsif ($kind eq 'ident')     { push @ident_rules, [$old, $new, qr/(?<![\w])\Q$old\E(?![\w])/]; }
+    elsif ($kind eq 'file')      { push @file_rules, [$old, $new]; }
+    elsif ($kind eq 'dir')       { push @dir_rules, [$old, $new]; }
+    elsif ($kind eq 'segments')  {
+        # any space after a comma, and around a slash (pathlib), is accepted
+        my $re = join '', map { $_ eq ',' ? ',\s*' : $_ eq '/' ? '\s*/\s*' : $_ eq ' ' ? '\s*' : quotemeta($_) } split //, $old;
+        push @seg_rules, [$old, $new, qr/$re/];
+    }
+    else { die "unknown rule kind '$kind' at map line $.\n"; }
+}
+close $mf;
+@ns_rules = sort { length($b->[0]) <=> length($a->[0]) } @ns_rules;    # longest prefix first
+my %ns_new = map { $_->[0] => $_->[1] } @ns_rules;
+
+# ---------- the allow-list ----------
+my @allow;    # [path regex, line regex, whole-path?]
+open my $af, '<', 'eng/legacy-names.allow' or die "eng/legacy-names.allow: $!\n";
+while (my $l = <$af>) {
+    $l =~ s/\r?\n$//;
+    next if $l =~ /^\s*(#|$)/;
+    my @p = split / \| /, $l;
+    s/^\s+|\s+$//g for @p;
+    die "bad allow-list line $.: $l\n" unless @p == 4;
+    my ($glob, $pat) = @p;
+    my $g = '';
+    my @c = split //, $glob;
+    for (my $i = 0; $i < @c; $i++) {
+        if ($c[$i] eq '*') { if (($c[$i + 1] // '') eq '*') { $g .= '.*'; $i++; } else { $g .= '[^/]*'; } }
+        else { $g .= quotemeta($c[$i]); }
+    }
+    push @allow, [qr/^$g$/, qr/$pat/, $pat eq '.*' ? 1 : 0];
+}
+close $af;
+
+sub allowed {
+    my ($path, $line) = @_;
+    for my $a (@allow) { return 1 if $path =~ $a->[0] && $line =~ $a->[1]; }
+    return 0;
+}
+
+# ---------- the tracked text files ----------
+sub tracked {
+    open my $g, '-|', 'git', 'ls-files', '-z' or die "git ls-files: $!\n";
+    local $/ = "\0";
+    my @f = map { chomp; $_ } <$g>;
+    close $g;
+    return grep { length } @f;
+}
+
+sub read_text {    # bytes of a tracked file, or undef when it is binary or gone
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or return undef;
+    local $/;
+    my $data = <$fh>;
+    close $fh;
+    return undef unless defined $data;
+    return undef if substr($data, 0, 8000) =~ /\0/;
+    return $data;
+}
+
+sub write_text {
+    my ($path, $data) = @_;
+    open my $fh, '>:raw', $path or die "cannot write $path: $!\n";
+    print $fh $data;
+    close $fh;
+}
+
+# ---------- namespace rewriting ----------
+# A dotted name that is part of a path (a directory or file name such as InWorldz.Phlox.Engine/) is not a namespace.
+my $ns_name = qr/(?<![\w.\\])(?<!\w\/)((?:OpenSimProfile|OpenSim|InWorldz)(?:\.[A-Z]\w*)*)(?![\w\/\\])/;
+
+sub only_ok {
+    my ($old) = @_;
+    return 1 unless @only;
+    for my $o (@only) { return 1 if index($old, $o) == 0; }
+    return 0;
+}
+
+sub rename_ns {
+    my ($dotted, $counts) = @_;
+    my @seg = split /\./, $dotted;
+    for my $n (reverse 1 .. @seg) {
+        my $prefix = join '.', @seg[0 .. $n - 1];
+        next unless exists $ns_new{$prefix};
+        return $dotted unless only_ok($prefix);
+        $counts->{"namespace $prefix"}++;
+        return join '.', $ns_new{$prefix}, @seg[$n .. $#seg];
+    }
+    return $dotted;
+}
+
+sub ns_line {
+    my ($body, $counts) = @_;
+    my $new = $body;
+    $new =~ s/$ns_name/ my $d = $1; ($d =~ m{\.} ? rename_ns($d, $counts) : $d) /ge;
+    # A bare namespace name: the namespace declaration, a using directive, a RootNamespace.
+    if ($new =~ /^\s*(?:namespace|using)\s+OpenSim\s*(?:;|\{|$)/ || $new =~ /<RootNamespace>OpenSim</) {
+        if (only_ok('OpenSim')) {
+            $new =~ s/^(\s*(?:namespace|using)\s+)OpenSim(?=\s*(?:;|\{|$))/${1}Halcyon/;
+            $new =~ s/(<RootNamespace>)OpenSim(<)/${1}Halcyon$2/;
+            $counts->{'namespace OpenSim'}++ if $new ne $body;
+        }
+    }
+    return $new;
+}
+
+sub ident_line {
+    my ($body, $counts) = @_;
+    my $new = $body;
+    for my $r (@ident_rules) {
+        my $n = ($new =~ s/$r->[2]/$r->[1]/g);
+        $counts->{"ident $r->[0]"} += $n if $n;
+    }
+    return $new;
+}
+
+# ---------- directories ----------
+sub map_path {    # a repo-relative path through the directory rules, in order
+    my ($p) = @_;
+    for my $r (@dir_rules) {
+        my ($o, $n) = @$r;
+        if ($p eq $o) { $p = $n; }
+        elsif (index($p, "$o/") == 0) { $p = $n . substr($p, length $o); }
+    }
+    return $p;
+}
+
+sub normalize {    # collapse . and .. in a relative path
+    my @out;
+    for my $s (split m{/}, $_[0]) {
+        next if $s eq '' || $s eq '.';
+        if ($s eq '..') { if (@out && $out[-1] ne '..') { pop @out; } else { push @out, '..'; } }
+        else { push @out, $s; }
+    }
+    return join '/', @out;
+}
+
+sub relativize {    # path relative to a directory, both repo-relative
+    my ($target, $dir) = @_;
+    my @t = split m{/}, $target;
+    my @d = grep { length } split m{/}, $dir;
+    while (@t && @d && $t[0] eq $d[0]) { shift @t; shift @d; }
+    return join '/', ('..') x @d, @t;
+}
+
+# Rewrites one relative path found in a file at old location $from (repo-relative file path);
+# $to is where the file will be. Returns the new text for the path.
+sub fix_relative {
+    my ($value, $from, $to) = @_;
+    return $value if $value =~ /\$\(|^[a-z][a-z0-9+.-]*:|^\/|^#|^\s*$/i;
+    my $bs = ($value =~ /\\/ && $value !~ m{/}) ? 1 : 0;
+    (my $v = $value) =~ s{\\}{/}g;
+    return $value unless $v =~ m{/} || $v =~ /\.(?:cs|csproj|props|targets|md|sln|slnx|xml|toml|json|txt)$/;
+    (my $fromdir = dirname($from)) =~ s{^\.$}{};
+    my $abs_old = normalize($fromdir . '/' . $v);
+    return $value if $abs_old =~ m{^\.\.};
+    my $abs_new = map_path($abs_old);
+    (my $todir = dirname($to)) =~ s{^\.$}{};
+    my $new = relativize($abs_new, $todir);
+    $new .= '/' if $v =~ m{/$} && $new !~ m{/$};
+    (my $same = normalize($v)) =~ s{^\./}{};
+    return $value if $new eq $same;    # nothing moved relative to the file
+    $new =~ s{/}{\\}g if $bs;
+    return $new;
+}
+
+my $project_file = qr/\.(?:csproj|props|targets|slnx|sln)$/;
+
+sub project_line {    # relative paths in project attributes
+    my ($body, $from, $to, $counts) = @_;
+    my $new = $body;
+    $new =~ s{\b(Include|Update|Remove|Exclude|Path|Project)="([^"]*)"}{
+        my ($attr, $val) = ($1, $2);
+        my $out = join ';', map { my $n = fix_relative($_, $from, $to); $n } split /;/, $val, -1;
+        "$attr=\"$out\""
+    }ge;
+    $counts->{'project path'}++ if $new ne $body;
+    return $new;
+}
+
+sub markdown_line {    # relative links
+    my ($body, $from, $to, $counts) = @_;
+    my $new = $body;
+    $new =~ s{\]\(([^)\s#]+)((?:#[^)\s]*)?)\)}{ my ($p, $frag) = ($1, $2); '](' . fix_relative($p, $from, $to) . $frag . ')' }ge;
+    $counts->{'markdown link'}++ if $new ne $body;
+    return $new;
+}
+
+sub directive_line {    # file-based apps: "#:project ../../Dir/X.csproj"
+    my ($body, $from, $to, $counts) = @_;
+    my $new = $body;
+    $new =~ s{^(\s*#:project\s+)(\S+)}{ $1 . fix_relative($2, $from, $to) }e;
+    $counts->{'#:project path'}++ if $new ne $body;
+    return $new;
+}
+
+my $path_boundary_before =qr/(?<![\w.\/\\-])/;
+sub path_line {    # root-relative references to a moved directory
+    my ($body, $counts) = @_;
+    my $new = $body;
+    for my $r (@seg_rules) {
+        my $c = ($new =~ s/$r->[2]/$r->[1]/g);
+        $counts->{"path segments $r->[0]"} += $c if $c;
+    }
+    for my $r (@dir_rules) {
+        my ($o, $n) = @$r;
+        (my $ob = $o) =~ s{/}{[/\\\\]}g;
+        my $re = qr/$path_boundary_before$ob(?![\w.-])/;
+        (my $nn = $n);
+        my $c = ($new =~ s/$re/$nn/g);
+        $counts->{"path $o"} += $c if $c;
+    }
+    return $new;
+}
+
+# ---------- driver ----------
+my %totals;
+my $changed_files = 0;
+
+sub process_files {
+    my ($name, $per_line, $files, $moves) = @_;
+    my %counts;
+    my @changed;
+    for my $f (@$files) {
+        my $data = read_text($f);
+        next unless defined $data;
+        my @lines = split /(?<=\n)/, $data;
+        my $dirty = 0;
+        for my $i (0 .. $#lines) {
+            my ($body, $eol) = $lines[$i] =~ /^(.*?)(\r?\n)?$/s;
+            $eol //= '';
+            my %line_counts;
+            my $new = $per_line->($body, $f, \%line_counts);
+            if ($new ne $body && !allowed($f, $body)) {
+                $counts{$_} += $line_counts{$_} for keys %line_counts;
+                $dirty = 1;
+                print "  $f:", $i + 1, ": $body\n      -> $new\n" if $verbose && !$apply;
+                $lines[$i] = $new . $eol;
+            }
+        }
+        if ($dirty) {
+            push @changed, $f;
+            write_text($f, join '', @lines) if $apply;
+        }
+    }
+    printf "%s: %d files %s\n", $name, scalar(@changed), $apply ? 'changed' : 'would change';
+    printf "    %6d  %s\n", $counts{$_}, $_ for sort { $counts{$b} <=> $counts{$a} || $a cmp $b } keys %counts;
+    print "    $_\n" for @changed[0 .. ($verbose && $apply ? $#changed : -1)];
+}
+
+sub run_check {
+    my $bad = 0;
+    for my $r (@dir_rules) {
+        print "map: directory $r->[0] is not tracked (already moved, or the rule is stale)\n" unless -d $r->[0];
+    }
+    for my $r (@dir_rules) {
+        print "map: directory $r->[1] already exists\n" if -e $r->[1] && -d $r->[0] && $r->[1] !~ m{^(src|tests)$};
+    }
+    my %seen;
+    for my $r (@dir_rules) { $bad++, print "map: duplicate directory rule $r->[0]\n" if $seen{$r->[0]}++; }
+    # An allow-listed line that still holds a name this map renames would stop the script half way.
+    for my $f (tracked()) {
+        my $data = read_text($f);
+        next unless defined $data;
+        my $n = 0;
+        for my $body (split /\r?\n/, $data) {
+            $n++;
+            next unless $body =~ /OpenSim|InWorldz|openSim/;
+            next unless allowed($f, $body);
+            my $whole = 0;
+            for my $a (@allow) { if ($f =~ $a->[0] && $body =~ $a->[1] && $a->[2]) { $whole = 1; last; } }
+            next if $whole;    # a kept record (the ADRs, the audit) names old things on purpose
+            my %c;
+            my $t = ns_line($body, \%c);
+            $t = ident_line($t, \%c);
+            if ($t ne $body) {
+                $bad++;
+                print "allow: $f:$n is kept by the allow-list but holds a name the map renames: $body\n";
+            }
+        }
+    }
+    print $bad ? "$bad finding(s)\n" : "ok\n";
+    exit($bad ? 1 : 0);
+}
+
+if ($uncovered) {    # the same count the guard test reports (a cross-check of the two regex engines)
+    my $n = 0;
+    for my $f (tracked()) {
+        my $data = read_text($f);
+        next unless defined $data;
+        for my $body (split /\r?\n/, $data) {
+            $n++ if $body =~ /inworldz|opensim/i && !allowed($f, $body);
+        }
+    }
+    print "$n uncovered lines\n";
+    exit 0;
+}
+
+run_check() if $check;
+
+print $apply ? "APPLYING in $root\n" : "DRY RUN in $root (nothing is written; --apply writes)\n";
+
+for my $stage (@stages) {
+    if ($stage eq 'namespaces') {
+        process_files('namespaces', sub { $_[0] =~ /OpenSim|InWorldz/ ? ns_line($_[0], $_[2]) : $_[0] }, [tracked()]);
+    }
+    elsif ($stage eq 'identifiers') {
+        process_files('identifiers', sub { $_[0] =~ /OpenSim|InWorldz|openSim/ ? ident_line($_[0], $_[2]) : $_[0] }, [tracked()]);
+    }
+    elsif ($stage eq 'files') {
+        my @moves;
+        for my $f (tracked()) {
+            for my $r (@file_rules) {
+                if (basename($f) eq $r->[0]) { push @moves, [$f, dirname($f) . '/' . $r->[1]]; last; }
+            }
+        }
+        for my $m (@moves) {
+            print "  git mv $m->[0] $m->[1]\n" if $verbose || !$apply;
+            if ($apply) { system('git', 'mv', $m->[0], $m->[1]) == 0 or die "git mv failed\n"; }
+        }
+        printf "files: %d %s\n", scalar(@moves), $apply ? 'renamed' : 'would be renamed';
+    }
+    elsif ($stage eq 'directories') {
+        # 1. move the directories, in order
+        my $moved = 0;
+        my %before = map { $_ => 1 } tracked();
+        my @plan;
+        for my $r (@dir_rules) {
+            my ($o, $n) = @$r;
+            my $has = grep { $_ eq $o || index($_, "$o/") == 0 } keys %before;
+            next unless $has;
+            push @plan, $r;
+            # make the later rules see the moved names
+            my %after;
+            for my $p (keys %before) {
+                my $q = ($p eq $o) ? $n : (index($p, "$o/") == 0 ? $n . substr($p, length $o) : $p);
+                $after{$q} = 1;
+            }
+            %before = %after;
+        }
+        my @files_before = tracked();
+        for my $r (@plan) {
+            my ($o, $n) = @$r;
+            print "  git mv $o $n\n" if $verbose || !$apply;
+            if ($apply) {
+                make_path(dirname($n));
+                die "$n already exists\n" if -e $n;
+                system('git', 'mv', $o, $n) == 0 or die "git mv $o $n failed\n";
+            }
+            $moved++;
+        }
+        printf "directories: %d %s\n", $moved, $apply ? 'moved' : 'would be moved';
+        # 2. references. Each file's old and new location decide its relative links.
+        my @files = $apply ? tracked() : @files_before;
+        my %old_of;    # new path => old path
+        for my $f (@files_before) { $old_of{ map_path($f) } = $f; }
+        my %counts;
+        my @changed;
+        for my $new_path (@files) {
+            my $old_path = $apply ? ($old_of{$new_path} // $new_path) : $new_path;
+            my $to = $apply ? $new_path : map_path($old_path);
+            my $read = $apply ? $new_path : $old_path;
+            my $data = read_text($read);
+            next unless defined $data;
+            my $is_proj = $to =~ $project_file;
+            my $is_md = $to =~ /\.md$/i;
+            my @lines = split /(?<=\n)/, $data;
+            my $dirty = 0;
+            for my $i (0 .. $#lines) {
+                my ($body, $eol) = $lines[$i] =~ /^(.*?)(\r?\n)?$/s;
+                $eol //= '';
+                my %line_counts;
+                my $new = $body;
+                $new = project_line($new, $old_path, $to, \%line_counts) if $is_proj;
+                $new = markdown_line($new, $old_path, $to, \%line_counts) if $is_md;
+                $new = directive_line($new, $old_path, $to, \%line_counts) if $new =~ /^\s*#:project/;
+                $new = path_line($new, \%line_counts) if $new =~ /OpenSim|InWorldz/;
+                if ($new ne $body && !allowed($apply ? $new_path : $old_path, $body)) {
+                    $counts{$_} += $line_counts{$_} for keys %line_counts;
+                    $dirty = 1;
+                    print "  $new_path:", $i + 1, ": $body\n      -> $new\n" if $verbose && !$apply;
+                    $lines[$i] = $new . $eol;
+                }
+            }
+            if ($dirty) {
+                push @changed, $new_path;
+                write_text($new_path, join '', @lines) if $apply;
+            }
+        }
+        printf "references: %d files %s\n", scalar(@changed), $apply ? 'changed' : 'would change';
+        printf "    %6d  %s\n", $counts{$_}, $_ for sort { $counts{$b} <=> $counts{$a} || $a cmp $b } keys %counts;
+        # 3. leftovers: old directories that still exist on disk (untracked files are never deleted)
+        if ($apply) {
+            for my $r (@dir_rules) {
+                print "left behind (untracked files, not deleted): $r->[0]\n" if -d $r->[0];
+            }
+        }
+    }
+}
+print "done\n";
