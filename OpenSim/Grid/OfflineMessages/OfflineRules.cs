@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using LibreMetaverse;
 
@@ -22,7 +23,7 @@ namespace Halcyon.OfflineMessages
 
         /// <summary>
         /// Whether an instant message that could not be delivered is kept for the recipient: an ordinary message, a message from an object, the friendship
-        /// dialogs (offer and both answers), the inventory dialogs (offer and both answers: an answer goes to a sender who may be offline), a group
+        /// dialogs (offer and both answers), the inventory dialogs (offer and both answers: an answer goes to a sender who may be offline), an object's inventory offer (<c>TaskInventoryOffered</c>), a group
         /// invitation and a group notice. A message from a group is kept only as an invitation or a notice: group chat is not (the group's own record is the
         /// history). Typing, teleport requests and lures, and everything else, are not.
         /// </summary>
@@ -39,6 +40,7 @@ namespace Halcyon.OfflineMessages
                 || Is(dialog, InstantMessageDialog.InventoryOffered)
                 || Is(dialog, InstantMessageDialog.InventoryAccepted)
                 || Is(dialog, InstantMessageDialog.InventoryDeclined)
+                || Is(dialog, InstantMessageDialog.TaskInventoryOffered)
                 || Is(dialog, InstantMessageDialog.GroupInvitation)
                 || Is(dialog, InstantMessageDialog.GroupNotice);
         }
@@ -51,6 +53,22 @@ namespace Halcyon.OfflineMessages
             if (Is(dialog, InstantMessageDialog.MessageFromObject))
                 return settings.TtlDaysObject;
             return settings.TtlDaysSystem;
+        }
+
+        /// <summary>
+        /// The dialogs a claim never hands out, whatever a row says: a teleport lure or request and typing. The service never stores them (a lure to a login
+        /// hours later is a link to a place and a person who may not be there), but a row the website toolkit wrote can be one, and an upgrade must not deliver it.
+        /// </summary>
+        public static readonly System.Collections.Generic.IReadOnlyList<byte> NeverDeliveredDialogs = new byte[]
+        {
+            (byte)InstantMessageDialog.RequestTeleport, (byte)InstantMessageDialog.GodLikeRequestTeleport, (byte)InstantMessageDialog.RequestLure,
+            (byte)InstantMessageDialog.StartTyping, (byte)InstantMessageDialog.StopTyping,
+        };
+
+        /// <summary>Whether a claim skips a row of this dialog (the row stays until it expires).</summary>
+        public static bool IsNeverDelivered(byte dialog)
+        {
+            return System.Linq.Enumerable.Contains(NeverDeliveredDialogs, dialog);
         }
 
         /// <summary>An ordinary message: the only kind that gives way to a notice or a system message when a mailbox is full.</summary>
@@ -124,10 +142,16 @@ namespace Halcyon.OfflineMessages
             return cleaned == null ? text : cleaned.ToString();
         }
 
-        /// <summary>A sender's name: cleaned like text and cut at <paramref name="maxCodePoints"/> code points, never in the middle of a surrogate pair.</summary>
+        /// <summary>
+        /// A sender's name: cleaned like text, the bidirectional controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and U+0085 removed (a name made to
+        /// read as another's), and cut at <paramref name="maxCodePoints"/> code points, never in the middle of a surrogate pair. Message text keeps them.
+        /// </summary>
         public static string CleanName(string name, int maxCodePoints)
         {
             string cleaned = CleanText(name);
+            if (cleaned.Any(IsBidiOrNextLine))
+                cleaned = new string(cleaned.Where(c => !IsBidiOrNextLine(c)).ToArray());
+
             int length = 0;
             int count = 0;
             while (length < cleaned.Length && count < maxCodePoints)
@@ -137,6 +161,11 @@ namespace Halcyon.OfflineMessages
             }
 
             return length >= cleaned.Length ? cleaned : cleaned.Substring(0, length);
+        }
+
+        private static bool IsBidiOrNextLine(char c)
+        {
+            return c == '\u0085' || c == '\u200E' || c == '\u200F' || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
         }
 
         /// <summary>The size of a text the way a limit is stated: bytes of UTF-8, so an emoji counts four.</summary>

@@ -406,7 +406,26 @@
     InstantMessageModule = "InstantMessageModule"
     MessageTransferModule = "MessageTransferModule"
     OfflineMessageModule = "OfflineMessageModule"
-    # OfflineMessageURL = http://yourserver/Offline.php
+    # Offline messages: instant messages kept for an agent who is not logged in and handed over at the next login. The built-in
+    # offline message service (Halcyon.OfflineMessages, one per grid or several behind a balancer; docs/offline-messages/api.md) is
+    # the default: this is its address as the processes of the packaged grid reach it (they share a network namespace, port 8008,
+    # never published). The token must match the service's own token; it is a secret, so set it in the environment
+    # (HALCYON__MESSAGING__OFFLINEMESSAGETOKEN, which the Compose grid does) or in a Halcyon.toml of your own, not here.
+    # Without the token the module is off and says so once. A grid that does not run the service gets "Message not saved" for
+    # the sender and one warning per failed call; the region starts without it.
+    OfflineMessageService = "http://127.0.0.1:8008"
+    # OfflineMessageToken = "the same token as the service's"
+    # Seconds a call to the service may take (default 5), and seconds a login waits for the avatar to arrive in the world before
+    # it gives up asking for its messages (default 60; nothing is claimed in the meantime, so nothing is lost).
+    # OfflineMessageTimeoutSeconds = 5
+    # OfflineMessageRootWaitSeconds = 60
+    # To keep the website toolkit's offline page instead, use ITS address and EMPTY the service above in your own Halcyon.toml
+    # (both set is a conflict: the module does not run and the log names the two keys):
+    #   OfflineMessageService = ""
+    #   OfflineMessageURL = "http://yourserver/Offline.php"
+    # A page that stores an ampersand unescaped makes its own reply not well-formed; "toolkit" posts the text with & as &amp;
+    # so the page returns text that reads back as &. It costs a service that stores text correctly a visible &amp;.
+    # OfflineMessageURLCompat = "toolkit"
     # MuteListModule = MuteListModule
     # MuteListURL = http://yourserver/Mute.php
 

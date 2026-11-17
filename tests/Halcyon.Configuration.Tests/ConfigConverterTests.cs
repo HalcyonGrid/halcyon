@@ -91,6 +91,12 @@ namespace Halcyon.Configuration.Tests
             "Groups.Provider", "Groups.NativeProviderDBType", "Groups.NativeProviderConnString",
         };
 
+        /// <summary>Settings the shipped samples set that the ini samples never had: the packaged grid's offline message service address (brief 37 stage 3, ADR 0033 point 6).</summary>
+        private static readonly HashSet<string> AddedToTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Messaging.OfflineMessageService",
+        };
+
         [Test]
         public void TheShippedTomlSamplesKeepEverySettingOfTheIniSamples()
         {
@@ -105,7 +111,7 @@ namespace Halcyon.Configuration.Tests
                     IConfig other = toml.Configs[section.Name];
                     Assert.That(other, Is.Not.Null, name + ": section [" + section.Name + "]");
                     string[] expected = section.GetKeys().Where(k => !RemovedFromTheSamples.Contains(section.Name + "." + k)).ToArray();
-                    Assert.That(other.GetKeys(), Is.EqualTo(expected), name + ": keys of [" + section.Name + "]");
+                    Assert.That(other.GetKeys().Where(k => !AddedToTheSamples.Contains(section.Name + "." + k)), Is.EqualTo(expected), name + ": keys of [" + section.Name + "]");
                     foreach (string key in expected)
                     {
                         // The one deliberate edit: "yes" became true, which every boolean getter reads the same way.

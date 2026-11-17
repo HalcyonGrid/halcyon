@@ -59,6 +59,12 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The address viewers are given.</summary>
         public string Url { get; }
 
+        /// <summary>
+        /// A fault to inject: given the request's path, a status to answer at once without forwarding (a test's "the network ate the acknowledgement"), or null to forward.
+        /// Changed while the proxy runs: the fault can be turned on and off.
+        /// </summary>
+        public Func<string, int?> Refuse { get; set; }
+
         /// <param name="port">The port to listen on, on 127.0.0.1.</param>
         /// <param name="backends">The base address of each copy, for example http://127.0.0.1:8004.</param>
         public RoundRobinProxy(int port, params string[] backends)
@@ -96,6 +102,14 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             try
             {
+                int? refused = Refuse?.Invoke(context.Request.Url.AbsolutePath);
+                if (refused.HasValue)
+                {
+                    context.Response.StatusCode = refused.Value;
+                    context.Response.Close();
+                    return;
+                }
+
                 byte[] body = null;
                 if (context.Request.HasEntityBody)
                 {

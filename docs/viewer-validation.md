@@ -79,7 +79,7 @@ Each line is one thing to try and what "works" means.
 ### Communication
 
 - [ ] **Local chat** is heard by the second viewer, at say, whisper and shout range.
-- [ ] **IM** both ways; an IM sent while the other is offline arrives at its next login.
+- [ ] **IM** both ways; an IM sent while the other is offline arrives at its next login (harness: `tests/Halcyon.ViewerTests/OfflineMessageTests.cs`: awkward text and order, a friendship offer, no lure stored, an expired row never delivered, a failed acknowledgement keeps the message).
 - [ ] **Group chat:** create a group, invite the other avatar, hold a group chat, leave.
 
 ### World

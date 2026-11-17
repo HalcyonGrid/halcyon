@@ -9,6 +9,11 @@
     <ProjectReference Include="../../../tests/Halcyon.Testing/Halcyon.Testing.csproj" />
   </ItemGroup>
 
+  <!-- The log capture of the service host's contract scaffolding: what a module logs, and what it must not (a token, an address). -->
+  <ItemGroup>
+    <Compile Include="../../../tests/Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CompareNETObjects" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

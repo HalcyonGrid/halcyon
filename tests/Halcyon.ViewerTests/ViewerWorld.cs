@@ -26,6 +26,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
@@ -53,6 +54,7 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         private const string ApertureToken = "viewer-tests-token";
         public const string InventoryToken = "viewer-tests-inventory-token";
+        public const string OfflineToken = "viewer-tests-offline-token-0123456789";
 
         /// <summary>The world the tests run in. Set once the whole run starts; null outside a run.</summary>
         public static ViewerWorld Current { get; private set; }
@@ -62,6 +64,8 @@ namespace Halcyon.IntegrationTests.Viewer
         private ChildProcess m_inventory;
         private ChildProcess m_inventorySecond;
         private RoundRobinProxy m_inventoryProxy;
+        private ChildProcess[] m_offline = new ChildProcess[2];
+        private RoundRobinProxy m_offlineProxy;
         private int m_nextAccount;
 
         public ChildProcess Simulator { get; private set; }
@@ -85,6 +89,11 @@ namespace Halcyon.IntegrationTests.Viewer
 
         /// <summary>The internal port of each copy, as the region is given them.</summary>
         public string[] InventoryControlUrls { get; private set; }
+        /// <summary>The address the regions are given for the offline message service: a round-robin proxy in front of two copies over the one MySQL (ADR 0032), with a lease of 2 seconds so a test can wait it out.</summary>
+        public string OfflineServiceUrl { get; private set; }
+
+        /// <summary>The two copies of the offline message service.</summary>
+        public ChildProcess[] OfflineServices { get { return m_offline; } }
         public int SimulatorPort { get; private set; }
         public Guid RegionId { get; private set; }
 
@@ -159,6 +168,30 @@ namespace Halcyon.IntegrationTests.Viewer
             InventoryControlUrl = inventoryControlUrls[0];
             InventoryControlUrls = inventoryControlUrls;
 
+            // The offline message service, two copies behind a round-robin proxy as the inventory service is: every offline test of every viewer runs against a service
+            // that is scaled out. Settings from the environment, as a container gets them (the token and the connection string are never in the file). A claim's lease
+            // is 2 seconds so that a test of a failed acknowledgement does not wait two minutes.
+            string[] offlineUrls = new string[2];
+            for (int copy = 0; copy < 2; copy++)
+            {
+                int offlinePort = ChildProcess.FreeTcpPort();
+                string offlineDirectory = m_grid.NewDirectory("offline-viewer-");
+                string offlineConfig = Path.Combine(offlineDirectory, "offlinemessages.toml");
+                File.WriteAllText(offlineConfig, "[OfflineMessages]\nlisten_address = \"127.0.0.1\"\nport = " + offlinePort + "\n");
+                m_offline[copy] = m_grid.Own(new ChildProcess("Halcyon.OfflineMessages", "Halcyon.OfflineMessages", offlineDirectory, new[] { "-config=" + offlineConfig },
+                    new Dictionary<string, string>
+                    {
+                        { "HALCYON__OFFLINEMESSAGES__TOKEN", OfflineToken },
+                        { "HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING", HalcyonDatabase.CoreConnectionString },
+                        { "HALCYON__OFFLINEMESSAGES__CLAIM_LEASE_SECONDS", "2" },
+                        { "HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY", "true" },
+                    }));
+                await m_offline[copy].WaitForReady(offlinePort, TimeSpan.FromSeconds(60));
+                offlineUrls[copy] = "http://127.0.0.1:" + offlinePort;
+            }
+            m_offlineProxy = new RoundRobinProxy(ChildProcess.FreeTcpPort(), offlineUrls);
+            OfflineServiceUrl = m_offlineProxy.Url;
+
             SimulatorPort = ChildProcess.FreeTcpPort();
             RegionId = Guid.NewGuid();
             m_aperturePort = aperturePort;
@@ -179,6 +212,11 @@ namespace Halcyon.IntegrationTests.Viewer
             inventory.Set("public_url", InventoryPublicUrl);
             inventory.Set("control_urls", String.Join(",", InventoryControlUrls));
             inventory.Set("token", InventoryToken);
+
+            // The offline message service of this world; the sample's own address is the one the packaged grid uses, which is not where this world's copies listen.
+            IConfig messaging = config.Configs["Messaging"] ?? config.AddConfig("Messaging");
+            messaging.Set("OfflineMessageService", OfflineServiceUrl);
+            messaging.Set("OfflineMessageToken", OfflineToken);
         }
 
         /// <summary>
@@ -212,6 +250,7 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             Current = null;
             m_inventoryProxy?.Dispose();
+            m_offlineProxy?.Dispose();
             m_grid?.Dispose();
             m_grid = null;
         }
@@ -219,7 +258,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The ends of the logs of every process, for a failure message.</summary>
         public string Logs()
         {
-            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail() + "\n" + m_inventorySecond.OutputTail();
+            return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail() + "\n" + m_inventorySecond.OutputTail() + "\n" + m_offline[0].OutputTail() + "\n" + m_offline[1].OutputTail();
         }
 
         /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>

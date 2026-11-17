@@ -70,9 +70,15 @@ Reading the toolkit's source to build them showed the following; none of it is a
   insert, the select and the delete, all name their columns and run unchanged against it (`OfflineMessagesTests` runs them verbatim over rows both
   writers made). What the guarantees of the service do **not** extend to: the page ignores a claim and an expiry, returns every row of an agent
   whatever its age and deletes them all, so a message the service has claimed and not yet had acknowledged is returned and deleted by the page, and
-  never run both against one table at once (the coexistence guide, brief 37 stage 4, says so). Rows the page wrote have a null `expiresAt` (the service expires
+  never run both against one table at once (the coexistence guide, brief 37 stage 4, says so). **A row the service wrote is not safe for the page's reply** (review of stage 2, 2026-11-16): the service stores `<` and `&` raw, the page's reply is
+  built by joining strings, so a service row that contains a `<` (or `&`) makes the page's reply not well-formed, the region drops the agent's whole queue and the page deletes it. **Drain before moving back to the page** (let every waiting
+  message be delivered or expire), and see `docs/offline-messages/api.md` for the one-off conversion. Rows the page wrote have a null `expiresAt` (the service expires
   them at their timestamp plus its system time to live) and get their ids in an unspecified order at the upgrade. Line for `docs/upgrading.md`: run
   `hc-database --upgrade --type core` with the grid stopped; the upgrade rebuilds `offlines` once and removes nothing.
+- **A grid that keeps the toolkit's offline page must empty the service key the sample now sets (2026-11-16, brief 37 stage 3).** `bin/Halcyon.sample.toml` sets `[Messaging] OfflineMessageService = "http://127.0.0.1:8008"` so the packaged grid has offline
+  messages with no URL typed (ADR 0033 point 6). A grid whose own `Halcyon.toml` sets `OfflineMessageURL` for the page, layered over that sample, then has **both** keys: the module does not run and one error names the two keys. The fix is one line in the
+  grid's own file, `OfflineMessageService = ""`. Line for `docs/upgrading.md`. The legacy protocol itself is unchanged on the wire; the region now sets a 15-second timeout on its calls, waits for the root agent before it fetches (closing the
+  twelve-second path in which the region dropped what the page had already deleted), and logs that the page may have deleted the queue when it cannot read a reply. `OfflineMessageURLCompat = "toolkit"` is the opt-in for the bare-`&` hazard below.
 - **WARNING for the upgrade guide: on a toolkit grid, one offline message with a bare `&` destroys every offline
   message of the agent it was for (found in the review of brief 33, 2026-11-16).** The toolkit's offline page
   (`offline.aspx.vb`) stores a message in `offlines.offlineMessage` replacing only `<` by `&lt;`, and writes the stored text

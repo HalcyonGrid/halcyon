@@ -23,7 +23,7 @@ release: a change that breaks it is `/offline/v2/`.
 | `POST /offline/v1/store` | the message object (below) | `200 {"stored":true,"id":N}` or `200 {"stored":false,"reason":R}` |
 | `POST /offline/v1/claim` | `{"agentId":"<uuid>"}` | `200 {"claimId":"<uuid>","messages":[{"id":N, ...the message object}, ...]}` |
 | `POST /offline/v1/ack` | `{"agentId":"<uuid>","claimId":"<uuid>","delivered":[ids],"failed":[ids]}` | `200 {"deleted":n,"released":m}` |
-| `GET /offline/v1/stats` | none | `200 {"stored":n,"claimed":n,"expired":n}` |
+| `GET /offline/v1/stats` | none | `200 {"stored":n,"claimed":n,"expired":n,"exhausted":n}` |
 | `GET /offline/v1/status` | none | `200 {"service":"offline-messages","contract":1}`; touches no database |
 
 The three health paths (`/health/live`, `/health/startup`, `/health/ready`) need no token and are ADR 0028's contract. `status` says which service and contract
@@ -57,7 +57,7 @@ reason, which the region turns into a line for the sender:
 | `not_allowed` | the dialog is not on the list (below), or it is a group message that is not an invitation or a notice |
 | `too_large` | the text is over `max_message_bytes` (UTF-8 bytes: an emoji is four) or the decoded bucket is over `max_bucket_bytes` |
 | `rate_limited` | the sender has made `max_per_sender_per_hour` attempts this hour, or has `max_per_sender_per_agent` messages waiting for this recipient |
-| `mailbox_full` | the recipient has `max_per_agent` messages (claimed ones count); a group notice or a system message first removes the recipient's oldest plain message that no region holds, and only then is refused |
+| `mailbox_full` | the recipient has `max_per_agent` messages (claimed ones count); a group notice or a system message (friend, inventory, `TaskInventoryOffered`, invitation) first removes the recipient's oldest plain message that no region holds, then the oldest message from an object, and only then is refused. The removal and the insert are one transaction: a store that fails never costs a message. A message from an object or a plain message at the cap is refused |
 | `unknown_recipient` | `toAgentId` is not an account (one indexed read of `users`; no password column is selected) |
 
 Order of the checks: the list and the sizes (no database), the sender's hour (a refused attempt still counts), the recipient, the caps.
@@ -65,18 +65,24 @@ Order of the checks: the list and the sizes (no database), the sender's hour (a 
 ### `claim`
 
 Leases up to `claim_batch` (100) of the agent's messages to the caller and returns them in the order stored (`id` order), with a new `claimId`. **A claim deletes
-nothing.** A row is claimable when it is not leased (or its lease, `claim_lease_seconds`, 120, has lapsed), has fewer than `max_attempts` (3) failed attempts,
+nothing.** A row is claimable when it is not leased (or its lease, `claim_lease_seconds`, 120, has lapsed), has been handed out fewer than `max_attempts` (3) times (**every claim counts one attempt**, see below),
 and has not expired. An agent with nothing waiting gets `{"claimId":"...","messages":[]}`. A message that cannot be read (a row the website toolkit wrote with an
-id that is not a UUID, a bucket that is not base64) is **skipped, logged by its id, and released at the cost of one attempt**: it never fails the others, and
+id that is not a UUID, a bucket that is not base64) is **skipped, logged by its id, and released** (its claim already counted an attempt): it never fails the others, and
 it stops being claimed after `max_attempts`.
+
+**Attempts.** `attempts` counts hand-overs: each claim adds one to every row it leases, whether the lease later lapses, the region reports the id `failed`, or the region dies. A row that has been handed out
+`max_attempts` times and is not acknowledged is **never claimed again** and stays until it expires (so a message that kills the region, or one whose acknowledgement never comes, is not redelivered at
+every login for its whole life). The claim that makes the last hand-over logs one warning, with the row's id and the agent's and never the text; `GET /offline/v1/stats` counts such rows as `exhausted`.
+The mailbox of an agent can hold more than `claim_batch` messages: **a region must claim again until a claim returns fewer than `claim_batch` messages**, or the rest wait for the next login.
+A claim never hands out a lure or typing dialog (`RequestTeleport`, `GodLikeRequestTeleport`, `RequestLure`, `StartTyping`, `StopTyping`), even from a row the website toolkit wrote: such a row stays until it expires.
 
 ### `ack`
 
 Tells the service what the region did with a claim. It deletes **exactly** the `delivered` rows that still carry that `claimId` and that agent (`DELETE ... WHERE id IN (...)
-AND toAgentId = ? AND claimId = ?`), and releases the `failed` ones: each loses its claim at once and counts one attempt. An acknowledgement that arrives after
+AND toAgentId = ? AND claimId = ?`), and releases the `failed` ones: each loses its claim at once (the claim already counted the attempt). An acknowledgement that arrives after
 the lease lapsed **and another region claimed the rows** matches nothing: it deletes nothing, releases nothing and is **not an error** (`{"deleted":0,"released":0}`). An id
 named in both lists is deleted. Each list holds at most `claim_batch` ids. A lapsed lease that nobody re-claimed still carries its `claimId`, so a late acknowledgement
-of it deletes correctly. A lapsed lease costs no attempt.
+of it deletes correctly.
 
 ### Errors
 
@@ -93,7 +99,7 @@ of it deletes correctly. A lapsed lease costs no attempt.
 
 Stored (the list, `OfflineRules.IsAllowed`, by the names of `LibreMetaverse.InstantMessageDialog`, not their numbers): an ordinary message
 (`MessageFromAgent`), a message from an object (`MessageFromObject`), the friendship dialogs (`FriendshipOffered`, `FriendshipAccepted`, `FriendshipDeclined`),
-the inventory dialogs (`InventoryOffered`, `InventoryAccepted`, `InventoryDeclined`: an answer goes to a sender who may be offline), `GroupInvitation` and
+the inventory dialogs (`InventoryOffered`, `InventoryAccepted`, `InventoryDeclined`: an answer goes to a sender who may be offline), `TaskInventoryOffered` (an object giving an item), `GroupInvitation` and
 `GroupNotice`. A message **from a group** is stored only as an invitation or a notice.
 
 Never stored: typing (`StartTyping`, `StopTyping`), teleport requests and **lures** (`RequestTeleport`, `RequestLure`), group chat, and every other dialog. (The
@@ -124,10 +130,10 @@ exception types, never a message's text, a name, SQL, a connection string or the
 | messages waiting for one recipient (claimed ones count) | `max_per_agent` | 200 |
 | messages one sender may have waiting for one recipient | `max_per_sender_per_agent` | 20 |
 | store attempts one sender may make in a fixed one-hour window | `max_per_sender_per_hour` | 60 |
-| text, in UTF-8 bytes | `max_message_bytes` | 2048 (a viewer sends at most 1024; the headroom is a notice's `Subject|Message`) |
+| text, in UTF-8 bytes | `max_message_bytes` | 2048 (a viewer sends at most 1024; the headroom is a notice's `Subject|Message`; at most 65535, what the text column holds) |
 | decoded bucket, in bytes | `max_bucket_bytes` | 2048 |
 | a claim's lease | `claim_lease_seconds` | 120 |
-| failed attempts before a message is no longer claimed | `max_attempts` | 3 |
+| hand-overs (claims) before a message is no longer claimed | `max_attempts` | 3 |
 | messages in one claim | `claim_batch` | 100 |
 | each statement | `command_timeout_seconds` | 10 |
 
@@ -152,8 +158,37 @@ that acknowledges. So:
 - a region that dies **between** handing a message over and acknowledging it causes a **repeat** at the next login (the honest, bounded cost of at-least-once);
 - a viewer that drops in the seconds after the region acknowledged can still lose a message that was acknowledged: the region and the viewer are not one transaction.
 
-Messages come back in the order they were stored (`id` order). Rows the toolkit wrote get their ids in an unspecified order when the table is upgraded, so order holds for rows
-the service writes, not for rows it finds.
+Messages come back in `id` order **within one claim**. The id is assigned when the row is inserted, so two senders' messages for one recipient have no defined order between them (one sender's are ordered). A message that
+was released, or whose lease lapsed, comes back with a later claim, after the messages that were claimed after it. Rows the toolkit wrote get their ids in an unspecified order when the table is
+upgraded, so order holds for rows the service writes, not for rows it finds.
+
+## The region's side
+
+`OfflineMessageModule` (a region module) speaks this protocol when `[Messaging] OfflineMessageService` (the base address, or the balancer's) and `OfflineMessageToken` are set; `OfflineMessageURL` keeps the website toolkit's XML
+protocol, and **setting both is a conflict** (the module does not run and the log names both keys; neither set is off, with a warning that names both). What the region does, and what it must:
+
+- **A store is one call, in the background, never retried** (the sender's thread does not wait for it): the region applies the allow-list first, calls `store`, and tells the sender "Message saved.", "Message not saved: their mailbox
+  is full.", "...too many messages sent, try later." or "Message not saved". A failed call is one warning with the agent id and the exception's type, never the address or the token.
+- **Nothing is claimed before the agent is a root agent.** At login the module waits (no thread held) for the avatar to become a root agent in one of its scenes, for the client to close (then it claims nothing), or for
+  `OfflineMessageRootWaitSeconds` (60; then it claims nothing and says so). It then claims, hands each message to the scene's event manager **in order**, collects the ids it handed over and the ids whose handler threw, and calls `ack`
+  with `delivered` and `failed`. It **claims again until a claim adds no message it has not already handed over at this login** (a mailbox can hold more than `claim_batch`; a message that comes back after a failure is released, not
+  delivered twice), at most 20 claims, and **once more after 30 seconds** for a message stored while the first pass ran. A failed `ack` is one warning: the rows keep their lease and come back at the next login.
+- The legacy path gets the same wait (the page deletes what it returns), a 15-second timeout, and a log line that the page may have deleted the queue when it cannot read a reply.
+
+## Trust model
+
+**One token opens every mailbox.** `claim` and `ack` take any `agentId`: nothing ties the caller to a login. A caller with the token (a region, a leaked token, a compromised region) can read any resident's waiting
+messages (account ids are semi-public), delete them with an `ack`, or claim them and sit on them: a claim holds the rows for `claim_lease_seconds` (120) and can be repeated, but **each claim counts an attempt**, so
+the rows run out of attempts after `max_attempts` claims instead of being held for ever. There is **no per-region scoping**, and none is cheap to add: the service cannot know which region an agent is in, and a
+per-region token would need a map of agents to regions that is state of its own. That is ADR 0033's accepted position ("a leak of one token opens one service"). So: **the token is as sensitive as the database credential**
+(it is worth as much as read and write access to every resident's waiting messages), the port is internal and never published, and the token is rotated with `token_previous` ([docs/service-host.md](../service-host.md),
+"Rotating the token") without a gap. `stats` is counts only; `store` tells a token holder whether an id is an account (`unknown_recipient`), which a region already knows.
+
+## Timeouts, retries and `store`
+
+`store` is **not idempotent**: it has no key, and a store that completes after its caller gave up writes the row. The region's timeout (5 seconds by default) is shorter than the service's statement timeout (10), so a
+slow database can leave a row stored while the sender is told "not saved". **A caller must not retry a `store`** (it would write the message twice); an unsent store is the sender's message lost, never a duplicate. A `claim`
+whose reply is lost leaves the rows leased for 120 seconds and costs an attempt: no loss, a late delivery. `ack` is safe to repeat: the second one deletes nothing.
 
 ## Several copies
 
@@ -171,6 +206,9 @@ Run as many copies as the load needs, behind a balancer that keeps no affinity (
   on the new row only) and accepts the small overshoot. No lock of the service's own (a named lock, a `SELECT ... FOR UPDATE` on the user's row) is added. The sender's hourly counter is exact (one upsert).
 - **The purge is idempotent and runs on every copy.** Each batch (`DELETE ... ORDER BY expiresAt, id LIMIT 500`) walks `IDX_expiresAt` in order, so copies lock the same rows in the same
   order: the second takes the next rows or finds them gone, never an error. Every read already ignores an expired row, so correctness never depends on the purge having run.
+- **The purge of the toolkit's own rows has a cost to know.** A row the toolkit wrote has no `expiresAt`, and there is no index on `messageTimestamp`, so each batch of its purge scans every such row (and locks what it scans). Measured
+  by the review: 100,000 expired toolkit rows are purged in 200 batches, **22.7 seconds in total, about 110 ms a batch**, and claims for those agents wait that long; a few thousand rows is a few milliseconds. It is a once-only
+  cost for a grid that migrates a large backlog. The batches stay small (500) so the locks stay short; no index is added for it.
 - **Every comparison of time is the database's** (`UNIX_TIMESTAMP()`): copies need no synchronised clocks.
 - **The per-sender rate counter is a MySQL row**, upserted in one statement, not memory.
 - **No cache and no per-agent state in memory.** The service is reached only by regions through a configured base URL (a balancer is fine); no viewer URL is involved.
@@ -181,5 +219,12 @@ Run as many copies as the load needs, behind a balancer that keeps no affinity (
 
 The page shares the table: its count, insert, select and delete name their columns and run unchanged against the upgraded table (a canary runs them verbatim). It does not
 know claims or expiry: it returns **every** row of an agent whatever its age or lease and deletes them all, so never run it and the service against one table at the same
-time. Moving between them, and what the guarantees belong to, is the coexistence guide (`docs/offline-messages/toolkit-coexistence.md`, written with the region side). The service does
+time.
+
+**A row the service wrote is not safe for the page's reply.** The service stores text as it was sent, raw `<` and `&`. The page writes only `&lt;` for `<` when it stores, and builds its reply to the region by joining
+strings with the stored text as it is, so a service row that contains a `<` (`<3`, `<b>`, a URL in angle brackets) makes the page's reply not well-formed XML: the region then gives up on the whole reply and the page
+**deletes every row of that agent** (it deletes what it was asked for whether or not anything was delivered). A bare `&` does the same, as it does for the page's own rows. So **drain before moving back to the page**: let
+every waiting message be delivered or expire before the regions are pointed at the page again (the coexistence guide, `toolkit-coexistence.md`, has the section). The grids' rows a person must move back with can be
+converted once with `UPDATE offlines SET offlineMessage = REPLACE(REPLACE(offlineMessage, '&', '&amp;'), '<', '&lt;') WHERE expiresAt IS NOT NULL` (the page's own text form: `&amp;` reads back as `&` for the region and `&lt;` as `<`),
+run once with the service stopped; that is an operator's choice and nothing runs it. Moving between them, and what the guarantees belong to, is the coexistence guide (`docs/offline-messages/toolkit-coexistence.md`, written with the region side). The service does
 not speak the page's XML protocol.

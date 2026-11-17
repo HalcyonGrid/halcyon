@@ -23,6 +23,7 @@ namespace Halcyon.OfflineMessages.Tests
         [TestCase(InstantMessageDialog.InventoryOffered)]
         [TestCase(InstantMessageDialog.InventoryAccepted)]
         [TestCase(InstantMessageDialog.InventoryDeclined)]
+        [TestCase(InstantMessageDialog.TaskInventoryOffered)]
         [TestCase(InstantMessageDialog.GroupInvitation)]
         [TestCase(InstantMessageDialog.GroupNotice)]
         public void TheDialogsTheBriefNamesAreStored(InstantMessageDialog dialog)
@@ -50,7 +51,7 @@ namespace Halcyon.OfflineMessages.Tests
                 D(InstantMessageDialog.MessageFromAgent), D(InstantMessageDialog.MessageFromObject),
                 D(InstantMessageDialog.FriendshipOffered), D(InstantMessageDialog.FriendshipAccepted), D(InstantMessageDialog.FriendshipDeclined),
                 D(InstantMessageDialog.InventoryOffered), D(InstantMessageDialog.InventoryAccepted), D(InstantMessageDialog.InventoryDeclined),
-                D(InstantMessageDialog.GroupInvitation), D(InstantMessageDialog.GroupNotice),
+                D(InstantMessageDialog.TaskInventoryOffered), D(InstantMessageDialog.GroupInvitation), D(InstantMessageDialog.GroupNotice),
             };
 
             for (int dialog = 0; dialog <= 255; dialog++)
@@ -77,7 +78,7 @@ namespace Halcyon.OfflineMessages.Tests
             {
                 InstantMessageDialog.FriendshipOffered, InstantMessageDialog.FriendshipAccepted, InstantMessageDialog.FriendshipDeclined,
                 InstantMessageDialog.InventoryOffered, InstantMessageDialog.InventoryAccepted, InstantMessageDialog.InventoryDeclined,
-                InstantMessageDialog.GroupInvitation, InstantMessageDialog.GroupNotice,
+                InstantMessageDialog.TaskInventoryOffered, InstantMessageDialog.GroupInvitation, InstantMessageDialog.GroupNotice,
             })
                 Assert.That(OfflineRules.TtlDays(D(system), settings), Is.EqualTo(90), system.ToString());
         }
@@ -92,6 +93,27 @@ namespace Halcyon.OfflineMessages.Tests
             Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.InventoryOffered)), Is.True);
             Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.MessageFromAgent)), Is.False, "a plain message at the cap is refused");
             Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.MessageFromObject)), Is.False);
+        }
+
+        [TestCase(InstantMessageDialog.RequestTeleport)]
+        [TestCase(InstantMessageDialog.RequestLure)]
+        [TestCase(InstantMessageDialog.GodLikeRequestTeleport)]
+        [TestCase(InstantMessageDialog.StartTyping)]
+        [TestCase(InstantMessageDialog.StopTyping)]
+        public void ALureOrTypingIsNeverDeliveredEvenIfARowOfThatDialogIsInTheTable(InstantMessageDialog dialog)
+        {
+            Assert.That(OfflineRules.IsNeverDelivered(D(dialog)), Is.True, dialog.ToString());
+        }
+
+        [Test]
+        public void EveryDialogOnTheAllowListIsDeliverableAndTheNeverDeliveredSetHoldsNoneOfThem()
+        {
+            foreach (int dialog in Enumerable.Range(0, 256))
+            {
+                if (OfflineRules.IsAllowed((byte)dialog, false) || OfflineRules.IsAllowed((byte)dialog, true))
+                    Assert.That(OfflineRules.IsNeverDelivered((byte)dialog), Is.False, "dialog " + dialog);
+            }
+            Assert.That(OfflineRules.NeverDeliveredDialogs, Is.Not.Empty);
         }
 
         // text on the way in
@@ -138,6 +160,18 @@ namespace Halcyon.OfflineMessages.Tests
             Assert.That(new System.Globalization.StringInfo(cut).LengthInTextElements, Is.EqualTo(64));
             Assert.That(cut.EnumerateRunes().Count(), Is.EqualTo(64), "64 code points, whole");
             Assert.That(OfflineRules.CleanText(cut), Is.EqualTo(cut), "no half of a surrogate pair is left");
+        }
+
+        [Test]
+        public void ANameLosesTheBidiControlsAndTheNextLineCharacterThatSpoofAnotherNameAndAMessageKeepsThem()
+        {
+            string spoof = "Eve\u202EnaH\u202C \u2066x\u2069 \u200Ey\u200F z\u0085w";
+
+            Assert.That(OfflineRules.CleanName(spoof, 64), Is.EqualTo("EvenaH x y zw"));
+            foreach (char c in new[] { '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069', '\u200E', '\u200F', '\u0085' })
+                Assert.That(OfflineRules.CleanName("a" + c + "b", 64), Is.EqualTo("ab"), ((int)c).ToString("X4"));
+            Assert.That(OfflineRules.CleanText(spoof), Is.EqualTo(spoof), "message text is as sent but for the control characters it already loses");
+            Assert.That(OfflineRules.CleanName("caf\u00E9 \U0001F600 \u4E2D", 64), Is.EqualTo("caf\u00E9 \U0001F600 \u4E2D"), "ordinary names are untouched");
         }
 
         [Test]

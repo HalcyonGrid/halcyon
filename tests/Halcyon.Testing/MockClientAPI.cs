@@ -669,6 +669,12 @@ namespace InWorldz.Testing
             InstantMessages.Add(im);
         }
 
+        /// <summary>Raises OnRetrieveInstantMessages as if the viewer had asked for its offline messages (a login does).</summary>
+        public void RaiseRetrieveInstantMessages()
+        {
+            OnRetrieveInstantMessages?.Invoke(this);
+        }
+
         /// <summary>Raises OnInstantMessage as if the viewer had sent the message.</summary>
         public void RaiseInstantMessage(GridInstantMessage im)
         {

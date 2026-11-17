@@ -301,7 +301,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(JsonNode.Parse(after.Body)["messages"].AsArray(), Has.Count.EqualTo(3), "the rows come back once the dead copy's lease lapses");
             Assert.That(Rows(agent), Is.EqualTo(3));
-            Assert.That(Number("SELECT MAX(attempts) FROM offlines WHERE toAgentId = '" + agent + "'"), Is.EqualTo(0), "a lapsed lease costs no attempt");
+            Assert.That(Number("SELECT MAX(attempts) FROM offlines WHERE toAgentId = '" + agent + "'"), Is.EqualTo(2), "two hand-overs, the first to the copy that died: each claim counts an attempt");
         }
     }
 }

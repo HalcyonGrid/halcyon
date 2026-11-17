@@ -134,7 +134,149 @@ namespace Halcyon.IntegrationTests
                 Assert.That(late["deleted"].GetValue<int>(), Is.EqualTo(0), "the rows carry the second claim");
                 Assert.That(Rows(agent), Is.EqualTo(2));
                 Assert.That((await service.Ack(agent, second["claimId"].GetValue<string>(), Service.Ids(second)))["deleted"].GetValue<int>(), Is.EqualTo(2));
-                Assert.That(Number("SELECT IFNULL(MAX(attempts), 0) FROM offlines WHERE toAgentId = '" + agent + "'"), Is.EqualTo(0), "a lapsed lease costs no attempt");
+            }
+        }
+
+        [Test]
+        public async Task AStaleFailedAcknowledgementReleasesNothingAndLeavesTheNewClaimsLeaseIntact()
+        {
+            // The mutation that removes "AND claimId = @claim" from the release passes every other test (review of stage 2, finding 4).
+            using (Service service = new Service(null))
+            {
+                string agent = CreateAccount();
+                long id = (await service.Store(Message(agent)))["id"].GetValue<long>();
+                JsonNode first = await service.Claim(agent);
+                Sql("UPDATE offlines SET claimUntil = UNIX_TIMESTAMP() - 1 WHERE id = " + id);
+                JsonNode second = await service.Claim(agent);
+                long attemptsBefore = Number("SELECT attempts FROM offlines WHERE id = " + id);
+
+                JsonNode late = await service.Ack(agent, first["claimId"].GetValue<string>(), Array.Empty<long>(), new[] { id });
+
+                Assert.That(late["released"].GetValue<int>(), Is.EqualTo(0), "the row carries the second claim");
+                Assert.That(late["deleted"].GetValue<int>(), Is.EqualTo(0));
+                Assert.That(Text("SELECT claimId FROM offlines WHERE id = " + id), Is.EqualTo(second["claimId"].GetValue<string>()), "the second claim's lease is intact");
+                Assert.That(Number("SELECT attempts FROM offlines WHERE id = " + id), Is.EqualTo(attemptsBefore), "and no attempt was added");
+            }
+        }
+
+        [Test]
+        public async Task EveryClaimCountsAnAttemptSoARowNeverAcknowledgedStopsBeingClaimedAndStaysUntilItExpires()
+        {
+            // Review of stage 2, finding 2: a lapsed lease used to cost no attempt, so a message that kills the region, or a region whose ack always fails, was
+            // redelivered at every login for the message's whole life. An attempt is a hand-over: each claim counts one, a failed id adds none of its own.
+            using (Service service = new Service(s => s.MaxAttempts = 3))
+            {
+                string agent = CreateAccount();
+                long id = (await service.Store(Message(agent, "never acknowledged")))["id"].GetValue<long>();
+
+                for (int handOver = 1; handOver <= 3; handOver++)
+                {
+                    JsonNode claim = await service.Claim(agent);
+                    Assert.That(Service.Ids(claim), Is.EqualTo(new[] { id }), "hand-over " + handOver);
+                    Assert.That(Number("SELECT attempts FROM offlines WHERE id = " + id), Is.EqualTo(handOver));
+                    Sql("UPDATE offlines SET claimUntil = UNIX_TIMESTAMP() - 1 WHERE id = " + id);   // the lease lapses: the region died or its ack never came
+                }
+
+                Assert.That(Service.Ids(await service.Claim(agent)), Is.Empty, "three hand-overs and no acknowledgement: no fourth");
+                Assert.That(Rows(agent), Is.EqualTo(1), "the row stays until it expires");
+            }
+        }
+
+        [Test]
+        public async Task ARowThatReachesMaxAttemptsIsLoggedOnceByIdAndCountedAsExhaustedInTheStats()
+        {
+            using (LogCapture log = new LogCapture())
+            using (Service service = new Service(s => s.MaxAttempts = 2))
+            {
+                string agent = CreateAccount();
+                long id = (await service.Store(Message(agent, "the private words of a resident")))["id"].GetValue<long>();
+                long before = JsonNode.Parse((await service.Send(HttpMethod.Get, "/offline/v1/stats", null)).Body)["exhausted"].GetValue<long>();
+
+                for (int i = 0; i < 4; i++)
+                {
+                    await service.Claim(agent);
+                    Sql("UPDATE offlines SET claimUntil = UNIX_TIMESTAMP() - 1 WHERE id = " + id);
+                }
+
+                string text = log.Text();
+                Assert.That(System.Text.RegularExpressions.Regex.Matches(text, "id " + id + " ").Count(m => true), Is.EqualTo(1), "once per row, not once per claim\n" + text);
+                Assert.That(text, Does.Contain("max_attempts").And.Not.Contain("private words"));
+                JsonNode stats = JsonNode.Parse((await service.Send(HttpMethod.Get, "/offline/v1/stats", null)).Body);
+                Assert.That(stats["exhausted"].GetValue<long>(), Is.EqualTo(before + 1), "a row at max_attempts that no region holds is an operator's signal");
+                Assert.That(stats["exhausted"].GetValue<long>(), Is.EqualTo(Number("SELECT COUNT(*) FROM offlines WHERE attempts >= 2 AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) AND COALESCE(expiresAt, messageTimestamp + 90 * 86400) > UNIX_TIMESTAMP()")));
+            }
+        }
+
+        [Test]
+        public async Task ClaimNeverHandsOutALureOrTypingEvenFromARowTheToolkitWroteAndLeavesTheRowAlone()
+        {
+            using (Service service = new Service(null))
+            {
+                string agent = CreateAccount();
+                string insert = "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, parentEstateId, regionId, messageTimestamp, offlineVal) VALUES ";
+                foreach (InstantMessageDialog dialog in new[] { InstantMessageDialog.RequestTeleport, InstantMessageDialog.RequestLure, InstantMessageDialog.GodLikeRequestTeleport, InstantMessageDialog.StartTyping, InstantMessageDialog.StopTyping })
+                {
+                    string id = Guid.NewGuid().ToString();
+                    Sql(insert + "('" + id + "', 'Lurer', '" + agent + "', " + (int)dialog + ", 'false', 'come and see', '" + id + "', '1', '2', '3', 'AAAA', 1, '" + id + "', UNIX_TIMESTAMP(), 0)");
+                }
+                await service.Store(Message(agent, "a real message"));
+
+                JsonNode claim = await service.Claim(agent);
+
+                Assert.That(claim["messages"].AsArray().Select(m => m["message"].GetValue<string>()), Is.EqualTo(new[] { "a real message" }));
+                Assert.That(Rows(agent), Is.EqualTo(6), "the old rows wait for their expiry; nothing deletes them");
+            }
+        }
+
+        [Test]
+        public async Task AFailedInsertNeverDropsAMessageToMakeRoomForNothing()
+        {
+            string agent = CreateAccount();
+            string trigger = "offline_refuses_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            using (Service service = new Service(s => s.MaxPerAgent = 2))
+            {
+                await service.Store(Message(agent, "plain one"));
+                await service.Store(Message(agent, "plain two"));
+                Sql("CREATE TRIGGER " + trigger + " BEFORE INSERT ON offlines FOR EACH ROW BEGIN IF NEW.toAgentId = '" + agent + "' AND NEW.dialogVal = " + (int)InstantMessageDialog.GroupNotice + " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refused'; END IF; END");
+                try
+                {
+                    var reply = await service.Post("/offline/v1/store", Message(agent, "Subject|Body", dialog: (int)InstantMessageDialog.GroupNotice, fromGroup: true));
+
+                    Assert.That(reply.Status, Is.EqualTo(503));
+                    Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND dialogVal = 0"), Is.EqualTo(2), "the plain messages are still there: the removal rolled back with the insert");
+                }
+                finally
+                {
+                    Sql("DROP TRIGGER IF EXISTS " + trigger);
+                }
+            }
+        }
+
+        [Test]
+        public async Task ASystemMessageAtTheCapDisplacesPlainMessagesFirstThenObjectMessagesAndNeverAnotherSystemMessage()
+        {
+            using (Service service = new Service(s => s.MaxPerAgent = 3))
+            {
+                string agent = CreateAccount();
+                long obj1 = (await service.Store(Message(agent, "object one", dialog: (int)InstantMessageDialog.MessageFromObject)))["id"].GetValue<long>();
+                long plain = (await service.Store(Message(agent, "plain")))["id"].GetValue<long>();
+                long obj2 = (await service.Store(Message(agent, "object two", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString())))["id"].GetValue<long>();
+
+                JsonNode first = await service.Store(Message(agent, "friend", dialog: (int)InstantMessageDialog.FriendshipOffered));
+                Assert.That(first["stored"].GetValue<bool>(), Is.True, first.ToJsonString());
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + plain), Is.EqualTo(0), "the plain message went first, though it is not the oldest");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + obj1 + "," + obj2 + ")"), Is.EqualTo(2));
+
+                JsonNode second = await service.Store(Message(agent, "Subject|Body", dialog: (int)InstantMessageDialog.GroupNotice, fromGroup: true));
+                Assert.That(second["stored"].GetValue<bool>(), Is.True, second.ToJsonString());
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + obj1), Is.EqualTo(0), "then the oldest object message");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + obj2), Is.EqualTo(1));
+
+                await service.Store(Message(agent, "inventory", dialog: (int)InstantMessageDialog.InventoryOffered));   // takes obj2's place
+                JsonNode refused = await service.Store(Message(agent, "invitation", dialog: (int)InstantMessageDialog.GroupInvitation, fromGroup: true));
+
+                Assert.That(refused["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"), "three system messages: nothing left that may give way");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND dialogVal IN (0, 19)"), Is.EqualTo(0));
             }
         }
 
@@ -358,6 +500,7 @@ namespace Halcyon.IntegrationTests
         [TestCase(InstantMessageDialog.InventoryOffered, false, true)]
         [TestCase(InstantMessageDialog.InventoryAccepted, false, true)]
         [TestCase(InstantMessageDialog.InventoryDeclined, false, true)]
+        [TestCase(InstantMessageDialog.TaskInventoryOffered, false, true)]
         [TestCase(InstantMessageDialog.GroupInvitation, true, true)]
         [TestCase(InstantMessageDialog.GroupNotice, true, true)]
         [TestCase(InstantMessageDialog.StartTyping, false, false)]
