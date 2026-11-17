@@ -54,13 +54,13 @@ namespace Halcyon.Security
         /// <summary>Every scope the code knows.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
-            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, RegionSelf,
+            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
-            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite,
+            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>

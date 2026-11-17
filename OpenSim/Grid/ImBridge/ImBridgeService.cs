@@ -2,12 +2,14 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using Halcyon.ImBridge.Admin;
 using Halcyon.ImBridge.Data;
 using Halcyon.ImBridge.Grid;
 using Halcyon.ImBridge.Messaging;
 using Halcyon.ImBridge.Offline;
 using Halcyon.ImBridge.Xmpp;
 using Halcyon.ServiceHost;
+using Halcyon.SharedStore;
 using log4net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -21,9 +23,9 @@ namespace Halcyon.ImBridge
     /// XMPP server as the same component; the server accepts several connections for one domain and routes each stanza to one of them at random (verified, brief 40); a stanza
     /// routed to a connection that died silently is lost until the server notices (up to about 78 s measured, about 13 s with <c>net.ipv4.tcp_retries2=5</c> on the server's
     /// container); there is no lock and no standby. The grid-facing half is stateless apart from MySQL: any copy answers any <c>SaveMessage</c>, any command, any delivery. State: the
-    /// <c>im_links</c> table (MySQL), the rate counters (in memory per copy in this version: the bound is the limit times the number of copies; the shared store's are a later
-    /// stage), and one cache, the 60-second account state, whose bound holds with several copies because it is a lifetime, not an invalidation. A job that must run once (the sweep of
-    /// expired pending links) is idempotent on every copy. SIGTERM turns readiness to 503 first (the host), the drain runs, the listeners stop, and then the XMPP stream is closed
+    /// <c>im_links</c> table (MySQL), the rate counters (in the grid's shared store when <c>[SharedStore]</c> names one, so one bound holds for every copy; otherwise in this copy's
+    /// memory, and the bound is the limit times the number of copies), and one cache, the 60-second account state, whose bound holds with several copies because it is a lifetime, not
+    /// an invalidation. The two sweeps (expired pending links, links of blocked accounts) are idempotent on every copy: each row is changed by one conditional statement. SIGTERM turns readiness to 503 first (the host), the drain runs, the listeners stop, and then the XMPP stream is closed
     /// cleanly (<c>&lt;/stream:stream&gt;</c>). <b>The health endpoints never look at the XMPP server</b> (AGENTS.md rule 10): an XMPP outage restarts nothing, and the stream's state is a
     /// log line and <c>GET /im/v1/stream</c>.
     /// <para>
@@ -68,7 +70,11 @@ namespace Halcyon.ImBridge
             {
                 services.AddSingleton(runtime);
                 services.AddHostedService<XmppStreamService>();
+                services.AddHostedService<LinkSweepService>();
             });
+
+            // The operator routes (list, read, revoke): on the bridge's own [AdminApi] listener, which the environment turns on (docs/admin-api.md). No route creates a link.
+            builder.AdminApi(new[] { Admin.ImRoutes.Group(runtime.Store) });
 
             builder.MapRoutes(app =>
             {
@@ -94,8 +100,12 @@ namespace Halcyon.ImBridge
     /// <summary>The parts of one copy of the bridge: its database, its grid clients, its XMPP stream, its messaging logic and its upstream. Built once at start-up.</summary>
     internal sealed class ImBridgeRuntime
     {
-        public ImBridgeRuntime(ImBridgeSettings settings, ImStore store, GridClient grid, ComponentStream stream, BridgeMessenger messenger, OfflineUpstream upstream)
+        private static readonly ILog Log = LogManager.GetLogger(typeof(ImBridgeRuntime));
+
+        public ImBridgeRuntime(ImBridgeSettings settings, ImStore store, GridClient grid, ComponentStream stream, BridgeMessenger messenger, OfflineUpstream upstream,
+            SharedStoreConnection sharedStore = null)
         {
+            SharedStore = sharedStore;
             Settings = settings;
             Store = store;
             Grid = grid;
@@ -112,6 +122,9 @@ namespace Halcyon.ImBridge
         public ComponentStream Stream { get; }
         public BridgeMessenger Messenger { get; }
         public OfflineUpstream Upstream { get; }
+
+        /// <summary>The grid's shared store, or null when none is configured (the rate counters are then in this copy's memory).</summary>
+        public SharedStoreConnection SharedStore { get; }
 
         public static ImBridgeRuntime Create(ImBridgeSettings settings)
         {
@@ -133,8 +146,16 @@ namespace Halcyon.ImBridge
                 PingTimeout = TimeSpan.FromSeconds(settings.PingTimeoutSeconds),
             }, stanza => messenger.HandleStanzaAsync(stanza));
 
-            messenger = new BridgeMessenger(settings, store, grid, stanza => stream.SendAsync(stanza), TimeProvider.System);
-            return new ImBridgeRuntime(settings, store, grid, stream, messenger, new OfflineUpstream(settings));
+            // The rate counters: in the grid's shared store when [SharedStore] names one (one bound for every copy, brief 34), otherwise in this copy's memory (the bound is the limit times the
+            // copies, and the docs say so). A store that is configured and cannot be reached stops the start with a message that names the server and never the connection string.
+            SharedStoreConnection shared = settings.SharedStore.IsConfigured ? SharedStoreConnection.Open(settings.SharedStore, SharedStoreFeatures.Counters, "halcyon-imbridge") : null;
+            IRateCounters counters = shared != null ? new SharedRateCounters(shared) : new MemoryRateCounters(TimeProvider.System);
+            Log.Info(shared != null
+                ? "[IM BRIDGE] Rate counters: in the grid's shared store; one bound holds for every copy."
+                : "[IM BRIDGE] Rate counters: in this copy's memory ([SharedStore] is not set); with several copies the bound is the limit times the number of copies.");
+
+            messenger = new BridgeMessenger(settings, store, grid, stanza => stream.SendAsync(stanza), TimeProvider.System, counters, new InviteClient(settings));
+            return new ImBridgeRuntime(settings, store, grid, stream, messenger, new OfflineUpstream(settings), shared);
         }
     }
 
@@ -166,6 +187,53 @@ namespace Halcyon.ImBridge
             try
             {
                 await m_runtime.Messenger.WhenIdleAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            // The listeners have stopped and the stream is closed: nothing is counting any more.
+            m_runtime.SharedStore?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Runs this copy's sweeps (<see cref="LinkSweeper"/>) every <c>sweep_interval_seconds</c>, after a random first wait so several copies do not start together. Idempotent: any number of
+    /// copies may run it. A failed pass (the database is away) is one log line with the exception's type and the next pass tries again; it never stops the process.
+    /// </summary>
+    internal sealed class LinkSweepService : BackgroundService
+    {
+        private static readonly ILog Log = LogManager.GetLogger(typeof(LinkSweepService));
+
+        private readonly ImBridgeRuntime m_runtime;
+
+        public LinkSweepService(ImBridgeRuntime runtime)
+        {
+            m_runtime = runtime;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            TimeSpan interval = TimeSpan.FromSeconds(m_runtime.Settings.SweepIntervalSeconds);
+            LinkSweeper sweeper = new LinkSweeper(m_runtime.Store);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(Random.Shared.NextDouble() * Math.Min(interval.TotalSeconds, 30)), stoppingToken).ConfigureAwait(false);
+                using (PeriodicTimer timer = new PeriodicTimer(interval))
+                {
+                    do
+                    {
+                        try
+                        {
+                            await sweeper.RunOnceAsync(stoppingToken).ConfigureAwait(false);
+                        }
+                        catch (Exception e) when (!(e is OperationCanceledException && stoppingToken.IsCancellationRequested))
+                        {
+                            Log.Warn("[IM BRIDGE] A sweep of the phone links failed (" + e.GetType().Name + "); it will be tried again.");
+                        }
+                    }
+                    while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
+                }
             }
             catch (OperationCanceledException)
             {

@@ -257,7 +257,7 @@ namespace Halcyon.ImBridge.Tests
                 {
                 }
 
-                string[] lines = log.Text().Split('\n').Where(l => l.StartsWith("[ADMIN API]:")).ToArray();
+                string[] lines = log.Text().Split('\n').Where(l => l.StartsWith("[ADMIN API]:") && l.Contains(" op im.")).ToArray();
                 Assert.That(lines, Has.Length.EqualTo(2));
                 Assert.That(lines[0], Does.Contain("token " + m_writerPrincipal.TokenId).And.Contain("op im.revoke").And.Contain("target " + Avatar).And.Contain("outcome revoked"));
                 Assert.That(lines[1], Does.Contain("outcome refused: not found"));
@@ -280,15 +280,27 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public async Task TheResponsesAreTheGoldenShapes()
+        public async Task TheListIsAGoldenShape()
+        {
+            m_store.LinksByAccount["a-abc12345"] = new ImLink(Avatar, "a-abc12345", LinkState.Active, 1700000000, 1700000100, 1700000200, 0);
+            using HttpResponseMessage list = await Send(HttpMethod.Get, "/v1/im/links", m_reader);
+            GoldenJson.Assert(await list.Content.ReadAsStringAsync(), "im-links-list");
+        }
+
+        [Test]
+        public async Task OneLinkIsAGoldenShape()
+        {
+            m_store.LinksByAccount["a-abc12345"] = new ImLink(Avatar, "a-abc12345", LinkState.Active, 1700000000, 1700000100, 1700000200, 0);
+            using HttpResponseMessage one = await Send(HttpMethod.Get, "/v1/im/links/" + Avatar, m_reader);
+            GoldenJson.Assert(await one.Content.ReadAsStringAsync(), "im-link");
+        }
+
+        [Test]
+        public async Task ARevokeAnswerIsAGoldenShape()
         {
             m_store.AddActiveLink(Avatar, "a-abc12345");
-            using (HttpResponseMessage list = await Send(HttpMethod.Get, "/v1/im/links", m_reader))
-                GoldenJson.Assert(await list.Content.ReadAsStringAsync(), "im-links-list");
-            using (HttpResponseMessage one = await Send(HttpMethod.Get, "/v1/im/links/" + Avatar, m_reader))
-                GoldenJson.Assert(await one.Content.ReadAsStringAsync(), "im-link");
-            using (HttpResponseMessage revoked = await Send(HttpMethod.Delete, "/v1/im/links/" + Avatar, m_writer))
-                GoldenJson.Assert(await revoked.Content.ReadAsStringAsync(), "im-link-revoked");
+            using HttpResponseMessage revoked = await Send(HttpMethod.Delete, "/v1/im/links/" + Avatar, m_writer);
+            GoldenJson.Assert(await revoked.Content.ReadAsStringAsync(), "im-link-revoked");
         }
 
         // ---- the scopes and the docs hold together ------------------------------------------------------------------------------------------
