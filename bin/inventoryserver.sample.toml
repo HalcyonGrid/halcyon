@@ -1,8 +1,8 @@
 # Configuration for the inventory service (Halcyon.InventoryServer, ADR inventory/0002): the grid process that serves
 # the viewer's inventory capabilities from the inventory database. One copy is enough for a grid; several run behind a
 # load balancer with no affinity (docs/inventory/scaling.md): give each the same token, database and [SharedStore] (below),
-# and list one copy's internal port, or the balancer's, in each region's [InventoryService] control_urls (control_url once the
-# region side lands: brief 34 stage 3).
+# and give each region's [InventoryService] control_url one URL: a copy's internal port, or the balancer's (any copy takes any
+# call; the registrations are in the shared store, ADR 0034).
 # Copy this file to inventoryserver.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory)
 # or pass -config=PATH, and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for
 # example HALCYON__INVENTORYSERVER__TOKEN, which is where secrets belong in a container.

@@ -1,8 +1,8 @@
 # 0003. The inventory service runs as several copies behind a balancer
 
-- Status: Accepted
+- Status: Accepted; decisions 1 to 3 amended 2026-11-16 (the owner, ADR 0034): see "Amendment" below
 - Date: 2026-11-16
-- Refines: inventory/0002 (points 4, 6, 8 and 11 are kept; this record adds to how they hold with more than one copy), ADR 0032 (the first service made to meet it)
+- Refines: inventory/0002 (points 4, 6, 8 and 11 are kept; this record adds to how they hold with more than one copy; the amendment below changes the setting in point 4, the logout row of point 5 and point 6), ADR 0032 (the first service made to meet it)
 
 ## Context
 
@@ -31,6 +31,22 @@ ADR 0032 says every grid-side service other than a region runs as several instan
 - Every fetch and every AISv3 answer is read from the store and nothing caches a version, so a fetch that starts after a write was answered, on any copy or in a region, shows it (tested). A fetch is never staler than the database.
 - The failure counts are a deliberate exception to "nothing is stale": a folder or item that failed repeatedly can be empty through one copy and not through another, for the times above.
 - The other two decisions the audit left to the owner: registrations in MySQL (removes the 10-second bound and the need for the regions to list every copy; adds a table), and a region-side list found by name resolution of one name instead of a list of copies (`control_urls = ["http://inventoryserver:8005"]` expanded to every address, which suits Kubernetes' headless services).
+
+## Amendment (2026-11-16, the owner): the registrations move into the grid's shared store
+
+The owner decided that shared state lives in one Valkey or Garnet per grid so that grid servers are about their own logic and not their storage ([ADR 0034](../../adr/0034-grid-shared-state-store.md)). That answers the first of the two "owner questions" above in a way this record had not weighed (a RESP store, with a lifetime on each key, and not a MySQL table) and the second by a different route. This amendment says which decisions it changes and which it keeps.
+
+**Changed:**
+
+- **Decision 1 (the position).** `scaling: shared-state`, not `per-instance with fan-out`. The registrations are `halcyon:invreg:<capability id>` in the shared store with the lease as the key's lifetime; a copy keeps what it read for `registration_cache_seconds` (5 by default, at most 30). This changes inventory/0002 point 6 ("kept in memory"), which is amended in step. Without a `[SharedStore]` the registrations are kept in the process, which is right for one copy.
+- **Decision 2 (the instance header).** Removed. Nothing tells a restart by name any more, because a restarted copy needs nothing: it reads the store. `TEST` still answers `OK 1`.
+- **Decision 3 (the per-copy registrar and the 10-second bound).** Removed. The region sends to **one** URL, `[InventoryService] control_url` (a copy's internal port, or a balancer's), and any copy takes any call. The registrar is back to one queue and one thread, with the 5-second timeout, the 30-second skip, the 60-second renewal and the 180-second lease; it has no peers, no probe and no re-send. `control_urls` was never released and is removed with no deprecation period. The bounds replace "a new or restarted copy has every live registration within 10 seconds": a registration made through any copy is honoured by every copy within **1 second** (a copy remembers an unknown capability for that long), a removal within `registration_cache_seconds`, a new or restarted copy has everything at once, and a store that comes back empty is refilled by the regions' next renewal, within 60 seconds.
+- The state table in `docs/inventory/scaling.md` and inventory/0002 point 5's logout row ("the capability stops working at once") and point 4's setting (`control_urls`) follow: a removal is honoured everywhere within `registration_cache_seconds`, and the 180-second lease still ends a removal that was lost.
+- **The two owner questions of "Consequences"** are answered: the registrations are not in MySQL but in the store, and the region lists one URL that a balancer may front (so no name resolution of a name that stands for every copy is needed).
+
+**Kept as written:** **4** (`shutdown_drain_seconds`: readiness turns `503` at once and the process keeps serving while it drains), **5** (a deadlock reruns the whole write, folders raised in one order), **6** (the failure counts stay per capability and per copy: they are soft state in the cached entry, carried over when a registration is refreshed for the same agent and session and dropped when it is removed or replaced) and **7** (the balancer: no affinity, `/health/ready` on the internal port, 190 seconds), with one addition: a balancer may also front the control port (the overlay's HAProxy has a second front on 8005, not published, which the regions' `control_url` names), because any copy takes any call.
+
+**Added by the store, and stated where it applies:** while the store is unreachable, readiness is unchanged (a store outage restarts nothing, AGENTS.md rule 10), a cached registration is served until the lease it was read with would have ended, an unknown capability answers `503` with `Retry-After: 5`, and `ADDCAP` and `REMCAP` answer `503`; the region's next renewal repairs what was missed.
 
 ## Evidence
 

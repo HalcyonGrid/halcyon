@@ -144,10 +144,13 @@ viewers'**: it serves capability URLs only and is the one to publish or put behi
 public_url` is the address viewers reach it at. **8005 is the regions'**: the control routes, which carry the shared token,
 and the health endpoints (`HALCYON_HEALTHCHECK_URL` points at it). Never publish 8005; nothing outside the grid needs it.
 It reads `/config/inventoryserver.toml` and `HALCYON__INVENTORYSERVER__*` variables over it, so the token and the
-connection string go in the environment (a Secret in Kubernetes). Its only state of consequence is the registrations, in its memory: each region sends them to every copy and sends a
-restarted copy all of them again within about ten seconds (a minute at the outside, by the renewal). Its health looks at nothing outside the process
-(a database outage restarts nothing). The regions need `[InventoryService]` `public_url`, `control_urls` and `token`
-(the Compose file sets them with `HALCYON__INVENTORYSERVICE__*`); a region without them offers no inventory capabilities.
+connection string go in the environment (a Secret in Kubernetes). Its only state of consequence is the registrations, which are in the grid's shared store (the `valkey` service in the Compose grid,
+`HALCYON__SHAREDSTORE__CONNECTION`, [configuration.md](configuration.md#sharedstore); with no store they are in the process's memory
+and only one copy is right): any copy takes any control call, a restarted copy needs nothing sent to it, and each region sends every live
+registration again every minute, which also refills a store that came back empty. Its health looks at nothing outside the process
+(a database or a store outage restarts nothing). The regions need `[InventoryService]` `public_url`, `control_url` (one URL: a copy's
+internal port, or a balancer's) and `token` (the Compose file sets them with `HALCYON__INVENTORYSERVICE__*`); a region without them
+offers no inventory capabilities.
 In the Compose grid the service shares the network namespace of the other Halcyon containers, so the regions reach its
 internal port on `127.0.0.1:8005`, and the `net` container publishes 8004 on the host like the other viewer-facing ports.
 
@@ -164,13 +167,16 @@ It does not start `inventoryserver`; it starts `inventoryserver-1` and `inventor
 namespace) of its own, because every other Halcyon container shares the `net` container's, where two copies would both want 8004
 and 8005, and `inventory-lb`, HAProxy 3.4 (the long-term-support line; `haproxy:3.4.7-alpine3.24` pinned by digest), which
 takes 8004 from the `net` container's published list and sends each request to the next copy, polling each copy's `/health/ready`
-on its internal port every two seconds. The regions are given the balancer's address as `public_url` and both copies in
-`control_urls`. The copies drain for 5 seconds on `docker stop` (`HALCYON__INVENTORYSERVER__SHUTDOWN_DRAIN_SECONDS`). Another
+on its internal port every two seconds. Both copies keep the registrations in the one `valkey` service (the overlay gives each
+`HALCYON__SHAREDSTORE__CONNECTION` and waits for it to be healthy). The regions are given the balancer's address as `public_url` and,
+as `control_url`, the balancer's second front, `http://inventory-lb:8005` (not published: the control routes carry the token), so a
+region sends to one URL and any copy takes the call; there is no fan-out and no re-send when a copy restarts. The copies drain for 5 seconds on `docker stop` (`HALCYON__INVENTORYSERVER__SHUTDOWN_DRAIN_SECONDS`). Another
 balancer does as well if it sends requests in turn with no affinity and polls the same endpoint. It does not combine with
 `compose.dev.yaml`. Ports: `HALCYON_INVENTORY_PORT` (default 8004) is the balancer's published port.
 
-`mise run test:containers` includes `InventoryScaleComposeTests`: MySQL, the two copies and the balancer, under a project name of
-its own and a shifted port, so it can run beside a grid that holds 8004.
+`mise run test:containers` includes `InventoryScaleComposeTests`: MySQL, Valkey, the two copies and the balancer, under a project name of
+its own and a shifted port, so it can run beside a grid that holds 8004. It also registers a capability through the balancer's
+control front, checks that both copies answer it, restarts and empties the Valkey container, and sees the next renewal restore it.
 
 ## The offline message service in a grid
 

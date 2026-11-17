@@ -1,6 +1,6 @@
 # 0002. The inventory service: a grid process that serves AISv3 and the inventory fetch capabilities
 
-- Status: Accepted
+- Status: Accepted; points 4 (`control_urls`), 5 (the logout row) and 6 (state) amended by inventory/0003, as amended by ADR 0034 (one control URL, the registrations in the grid's shared store)
 - Date: 2026-11-15
 - Refines: ADR 0029 (the first service built under its rules), ADR 0027 (whose capability registration it copies); builds on inventory/0001 (MySQL is the only store)
 
