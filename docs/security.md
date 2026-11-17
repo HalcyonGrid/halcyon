@@ -207,5 +207,5 @@ happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account
 ## What this does not do
 
 No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the
-HTML web-login form or of the (unused) LLSD login. The JWT login used by the old remote console is
-checked by the same verifier and is removed with the rest of that code (ADR 0019).
+HTML web-login form or of the (unused) LLSD login. The JWT login of the old remote console and remote admin is
+removed with the rest of that code (ADR 0019); the admin API's login uses the same verifier.

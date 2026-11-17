@@ -114,7 +114,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 29 | Estates: owner, managers, access, bans, covenant, terrain, telehub (viewer tools) | Complete | `EstateManagementModule`, `EstateOwnerMessage` handlers in `LLClientView`; `estate_*`, `estateban`, `telehubs` |
 | 30 | Creating estates and assigning regions to them | Partial | A region with no estate gets a new one at its first start, owned by its master avatar (`MySQLEstateData.LoadEstateSettings`). Sharing one estate between regions means editing `estate_map`, which the toolkit's estate pages do |
 | 31 | Region definitions | Partial | A TOML file per region, or XML served from a URL (`RegionLoaderWebServer`, which the toolkit's `RegXML.aspx` feeds). The `adminapi` source and `/v1/regions` are brief 11 |
-| 32 | Region restart, shutdown, messages | Complete | Viewer estate tools, region console (`restart`, `backup`, `kick user`, `login disable`), remote console. Starting a process is not Halcyon's job (ADR 0020 point 3) |
+| 32 | Region restart, shutdown, messages | Complete | Viewer estate tools, region console (`restart`, `backup`, `kick user`, `login disable`), and the same commands through the admin API's console route. Starting a process is not Halcyon's job (ADR 0020 point 3) |
 | 33 | God tools, kick, freeze, eject | Complete | `GodsModule`, `LandManagementModule`, `EstateManagementModule` |
 | 34 | Teleport, region crossing, landmarks, home | Complete | `AvatarTransitController`, `LureModule`, `RESTInterregionComms`; the viewer tests cover teleport and logout |
 
@@ -157,7 +157,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 50 | Admin interface | Partial | A console in every process, the XML-RPC remote admin and the remote console; the `/v1` API serves health, capabilities and its description so far (brief 10 stage 2 is done) |
+| 50 | Admin interface | Partial | A console in every process; the `/v1` API (login, tokens, and a passthrough to the console in the simulator, the user server and the grid server; [admin-api.md](admin-api.md)). The XML-RPC remote admin, the remote console and their JWTs are removed (brief 10 stage 5). Typed routes are brief 43 |
 | 51 | Backups | Partial | OAR and IAR (`ArchiverModule`, `InventoryArchiverModule`), the `backup` command; database and WHIP backups are the operator's and are not documented |
 | 52 | Moderation and abuse reports | Absent | `LLClientView` has the `UserReport` handler commented out (line 5026); no report capability is offered (`capability-names.txt`) |
 | 53 | User directory and lookup | Partial | The avatar picker and name search work (`GenerateAgentPickerRequestResponse`); an operator cannot list accounts except by SQL or the toolkit |
@@ -201,7 +201,7 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 | 47 | Only estate-wide messages | `POST /v1/announce`: a system message to every online agent, through the messaging server's presence list | M | admin API, messaging server (scaling.md: presence is its weak point) |
 | 48 | `llEmail` does nothing while `[SMTP] enabled` is false | Left as it is: the owner skips mail; the instant-message bridge is the replacement | none | the bridge |
 | 49 | No email of offline messages | Skipped (the bridge) | none | the bridge |
-| 50 | Console per process; XML-RPC remote admin; `/v1` has no routes yet | Briefs 10, 11, 12 | L (briefed) | admin API |
+| 50 | Console per process; `/v1` has login, tokens and the console passthrough, no typed routes yet | Briefs 11, 12, 43 | L (briefed) | admin API |
 | 51 | OAR, IAR and `backup` exist; the rest is undocumented | `docs/backups.md`: what to dump (MySQL core and region databases, WHIP, configuration), restoring, and an OAR schedule | S | none |
 | 52 | "Report Abuse" sends a message nobody handles; nothing is recorded and the resident is told nothing | Handle `UserReport` and offer the report capability; store reporter, subject, region, position, category, summary and a screenshot asset id in a new table; list and close in the API; `show abuse` at the console | M | grid services process, admin API |
 | 53 | An operator cannot list accounts | `GET /v1/users?search=` (brief 11 stage 1) | in 11 | admin API |

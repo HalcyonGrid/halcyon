@@ -110,7 +110,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
-| `doc/` | The JWT setup notes and the remote admin and remote console specs, which go with those interfaces (ADR 0019) |
+| `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019) |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
 | `docs/developing.md` | Running a grid while you work: the developer grid, one service on the host, the debugger, hot reload |
 | `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
