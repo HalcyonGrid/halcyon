@@ -115,10 +115,16 @@ namespace Halcyon.SharedStore
         /// <summary>The inventory service's capability registrations, by capability id.</summary>
         public static readonly SharedKeyNamespace Registration = new SharedKeyNamespace("invreg", SharedKeyRule.Hex);
 
+        /// <summary>
+        /// The instant-message bridge's rate counters and remembered recipients (handoff brief 41): <c>halcyon:imrate:&lt;kind&gt;-&lt;id&gt;</c>, the id a phone account or an avatar id (letters, digits and hyphens),
+        /// or the hex of a hash of a source address, never the address. Every key has a lifetime (a window, or a day for a remembered recipient).
+        /// </summary>
+        public static readonly SharedKeyNamespace ImRate = new SharedKeyNamespace("imrate", SharedKeyRule.Word);
+
         /// <summary>The start-up probe's own keys.</summary>
         public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
 
-        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, Probe };
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, Probe };
 
         /// <summary>Every namespace.</summary>
         public static IReadOnlyList<SharedKeyNamespace> All

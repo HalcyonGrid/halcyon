@@ -1,0 +1,9 @@
+{
+  "avatarId": "11111111-2222-3333-4444-555555555555",
+  "account": "a-abc12345",
+  "state": "active",
+  "createdAt": "2023-11-14T22:13:20\u002B00:00",
+  "activatedAt": "2023-11-14T22:15:00\u002B00:00",
+  "lastUsedAt": "2023-11-14T22:16:40\u002B00:00",
+  "inviteExpiresAt": null
+}

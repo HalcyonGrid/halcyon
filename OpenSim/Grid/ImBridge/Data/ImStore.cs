@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Threading;
@@ -17,6 +18,20 @@ namespace Halcyon.ImBridge.Data
 
     /// <summary>One row of <c>im_links</c>: an avatar and the phone account it is linked to (core upgrade 9).</summary>
     internal sealed record ImLink(Guid AvatarId, string Account, LinkState State, uint CreatedAt, uint? ActivatedAt, uint? LastUsedAt, uint InviteExpiresAt);
+
+    internal enum PendingOutcome
+    {
+        /// <summary>The avatar's row is now a pending link with this account name.</summary>
+        Created,
+
+        /// <summary>The avatar already has a row that is not an expired pending one: <see cref="PendingResult.Existing"/> is it.</summary>
+        AvatarHasLink,
+
+        /// <summary>Another avatar's row holds that account name (draw another).</summary>
+        AccountTaken,
+    }
+
+    internal sealed record PendingResult(PendingOutcome Outcome, ImLink Existing);
 
     /// <summary>An account as the bridge needs it: its name words, and whether the grid's rule says it cannot log in (<see cref="PasswordVerifier.IsBlocked(string, string, string)"/>).</summary>
     internal sealed record AccountInfo(Guid Id, string First, string Last, bool Blocked);
@@ -89,7 +104,12 @@ namespace Halcyon.ImBridge.Data
             {
                 command.Parameters.AddWithValue("@account", account);
                 await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-                    return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadLink(reader) : null;
+                {
+                    ImLink link = await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadLink(reader) : null;
+
+                    // The column's collation folds case and accents, and a phone account is a name the bridge made: only the exact one is the link's, so a look-alike is no one's.
+                    return link != null && String.Equals(link.Account, account, StringComparison.Ordinal) ? link : null;
+                }
             }
         }
 
@@ -139,6 +159,166 @@ namespace Halcyon.ImBridge.Data
                         reader.IsDBNull(4) ? null : reader.GetString(4));
                     return new AccountInfo(id, reader.GetString(0), reader.GetString(1), blocked);
                 }
+            }
+        }
+
+        private async Task<ImLink> ReadOneAsync(MySqlConnection connection, string where, string key, CancellationToken cancellationToken)
+        {
+            await using (MySqlCommand command = Command(connection, "SELECT " + LinkColumns + " FROM im_links WHERE " + where))
+            {
+                command.Parameters.AddWithValue("@key", key);
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                    return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadLink(reader) : null;
+            }
+        }
+
+        /// <summary>One statement with named values; the number of rows it changed (or matched: the driver's default).</summary>
+        private async Task<int> ExecuteAsync(string sql, CancellationToken cancellationToken, params (string Name, object Value)[] values)
+        {
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, sql))
+            {
+                foreach ((string name, object value) in values)
+                    command.Parameters.AddWithValue(name, value);
+                return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        // ---- pairing (brief 41 stage 1 item 6, session B) ----------------------------------------------------------------------------------------------
+
+        /// <summary>How long after its invite expires a pending row is kept (and can still be activated): the sweep deletes it after this, never before.</summary>
+        public const int PendingGraceSeconds = 120;
+
+        /// <summary>
+        /// Takes the avatar's one row as a pending link with a new invite window, atomically (the avatar id is the primary key, so two copies racing for one avatar make one
+        /// row): <see cref="PendingOutcome.Created"/>, or <see cref="PendingOutcome.AvatarHasLink"/> with the row that was there (an unexpired pending row, an active one or a
+        /// revoked one), or <see cref="PendingOutcome.AccountTaken"/> when another avatar's row holds that account name. A pending row whose invite has run out is replaced.
+        /// </summary>
+        public virtual async Task<PendingResult> TryCreatePendingAsync(Guid avatarId, string account, int inviteSeconds, CancellationToken cancellationToken)
+        {
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            {
+                // A pending row that has run out may be replaced, once; anything else is another caller's row. Three rounds cover a row vanishing between the statements.
+                for (int round = 0; round < 3; round++)
+                {
+                    try
+                    {
+                        await using (MySqlCommand insert = Command(connection, "INSERT INTO im_links (avatarId, account, state, createdAt, inviteExpiresAt) VALUES (@avatar, @account, 0, UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + @ttl)"))
+                        {
+                            insert.Parameters.AddWithValue("@avatar", avatarId.ToString());
+                            insert.Parameters.AddWithValue("@account", account);
+                            insert.Parameters.AddWithValue("@ttl", inviteSeconds);
+                            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                            return new PendingResult(PendingOutcome.Created, null);
+                        }
+                    }
+                    catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+                    {
+                        // Either the avatar's row or the account name is taken. An expired pending row of this avatar is deleted (one copy's DELETE wins) and the insert is tried again.
+                        await using (MySqlCommand expired = Command(connection, "DELETE FROM im_links WHERE avatarId = @avatar AND state = 0 AND inviteExpiresAt <= UNIX_TIMESTAMP()"))
+                        {
+                            expired.Parameters.AddWithValue("@avatar", avatarId.ToString());
+                            if (await expired.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0)
+                                continue;
+                        }
+
+                        ImLink existing = await ReadOneAsync(connection, "avatarId = @key", avatarId.ToString(), cancellationToken).ConfigureAwait(false);
+                        if (existing != null)
+                            return new PendingResult(PendingOutcome.AvatarHasLink, existing);
+                        if (await ReadOneAsync(connection, "account = @key", account, cancellationToken).ConfigureAwait(false) != null)
+                            return new PendingResult(PendingOutcome.AccountTaken, null);
+                    }
+                }
+
+                throw new InvalidOperationException("The pending link could not be made.");
+            }
+        }
+
+        /// <summary>Gives a pending row a new account name (the invite API said the first was reserved or taken). False when the row is no longer that pending row, or the name is taken.</summary>
+        public virtual async Task<bool> ReplacePendingAccountAsync(Guid avatarId, string oldAccount, string newAccount, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await ExecuteAsync("UPDATE im_links SET account = @new WHERE avatarId = @avatar AND state = 0 AND account = @old", cancellationToken,
+                    ("@new", newAccount), ("@avatar", avatarId.ToString()), ("@old", oldAccount)).ConfigureAwait(false) > 0;
+            }
+            catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Deletes the avatar's pending row with this account (the invite could not be made, or the reply could not be delivered). Never an active or revoked row.</summary>
+        public virtual async Task<bool> DeletePendingAsync(Guid avatarId, string account, CancellationToken cancellationToken)
+        {
+            return await ExecuteAsync("DELETE FROM im_links WHERE avatarId = @avatar AND account = @account AND state = 0", cancellationToken, ("@avatar", avatarId.ToString()), ("@account", account)).ConfigureAwait(false) > 0;
+        }
+
+        /// <summary>
+        /// Makes a pending row active, for exactly this account: only while its invite has not run out by more than <see cref="PendingGraceSeconds"/>. True when this call did it (a second
+        /// call, from another copy, is false). Sets <c>activatedAt</c> from the database's clock.
+        /// </summary>
+        public virtual async Task<bool> ActivateAsync(string account, CancellationToken cancellationToken)
+        {
+            return await ExecuteAsync("UPDATE im_links SET state = 1, activatedAt = UNIX_TIMESTAMP(), inviteExpiresAt = 0 WHERE account = @account AND state = 0 AND inviteExpiresAt > UNIX_TIMESTAMP() - " + PendingGraceSeconds,
+                cancellationToken, ("@account", account)).ConfigureAwait(false) > 0;
+        }
+
+        /// <summary>Removes the avatar's pending or active row (the resident's <c>unlink</c>); a revoked row stays. True when a row was removed.</summary>
+        public virtual async Task<bool> UnlinkAsync(Guid avatarId, string account, CancellationToken cancellationToken)
+        {
+            return await ExecuteAsync("DELETE FROM im_links WHERE avatarId = @avatar AND account = @account AND state IN (0, 1)", cancellationToken, ("@avatar", avatarId.ToString()), ("@account", account)).ConfigureAwait(false) > 0;
+        }
+
+        /// <summary>Marks a pending or active link revoked (an operator, or the account-state sweep); the row stays so the phone account's name is not reused. True when this call changed it.</summary>
+        public virtual async Task<bool> RevokeAsync(Guid avatarId, CancellationToken cancellationToken)
+        {
+            return await ExecuteAsync("UPDATE im_links SET state = 2, inviteExpiresAt = 0 WHERE avatarId = @avatar AND state IN (0, 1)", cancellationToken, ("@avatar", avatarId.ToString())).ConfigureAwait(false) > 0;
+        }
+
+        /// <summary>Deletes the pending rows whose invite ran out more than <see cref="PendingGraceSeconds"/> ago (idempotent: any number of copies may run it); returns how many this call deleted.</summary>
+        public virtual async Task<int> SweepExpiredPendingAsync(CancellationToken cancellationToken)
+        {
+            return await ExecuteAsync("DELETE FROM im_links WHERE state = 0 AND inviteExpiresAt < UNIX_TIMESTAMP() - " + PendingGraceSeconds, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>Links a page at a time in avatar-id order, optionally of one state, for the operator's list; one more than <paramref name="take"/> is returned so the caller knows whether there is a next page.</summary>
+        public virtual async Task<IReadOnlyList<ImLink>> ListLinksAsync(LinkState? state, int skip, int take, CancellationToken cancellationToken)
+        {
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, "SELECT " + LinkColumns + " FROM im_links" + (state == null ? String.Empty : " WHERE state = @state") + " ORDER BY avatarId LIMIT @take OFFSET @skip"))
+            {
+                if (state != null)
+                    command.Parameters.AddWithValue("@state", (int)state.Value);
+                command.Parameters.AddWithValue("@take", take);
+                command.Parameters.AddWithValue("@skip", skip);
+                List<ImLink> links = new List<ImLink>();
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                        links.Add(ReadLink(reader));
+                }
+
+                return links;
+            }
+        }
+
+        /// <summary>The ids of active links after <paramref name="after"/> in id order, at most <paramref name="take"/> (the account-state sweep walks them in batches).</summary>
+        public virtual async Task<IReadOnlyList<Guid>> ListActiveAvatarsAsync(Guid after, int take, CancellationToken cancellationToken)
+        {
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, "SELECT avatarId FROM im_links WHERE state = 1 AND avatarId > @after ORDER BY avatarId LIMIT @take"))
+            {
+                command.Parameters.AddWithValue("@after", after.ToString());
+                command.Parameters.AddWithValue("@take", take);
+                List<Guid> ids = new List<Guid>();
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                        ids.Add(Guid.Parse(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture)));
+                }
+
+                return ids;
             }
         }
 

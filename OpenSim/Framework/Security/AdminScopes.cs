@@ -34,6 +34,12 @@ namespace Halcyon.Security
         public const string AccessRead = "access:read";
         public const string AccessWrite = "access:write";
 
+        /// <summary>The instant-message bridge's links: listing and reading (handoff brief 41).</summary>
+        public const string ImRead = "im:read";
+
+        /// <summary>The instant-message bridge's links: revoking one (handoff brief 41). No route creates a link.</summary>
+        public const string ImWrite = "im:write";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 
@@ -48,13 +54,13 @@ namespace Halcyon.Security
         /// <summary>Every scope the code knows.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
-            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, RegionSelf,
+            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
-            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite,
+            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>

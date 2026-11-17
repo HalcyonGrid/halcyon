@@ -52,6 +52,13 @@ namespace Halcyon.ImBridge.Offline
                 return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
 
             bool understood = GridImXml.TryParse(body, out SavedIm im);
+
+            // An IM to the service avatar is a command (phone, unlink, status, help): the bridge handles it and answers true, so the region's "Message saved." is the only thing the
+            // sender's viewer adds to the bridge's own reply. It is never relayed upstream: the service avatar never logs in, so nothing would ever read it. The source address is what
+            // the pairing flood limit counts (behind a proxy that is the proxy's).
+            if (understood && messenger.TryAcceptCommand(im, context.Connection.RemoteIpAddress?.ToString() ?? "unknown"))
+                return Raw(StatusCodes.Status200OK, GridImXml.BooleanReply(true), XmlType);
+
             bool phone = understood && await messenger.AvatarToPhoneAsync(im, cancel).ConfigureAwait(false);
 
             if (upstream.Relays)

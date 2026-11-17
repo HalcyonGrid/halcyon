@@ -99,6 +99,21 @@ namespace Halcyon.ImBridge
         /// <summary><c>phone</c> commands an avatar may send an hour (<c>phone_commands_per_hour</c>, 3).</summary>
         public int PhoneCommandsPerHour { get; set; } = 3;
 
+        /// <summary>
+        /// <c>phone</c> commands that make an invite an hour from one source address (<c>pairing_flood_per_hour</c>, 60): what the bridge sees of the caller of <c>SaveMessage</c>, a region's
+        /// address (a proxy's, behind one). A ceiling on how fast any set of avatars can make the XMPP server issue invites.
+        /// </summary>
+        public int PairingFloodPerHour { get; set; } = 60;
+
+        /// <summary>How often each copy sweeps expired pending links and revokes links of blocked accounts (<c>sweep_interval_seconds</c>, 60).</summary>
+        public int SweepIntervalSeconds { get; set; } = 60;
+
+        /// <summary>
+        /// The grid's shared store (<c>[SharedStore]</c>, brief 34): when it is configured the rate counters live there and one bound holds for every copy; with none they are in this
+        /// copy's memory and the bound is the limit times the number of copies.
+        /// </summary>
+        public Halcyon.SharedStore.SharedStoreSettings SharedStore { get; set; } = new Halcyon.SharedStore.SharedStoreSettings();
+
         /// <summary>How long an account-state answer is kept (<c>account_state_cache_seconds</c>, 60): the bound on how long a blocked account keeps sending.</summary>
         public int AccountStateCacheSeconds { get; set; } = 60;
 
@@ -131,6 +146,8 @@ namespace Halcyon.ImBridge
         {
             base.ReadFrom(source);
 
+            SharedStore = Halcyon.SharedStore.SharedStoreSettings.FromConfig(source);
+
             IConfig config = source.Configs[SectionName];
             if (config == null)
                 return;
@@ -157,6 +174,8 @@ namespace Halcyon.ImBridge
             RatePerDay = ReadInt(config, "rate_per_day", RatePerDay);
             NewRecipientsPerHour = ReadInt(config, "new_recipients_per_hour", NewRecipientsPerHour);
             PhoneCommandsPerHour = ReadInt(config, "phone_commands_per_hour", PhoneCommandsPerHour);
+            PairingFloodPerHour = ReadInt(config, "pairing_flood_per_hour", PairingFloodPerHour);
+            SweepIntervalSeconds = ReadInt(config, "sweep_interval_seconds", SweepIntervalSeconds);
             AccountStateCacheSeconds = ReadInt(config, "account_state_cache_seconds", AccountStateCacheSeconds);
             ReconnectMinSeconds = ReadInt(config, "reconnect_min_seconds", ReconnectMinSeconds);
             ReconnectMaxSeconds = ReadInt(config, "reconnect_max_seconds", ReconnectMaxSeconds);
@@ -231,6 +250,15 @@ namespace Halcyon.ImBridge
                 yield return problem;
             foreach (string problem in Range("phone_commands_per_hour", PhoneCommandsPerHour, 1, 1000))
                 yield return problem;
+            foreach (string problem in Range("pairing_flood_per_hour", PairingFloodPerHour, 1, 100000))
+                yield return problem;
+            foreach (string problem in Range("sweep_interval_seconds", SweepIntervalSeconds, 5, 86400))
+                yield return problem;
+            foreach (string problem in SharedStore.Problems())
+                yield return problem;
+            bool anyInviteSetting = !String.IsNullOrWhiteSpace(XmppAdminApiUrl) || !String.IsNullOrWhiteSpace(XmppAdminUser) || !String.IsNullOrEmpty(XmppAdminPassword);
+            if (anyInviteSetting && (String.IsNullOrWhiteSpace(XmppAdminApiUrl) || String.IsNullOrWhiteSpace(XmppAdminUser) || String.IsNullOrEmpty(XmppAdminPassword)))
+                yield return "[ImBridge] xmpp_admin_api_url, xmpp_admin_user and xmpp_admin_password go together (set all three, or none: the phone command then says pairing is not set up).";
             foreach (string problem in Range("account_state_cache_seconds", AccountStateCacheSeconds, 0, 3600))
                 yield return problem;
             foreach (string problem in Range("reconnect_min_seconds", ReconnectMinSeconds, 1, 300))

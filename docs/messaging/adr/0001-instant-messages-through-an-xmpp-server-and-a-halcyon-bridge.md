@@ -95,3 +95,15 @@ The spike of point 9 was run the same day (handoff brief 40): a hand-written com
 - The operator runs, besides the stock server and the bridge, one scheduled job (the queue cleanup) and sets `registration_timeout: infinity` (the default allows one registration per source address per ten minutes, and behind a proxy every resident shares an address).
 - The server's `/api` listener carries a dedicated credential and sends `Access-Control-Allow-Origin: *`: it is kept off every public listener. An `ip` entry in `api_permissions`' `who` list is ORed with the credential and lets any caller from that range in with none, so the restriction is the listener's bind address instead.
 - The design note is updated section by section; no other record changes.
+
+## Amendment 2 (2026-11-17, handoff brief 41 session B): no pairing code, and how a link becomes active
+
+The text above is not edited. Two things in it were decided differently when pairing was built, and neither changes a decision the owner took.
+
+- **Point 6 says "pairing-code hashes and rate counters live in the shared store".** There is **no pairing code**. The invite's token is the single-use, ten-minute secret and the XMPP server keeps it; the bridge never sees a token except in the server's answer, in the one reply that carries the link, and never stores or
+  logs it. The shared store holds the rate counters only. The row in `im_links` (one per avatar, the avatar id its primary key) is the claim that makes two `phone` commands at once, from one copy or two, one invite.
+- **Point 6 and the design note say the bridge notices that the invite was redeemed.** It does not: a link becomes active at the **first message or presence the server delivers to the component from exactly the invited account** (the bare address, whatever the resource and the case), so the resident is told in the in-world reply to
+  send any message from the app to the service contact when the account exists. The reason is point 8: with several connections for one component domain the server routes each stanza to one of them at random, so a copy that sent a probe to the new account cannot read the bounce that says the account does not exist,
+  and the table has no column to agree on one. What the first stanza proves is that the holder of the invited account, which only the invite could create, speaks to the bridge; the row is found by that account and by nothing in the stanza.
+
+The point 6 exposure stands unchanged (a watcher of the viewer's UDP circuit could redeem the invite first); the in-world notice of activation is how the resident finds out. `docs/in-world-messaging.md` section 12.3 is the account of what was built.

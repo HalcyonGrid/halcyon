@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -270,13 +271,20 @@ namespace Halcyon.ImBridge.Tests
         }
     }
 
-    /// <summary>The bridge's database, in memory: links, accounts and mutes a test sets, and a failure it can switch on.</summary>
+    /// <summary>
+    /// The bridge's database, in memory: links, accounts and mutes a test sets, and a failure it can switch on. The pairing methods do what the SQL does (one row per avatar, a unique
+    /// account, every change conditional on the state it expects) under one lock, on the database's clock, which here is <see cref="Clock"/>.
+    /// </summary>
     internal sealed class FakeImStore : ImStore
     {
-        public FakeImStore() : base("Server=never-opened;Database=none;")
+        private readonly object m_lock = new object();
+
+        public FakeImStore(TimeProvider clock = null) : base("Server=never-opened;Database=none;")
         {
+            Clock = clock ?? TimeProvider.System;
         }
 
+        public TimeProvider Clock { get; }
         public Dictionary<string, ImLink> LinksByAccount { get; } = new Dictionary<string, ImLink>();
         public Dictionary<Guid, AccountInfo> Accounts { get; } = new Dictionary<Guid, AccountInfo>();
         public HashSet<(Guid Recipient, Guid Sender)> Mutes { get; } = new HashSet<(Guid, Guid)>();
@@ -284,26 +292,35 @@ namespace Halcyon.ImBridge.Tests
         public bool Down { get; set; }
         public List<Guid> Touched { get; } = new List<Guid>();
 
+        private uint Now { get { return (uint)Clock.GetUtcNow().ToUnixTimeSeconds(); } }
+
         public void AddActiveLink(Guid avatar, string account, LinkState state = LinkState.Active)
         {
             LinksByAccount[account] = new ImLink(avatar, account, state, 1, null, null, 0);
         }
 
+        public void AddPending(Guid avatar, string account, long inviteExpiresAt)
+        {
+            LinksByAccount[account] = new ImLink(avatar, account, LinkState.Pending, 1, null, null, (uint)inviteExpiresAt);
+        }
+
+        public ImLink LinkOf(Guid avatar)
+        {
+            lock (m_lock)
+                return LinksByAccount.Values.FirstOrDefault(l => l.AvatarId == avatar);
+        }
+
         public override Task<ImLink> GetLinkByAccountAsync(string account, CancellationToken cancellationToken)
         {
             Fail();
-            return Task.FromResult(LinksByAccount.TryGetValue(account, out ImLink link) ? link : null);
+            lock (m_lock)
+                return Task.FromResult(LinksByAccount.TryGetValue(account, out ImLink link) ? link : null);
         }
 
         public override Task<ImLink> GetLinkByAvatarAsync(Guid avatarId, CancellationToken cancellationToken)
         {
             Fail();
-            foreach (ImLink link in LinksByAccount.Values)
-            {
-                if (link.AvatarId == avatarId)
-                    return Task.FromResult(link);
-            }
-            return Task.FromResult<ImLink>(null);
+            return Task.FromResult(LinkOf(avatarId));
         }
 
         public override Task<bool> IsMutedAsync(Guid recipient, Guid sender, CancellationToken cancellationToken)
@@ -325,6 +342,115 @@ namespace Halcyon.ImBridge.Tests
             lock (Touched)
                 Touched.Add(avatarId);
             return Task.CompletedTask;
+        }
+
+        public override Task<PendingResult> TryCreatePendingAsync(Guid avatarId, string account, int inviteSeconds, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                ImLink existing = LinkOf(avatarId);
+                if (existing != null && existing.State == LinkState.Pending && existing.InviteExpiresAt <= Now)
+                {
+                    LinksByAccount.Remove(existing.Account);
+                    existing = null;
+                }
+
+                if (existing != null)
+                    return Task.FromResult(new PendingResult(PendingOutcome.AvatarHasLink, existing));
+                if (LinksByAccount.ContainsKey(account))
+                    return Task.FromResult(new PendingResult(PendingOutcome.AccountTaken, null));
+
+                LinksByAccount[account] = new ImLink(avatarId, account, LinkState.Pending, Now, null, null, Now + (uint)inviteSeconds);
+                return Task.FromResult(new PendingResult(PendingOutcome.Created, null));
+            }
+        }
+
+        public override Task<bool> ReplacePendingAccountAsync(Guid avatarId, string oldAccount, string newAccount, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                if (!LinksByAccount.TryGetValue(oldAccount, out ImLink link) || link.AvatarId != avatarId || link.State != LinkState.Pending || LinksByAccount.ContainsKey(newAccount))
+                    return Task.FromResult(false);
+                LinksByAccount.Remove(oldAccount);
+                LinksByAccount[newAccount] = link with { Account = newAccount };
+                return Task.FromResult(true);
+            }
+        }
+
+        public override Task<bool> DeletePendingAsync(Guid avatarId, string account, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                if (LinksByAccount.TryGetValue(account, out ImLink link) && link.AvatarId == avatarId && link.State == LinkState.Pending)
+                    return Task.FromResult(LinksByAccount.Remove(account));
+                return Task.FromResult(false);
+            }
+        }
+
+        public override Task<bool> ActivateAsync(string account, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                if (!LinksByAccount.TryGetValue(account, out ImLink link) || link.State != LinkState.Pending || (long)link.InviteExpiresAt + PendingGraceSeconds <= Now)
+                    return Task.FromResult(false);
+                LinksByAccount[account] = link with { State = LinkState.Active, ActivatedAt = Now, InviteExpiresAt = 0 };
+                return Task.FromResult(true);
+            }
+        }
+
+        public override Task<bool> UnlinkAsync(Guid avatarId, string account, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                if (LinksByAccount.TryGetValue(account, out ImLink link) && link.AvatarId == avatarId && link.State != LinkState.Revoked)
+                    return Task.FromResult(LinksByAccount.Remove(account));
+                return Task.FromResult(false);
+            }
+        }
+
+        public override Task<bool> RevokeAsync(Guid avatarId, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                ImLink link = LinkOf(avatarId);
+                if (link == null || link.State == LinkState.Revoked)
+                    return Task.FromResult(false);
+                LinksByAccount[link.Account] = link with { State = LinkState.Revoked, InviteExpiresAt = 0 };
+                return Task.FromResult(true);
+            }
+        }
+
+        public override Task<int> SweepExpiredPendingAsync(CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+            {
+                string[] gone = LinksByAccount.Values.Where(l => l.State == LinkState.Pending && (long)l.InviteExpiresAt + PendingGraceSeconds < Now).Select(l => l.Account).ToArray();
+                foreach (string account in gone)
+                    LinksByAccount.Remove(account);
+                return Task.FromResult(gone.Length);
+            }
+        }
+
+        public override Task<IReadOnlyList<ImLink>> ListLinksAsync(LinkState? state, int skip, int take, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+                return Task.FromResult<IReadOnlyList<ImLink>>(LinksByAccount.Values.Where(l => state == null || l.State == state).OrderBy(l => l.AvatarId.ToString(), StringComparer.Ordinal).Skip(skip).Take(take).ToList());
+        }
+
+        public override Task<IReadOnlyList<Guid>> ListActiveAvatarsAsync(Guid after, int take, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (m_lock)
+                return Task.FromResult<IReadOnlyList<Guid>>(LinksByAccount.Values.Where(l => l.State == LinkState.Active && String.CompareOrdinal(l.AvatarId.ToString(), after.ToString()) > 0)
+                    .Select(l => l.AvatarId).OrderBy(g => g.ToString(), StringComparer.Ordinal).Take(take).ToList());
         }
 
         private void Fail()

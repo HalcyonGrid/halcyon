@@ -124,6 +124,9 @@ services:
       # server trusts (trustednetworks.txt).
       # How often the stream pings the server's domain (seconds; 0 is off): it notices a connection whose peer went silent without a reset.
       HALCYON__IMBRIDGE__PING_INTERVAL_SECONDS: ${HALCYON_IMBRIDGE_PING_SECONDS:-15}
+      # The rate counters are kept in the grid's shared store (the valkey service; the password is its test grid throwaway), so one bound holds however many copies of the bridge
+      # run. Left out, they are kept in each copy's memory and the bound is the limit times the number of copies (docs/in-world-messaging.md).
+      HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
       HALCYON__IMBRIDGE__USER_SERVER_URL: http://127.0.0.1:8002
       HALCYON__IMBRIDGE__GRID_SERVER_URL: http://127.0.0.1:8001
     volumes:
@@ -136,6 +139,8 @@ services:
         condition: service_started
       db-init-core:
         condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
 
   # The regions send their offline IMs to the bridge, not to the offline message service (a region cannot use both). Nothing waits for the bridge: a
   # region whose offline URL is not answering tells the sender "Message not saved" and carries on.

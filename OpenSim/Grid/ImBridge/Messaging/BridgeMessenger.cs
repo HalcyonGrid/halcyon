@@ -58,11 +58,15 @@ namespace Halcyon.ImBridge.Messaging
         private readonly string m_phoneDomain;
         private readonly AccountStateCache m_accounts;
         private readonly RateLimits m_rates;
-        private readonly object m_chainLock = new object();
-        private readonly Dictionary<string, Task> m_chains = new Dictionary<string, Task>();
+        private readonly SerialQueue m_queue = new SerialQueue("[IM BRIDGE] A message from a phone could not be handled");
+        private readonly PairingService m_pairing;
         private readonly ConcurrentDictionary<string, bool> m_introduced = new ConcurrentDictionary<string, bool>();
 
-        public BridgeMessenger(ImBridgeSettings settings, ImStore store, GridClient grid, Func<XElement, Task<bool>> send, TimeProvider time)
+        /// <param name="counters">The rate counters: the shared store's when the grid has one, otherwise this copy's memory (null).</param>
+        /// <param name="invites">The XMPP server's invite API; null is one that is not set up (a <c>phone</c> command is then answered with a notice).</param>
+        /// <param name="nameGenerator">Makes a phone account name; null is the random one of decision 7. A test passes its own.</param>
+        public BridgeMessenger(ImBridgeSettings settings, ImStore store, GridClient grid, Func<XElement, Task<bool>> send, TimeProvider time, IRateCounters counters = null,
+            InviteClient invites = null, Func<string> nameGenerator = null)
         {
             m_settings = settings;
             m_store = store;
@@ -72,7 +76,23 @@ namespace Halcyon.ImBridge.Messaging
             m_componentDomain = settings.EffectiveComponentDomain;
             m_phoneDomain = settings.XmppDomain.Trim().ToLowerInvariant();
             m_accounts = new AccountStateCache(TimeSpan.FromSeconds(settings.AccountStateCacheSeconds), time);
-            m_rates = new RateLimits(settings, time);
+            m_rates = new RateLimits(settings, counters ?? new MemoryRateCounters(time));
+            m_pairing = new PairingService(settings, store, grid, invites ?? new InviteClient(new ImBridgeSettings()), m_rates, m_accounts, send, time, nameGenerator);
+        }
+
+        /// <summary>The account-state cache (60 seconds, ADR messaging/0001 point 7), shared with the pairing commands.</summary>
+        internal AccountStateCache Accounts { get { return m_accounts; } }
+
+        /// <summary>
+        /// Takes a region's offline IM when it is a command to the service avatar (<c>phone</c>, <c>unlink</c>, <c>status</c>, <c>help</c>, anything else): the command is handled in the
+        /// background and its reply goes to the sender as an IM from the service avatar. True when the IM was a command and so is consumed (never stored, never relayed).
+        /// </summary>
+        public bool TryAcceptCommand(SavedIm im, string source)
+        {
+            if (!m_pairing.IsCommand(im))
+                return false;
+            m_pairing.Accept(im, source);
+            return true;
         }
 
         // ---- an avatar's IM to a phone -------------------------------------------------------------------------------------------------------------
@@ -91,6 +111,10 @@ namespace Halcyon.ImBridge.Messaging
 
                 AccountInfo account = await m_accounts.GetAsync(im.ToAgentId, id => m_store.GetAccountAsync(id, cancellationToken)).ConfigureAwait(false);
                 if (account == null || account.Blocked)
+                    return false;
+
+                // The region does not send an IM the recipient muted; if one arrives anyway it is not passed on, and the sender learns nothing (the same answer as for an avatar with no phone).
+                if (await m_store.IsMutedAsync(im.ToAgentId, im.FromAgentId, cancellationToken).ConfigureAwait(false))
                     return false;
 
                 string text = Stanzas.Clean(im.Message);
@@ -167,24 +191,17 @@ namespace Halcyon.ImBridge.Messaging
                 case "iq":
                     await HandleIqAsync(stanza).ConfigureAwait(false);
                     break;
-                default:
-                    // presence (a subscribe, a directed or an unavailable presence): accepted, never answered with an error; friends' presence is stage 2.
+                case "presence":
+                    HandlePresence(stanza);
                     break;
             }
         }
 
-        /// <summary>Completes when every message accepted so far has been handled (a clean stop waits on it; so do the tests).</summary>
+        /// <summary>Completes when every message and command accepted so far has been handled (a clean stop waits on it; so do the tests).</summary>
         public async Task WhenIdleAsync()
         {
-            while (true)
-            {
-                Task[] pending;
-                lock (m_chainLock)
-                    pending = m_chains.Values.ToArray();
-                if (pending.Length == 0)
-                    return;
-                await Task.WhenAll(pending).ConfigureAwait(false);
-            }
+            await m_queue.WhenIdleAsync().ConfigureAwait(false);
+            await m_pairing.WhenIdleAsync().ConfigureAwait(false);
         }
 
         private async Task HandleIqAsync(XElement iq)
@@ -228,36 +245,37 @@ namespace Halcyon.ImBridge.Messaging
 
             string phone = Stanzas.Bare(from);
             string contact = Stanzas.Bare(to);
-            Enqueue(account, () => ProcessPhoneMessageAsync(account, phone, contact, contactLocal, hasFile ? null : Stanzas.Clean(body)));
+            m_queue.Enqueue(account, () => ProcessPhoneMessageAsync(account, phone, contact, contactLocal, hasFile ? null : Stanzas.Clean(body)));
         }
 
-        private void Enqueue(string account, Func<Task> work)
+        /// <summary>
+        /// A presence from the phone to the component (a subscribe to a contact, a directed presence) is an answer to nothing and gets none; it is also a stanza from the exact account, so a
+        /// pending link for that account is finished by it, like a message. Presence of any other kind is ignored.
+        /// </summary>
+        private void HandlePresence(XElement presence)
         {
-            lock (m_chainLock)
-            {
-                Task previous = m_chains.TryGetValue(account, out Task last) ? last : Task.CompletedTask;
-                Task chained = previous.ContinueWith(_ => RunSafely(work), TaskScheduler.Default).Unwrap();
-                m_chains[account] = chained;
-                chained.ContinueWith(done =>
-                {
-                    lock (m_chainLock)
-                    {
-                        if (m_chains.TryGetValue(account, out Task current) && ReferenceEquals(current, done))
-                            m_chains.Remove(account);
-                    }
-                }, TaskScheduler.Default);
-            }
+            string type = Stanzas.TypeOf(presence);
+            if (type.Length != 0 && type != "subscribe")
+                return;
+
+            string from = (string)presence.Attribute("from");
+            string to = (string)presence.Attribute("to");
+            if (String.IsNullOrEmpty(from) || String.IsNullOrEmpty(to) || Stanzas.DomainOf(from) != m_phoneDomain || Stanzas.DomainOf(to) != m_componentDomain)
+                return;
+
+            string account = Stanzas.LocalOf(from);
+            if (account.Length == 0)
+                return;
+            m_queue.Enqueue(account, () => FinishPendingLinkAsync(account));
         }
 
-        private static async Task RunSafely(Func<Task> work)
+        private async Task FinishPendingLinkAsync(string account)
         {
-            try
+            using (CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
             {
-                await work().ConfigureAwait(false);
-            }
-            catch (Exception e)
-            {
-                Log.Warn("[IM BRIDGE] A message from a phone could not be handled (" + e.GetType().Name + ").");
+                ImLink link = await m_store.GetLinkByAccountAsync(account, limit.Token).ConfigureAwait(false);
+                if (link != null && link.State == LinkState.Pending)
+                    await m_pairing.ActivateAsync(link, limit.Token).ConfigureAwait(false);
             }
         }
 
@@ -282,9 +300,24 @@ namespace Halcyon.ImBridge.Messaging
         private async Task DeliverPhoneMessageAsync(string account, string phone, string contact, string contactLocal, string text, CancellationToken token)
         {
             ImLink link = await m_store.GetLinkByAccountAsync(account, token).ConfigureAwait(false);
+            if (link != null && link.State == LinkState.Pending)
+            {
+                // The first stanza from the exact account the bridge invited finishes the link (docs/in-world-messaging.md section 7). It is the account in the server's own from
+                // address that counts: no other account's stanza reaches this row, because the row is found by that account and no other.
+                link = await m_pairing.ActivateAsync(link, token).ConfigureAwait(false);
+                if (link != null && link.State == LinkState.Active && contactLocal == m_pairing.ServiceContactLocal)
+                    return;   // the message that finished the link was to the service contact: the welcome notice was its answer
+            }
+
             if (link == null || link.State != LinkState.Active)
             {
                 Log.Debug("[IM BRIDGE] A message from an account with no active link was ignored.");
+                return;
+            }
+
+            if (contactLocal == m_pairing.ServiceContactLocal)
+            {
+                await Notice(phone, contact, "This chat is the link itself. To message an avatar, write to that avatar's contact.").ConfigureAwait(false);
                 return;
             }
 
@@ -302,7 +335,7 @@ namespace Halcyon.ImBridge.Messaging
                 return;
             }
 
-            if (!m_rates.TryMessage(account))
+            if (!await m_rates.TryMessageAsync(account, token).ConfigureAwait(false))
             {
                 await Notice(phone, contact, "You are sending too many messages. Try again in a minute.").ConfigureAwait(false);
                 return;
@@ -322,7 +355,7 @@ namespace Halcyon.ImBridge.Messaging
                 return;
             }
 
-            if (!m_rates.TryRecipient(account, recipient.Id))
+            if (!await m_rates.TryRecipientAsync(account, recipient.Id, token).ConfigureAwait(false))
             {
                 await Notice(phone, contact, "You are sending too many messages. Try again in a minute.").ConfigureAwait(false);
                 return;
