@@ -93,6 +93,31 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
+        /// A configuration with no [Economy] section is a free economy (brief 38, H3): the currency module used to read the
+        /// section before checking it and the whole simulator died with a NullReferenceException (exit 134).
+        /// </summary>
+        [Test]
+        public async Task ASimulatorWithNoEconomySectionStartsAsAFreeEconomy()
+        {
+            int httpPort = ChildProcess.FreeTcpPort();
+            int regionPort = ChildProcess.FreeUdpPort();
+
+            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), null,
+                config => config.Configs.Remove(config.Configs["Economy"]));
+            m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
+
+            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
+            await Task.Delay(TimeSpan.FromSeconds(10));
+
+            Assert.That(m_simulator.HasExited, Is.False, "The simulator exited after start-up.\n" + m_simulator.OutputTail());
+            string output = m_simulator.Output();
+            Assert.That(output, Does.Contain("[CURRENCY]"), m_simulator.OutputTail());
+            Assert.That(output, Does.Contain("No economy is configured"), m_simulator.OutputTail());
+            Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED"), m_simulator.OutputTail());
+        }
+
+        /// <summary>
         /// Aperture is mandatory (ADR 0027 point 9): a simulator whose configuration has no
         /// aperture_server_caps_token stops at start-up and the log names the setting.
         /// </summary>
