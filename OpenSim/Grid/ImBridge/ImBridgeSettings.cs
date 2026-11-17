@@ -185,6 +185,9 @@ namespace Halcyon.ImBridge
             PhoneCommandsPerHour = ReadInt(config, "phone_commands_per_hour", PhoneCommandsPerHour);
             PairingFloodPerHour = ReadInt(config, "pairing_flood_per_hour", PairingFloodPerHour);
             SweepIntervalSeconds = ReadInt(config, "sweep_interval_seconds", SweepIntervalSeconds);
+            CommandRatePerMinute = ReadInt(config, "command_rate_per_minute", CommandRatePerMinute);
+            InboundRatePerPairPerMinute = ReadInt(config, "inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute);
+            InboundRatePerRecipientPerMinute = ReadInt(config, "inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute);
             AccountStateCacheSeconds = ReadInt(config, "account_state_cache_seconds", AccountStateCacheSeconds);
             ReconnectMinSeconds = ReadInt(config, "reconnect_min_seconds", ReconnectMinSeconds);
             ReconnectMaxSeconds = ReadInt(config, "reconnect_max_seconds", ReconnectMaxSeconds);
@@ -262,6 +265,12 @@ namespace Halcyon.ImBridge
             foreach (string problem in Range("pairing_flood_per_hour", PairingFloodPerHour, 1, 100000))
                 yield return problem;
             foreach (string problem in Range("sweep_interval_seconds", SweepIntervalSeconds, 5, 86400))
+                yield return problem;
+            foreach (string problem in Range("command_rate_per_minute", CommandRatePerMinute, 1, 10000))
+                yield return problem;
+            foreach (string problem in Range("inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute, 1, 10000))
+                yield return problem;
+            foreach (string problem in Range("inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute, 1, 100000))
                 yield return problem;
             foreach (string problem in SharedStore.Problems())
                 yield return problem;

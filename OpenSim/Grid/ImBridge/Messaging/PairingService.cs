@@ -35,6 +35,9 @@ namespace Halcyon.ImBridge.Messaging
         /// <summary>Names the invite API may be asked for before a <c>phone</c> command gives up (decision 7: three tries).</summary>
         private const int NameTries = 3;
 
+        /// <summary>Commands from one avatar that may wait behind the one being handled; one more drops the oldest (<see cref="SerialQueue"/>).</summary>
+        private const int MaxQueuedCommands = 50;
+
         private const string Alphabet = "abcdefghijklmnopqrstuvwxyz234567";
 
         private readonly ImBridgeSettings m_settings;
@@ -49,7 +52,7 @@ namespace Halcyon.ImBridge.Messaging
         private readonly Guid m_serviceId;
         private readonly string m_componentDomain;
         private readonly string m_phoneDomain;
-        private readonly SerialQueue m_queue = new SerialQueue("[IM BRIDGE] A command to the service avatar could not be handled");
+        private readonly SerialQueue m_queue = new SerialQueue("[IM BRIDGE] A command to the service avatar could not be handled", MaxQueuedCommands);
         private string m_serviceName;
 
         public PairingService(ImBridgeSettings settings, ImStore store, GridClient grid, InviteClient invites, RateLimits rates, AccountStateCache accounts, Func<XElement, Task<bool>> send,
@@ -96,7 +99,7 @@ namespace Halcyon.ImBridge.Messaging
         {
             Guid avatar = im.FromAgentId;
             string text = im.Message ?? String.Empty;
-            m_queue.Enqueue("c-" + avatar.ToString("D"), () => HandleAsync(avatar, text, source));
+            m_queue.Enqueue("c-" + avatar.ToString("D"), () => HandleAsync(avatar, text, source), "Commands of avatar " + avatar.ToString("D"));
         }
 
         public Task WhenIdleAsync()
@@ -113,6 +116,10 @@ namespace Halcyon.ImBridge.Messaging
                 CancellationToken token = limit.Token;
                 try
                 {
+                    // Every word to the service avatar costs a reply, so every one is counted, and the ones over the limit get none (a reply would be the amplifier).
+                    if (!await m_rates.TryCommandAsync(avatar, token).ConfigureAwait(false))
+                        return;
+
                     switch (text.Trim().ToLowerInvariant())
                     {
                         case "phone":

@@ -131,16 +131,6 @@ namespace Halcyon.ImBridge.Tests
             {
                 return m_inner.MarkAsync(key, lifetime, cancellationToken);
             }
-
-            public Task<bool> TryMarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
-            {
-                return m_inner.TryMarkAsync(key, lifetime, cancellationToken);
-            }
-
-            public Task ForgetAsync(string key, CancellationToken cancellationToken)
-            {
-                return m_inner.ForgetAsync(key, cancellationToken);
-            }
         }
 
         [Test]

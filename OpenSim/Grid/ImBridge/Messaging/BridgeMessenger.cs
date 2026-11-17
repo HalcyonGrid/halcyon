@@ -49,6 +49,9 @@ namespace Halcyon.ImBridge.Messaging
         /// <summary>A longer phone message is split into at most this many IMs and the rest is dropped with a notice.</summary>
         public const int MaxParts = 4;
 
+        /// <summary>Messages from one phone that may wait behind the one being handled; one more drops the oldest (<see cref="SerialQueue"/>).</summary>
+        private const int MaxQueuedPhoneMessages = 50;
+
         private readonly ImBridgeSettings m_settings;
         private readonly ImStore m_store;
         private readonly GridClient m_grid;
@@ -58,8 +61,10 @@ namespace Halcyon.ImBridge.Messaging
         private readonly string m_phoneDomain;
         private readonly AccountStateCache m_accounts;
         private readonly RateLimits m_rates;
-        private readonly SerialQueue m_queue = new SerialQueue("[IM BRIDGE] A message from a phone could not be handled");
+        private readonly SerialQueue m_queue = new SerialQueue("[IM BRIDGE] A message from a phone could not be handled", MaxQueuedPhoneMessages);
         private readonly PairingService m_pairing;
+        private long m_dropped;
+        private long m_lastDropLog = long.MinValue;
         private readonly ConcurrentDictionary<string, bool> m_introduced = new ConcurrentDictionary<string, bool>();
 
         /// <param name="counters">The rate counters: the shared store's when the grid has one, otherwise this copy's memory (null).</param>
@@ -113,13 +118,21 @@ namespace Halcyon.ImBridge.Messaging
                 if (account == null || account.Blocked)
                     return false;
 
-                // The region does not send an IM the recipient muted; if one arrives anyway it is not passed on, and the sender learns nothing (the same answer as for an avatar with no phone).
+                // The region does not send an IM the recipient muted; if one arrives anyway it is dropped silently and answered as taken, as the region drops a muted sender's IM: the sender is
+                // told nothing, and nothing is stored or relayed to the phone.
                 if (await m_store.IsMutedAsync(im.ToAgentId, im.FromAgentId, cancellationToken).ConfigureAwait(false))
-                    return false;
+                    return true;
 
                 string text = Stanzas.Clean(im.Message);
                 if (String.IsNullOrEmpty(text))
                     return false;
+
+                // A flood from one sender, or at one phone from many, is dropped silently and answered as taken (nothing tells the sender): what is dropped is counted in one log line a minute.
+                if (!await m_rates.TryInboundAsync(im.FromAgentId, im.ToAgentId, cancellationToken).ConfigureAwait(false))
+                {
+                    NoteDropped();
+                    return true;
+                }
 
                 string contact = ContactAddress(im.FromAgentName, im.FromAgentId);
                 string phone = link.Account + "@" + m_phoneDomain;
@@ -149,8 +162,38 @@ namespace Halcyon.ImBridge.Messaging
             }
         }
 
-        /// <summary>The contact address of an avatar: <c>first.last</c>, lowercase, with only the characters a local part allows here; the avatar's id when nothing usable is left.</summary>
+        /// <summary>One log line a minute at most, with how many IMs for linked phones the rate limit dropped since the last line; no name, no text.</summary>
+        private void NoteDropped()
+        {
+            Interlocked.Increment(ref m_dropped);
+            long now = m_time.GetUtcNow().ToUnixTimeSeconds();
+            long last = Interlocked.Read(ref m_lastDropLog);
+            if ((last == long.MinValue || now - last >= 60) && Interlocked.CompareExchange(ref m_lastDropLog, now, last) == last)
+                Log.Warn("[IM BRIDGE] " + Interlocked.Exchange(ref m_dropped, 0) + " instant message(s) for linked phones were dropped by the rate limit since the last report.");
+        }
+
+        /// <summary>
+        /// The contact address of an avatar, unique and stable (review of session B, finding 8). An ordinary name is <c>first.last</c>, lowercase. A name the address cannot hold
+        /// (a character outside <c>a-z 0-9 - _</c> was dropped: 'Zoë Ley' and 'Zo Ley' would both be <c>zo.ley</c>) is the avatar's id, the one address that can be resolved back to the
+        /// avatar because the dropped characters are gone. A name whose address has no single dot (a word that holds a dot, so <c>a.b.c</c> could be split in two ways) keeps the
+        /// readable form and gets <c>-</c> and four base32 characters of a hash of the avatar's id. A reply to a contact is resolved by <see cref="ResolveAsync"/>, which accepts
+        /// an address only when this function gives it for the avatar it found.
+        /// </summary>
         internal string ContactAddress(string name, Guid id)
+        {
+            return ContactLocal(name, id) + "@" + m_componentDomain;
+        }
+
+        internal static string ContactLocal(string name, Guid id)
+        {
+            string local = ReadableLocal(name);
+            if (local == null)
+                return id.ToString("D");
+            return local.Count(c => c == '.') == 1 ? local : local + "-" + Suffix(id);
+        }
+
+        /// <summary>The name as a lower-case local part with words joined by dots, or null when a character had to be dropped or nothing is left.</summary>
+        private static string ReadableLocal(string name)
         {
             StringBuilder local = new StringBuilder();
             foreach (char c in (name ?? String.Empty).Trim().ToLowerInvariant())
@@ -159,10 +202,25 @@ namespace Halcyon.ImBridge.Messaging
                     local.Append(c);
                 else if (c == ' ' || c == '.')
                     local.Append('.');
+                else
+                    return null;
             }
 
             string text = local.ToString().Trim('.');
-            return (text.Length == 0 ? id.ToString("D") : text) + "@" + m_componentDomain;
+            return text.Length == 0 ? null : text;
+        }
+
+        private static string Suffix(Guid id)
+        {
+            byte[] hash = System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(id.ToString("D")));
+            const string alphabet = "abcdefghijklmnopqrstuvwxyz234567";
+            int bits = (hash[0] << 12) | (hash[1] << 4) | (hash[2] >> 4);
+            return new string(new[] { alphabet[(bits >> 15) & 31], alphabet[(bits >> 10) & 31], alphabet[(bits >> 5) & 31], alphabet[bits & 31] });
+        }
+
+        private static string WithoutSuffix(string local)
+        {
+            return local.Length > 5 && local[local.Length - 5] == '-' && local.Substring(local.Length - 4).All(c => (c >= 'a' && c <= 'z') || (c >= '2' && c <= '7')) ? local.Substring(0, local.Length - 5) : null;
         }
 
         private async Task TouchAsync(Guid avatar, CancellationToken cancellationToken)
@@ -245,7 +303,7 @@ namespace Halcyon.ImBridge.Messaging
 
             string phone = Stanzas.Bare(from);
             string contact = Stanzas.Bare(to);
-            m_queue.Enqueue(account, () => ProcessPhoneMessageAsync(account, phone, contact, contactLocal, hasFile ? null : Stanzas.Clean(body)));
+            m_queue.Enqueue(account, () => ProcessPhoneMessageAsync(account, phone, contact, contactLocal, hasFile ? null : Stanzas.Clean(body)), "A phone's message queue");
         }
 
         /// <summary>
@@ -361,12 +419,9 @@ namespace Halcyon.ImBridge.Messaging
                 return;
             }
 
-            // The recipient's mute list, read the way the region reads it. The phone learns nothing beyond "not delivered".
+            // The recipient's mute list, read the way the region reads it. A muted sender is dropped silently, as the region drops one: no reply that says so, and none that says it was delivered.
             if (await m_store.IsMutedAsync(recipient.Id, link.AvatarId, token).ConfigureAwait(false))
-            {
-                await Notice(phone, contact, "Not delivered.").ConfigureAwait(false);
                 return;
-            }
 
             (IReadOnlyList<string> parts, bool truncated) = Split(text);
             uint now = (uint)m_time.GetUtcNow().ToUnixTimeSeconds();
@@ -411,17 +466,31 @@ namespace Halcyon.ImBridge.Messaging
             if (Guid.TryParseExact(local, "D", out Guid id))
                 return new Resolution(await m_grid.GetUserByIdAsync(id, token).ConfigureAwait(false), false);
 
+            // The address as given and, when it ends in a hash suffix, the name part of it: each split at a dot, at most three each.
             List<AvatarName> found = new List<AvatarName>();
-            int tried = 0;
-            for (int dot = local.IndexOf('.'); dot > 0 && dot < local.Length - 1 && tried < 3; dot = local.IndexOf('.', dot + 1))
+            string stripped = WithoutSuffix(local);
+            foreach (string candidate in stripped == null ? new[] { local } : new[] { local, stripped })
             {
-                tried++;
-                AvatarName match = await m_grid.GetUserByNameAsync(local.Substring(0, dot), local.Substring(dot + 1), token).ConfigureAwait(false);
-                if (match != null && found.All(f => f.Id != match.Id))
-                    found.Add(match);
+                int tried = 0;
+                for (int dot = candidate.IndexOf('.'); dot > 0 && dot < candidate.Length - 1 && tried < 3; dot = candidate.IndexOf('.', dot + 1))
+                {
+                    tried++;
+                    AvatarName match = await m_grid.GetUserByNameAsync(candidate.Substring(0, dot), candidate.Substring(dot + 1), token).ConfigureAwait(false);
+                    if (match != null && found.All(f => f.Id != match.Id))
+                        found.Add(match);
+                }
             }
 
-            return found.Count == 1 ? new Resolution(found[0], false) : new Resolution(null, found.Count > 1);
+            // An address is an avatar's only when this bridge would have given exactly that address for it, so two avatars never share one and a wrong suffix is no one's.
+            List<AvatarName> exact = found.Where(a => ContactLocal(a.Full, a.Id) == local).ToList();
+            if (exact.Count == 1)
+                return new Resolution(exact[0], false);
+            if (exact.Count > 1)
+                return new Resolution(null, true);
+
+            // An address typed by hand without the hash ('mary.ann.smith' for 'Mary.Ann Smith'): accepted when only one avatar's name reads that way.
+            List<AvatarName> byName = found.Where(a => ReadableLocal(a.Full) == local).ToList();
+            return byName.Count == 1 ? new Resolution(byName[0], false) : new Resolution(null, byName.Count > 1);
         }
 
         // ---- splitting -------------------------------------------------------------------------------------------------------------------------------
