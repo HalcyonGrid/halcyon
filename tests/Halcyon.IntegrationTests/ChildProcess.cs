@@ -253,13 +253,60 @@ namespace Halcyon.IntegrationTests
             m_process.Dispose();
         }
 
+        private static readonly object s_portGate = new object();
+
+        // Every port this process has handed out, for the life of the process. The operating system is free to give a port back as soon as
+        // its listener is closed, so two calls in a row (a viewer port and an internal port) could be told the same number.
+        private static readonly HashSet<int> s_portsHandedOut = new HashSet<int>();
+
+        /// <summary>
+        /// A TCP port on the loopback address that nothing is listening on and that this process has not handed out before. For several ports
+        /// at once use <see cref="FreeTcpPorts"/>. A port is free only until something else takes it: another test process can, which no
+        /// helper in this process can prevent, so a test that fails with "address already in use" once in a long while is that.
+        /// </summary>
         public static int FreeTcpPort()
         {
-            TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
-            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            listener.Stop();
-            return port;
+            return FreeTcpPorts(1)[0];
+        }
+
+        /// <summary>
+        /// <paramref name="count"/> different free TCP ports, chosen while every listener is still open, so the operating system cannot hand one
+        /// number out twice inside the call, and none that this process handed out in an earlier call. The listeners are closed on return.
+        /// </summary>
+        public static int[] FreeTcpPorts(int count)
+        {
+            if (count < 0)
+                throw new ArgumentOutOfRangeException(nameof(count));
+
+            lock (s_portGate)
+            {
+                List<TcpListener> held = new List<TcpListener>();
+                try
+                {
+                    int[] ports = new int[count];
+                    while (held.Count < count)
+                    {
+                        TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+                        listener.Start();
+                        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                        if (!s_portsHandedOut.Add(port))
+                        {
+                            listener.Stop();
+                            continue;
+                        }
+
+                        held.Add(listener);
+                        ports[held.Count - 1] = port;
+                    }
+
+                    return ports;
+                }
+                finally
+                {
+                    foreach (TcpListener listener in held)
+                        listener.Stop();
+                }
+            }
         }
 
         public static int FreeUdpPort()

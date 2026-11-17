@@ -131,8 +131,9 @@ namespace Halcyon.IntegrationTests.Viewer
             string[] inventoryControlUrls = new string[2];
             for (int copy = 0; copy < 2; copy++)
             {
-                int inventoryViewerPort = ChildProcess.FreeTcpPort();
-                int inventoryInternalPort = ChildProcess.FreeTcpPort();
+                int[] inventoryPorts = ChildProcess.FreeTcpPorts(2);
+                int inventoryViewerPort = inventoryPorts[0];
+                int inventoryInternalPort = inventoryPorts[1];
                 string inventoryDirectory = m_grid.NewDirectory("inventory-viewer-");
                 TestGrid.CopyDirectory(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory"), Path.Combine(inventoryDirectory, "inventory"));
                 string inventoryText = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventoryserver.sample.toml"));

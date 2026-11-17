@@ -94,10 +94,12 @@ namespace Halcyon.IntegrationTests
 
         private async Task<Copy> StartCopy(int drainSeconds = 0, int? viewerPort = null, int? internalPort = null)
         {
+            // Both chosen together: two calls in a row could once be handed the same port.
+            int[] fresh = ChildProcess.FreeTcpPorts(2);
             Copy copy = new Copy
             {
-                ViewerPort = viewerPort ?? ChildProcess.FreeTcpPort(),
-                InternalPort = internalPort ?? ChildProcess.FreeTcpPort(),
+                ViewerPort = viewerPort ?? fresh[0],
+                InternalPort = internalPort ?? fresh[1],
                 Directory = Path.Combine(Path.GetTempPath(), "halcyon-inventory-scale-" + Guid.NewGuid().ToString("N")),
             };
             System.IO.Directory.CreateDirectory(copy.Directory);
