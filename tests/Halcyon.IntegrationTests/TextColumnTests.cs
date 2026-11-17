@@ -93,14 +93,21 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void TheOfflineServiceColumnsAreUtf8mb4FromTheStart()
+        public void TheColumnsOfLaterUpgradesAreUtf8mb4FromTheStart()
         {
-            // Core upgrade 6 (brief 37): the columns and the table the service added take the resident-text character set and collation explicitly,
-            // so a bare ADD COLUMN or CREATE TABLE (the server's default, three bytes in a utf8 table) cannot slip in.
+            // Core upgrade 6 (brief 37) and core upgrade 7 (brief 44, the admin API's access tables): the columns and tables they added take the
+            // resident-text character set and collation explicitly, so a bare ADD COLUMN or CREATE TABLE (the server's default, three bytes in a utf8
+            // table) cannot slip in. They hold ids, names of scopes and templates, and an operator's description: not a resident's text.
             Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
             List<TextColumn> mine = TextColumnFile.Load().Where(c => c.IsFourByteIdentifier).ToList();
 
-            Assert.That(mine.Select(c => c.ToString()), Is.EquivalentTo(new[] { "core.offlines.claimId", "core.offlinesenderrate.fromAgentId" }));
+            Assert.That(mine.Select(c => c.ToString()), Is.EquivalentTo(new[]
+            {
+                "core.offlines.claimId", "core.offlinesenderrate.fromAgentId",
+                "core.adminapi_account_scopes.userId", "core.adminapi_account_scopes.scope", "core.adminapi_account_scopes.grantedBy", "core.adminapi_account_scopes.via",
+                "core.adminapi_role_templates.name", "core.adminapi_role_templates.description",
+                "core.adminapi_role_template_scopes.template", "core.adminapi_role_template_scopes.scope",
+            }));
             foreach (TextColumn column in mine)
             {
                 Assert.That(real[column.ToString()].CharacterSet, Is.EqualTo("utf8mb4"), column.ToString());

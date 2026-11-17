@@ -153,5 +153,28 @@ namespace Halcyon.Database.Tests
         {
             Assert.That(Parse("--init=yes").Errors, Has.Count.EqualTo(1));
         }
+
+        [Test]
+        public void TheAccessCommandsAreAnOperationOfTheirOwnAndKeepTheDatabaseUserApartFromTheAvatar()
+        {
+            CommandLineOptions apply = Parse("--access-apply", "administrator", "--account", "First Last", "--host", "db", "--user", "root");
+
+            Assert.That(apply.Errors, Is.Empty);
+            Assert.That(apply.Operation, Is.EqualTo(DatabaseOperation.Access));
+            Assert.That(apply.AccessApply, Is.EqualTo("administrator"));
+            Assert.That(apply.Account, Is.EqualTo("First Last"));
+            Assert.That(apply.User, Is.EqualTo("root"), "--user is the database account");
+            Assert.That(Parse("--access-show", "--account=A B").AccessShow, Is.True);
+            Assert.That(Parse("--access-remove", "all").AccessRemove, Is.EqualTo("all"));
+            Assert.That(Parse("--access-holders", "console:read").AccessHolders, Is.EqualTo("console:read"));
+        }
+
+        [Test]
+        public void OneOperationPerRun()
+        {
+            Assert.That(Parse("--init", "--access-show").Errors, Has.Count.EqualTo(1));
+            Assert.That(Parse("--access-show", "--access-grant", "auth:login").Errors, Has.Count.EqualTo(1));
+            Assert.That(Parse("--upgrade", "--init").Errors, Has.Count.EqualTo(1));
+        }
     }
 }

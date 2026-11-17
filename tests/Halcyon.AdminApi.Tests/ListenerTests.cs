@@ -251,7 +251,7 @@ namespace Halcyon.AdminApi.Tests
                 ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) => certificate.Thumbprint == thumbprint,
             };
             TestAccounts accounts = new TestAccounts();
-            accounts.Add("Grid", "Owner", AuthFixture.Password, 255);
+            accounts.Grant(accounts.Add("Grid", "Owner", AuthFixture.Password, 0), Scopes.AuthLogin);
             AdminLogin login = new AdminLogin(accounts.Accounts(), new AdminApiSettings());
 
             using ApiServerFixture api = new ApiServerFixture(s =>

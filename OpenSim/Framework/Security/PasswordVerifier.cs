@@ -115,8 +115,14 @@ namespace Halcyon.Security
         /// <summary>The website toolkit's two markers for an account that cannot log in: <c>NoPass</c>, and a non-empty salt equal to the email.</summary>
         public static bool IsBlocked(UserProfileData profile)
         {
-            return profile.PasswordHash == NoPassMarker
-                || (!string.IsNullOrEmpty(profile.PasswordSalt) && string.Equals(profile.PasswordSalt, profile.Email, StringComparison.Ordinal));
+            return IsBlocked(profile.PasswordHash, profile.PasswordSalt, profile.Email);
+        }
+
+        /// <summary><see cref="IsBlocked(UserProfileData)"/> for the three stored columns, for a caller that read them without making a profile.</summary>
+        public static bool IsBlocked(string passwordHash, string passwordSalt, string email)
+        {
+            return passwordHash == NoPassMarker
+                || (!string.IsNullOrEmpty(passwordSalt) && string.Equals(passwordSalt, email, StringComparison.Ordinal));
         }
 
         /// <summary>Checks what a client sent (a password in plain text, or <c>$1$</c> and the md5 of it) against the account.</summary>

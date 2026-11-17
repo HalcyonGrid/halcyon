@@ -38,6 +38,13 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>How often a recorded revocation is retried while the store is away.</summary>
         public static readonly TimeSpan DefaultRetryInterval = TimeSpan.FromSeconds(5);
 
+        /// <summary>
+        /// How often a running process looks for revocations that something else recorded (ADR 0036 point 7): the server-side
+        /// <c>hc-database</c> tool has no token store connection, so after removing an account's scopes it records the revocation in the
+        /// core database, and the API processes write the marker. One tiny query per process per interval.
+        /// </summary>
+        public static readonly TimeSpan DefaultCollectInterval = TimeSpan.FromSeconds(10);
+
         private readonly ITokenStore m_store;
         private readonly IPendingRevocations m_durable;
         private readonly TimeSpan m_storeTimeout;
@@ -47,21 +54,25 @@ namespace Halcyon.AdminApi.Auth
         private readonly object m_lock = new object();
         private readonly Dictionary<Guid, DateTimeOffset> m_pending = new Dictionary<Guid, DateTimeOffset>();
         private readonly object m_applying = new object();
+        private readonly TimeSpan m_collectInterval;
         private Timer m_timer;
+        private Timer m_collectTimer;
         private bool m_disposed;
 
         /// <param name="store">The token store to write markers to.</param>
         /// <param name="durable">Where a revocation is kept while the store is away; null: in this process's memory only (it is then lost by a restart, and the log says so).</param>
         /// <param name="storeTimeout">How long a hook waits for the store; null: <see cref="DefaultStoreTimeout"/>.</param>
         /// <param name="retryInterval">How often to retry; null: <see cref="DefaultRetryInterval"/>; <see cref="Timeout.InfiniteTimeSpan"/>: never on a timer (tests call <see cref="ApplyPending"/>).</param>
+        /// <param name="collectInterval">How often to look in <paramref name="durable"/> for revocations recorded by another process or by the server-side tool; null: <see cref="DefaultCollectInterval"/>, or never when <paramref name="retryInterval"/> is <see cref="Timeout.InfiniteTimeSpan"/> (a test that drives the timers itself).</param>
         public TokenStorePrincipalInvalidator(ITokenStore store, IPendingRevocations durable = null, TimeSpan? storeTimeout = null,
-            TimeSpan? retryInterval = null, TimeProvider clock = null)
+            TimeSpan? retryInterval = null, TimeProvider clock = null, TimeSpan? collectInterval = null)
         {
             m_store = store ?? throw new ArgumentNullException(nameof(store));
             m_durable = durable;
             m_storeTimeout = storeTimeout ?? DefaultStoreTimeout;
             m_retryInterval = retryInterval ?? DefaultRetryInterval;
             m_clock = clock ?? TimeProvider.System;
+            m_collectInterval = collectInterval ?? (m_retryInterval == Timeout.InfiniteTimeSpan ? Timeout.InfiniteTimeSpan : DefaultCollectInterval);
         }
 
         /// <summary>How many revocations are waiting for the store.</summary>
@@ -98,6 +109,8 @@ namespace Halcyon.AdminApi.Auth
                     ThreadPool.QueueUserWorkItem(_ => ApplyPending());
                     StartTimer();
                 }
+
+                StartCollecting();
             }
             catch (Exception e)
             {
@@ -146,6 +159,49 @@ namespace Halcyon.AdminApi.Auth
                 durable ? "recorded in the core database" : "kept in memory only, so a restart of this process before then loses it",
                 (int)m_retryInterval.TotalSeconds,
                 durable ? ", and by every process at its next start" : String.Empty);
+        }
+
+        private void StartCollecting()
+        {
+            if (m_collectInterval == Timeout.InfiniteTimeSpan)
+                return;
+
+            lock (m_lock)
+            {
+                if (m_collectTimer == null && !m_disposed)
+                    m_collectTimer = new Timer(_ => CollectRecorded(), null, m_collectInterval, m_collectInterval);
+            }
+        }
+
+        /// <summary>
+        /// Reads what has been recorded in the durable store since (by <c>hc-database</c> after it removed an account's scopes, or by another
+        /// process that could not reach the token store) and applies it, with each one's recorded time. Returns how many are still waiting.
+        /// Does not throw.
+        /// </summary>
+        public int CollectRecorded()
+        {
+            if (m_durable == null)
+                return PendingCount;
+
+            try
+            {
+                IReadOnlyList<PendingRevocation> recorded = m_durable.Load();
+                if (recorded.Count > 0)
+                {
+                    lock (m_lock)
+                    {
+                        foreach (PendingRevocation p in recorded)
+                            Remember(p.UserId, p.At);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ADMIN API]: Could not look for recorded token revocations ({0}); trying again.", e.GetType().Name);
+                return PendingCount;
+            }
+
+            return ApplyPending();
         }
 
         private void Remember(Guid userId, DateTimeOffset at)
@@ -249,6 +305,8 @@ namespace Halcyon.AdminApi.Auth
                 m_disposed = true;
                 m_timer?.Dispose();
                 m_timer = null;
+                m_collectTimer?.Dispose();
+                m_collectTimer = null;
             }
         }
     }

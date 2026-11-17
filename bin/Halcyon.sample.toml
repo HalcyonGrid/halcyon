@@ -274,7 +274,6 @@
     #  resp_connection_file, never here.
     #resp_connection = "127.0.0.1:6379"
     #resp_connection_file = "resp-connection.secret"
-    #admin_min_god_level = 250
     #session_idle_minutes = 60
     #session_absolute_hours = 12
 

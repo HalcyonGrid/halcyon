@@ -65,7 +65,8 @@ namespace OpenSim
             if (openSim.ConfigurationSettings.Standalone && openSim.CommunicationsManager?.UserAdminService is UserProfileManager users)
             {
                 AdminApiSettings settings = AdminApiSettings.FromConfig(openSim.ConfigSource.Source);
-                AdminAccounts accounts = AdminAccounts.From(users, AdminApiHosting.EstateRolesFrom(openSim.ConfigurationSettings.StandaloneUserSource));
+                AdminAccounts accounts = AdminAccounts.From(users, AdminApiHosting.EstateRolesFrom(openSim.ConfigurationSettings.StandaloneUserSource),
+                    AdminApiHosting.GrantsFrom(openSim.ConfigurationSettings.StandaloneUserSource));
                 groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings, security)));
             }
             groups.Add(TokenRoutes.Group());

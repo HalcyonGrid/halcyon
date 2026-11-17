@@ -27,83 +27,54 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using Halcyon.AdminApi.Tokens;
+using Halcyon.Security;
 
 namespace Halcyon.AdminApi.Auth
 {
-    /// <summary>One row of the login scope table: who it applies to, and what they get.</summary>
-    public sealed record ScopeRule(string Who, IReadOnlyList<string> Grants);
-
     /// <summary>
-    /// The scopes of ADR 0019 point 7, and what a password login is given (<see cref="LoginTable"/>, also in
-    /// <c>docs/admin-api.md</c>). A route names the one scope it needs (<see cref="AccessRules"/>); nothing is allowed by default.
+    /// The scopes of ADR 0019 point 7 and ADR 0036, as the routes name them, and the built-in role templates (<see cref="BuiltInTemplates"/>,
+    /// also in <c>docs/admin-api.md</c>). The values are <see cref="AdminScopes"/>', in the framework, because <c>hc-database</c> applies a
+    /// template without this assembly. A route names the one scope it needs (<see cref="AccessRules"/>); nothing is allowed by default.
+    /// An account holds the scopes it was granted and a login gets exactly those: god level plays no part.
     /// </summary>
     public static class Scopes
     {
-        public const string ConsoleExecute = "console:execute";
-        public const string ConsoleRead = "console:read";
-        public const string RegionsRead = "regions:read";
-        public const string RegionsWrite = "regions:write";
-        public const string UsersRead = "users:read";
-        public const string UsersWrite = "users:write";
-        public const string TokensAdmin = "tokens:admin";
+        /// <summary>Logging in with a password. Checked at login, never in a token (so <c>whoami</c> does not list it and no service token can hold it).</summary>
+        public const string AuthLogin = AdminScopes.AuthLogin;
+
+        public const string ConsoleExecute = AdminScopes.ConsoleExecute;
+        public const string ConsoleRead = AdminScopes.ConsoleRead;
+        public const string RegionsRead = AdminScopes.RegionsRead;
+        public const string RegionsWrite = AdminScopes.RegionsWrite;
+        public const string UsersRead = AdminScopes.UsersRead;
+        public const string UsersWrite = AdminScopes.UsersWrite;
+        public const string TokensAdmin = AdminScopes.TokensAdmin;
+        public const string AccessRead = AdminScopes.AccessRead;
+        public const string AccessWrite = AdminScopes.AccessWrite;
 
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login and never in a service token made here.</summary>
-        public const string RegionSelf = "region:self";
+        public const string RegionSelf = AdminScopes.RegionSelf;
 
-        public static readonly IReadOnlyList<string> All = new[]
-        {
-            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, RegionSelf,
-        };
-
-        /// <summary>The god level from which a login gets every administrative scope.</summary>
-        public const int AdministratorGodLevel = 250;
-
-        /// <summary>Everything an administrator may do.</summary>
-        public static readonly IReadOnlyList<string> Administrator = new[]
-        {
-            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin,
-        };
-
-        /// <summary>
-        /// Looking, not changing: what a login below <see cref="AdministratorGodLevel"/> gets when an operator lets it in. Not
-        /// <see cref="ConsoleRead"/>: the console shows what an operator at the terminal sees, which is for administrators
-        /// whatever <c>admin_min_god_level</c> says (review of brief 10 stage 4, F1).
-        /// </summary>
-        public static readonly IReadOnlyList<string> Observer = new[] { RegionsRead, UsersRead };
+        public static readonly IReadOnlyList<string> All = AdminScopes.All;
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them).</summary>
-        public static readonly IReadOnlyList<string> Grantable = Administrator;
+        public static readonly IReadOnlyList<string> Grantable = AdminScopes.Grantable;
 
-        /// <summary>
-        /// What a password login (<c>POST /v1/auth/login</c>) is given, read top to bottom; the first row that applies wins. The
-        /// account must have at least <c>[AdminApi] admin_min_god_level</c> (default 250) to log in at all.
-        /// </summary>
-        public static readonly IReadOnlyList<ScopeRule> LoginTable = new[]
-        {
-            new ScopeRule("god level below admin_min_god_level", Array.Empty<string>()),
-            new ScopeRule("god level " + AdministratorGodLevel + " or more", Administrator),
-            new ScopeRule("god level from admin_min_god_level to " + (AdministratorGodLevel - 1) + " (only when the minimum is set below " + AdministratorGodLevel + ")", Observer),
-        };
+        /// <summary>The scopes an account may hold: <see cref="Grantable"/> and <see cref="AuthLogin"/>.</summary>
+        public static readonly IReadOnlyList<string> AccountGrantable = AdminScopes.AccountGrantable;
 
-        /// <summary>
-        /// The scopes a login with this god level is given (<see cref="LoginTable"/>). Estate roles add none: being an estate owner
-        /// or manager is a right over that estate, not over the grid, so the roles travel in the token
-        /// (<see cref="PrincipalDocument.EstateRoles"/>) for a route that acts on one estate to check, and give no global scope.
-        /// </summary>
-        public static IReadOnlyList<string> ForLogin(int godLevel, int minGodLevel, IReadOnlyCollection<EstateRole> estateRoles)
-        {
-            if (godLevel < minGodLevel)
-                return LoginTable[0].Grants;
-            if (godLevel >= AdministratorGodLevel)
-                return LoginTable[1].Grants;
-            return LoginTable[2].Grants;
-        }
+        /// <summary><c>administrator</c>: every scope an account may hold, as defined when it is applied, except the two console scopes.</summary>
+        public static readonly IReadOnlyList<string> Administrator = AdminScopes.Administrator;
+
+        /// <summary><c>observer</c>: logging in and looking, changing nothing; not the console (review of brief 10 stage 4, F1).</summary>
+        public static readonly IReadOnlyList<string> Observer = AdminScopes.Observer;
+
+        /// <summary>The built-in role templates, in code (they cannot be edited or deleted): the table in <c>docs/admin-api.md</c> says the same.</summary>
+        public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = AdminScopes.BuiltInTemplates;
 
         public static bool IsKnown(string scope)
         {
-            return All.Contains(scope, StringComparer.Ordinal);
+            return AdminScopes.IsKnown(scope);
         }
     }
 }

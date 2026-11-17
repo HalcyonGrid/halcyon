@@ -770,7 +770,6 @@ namespace Halcyon.AdminApi.Tests
                 UserId = fixture.Auth.Admin.ID.Guid,
                 UserName = "Grid Owner",
                 Scopes = new[] { Scopes.ConsoleRead },
-                GodLevel = 250,
                 Label = "login",
                 Origin = "login",
                 IdleTimeout = TimeSpan.FromSeconds(1.5),

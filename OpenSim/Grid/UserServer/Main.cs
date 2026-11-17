@@ -188,7 +188,8 @@ namespace OpenSim.Grid.UserServer
             EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
             Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
             Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
-                Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect));
+                Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect),
+                Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, new[]
                 {
                     Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),

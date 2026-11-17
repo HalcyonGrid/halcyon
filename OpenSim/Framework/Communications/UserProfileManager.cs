@@ -752,18 +752,10 @@ namespace OpenSim.Framework.Communications
 
         public virtual bool UpdateUserProfile(UserProfileData profile)
         {
-            // A god-level change revokes the account's admin API tokens (ADR 0019 point 3), after it is stored. The stored level is
-            // read only where an admin API token store exists, so other processes pay nothing for it.
-            int? storedGodLevel = null;
-            if (Halcyon.Security.PrincipalInvalidation.Current != null && profile != null)
-                storedGodLevel = m_storage.GetUserProfileData(profile.ID)?.GodLevel;
-
+            // No god-level read and no revocation here (ADR 0036): an admin API token's scopes are the account's granted scopes, so a
+            // god-level change, which is an in-world power, changes nothing about a token and a profile update costs no extra query.
             ReplaceUserData(profile);
-            bool updated = m_storage.UpdateUserProfileData(profile);
-
-            if (updated && storedGodLevel != null && storedGodLevel.Value != profile.GodLevel)
-                Halcyon.Security.PrincipalInvalidation.User(profile.ID, "god level changed from " + storedGodLevel.Value + " to " + profile.GodLevel);
-            return updated;
+            return m_storage.UpdateUserProfileData(profile);
         }
 
         public virtual CachedUserInfo GetUserInfo(UUID uuid)

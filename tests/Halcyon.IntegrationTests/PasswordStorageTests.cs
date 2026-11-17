@@ -597,8 +597,10 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AGodLevelChangeRevokesTheAccountsTokensAndAnythingElseInTheProfileDoesNot()
+        public void AGodLevelChangeRevokesNothingBecauseAnAdminApiTokenDoesNotDependOnIt()
         {
+            // ADR 0036: a token's scopes are the account's granted scopes, so a god-level change (an in-world power) changes nothing about a
+            // token, and UpdateUserProfile no longer reads the stored level before every update.
             Account account = Register();
             TestUserManager manager = new TestUserManager(s_users, Cheap());
             Recorder recorder = Record(out IPrincipalInvalidator before);
@@ -608,44 +610,15 @@ namespace Halcyon.IntegrationTests
 
                 profile.AboutText = "only the text changes";
                 Assert.That(manager.UpdateUserProfile(profile), Is.True);
-                Assert.That(recorder.Calls, Is.Empty, "no god level change, no revocation");
 
                 profile.GodLevel = 250;
                 Assert.That(manager.UpdateUserProfile(profile), Is.True);
-                Assert.That(recorder.Calls, Has.Count.EqualTo(1));
-                Assert.That(recorder.Calls[0].User, Is.EqualTo(account.Id));
-                Assert.That(recorder.Calls[0].Reason, Does.Contain("god level changed from 0 to 250"));
-
-                Assert.That(manager.UpdateUserProfile(profile), Is.True);
-                Assert.That(recorder.Calls, Has.Count.EqualTo(1), "saving the same level again revokes nothing");
+                Assert.That(s_users.GetUserByUUID(account.Id).GodLevel, Is.EqualTo(250), "the change is stored");
 
                 profile.GodLevel = 0;
                 Assert.That(manager.UpdateUserProfile(profile), Is.True);
-                Assert.That(recorder.Calls, Has.Count.EqualTo(2), "lowering it revokes too");
-            }
-            finally
-            {
-                PrincipalInvalidation.Current = before;
-            }
-        }
 
-        [Test]
-        public void AGodLevelChangeThatWasNotStoredRevokesNothing()
-        {
-            Account account = Register();
-            FailingUserData failing = new FailingUserData { FailProfile = true };
-            failing.Initialize(HalcyonDatabase.CoreConnectionString);
-            TestUserManager manager = new TestUserManager(failing, Cheap());
-            Recorder recorder = Record(out IPrincipalInvalidator before);
-            try
-            {
-                UserProfileData profile = s_users.GetUserByUUID(account.Id);
-                profile.GodLevel = 250;
-
-                Assert.That(manager.UpdateUserProfile(profile), Is.False);
-
-                Assert.That(recorder.Calls, Is.Empty);
-                Assert.That(s_users.GetUserByUUID(account.Id).GodLevel, Is.EqualTo(0));
+                Assert.That(recorder.Calls, Is.Empty, "no god level change revokes a token");
             }
             finally
             {

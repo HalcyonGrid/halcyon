@@ -14,8 +14,8 @@ namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
     /// Where the admin API's login finds accounts: the user data layer of the process (the user server's, or a standalone
-    /// simulator's), through four calls, and the estate roles of an account. Built from a <see cref="UserProfileManager"/> by
-    /// <see cref="From"/>; tests give it accounts in memory with the real password verifier.
+    /// simulator's), through four calls, the estate roles of an account and the scopes it was granted (ADR 0036). Built from a
+    /// <see cref="UserProfileManager"/> by <see cref="From"/>; tests give it accounts in memory with the real password verifier.
     /// </summary>
     public sealed class AdminAccounts
     {
@@ -24,24 +24,28 @@ namespace Halcyon.AdminApi.Auth
         private readonly Func<UserProfileData, string, PasswordOutcome> m_verify;
         private readonly Action m_spendUnknown;
         private readonly Func<Guid, IReadOnlyList<EstateRole>> m_estateRoles;
+        private readonly Func<Guid, IReadOnlyList<string>> m_grants;
 
         /// <param name="findByName">The account with this first and last name, or null (a cached copy will do: only its id is used).</param>
         /// <param name="readFresh">The account as storage has it now, or null.</param>
         /// <param name="verify">Checks a password against the account and stores an upgrade (ADR 0021): <see cref="UserProfileManager.AuthenticatePassword"/>.</param>
         /// <param name="spendUnknown">Spends the time of a check, for a name that does not exist.</param>
         /// <param name="estateRoles">The estates the account owns or manages; null: none are looked up.</param>
+        /// <param name="grants">The scopes the account was granted, read fresh at each login (ADR 0036); null: nobody was granted anything, so nobody can log in (deny by default).</param>
         public AdminAccounts(Func<string, string, UserProfileData> findByName, Func<UUID, UserProfileData> readFresh,
-            Func<UserProfileData, string, PasswordOutcome> verify, Action spendUnknown, Func<Guid, IReadOnlyList<EstateRole>> estateRoles)
+            Func<UserProfileData, string, PasswordOutcome> verify, Action spendUnknown, Func<Guid, IReadOnlyList<EstateRole>> estateRoles,
+            Func<Guid, IReadOnlyList<string>> grants = null)
         {
             m_findByName = findByName ?? throw new ArgumentNullException(nameof(findByName));
             m_readFresh = readFresh ?? throw new ArgumentNullException(nameof(readFresh));
             m_verify = verify ?? throw new ArgumentNullException(nameof(verify));
             m_spendUnknown = spendUnknown ?? throw new ArgumentNullException(nameof(spendUnknown));
             m_estateRoles = estateRoles ?? (_ => Array.Empty<EstateRole>());
+            m_grants = grants ?? (_ => Array.Empty<string>());
         }
 
         /// <summary>The accounts of a process's user data layer, with the password verifier of ADR 0021.</summary>
-        public static AdminAccounts From(UserProfileManager users, Func<Guid, IReadOnlyList<EstateRole>> estateRoles)
+        public static AdminAccounts From(UserProfileManager users, Func<Guid, IReadOnlyList<EstateRole>> estateRoles, Func<Guid, IReadOnlyList<string>> grants)
         {
             if (users == null)
                 throw new ArgumentNullException(nameof(users));
@@ -55,7 +59,8 @@ namespace Halcyon.AdminApi.Auth
                     return outcome;
                 },
                 users.AuthenticateUnknownAccount,
-                estateRoles);
+                estateRoles,
+                grants);
         }
 
         internal UserProfileData FindByName(string first, string last)
@@ -81,6 +86,12 @@ namespace Halcyon.AdminApi.Auth
         internal IReadOnlyList<EstateRole> EstateRolesOf(Guid userId)
         {
             return m_estateRoles(userId) ?? Array.Empty<EstateRole>();
+        }
+
+        /// <summary>The scopes the account was granted (as stored: not yet filtered to the ones the code knows).</summary>
+        internal IReadOnlyList<string> GrantsOf(Guid userId)
+        {
+            return m_grants(userId) ?? Array.Empty<string>();
         }
     }
 
@@ -113,10 +124,10 @@ namespace Halcyon.AdminApi.Auth
 
     /// <summary>
     /// <c>POST /v1/auth/login</c> (ADR 0019 point 6, brief 10 stage 3 item 1): checks an avatar's name and password with the
-    /// verifier of ADR 0021, refuses blocked accounts and accounts below <c>admin_min_god_level</c>, hydrates the principal
-    /// (scopes by <see cref="Scopes.ForLogin"/>, estate roles) and issues a token with the session's sliding and absolute
-    /// lifetimes. Throttled by name and address in the token store before the password is looked at. Every failure (no such
-    /// name, a wrong password, a blocked account, a god level too low, a legacy hash refused) gets the same answer, no sooner
+    /// verifier of ADR 0021, refuses blocked accounts and accounts that do not hold the scope <see cref="Scopes.AuthLogin"/>, hydrates
+    /// the principal (the scopes the account was granted, less <c>auth:login</c>, and its estate roles) and issues a token with the
+    /// session's sliding and absolute lifetimes. God level plays no part (ADR 0036). Throttled by name and address in the token store
+    /// before the password is looked at. Every failure (no such name, a wrong password, a blocked account, no <c>auth:login</c>, a legacy hash refused) gets the same answer, no sooner
     /// than <see cref="FailureFloor"/> after the request began; the log says which, naming only an account that exists.
     /// </summary>
     public sealed class AdminLogin
@@ -254,7 +265,7 @@ namespace Halcyon.AdminApi.Auth
             UserProfileData profile = account.Profile;
             Guid userId = profile.ID.Guid;
             IReadOnlyList<EstateRole> roles = m_accounts.EstateRolesOf(userId);
-            IReadOnlyList<string> scopes = Scopes.ForLogin(profile.GodLevel, m_settings.AdminMinGodLevel, roles);
+            IReadOnlyList<string> scopes = account.Scopes;
 
             IssuedToken issued = await store.CreateAsync(new NewPrincipal
             {
@@ -262,7 +273,6 @@ namespace Halcyon.AdminApi.Auth
                 UserId = userId,
                 UserName = profile.Name,
                 Scopes = scopes,
-                GodLevel = profile.GodLevel,
                 EstateRoles = roles.Take(NewPrincipal.MaxEstateRoles).ToArray(),
                 Label = "login",
                 Origin = "login from " + address,
@@ -287,7 +297,10 @@ namespace Halcyon.AdminApi.Auth
             return new Outcome { Issued = issued };
         }
 
-        private readonly record struct Checked(UserProfileData Profile, string Known, string Reason);
+        private readonly record struct Checked(UserProfileData Profile, string Known, string Reason, IReadOnlyList<string> Scopes = null);
+
+        // A granted scope the code does not know (or may not hold) is named once per process, so a stray row does not fill the log.
+        private static readonly HashSet<string> s_namedUnknown = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>The account if the login may go ahead; otherwise why not. Blocks while the password hash waits for a slot (ADR 0021 point 8).</summary>
         private Checked Check(UserProfileData found, string password)
@@ -317,10 +330,43 @@ namespace Halcyon.AdminApi.Auth
             if (PasswordVerifier.IsBlocked(profile))
                 return new Checked(null, profile.ID.ToString(), "the account is blocked");
 
-            if (profile.GodLevel < m_settings.AdminMinGodLevel)
-                return new Checked(null, profile.ID.ToString(), "god level " + profile.GodLevel + " is below admin_min_god_level " + m_settings.AdminMinGodLevel);
+            // What the account was granted, read after the password is right and after the issue floor (so a removal that revokes while this reads
+            // is not missed). Logging in is a scope of its own: without it nothing else the account holds matters. God level is not looked at.
+            IReadOnlyList<string> granted = m_accounts.GrantsOf(profile.ID.Guid);
+            if (!granted.Contains(Scopes.AuthLogin, StringComparer.Ordinal))
+                return new Checked(null, profile.ID.ToString(), "the account does not hold " + Scopes.AuthLogin);
 
-            return new Checked(profile, profile.ID.ToString(), null);
+            return new Checked(profile, profile.ID.ToString(), null, TokenScopes(profile.ID.Guid, granted));
+        }
+
+        /// <summary>
+        /// The scopes a login's token carries: what the account was granted that an account may hold, less <c>auth:login</c> (checked, not
+        /// carried). A granted scope the code does not know, or may not be held (<c>region:self</c>), is left out and named once in the log.
+        /// </summary>
+        private static IReadOnlyList<string> TokenScopes(Guid userId, IReadOnlyList<string> granted)
+        {
+            List<string> scopes = new List<string>();
+            foreach (string scope in granted.Distinct(StringComparer.Ordinal))
+            {
+                if (String.Equals(scope, Scopes.AuthLogin, StringComparison.Ordinal))
+                    continue;
+
+                if (Scopes.AccountGrantable.Contains(scope, StringComparer.Ordinal))
+                {
+                    scopes.Add(scope);
+                    continue;
+                }
+
+                // Only a name made of a scope's own characters is written out (the row could hold anything).
+                string shown = Halcyon.Security.AdminScopes.LooksLikeAScope(scope) ? scope : "(a name that is not a scope's)";
+                bool first;
+                lock (s_namedUnknown)
+                    first = s_namedUnknown.Add(shown);
+                if (first)
+                    m_log.WarnFormat("[ADMIN API]: Account {0} was granted the scope {1}, which this version does not know or does not allow an account to hold: ignored.", userId, shown);
+            }
+
+            return scopes.OrderBy(s => s, StringComparer.Ordinal).ToList();
         }
     }
 }

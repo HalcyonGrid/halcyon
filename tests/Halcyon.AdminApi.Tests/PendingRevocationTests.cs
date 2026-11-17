@@ -88,6 +88,34 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task ARevocationRecordedByAnotherProcessOrTheServerSideToolIsCollectedByARunningOne()
+        {
+            // ADR 0036 point 7: hc-database has no token store, so after removing an account's scopes it records the revocation in the core database;
+            // a running API process finds it by itself (a timer; here the collection is driven by hand) and writes the marker with the recorded time.
+            using SteeredTokenStore store = new SteeredTokenStore(new MemoryTokenStore());
+            MemoryPendingRevocations durable = new MemoryPendingRevocations();
+            using TokenStorePrincipalInvalidator hook = new TokenStorePrincipalInvalidator(store, durable, retryInterval: Timeout.InfiniteTimeSpan);
+            Guid user = Guid.NewGuid();
+            Guid bystander = Guid.NewGuid();
+            IssuedToken old = await store.CreateAsync(LoginOf(user));
+            IssuedToken other = await store.CreateAsync(LoginOf(bystander));
+            await Task.Delay(30);
+
+            Assert.That(hook.CollectRecorded(), Is.EqualTo(0), "nothing recorded: nothing to do");
+            Assert.That(await IsRefused(store, old.Token), Is.False);
+
+            durable.Record(user, await store.NowAsync());   // what the tool does after removing a scope
+            await Task.Delay(5);
+            IssuedToken afterwards = await store.CreateAsync(LoginOf(user));
+
+            Assert.That(hook.CollectRecorded(), Is.EqualTo(0));
+            Assert.That(await IsRefused(store, old.Token), Is.True, "the token issued before the removal is refused");
+            Assert.That(await IsRefused(store, afterwards.Token), Is.False, "a login made after it is not");
+            Assert.That(await IsRefused(store, other.Token), Is.False, "another account's token is untouched");
+            Assert.That(durable.Load(), Is.Empty, "forgotten once applied");
+        }
+
+        [Test]
         public async Task TheRetryWritesTheMarkerWithTheOriginalTimeSoALoginMadeAfterTheChangeSurvives()
         {
             using SteeredTokenStore store = new SteeredTokenStore(new MemoryTokenStore());

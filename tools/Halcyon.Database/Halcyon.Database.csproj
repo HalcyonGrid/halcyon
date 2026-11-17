@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The access commands (the access-prefixed options, ADR 0036) use the framework's data layer for the admin API's grants, so that the API and this tool
+         cannot disagree about what a grant is. The schema commands above do not use it. -->
+    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="../../database/halcyon-core-base.sql" LogicalName="halcyon-core-base.sql" />
     <EmbeddedResource Include="../../database/halcyon-rdb-base.sql" LogicalName="halcyon-rdb-base.sql" />
     <!-- The upgrade scripts, database/upgrades/SERIES/NNNN-name.sql, which the upgrade option runs in order (SchemaUpgrader). -->

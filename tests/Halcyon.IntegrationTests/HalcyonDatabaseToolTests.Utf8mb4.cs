@@ -168,8 +168,10 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "core"), Is.EqualTo(bytesBefore), "every value has the same bytes");
             Assert.That(Shapes(schema, "core"), Is.EqualTo(shapesBefore), "type, nullability, default and position of all 39");
             Assert.That(CharacterSets(schema, "core", s_identifiers), Is.EqualTo(identifiersBefore), "no identifier column moved");
-            // Core upgrade 6 (brief 37) also runs, and creates offlinesenderrate, a table the frozen dump never had: the one table that is not in the "before" list.
-            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_name <> 'offlinesenderrate' ORDER BY 1"),
+            // Core upgrades 6 (brief 37) and 7 (brief 44) also run, and create offlinesenderrate and the three admin API access tables, which the frozen dump never had:
+            // the tables that are not in the "before" list.
+            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' " +
+                    "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes') ORDER BY 1"),
                 Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 
@@ -223,7 +225,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "rdb 1" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "rdb 1" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);
@@ -310,7 +312,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Duplicate entry"));
-            Assert.That(result.Output, Does.Contain("SELECT Owner").And.Contain("rename one"), "the tool says how to find the colliding rows and what to do");
+            Assert.That(result.Output, Does.Contain("SELECT a.Owner").And.Contain("rename one"), "the tool says how to find the colliding rows and what to do");
             Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'botappearance' AND column_name = 'OutfitName'"),
                 Is.EqualTo(new[] { "utf8mb3" }), "the failed ALTER left the column as it was");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));

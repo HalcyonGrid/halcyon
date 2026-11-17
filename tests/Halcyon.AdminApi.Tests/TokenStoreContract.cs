@@ -53,7 +53,6 @@ namespace Halcyon.AdminApi.Tests
                 UserId = userId,
                 UserName = "Test Admin",
                 Scopes = new[] { "tokens:admin", "console:execute", "console:read" },
-                GodLevel = 250,
                 EstateRoles = new[] { new EstateRole(101, "owner") },
                 Label = "login",
                 Origin = "login",
@@ -98,7 +97,6 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(document.Kind, Is.EqualTo(PrincipalKind.User));
             Assert.That(document.UserName, Is.EqualTo("Test Admin"));
             Assert.That(document.Scopes, Is.EqualTo(new[] { "console:execute", "console:read", "tokens:admin" }), "sorted");
-            Assert.That(document.GodLevel, Is.EqualTo(250));
             Assert.That(document.EstateRoles, Is.EqualTo(new[] { new EstateRole(101, "owner") }));
             Assert.That(document.IdleTimeout, Is.EqualTo(TimeSpan.FromMinutes(60)));
             Assert.That(document.ExpiresAt, Is.EqualTo(document.IssuedAt + TimeSpan.FromHours(12)));

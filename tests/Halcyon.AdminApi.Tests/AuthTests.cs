@@ -43,8 +43,13 @@ namespace Halcyon.AdminApi.Tests
 
         // ---- login ----
 
+        private static IEnumerable<string> TokenScopesOf(JsonElement details)
+        {
+            return details.GetProperty("scopes").EnumerateArray().Select(s => s.GetString());
+        }
+
         [Test]
-        public async Task Login_IssuesATokenWithTheAdministratorScopesAndTheSessionLifetimes()
+        public async Task Login_IssuesATokenWithTheScopesTheAccountWasGrantedAndTheSessionLifetimes()
         {
             using AuthFixture auth = new AuthFixture();
 
@@ -59,86 +64,291 @@ namespace Halcyon.AdminApi.Tests
             JsonElement details = body.RootElement.GetProperty("details");
             Assert.That(details.GetProperty("userId").GetGuid(), Is.EqualTo(auth.Admin.ID.Guid));
             Assert.That(details.GetProperty("kind").GetString(), Is.EqualTo("user"));
-            Assert.That(details.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()), Is.EquivalentTo(Scopes.Administrator));
+            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin)),
+                "exactly what the account was granted, less auth:login, which is checked and not carried");
             Assert.That(details.GetProperty("idleTimeoutSeconds").GetInt32(), Is.EqualTo(3600));
             Assert.That(details.GetProperty("expiresAt").GetDateTimeOffset() - details.GetProperty("issuedAt").GetDateTimeOffset(), Is.EqualTo(TimeSpan.FromHours(12)));
             Assert.That(details.ToString(), Does.Not.Contain(token), "the details never repeat the token");
+            Assert.That(details.TryGetProperty("godLevel", out _), Is.False, "a token carries no god level (ADR 0036)");
 
             using HttpResponseMessage me = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", token);
             Assert.That(me.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             using JsonDocument who = await Json(me);
             Assert.That(who.RootElement.GetProperty("userName").GetString(), Is.EqualTo("Grid Owner"));
-            Assert.That(who.RootElement.GetProperty("godLevel").GetInt32(), Is.EqualTo(255));
+            Assert.That(who.RootElement.TryGetProperty("godLevel", out _), Is.False, "whoami lost godLevel");
+            Assert.That(TokenScopesOf(who.RootElement), Does.Not.Contain(Scopes.AuthLogin), "whoami does not list auth:login");
             Assert.That(who.RootElement.ToString(), Does.Not.Contain(token));
+        }
+
+        [Test]
+        public async Task Login_AnAccountWithNoGrantCannotLogIn()
+        {
+            using AuthFixture auth = new AuthFixture();
+            auth.Accounts.Add("Never", "Granted", AuthFixture.Password, 0);
+
+            using HttpResponseMessage response = await auth.PostLogin("Never Granted", AuthFixture.Password);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "deny by default");
+            (string error, string _) = await ApiServerFixture.ReadError(response);
+            Assert.That(error, Is.EqualTo("invalid_credentials"));
+        }
+
+        [TestCase(250)]
+        [TestCase(255)]
+        public async Task Login_GodLevelAloneGivesNothing(int godLevel)
+        {
+            // Brief 44: god level is an in-world power. An account of any god level with no grant cannot log in.
+            using AuthFixture auth = new AuthFixture();
+            auth.Accounts.Add("God", "Almighty", AuthFixture.Password, godLevel);
+
+            using HttpResponseMessage response = await auth.PostLogin("God Almighty", AuthFixture.Password);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        }
+
+        [Test]
+        public async Task Login_AnAccountHoldingEveryScopeButAuthLoginCannotLogInAndGrantingItBackRestoresTheSameScopes()
+        {
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData holder = auth.Accounts.Add("Almost", "There", AuthFixture.Password, 0);
+            auth.Accounts.Grant(holder, Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin));
+
+            using HttpResponseMessage refused = await auth.PostLogin("Almost There", AuthFixture.Password);
+            Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "whatever else it holds");
+
+            auth.Accounts.Grant(holder, Scopes.AuthLogin);
+            using HttpResponseMessage response = await auth.PostLogin("Almost There", AuthFixture.Password);
+            using JsonDocument body = await Json(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin)),
+                "exactly what it held, no more");
+        }
+
+        [Test]
+        public async Task Login_AnAccountHoldingOnlyAuthLoginGetsATokenThatCanOnlyWhoAmIAndLogOut()
+        {
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData prepared = auth.Accounts.Add("Not", "Yet", AuthFixture.Password, 0);
+            auth.Accounts.Grant(prepared, Scopes.AuthLogin);
+
+            string token = await auth.TokenFor("Not Yet");
+
+            using HttpResponseMessage me = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", token);
+            using JsonDocument who = await Json(me);
+            Assert.That(me.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(TokenScopesOf(who.RootElement), Is.Empty);
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/tokens", token)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await auth.Send(HttpMethod.Post, "/v1/auth/logout", token)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        [Test]
+        public async Task Login_GodLevelZeroGivenAdministratorGetsEveryScopeButTheTwoConsoleOnes()
+        {
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData operatorAccount = auth.Accounts.Add("Website", "Operator", AuthFixture.Password, 0);
+            ApplyPlan plan = auth.Accounts.Apply(operatorAccount, Scopes.BuiltInTemplates.Single(t => t.Name == "administrator"));
+
+            using HttpResponseMessage response = await auth.PostLogin("Website Operator", AuthFixture.Password);
+            using JsonDocument body = await Json(response);
+
+            Assert.That(plan.Skipped, Is.Empty);
+            JsonElement details = body.RootElement.GetProperty("details");
+            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin && s != Scopes.ConsoleExecute && s != Scopes.ConsoleRead)));
+            Assert.That(TokenScopesOf(details), Does.Not.Contain(Scopes.ConsoleExecute).And.Not.Contain(Scopes.ConsoleRead));
+        }
+
+        [Test]
+        public async Task Login_ObserverGivesExactlyItsScopesLessAuthLogin()
+        {
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData watcher = auth.Accounts.Add("Just", "Watching", AuthFixture.Password, 0);
+            auth.Accounts.Apply(watcher, Scopes.BuiltInTemplates.Single(t => t.Name == "observer"));
+
+            using HttpResponseMessage response = await auth.PostLogin("Just Watching", AuthFixture.Password);
+            using JsonDocument body = await Json(response);
+
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead }));
+        }
+
+        [Test]
+        public async Task Login_ApplyingTwoTemplatesGivesTheUnionAndApplyingAgainChangesNothing()
+        {
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData person = auth.Accounts.Add("Two", "Roles", AuthFixture.Password, 0);
+            RoleTemplate observer = Scopes.BuiltInTemplates.Single(t => t.Name == "observer");
+            RoleTemplate tokensOnly = new RoleTemplate("tokens-only", "", new[] { Scopes.AuthLogin, Scopes.TokensAdmin }, false);
+
+            auth.Accounts.Apply(person, observer);
+            ApplyPlan second = auth.Accounts.Apply(person, tokensOnly);
+            ApplyPlan again = auth.Accounts.Apply(person, tokensOnly);
+
+            Assert.That(second.ToGrant, Is.EqualTo(new[] { Scopes.TokensAdmin }));
+            Assert.That(second.AlreadyHeld, Is.EqualTo(new[] { Scopes.AuthLogin }));
+            Assert.That(again.ToGrant, Is.Empty, "safe to repeat: it grants what is missing");
+            using HttpResponseMessage response = await auth.PostLogin("Two Roles", AuthFixture.Password);
+            using JsonDocument body = await Json(response);
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")),
+                Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.TokensAdmin }));
+        }
+
+        [Test]
+        public void ApplyingATemplateNeverRemovesAndSkipsWhatAnAccountMayNotHold()
+        {
+            RoleTemplate stale = new RoleTemplate("stale", "", new[] { Scopes.RegionsRead, "scopes:from-the-future", Scopes.RegionSelf }, false);
+
+            ApplyPlan plan = AdminScopes.PlanApply(new[] { Scopes.TokensAdmin }, stale);
+
+            Assert.That(plan.ToGrant, Is.EqualTo(new[] { Scopes.RegionsRead }));
+            Assert.That(plan.Skipped, Is.EquivalentTo(new[] { "scopes:from-the-future", Scopes.RegionSelf }), "a stored template that names a scope the code does not know: skipped and reported");
+            Assert.That(plan.AlreadyHeld, Is.Empty);
+        }
+
+        [Test]
+        public async Task Login_AGrantedScopeTheCodeDoesNotKnowIsIgnoredAndNamedInTheLog()
+        {
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData person = auth.Accounts.Add("Old", "Grant", AuthFixture.Password, 0);
+            auth.Accounts.Grant(person, Scopes.AuthLogin, Scopes.RegionsRead, "widgets:frobnicate", Scopes.RegionSelf, "bad name\r\nforged line");
+            using LogCapture log = new LogCapture();
+
+            using HttpResponseMessage response = await auth.PostLogin("Old Grant", AuthFixture.Password);
+            using JsonDocument body = await Json(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EqualTo(new[] { Scopes.RegionsRead }), "region:self and unknown names are never in a login");
+            Assert.That(log.Lines, Has.Some.Contains("widgets:frobnicate"));
+            Assert.That(log.Lines, Has.None.Contains("forged line"), "a name that is not made of a scope's characters is not written out");
         }
 
         [Test]
         public async Task Login_CarriesTheEstateRolesButTheyGrantNoScope()
         {
-            using AuthFixture auth = new AuthFixture(s => s.AdminMinGodLevel = 200);
-            UserProfileData manager = auth.Accounts.Add("Estate", "Manager", AuthFixture.Password, 200);
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData manager = auth.Accounts.Add("Estate", "Manager", AuthFixture.Password, 0);
+            auth.Accounts.Apply(manager, Scopes.BuiltInTemplates.Single(t => t.Name == "observer"));
             auth.Accounts.EstateRoles[manager.ID.Guid] = new[] { new EstateRole(101, "owner"), new EstateRole(102, "manager") };
 
             using HttpResponseMessage response = await auth.PostLogin("Estate Manager", AuthFixture.Password);
             using JsonDocument body = await Json(response);
             JsonElement details = body.RootElement.GetProperty("details");
 
-            Assert.That(details.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()), Is.EquivalentTo(Scopes.Observer),
-                "below 250 when the operator lets such accounts in: looking, not changing");
+            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.Observer.Where(s => s != Scopes.AuthLogin)),
+                "an estate role adds nothing to what the account was granted");
             Assert.That(details.GetProperty("estateRoles").GetArrayLength(), Is.EqualTo(2));
+
+            UserProfileData onlyOwner = auth.Accounts.Add("Only", "Owner", AuthFixture.Password, 0);
+            auth.Accounts.EstateRoles[onlyOwner.ID.Guid] = new[] { new EstateRole(103, "owner") };
+            using HttpResponseMessage refused = await auth.PostLogin("Only Owner", AuthFixture.Password);
+            Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "an estate role is no way in");
         }
 
         [Test]
-        public void TheScopeTableIsWhatTheDocsSay()
+        public void TheBuiltInTemplatesAreWhatTheDecisionSays()
         {
-            Assert.That(Scopes.ForLogin(249, 250, Array.Empty<EstateRole>()), Is.Empty);
-            Assert.That(Scopes.ForLogin(250, 250, Array.Empty<EstateRole>()), Is.EqualTo(Scopes.Administrator));
-            Assert.That(Scopes.ForLogin(255, 250, Array.Empty<EstateRole>()), Is.EqualTo(Scopes.Administrator));
-            Assert.That(Scopes.ForLogin(200, 200, new[] { new EstateRole(1, "owner") }), Is.EqualTo(Scopes.Observer));
-            Assert.That(Scopes.ForLogin(199, 200, new[] { new EstateRole(1, "owner") }), Is.Empty, "an estate role is no way in");
-            Assert.That(Scopes.Administrator, Does.Not.Contain(Scopes.RegionSelf), "never from a login");
-            Assert.That(Scopes.Observer.All(s => Scopes.Administrator.Contains(s)), Is.True);
-            Assert.That(Scopes.LoginTable.Select(r => r.Grants), Is.EqualTo(new[] { (IReadOnlyList<string>)Array.Empty<string>(), Scopes.Administrator, Scopes.Observer }));
+            RoleTemplate administrator = Scopes.BuiltInTemplates.Single(t => t.Name == "administrator");
+            RoleTemplate observer = Scopes.BuiltInTemplates.Single(t => t.Name == "observer");
+
+            Assert.That(Scopes.BuiltInTemplates, Has.Count.EqualTo(2));
+            Assert.That(administrator.BuiltIn && observer.BuiltIn, Is.True);
+            Assert.That(administrator.Scopes, Is.EquivalentTo(Scopes.AccountGrantable.Except(new[] { Scopes.ConsoleExecute, Scopes.ConsoleRead })),
+                "administrator applied equals what an account may hold, less console:execute and console:read");
+            Assert.That(administrator.Scopes, Does.Contain(Scopes.AuthLogin).And.Contain(Scopes.AccessRead).And.Contain(Scopes.AccessWrite));
+            Assert.That(observer.Scopes, Is.EquivalentTo(new[] { Scopes.AuthLogin, Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead }));
+            Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.AuthLogin), "no service token can be given auth:login");
+            Assert.That(Scopes.AccountGrantable, Is.EquivalentTo(Scopes.Grantable.Concat(new[] { Scopes.AuthLogin })));
+            Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.RegionSelf), "never from a login or a service token");
+            Assert.That(Scopes.AccountGrantable, Does.Not.Contain(Scopes.RegionSelf));
+            Assert.That(administrator.Scopes, Does.Not.Contain(Scopes.RegionSelf));
         }
 
         [Test]
-        public void TheConsoleIsForAdministratorsWhateverTheMinimumGodLevelIs()
+        public void NeitherBuiltInTemplateGivesTheConsole()
         {
-            // Review of brief 10 stage 4, F1: the console shows what an operator at the terminal sees.
-            Assert.That(Scopes.Observer, Does.Not.Contain(Scopes.ConsoleRead));
-            Assert.That(Scopes.Observer, Does.Not.Contain(Scopes.ConsoleExecute));
-            Assert.That(Scopes.ForLogin(100, 100, Array.Empty<EstateRole>()), Does.Not.Contain(Scopes.ConsoleRead));
-            Assert.That(Scopes.ForLogin(249, 1, Array.Empty<EstateRole>()), Does.Not.Contain(Scopes.ConsoleRead));
-            Assert.That(Scopes.ForLogin(250, 1, Array.Empty<EstateRole>()), Does.Contain(Scopes.ConsoleRead));
+            // Review of brief 10 stage 4, F1, and ADR 0019 Amendment 2: the console is not part of any template; both scopes go with brief 43.
+            foreach (RoleTemplate template in Scopes.BuiltInTemplates)
+                Assert.That(template.Scopes, Does.Not.Contain(Scopes.ConsoleRead).And.Not.Contain(Scopes.ConsoleExecute), template.Name);
         }
 
-        [Test]
-        public void TheDocsScopeTableIsTheCodesScopeTable()
+        [TestCase("ab", true)]
+        [TestCase("website-owner", true)]
+        [TestCase("a", false)]
+        [TestCase("Upper", false)]
+        [TestCase("with space", false)]
+        [TestCase("under_score", false)]
+        [TestCase("administrator", false)]
+        [TestCase("observer", false)]
+        [TestCase("this-name-is-much-too-long-for-a-template", false)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void ACustomTemplateNameIsLowerCaseLettersDigitsAndDashesAndNotABuiltIns(string name, bool valid)
+        {
+            Assert.That(AdminScopes.IsValidCustomTemplateName(name), Is.EqualTo(valid));
+        }
+
+        private static System.IO.DirectoryInfo RepositoryRoot()
         {
             System.IO.DirectoryInfo directory = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
             while (directory != null && !System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "Halcyon.slnx")))
                 directory = directory.Parent;
             Assert.That(directory, Is.Not.Null);
-            string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(directory.FullName, "docs", "admin-api.md"));
+            return directory;
+        }
 
-            // The rows under "What a login gets": the scopes in backticks in each row's second column, in order.
+        [Test]
+        public void NoGodLevelIsInTheAdminApi()
+        {
+            // Brief 44, "No god level in the API": nothing under InWorldz/Halcyon.AdminApi reads or names a god level except a comment that says it is gone.
+            List<string> found = new List<string>();
+            string root = System.IO.Path.Combine(RepositoryRoot().FullName, "InWorldz", "Halcyon.AdminApi");
+            foreach (string file in System.IO.Directory.EnumerateFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                if (file.Contains(System.IO.Path.DirectorySeparatorChar + "obj" + System.IO.Path.DirectorySeparatorChar))
+                    continue;
+                foreach ((string line, int number) in System.IO.File.ReadAllLines(file).Select((l, i) => (l, i + 1)))
+                {
+                    string code = line.TrimStart();
+                    bool comment = code.StartsWith("//", StringComparison.Ordinal) || code.StartsWith("*", StringComparison.Ordinal) || code.StartsWith("/*", StringComparison.Ordinal);
+                    // The removed setting is the one thing code may still name: it is read only to warn that it is gone.
+                    string scrubbed = line.Replace("RemovedAdminMinGodLevel", String.Empty).Replace("admin_min_god_level", String.Empty);
+                    if (!comment && (scrubbed.Contains("godlevel", StringComparison.OrdinalIgnoreCase) || scrubbed.Contains("god_level", StringComparison.OrdinalIgnoreCase)))
+                        found.Add(System.IO.Path.GetFileName(file) + ":" + number);
+                }
+            }
+
+            Assert.That(found, Is.Empty, "code in the admin API mentions god level");
+        }
+
+        [Test]
+        public void TheDocsTemplateTableIsTheCodesBuiltInTemplates()
+        {
+            string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(RepositoryRoot().FullName, "docs", "admin-api.md"));
+
+            // The rows under "What a login gets": the template's name, then the scopes in backticks in the second column, in order.
             string section = docs.Substring(docs.IndexOf("### What a login gets", StringComparison.Ordinal));
             section = section.Substring(0, section.IndexOf("\n###", 5, StringComparison.Ordinal));
-            List<string[]> rows = section.Split('\n')
-                .Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| Account", StringComparison.Ordinal) && !l.StartsWith("| ---", StringComparison.Ordinal))
-                .Select(l => System.Text.RegularExpressions.Regex.Matches(l.Substring(l.IndexOf('|', 2)), "`([a-z:]+)`").Select(m => m.Groups[1].Value).ToArray())
+            List<(string Name, string[] Scopes)> rows = section.Split('\n')
+                .Where(l => l.StartsWith("| `", StringComparison.Ordinal))
+                .Select(l => (
+                    System.Text.RegularExpressions.Regex.Match(l, "^\\| `([a-z0-9-]+)`").Groups[1].Value,
+                    System.Text.RegularExpressions.Regex.Matches(l.Substring(l.IndexOf('|', 2)), "`([a-z:]+)`").Select(m => m.Groups[1].Value).ToArray()))
                 .ToList();
 
-            Assert.That(rows.Select(r => (IEnumerable<string>)r), Is.EqualTo(Scopes.LoginTable.Select(r => (IEnumerable<string>)r.Grants)),
-                "docs/admin-api.md \"What a login gets\" and Scopes.LoginTable must say the same");
+            Assert.That(rows.Select(r => r.Name), Is.EqualTo(Scopes.BuiltInTemplates.Select(t => t.Name)));
+            foreach ((string name, string[] scopes) in rows)
+                Assert.That(scopes, Is.EqualTo(Scopes.BuiltInTemplates.Single(t => t.Name == name).Scopes), "docs/admin-api.md \"What a login gets\" and the built-in template " + name + " must say the same");
         }
 
         [Test]
         public async Task Login_EveryFailureGivesTheSameAnswerAfterTheSameDelay()
         {
             using AuthFixture auth = new AuthFixture();
-            UserProfileData low = auth.Accounts.Add("Plain", "Resident", AuthFixture.Password, 0);
+            auth.Accounts.Add("Plain", "Resident", AuthFixture.Password, 0);
+            auth.Accounts.Add("Powerful", "God", AuthFixture.Password, 250);
+            UserProfileData almost = auth.Accounts.Add("Almost", "There", AuthFixture.Password, 0);
+            auth.Accounts.Grant(almost, Scopes.AccountGrantable.Where(sc => sc != Scopes.AuthLogin));
             UserProfileData blocked = auth.Accounts.Add("Blocked", "Admin", AuthFixture.Password, 250);
+            auth.Accounts.Grant(blocked, Scopes.AccountGrantable);
             auth.Accounts.Block(blocked);
 
             (string Name, string Password, string Why)[] failures =
@@ -146,7 +356,9 @@ namespace Halcyon.AdminApi.Tests
                 ("Nobody Here", AuthFixture.Password, "unknown name"),
                 ("Grid Owner", "wrong password", "wrong password"),
                 ("Grid Owner", "$1$zz", "a malformed secret"),
-                ("Plain Resident", AuthFixture.Password, "god level too low"),
+                ("Plain Resident", AuthFixture.Password, "no grant at all"),
+                ("Powerful God", AuthFixture.Password, "god level 250 and no grant"),
+                ("Almost There", AuthFixture.Password, "every scope but auth:login"),
                 ("Blocked Admin", AuthFixture.Password, "blocked"),
                 ("OneWord", AuthFixture.Password, "not First Last"),
             };
@@ -807,7 +1019,8 @@ namespace Halcyon.AdminApi.Tests
         public async Task Tokens_RevokeAllOfACreatorEndsTheServiceTokensTheyMade()
         {
             using AuthFixture auth = new AuthFixture();
-            UserProfileData second = auth.Accounts.Add("Second", "Admin", AuthFixture.Password, 250);
+            UserProfileData second = auth.Accounts.Add("Second", "Admin", AuthFixture.Password, 0);
+            auth.Accounts.Grant(second, Scopes.AccountGrantable);
             string admin = await auth.TokenFor("Grid Owner");
             string other = await auth.TokenFor("Second Admin");
             string service = await CreateService(auth, other, ServiceToken("made by the second", Scopes.ConsoleRead));
@@ -842,10 +1055,11 @@ namespace Halcyon.AdminApi.Tests
         // ---- the permission-change hook (item 4) ----
 
         [Test]
-        public async Task APermissionChangeRevokesEveryTokenAndTheNextLoginSeesTheNewLevel()
+        public async Task RemovingAScopeRevokesEveryTokenAndTheNextLoginSeesTheNewSet()
         {
-            using AuthFixture auth = new AuthFixture(s => s.AdminMinGodLevel = 200);
-            UserProfileData demoted = auth.Accounts.Add("Soon", "Admin", AuthFixture.Password, 250);
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData person = auth.Accounts.Add("Soon", "Admin", AuthFixture.Password, 0);
+            auth.Accounts.Grant(person, Scopes.AccountGrantable);
             string login = await auth.TokenFor("Soon Admin");
             string service = await CreateService(auth, login, ServiceToken("made before", Scopes.ConsoleRead));
 
@@ -854,9 +1068,9 @@ namespace Halcyon.AdminApi.Tests
             try
             {
                 using LogCapture log = new LogCapture();
-                demoted.GodLevel = 200;   // stored first, then the hook, as UserProfileManager.UpdateUserProfile does
-                PrincipalInvalidation.User(demoted.ID, "god level changed from 250 to 200");
-                Assert.That(log.Lines, Has.Some.Contains("Revoked the tokens of " + demoted.ID));
+                auth.Accounts.Remove(person, Scopes.ConsoleRead);   // stored first, then the hook, as the removal does
+                PrincipalInvalidation.User(person.ID, "scope removed");
+                Assert.That(log.Lines, Has.Some.Contains("Revoked the tokens of " + person.ID));
             }
             finally
             {
@@ -864,12 +1078,33 @@ namespace Halcyon.AdminApi.Tests
             }
 
             Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", login)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the service token it made goes too");
 
             await Task.Delay(5);
             using HttpResponseMessage again = await auth.PostLogin("Soon Admin", AuthFixture.Password);
             using JsonDocument body = await Json(again);
-            Assert.That(body.RootElement.GetProperty("details").GetProperty("scopes").EnumerateArray().Select(s => s.GetString()), Is.EquivalentTo(Scopes.Observer));
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")),
+                Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin && s != Scopes.ConsoleRead)));
+        }
+
+        [Test]
+        public async Task AGrantRevokesNothingAndTheOldTokenKeepsWhatItWasIssuedWith()
+        {
+            // ADR 0036 point 5: a grant is not a permission removed. The account logs in again to use the new scope; a website's token does not break.
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData person = auth.Accounts.Add("Gains", "Scope", AuthFixture.Password, 0);
+            auth.Accounts.Grant(person, Scopes.AuthLogin, Scopes.RegionsRead);
+            string login = await auth.TokenFor("Gains Scope");
+
+            auth.Accounts.Grant(person, Scopes.UsersRead);   // nothing calls the hook: only a removal does
+
+            using HttpResponseMessage old = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", login);
+            using JsonDocument who = await Json(old);
+            Assert.That(old.StatusCode, Is.EqualTo(HttpStatusCode.OK), "the old token still works");
+            Assert.That(TokenScopesOf(who.RootElement), Is.EqualTo(new[] { Scopes.RegionsRead }), "without the new scope");
+            using HttpResponseMessage fresh = await auth.PostLogin("Gains Scope", AuthFixture.Password);
+            using JsonDocument body = await Json(fresh);
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead }), "a new login has it");
         }
 
         [Test]

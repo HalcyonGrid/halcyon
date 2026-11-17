@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.IntegrationTests.OperatorTooling;
+using Halcyon.Security;
+using LibreMetaverse;
+using MySqlConnector;
+using NUnit.Framework;
+using OpenSim.Data.MySQL;
+
+namespace Halcyon.IntegrationTests
+{
+    /// <summary>
+    /// The admin API's grants and role templates in the core database (core upgrade 7; ADR 0036; handoff brief 44), through
+    /// <see cref="MySQLAdminAccess"/>: what the login reads, what <c>hc-database</c> writes, and what the routes of stage B build on.
+    /// </summary>
+    [TestFixture]
+    public class AdminAccessStorageTests
+    {
+        private static readonly Guid Operator = Guid.NewGuid();
+
+        private static MySQLAdminAccess Open()
+        {
+            return AdminAccessSupport.Open();
+        }
+
+        private static Guid NewAccount()
+        {
+            string last = WebsiteAccountTests.UniqueSurname();
+            return WebsiteAccountTests.RegisterLikeTheWebsite("Acc", last, "pw-" + last, "acc-" + last + "@example.org").Guid;
+        }
+
+        private static void Sql(string sql, params (string Name, object Value)[] parameters)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(sql, connection))
+                {
+                    foreach ((string name, object value) in parameters)
+                        command.Parameters.AddWithValue(name, value);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        [Test]
+        public void AGrantIsStoredWithItsGrantorAndTemplateAndIsIdempotent()
+        {
+            Guid account = NewAccount();
+            MySQLAdminAccess access = Open();
+
+            (IReadOnlyList<string> granted, IReadOnlyList<string> held) = access.Grant(account, new[] { "regions:read", "users:read" }, Operator, "observer");
+            (IReadOnlyList<string> again, IReadOnlyList<string> heldAgain) = access.Grant(account, new[] { "regions:read", "tokens:admin" }, Guid.Empty, null);
+
+            Assert.That(granted, Is.EqualTo(new[] { "regions:read", "users:read" }));
+            Assert.That(held, Is.Empty);
+            Assert.That(again, Is.EqualTo(new[] { "tokens:admin" }));
+            Assert.That(heldAgain, Is.EqualTo(new[] { "regions:read" }), "already held: said so, and the first grant's grantor and template are kept");
+            IReadOnlyList<ScopeGrant> grants = access.GrantsOf(account);
+            Assert.That(grants.Select(g => g.Scope), Is.EqualTo(new[] { "regions:read", "tokens:admin", "users:read" }), "by scope");
+            ScopeGrant first = grants.Single(g => g.Scope == "regions:read");
+            Assert.That(first.GrantedBy, Is.EqualTo(Operator));
+            Assert.That(first.Via, Is.EqualTo("observer"));
+            Assert.That(first.GrantedUtc, Is.EqualTo(DateTime.UtcNow).Within(TimeSpan.FromMinutes(5)));
+            Assert.That(grants.Single(g => g.Scope == "tokens:admin").Via, Is.Null, "granted on its own");
+        }
+
+        [Test]
+        public void AnAccountNeverGrantedAnythingHoldsNothing()
+        {
+            Assert.That(Open().GrantsOf(Guid.NewGuid()), Is.Empty);
+        }
+
+        [Test]
+        public void RemovingOneScopeAndRemovingAllLeaveTheRest()
+        {
+            Guid account = NewAccount();
+            MySQLAdminAccess access = Open();
+            access.Grant(account, AdminScopes.AccountGrantable, Operator, null);
+
+            Assert.That(access.Remove(account, "console:read"), Is.True);
+            Assert.That(access.Remove(account, "console:read"), Is.False, "not held any more");
+            Assert.That(access.GrantsOf(account).Select(g => g.Scope), Does.Not.Contain("console:read").And.Contain("auth:login"));
+
+            IReadOnlyList<string> removed = access.RemoveAll(account);
+            Assert.That(removed, Has.Count.EqualTo(AdminScopes.AccountGrantable.Count - 1));
+            Assert.That(access.GrantsOf(account), Is.Empty);
+        }
+
+        [Test]
+        public void ARemovalThatWouldLeaveAScopeWithNoHolderIsRefusedAndRemovesNothing()
+        {
+            Guid only = NewAccount();
+            Guid other = NewAccount();
+            MySQLAdminAccess access = Open();
+            // A scope nobody else holds in this database: removing the last holder of it must be refused, naming it.
+            string scope = AdminScopes.AccessWrite;
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            access.Grant(only, new[] { scope, "regions:read" }, Operator, null);
+
+            GuardedRemoval refused = access.RemoveGuarded(only, new[] { "regions:read", scope });
+
+            Assert.That(refused.LastHolderOf, Is.EqualTo(scope));
+            Assert.That(refused.Removed, Is.Empty);
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { scope, "regions:read" }), "whole request refused: nothing changed (by scope)");
+
+            access.Grant(other, new[] { scope }, Operator, null);
+            GuardedRemoval allowed = access.RemoveGuarded(only, new[] { "regions:read", scope });
+
+            Assert.That(allowed.LastHolderOf, Is.Null);
+            Assert.That(allowed.Removed, Is.EquivalentTo(new[] { "regions:read", scope }));
+            Assert.That(access.CountHolders(scope), Is.EqualTo(1));
+            Assert.That(access.RemoveGuarded(other, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "the last one cannot go");
+        }
+
+        [Test]
+        public void ABlockedOrMissingAccountIsNotAHolder()
+        {
+            Guid blocked = NewAccount();
+            Guid hardBlocked = NewAccount();
+            Guid live = NewAccount();
+            Guid gone = Guid.NewGuid();
+            MySQLAdminAccess access = Open();
+            string scope = AdminScopes.UsersWrite;
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            foreach (Guid holder in new[] { blocked, hardBlocked, live, gone })
+                access.Grant(holder, new[] { scope }, Operator, null);
+
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", ("@id", blocked.ToString()));      // the website's block
+            Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", ("@id", hardBlocked.ToString()));   // its other marker
+
+            Assert.That(access.CountHolders(scope), Is.EqualTo(1), "only the live account counts");
+            IReadOnlyList<ScopeHolder> holders = access.HoldersOf(scope, 0, 10);
+            Assert.That(holders.Single(h => h.UserId == live).Counts, Is.True);
+            Assert.That(holders.Where(h => h.UserId != live).Select(h => h.Counts), Is.All.False);
+
+            Assert.That(access.RemoveGuarded(live, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "blocking the others left this one the last holder");
+            Assert.That(access.RemoveGuarded(blocked, new[] { scope }).Removed, Is.EqualTo(new[] { scope }), "a blocked account's scope can go: it holds nothing that counts");
+        }
+
+        [Test]
+        public async Task TwoRemovalsAtOnceCannotBothPassTheLastHolderCheck()
+        {
+            // The check is made with the holders' rows locked: two requests that each see the other holder still there cannot both remove.
+            for (int round = 0; round < 8; round++)
+            {
+                Guid a = NewAccount();
+                Guid b = NewAccount();
+                MySQLAdminAccess access = Open();
+                string scope = AdminScopes.RegionsWrite;
+                Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+                access.Grant(a, new[] { scope }, Operator, null);
+                access.Grant(b, new[] { scope }, Operator, null);
+
+                using System.Threading.Barrier start = new System.Threading.Barrier(2);
+                Task<GuardedRemoval> first = Task.Run(() => { start.SignalAndWait(); return Open().RemoveGuarded(a, new[] { scope }); });
+                Task<GuardedRemoval> second = Task.Run(() => { start.SignalAndWait(); return Open().RemoveGuarded(b, new[] { scope }); });
+                GuardedRemoval[] results = await Task.WhenAll(first, second);
+
+                Assert.That(results.Count(r => r.LastHolderOf == null), Is.EqualTo(1), "round " + round + ": exactly one removal went through");
+                Assert.That(results.Count(r => r.LastHolderOf == scope), Is.EqualTo(1), "round " + round + ": the other was refused");
+                Assert.That(access.CountHolders(scope), Is.EqualTo(1), "round " + round + ": a holder is left");
+            }
+        }
+
+        [Test]
+        public void ACustomTemplateIsAListThatIsCopiedAndEditingOrDeletingItChangesNoAccount()
+        {
+            Guid account = NewAccount();
+            MySQLAdminAccess access = Open();
+            string name = "tpl-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            access.PutTemplate(name, "watches regions \U0001F440", new[] { "auth:login", "regions:read" });
+
+            RoleTemplate resolved = access.Resolve(name);
+            Assert.That(resolved.BuiltIn, Is.False);
+            Assert.That(resolved.Scopes, Is.EqualTo(new[] { "auth:login", "regions:read" }));
+            StoredRoleTemplate stored = access.Template(name);
+            Assert.That(stored.Description, Is.EqualTo("watches regions \U0001F440"), "a four-byte character survives: utf8mb4");
+
+            ApplyPlan plan = AdminScopes.PlanApply(access.GrantsOf(account).Select(g => g.Scope), resolved);
+            access.Grant(account, plan.ToGrant, Operator, resolved.Name);
+            string[] before = access.GrantsOf(account).Select(g => g.Scope + "|" + g.Via).ToArray();
+
+            access.PutTemplate(name, "now grants more", new[] { "auth:login", "regions:read", "tokens:admin", "scopes:from-the-future" });
+            Assert.That(access.GrantsOf(account).Select(g => g.Scope + "|" + g.Via), Is.EqualTo(before), "editing a template changes no account");
+            Assert.That(access.Template(name).CreatedUtc, Is.EqualTo(stored.CreatedUtc), "creation time is kept");
+            Assert.That(AdminScopes.PlanApply(access.GrantsOf(account).Select(g => g.Scope), access.Resolve(name)).Skipped, Is.EqualTo(new[] { "scopes:from-the-future" }),
+                "a stored template that names a scope the code does not know keeps it in the row and skips it when applied");
+
+            Assert.That(access.DeleteTemplate(name), Is.True);
+            Assert.That(access.DeleteTemplate(name), Is.False);
+            Assert.That(access.Template(name), Is.Null);
+            Assert.That(access.Resolve(name), Is.Null);
+            Assert.That(access.GrantsOf(account).Select(g => g.Scope + "|" + g.Via), Is.EqualTo(before), "deleting a template changes no account");
+            Assert.That(access.Templates().Any(t => t.Name == name), Is.False);
+        }
+
+        [Test]
+        public void ABuiltInTemplateIsTheCodesAndCannotBeShadowedByARow()
+        {
+            MySQLAdminAccess access = Open();
+            Sql("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES ('observer', 'a planted row', UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE description = 'a planted row'");
+            Sql("DELETE FROM adminapi_role_template_scopes WHERE template = 'observer'");
+            Sql("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES ('observer', 'tokens:admin')");
+            try
+            {
+                RoleTemplate resolved = access.Resolve("observer");
+
+                Assert.That(resolved.BuiltIn, Is.True, "a row cannot replace a built-in template");
+                Assert.That(resolved.Scopes, Is.EqualTo(AdminScopes.Observer));
+                Assert.That(access.Resolve("not a template name!"), Is.Null);
+            }
+            finally
+            {
+                Sql("DELETE FROM adminapi_role_templates WHERE name = 'observer'");
+                Sql("DELETE FROM adminapi_role_template_scopes WHERE template = 'observer'");
+            }
+        }
+
+        [Test]
+        public void TheAccessTablesAreUtf8mb4AndTheGrantColumnsAreTheOnesTheCodeReads()
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(
+                    "SELECT table_name, GROUP_CONCAT(column_name ORDER BY ordinal_position), MIN(collation_name), MAX(collation_name) FROM information_schema.columns " +
+                    "WHERE table_schema = DATABASE() AND table_name LIKE 'adminapi\\_%' AND character_set_name IS NOT NULL GROUP BY table_name ORDER BY table_name", connection))
+                using (MySqlDataReader reader = command.ExecuteReader())
+                {
+                    Dictionary<string, string> columns = new Dictionary<string, string>();
+                    while (reader.Read())
+                    {
+                        columns[reader.GetString(0)] = reader.GetString(1);
+                        if (reader.GetString(0) != "adminapi_pending_revocations")
+                            Assert.That(new[] { reader.GetString(2), reader.GetString(3) }, Is.All.EqualTo("utf8mb4_unicode_520_ci"), reader.GetString(0));
+                    }
+
+                    Assert.That(columns["adminapi_account_scopes"], Is.EqualTo("userId,scope,grantedBy,via"));
+                    Assert.That(columns["adminapi_role_templates"], Is.EqualTo("name,description"));
+                    Assert.That(columns["adminapi_role_template_scopes"], Is.EqualTo("template,scope"));
+                }
+            }
+        }
+    }
+}

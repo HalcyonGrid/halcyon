@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Halcyon.IntegrationTests
+{
+    /// <summary>Core upgrade 7 and the <c>--access-*</c> commands (handoff brief 44 stage A, ADR 0036), on a server with MySQL's default sql_mode.</summary>
+    public partial class HalcyonDatabaseToolTests
+    {
+        private const string FirstScopeList = "auth:login,console:execute,console:read,regions:read,regions:write,tokens:admin,users:read,users:write,access:read,access:write";
+
+        private static readonly string[] s_upgradeScopes = FirstScopeList.Split(',').OrderBy(s => s, StringComparer.Ordinal).ToArray();
+
+        private void AddUser(string schema, string id, string first, string last, int godLevel, string salt = "")
+        {
+            Execute("INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin, godLevel, email) " +
+                    "VALUES ('" + id + "', '" + first + "', '" + last + "', '481d54e75f53379df619b4576030a101', '" + salt + "', 1, 1, " + godLevel + ", '" + first.ToLowerInvariant() + "@example.org')", schema);
+        }
+
+        private string[] AccessArguments(string schema, params string[] command)
+        {
+            return command.Concat(new[] { "--host=" + m_container.Hostname, "--port=" + Port, "--schema=" + schema, "--user=root", "--password=halcyon-tool" }).ToArray();
+        }
+
+        private List<string> Grants(string schema, string userId)
+        {
+            return Query("SELECT CONCAT(scope, '|', IFNULL(via, '-'), '|', grantedBy) FROM " + schema + ".adminapi_account_scopes WHERE userId = '" + userId + "' ORDER BY scope");
+        }
+
+        [Test]
+        public void TheUpgradeGrantsTheFullListToGodLevel250AndAboveAndNothingElseAndIsSafeTwice()
+        {
+            string schema = "tool_access_upgrade";
+            MakeAnOldDatabase(schema);
+            // A database made like the website's: the owner registered with god level 250 by a direct write, and no grant exists anywhere.
+            const string nil = "00000000-0000-0000-0000-000000000000";
+            AddUser(schema, "aaaaaaaa-0000-0000-0000-000000000250", "Owner", "TwoFifty", 250);
+            AddUser(schema, "aaaaaaaa-0000-0000-0000-000000000255", "Top", "God", 255);
+            AddUser(schema, "aaaaaaaa-0000-0000-0000-000000000249", "Near", "Miss", 249);
+            AddUser(schema, "aaaaaaaa-0000-0000-0000-000000000000", "Plain", "Resident", 0);
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 7: adminapi-access-by-granted-scopes"));
+            string[] expected250 = s_upgradeScopes.Select(s => s + "|administrator|" + nil).ToArray();
+            Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000250"), Is.EqualTo(expected250), "every scope that exists, auth:login included, granted by nobody via administrator");
+            Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000255"), Is.EqualTo(expected250));
+            Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000249"), Is.Empty, "a lowered band gets nothing: the script cannot know the setting");
+            Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000000"), Is.Empty);
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_account_scopes"), Is.EqualTo(new[] { (2 * s_upgradeScopes.Length).ToString() }));
+
+            // Run by hand again (the tool records a script, so remove its record): nothing is granted twice and the rows are unchanged.
+            Execute("DELETE FROM schema_version WHERE version = 7", schema);
+            Assert.That(RunTool(UpgradeArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_account_scopes"), Is.EqualTo(new[] { (2 * s_upgradeScopes.Length).ToString() }), "safe twice");
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_role_templates"), Is.EqualTo(new[] { "0" }));
+        }
+
+        [Test]
+        public void AFreshDatabaseHasTheAccessTablesEmptyAndRecordsCoreUpgradeSeven()
+        {
+            Assert.That(RunTool(InitArguments("core", "tool_fresh_access")).ExitCode, Is.EqualTo(0));
+
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_fresh_access.adminapi_account_scopes"), Is.EqualTo(new[] { "0" }), "a fresh grid has no grant: apply a template on the server");
+            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_fresh_access.schema_version WHERE version = 7"), Is.EqualTo(new[] { "core 7 adminapi-access-by-granted-scopes" }));
+            Assert.That(RunTool(UpgradeArguments("core", "tool_fresh_access")).Output, Does.Contain("up to date"));
+        }
+
+        [Test]
+        public void ApplyingAGrantingAndShowingAnAccountWorkAndRepeatSafely()
+        {
+            string schema = "tool_access_apply";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000001";
+            AddUser(schema, id, "Site", "Operator", 0);
+
+            var applied = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
+            Assert.That(applied.ExitCode, Is.EqualTo(0), applied.Output);
+            Assert.That(applied.Output, Does.Contain("8 granted, 0 already held").And.Contain(id).And.Contain("op access.grant target " + id + " scope auth:login via administrator outcome granted"));
+            Assert.That(applied.Output, Does.Not.Contain("Operator").And.Not.Contain("halcyon-tool"), "neither the name nor the database password is echoed");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EquivalentTo(new[]
+                { "auth:login", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write" }), "administrator: no console scope");
+
+            var again = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
+            Assert.That(again.Output, Does.Contain("0 granted, 8 already held"));
+
+            var grant = RunTool(AccessArguments(schema, "--access-grant", "console:execute", "--account", "Site Operator"));
+            Assert.That(grant.ExitCode, Is.EqualTo(0), grant.Output);
+            Assert.That(grant.Output, Does.Contain("Granted console:execute"));
+            Assert.That(RunTool(AccessArguments(schema, "--access-grant", "console:execute", "--account", "Site Operator")).Output, Does.Contain("already holds"));
+
+            var show = RunTool(AccessArguments(schema, "--access-show", "--account", "Site Operator"));
+            Assert.That(show.ExitCode, Is.EqualTo(0), show.Output);
+            Assert.That(show.Output, Does.Contain("holds 9 scope(s) and can log in").And.Contain("console:execute").And.Contain("via administrator"));
+
+            var holders = RunTool(AccessArguments(schema, "--access-holders", "console:execute"));
+            Assert.That(holders.Output, Does.Contain("1 account(s) hold console:execute").And.Contain(id));
+        }
+
+        [Test]
+        public void AnAccessCommandThatCannotBeRightIsRefusedAndChangesNothing()
+        {
+            string schema = "tool_access_refuse";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000002";
+            AddUser(schema, id, "Careful", "Person", 0);
+
+            Assert.That(RunTool(AccessArguments(schema, "--access-grant", "region:self", "--account", "Careful Person")).ExitCode, Is.EqualTo(1), "region:self is never held by an account");
+            Assert.That(RunTool(AccessArguments(schema, "--access-grant", "nonsense", "--account", "Careful Person")).ExitCode, Is.EqualTo(1));
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "no-such-template", "--account", "Careful Person")).ExitCode, Is.EqualTo(1));
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer", "--account", "Nobody Here")).Output, Does.Contain("no account with that name"));
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer", "--account", "OneWord")).ExitCode, Is.EqualTo(1));
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer")).ExitCode, Is.EqualTo(1), "an account is needed");
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer", "--access-show", "--account", "Careful Person")).ExitCode, Is.EqualTo(1), "one command at a time");
+            Assert.That(RunTool(new[] { "--access-show", "--account", "Careful Person" }).ExitCode, Is.EqualTo(1), "a host and a user are needed");
+            Assert.That(Grants(schema, id), Is.Empty);
+        }
+
+        [Test]
+        public void ACustomTemplateIsAppliedFromItsRows()
+        {
+            string schema = "tool_access_custom";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000003";
+            AddUser(schema, id, "Custom", "Person", 0);
+            Execute("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES ('region-watch', 'x', UTC_TIMESTAMP(), UTC_TIMESTAMP())", schema);
+            Execute("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES ('region-watch', 'auth:login'), ('region-watch', 'regions:read'), ('region-watch', 'gone:scope')", schema);
+
+            var result = RunTool(AccessArguments(schema, "--access-apply", "region-watch", "--account", "Custom Person"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("2 granted").And.Contain("1 skipped").And.Contain("gone:scope via region-watch outcome skipped"));
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "auth:login", "regions:read" }));
+        }
+
+        [Test]
+        public void ARemovalRecordsTheRevocationWarnsOfALastHolderAndGrantingBackRestores()
+        {
+            string schema = "tool_access_remove";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000004";
+            AddUser(schema, id, "Only", "Holder", 0);
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer", "--account", "Only Holder")).ExitCode, Is.EqualTo(0));
+
+            var removed = RunTool(AccessArguments(schema, "--access-remove", "auth:login", "--account", "Only Holder"));
+
+            Assert.That(removed.ExitCode, Is.EqualTo(0), removed.Output);
+            Assert.That(removed.Output, Does.Contain("Warning: account " + id + " was the last holder of auth:login").And.Contain("Recorded the revocation").And.Contain("scope auth:login via - outcome removed"));
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "access:read", "regions:read", "users:read" }), "the prepared set is left");
+            Assert.That(Query("SELECT CONCAT(userId, ' ', IF(notBefore > UNIX_TIMESTAMP() * 1000 - 60000, 'recent', 'old')) FROM " + schema + ".adminapi_pending_revocations"),
+                Is.EqualTo(new[] { id + " recent" }), "a running API process collects this and revokes the account's tokens");
+
+            Assert.That(RunTool(AccessArguments(schema, "--access-grant", "auth:login", "--account", "Only Holder")).ExitCode, Is.EqualTo(0));
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "access:read", "auth:login", "regions:read", "users:read" }), "exactly what it had");
+
+            var all = RunTool(AccessArguments(schema, "--access-remove", "all", "--account", "Only Holder"));
+            Assert.That(all.Output, Does.Contain("Removed 4 scope(s)"));
+            Assert.That(Grants(schema, id), Is.Empty);
+            Assert.That(RunTool(AccessArguments(schema, "--access-remove", "all", "--account", "Only Holder")).Output, Does.Contain("holds nothing to remove"));
+        }
+
+        [Test]
+        public void AnAccessCommandOnADatabaseThatHasNotHadTheUpgradeSaysToRunIt()
+        {
+            string schema = "tool_access_old";
+            MakeAnOldDatabase(schema);
+            AddUser(schema, "bbbbbbbb-0000-0000-0000-000000000005", "Early", "Bird", 0);
+
+            var result = RunTool(AccessArguments(schema, "--access-show", "--account", "Early Bird"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(result.Output, Does.Contain("--upgrade --type core"));
+        }
+    }
+}

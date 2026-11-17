@@ -1,0 +1,103 @@
+# 0036. Admin API access by granted scopes and role templates, not god levels
+
+- Status: Proposed
+- Date: 2026-11-16
+- Decided by: the owner ("I've never been a big fan of levels", and the template model below); the details are the worker's, for the owner to accept
+- Refines: 0019 (supersedes "The login scope table" of its stage 3 note and the god-level rule for `console:read` in its stage 4 review note), 0031 (the data layer is in `Halcyon.Framework`, so the library and `hc-database` both reach it)
+- Related: 0021 (the login verifier), 0032 (scaling), 0035 (utf8mb4), handoff briefs 10, 11, 12, 43 and 44
+
+## Context
+
+Until now an account's **god level** was the only thing that decided what an admin API login could do: 250 or more got every administrative scope, and
+`[AdminApi] admin_min_god_level` up to 249 got two read scopes. God level is an in-world power (god mode in the viewer, permission bypass); admin API scopes are
+operator powers. Tying them meant that an in-world moderator promoted to god mode could shut processes down, and that a website operator who never enters the
+world needed an avatar with god powers. A number can only rank; it cannot say "may kick and alert, may not load region archives", which is what the typed
+routes of brief 43 need. The token also carried the god level, and the user server read the stored god level before every profile update (one `SELECT` per
+login, logoff and agent commit) only to tell a god-level change from any other and revoke the account's tokens.
+
+## Decision
+
+1. **An account holds a set of granted scopes, and a login gets that set.** Deny by default: an account with no grant cannot log in. God level plays no part in the
+   admin API: not in logging in, not in a login's scopes, not in any route's check.
+   **Logging in is a scope of its own, `auth:login`**, so that an account's access is ended by removing one scope and not all of them. `POST /v1/auth/login` refuses
+   an account that does not hold it, **whatever else it holds**, with the same `401 invalid_credentials` in the same second as every other refusal, and only after
+   the password has been checked (nothing about an account is decided for someone who does not know its password). `auth:login` is checked at login and is **not
+   carried in the token** (no route needs it): `whoami` does not list it, and a service token cannot be given it. The scopes an account may hold
+   (`Scopes.AccountGrantable`) are the service-token scopes (`Scopes.Grantable`) plus `auth:login`; neither holds `region:self`, which a login never gets. An account
+   holding `auth:login` and nothing else logs in to a token that can only `whoami` and log out, so **access can be prepared before it is opened**: grant or apply
+   the scopes, check them, then grant `auth:login`; closing access is removing `auth:login`, which leaves the prepared set for next time. A granted scope the code no longer knows
+   is ignored at login and named once in the log (only if its name is made of the characters a scope name has).
+2. **A role is a template, not a definition.** A role is a name and a list of scopes that is **applied** to an account: applying it grants the account each scope
+   on the list that it does not already hold, and that is all. The account then holds scopes, not the role. **Editing or deleting a role changes no account** and
+   revokes no token; there are no holders to find, to revoke or to keep consistent. Re-applying a role after it gained a scope grants the new scope; it never
+   removes one, and there is no "un-apply": removing access is removing scopes. This is the owner's point: **editing a role must not silently change who can do
+   what.** A role that was a definition (a login reads its role's list) makes every edit a change of access for people who are not named in it, needs a check
+   against every holder, and makes "who may do this" depend on a table that more than the account's own row decides.
+   - **Two built-in templates, in code**, not editable or deletable. `administrator`: every scope an account may hold **as the code defines them at the moment
+     it is applied**, `auth:login` included, **except `console:execute` and `console:read`** (ADR 0019 Amendment 2: the console routes are removed at the end of
+     brief 43; until then those two scopes are granted one by one, deliberately, by someone who holds them). `observer`: `auth:login`, `regions:read`,
+     `users:read` and `access:read`.
+   - **Custom templates** are rows: a name (lower-case letters, digits and `-`, 2 to 32 characters, not a built-in's), a description and a list of scopes, each one an
+     account may hold. A stored template naming a scope the code no longer knows keeps it in the row and skips it when applied, saying so in the answer.
+   - A scope the code adds later reaches no account by itself: it reaches an account only when someone grants it or re-applies a template, and the release notes of
+     the change that adds a scope say so.
+3. **Storage** (the core database, beside `users`; core upgrade 7, in `database/halcyon-core-base.sql` too; utf8mb4 with `utf8mb4_unicode_520_ci`, ADR 0035):
+   `adminapi_account_scopes (userId, scope, granted, grantedBy, via NULL; primary key userId and scope)`, the account's grants, where `via` is the template that
+   granted the scope (or null) and is **informational only, never read by a check**; `adminapi_role_templates (name, description, created, updated)` and
+   `adminapi_role_template_scopes (template, scope)`, custom templates only. The data layer is `OpenSim.Data.MySQL.MySQLAdminAccess` in `Halcyon.Framework`, with
+   no join to `users` (the columns differ in character set: two statements, and a literal list, instead).
+4. **No escalation: the service-token rule, applied to grants.** A caller may grant a scope (alone or by applying a template) only if they hold it, and may remove
+   one only if they hold it. Applying a template grants what the caller holds and **refuses the whole request** (`403 forbidden`, nothing granted) if the template
+   lists one they do not. Editing or creating a template grants nothing and needs only `access:write`. **No scope may be left with no holder**: a removal (of one
+   scope, or of every scope of an account) that would leave a scope an account may hold held by no account is refused, `409 last_holder`, whoever asks, and the
+   check is made with the holders' rows locked, so two removals at once cannot both pass. A blocked account (the website's two markers, `PasswordVerifier.IsBlocked`)
+   and an account that no longer exists are not holders. Whether a holder can log in is not part of it: a holder without `auth:login` is a holder, and
+   `auth:login` is a scope like the others, so the last account that holds it cannot lose it. The API can therefore never make a scope ungrantable.
+5. **Removing access revokes tokens; adding does not.** Removing a scope of an account revokes its tokens through `PrincipalInvalidation.User` (with the
+   pending-revocation path for a token store that is away), never by patching a token; the next login reads the new set. That ends the service tokens the account
+   made, as ADR 0019 designed. A grant revokes nothing: existing tokens keep the scopes they were issued with and the account logs in again to use the new one.
+6. **No `last_administrator` and no role membership**: `last_holder` is the general guard.
+7. **Bootstrap and upgrade.** The upgrade script grants every scope that exists at the time (the literal list in the script, `auth:login` and, this once,
+   `console:execute` and `console:read` included, `via = 'administrator'`, `grantedBy` the nil UUID) to every account with god level 250 or more, so an existing
+   grid's administrators keep their access on the day it lands; accounts in a band an operator lowered `admin_min_god_level` to get nothing (the upgrade
+   guide says to apply `observer`). Server-side, by someone with the database credentials and not through the console, `hc-database` has direct-database commands
+   to apply a template, grant, remove and show: the way in for a fresh grid, for a website-toolkit grid whose owner registered through the website (the toolkit
+   writes god level 250 to `users` and never a grant), for a grid that lost every holder of a scope outside the API, and for re-applying `administrator` after
+   an upgrade that added scopes. Whoever has the database credentials already has everything, so these commands are **not** subject to decision 4's checks (a
+   removal that leaves a scope with no holder prints a warning), but they log what they did, and a removal revokes: the tool has no token store connection of its
+   own (and a standalone simulator's store is in its memory), so it **records the revocation in `adminapi_pending_revocations` (core upgrade 4), and every process
+   that hosts the API now collects recorded revocations on a timer** (every ten seconds, and at start-up as before), writing the marker with the time recorded.
+8. **What goes**: `[AdminApi] admin_min_god_level` (a configuration that still sets it gets one start-up warning, no error), `Scopes.AdministratorGodLevel`,
+   `Scopes.ForLogin`, `Scopes.LoginTable` (replaced by the table of built-in templates, held to `docs/admin-api.md` by a test), `PrincipalDocument.GodLevel` and
+   `godLevel` in `whoami` (an API change; a token issued earlier with the field is still read), and the god-level `SELECT` of
+   `UserProfileManager.UpdateUserProfile` with its revocation (tokens no longer depend on god level, and a profile update costs one query fewer). Estate roles are
+   untouched: they travel in the token and grant no scope. An operator's password reset still revokes.
+9. **Routes** (stage B of the brief): `GET`, `PUT` and `DELETE /v1/role-templates[/{name}]`, `GET /v1/users/{id}/scopes`, `POST /v1/users/{id}/scopes:apply`,
+   `PUT` and `DELETE /v1/users/{id}/scopes/{scope}`, `DELETE /v1/users/{id}/scopes` and `GET /v1/scopes/{scope}/holders`, guarded by two new scopes,
+   `access:read` and `access:write` (both in `administrator`, `access:read` in `observer`), with the error codes `template_not_found`, `invalid_template_name`,
+   `unknown_scope` and `last_holder`.
+10. **Audit**: one line per change in the form ADR 0019 fixed (`op access.grant target <userId> scope <scope> via <template> outcome ...`); `hc-database` logs
+    each change in the same shape with the operator `database`. Scope and template names are safe to log; a template's description is not logged.
+
+## Consequences
+
+- A grid's operators decide who may administer it, separately from who is a god in the world. Brief 43's typed routes get scopes that mean what they say.
+- A scaled grid needs nothing new: grants are rows in the core database, read at each login by whichever process serves it, and a removal writes the shared
+  token store's marker, so every copy sees it at once. No per-copy state.
+- **The upgrade copies console access once.** An existing grid's god-level-250 accounts keep `console:execute` and `console:read` (nothing the toolkit does today
+  stops working before the typed routes exist); the `administrator` template does not grant them, and brief 43's last stage deletes both scopes and their grants.
+- **A website-toolkit grid made after this change has an owner who cannot log in to the API** until `administrator` is applied to it with `hc-database` (the
+  toolkit's recipe gains that step). A grid made before it has nothing to do: the upgrade did it.
+- **A scope added later reaches nobody until re-applied**; that is the cost of "a role is a template" and the point of it.
+- The upgrade grants every scope to every god level 250 and above, which on a toolkit grid may include accounts the website promoted for in-world reasons.
+- `hc-database` now references `Halcyon.Framework` (it carried `MySqlConnector` alone).
+- Rejected: god level as an input to anything in the API, or levels by another name (a numeric rank, a template that implies another, inheritance); role
+  membership; per-estate or per-region grants (estate roles already travel in the token and a scope is grid-wide); a grant of `region:self`; grants or templates in a
+  configuration file (copies would differ); a token that carries `auth:login`.
+
+## Evidence
+
+- Read at `044d633c`: `InWorldz/Halcyon.AdminApi/Auth/` (`Scopes.cs`, `AdminLogin.cs`), `OpenSim/Framework/Security/PrincipalInvalidation.cs`,
+  `UserProfileManager.UpdateUserProfile`, `tests/Halcyon.IntegrationTests/OperatorTooling/WebsiteAccountTests.cs` (the toolkit registers the owner with god
+  level 250 by writing `users`), `database/upgrades/core/`.
+- ADR 0019 Amendment 2 (the owner, 2026-11-16: no remote console at the end; access follows granted scopes).
