@@ -258,3 +258,10 @@ API still holds the console, so the website's grid manager can restart a process
 **A command line holds no control characters.** A line with any C0 control (including a tab, a line break and escape), C1 control
 or DEL is refused with `400`, and nothing runs: a command that echoes an argument (most "not found" notices do) would otherwise
 write terminal escape sequences to the operator's terminal and the process's log files.
+
+**Refused attempts are audited, rate limited.** A request to a route that takes a token and is answered `401` (no valid token),
+`403` (a token without the scope, or a command only the terminal may run) or `409` (the console is busy) leaves one line in
+the log: `Refused 403 on POST /v1/console/commands: user <id>, service token <token id>`; for a `401` the caller's address
+instead (there is no identity). The line holds the route's template and never the path, a header, the body or a token. It is
+logged once per status, route and caller in ten seconds, and the next line says how many were left out, so a flood of refusals
+is not a flood of log lines. A failed login is not part of this: it has its own throttle and log line.

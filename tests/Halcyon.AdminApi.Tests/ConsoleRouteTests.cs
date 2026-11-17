@@ -480,6 +480,84 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task ARefusedAttemptLeavesAnAuditLineThatNeverHoldsTheToken()
+        {
+            ConsoleRouteOptions options = Fast();
+            options.CommandWait = TimeSpan.FromMilliseconds(300);
+            using ConsoleFixture fixture = new ConsoleFixture(options);
+            string admin = await fixture.Auth.TokenFor("Grid Owner");
+            string reader = await fixture.ServiceToken(admin, Scopes.ConsoleRead);
+            string readerId = (await fixture.Auth.Store.ValidateAsync(reader)).Principal.TokenId;
+            string guess = "guessed-" + new string('Q', 56);
+
+            using LogCapture log = new LogCapture();
+            for (int i = 0; i < 25; i++)
+                await fixture.Run(guess, "say hi");
+            await fixture.Run(null, "say hi");
+            (HttpStatusCode forbidden, _) = await fixture.Run(reader, "say hi");
+            await fixture.Run(admin, "slow");
+            (HttpStatusCode busy, _) = await fixture.Run(admin, "say hi");
+            await fixture.Run(admin, "config set Db password hunter2");
+
+            Assert.That(forbidden, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(busy, Is.EqualTo(HttpStatusCode.Conflict));
+            string[] lines = log.Lines.Where(l => l.Contains("Refused ")).ToArray();
+            string all = String.Join("\n", log.Lines);
+
+            Assert.That(lines.Count(l => l.Contains("Refused 401 on POST /v1/console/commands: from ")), Is.EqualTo(1),
+                "26 attempts with a bad token or none, from one address: one line, the rest counted: " + String.Join("\n", lines));
+            Assert.That(lines.Single(l => l.Contains("Refused 403 on POST /v1/console/commands") && l.Contains(readerId)), Does.Contain("user " + fixture.Auth.Admin.ID));
+            Assert.That(lines.Count(l => l.Contains("Refused 409 on POST /v1/console/commands: user " + fixture.Auth.Admin.ID)), Is.EqualTo(1));
+            Assert.That(lines.Count(l => l.Contains("Refused 403 on POST /v1/console/commands: user " + fixture.Auth.Admin.ID)), Is.EqualTo(1),
+                "a command only the terminal may run is a refusal too");
+            foreach (string secret in new[] { guess, guess.Substring(guess.Length - 16), admin, reader, reader.Substring(reader.Length - 16), "hunter2", "Grid Owner" })
+                Assert.That(all, Does.Not.Contain(secret));
+        }
+
+        [Test]
+        public async Task AFloodOfRefusalsIsNotAFloodOfLogLines()
+        {
+            using ConsoleFixture fixture = new ConsoleFixture();
+
+            using LogCapture log = new LogCapture();
+            for (int i = 0; i < 200; i++)
+            {
+                using HttpResponseMessage refused = await fixture.Auth.Send(HttpMethod.Get, "/v1/console/stream", "not-a-token-" + i);
+                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            }
+
+            Assert.That(log.Lines.Count(l => l.Contains("Refused 401")), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheAuditCountsWhatItLeavesOutAndSaysSoInTheNextLine()
+        {
+            long now = 0;
+            Halcyon.AdminApi.Auth.RefusalAudit audit = new Halcyon.AdminApi.Auth.RefusalAudit(() => now);
+
+            Assert.That(audit.Admit("a", out int first), Is.True);
+            Assert.That(first, Is.EqualTo(0));
+            for (int i = 0; i < 3; i++)
+                Assert.That(audit.Admit("a", out _), Is.False);
+            Assert.That(audit.Admit("b", out _), Is.True, "another refusal is its own");
+
+            now = (long)Halcyon.AdminApi.Auth.RefusalAudit.Window.TotalMilliseconds;
+            Assert.That(audit.Admit("a", out int skipped), Is.True);
+            Assert.That(skipped, Is.EqualTo(3));
+            Assert.That(audit.Admit("a", out _), Is.False);
+
+            // A flood of different callers shares one counter instead of growing the table.
+            now += 1;
+            int logged = 0;
+            for (int i = 0; i < 5000; i++)
+            {
+                if (audit.Admit("caller " + i, out _))
+                    logged++;
+            }
+            Assert.That(logged, Is.LessThanOrEqualTo(520));
+        }
+
+        [Test]
         public async Task TheStoreDownRefusesWith503()
         {
             using ConsoleFixture fixture = new ConsoleFixture();
