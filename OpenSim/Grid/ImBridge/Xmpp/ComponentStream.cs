@@ -178,7 +178,7 @@ namespace Halcyon.ImBridge.Xmpp
                         handshakeTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
                     }
 
-                    Log.Info("[IM BRIDGE] The XMPP stream is up (the component answers for " + m_options.Domain + ").");
+                    Log.Info("[IM BRIDGE] The XMPP stream is up.");
                     using (CancellationTokenSource pingStop = new CancellationTokenSource())
                     {
                         Task pinger = m_options.PingInterval > TimeSpan.Zero ? PingLoopAsync(connection, pingStop.Token) : Task.CompletedTask;
