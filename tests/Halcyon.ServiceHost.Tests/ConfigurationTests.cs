@@ -114,6 +114,23 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [TestCase("token = super-secret-unquoted-token-123456", "token")]
+        [TestCase("core_connection_string = Server=db;Password=hunter2-hunter2;", "core_connection_string")]
+        public void ATomlSyntaxErrorLogsTheLineAndTheKeyAndNeverAFragmentOfTheValue(string line, string key)
+        {
+            string file = WriteFile("[TestService]\n" + line + "\n");
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.That(Load(new[] { "-config=" + file }, TestService.NoEnvironment()), Is.Null);
+
+                string fatal = log.Lines(Level.Fatal).Single();
+                Assert.That(fatal, Does.Contain(file).And.Contain("line 2").And.Contain("'" + key + "'"));
+                foreach (string fragment in new[] { "super", "unquoted", "123456", "Server=", "hunter2", "db;" })
+                    Assert.That(log.Text(), Does.Not.Contain(fragment));
+            }
+        }
+
         [Test]
         public void TheLogNamesAnEnvironmentVariableAndNeverItsValue()
         {
