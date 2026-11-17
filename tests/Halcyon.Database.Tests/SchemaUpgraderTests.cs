@@ -303,8 +303,9 @@ namespace Halcyon.Database.Tests
 
                 // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start, the eight
                 // columns of the admin API's three access tables (core 7: user and grantor ids, scope and template names, a label, a description)
-                // and the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 : 0;
+                // the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address)
+                // and the two of im_links (core 9: the avatar's id and the handle of its phone account).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 : 0;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }
