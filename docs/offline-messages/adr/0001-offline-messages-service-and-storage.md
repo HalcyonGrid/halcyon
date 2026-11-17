@@ -1,0 +1,93 @@
+# 0001. The offline message service shares the `offlines` table, and a message is claimed, then acknowledged
+
+- Status: Proposed 2026-11-16 (the owner accepts)
+- Date: 2026-11-16
+- Decided by: the owner set the direction in ADR 0033 (a built-in offline message service, its own process, on a shared host library, with the website toolkit staying optional); the design below is the stage 2 worker's of handoff brief 37, from reading the code and running the experiments in "Evidence".
+- Refines: 0033 (points 3 to 6), 0032, 0029 (point 5, a new service's rules); messaging/0001 (the XMPP bridge reuses the legacy offline protocol)
+
+## Context
+
+A resident who is not logged in cannot receive an instant message, a friendship offer, an inventory offer, a group invitation or a group notice. The region keeps them
+through `OfflineMessageModule`, which POSTs each as XML to a URL the operator sets, and the only thing that ever answered was the website toolkit's offline page
+(version 0.9.7, still the latest). Reading it (2026-11-16) showed what a grid on it gets:
+
+- a message is stored with only `<` replaced, and returned **unescaped** in a reply built by joining strings, so one bare `&` makes the reply not well-formed and the
+  region gives up on all of the agent's messages, which the page then **deletes** (`Delete From offlines Where toAgentId=...`) whether or not anything was delivered;
+- a cap of 51 per recipient that is a count then an insert, no expiry, no order, no sender limit, and any caller may use it (no credential);
+- a region that cannot find the root agent for about twelve seconds drops what it fetched, after the page had deleted it.
+
+ADR 0033 decides that Halcyon is a complete grid without the toolkit and that a baseline feature works with no URL set, so Halcyon provides the service itself, as a
+process of its own on the shared host library (`docs/service-host.md`). This record decides how it stores messages and how it hands them over. It does **not** decide
+the process's name (a working name), whether it should also serve the legacy XML protocol (it does not), or the region side (stage 3).
+
+## Decision
+
+1. **Storage extends the existing `offlines` table, additively, by a numbered core upgrade script** (core 6, `0006-offline-messages.sql`), so the toolkit's page and the
+   service share rows and a grid can move either way. The table gains `id bigint unsigned NOT NULL AUTO_INCREMENT` as its **primary key** (it had none), added after the last
+   existing column so nothing the page reads by position moves; `expiresAt int unsigned NULL` (indexed); `claimId char(36) NULL` and `claimUntil int unsigned NULL`
+   (the lease); `attempts tinyint unsigned NOT NULL DEFAULT 0`; and `fromAgentName` widens to `varchar(64)`. The widening **restates** `utf8mb4` and `utf8mb4_unicode_520_ci` (a bare
+   `MODIFY` reverts a converted column to three bytes: core 5 and brief 42), and the new text column is utf8mb4 from the start. The page's four statements all name their
+   columns and run unchanged (a canary runs them verbatim over rows of both writers), so the toolkit contract (ADR 0017, ADR 0018) holds and the schema contract file changes
+   on purpose, in one line.
+2. **A message is claimed, then acknowledged; it is deleted only when the region says it handed it over.** `claim` leases up to `claim_batch` rows to the caller (a new `claimId`,
+   `claimUntil = now + claim_lease_seconds`) and **deletes nothing**; `ack` deletes exactly the `delivered` rows that still carry that `claimId` and agent, and releases the `failed`
+   ones (each counts one attempt). A region that drops the batch or dies loses nothing: the lease lapses and the next login claims the rows again, at no cost in attempts. An
+   acknowledgement that arrives after another region claimed the rows deletes nothing and is not an error. Delivery is **at least once**, and the guarantee ends where the service can
+   no longer see: a region that dies between handing over and acknowledging causes a repeat; a viewer that drops after the acknowledgement can lose a message (`docs/offline-messages/api.md`).
+3. **The wire protocol is JSON under `/offline/v1/`**, a contract from its first release (ADR 0029 point 5): `store`, `claim`, `ack`, `stats` and `status`, all behind a bearer token that is
+   never in a URL. A domain refusal is `200 {"stored":false,"reason":R}` (not an HTTP error) so the region can tell a full mailbox from a failure; a failure of the service is a fixed `503` with no
+   database text. No XML is built anywhere on the new path, and text is stored as sent: escaping is the serialiser's job, which closes the bare-`&` hazard for everything the service handles.
+4. **Time is the database's clock.** Every comparison and every expiry is `UNIX_TIMESTAMP()` in SQL; the expiry is written when the message is stored, from the class of the message (30 days a
+   plain message, 90 days a friend, inventory, invitation or notice, 7 days an object's). A row the toolkit wrote has `expiresAt IS NULL` and expires at `messageTimestamp + ttl_days_system`;
+   such a row also has its `&lt;` turned back into `<` when read (the page stored it so), and a row the service wrote is never touched. Copies need no synchronised clocks, and no
+   decision depends on a copy's own clock.
+5. **The per-sender rate is a table, not a count of rows**: `offlinesenderrate (fromAgentId, hourBucket, attempts)`, upserted in one statement before any other check (a refused attempt still counts),
+   in fixed one-hour windows (a burst at the edge can double), purged after two hours. Rows are deleted on delivery, so a count of rows would forget a sender who sends, is delivered, and sends
+   again. The per-recipient cap and the per-sender-per-recipient cap **do** count rows (claimed rows count), by a count before the insert.
+6. **The service is `scaling: shared-state`.** Any copy answers any call; a claim is one atomic `UPDATE ... ORDER BY id LIMIT` over `IDX_toAgentId` (already in id order, no filesort), so two copies
+   lock rows in the same order and never hand one row to two regions; the purge of expired rows is idempotent, walks `IDX_expiresAt` in batches and runs on every copy (ADR 0032 point 3's first
+   preference); every read ignores an expired row, so correctness never depends on it; there is no cache and no per-agent state in memory. **The caps are a bound, not a lock**: a store counts what is waiting
+   (reads that take no locks) and then inserts with a plain `INSERT`, so a cap is exceeded by at most the number of stores for one recipient in flight at the same moment, which the API page
+   states. No lock of the service's own (a named lock, a table lock, a row lock on `users`) is added.
+7. **The owner's decisions of this stage.** The connection string is a secret: from the environment or a `_file` setting, never from the settings file (the same refusal as the token). The
+   host's `behind_tls_proxy` setting (default false) silences the plain-HTTP warning when the operator says a TLS-terminating proxy or a private network fronts the service.
+8. **What is stored**: ordinary messages, group notices, friend offers and answers, inventory offers and answers, group invitations and messages from objects. Never: typing, teleport requests
+   and lures, group chat. A group notice or system message at the recipient's cap first removes the recipient's oldest plain message that no region holds, and only then is refused.
+9. **The region delivers after it has a root agent** (stage 3): the module waits for the avatar to be in the world, then claims, hands the messages over in order and acknowledges, and claims
+   once more after 30 seconds; a region with no root agent in time claims **nothing**, so nothing is lost and no lease is left hanging. (Recorded here because it is what makes decision 2 enough;
+   it is built and tested in stage 3.)
+
+## What this does not decide
+
+- The name of the process, the image and the settings section (`Halcyon.OfflineMessages` is a working name).
+- Whether the service should also serve the legacy XML protocol. It does not: no region needs it. The XMPP bridge (ADR messaging/0001) is its own legacy-protocol endpoint and is unaffected.
+- The region's side: `[Messaging] OfflineMessageService`, the token, the waiting for the root agent, the legacy path (stage 3 of the brief).
+- Running the toolkit's page and the service against one table at once. They must not be: the page ignores claims and expiry and deletes every row of an agent it is asked for. The coexistence
+  guide says how to move either way.
+
+## Consequences
+
+- A grid on the toolkit's page loses nothing by upgrading the database: the table is rebuilt once and every column the page names is untouched. The page keeps working until the operator points the regions at the
+  service; the two then never run against one table together.
+- The upgrade is the first on this table that adds a **primary key**. The ids of rows the page wrote are assigned in an unspecified order, so the service promises order for rows it writes, not for rows it finds.
+- Retention and abuse limits are settings with defaults, so the privacy statement is a table in the API page, and an operator can shorten it. A message never delivered is kept until it expires: 30, 90 or 7 days.
+- The count of messages waiting per recipient includes messages that a region holds. A resident whose region is slow can briefly be at the cap; a notice still makes room.
+- The service adds one table and five columns to the core database and one process. A grid that does not start the process has them, unused.
+
+## Alternatives rejected
+
+- **A separate table for the service.** The toolkit's page and the service would then disagree about what is waiting, and moving between them would need a migration of rows. One table with additive columns needs none.
+- **Delete at claim.** It is the toolkit's behaviour and the cause of the loss when a region drops the batch. Claim, then acknowledge, costs one more call and loses nothing.
+- **Count rows for the sender's rate.** It forgets delivered messages. A counter row per sender per hour is one upsert.
+- **A strict single-statement store** (`INSERT ... SELECT ... WHERE` both counts are under their caps). Tried first, as the brief asked, and measured: it is strict, but InnoDB's shared locks on the rows the subqueries read make two concurrent stores for one recipient deadlock, and a burst of 100 at once exhausted the eight retries and answered `503` to the senders who lost. A message refused for a database reason is worse than a cap exceeded by a handful.
+- **A lock of the service's own for the caps** (a named lock with `GET_LOCK`, `SELECT ... FOR UPDATE` on the recipient's `users` row). It would make the caps strict without deadlocks, but a row lock on `users` couples the service to the user server's writes, and a named lock is not shared by every cluster setup. The brief said not to add one if the plain form is not strict.
+- **`READ COMMITTED` for the insert.** It removes the shared locks, but it fails on a server with `binlog_format=STATEMENT` for an `INSERT ... SELECT` (error 1665), which a grid may still run.
+- **The region's clock for expiry.** Copies and regions would need synchronised clocks; the database's is the one clock every copy already shares.
+- **Serving the legacy XML protocol from the service.** It would carry the bare-`&` hazard it exists to remove.
+
+## Evidence
+
+- `HalcyonDatabaseToolTests` (the upgrade over ten rows the toolkit's insert wrote, byte for byte; twice; fresh versus upgraded identical in type, character set, collation, position, nullability and key; interrupted; a missing table fails and is not recorded),
+  `OfflineMessagesTests` (the page's four statements verbatim over rows of both writers; an emoji over its utf8 connection), `SchemaContractTests`, `TextColumnTests`.
+- `OfflineServiceTests` (every call over MySQL), `OfflineMessagesTwoCopyTests` (two processes over one MySQL: 50 concurrent claims hand out every message once; ten waves of ten concurrent stores against a cap of 10 leave 10 to 19 rows and no error; 100 stores at once are all answered 200; two copies purging 5,000 rows; a copy killed between claim and ack).
+- The hypotheses of the brief and how each came out are in the stage 2 report in `handoff/STATUS.md`.

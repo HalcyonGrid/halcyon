@@ -64,6 +64,7 @@ Records from 0008 onward document the 2026 modernization.
 | [thoosa](../thoosa/adr/README.md) | Protobuf serialization of scene objects (`InWorldz/InWorldz.Region.Data.Thoosa`). | 1 |
 | [scripting](../scripting/adr/README.md) | The LSL API that scripts see (`InWorldz/InWorldz.Phlox.Engine`): behaviour of its functions. | 2 |
 | [messaging](../messaging/adr/README.md) | In-world instant messages on a resident's phone: a stock XMPP server and a Halcyon bridge (`Halcyon.ImBridge`). | 1 |
+| [offline-messages](../offline-messages/adr/README.md) | The offline message service (`Halcyon.OfflineMessages`): storage in the shared `offlines` table, claim then acknowledge, expiry and limits. | 1 |
 
 ## Records that changed number
 

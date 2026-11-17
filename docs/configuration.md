@@ -774,7 +774,7 @@ shared service host ([service-host.md](service-host.md)) and reads `offlinemessa
 `HALCYON__OFFLINEMESSAGES__KEY` variables, then the command line (`-port=`, `-listen_address=`, `-shutdown_drain_seconds=`; the token
 never, since a process listing shows a command line). The file is [`bin/offlinemessages.sample.toml`](../bin/offlinemessages.sample.toml).
 There is **no `enabled` key**: a grid turns the feature off by not starting the process. Every problem is a fatal log line naming the
-setting and the exit code is 1. So far the service has only the keys below; the limits and expiry of the brief's stage 2 join them.
+setting and the exit code is 1. A number is read strictly and has a range: a mistyped one is a start-up problem naming the key. What the limits and lifetimes mean for a message is in [offline-messages/api.md](offline-messages/api.md).
 
 `[OfflineMessages]`:
 
@@ -791,6 +791,13 @@ setting and the exit code is 1. So far the service has only the keys below; the 
 | `shutdown_drain_seconds` | `0` | How long it keeps serving after SIGTERM with readiness already `503`, before the listeners stop: a few seconds more than the balancer's poll interval when there are several copies. 0 to 300. A second SIGTERM during the drain is ignored. |
 | `shutdown_timeout_seconds` | `10` | How long the stop waits for requests in flight once the drain is over, before it cuts them off (1 to 120). Drain plus this plus `hosted_service_stop_timeout_seconds` plus 5 s is the least a container's `stop_grace_period` may be. |
 | `hosted_service_stop_timeout_seconds` | `10` | How long each hosted service the service added (the shared store closing its connection) has to stop, a budget of its own, separate from `shutdown_timeout_seconds`: a request that never ends cannot leave the store a cancelled token. A stop that overruns it is abandoned, reported as a timeout, and is exit code 1 (1 to 120). The least a container's `stop_grace_period` may be is drain plus `shutdown_timeout_seconds` plus this plus 5 s. |
+| `behind_tls_proxy` | `false` | See [The common settings](#the-offline-message-service) above and `docs/service-host.md`: you state that a TLS-terminating proxy or a private network fronts the service, and the start-up warning about plain HTTP is not logged. |
+| `ttl_days`, `ttl_days_system`, `ttl_days_object` | `30`, `90`, `7` | Days a message is kept (1 to 3650): a plain message; a friend offer or answer, an inventory offer or answer, a group invitation or notice (also the life of a row the website toolkit wrote, counted from its own timestamp); a message from an object. The expiry is written when the message is stored, by the database's clock. |
+| `max_per_agent`, `max_per_sender_per_agent`, `max_per_sender_per_hour` | `200`, `20`, `60` | The most messages waiting for one recipient (claimed ones count; a notice or system message at the cap first removes the oldest plain one); the most one sender may have waiting for one recipient; the most store attempts one sender may make in a fixed one-hour window, refused ones included. |
+| `max_message_bytes`, `max_bucket_bytes` | `2048`, `2048` | The most UTF-8 bytes of text (a viewer sends at most 1024; the headroom is a notice's `Subject|Message`) and of the decoded binary bucket. Over it the store is refused `too_large`. |
+| `claim_lease_seconds`, `max_attempts`, `claim_batch` | `120`, `3`, `100` | How long a region holds a claim before the rows are claimed again (no attempt is counted for a lapse); how many failed hand-overs a message gets; the most messages one claim returns (an acknowledgement names at most this many ids in each list). |
+| `purge_interval_seconds` | `3600` | How often each copy removes expired messages (with up to 10% jitter; the first pass is one interval after start-up). Safe on every copy. |
+| `command_timeout_seconds` | `10` | The timeout of every statement the service runs (1 to 300). |
 | `max_request_header_bytes`, `request_header_timeout_seconds`, `request_timeout_seconds`, `keep_alive_timeout_seconds`, `max_concurrent_connections` | `32768`, `30`, `60`, `120`, `1000` | Limits on what a caller can hold open or send; each is bounded, a number that is not a whole number stops start-up, and what each does is in [service-host.md](service-host.md) ("Limits"). |
 
 ## The grid servers

@@ -228,18 +228,38 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task TwoCopiesStoringAtOnceAgainstACapOfTenKeepToTheBoundTheDocsState()
         {
-            // H4: the single-statement form (INSERT ... SELECT ... WHERE the count is under the cap). The bound it gives is the one stated in docs/offline-messages/api.md.
+            // H4: the caps are a bound, not a lock. A store counts what is waiting and then inserts, so it can overshoot by the stores for the same recipient that
+            // are in flight at that moment: here 10 at a time through two copies, so at most 9 more than the cap. The single-statement form was tried first and is
+            // strict, but its shared locks deadlock under a burst (the retry runs out and the sender gets a 503): see ADR offline-messages/0001.
+            const int Cap = 10, InFlight = 10, Waves = 10;
+            await TwoCopiesBehindAProxy(new Dictionary<string, string> { { "max_per_agent", Cap.ToString() }, { "max_per_sender_per_hour", "1000" } });
+            string agent = CreateAccount();
+            List<(int Status, string Body)> replies = new List<(int Status, string Body)>();
+
+            for (int wave = 0; wave < Waves; wave++)
+                replies.AddRange(await Task.WhenAll(Enumerable.Range(0, InFlight).Select(_ => Post(m_proxy.Url, "/offline/v1/store", Message(agent)))));
+
+            Assert.That(replies.Select(r => r.Status), Is.All.EqualTo(200), "no 503: a plain INSERT never deadlocks\n" + m_a.Process.OutputTail() + m_b.Process.OutputTail());
+            int stored = replies.Count(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>());
+            Assert.That(Rows(agent), Is.EqualTo(stored), "what was reported stored is what is there");
+            Assert.That(stored, Is.GreaterThanOrEqualTo(Cap));
+            Assert.That(stored, Is.LessThanOrEqualTo(Cap + InFlight - 1), "the bound: the cap plus the stores in flight, less the one that saw it full");
+            Assert.That(replies.Where(r => !JsonNode.Parse(r.Body)["stored"].GetValue<bool>()).Select(r => JsonNode.Parse(r.Body)["reason"].GetValue<string>()), Is.All.EqualTo("mailbox_full"));
+            Assert.That(m_proxy.Served.All(n => n > 0), Is.True, "both copies took part");
+        }
+
+        [Test]
+        public async Task AHundredStoresAtOnceForOneRecipientThroughTwoCopiesAreNeverAnErrorAndTheMailboxEndsNearItsCap()
+        {
+            // The burst that deadlocked the single-statement form: every store is answered 200, and the overshoot is bounded by the burst.
             await TwoCopiesBehindAProxy(new Dictionary<string, string> { { "max_per_agent", "10" }, { "max_per_sender_per_hour", "1000" } });
             string agent = CreateAccount();
 
             var replies = await Task.WhenAll(Enumerable.Range(0, 100).Select(_ => Post(m_proxy.Url, "/offline/v1/store", Message(agent))));
 
             Assert.That(replies.Select(r => r.Status), Is.All.EqualTo(200), m_a.Process.OutputTail() + m_b.Process.OutputTail());
-            int stored = replies.Count(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>());
-            Assert.That(Rows(agent), Is.EqualTo(stored), "what was reported stored is what is there");
-            Assert.That(stored, Is.GreaterThanOrEqualTo(10));
-            Assert.That(stored, Is.LessThanOrEqualTo(10), "strict: the single statement does not let two stores both see room for the last place");
-            Assert.That(replies.Where(r => !JsonNode.Parse(r.Body)["stored"].GetValue<bool>()).Select(r => JsonNode.Parse(r.Body)["reason"].GetValue<string>()), Is.All.EqualTo("mailbox_full"));
+            Assert.That(Rows(agent), Is.EqualTo(replies.Count(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>())));
+            Assert.That(Rows(agent), Is.InRange(10, 109));
         }
 
         [Test]

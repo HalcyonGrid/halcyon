@@ -120,14 +120,18 @@ namespace Halcyon.OfflineMessages
             "parentEstateId, regionId, messageTimestamp, offlineVal, expiresAt IS NULL AS writtenByTheToolkit " +
             "FROM offlines WHERE toAgentId = @agent AND claimId = @claim ORDER BY id";
 
-        // The store, in one statement: it inserts only when the mailbox and the sender's share of it are under their caps. InnoDB's locks on the rows
-        // the subqueries read make two stores for one recipient take turns (the loser is a deadlock victim and retries), so the caps are strict.
+        // The store: a count of what is waiting (two reads of IDX_toAgentId, no locks) and then a plain INSERT. The caps are therefore a bound and not a lock:
+        // they can be exceeded by at most the number of stores for one recipient that are in flight at the same moment (docs/offline-messages/api.md). The
+        // single-statement form (INSERT ... SELECT ... WHERE the counts are under the caps) is strict, but InnoDB's shared locks on the rows its subqueries read
+        // make two concurrent stores for one recipient deadlock, and a burst of them (measured: 100 at once) runs the bounded retry out and answers 503 to the
+        // senders who lost. A cap that is exceeded by a handful beats a message refused for a database reason.
+        private const string WaitingSql =
+            "SELECT (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to), (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to AND fromAgentId = @from)";
+
         private const string InsertSql =
             "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, " +
             "parentEstateId, regionId, messageTimestamp, offlineVal, expiresAt) " +
-            "SELECT @from, @name, @to, @dialog, @fromGroup, @message, @session, @x, @y, @z, @bucket, @estate, @region, @timestamp, @offline, UNIX_TIMESTAMP() + @ttl FROM DUAL " +
-            "WHERE (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to) < @maxPerAgent " +
-            "AND (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to AND fromAgentId = @from) < @maxPerSender";
+            "VALUES (@from, @name, @to, @dialog, @fromGroup, @message, @session, @x, @y, @z, @bucket, @estate, @region, @timestamp, @offline, UNIX_TIMESTAMP() + @ttl)";
 
         private readonly OfflineSettings m_settings;
         private readonly Lazy<string> m_connectionString;
@@ -186,8 +190,8 @@ namespace Halcyon.OfflineMessages
 
         /// <summary>
         /// Stores a message: refuses what is not allowed or too large, counts the attempt against the sender's hour, checks the recipient is an account,
-        /// and inserts it under the caps (a notice or a system message at the cap first removes the recipient's oldest unclaimed plain message). The
-        /// message's ids are valid GUIDs: the endpoint checked them.
+        /// and stores it unless a cap is reached (a notice or a system message at the mailbox cap first removes the recipient's oldest unclaimed plain
+        /// message). The caps are a bound, not a lock: see <see cref="WaitingSql"/>. The message's ids are valid GUIDs: the endpoint checked them.
         /// </summary>
         /// <exception cref="MySqlException">The database failed; nothing of it is in a message the caller may log.</exception>
         public async Task<StoreResult> StoreAsync(OfflineMessage message, CancellationToken cancellationToken)
@@ -219,22 +223,19 @@ namespace Halcyon.OfflineMessages
                         return Refused(StoreRefusal.UnknownRecipient);
                 }
 
-                long id = await TryInsertAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken);
-                if (id == 0 && OfflineRules.MakesRoom(dialog) && await MakeRoomAsync(connection, to, cancellationToken))
-                    id = await TryInsertAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken);
-
-                if (id != 0)
-                    return new StoreResult { Stored = true, Id = id };
-
-                // Not inserted: say which cap it was. The mailbox first: it is the one the sender can do nothing about.
-                using (MySqlCommand count = Command(connection, "SELECT COUNT(*) FROM offlines WHERE toAgentId = @to"))
+                (long waiting, long fromThisSender) = await CountWaitingAsync(connection, from, to, cancellationToken);
+                if (waiting >= m_settings.MaxPerAgent)
                 {
-                    count.Parameters.AddWithValue("@to", to.ToString());
-                    if (Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) >= m_settings.MaxPerAgent)
+                    // The mailbox is full: only a notice or a system message may take a plain message's place, and only if its sender is within its own share.
+                    if (!OfflineRules.MakesRoom(dialog) || fromThisSender >= m_settings.MaxPerSenderPerAgent || !await MakeRoomAsync(connection, to, cancellationToken))
                         return Refused(StoreRefusal.MailboxFull);
                 }
+                else if (fromThisSender >= m_settings.MaxPerSenderPerAgent)
+                {
+                    return Refused(StoreRefusal.RateLimited);
+                }
 
-                return Refused(StoreRefusal.RateLimited);
+                return new StoreResult { Stored = true, Id = await InsertAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken) };
             }
         }
 
@@ -260,35 +261,47 @@ namespace Halcyon.OfflineMessages
             }, cancellationToken);
         }
 
-        private async Task<long> TryInsertAsync(MySqlConnection connection, OfflineMessage message, Guid from, Guid to, byte dialog, string name, string text,
+        /// <summary>What is waiting for the recipient, and how much of it is this sender's: one statement, two reads that take no locks.</summary>
+        private async Task<(long Waiting, long FromThisSender)> CountWaitingAsync(MySqlConnection connection, Guid from, Guid to, CancellationToken cancellationToken)
+        {
+            using (MySqlCommand count = Command(connection, WaitingSql))
+            {
+                count.Parameters.AddWithValue("@to", to.ToString());
+                count.Parameters.AddWithValue("@from", from.ToString());
+                using (MySqlDataReader reader = await count.ExecuteReaderAsync(cancellationToken))
+                {
+                    await reader.ReadAsync(cancellationToken);
+                    return (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        private async Task<long> InsertAsync(MySqlConnection connection, OfflineMessage message, Guid from, Guid to, byte dialog, string name, string text,
             string bucket, CancellationToken cancellationToken)
         {
-            return await WithDeadlockRetry(async () =>
+            // A plain INSERT takes a lock on the new row only, so concurrent stores for one recipient never deadlock each other.
+            using (MySqlCommand insert = Command(connection, InsertSql))
             {
-                using (MySqlCommand insert = Command(connection, InsertSql))
-                {
-                    insert.Parameters.AddWithValue("@from", from.ToString());
-                    insert.Parameters.AddWithValue("@name", name);
-                    insert.Parameters.AddWithValue("@to", to.ToString());
-                    insert.Parameters.AddWithValue("@dialog", dialog);
-                    insert.Parameters.AddWithValue("@fromGroup", message.FromGroup ? "true" : "false");
-                    insert.Parameters.AddWithValue("@message", text);
-                    insert.Parameters.AddWithValue("@session", Guid.Parse(message.ImSessionId).ToString());
-                    insert.Parameters.AddWithValue("@x", OfflineRules.FormatPosition(message.Position?.X ?? 0f));
-                    insert.Parameters.AddWithValue("@y", OfflineRules.FormatPosition(message.Position?.Y ?? 0f));
-                    insert.Parameters.AddWithValue("@z", OfflineRules.FormatPosition(message.Position?.Z ?? 0f));
-                    insert.Parameters.AddWithValue("@bucket", bucket);
-                    insert.Parameters.AddWithValue("@estate", (uint)Math.Clamp(message.ParentEstateId, 0, UInt32.MaxValue));
-                    insert.Parameters.AddWithValue("@region", Guid.Parse(message.RegionId).ToString());
-                    insert.Parameters.AddWithValue("@timestamp", (uint)Math.Clamp(message.Timestamp, 0, UInt32.MaxValue));
-                    insert.Parameters.AddWithValue("@offline", (byte)Math.Clamp(message.Offline, 0, 255));
-                    insert.Parameters.AddWithValue("@ttl", (long)OfflineRules.TtlDays(dialog, m_settings) * 86400);
-                    insert.Parameters.AddWithValue("@maxPerAgent", m_settings.MaxPerAgent);
-                    insert.Parameters.AddWithValue("@maxPerSender", m_settings.MaxPerSenderPerAgent);
+                insert.Parameters.AddWithValue("@from", from.ToString());
+                insert.Parameters.AddWithValue("@name", name);
+                insert.Parameters.AddWithValue("@to", to.ToString());
+                insert.Parameters.AddWithValue("@dialog", dialog);
+                insert.Parameters.AddWithValue("@fromGroup", message.FromGroup ? "true" : "false");
+                insert.Parameters.AddWithValue("@message", text);
+                insert.Parameters.AddWithValue("@session", Guid.Parse(message.ImSessionId).ToString());
+                insert.Parameters.AddWithValue("@x", OfflineRules.FormatPosition(message.Position?.X ?? 0f));
+                insert.Parameters.AddWithValue("@y", OfflineRules.FormatPosition(message.Position?.Y ?? 0f));
+                insert.Parameters.AddWithValue("@z", OfflineRules.FormatPosition(message.Position?.Z ?? 0f));
+                insert.Parameters.AddWithValue("@bucket", bucket);
+                insert.Parameters.AddWithValue("@estate", (uint)Math.Clamp(message.ParentEstateId, 0L, (long)UInt32.MaxValue));
+                insert.Parameters.AddWithValue("@region", Guid.Parse(message.RegionId).ToString());
+                insert.Parameters.AddWithValue("@timestamp", (uint)Math.Clamp(message.Timestamp, 0L, (long)UInt32.MaxValue));
+                insert.Parameters.AddWithValue("@offline", (byte)Math.Clamp(message.Offline, 0, 255));
+                insert.Parameters.AddWithValue("@ttl", (long)OfflineRules.TtlDays(dialog, m_settings) * 86400);
 
-                    return await insert.ExecuteNonQueryAsync(cancellationToken) == 1 ? insert.LastInsertedId : 0;
-                }
-            }, cancellationToken);
+                await insert.ExecuteNonQueryAsync(cancellationToken);
+                return insert.LastInsertedId;
+            }
         }
 
         /// <summary>Removes the recipient's oldest plain message that no region holds, to make room for a notice or a system message. Returns whether one went.</summary>
