@@ -201,7 +201,7 @@ namespace Halcyon.IntegrationTests
                 "MODIFY COLUMN fromAgentName varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL", schema);
         }
 
-        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9" };
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10" };
 
         private static readonly string[] s_pendingRevocationColumns = { "notBefore bigint", "recorded datetime", "userId char(36)" };
 
@@ -268,7 +268,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
-                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text", "core 6 offline-messages", "core 7 adminapi-access-by-granted-scopes", "core 8 region-definitions", "core 9 im-links" }));
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text", "core 6 offline-messages", "core 7 adminapi-access-by-granted-scopes", "core 8 region-definitions", "core 9 im-links", "core 10 im-account-state" }));
         }
 
         [Test]
@@ -297,7 +297,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "9" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "10" }));
         }
 
         [Test]

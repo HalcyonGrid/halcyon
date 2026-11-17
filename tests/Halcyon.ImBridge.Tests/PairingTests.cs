@@ -604,7 +604,7 @@ namespace Halcyon.ImBridge.Tests
 
             bool taken = await m_messenger.AvatarToPhoneAsync(new SavedIm(m_bob.Id, "Bob Builder", m_alice.Id, 0, false, "psst", Guid.NewGuid()), CancellationToken.None);
 
-            Assert.That(taken, Is.False, "the same answer as for an avatar with no phone: the sender learns nothing");
+            Assert.That(taken, Is.True, "dropped silently, answered as saved: the sender learns nothing about the mute");
             Assert.That(Sent, Is.Empty);
         }
 

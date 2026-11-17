@@ -50,14 +50,15 @@ namespace Halcyon.ImBridge.Messaging
             string known = "k-" + id + "-" + recipient.ToString("N");
             return Safe(async () =>
             {
-                if (!await m_counters.TryMarkAsync(known, Day, cancellationToken).ConfigureAwait(false))
-                    return true;
-                if (await m_counters.TryCountAsync("n-" + id, Hour, m_settings.NewRecipientsPerHour, cancellationToken).ConfigureAwait(false))
+                if (await m_counters.IsMarkedAsync(known, cancellationToken).ConfigureAwait(false))
                     return true;
 
-                // Refused: the recipient is not known by it (a retry must count again, not slip through).
-                await m_counters.ForgetAsync(known, cancellationToken).ConfigureAwait(false);
-                return false;
+                // Count first and remember the recipient only after a count that was within the limit. Two copies that both find the recipient new both count, so a race can count one
+                // too many and refuse the second; it can never let one through. A refused recipient is never remembered, so a retry counts again, and nothing is ever rolled back.
+                if (!await m_counters.TryCountAsync("n-" + id, Hour, m_settings.NewRecipientsPerHour, cancellationToken).ConfigureAwait(false))
+                    return false;
+                await m_counters.MarkAsync(known, Day, cancellationToken).ConfigureAwait(false);
+                return true;
             });
         }
 
@@ -71,6 +72,22 @@ namespace Halcyon.ImBridge.Messaging
         public Task<bool> TryPairingFloodAsync(string source, CancellationToken cancellationToken)
         {
             return Safe(() => m_counters.TryCountAsync("f-" + Hash(source ?? String.Empty), Hour, m_settings.PairingFloodPerHour, cancellationToken));
+        }
+
+        /// <summary>Counts one <c>status</c>, <c>unlink</c>, <c>help</c> (or any other word) to the service avatar against <c>command_rate_per_minute</c>.</summary>
+        public Task<bool> TryCommandAsync(Guid avatar, CancellationToken cancellationToken)
+        {
+            return Safe(() => m_counters.TryCountAsync("c-" + avatar.ToString("D"), Minute, m_settings.CommandRatePerMinute, cancellationToken));
+        }
+
+        /// <summary>
+        /// Counts one IM for a linked phone against the sender and recipient together (<c>inbound_rate_per_pair_per_minute</c>) and then against the recipient from every sender
+        /// (<c>inbound_rate_per_recipient_per_minute</c>); a message refused for the pair does not spend the recipient's. The keys hold hashes and ids, never a name.
+        /// </summary>
+        public Task<bool> TryInboundAsync(Guid sender, Guid recipient, CancellationToken cancellationToken)
+        {
+            return Safe(async () => await m_counters.TryCountAsync("ip-" + Hash(sender.ToString("N") + recipient.ToString("N")), Minute, m_settings.InboundRatePerPairPerMinute, cancellationToken).ConfigureAwait(false)
+                && await m_counters.TryCountAsync("ir-" + recipient.ToString("N"), Minute, m_settings.InboundRatePerRecipientPerMinute, cancellationToken).ConfigureAwait(false));
         }
 
         private static async Task<bool> Safe(Func<Task<bool>> count)
@@ -117,11 +134,11 @@ namespace Halcyon.ImBridge.Messaging
         /// <summary>Counts one on <paramref name="key"/>, a fixed window that starts at its first count and lasts <paramref name="window"/>; true when the count is within <paramref name="limit"/>.</summary>
         Task<bool> TryCountAsync(string key, TimeSpan window, int limit, CancellationToken cancellationToken);
 
-        /// <summary>Remembers <paramref name="key"/> for <paramref name="lifetime"/>; true when it was not already remembered.</summary>
-        Task<bool> TryMarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken);
+        /// <summary>Whether <paramref name="key"/> is remembered (read only).</summary>
+        Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken);
 
-        /// <summary>Forgets a remembered key.</summary>
-        Task ForgetAsync(string key, CancellationToken cancellationToken);
+        /// <summary>Remembers <paramref name="key"/> for <paramref name="lifetime"/>, whether or not it was.</summary>
+        Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken);
     }
 
     /// <summary>Counters in this copy's memory, on the injected clock. Expired entries are dropped (at most once a minute), so the table is bounded by what was counted within the longest window.</summary>
@@ -163,23 +180,16 @@ namespace Halcyon.ImBridge.Messaging
             }
         }
 
-        public Task<bool> TryMarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
+        public Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken)
         {
             lock (m_lock)
-            {
-                long now = Now;
-                Prune(now);
-                if (m_entries.TryGetValue(key, out var entry) && entry.Expires > now)
-                    return Task.FromResult(false);
-                m_entries[key] = (now + (long)lifetime.TotalSeconds, 1);
-                return Task.FromResult(true);
-            }
+                return Task.FromResult(m_entries.TryGetValue(key, out var entry) && entry.Expires > Now);
         }
 
-        public Task ForgetAsync(string key, CancellationToken cancellationToken)
+        public Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
         {
             lock (m_lock)
-                m_entries.Remove(key);
+                m_entries[key] = (Now + (long)lifetime.TotalSeconds, 1);
             return Task.CompletedTask;
         }
 
@@ -215,15 +225,15 @@ namespace Halcyon.ImBridge.Messaging
         }
 
         /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
-        public Task<bool> TryMarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
+        public async Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken)
         {
-            return m_connection.SetAsync(SharedKeys.ImRate.Key(key), "1", lifetime, 8, StackExchange.Redis.When.NotExists, cancellationToken);
+            return await m_connection.GetAsync(SharedKeys.ImRate.Key(key), cancellationToken).ConfigureAwait(false) != null;
         }
 
         /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
-        public async Task ForgetAsync(string key, CancellationToken cancellationToken)
+        public async Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
         {
-            await m_connection.DeleteAsync(SharedKeys.ImRate.Key(key), cancellationToken).ConfigureAwait(false);
+            await m_connection.SetAsync(SharedKeys.ImRate.Key(key), "1", lifetime, 8, StackExchange.Redis.When.Always, cancellationToken).ConfigureAwait(false);
         }
     }
 

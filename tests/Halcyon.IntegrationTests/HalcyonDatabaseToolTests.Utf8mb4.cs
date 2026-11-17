@@ -120,8 +120,8 @@ namespace Halcyon.IntegrationTests
         private List<string> CharacterSets(string schema, string kind, Func<TextColumn, bool> which)
         {
             List<string> lines = new List<string>();
-            // schema_version is the upgrader's own table: a region database made before region upgrade 1 has none until the tool makes it.
-            foreach (TextColumn column in TextColumnFile.Load().Where(c => c.Schema == kind && c.Table != "schema_version" && which(c)).OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal))
+            // im_account_state is a view the bridge's upgrade (core 10) makes over users: it has no character set of its own and a database made before it has none. schema_version is the upgrader's own table: a region database made before region upgrade 1 has none until the tool makes it.
+            foreach (TextColumn column in TextColumnFile.Load().Where(c => c.Schema == kind && c.Table != "schema_version" && c.Table != "im_account_state" && which(c)).OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal))
             {
                 lines.Add(column + " " + Query("SELECT CONCAT(character_set_name, '/', collation_name) FROM information_schema.columns WHERE table_schema = '" + schema +
                     "' AND table_name = '" + column.Table + "' AND column_name = '" + column.Column + "'").Single());
@@ -157,7 +157,7 @@ namespace Halcyon.IntegrationTests
                 .Select(c => c.ToString()).ToList().IndexOf("core.offlines.fromAgentName");
             shapesBefore[widened] = shapesBefore[widened].Replace("varchar(36)", "varchar(64)");
             List<string> identifiersBefore = CharacterSets(schema, "core", s_identifiers);
-            string[] tableDefaultsBefore = Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' ORDER BY 1").ToArray();
+            string[] tableDefaultsBefore = Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' ORDER BY 1").ToArray();
             Assert.That(bytesBefore, Has.Count.EqualTo(20), "a row in each of the 20 tables");
 
             var result = RunTool(UpgradeArguments("core", schema));
@@ -170,7 +170,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(CharacterSets(schema, "core", s_identifiers), Is.EqualTo(identifiersBefore), "no identifier column moved");
             // Core upgrades 6 (brief 37), 7 (brief 44) and 8 (brief 11) also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
             // the tables that are not in the "before" list.
-            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' " +
+            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' " +
                     "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links') ORDER BY 1"),
                 Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
@@ -225,7 +225,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "rdb 1" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "rdb 1" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);
