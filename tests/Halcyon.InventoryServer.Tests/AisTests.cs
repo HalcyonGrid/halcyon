@@ -735,6 +735,21 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void ACheckedWriteOfARowThatIsNotThereIsAMissingRefusalNotANullReference()
+        {
+            // Brief 36, stage 3: callers that guard a write (the UDP handlers, the detach, the trash) catch the refusals; a missing
+            // row was a NullReferenceException that no guard catches.
+            CheckedInventoryStorage checkedStorage = new CheckedInventoryStorage(m_store);
+            UUID nothing = UUID.Random();
+            InventoryItemBase ghost = new InventoryItemBase(nothing, m_agent) { Folder = m_objects.ID };
+
+            Assert.That(() => checkedStorage.PurgeItem(m_agent, nothing), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.SendItemToTrash(m_agent, nothing, m_trash.ID), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.PurgeFolderContents(m_agent, nothing), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.ModifyAndMoveItem(m_agent, ghost, nothing), Throws.TypeOf<InventoryObjectMissingException>());
+        }
+
+        [Test]
         public void RequestsNoTargetViewerMakesAreNotServed()
         {
             Assert.That(Ais("GET", "category/" + m_root.ID + "/categories").Status, Is.EqualTo(404));
