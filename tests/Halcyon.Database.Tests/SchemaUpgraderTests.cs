@@ -174,6 +174,27 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheThirteenthCoreUpgradeAddsTheGridSettingsTableAndChangesNothingElse()
+        {
+            // Handoff brief 35 stage 4: the login level and the message of the day, which a closed grid must keep across a restart of anything, so in MySQL and not in the shared store.
+            UpgradeScript thirteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 13);
+            string text = thirteenth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(thirteenth.Name, Is.EqualTo("grid-settings"));
+            Assert.That(statements, Has.Length.EqualTo(1));
+            Assert.That(statements[0], Does.StartWith("CREATE TABLE IF NOT EXISTS `gridsettings`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"), "safe twice, utf8mb4 from the start");
+            Assert.That(text, Does.Contain("`name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL").And.Contain("`value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL").And.Contain("PRIMARY KEY (`name`)"));
+            Assert.That(text, Does.Contain("`updated` int unsigned NOT NULL"));
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE").And.Not.Contain("INSERT").And.Not.Contain("ALTER"), "no row is written: no row means the configuration");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("CREATE TABLE `gridsettings`"), "in the base dump too");
+            Assert.That(dump, Does.Not.Contain("INSERT INTO `gridsettings`"), "and with no rows");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -319,8 +340,9 @@ namespace Halcyon.Database.Tests
                 // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start, the eight
                 // columns of the admin API's three access tables (core 7: user and grantor ids, scope and template names, a label, a description)
                 // the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address)
-                // and the two of im_links (core 9: the avatar's id and the handle of its phone account).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 : 0;
+                // the two of im_links (core 9: the avatar's id and the handle of its phone account)
+                // and the two of gridsettings (core 13: a setting's name and its text).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 : 0;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

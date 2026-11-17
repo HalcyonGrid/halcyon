@@ -214,7 +214,8 @@ namespace Halcyon.IntegrationTests
         /// </summary>
         /// <param name="configure">Changes to the copy's Halcyon.toml before it is written, or null.</param>
         /// <param name="environment">Environment variables to add for the copy, or null.</param>
-        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null, IDictionary<string, string> environment = null)
+        /// <param name="defaultLoginLevel">The copy's <c>default_loginLevel</c>: the login level used while <c>gridsettings</c> has no row.</param>
+        public async Task<(ChildProcess Process, int Port)> StartSecondUserServer(Action<ConfigSource> configure = null, IDictionary<string, string> environment = null, int defaultLoginLevel = 0)
         {
             GridEndpoints own = new GridEndpoints
             {
@@ -223,7 +224,7 @@ namespace Halcyon.IntegrationTests
                 MessagingServerPort = Endpoints.MessagingServerPort,
             };
 
-            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own), false, configure, environment);
+            ChildProcess copy = StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(own, defaultLoginLevel), false, configure, environment);
             await copy.WaitForReady(own.UserServerPort, TimeSpan.FromSeconds(60));
             return (copy, own.UserServerPort);
         }
@@ -301,7 +302,7 @@ namespace Halcyon.IntegrationTests
             m_directories.Clear();
         }
 
-        public static string UserServerConfig(GridEndpoints grid)
+        public static string UserServerConfig(GridEndpoints grid, int defaultLoginLevel = 0)
         {
             return "<Root>\n  <Config\n" +
                 "    default_startup_message=\"Integration test grid\"\n" +
@@ -320,7 +321,7 @@ namespace Halcyon.IntegrationTests
                 "    map_server_uri=\"\"\n" +
                 "    profile_server_uri=\"\"\n" +
                 "    enable_hg_login=\"False\"\n" +
-                "    default_loginLevel=\"0\"\n" +
+                "    default_loginLevel=\"" + defaultLoginLevel + "\"\n" +
                 "    currency_symbol=\"\"\n" +
                 "  />\n</Root>\n";
         }
