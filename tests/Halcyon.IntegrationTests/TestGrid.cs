@@ -47,6 +47,7 @@ namespace Halcyon.IntegrationTests
     {
         private readonly List<ChildProcess> m_processes = new List<ChildProcess>();
         private readonly List<string> m_directories = new List<string>();
+        private readonly Dictionary<ChildProcess, string> m_simulatorDirectories = new Dictionary<ChildProcess, string>();
 
         public GridEndpoints Endpoints { get; private set; }
         public ChildProcess UserServer { get; private set; }
@@ -63,7 +64,9 @@ namespace Halcyon.IntegrationTests
         /// </summary>
         /// <param name="userServerConsole">Run the user server with its console reading standard input (no
         /// -background, TERM=dumb) so that <see cref="CreateUser"/> can type commands into it. Everything else about it is the same.</param>
-        public static async Task<TestGrid> Start(bool userServerConsole = false)
+        /// <param name="userServerEnvironment">Environment variables to add for the user server (<c>HALCYON__SECTION__KEY</c>), for example to switch its admin
+        /// API on (a grid server reads that from the environment only), or null.</param>
+        public static async Task<TestGrid> Start(bool userServerConsole = false, IDictionary<string, string> userServerEnvironment = null)
         {
             int[] ports = ChildProcess.FreeTcpPorts(3);
             TestGrid grid = new TestGrid
@@ -78,7 +81,7 @@ namespace Halcyon.IntegrationTests
 
             try
             {
-                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), userServerConsole);
+                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), userServerConsole, null, userServerEnvironment);
                 await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
 
                 grid.GridServer = grid.StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(grid.Endpoints));
@@ -125,14 +128,38 @@ namespace Halcyon.IntegrationTests
         /// <summary>Starts a simulator in grid mode in a run directory of its own.</summary>
         /// <param name="assetServerUrl">A whip:// URL, or null for assets on local disk.</param>
         /// <param name="configure">Changes to the simulator's configuration before it is written, or null.</param>
+        /// <param name="environment">When not null, the simulator's database connection strings are left out of its file and put in this
+        /// dictionary as HALCYON__SECTION__KEY variables (the way a container is run); the process is given what it holds when this returns,
+        /// so a caller that needs more variables adds them before the call (the entries it makes are kept).</param>
+        /// <param name="regionPort">The region's UDP port, or 0 for a free one.</param>
         public ChildProcess StartSimulator(int simulatorPort, Guid regionId, string assetServerUrl = null, Action<ConfigSource> configure = null,
-            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region")
+            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region", IDictionary<string, string> environment = null, int regionPort = 0)
         {
-            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, ChildProcess.FreeUdpPort(), assetServerUrl, Endpoints, regionId, null, configure, regionX, regionY, regionName);
+            string runDirectory = SimulatorRunDirectory.Create(simulatorPort, regionPort == 0 ? ChildProcess.FreeUdpPort() : regionPort, assetServerUrl, Endpoints, regionId,
+                environment, configure, regionX, regionY, regionName);
             m_directories.Add(runDirectory);
-            ChildProcess simulator = new ChildProcess("Halcyon", runDirectory, "-background=true");
+            ChildProcess simulator = new ChildProcess("Halcyon", "Halcyon", runDirectory, new[] { "-background=true" }, environment);
             m_processes.Add(simulator);
+            m_simulatorDirectories[simulator] = runDirectory;
             return simulator;
+        }
+
+        private static int s_nextRegionX = 3000;
+
+        /// <summary>
+        /// A region X no other simulator of this test run has used. The grid server refuses a second region at a location ("Another region already
+        /// exists at that location"), and a region it has heard of stays in the regions table after its process stops, so a test that starts a
+        /// simulator on a grid of its own, or one after another on the same grid, takes a location of its own. (Y stays 1000.)
+        /// </summary>
+        public static int UniqueRegionX()
+        {
+            return System.Threading.Interlocked.Increment(ref s_nextRegionX);
+        }
+
+        /// <summary>The run directory of a simulator this grid started (its Halcyon.toml and its Regions folder).</summary>
+        public string RunDirectoryOf(ChildProcess simulator)
+        {
+            return m_simulatorDirectories[simulator];
         }
 
         /// <summary>Adds a process (Aperture, say) to what this grid stops and cleans up.</summary>
