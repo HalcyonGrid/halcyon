@@ -16,6 +16,11 @@
     <Compile Include="../../../tests/Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
   </ItemGroup>
 
+  <!-- Bytes and XML written by the code before the namespace rename (brief 46 C4): StoredFormsAreNamespaceFreeTests reads them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/StoredForms/*" LogicalName="Halcyon.Region.Tests.Fixtures.StoredForms.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CompareNETObjects" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
