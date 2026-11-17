@@ -163,6 +163,58 @@ namespace Halcyon.ServiceHost.Tests
                 Assert.That(process.Output(), Does.Not.Contain(FaultSecret));
             }
         }
+
+        [Test]
+        public async Task AStoreStoppedAfterARequestThatNeverEndsIsNotHandedACancelledToken()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("store-after-hung-request", port, "-shutdown_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) })
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + port + "/test/hang"))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestSettings.GoodToken);
+                Task<HttpResponseMessage> hung = client.SendAsync(request);
+                await Task.Delay(1000);
+
+                process.Signal(ChildProcess.SigTerm);
+
+                AssertEndedCleanly(process, 0);
+                // Kestrel waited its 2 s for the request and cut it off; the store still had a token of its own to flush with.
+                Assert.That(process.Output(), Does.Contain("STOPTOKEN cancelled=False").And.Contain("STOPPED"), process.OutputTail());
+            }
+        }
+
+        [Test]
+        public async Task AStoreThatNeedsLongerThanTheRequestTimeoutToStopIsGivenItsOwnBudgetAndStopsCleanly()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("store-slow-stop", port, "-shutdown_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            Assert.That(process.Output(), Does.Contain("STOPPED"), "the 4 s stop was not cut at the 2 s of shutdown_timeout_seconds\n" + process.OutputTail());
+        }
+
+        [TestCase("store-never-stops")]
+        [TestCase("store-slow-stop")]
+        public async Task AStopThatEndsByTheHostedServiceBudgetIsReportedAsATimeoutAndIsExitCodeOne(string fault)
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start(fault, port, "-hosted_service_stop_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            Stopwatch sinceSignal = Stopwatch.StartNew();
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 1);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("did not stop within 2 s"), process.OutputTail());
+            Assert.That(process.Output(), Does.Not.Contain("TaskCanceledException"), "a timeout is said as a timeout, not as an exception type");
+            Assert.That(sinceSignal.Elapsed, Is.LessThan(TimeSpan.FromSeconds(20)));
+        }
     }
 
     /// <summary>The process contract every service inherits, on the host's test service.</summary>

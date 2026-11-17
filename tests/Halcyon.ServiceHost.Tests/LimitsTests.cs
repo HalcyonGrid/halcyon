@@ -98,6 +98,10 @@ namespace Halcyon.ServiceHost.Tests
         [TestCase("shutdown_timeout_seconds", "120", true)]
         [TestCase("shutdown_timeout_seconds", "0", false)]
         [TestCase("shutdown_timeout_seconds", "121", false)]
+        [TestCase("hosted_service_stop_timeout_seconds", "1", true)]
+        [TestCase("hosted_service_stop_timeout_seconds", "120", true)]
+        [TestCase("hosted_service_stop_timeout_seconds", "0", false)]
+        [TestCase("hosted_service_stop_timeout_seconds", "121", false)]
         public void TheDrainAndTheStopTimeoutAreBounded(string key, string value, bool allowed)
         {
             string[] problems = Read((key, value)).Problems().ToArray();
@@ -114,6 +118,7 @@ namespace Halcyon.ServiceHost.Tests
             TestSettings settings = new TestSettings();
 
             Assert.That(settings.ShutdownTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
+            Assert.That(settings.HostedServiceStopTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)), "the hosted services have a budget of their own, separate from Kestrel's");
             Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.Zero));
         }
 

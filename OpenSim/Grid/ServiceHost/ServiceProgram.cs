@@ -164,9 +164,9 @@ namespace Halcyon.ServiceHost
                 // requests it sends here are still answered (ADR 0032 point 6).
                 if (settings.ShutdownDrain > TimeSpan.Zero)
                 {
-                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop; then up to {2} s for requests in flight. The container's stop grace period must be longer than {3} s",
-                        tag, settings.ShutdownDrain.TotalSeconds, settings.ShutdownTimeout.TotalSeconds,
-                        settings.ShutdownDrain.TotalSeconds + settings.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds);
+                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop; then up to {2} s for requests in flight, then up to {3} s for each hosted service. The container's stop grace period must be longer than {4} s",
+                        tag, settings.ShutdownDrain.TotalSeconds, settings.ShutdownTimeout.TotalSeconds, settings.HostedServiceStopTimeout.TotalSeconds,
+                        settings.ShutdownDrain.TotalSeconds + settings.ShutdownTimeout.TotalSeconds + settings.HostedServiceStopTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds);
                     Thread.Sleep(settings.ShutdownDrain);
                 }
 

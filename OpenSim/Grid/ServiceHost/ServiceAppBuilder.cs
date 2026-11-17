@@ -167,7 +167,7 @@ namespace Halcyon.ServiceHost
                 int framework = builder.Services.Count;
                 foreach (Action<IServiceCollection> configure in m_services)
                     configure(builder.Services);
-                GuardHostedServices(builder.Services, framework, m_logTag);
+                GuardHostedServices(builder.Services, framework, m_logTag, Settings.HostedServiceStopTimeout);
 
                 WebApplication app = builder.Build();
                 new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
@@ -230,13 +230,13 @@ namespace Halcyon.ServiceHost
         /// <see cref="HostedServiceStartException"/>: the process cannot otherwise tell a store that would not connect (any exception type,
         /// a message full of SQL or a host name) from Kestrel failing to listen, and the exit code differs.
         /// </summary>
-        private static void GuardHostedServices(IServiceCollection services, int from, string logTag)
+        private static void GuardHostedServices(IServiceCollection services, int from, string logTag, TimeSpan stopBudget)
         {
             for (int i = from; i < services.Count; i++)
             {
                 ServiceDescriptor descriptor = services[i];
                 if (descriptor.ServiceType == typeof(IHostedService) && !descriptor.IsKeyedService)
-                    services[i] = ServiceDescriptor.Singleton<IHostedService>(provider => new GuardedHostedService(provider, descriptor, logTag));
+                    services[i] = ServiceDescriptor.Singleton<IHostedService>(provider => new GuardedHostedService(provider, descriptor, logTag, stopBudget));
             }
         }
     }

@@ -91,17 +91,62 @@ namespace Halcyon.ServiceHost.TestProcess
                 case "started-throws":
                     builder.ConfigureServices(services => services.AddHostedService(_ => new Lifecycle("StartedAsync")));
                     break;
+                case "store-after-hung-request":
+                    MapHang(builder);
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Stopper(TimeSpan.Zero, true)));
+                    break;
+                case "store-slow-stop":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Stopper(TimeSpan.FromSeconds(4), true)));
+                    break;
+                case "store-never-stops":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Stopper(Timeout.InfiniteTimeSpan, false)));
+                    break;
                 case "hung-request":
-                    builder.MapRoutes(app => app.MapGet("/test/hang", async (HttpContext context) =>
-                    {
-                        await Task.Delay(TimeSpan.FromMinutes(5), context.RequestAborted);
-                        return "late";
-                    }));
+                    MapHang(builder);
                     break;
                 case "":
                     break;
                 default:
                     throw new ArgumentException("Unknown fault " + fault);
+            }
+        }
+
+        private static void MapHang(ServiceAppBuilder builder)
+        {
+            builder.MapRoutes(app => app.MapGet("/test/hang", async (HttpContext context) =>
+            {
+                await Task.Delay(TimeSpan.FromMinutes(5), context.RequestAborted);
+                return "late";
+            }));
+        }
+
+        /// <summary>
+        /// A store that flushes and closes in <c>StopAsync</c>: it says whether the token it was given was already cancelled, waits for
+        /// <paramref name="takes"/> (honouring the token or not) and says it finished.
+        /// </summary>
+        private sealed class Stopper : IHostedService
+        {
+            private readonly TimeSpan m_takes;
+            private readonly bool m_honoursTheToken;
+
+            public Stopper(TimeSpan takes, bool honoursTheToken)
+            {
+                m_takes = takes;
+                m_honoursTheToken = honoursTheToken;
+            }
+
+            public Task StartAsync(CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+
+            public async Task StopAsync(CancellationToken cancellationToken)
+            {
+                Console.Out.WriteLine("STOPTOKEN cancelled=" + cancellationToken.IsCancellationRequested);
+                Console.Out.Flush();
+                await Task.Delay(m_takes, m_honoursTheToken ? cancellationToken : CancellationToken.None);
+                Console.Out.WriteLine("STOPPED");
+                Console.Out.Flush();
             }
         }
 

@@ -128,11 +128,12 @@ namespace Halcyon.ServiceHost.Tests
 
             // The worst case of a stop: the drain, then the wait for requests in flight, then the process's own exit. docs/service-host.md.
             TestSettings defaults = new TestSettings();
-            double worst = defaults.ShutdownDrain.TotalSeconds + defaults.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds;
+            double worst = defaults.ShutdownDrain.TotalSeconds + defaults.ShutdownTimeout.TotalSeconds
+                + defaults.HostedServiceStopTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds;
             Assert.That(int.Parse(grace.Groups[1].Value), Is.GreaterThan(worst), "SIGKILL would end a stop that has not finished");
 
             string docs = Read("docs", "service-host.md");
-            Assert.That(docs, Does.Contain("shutdown_drain_seconds + shutdown_timeout_seconds").And.Contain("stop_grace_period"));
+            Assert.That(docs, Does.Contain("shutdown_drain_seconds + shutdown_timeout_seconds + hosted_service_stop_timeout_seconds").And.Contain("stop_grace_period"));
         }
 
         [Test]

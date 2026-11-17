@@ -44,8 +44,11 @@
     # copy; with several, a few seconds more than the balancer's poll interval.
     #shutdown_drain_seconds = 0
     # (0 to 300; a second SIGTERM during the drain is ignored.) After the drain, how long the stop waits for requests in flight
-    # before it cuts them off (1 to 120). Drain + this + 5 seconds is the least the container's stop_grace_period may be.
+    # before it cuts them off (1 to 120). Drain + this + the hosted-service budget below + 5 seconds is the least the container's stop_grace_period may be.
     #shutdown_timeout_seconds = 10
+    # How long each hosted service the service adds (the shared store, closing its connection) has to stop: a budget of its own, so
+    # a request that never ends cannot leave it a cancelled token (1 to 120). Add it to the grace period too.
+    #hosted_service_stop_timeout_seconds = 10
 
     # Limits (docs/service-host.md, "Limits"). The defaults suit an internal service behind a token; raise them only for a reason.
     # The most bytes of request headers (1024 to 1048576).

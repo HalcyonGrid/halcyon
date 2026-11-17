@@ -23,7 +23,7 @@ namespace Halcyon.ServiceHost
         public const int MaximumTokenLength = 512;
 
         /// <summary>The keys <see cref="ReadFrom"/> reads that the command line may also set (<c>-port=8008</c>). The token is not one: a command line is visible to every user of the machine.</summary>
-        internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds", "shutdown_timeout_seconds" };
+        internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds", "shutdown_timeout_seconds", "hosted_service_stop_timeout_seconds" };
 
         /// <summary>The keys that hold a secret, which a settings file may not set (<see cref="ServiceConfiguration"/>): the environment, or a <c>_file</c> key, does.</summary>
         internal static readonly string[] SecretKeys = { "token", "token_previous" };
@@ -79,7 +79,16 @@ namespace Halcyon.ServiceHost
         /// </summary>
         public TimeSpan ShutdownTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
-        /// <summary>Seconds beyond drain and stop timeout that a process needs to log, release and exit; the margin a grace period should keep.</summary>
+        /// <summary>
+        /// The budget each hosted service the service added (the shared store that flushes and closes its connection) has to stop in
+        /// (<c>hosted_service_stop_timeout_seconds</c>), <b>separate from</b> <see cref="ShutdownTimeout"/>: when a request never ends, Kestrel uses
+        /// all of its own, and a hosted service stopped after that would otherwise be handed a token that is already cancelled. Each hook of each
+        /// hosted service (<c>StoppingAsync</c>, <c>StopAsync</c>, <c>StoppedAsync</c>) gets a token of its own that is cancelled after this long;
+        /// a stop that has not ended a little after that is abandoned and reported as a timeout. 10 s, from 1 to 120.
+        /// </summary>
+        public TimeSpan HostedServiceStopTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+        /// <summary>Seconds beyond drain and stop timeouts that a process needs to log, release and exit; the margin a grace period should keep.</summary>
         public const int StopMarginSeconds = 5;
 
         /// <summary>The longest drain accepted: five minutes is longer than any balancer's health interval and short enough that a typo (a value in milliseconds) is caught.</summary>
@@ -124,6 +133,7 @@ namespace Halcyon.ServiceHost
             PreviousToken = ReadSecret(config, "token_previous", PreviousToken);
             ShutdownDrain = TimeSpan.FromSeconds(ReadInt(config, "shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));
             ShutdownTimeout = TimeSpan.FromSeconds(ReadInt(config, "shutdown_timeout_seconds", (int)ShutdownTimeout.TotalSeconds));
+            HostedServiceStopTimeout = TimeSpan.FromSeconds(ReadInt(config, "hosted_service_stop_timeout_seconds", (int)HostedServiceStopTimeout.TotalSeconds));
             MaxRequestHeaderBytes = ReadInt(config, "max_request_header_bytes", MaxRequestHeaderBytes);
             RequestHeaderTimeout = TimeSpan.FromSeconds(ReadInt(config, "request_header_timeout_seconds", (int)RequestHeaderTimeout.TotalSeconds));
             RequestTimeout = TimeSpan.FromSeconds(ReadInt(config, "request_timeout_seconds", (int)RequestTimeout.TotalSeconds));
@@ -227,6 +237,9 @@ namespace Halcyon.ServiceHost
 
             if (ShutdownTimeout < TimeSpan.FromSeconds(1) || ShutdownTimeout > TimeSpan.FromSeconds(120))
                 yield return "[" + Section + "] shutdown_timeout_seconds must be from 1 to 120.";
+
+            if (HostedServiceStopTimeout < TimeSpan.FromSeconds(1) || HostedServiceStopTimeout > TimeSpan.FromSeconds(120))
+                yield return "[" + Section + "] hosted_service_stop_timeout_seconds must be from 1 to 120.";
 
             if (MaxRequestHeaderBytes < 1024 || MaxRequestHeaderBytes > 1048576)
                 yield return "[" + Section + "] max_request_header_bytes must be from 1024 to 1048576.";

@@ -105,6 +105,7 @@ namespace Halcyon.OfflineMessages.Tests
                 Assert.That(shown.ShutdownDrain, Is.EqualTo(defaults.ShutdownDrain));
                 Assert.That(shown.AllowTestToken, Is.EqualTo(defaults.AllowTestToken));
                 Assert.That(shown.ShutdownTimeout, Is.EqualTo(defaults.ShutdownTimeout));
+                Assert.That(shown.HostedServiceStopTimeout, Is.EqualTo(defaults.HostedServiceStopTimeout));
                 Assert.That(shown.MaxRequestHeaderBytes, Is.EqualTo(defaults.MaxRequestHeaderBytes));
                 Assert.That(shown.RequestHeaderTimeout, Is.EqualTo(defaults.RequestHeaderTimeout));
                 Assert.That(shown.RequestTimeout, Is.EqualTo(defaults.RequestTimeout));
