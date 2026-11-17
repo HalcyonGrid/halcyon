@@ -124,7 +124,7 @@ public sealed class MySettings : ServiceSettings
         base.ReadFrom(source);
         IConfig section = source.Configs[SectionName];
         if (section != null)
-            CoreConnectionString = section.GetString("core_connection_string", CoreConnectionString);
+            CoreConnectionString = ReadSecret(section, "core_connection_string", CoreConnectionString); // a secret: environment or core_connection_string_file
     }
 
     public override IEnumerable<string> Problems()
@@ -132,7 +132,7 @@ public sealed class MySettings : ServiceSettings
         foreach (string problem in base.Problems())
             yield return problem;
         if (string.IsNullOrWhiteSpace(CoreConnectionString))
-            yield return "[MyService] core_connection_string is not set (or set " + EnvironmentName("core_connection_string") + ").";
+            yield return "[MyService] core_connection_string is not set (set " + EnvironmentName("core_connection_string") + ", or core_connection_string_file).";
     }
 }
 
@@ -143,7 +143,11 @@ public static readonly ServiceDefinition<MySettings> Definition = new ServiceDef
     configure: (builder, settings) =>
     {
         builder.MapRoutes(app => app.MapGet("/my/v1/status", () => Results.Json(new { service = "my-service", contract = 1 })));
-    });
+    })
+{
+    // A service's own secret (a connection string with its password) is refused in the settings file like the token.
+    SecretKeys = new[] { "core_connection_string" },
+};
 ```
 
 `builder` (a `ServiceAppBuilder`) offers:

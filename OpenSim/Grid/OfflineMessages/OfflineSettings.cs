@@ -24,8 +24,10 @@ namespace Halcyon.OfflineMessages
         }
 
         /// <summary>
-        /// The MySQL connection string of the grid's core database, where the <c>offlines</c> table is. Opened by the service itself, with
-        /// its own character set, and never by <c>ISimpleDB</c> (which would lose an emoji). Not opened yet: stage 2 stores the messages.
+        /// The MySQL connection string of the grid's core database, where the <c>offlines</c> table is. Opened by the service itself through
+        /// MySqlConnector, which connects as utf8mb4 like the shared data layer, and never by <c>ISimpleDB</c>. It carries the database password, so
+        /// it is a <b>secret</b> like the token: from the environment or from the file <c>core_connection_string_file</c> names, never from
+        /// <c>offlinemessages.toml</c> (<see cref="OfflineService.Definition"/> lists it in <c>SecretKeys</c>).
         /// </summary>
         public string CoreConnectionString { get; set; } = String.Empty;
 
@@ -42,7 +44,7 @@ namespace Halcyon.OfflineMessages
 
             IConfig config = source.Configs[SectionName];
             if (config != null)
-                CoreConnectionString = config.GetString("core_connection_string", CoreConnectionString);
+                CoreConnectionString = ReadSecret(config, "core_connection_string", CoreConnectionString);
         }
 
         public override IEnumerable<string> Problems()
@@ -51,7 +53,7 @@ namespace Halcyon.OfflineMessages
                 yield return problem;
 
             if (String.IsNullOrWhiteSpace(CoreConnectionString))
-                yield return "[OfflineMessages] core_connection_string is not set (or set " + EnvironmentName("core_connection_string") + ").";
+                yield return "[OfflineMessages] core_connection_string is not set (set " + EnvironmentName("core_connection_string") + ", or core_connection_string_file to a file that holds it).";
         }
     }
 }

@@ -57,12 +57,15 @@ namespace Halcyon.IntegrationTests
             File.WriteAllText(config,
                 "[OfflineMessages]\n" +
                 "listen_address = \"127.0.0.1\"\n" +
-                "port = " + copy.Port + "\n" +
-                "core_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"\n");
+                "port = " + copy.Port + "\n");
 
-            // The token is a secret: from the environment, as a container gets it, and never from the settings file.
+            // The token and the connection string are secrets: from the environment, as a container gets them, and never from the settings file.
             copy.Process = new ChildProcess("Halcyon.OfflineMessages", "Halcyon.OfflineMessages", copy.Directory, new[] { "-config=" + config },
-                new Dictionary<string, string> { { "HALCYON__OFFLINEMESSAGES__TOKEN", Token } });
+                new Dictionary<string, string>
+                {
+                    { "HALCYON__OFFLINEMESSAGES__TOKEN", Token },
+                    { "HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING", HalcyonDatabase.CoreConnectionString },
+                });
             m_copies.Add(copy);
             await copy.Process.WaitForReady(copy.Port, TimeSpan.FromSeconds(60));
             return copy;

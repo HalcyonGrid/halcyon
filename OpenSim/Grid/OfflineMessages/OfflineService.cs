@@ -18,7 +18,11 @@ namespace Halcyon.OfflineMessages
         public const int Contract = 1;
 
         public static readonly ServiceDefinition<OfflineSettings> Definition = new ServiceDefinition<OfflineSettings>(
-            OfflineSettings.SectionName, "OFFLINE MESSAGES", "offlinemessages.toml", OfflineSettings.FromConfig, Configure);
+            OfflineSettings.SectionName, "OFFLINE MESSAGES", "offlinemessages.toml", OfflineSettings.FromConfig, Configure)
+        {
+            // The connection string holds the database password: accepted from the environment or a _file key, refused in the settings file like the token.
+            SecretKeys = new[] { "core_connection_string" },
+        };
 
         private static void Configure(ServiceAppBuilder builder, OfflineSettings settings)
         {

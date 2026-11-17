@@ -40,9 +40,12 @@
     # HALCYON__OFFLINEMESSAGES__TOKEN_PREVIOUS, or
     # token_previous_file = "/run/secrets/halcyon_offline_token_previous"
 
-    # The MySQL connection string of the grid's core database (where the offlines table is): the regions' [Startup]
-    # core_connection_string. Required.
-    core_connection_string = ""
+    # The MySQL connection string of the grid's core database (where the offlines table is), the regions' [Startup] core_connection_string
+    # without a CharSet (the service connects as utf8mb4). Required. It carries the database password, so it is a SECRET like the token
+    # and is NOT accepted in this file: a line that sets it here stops the service at start-up. Give it one of two ways:
+    #   - the environment: HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING (what a container gets), or
+    #   - a file of its own that holds only the connection string (a mounted secret; read once, trailing newline ignored):
+    # core_connection_string_file = "/run/secrets/halcyon_core_connection_string"
 
     # How long, in seconds, the process keeps serving after SIGTERM or SIGINT, with /health/ready already answering 503,
     # before it stops its listeners: the time a load balancer needs to notice and stop sending it requests. Leave 0 with one
