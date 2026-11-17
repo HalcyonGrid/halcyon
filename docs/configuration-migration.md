@@ -119,8 +119,8 @@ overriding it. (Aperture takes `-config` too; `-inifile` still works there.)
   `[JWT] enabled`, and `ssl_public_certificate` and `ssl_private_certificate` in the grid servers' `*_Config.xml` files. The
   converter carries them over like any other key; the processes ignore each with one warning for one release; delete them.
   `"rest"` gets the local console. The [admin API](admin-api.md) is the replacement (`[AdminApi]`, with
-  `allowed_origins` in place of `ConsoleAllowedOrigin`). `[Network] SSLCertFile` is still read (see
-  [configuration.md](configuration.md#settings-that-are-read-and-ignored)) but verifies nothing now.
+  `allowed_origins` in place of `ConsoleAllowedOrigin`). `[Network] SSLCertFile` is ignored with one warning too (see
+  [configuration.md](configuration.md#settings-that-are-read-and-ignored)); nothing reads it now.
 
 **Region definitions on disk.** `Regions/*.toml` is the form now, one region per file, in a `[Region]` section with the
 same settings the XML file had as attributes. `Regions/*.xml` is still read (there is no date for removing it); if a `.toml`

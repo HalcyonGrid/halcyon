@@ -112,7 +112,7 @@ Where this simulator listens and where the grid is.
 | `http_listener_ssl` | `false` | Also serve HTTPS (experimental; needs a certificate). |
 | `http_listener_sslport` | `9001` | The HTTPS port. It must differ from `http_listener_port`. |
 | `http_listener_cn` | `localhost` | The certificate's common name to look up in the certificate store. |
-| `http_listener_ssl_cert` | none | A certificate file to use instead of the store. Read but not used today: the HTTPS server always looks the certificate up by `http_listener_cn`. `SSLCertFile` stands in for it when it is empty. |
+| `http_listener_ssl_cert` | none | A certificate file to use instead of the store. Read but not used today: the HTTPS server always looks the certificate up by `http_listener_cn`. |
 | `http_listener_ssl_passwd` | none | The password of that certificate file. |
 | `https_ssl_protocol` | `Default` | The TLS protocol version to require (a .NET `SslProtocols` name). |
 | `grid_server_url` | `http://127.0.0.1:8001` | The grid server. |
@@ -694,7 +694,7 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
 | `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and `POST /v1/console/commands`. `"rest"` gets the local console. The keys are not read at all in the release after this one. |
 | `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
-| `[Network] SSLCertFile` | No warning: it is still read, as the HTTPS server's `http_listener_ssl_cert` when that is empty (which nothing uses, above). It no longer verifies anything: the remote console's and remote admin's JWTs are removed (ADR 0019). |
+| `[Network] SSLCertFile` | Ignored with one warning for one release (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019), and it stood in for `http_listener_ssl_cert`, which the HTTPS server does not use either (it looks its certificate up by `http_listener_cn`). |
 | `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
 | `[Startup] StrictAccessControl` | Read into the scene and consulted by nothing. |
 | `[StandAlone] asset_source` | Read into the settings and used by nothing (assets come from `[Network] asset_server_url`). |

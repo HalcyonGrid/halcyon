@@ -138,9 +138,9 @@ namespace Halcyon.Simulator.Tests
                 + "SSLCertFile = \"server.crt\"\n[JWT]\nenabled = true\n");
 
             string[] warnings = Warnings(" is ignored: ");
-            Assert.That(warnings, Has.Length.EqualTo(4));
-            Assert.That(warnings.Any(w => w.Contains("SSLCertFile")), Is.False,
-                "SSLCertFile is still the HTTPS listener's certificate when http_listener_ssl_cert is empty; only its JWT use is gone");
+            Assert.That(warnings, Has.Length.EqualTo(5));
+            Assert.That(warnings.Any(w => w.Contains("SSLCertFile")), Is.True,
+                "SSLCertFile is ignored now (owner, 2026-11-16): it verified JWTs and stood in for an unused certificate setting");
         }
 
         [Test]

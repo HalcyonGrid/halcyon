@@ -9,9 +9,7 @@ namespace Halcyon.Configuration
     /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch), and the settings
     /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8). A configuration
     /// that still has one keeps working, and gets one warning per key that says so.
-    /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names. Nor is
-    /// <c>[Network] SSLCertFile</c>: it no longer verifies JWTs, but it is still the HTTPS listener's certificate when
-    /// <c>http_listener_ssl_cert</c> is empty.)
+    /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names.)
     /// </summary>
     public static class ObsoleteSettings
     {
@@ -38,6 +36,7 @@ namespace Halcyon.Configuration
             ("Network", "console_port", null, RemoteConsoleGone),
             ("Network", "ConsoleAllowedOrigin", null, RemoteConsoleGone + "; [AdminApi] allowed_origins names the origins that may call the API from a browser"),
             ("JWT", "enabled", null, JwtGone),
+            ("Network", "SSLCertFile", null, JwtGone + "; it no longer stands in for http_listener_ssl_cert either (the HTTPS server looks its certificate up by http_listener_cn)"),
         };
 
         /// <summary>
