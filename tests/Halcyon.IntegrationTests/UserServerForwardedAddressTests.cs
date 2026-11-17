@@ -140,6 +140,26 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private static string[] HistoryIps(Guid user)
+        {
+            List<string> ips = new List<string>();
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT session_ip FROM LoginHistory WHERE user_id = @id ORDER BY login_time, session_id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", user.ToString());
+                    using (MySqlDataReader reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                            ips.Add(reader.GetString(0));
+                    }
+                }
+            }
+
+            return ips.ToArray();
+        }
+
         // ---- get_user_by_uuid behind a trusted proxy -------------------------------------------------------------------------
 
         [Test]
@@ -379,6 +399,27 @@ namespace Halcyon.IntegrationTests
             await LogIn(m_behind, Password, "2001:db8:1:2:3:4:5:6");
 
             Assert.That(StoredAgentIp(m_user), Is.EqualTo("2001:db8:1:2:3:4:5:6"), "20 characters: the column held 16 before core upgrade 11");
+        }
+
+        [Test]
+        public async Task AnIPv6ClientsLoginHistoryRowIsStoredWhole()
+        {
+            // Review F3: LoginHistory.session_ip was varchar(16) and UpdateLoginHistory writes the same address; the row was lost or cut.
+            Guid user = await m_behind.CreateUser("Hist", "Ory" + Guid.NewGuid().ToString("N").Substring(0, 10), Password);
+            string last = "";
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT lastname FROM users WHERE UUID = @id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", user.ToString());
+                    last = Convert.ToString(command.ExecuteScalar());
+                }
+            }
+
+            await LogInAs(m_behind, "Hist", last, Password, "2001:db8:1:2:3:4:5:6");
+
+            Assert.That(HistoryIps(user), Is.EqualTo(new[] { "2001:db8:1:2:3:4:5:6" }), "the history row holds the 20-character address whole");
         }
 
         [Test]
