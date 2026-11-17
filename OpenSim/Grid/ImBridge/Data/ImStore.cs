@@ -104,7 +104,12 @@ namespace Halcyon.ImBridge.Data
             {
                 command.Parameters.AddWithValue("@account", account);
                 await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-                    return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadLink(reader) : null;
+                {
+                    ImLink link = await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadLink(reader) : null;
+
+                    // The column's collation folds case and accents, and a phone account is a name the bridge made: only the exact one is the link's, so a look-alike is no one's.
+                    return link != null && String.Equals(link.Account, account, StringComparison.Ordinal) ? link : null;
+                }
             }
         }
 

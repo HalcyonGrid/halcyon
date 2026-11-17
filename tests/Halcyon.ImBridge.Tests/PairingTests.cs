@@ -596,6 +596,32 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(Sent.Single().Element("body").Value, Does.Contain("link itself"));
         }
 
+        [Test]
+        public async Task AnImForALinkedAvatarWhoMutedTheSenderIsNotPassedToThePhoneEvenIfItReachesTheBridge()
+        {
+            m_store.AddActiveLink(m_alice.Id, "a-abc12345");
+            m_store.Mutes.Add((m_alice.Id, m_bob.Id));
+
+            bool taken = await m_messenger.AvatarToPhoneAsync(new SavedIm(m_bob.Id, "Bob Builder", m_alice.Id, 0, false, "psst", Guid.NewGuid()), CancellationToken.None);
+
+            Assert.That(taken, Is.False, "the same answer as for an avatar with no phone: the sender learns nothing");
+            Assert.That(Sent, Is.Empty);
+        }
+
+        [Test]
+        public async Task ARevokedLinkStopsBothDirectionsAtTheNextMessage()
+        {
+            m_store.AddActiveLink(m_alice.Id, "a-abc12345");
+            Assert.That(await m_messenger.AvatarToPhoneAsync(new SavedIm(m_bob.Id, "Bob Builder", m_alice.Id, 0, false, "one", Guid.NewGuid()), CancellationToken.None), Is.True);
+
+            await m_store.RevokeAsync(m_alice.Id, CancellationToken.None);
+
+            Assert.That(await m_messenger.AvatarToPhoneAsync(new SavedIm(m_bob.Id, "Bob Builder", m_alice.Id, 0, false, "two", Guid.NewGuid()), CancellationToken.None), Is.False);
+            await m_messenger.HandleStanzaAsync(PhoneStanza("message", "a-abc12345@" + Domain, "bob.builder@" + Component, "hello"));
+            await m_messenger.WhenIdleAsync();
+            Assert.That(m_region.Messages, Is.Empty);
+        }
+
         // ---- the log -------------------------------------------------------------------------------------------------------------------------
 
         [Test]

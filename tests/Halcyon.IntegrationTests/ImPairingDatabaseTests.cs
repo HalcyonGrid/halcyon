@@ -261,6 +261,19 @@ namespace Halcyon.IntegrationTests
             Assert.That(await Store().ListActiveAvatarsAsync(ids[1], 10, None), Is.EqualTo(new[] { ids[2], ids[3] }), "after the cursor, never the revoked one");
         }
 
+        [Test]
+        public async Task AnAccountThatOnlyFoldsToALinksUnderTheColumnsCollationIsNotThatLink()
+        {
+            string account = "a-abc" + Guid.NewGuid().ToString("N").Substring(0, 5);
+            Guid avatar = Guid.NewGuid();
+            Sql("INSERT INTO im_links (avatarId, account, state, createdAt, activatedAt, inviteExpiresAt) VALUES ('" + avatar + "', '" + account + "', 1, 1, 1, 0)");
+            string folded = account.Replace("a-abc", "a-\u00e1bc");
+
+            Assert.That(Number("SELECT COUNT(*) FROM im_links WHERE account = '" + folded + "'"), Is.EqualTo(1), "the column's collation does fold it (the premise)");
+            Assert.That(await Store().GetLinkByAccountAsync(folded, None), Is.Null, "the bridge compares the account exactly, so a look-alike of the invited account is no one's");
+            Assert.That((await Store().GetLinkByAccountAsync(account, None)).AvatarId, Is.EqualTo(avatar));
+        }
+
         // ---- the sweeps on real accounts -----------------------------------------------------------------------------------------------------
 
         [Test]
