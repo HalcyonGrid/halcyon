@@ -37,6 +37,9 @@ namespace Halcyon.ServiceHost.Tests.Contract
 
         public string Body { get; }
 
+        /// <summary>The <c>Content-Type</c> sent with a body (<c>application/json</c> unless the route takes another).</summary>
+        public string ContentType { get; init; } = "application/json";
+
         public string Path { get { int query = Target.IndexOf('?'); return query < 0 ? Target : Target.Substring(0, query); } }
     }
 
@@ -98,11 +101,11 @@ namespace Halcyon.ServiceHost.Tests.Contract
 
                 foreach (ExemptProbe probe in mine)
                 {
-                    RawAnswer answer = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body);
+                    RawAnswer answer = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body, "Content-Type: " + probe.ContentType);
                     NUnitAssert.That(answer.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with no token (" + answer.Body + ")");
 
                     // The token a caller sends to a route that does not need it is not sent back.
-                    RawAnswer withToken = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body, "Authorization: Bearer " + token);
+                    RawAnswer withToken = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body, "Authorization: Bearer " + token, "Content-Type: " + probe.ContentType);
                     NUnitAssert.That(withToken.Text, Does.Not.Contain(token), probe.Method + " " + probe.Target + " echoed the token it was sent");
                     NUnitAssert.That(withToken.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with the token");
                 }
@@ -117,7 +120,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
                     {
                         foreach (string body in new[] { "{not json", "{}", "[1,2", "", new string('x', 200_000) })
                         {
-                            RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.WrongCredentialTarget, body, "Content-Type: application/json");
+                            RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.WrongCredentialTarget, body, "Content-Type: " + probe.ContentType);
                             AssertRefused(baseline, baselineHead, wrong, "POST", probe.WrongCredentialTarget + " (a wrong credential, a body of " + body.Length + " characters)");
                         }
                     }

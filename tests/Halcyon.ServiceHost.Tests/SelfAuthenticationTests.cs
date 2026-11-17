@@ -33,6 +33,31 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public async Task AHookThatBindsATypedBodyBeforeCheckingTheSecretIsCaughtByTheContractAsA400ToAStranger()
+        {
+            using (ServiceApp app = TestService.Start(builder => TestService.DeclareExemptions(builder, typedBody: true)))
+            {
+                string url = TestService.BaseUrl(app);
+                Uri uri = new Uri(url);
+
+                // The oracle itself: a malformed body with a wrong secret is a 400, a good one a 401.
+                RawAnswer malformed = await RawHttp.Send(uri, "POST", "/hook/wrong-secret/save/", "{not json", "Content-Type: application/json");
+                RawAnswer wellFormed = await RawHttp.Send(uri, "POST", "/hook/wrong-secret/save/", "{}", "Content-Type: application/json");
+                Assert.That(malformed.Status, Is.EqualTo(400), "the endpoint parses before it checks");
+                Assert.That(wellFormed.Status, Is.EqualTo(401));
+
+                // And the contract fails on it.
+                AssertionException e = await Assert.ThrowsAsync<AssertionException>(async () => await ExemptContract.Assert(url, TestSettings.GoodToken, app.TokenExemptions, new[]
+                {
+                    new ExemptProbe("GET", "/pages/about"),
+                    new ExemptProbe("GET", "/terms"),
+                    new ExemptProbe("POST", "/hook/" + TestService.HookSecret + "/save/", 200, "{}", "/hook/" + TestService.HookSecret + "x/save/"),
+                }));
+                Assert.That(e.Message, Does.Contain("must be refused").And.Contain("a wrong credential"), e.Message);
+            }
+        }
+
+        [Test]
         public async Task WrongSecretsAreCountedAndLoggedAsOneWarningAMinuteWithTheTemplateAndNeitherThePathNorTheSecret()
         {
             const string guess = "a-guess-of-the-secret-0123456789abcdef";

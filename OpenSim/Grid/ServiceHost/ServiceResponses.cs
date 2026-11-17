@@ -19,11 +19,14 @@ namespace Halcyon.ServiceHost
 
         /// <summary>
         /// Writes the host's <c>401</c>: the status, the <c>WWW-Authenticate: Bearer</c> challenge, the content type, the length and <see cref="Unauthorized"/>, exactly
-        /// as the token guard does (a <c>HEAD</c> gets no body). A self-authenticated route (<see cref="TokenExemptionMode.SelfAuthenticated"/>) refuses a missing or wrong
+        /// as the token guard does (a <c>HEAD</c> gets no body). Called by a self-authenticated route it also counts the refusal in the host's own counter, which logs one
+        /// warning a minute with the count, the method, the route <b>template</b> and the remote address. A self-authenticated route (<see cref="TokenExemptionMode.SelfAuthenticated"/>) refuses a missing or wrong
         /// credential with this, so that a stranger cannot tell its refusal from the host's.
         /// </summary>
         public static Task WriteUnauthorizedAsync(HttpContext context)
         {
+            // A self-authenticated route's refusal is counted and reported like the guard's own (one warning a minute, the route template, never the path or the secret).
+            context.Features.Get<ConnectionProof>()?.Refused(context);
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             context.Response.Headers.WWWAuthenticate = "Bearer";

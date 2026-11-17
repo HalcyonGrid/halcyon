@@ -23,11 +23,19 @@ namespace Halcyon.ServiceHost
     {
         private readonly ConnectionLimiter m_limiter;
         private readonly string m_connectionId;
+        private readonly System.Action<HttpContext> m_refused;
 
-        public ConnectionProof(ConnectionLimiter limiter, string connectionId)
+        /// <param name="refused">The host's refusal counter (one warning a minute, the route template, never the path), told when the route refuses with <see cref="ServiceResponses.WriteUnauthorizedAsync"/>.</param>
+        public ConnectionProof(ConnectionLimiter limiter, string connectionId, System.Action<HttpContext> refused)
         {
             m_limiter = limiter;
             m_connectionId = connectionId;
+            m_refused = refused;
+        }
+
+        public void Refused(HttpContext context)
+        {
+            m_refused?.Invoke(context);
         }
 
         public void Apply()
