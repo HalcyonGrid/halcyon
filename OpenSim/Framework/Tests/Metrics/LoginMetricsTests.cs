@@ -114,6 +114,34 @@ namespace OpenSim.Framework.Tests.Metrics
             Assert.That(duration.Value, Is.GreaterThanOrEqualTo(0).And.LessThan(30));
         }
 
+
+        /// <summary>A listener on a meter whose every measurement callback throws, as a faulty exporter or test listener could.</summary>
+        private static System.Diagnostics.Metrics.MeterListener ThrowingListener(string meterName)
+        {
+            System.Diagnostics.Metrics.MeterListener listener = new System.Diagnostics.Metrics.MeterListener();
+            listener.InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == meterName)
+                    l.EnableMeasurementEvents(instrument);
+            };
+            listener.SetMeasurementEventCallback<long>((instrument, value, tags, state) => throw new InvalidOperationException("a faulty listener"));
+            listener.SetMeasurementEventCallback<double>((instrument, value, tags, state) => throw new InvalidOperationException("a faulty listener"));
+            listener.SetMeasurementEventCallback<int>((instrument, value, tags, state) => throw new InvalidOperationException("a faulty listener"));
+            listener.Start();
+            return listener;
+        }
+
+        [Test]
+        public void AFaultyMetricsListenerNeitherReplacesALoginsAnswerNorFailsALogout()
+        {
+            using System.Diagnostics.Metrics.MeterListener listener = ThrowingListener(LoginMetrics.MeterName);
+
+            XmlRpcResponse answer = null;
+            Assert.DoesNotThrow(() => answer = new TestLogin().XmlRpcLoginMethod(Request(withPassword: false), Home));
+            Assert.That(answer, Is.Not.Null);
+            Assert.DoesNotThrow(() => new NoUsers().LogOffUser(UUID.Random(), UUID.Zero, 0, Vector3.Zero, Vector3.Zero));
+        }
+
         [Test]
         public void ARequestWithoutAPasswordIsABadRequest()
         {

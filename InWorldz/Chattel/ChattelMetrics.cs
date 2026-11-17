@@ -42,13 +42,24 @@ namespace Chattel {
 
 		internal static string SourceOf(IAssetServer server) => server is AssetServerWHIP ? Whip : Upstream;
 
+		private static int _complained;
+
+		/// <remarks>Never throws: it is called in the middle of a read or a write, often from a catch block, and a metrics fault must not replace
+		/// the asset or mask the original error. Logged once, at debug level.</remarks>
 		internal static void Record(string operation, string outcome, string source, long startTimestamp) {
-			var tags = new TagList {
-				{ "chattel.operation", operation },
-				{ "chattel.outcome", outcome },
-				{ "chattel.source", source },
-			};
-			AssetDuration.Record(Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds, tags);
+			try {
+				var tags = new TagList {
+					{ "chattel.operation", operation },
+					{ "chattel.outcome", outcome },
+					{ "chattel.source", source },
+				};
+				AssetDuration.Record(Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds, tags);
+			}
+			catch (Exception error) {
+				if (System.Threading.Interlocked.Exchange(ref _complained, 1) == 0) {
+					Logging.LogProvider.For<ChattelReader>().Log(Logging.LogLevel.Debug, () => $"Recording chattel.asset.duration failed ({error.GetType().Name}).");
+				}
+			}
 		}
 	}
 }

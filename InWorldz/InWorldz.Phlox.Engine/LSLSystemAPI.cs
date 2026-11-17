@@ -14715,7 +14715,7 @@ namespace InWorldz.Phlox.Engine
 
         public void ScriptShoutError(string msg)
         {
-            ScriptingMetrics.RuntimeErrors.Add(1);
+            ScriptingMetrics.RuntimeError();
             this.SimChat(ScriptBaseClass.DEBUG_CHANNEL, msg, ChatTypeEnum.Direct, m_host.OwnerID);
         }
 
@@ -14725,7 +14725,7 @@ namespace InWorldz.Phlox.Engine
         /// <param name="msg"></param>
         public void ShoutError(string msg)
         {
-            ScriptingMetrics.RuntimeErrors.Add(1);
+            ScriptingMetrics.RuntimeError();
             ChatFromObject(ScriptBaseClass.DEBUG_CHANNEL, msg, ChatTypeEnum.Shout, World, m_host, UUID.Zero);
         }
 

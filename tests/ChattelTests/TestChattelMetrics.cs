@@ -47,6 +47,37 @@ namespace ChattelTests {
 				.Select(m => ((string)m.Tags["chattel.operation"]!, (string)m.Tags["chattel.outcome"]!, (string)m.Tags["chattel.source"]!))
 				.ToList();
 
+		private static System.Diagnostics.Metrics.MeterListener ThrowingListener() {
+			var listener = new System.Diagnostics.Metrics.MeterListener();
+			listener.InstrumentPublished = (instrument, l) => {
+				if (instrument.Meter.Name == ChattelMetrics.MeterName) {
+					l.EnableMeasurementEvents(instrument);
+				}
+			};
+			listener.SetMeasurementEventCallback<double>((instrument, value, tags, state) => throw new ApplicationException("a faulty listener"));
+			listener.Start();
+			return listener;
+		}
+
+		[Test]
+		public void AFaultyMetricsListenerNeitherLosesAnAssetNorMasksTheOriginalError() {
+			using var listener = ThrowingListener();
+			var config = new ChattelConfiguration(_directory);
+			var asset = Asset();
+
+			Assert.DoesNotThrow(() => new ChattelWriter(config).PutAssetSync(asset));
+			Assert.That(new ChattelReader(config).GetAssetAsync(asset.Id).GetAwaiter().GetResult(), Is.Not.Null);
+			Assert.That(new ChattelReader(config).GetAssetAsync(Guid.NewGuid()).GetAwaiter().GetResult(), Is.Null);
+
+			var fails = Substitute.For<IAssetServer>();
+			fails.RequestAssetSync(Arg.Any<Guid>()).Returns(_ => throw new InvalidOperationException("the server is down"));
+			Assert.Throws<InvalidOperationException>(() => new ChattelReader(Cfg(null, fails)).GetAssetAsync(Guid.NewGuid()).GetAwaiter().GetResult(),
+				"the read's own error, not the listener's");
+			fails.When(s => s.StoreAssetSync(Arg.Any<StratusAsset>())).Do(_ => throw new InvalidOperationException("the server is down"));
+			var thrown = Assert.Throws<AggregateException>(() => new ChattelWriter(Cfg(null, fails)).PutAssetSync(Asset()));
+			Assert.That(thrown!.Flatten().InnerExceptions.Select(e => e.GetType()), Has.All.EqualTo(typeof(InvalidOperationException)));
+		}
+
 		[Test]
 		public void AReadFromLocalStorageIsFoundWhenItIsThereAndNotFoundWhenItIsNot() {
 			var config = new ChattelConfiguration(_directory);

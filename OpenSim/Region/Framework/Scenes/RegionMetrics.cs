@@ -111,6 +111,13 @@ namespace OpenSim.Region.Framework.Scenes
 
         private static readonly ConcurrentDictionary<string, bool> Complained = new ConcurrentDictionary<string, bool>();
 
+        /// <summary>Says once per instrument, at debug level, that recording it failed. Recording never throws.</summary>
+        internal static void Complain(string instrument, Exception e)
+        {
+            if (Complained.TryAdd("record:" + instrument, true))
+                m_log.DebugFormat("[METRICS]: Recording {0} failed ({1}).", instrument, e.GetType().Name);
+        }
+
         internal static IEnumerable<Measurement<T>> Safe<T>(string instrument, Func<IEnumerable<Measurement<T>>> read) where T : struct
         {
             try
@@ -261,8 +268,16 @@ namespace OpenSim.Region.Framework.Scenes
         public void RecordFrame(TimeSpan frame, TimeSpan other)
         {
             Volatile.Write(ref m_frames, m_frames + 1);
-            RegionMetrics.FrameDuration.Record(frame.TotalSeconds, Tags);
-            RegionMetrics.FramePhaseDuration.Record(other.TotalSeconds, m_otherPhaseTags);
+            try
+            {
+                RegionMetrics.FrameDuration.Record(frame.TotalSeconds, Tags);
+                RegionMetrics.FramePhaseDuration.Record(other.TotalSeconds, m_otherPhaseTags);
+            }
+            catch (Exception e)
+            {
+                // A metrics fault must not reach the frame loop. Logged once, at debug level.
+                RegionMetrics.Complain("halcyon.region.frame.duration", e);
+            }
         }
 
         public void SetTimeDilation(float value) { Volatile.Write(ref m_timeDilation, value); }
@@ -276,7 +291,17 @@ namespace OpenSim.Region.Framework.Scenes
         // Counter.Add per packet (brief 45 decision 7).
 
         /// <summary>A viewer's persistent requests for one missing texture started being refused (once per texture and viewer: not a hot path).</summary>
-        public void TextureRequestBlocked() { RegionMetrics.BlockedTextureRequests.Add(1, Tags); }
+        public void TextureRequestBlocked()
+        {
+            try
+            {
+                RegionMetrics.BlockedTextureRequests.Add(1, Tags);
+            }
+            catch (Exception e)
+            {
+                RegionMetrics.Complain("halcyon.region.texture.blocked_requests", e);
+            }
+        }
 
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }

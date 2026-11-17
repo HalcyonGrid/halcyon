@@ -406,6 +406,26 @@ namespace OpenSim.Region.FrameworkTests.Metrics
         }
 
         [Test]
+        public void AFaultyMetricsListenerCannotReachTheFrameLoopOrTheTextureRequest()
+        {
+            using MeterListener listener = new MeterListener();
+            listener.InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == RegionMetrics.MeterName)
+                    l.EnableMeasurementEvents(instrument);
+            };
+            listener.SetMeasurementEventCallback<double>((instrument, value, tags, state) => throw new InvalidOperationException("a faulty listener"));
+            listener.SetMeasurementEventCallback<long>((instrument, value, tags, state) => throw new InvalidOperationException("a faulty listener"));
+            listener.Start();
+
+            RegionMeasurements region = new RegionMeasurements(UUID.Random(), "Faulty");
+
+            Assert.DoesNotThrow(() => region.RecordFrame(TimeSpan.FromMilliseconds(3), TimeSpan.FromMilliseconds(1)));
+            Assert.DoesNotThrow(() => region.TextureRequestBlocked());
+            Assert.That(region.Frames, Is.EqualTo(1), "the frame was still counted");
+        }
+
+        [Test]
         public void AReaderThatThrowsReportsNothingAndIsLoggedOnce()
         {
             IEnumerable<Measurement<int>> first = RegionMetrics.Safe<int>("halcyon.test.throwing", () => throw new InvalidOperationException("fault"));

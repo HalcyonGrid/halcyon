@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Halcyon.Phlox.VM;
+using log4net;
 
 namespace InWorldz.Phlox.Engine
 {
@@ -14,6 +15,10 @@ namespace InWorldz.Phlox.Engine
     public static class ScriptingMetrics
     {
         public const string MeterName = "Halcyon.Scripting";
+
+        private static readonly ILog m_log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static int s_complainedCompile;
+        private static int s_complainedErrors;
 
         private static readonly Meter Meter = new Meter(MeterName, typeof(ScriptingMetrics).Assembly.GetName().Version?.ToString());
 
@@ -43,7 +48,30 @@ namespace InWorldz.Phlox.Engine
             }
             finally
             {
-                CompileDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, compiled != null ? Success : Failure);
+                // In a finally, so a metrics fault must not replace the compiler's own exception or result.
+                try
+                {
+                    CompileDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, compiled != null ? Success : Failure);
+                }
+                catch (Exception e)
+                {
+                    if (System.Threading.Interlocked.Exchange(ref s_complainedCompile, 1) == 0)
+                        m_log.DebugFormat("[METRICS]: Recording a script compile failed ({0}).", e.GetType().Name);
+                }
+            }
+        }
+
+        /// <summary>Counts an error reported to a script owner. Never throws (see <see cref="TimeCompile"/>).</summary>
+        public static void RuntimeError()
+        {
+            try
+            {
+                RuntimeErrors.Add(1);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedErrors, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting a script error failed ({0}).", e.GetType().Name);
             }
         }
     }

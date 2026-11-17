@@ -37,6 +37,25 @@ namespace Halcyon.Aperture.Tests.Api {
 			_requests.GetMeasurementSnapshot().Select(m => ((string)m.Tags["halcyon.aperture.kind"], (string)m.Tags["halcyon.outcome"])).ToList();
 
 		[Test]
+		public async Task AFaultyMetricsListenerDoesNotChangeAViewersAnswer() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+			using var listener = new System.Diagnostics.Metrics.MeterListener();
+			listener.InstrumentPublished = (instrument, l) => {
+				if (instrument.Meter.Name == ApertureMetrics.MeterName) {
+					l.EnableMeasurementEvents(instrument);
+				}
+			};
+			listener.SetMeasurementEventCallback<long>((instrument, value, tags, state) => throw new ApplicationException("a faulty listener"));
+			listener.Start();
+
+			var response = await ApiServer.GetAsset(_capId, texture.Id);
+
+			Assert.AreEqual(System.Net.HttpStatusCode.OK, response.StatusCode);
+			CollectionAssert.AreEqual(J2K, await response.Content.ReadAsByteArrayAsync());
+			Assert.AreEqual(System.Net.HttpStatusCode.NotFound, (await ApiServer.GetAsset(_capId, Guid.NewGuid())).StatusCode);
+		}
+
+		[Test]
 		public async Task ATextureThatIsServedIsASuccessWithItsBytesCounted() {
 			var texture = ApiServer.Store("texture", 0, J2K);
 

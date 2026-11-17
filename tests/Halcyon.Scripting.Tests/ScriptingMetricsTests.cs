@@ -70,6 +70,24 @@ namespace InWorldz.Phlox.Engine.Tests
         }
 
         [Test]
+        public void AFaultyMetricsListenerNeitherReplacesACompilationsResultNorItsOwnException()
+        {
+            using System.Diagnostics.Metrics.MeterListener listener = new System.Diagnostics.Metrics.MeterListener();
+            listener.InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == ScriptingMetrics.MeterName)
+                    l.EnableMeasurementEvents(instrument);
+            };
+            listener.SetMeasurementEventCallback<double>((instrument, value, tags, state) => throw new ApplicationException("a faulty listener"));
+            listener.SetMeasurementEventCallback<long>((instrument, value, tags, state) => throw new ApplicationException("a faulty listener"));
+            listener.Start();
+
+            Assert.That(Compile("default { state_entry() { } }"), Is.Not.Null);
+            Assert.Throws<InvalidOperationException>(() => ScriptingMetrics.TimeCompile(() => throw new InvalidOperationException("the compiler's own")));
+            Assert.DoesNotThrow(() => ScriptingMetrics.RuntimeError());
+        }
+
+        [Test]
         public void ACompilationThatThrowsIsAFailureAndTheExceptionGoesOn()
         {
             using MetricCollector<double> durations = new MetricCollector<double>(null, ScriptingMetrics.MeterName, "halcyon.script.compile.duration");
