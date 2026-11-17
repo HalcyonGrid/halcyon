@@ -825,6 +825,24 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AScriptGiveToAnAgentWhoseInventoryCannotBeResolvedKeepsTheNoCopyItemInThePrimAndStoresNothing()
+        {
+            // Final review of brief 36, item 6a: AddInventoryItem returned silently for an agent it could not resolve, the guard
+            // reported success, and the no-copy item was removed from the prim with nothing stored.
+            TaskInventoryItem taskItem;
+            SceneObjectPart part = PartWithAnItem(m_agent, out taskItem);
+            UUID nobody = UUID.Random();
+
+            string reason = null;
+            InventoryItemBase moved = new InventoryItemBase();
+            Logged(() => moved = m_scene.MoveTaskInventoryItem(nobody, m_client, Objects.ID, part, taskItem.ItemID, true, out reason));
+
+            Assert.That(moved, Is.Null);
+            Assert.That(reason, Is.EqualTo("user"));
+            Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null, "the item stayed in the prim");
+        }
+
+        [Test]
         public void AScriptGivingAFolderOfItemsTheStoreFailsToWriteGetsZeroAndTheReasonUser()
         {
             TaskInventoryItem taskItem;
