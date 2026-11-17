@@ -38,3 +38,7 @@ Facts found while reading the toolkit (see 0017 for the detail and its correctio
 ## Amendment (2026-11-16): a deliberate non-additive schema change, `offlines.binaryBucket`
 
 Point 2 keeps schema changes additive "unless an ADR says otherwise", and point 1 asks that a deliberate break come with an ADR line, a release note and an update to the upgrade guide. Brief 33 widened `offlines.binaryBucket` from `varchar(45)` to `text` (core upgrade 2, after the owner's 2026-11-16 stored-data decision), because a group notice's offline bucket is 56 base64 characters or more and was refused or cut. A type change is not additive, and this line is the ADR record of it: the canary (`SchemaContract.tsv`, with its comment) and `docs/compatibility.md` were updated in the same commit, the change is a widening that touches no row, and the toolkit's own insert and select work on `text` unchanged. The release note and the upgrade guide carry it through `docs/compatibility.md`, which lists it (with the known loss of a bare `&` in an offline message, found in the review of the same brief) as an item for `docs/upgrading.md`.
+
+## Note (2026-11-16): a second deliberate non-additive schema change
+
+Core upgrade 5 and region upgrade 1 changed the character set of 49 text columns from `utf8` to `utf8mb4` (types unchanged, so the schema canary has no changed line). The decision, the alternatives and the steps for the operator are in [ADR 0035](0035-resident-text-is-utf8mb4.md), with its release note in [compatibility.md](../compatibility.md).

@@ -97,6 +97,17 @@ namespace Halcyon.Database
 
             using (connection)
             {
+                // MariaDB is not supported, for --init as for --upgrade (a grid started on it could never be upgraded): nothing is created.
+                try
+                {
+                    ServerSupport.Require(connection);
+                }
+                catch (InvalidOperationException e)
+                {
+                    error.WriteLine("Unable to initialize the database: {0}", e.Message);
+                    return 1;
+                }
+
                 // The dumps drop some tables before creating them and fail on others that exist, so loading them into
                 // a database that is in use would destroy part of it and then stop. hc-database.exe did exactly that.
                 // Only an empty schema is initialized; drop the database first to start again.
@@ -247,26 +258,84 @@ namespace Halcyon.Database
             return 0;
         }
 
-        private const string DuplicateEntryHint =
+        private const string DuplicateIntro =
             "\nTwo stored names are equal under the new collation (utf8mb4_unicode_520_ci ignores case, accents, the sharp s against ss, kana type, full-width forms and more) " +
-            "and share a key, so MySQL refused to rebuild that table; the table is unchanged and the upgrade is not recorded. The key in the message names the table. " +
-            "Only two keys can collide. List the colliding rows with the query for the table named, then rename one of each pair and run the upgrade again; the tables before it are already converted:\n" +
-            "  botappearance (a bot outfit name, per owner):\n" +
-            "    SELECT Owner, GROUP_CONCAT(OutfitName SEPARATOR ' | ') AS names FROM botappearance\n" +
-            "      GROUP BY Owner, CONVERT(OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1;\n" +
-            "  osgroup (a group name, which is unique with its id only in a hand-made database):\n" +
+            "and share a key, so MySQL refused to rebuild that table; the table is unchanged and the upgrade is not recorded (the tables before it are already converted). ";
+
+        private const string OutfitDuplicateHint = DuplicateIntro +
+            "Find the colliding outfits (the query also shows how many attachments each has):\n" +
+            "    SELECT a.Owner, a.OutfitName,\n" +
+            "           (SELECT COUNT(*) FROM botattachments t WHERE t.UUID = a.Owner AND t.outfitName = a.OutfitName) AS attachments\n" +
+            "      FROM botappearance a\n" +
+            "     WHERE (a.Owner, CONVERT(a.OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci) IN\n" +
+            "           (SELECT Owner, CONVERT(OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci FROM botappearance\n" +
+            "             GROUP BY Owner, CONVERT(OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1)\n" +
+            "     ORDER BY a.Owner, a.OutfitName;\n" +
+            "Then rename one outfit of each pair in BOTH tables, in one transaction (an outfit's attachments are found by owner and outfit name, so renaming only botappearance would " +
+            "leave the renamed outfit without them and give them to the other), and do it before running the upgrade again: afterwards the two names can no longer be told apart:\n" +
+            "    START TRANSACTION;\n" +
+            "    UPDATE botattachments SET outfitName = 'a new name' WHERE UUID = 'the owner' AND outfitName = 'the old name';\n" +
+            "    UPDATE botappearance SET OutfitName = 'a new name' WHERE Owner = 'the owner' AND OutfitName = 'the old name';\n" +
+            "    COMMIT;\n" +
+            "Run the upgrade again (docs/database.md, Character sets).";
+
+        private const string GroupDuplicateHint = DuplicateIntro +
+            "Find the colliding rows (only a hand-made database can have two groups of one id):\n" +
             "    SELECT GroupID, GROUP_CONCAT(Name SEPARATOR ' | ') AS names FROM osgroup\n" +
-            "      GROUP BY GroupID, CONVERT(Name USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1;\n" +
-            "  Then rename one: UPDATE botappearance SET OutfitName = 'a new name' WHERE Owner = '...' AND OutfitName = '...'; (docs/database.md, Character sets)";
+            "     GROUP BY GroupID, CONVERT(Name USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1;\n" +
+            "Then rename one of each pair, before running the upgrade again:\n" +
+            "    UPDATE osgroup SET Name = 'a new name' WHERE GroupID = 'the group id' AND Name = 'the old name';\n" +
+            "Run the upgrade again (docs/database.md, Character sets).";
+
+        private const string KeyTooLongHint =
+            "\nA table has a legacy row format (COMPACT or REDUNDANT, from a database made by MySQL 5.5 or 5.6 and carried forward in place), whose keys are limited to 767 bytes; the " +
+            "keys over the converted name columns need more. The table is unchanged and the upgrade is not recorded. Change the three tables' row format, then run the upgrade again:\n" +
+            "    ALTER TABLE botappearance ROW_FORMAT=DYNAMIC;\n" +
+            "    ALTER TABLE botattachments ROW_FORMAT=DYNAMIC;\n" +
+            "    ALTER TABLE osgroup ROW_FORMAT=DYNAMIC;\n" +
+            "(docs/database.md, Character sets)";
+
+        private const string NotMadeFromTheDumpHint =
+            "\nThis database was not made from the current dump or an upgrade of it: a table or column the upgrade expects is missing (the message names it). " +
+            "Nothing was recorded for this script. Restore what is missing, or if this is not a Halcyon database use hc-database --init on an empty one.";
+
+        private static string Key(MySqlException e)
+        {
+            int start = e.Message.LastIndexOf("for key '", StringComparison.Ordinal);
+            if (start < 0)
+                return null;
+            start += "for key '".Length;
+            int end = e.Message.IndexOf('\'', start);
+            return end < 0 ? null : e.Message.Substring(start, end - start);
+        }
 
         /// <summary>The account that runs Halcyon has no right to change tables, by design (docs/database.md); an upgrade needs one that has.</summary>
         public static string UpgradeHint(Exception e)
         {
             MySqlException mysql = e as MySqlException ?? e.InnerException as MySqlException;
-            if (mysql != null && (mysql.ErrorCode == MySqlErrorCode.TableAccessDenied || mysql.ErrorCode == MySqlErrorCode.DatabaseAccessDenied))
+            if (mysql == null)
+                return string.Empty;
+
+            if (mysql.ErrorCode == MySqlErrorCode.TableAccessDenied || mysql.ErrorCode == MySqlErrorCode.DatabaseAccessDenied)
                 return "\nUpgrade the database with an administrative account such as root; the limited account is for running Halcyon (see docs/database.md).";
-            if (mysql != null && mysql.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
-                return DuplicateEntryHint;
+
+            if (mysql.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+            {
+                // Only the two unique keys over converted columns; any other duplicate (a later script's) is not this advice.
+                string key = Key(mysql);
+                if (string.Equals(key, "botappearance.PRIMARY", StringComparison.OrdinalIgnoreCase))
+                    return OutfitDuplicateHint;
+                if (string.Equals(key, "osgroup.PRIMARY", StringComparison.OrdinalIgnoreCase))
+                    return GroupDuplicateHint;
+                return string.Empty;
+            }
+
+            if ((int)mysql.ErrorCode == 1071)
+                return KeyTooLongHint;
+
+            if ((int)mysql.ErrorCode == 1146 || (int)mysql.ErrorCode == 1054)
+                return NotMadeFromTheDumpHint;
+
             return string.Empty;
         }
     }
