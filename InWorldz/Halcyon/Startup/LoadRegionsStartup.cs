@@ -93,6 +93,15 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 Environment.Exit(1);
             }
 
+            if (regionsToLoad.Length == 0)
+            {
+                // A process whose definitions are all disabled (a region taken offline stays offline across a restart: region_info_source = "adminapi", brief 11) has nothing
+                // to start. The region modules' PostInitialize assumes a scene (LoadImageURLModule throws a NullReferenceException without one), so they are not set up.
+                m_log.Warn("[LOADREGIONS]: No region is enabled for this process, so it starts with none. Enable a definition (PUT /v1/regions/{id}) and restart it to start a region.");
+                m_openSim.ExpectRegions(0);
+                return;
+            }
+
             m_openSim.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());
             m_openSim.ModuleLoader.LoadDefaultSharedModule(new InstantMessageModule());
             m_openSim.ModuleLoader.LoadDefaultSharedModule(new LoadImageURLModule());
