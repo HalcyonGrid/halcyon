@@ -1720,9 +1720,12 @@ namespace OpenSim.Region.Framework.Scenes
                 });
                 
                 // We need to keep track of this state in case this group is still queued for backup.
+                // Only the first delete knows whether the group was on the backup list: a second one (llDie, an estate return)
+                // finds it detached already.
+                if (!m_isDeleted)
+                    m_wasBackedUpWhenDeleted = m_isBackedUp;
                 m_isDeleted = true;
 
-                m_wasBackedUpWhenDeleted = m_isBackedUp;
                 DetachFromBackup();
                 Scene.RemoveFromPotentialReturns(this);
                 if (!silent)
@@ -1747,6 +1750,14 @@ namespace OpenSim.Region.Framework.Scenes
         {
             lock (Scene.SyncRoot)
             {
+                // Another path (llDie, an estate or god return, running while the group was hidden) may have removed it from the
+                // scene: what is no longer there is not brought back (final review of brief 36, item 3).
+                if (!ReferenceEquals(Scene.GetSceneObjectPart(RootPart.LocalId), RootPart))
+                {
+                    m_log.InfoFormat("[SCENE]: Object {0} was removed from the scene while its take was pending; not restored", UUID);
+                    return;
+                }
+
                 m_isDeleted = false;
                 IsBeingDerezzed = false;
                 if (m_wasBackedUpWhenDeleted)
