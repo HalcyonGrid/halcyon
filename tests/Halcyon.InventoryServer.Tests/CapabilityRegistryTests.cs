@@ -356,7 +356,7 @@ namespace Halcyon.InventoryServer.Tests
             m_store.Down = false;
             await m_b.FindAsync(cap);
             await m_b.FindAsync(cap);
-            Assert.That(log.Lines.Where(l => l.Contains("answers again")), Has.Count.EqualTo(1), "one line when it ends");
+            Assert.That(log.Lines.Where(l => l.Contains("answers again")).ToList(), Has.Count.EqualTo(1), "one line when it ends");
 
             string everything = log.All;
             Assert.That(everything, Does.Not.Contain(cap.ToString()));

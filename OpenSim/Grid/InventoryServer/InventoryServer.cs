@@ -64,36 +64,26 @@ namespace Halcyon.InventoryServer
         /// <summary>What /health/live, /health/startup and /health/ready report. Startup is complete once both servers listen.</summary>
         public HealthState Health { get; } = new HealthState();
 
+        /// <summary>The registrations as this copy sees them: the store behind them, with this copy's cache (ADR 0034).</summary>
         public CapabilityRegistry Registry { get; }
-
-        /// <summary>
-        /// Names this process for as long as it runs (a new one at every start). Every answer on the internal port carries it
-        /// in <see cref="InstanceHeader"/>, so a region that sends the same registrations to several copies sees at its next
-        /// call, or at its next probe, that a copy has restarted and knows nothing, and sends them again (ADR inventory/0003).
-        /// </summary>
-        public Guid InstanceId { get; } = Guid.NewGuid();
-
-        /// <summary>The header that carries <see cref="InstanceId"/> on the internal port.</summary>
-        public const string InstanceHeader = "X-Halcyon-Instance";
-
-        public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, TimeProvider clock,
-            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems, IRegistrationStore registrations)
-        {
-            throw new NotImplementedException();
-        }
 
         /// <param name="storage">The inventory storage, checked: every read and write is as the capability's agent.</param>
         /// <param name="library">The library inventory, or null for none.</param>
+        /// <param name="clock">The clock the memory store's leases and the registry's cache run on; null: the system's.</param>
         /// <param name="wornItems">The item IDs an agent's stored attachment list names (<see cref="WornAttachments"/>), or null for none.</param>
-        public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<DateTime> clock = null,
-            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems = null)
+        /// <param name="registrations">
+        /// Where the registrations are kept (ADR 0034): the grid's shared store, so any copy takes any call; null: this process's
+        /// memory, for a single copy with no store. The caller owns it.
+        /// </param>
+        public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, TimeProvider clock = null,
+            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems = null, IRegistrationStore registrations = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
             if (String.IsNullOrEmpty(settings.Token))
                 throw new ArgumentException("The token must be set: anyone who knows it can register a capability for any agent.", nameof(settings));
 
-            Registry = new CapabilityRegistry(settings.Lease, clock);
+            Registry = new CapabilityRegistry(registrations ?? new MemoryRegistrationStore(clock), settings.Lease, settings.RegistrationCache, clock);
             FetchCapabilities fetch = new FetchCapabilities(storage, library);
             AisService ais = new AisService(storage, library, wornItems, settings.AisMaxObjects);
 
@@ -101,17 +91,12 @@ namespace Halcyon.InventoryServer
             ViewerEndpoints.Map(m_viewer, Registry, fetch, ais);
 
             m_internal = Build(settings.ListenAddress, settings.InternalPort);
-            m_internal.Use(async (context, next) =>
-            {
-                context.Response.Headers[InstanceHeader] = InstanceId.ToString("N");
-                await next();
-            });
             HealthEndpoints.Map(m_internal, Health);
             ControlEndpoints.Map(m_internal, Registry, settings.Token);
 
             m_listening = Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup);
 
-            // Expired registrations are refused when they are used; this forgets them.
+            // Expired registrations are refused when they are used; this forgets them (the memory store's, and each copy's cache).
             m_sweep = new Timer(_ => Registry.Sweep(), null, Timeout.Infinite, Timeout.Infinite);
         }
 

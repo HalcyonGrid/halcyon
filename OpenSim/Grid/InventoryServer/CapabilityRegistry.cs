@@ -26,12 +26,15 @@
  */
 
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Halcyon.SharedStore;
 using LibreMetaverse;
 
 namespace Halcyon.InventoryServer
 {
-    /// <summary>A live capability: whose it is, and what the service keeps for it while it lives.</summary>
+    /// <summary>A live capability: whose it is, and what this copy of the service keeps for it while it lives.</summary>
     public sealed class CapabilityGrant
     {
         public UUID CapabilityId { get; }
@@ -42,132 +45,340 @@ namespace Halcyon.InventoryServer
         /// <summary>The agent's secure session, for the asset ID of an item update that carries an upload (point 9).</summary>
         public UUID SecureSessionId { get; }
 
-        /// <summary>The soft state of the moved fetch capabilities (their failure counts), kept as long as the capability.</summary>
+        /// <summary>The soft state of the moved fetch capabilities (their failure counts), per copy: kept as long as the entry.</summary>
         public FetchFailures Failures { get; }
 
-        /// <summary>At most two fetches of one capability run at once, as the region's per-agent pool of two threads did.</summary>
-        public System.Threading.SemaphoreSlim FetchSlots { get; }
+        /// <summary>At most two fetches of one capability run at once on a copy, as the region's per-agent pool of two threads did.</summary>
+        public SemaphoreSlim FetchSlots { get; }
 
-        internal DateTime ExpiresUtc { get; }
-
-        /// <param name="renewed">The grant this renews, whose state it carries on; null for a new one.</param>
-        internal CapabilityGrant(UUID capabilityId, UUID agentId, UUID secureSessionId, DateTime expiresUtc, CapabilityGrant renewed)
+        /// <param name="renewed">The grant this refreshes, whose state it carries on; null for a new one.</param>
+        internal CapabilityGrant(UUID capabilityId, UUID agentId, UUID secureSessionId, CapabilityGrant renewed)
         {
             CapabilityId = capabilityId;
             AgentId = agentId;
             SecureSessionId = secureSessionId;
-            ExpiresUtc = expiresUtc;
             Failures = renewed != null ? renewed.Failures : new FetchFailures();
-            FetchSlots = renewed != null ? renewed.FetchSlots : new System.Threading.SemaphoreSlim(2, 2);
+            FetchSlots = renewed != null ? renewed.FetchSlots : new SemaphoreSlim(2, 2);
         }
     }
 
     /// <summary>
-    /// The capabilities the regions registered, in memory: the service's only state (ADR inventory/0002 point 6). A
-    /// registration lives for a lease from its last ADDCAP; the regions renew theirs every minute, so a restarted service is
-    /// rebuilt within one renewal and a crashed region's capabilities end within one lease. An unknown or expired
-    /// capability is not found.
+    /// A map of at most a fixed number of entries, oldest out first: a new entry replaces the oldest when it is full. One lock; the
+    /// work under it is a dictionary operation, so it is held for nanoseconds.
+    /// </summary>
+    internal sealed class BoundedMap<TValue>
+    {
+        private readonly object m_lock = new object();
+        private readonly Dictionary<UUID, LinkedListNode<KeyValuePair<UUID, TValue>>> m_index = new Dictionary<UUID, LinkedListNode<KeyValuePair<UUID, TValue>>>();
+        private readonly LinkedList<KeyValuePair<UUID, TValue>> m_order = new LinkedList<KeyValuePair<UUID, TValue>>();
+        private readonly int m_max;
+
+        public BoundedMap(int max)
+        {
+            m_max = max;
+        }
+
+        public int Count
+        {
+            get { lock (m_lock) return m_index.Count; }
+        }
+
+        public bool TryGet(UUID key, out TValue value)
+        {
+            lock (m_lock)
+            {
+                if (m_index.TryGetValue(key, out var node))
+                {
+                    value = node.Value.Value;
+                    return true;
+                }
+            }
+
+            value = default;
+            return false;
+        }
+
+        /// <summary>Replaces the value under a key with what <paramref name="change"/> makes of the one there (or of the default), atomically.</summary>
+        public TValue Update(UUID key, Func<TValue, TValue> change)
+        {
+            lock (m_lock)
+            {
+                if (m_index.TryGetValue(key, out var node))
+                {
+                    TValue changed = change(node.Value.Value);
+                    node.Value = new KeyValuePair<UUID, TValue>(key, changed);
+                    return changed;
+                }
+
+                TValue created = change(default);
+                m_index[key] = m_order.AddLast(new KeyValuePair<UUID, TValue>(key, created));
+                while (m_index.Count > m_max)
+                {
+                    m_index.Remove(m_order.First.Value.Key);
+                    m_order.RemoveFirst();
+                }
+                return created;
+            }
+        }
+
+        public bool Remove(UUID key)
+        {
+            lock (m_lock)
+            {
+                if (!m_index.Remove(key, out var node))
+                    return false;
+                m_order.Remove(node);
+                return true;
+            }
+        }
+
+        public int RemoveWhere(Func<TValue, bool> condition)
+        {
+            lock (m_lock)
+            {
+                int removed = 0;
+                for (LinkedListNode<KeyValuePair<UUID, TValue>> node = m_order.First; node != null;)
+                {
+                    LinkedListNode<KeyValuePair<UUID, TValue>> next = node.Next;
+                    if (condition(node.Value.Value))
+                    {
+                        m_index.Remove(node.Value.Key);
+                        m_order.Remove(node);
+                        removed++;
+                    }
+                    node = next;
+                }
+                return removed;
+            }
+        }
+    }
+
+    /// <summary>
+    /// What every request on a capability asks (ADR inventory/0002 point 6, as ADR 0034 and inventory/0003's amendment changed
+    /// it): the registrations are in an <see cref="IRegistrationStore"/>, in the grid's shared store when it has one, so any copy
+    /// of the service can answer any viewer and no copy holds a registration another lacks. The copy keeps a small cache of what it
+    /// read, with bounds that hold across copies and are stated in docs/inventory/scaling.md:
+    /// <list type="bullet">
+    /// <item>A registration read from the store is kept for <c>cacheFor</c> (<c>[InventoryServer] registration_cache_seconds</c>,
+    /// 5 by default) of this process's monotonic time, at most <see cref="MaxCached"/> entries. So a removal through another copy
+    /// is honoured here for at most that long, and the lease is never exceeded.</item>
+    /// <item>A capability the store did not know is remembered as unknown for <see cref="UnknownMemory"/>, at most
+    /// <see cref="MaxUnknown"/>, so a flood of random ids costs the store one read each per second. So a registration made through
+    /// another copy is honoured here at once if this copy never asked, and within that second if it did.</item>
+    /// <item>The copy that takes an ADDCAP or REMCAP updates or drops its own entry at once.</item>
+    /// <item>While the store cannot be reached, an entry is served until the lease the store gave it would have ended; for any
+    /// other capability, and for ADDCAP and REMCAP, the call throws <see cref="SharedStoreUnavailableException"/> (the endpoints
+    /// answer 503 with Retry-After 5). One warning per outage, and one line when it ends.</item>
+    /// </list>
+    /// The per-copy soft state (<see cref="CapabilityGrant.Failures"/>, <see cref="CapabilityGrant.FetchSlots"/>) stays in the
+    /// entry and is carried over when it is refreshed for the same agent and session; it is dropped when the entry is removed,
+    /// replaced by another agent's or evicted. Nothing here logs an agent, a session or a capability id.
     /// </summary>
     public sealed class CapabilityRegistry
     {
-        private readonly ConcurrentDictionary<UUID, CapabilityGrant> m_grants = new ConcurrentDictionary<UUID, CapabilityGrant>();
-        private readonly TimeSpan m_lease;
-        private readonly Func<DateTime> m_clock;
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        public CapabilityRegistry(TimeSpan lease, Func<DateTime> clock = null)
-        {
-            m_lease = lease;
-            m_clock = clock ?? (() => DateTime.UtcNow);
-        }
-
-        public int Count { get { return m_grants.Count; } }
-
-        // ----- the registry over a store (ADR 0034): stubs until the change that makes it the registry ----------------------
-
-        public CapabilityRegistry(IRegistrationStore store, TimeSpan lease, TimeSpan cacheFor, TimeProvider time = null)
-        {
-            throw new NotImplementedException();
-        }
-
-        public System.Threading.Tasks.Task AddAsync(UUID capabilityId, UUID agentId, UUID secureSessionId)
-        {
-            throw new NotImplementedException();
-        }
-
-        public System.Threading.Tasks.Task RemoveAsync(UUID capabilityId)
-        {
-            throw new NotImplementedException();
-        }
-
-        public System.Threading.Tasks.Task<CapabilityGrant> FindAsync(UUID capabilityId)
-        {
-            throw new NotImplementedException();
-        }
-
+        /// <summary>The most entries the cache holds.</summary>
         public const int MaxCached = 20000;
 
+        /// <summary>The most capabilities remembered as unknown.</summary>
         public const int MaxUnknown = 2000;
 
-        public int CachedCount { get { throw new NotImplementedException(); } }
+        /// <summary>How long an unknown capability is remembered (fixed).</summary>
+        public static readonly TimeSpan UnknownMemory = TimeSpan.FromSeconds(1);
 
-        public int UnknownCount { get { throw new NotImplementedException(); } }
+        private sealed class Entry
+        {
+            public CapabilityGrant Grant;
+
+            /// <summary>The monotonic timestamp at which the store was last asked, or this copy last registered it.</summary>
+            public long FetchedAt;
+
+            /// <summary>The monotonic timestamp at which the lease the store gave it would end.</summary>
+            public long LeaseEndsAt;
+        }
+
+        private readonly IRegistrationStore m_store;
+        private readonly TimeSpan m_lease;
+        private readonly TimeProvider m_time;
+        private readonly long m_cacheTicks;
+        private readonly long m_unknownTicks;
+        private readonly BoundedMap<Entry> m_entries = new BoundedMap<Entry>(MaxCached);
+        private readonly BoundedMap<long> m_unknown = new BoundedMap<long>(MaxUnknown);
+
+        private int m_inOutage;
+        private long m_affected;
+
+        /// <param name="store">Where the registrations are kept.</param>
+        /// <param name="lease">How long a registration lives after its last ADDCAP.</param>
+        /// <param name="cacheFor">How long a read is kept; zero turns the cache, and the memory of unknown capabilities, off.</param>
+        /// <param name="time">The clock: wall time for the memory store's leases, a monotonic timestamp for the cache.</param>
+        public CapabilityRegistry(IRegistrationStore store, TimeSpan lease, TimeSpan cacheFor, TimeProvider time = null)
+        {
+            m_store = store ?? throw new ArgumentNullException(nameof(store));
+            if (lease <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(lease), "A lease is more than zero.");
+            if (cacheFor < TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(cacheFor), "A cache life is not negative.");
+
+            m_lease = lease;
+            m_time = time ?? TimeProvider.System;
+            m_cacheTicks = ToTicks(cacheFor);
+            m_unknownTicks = cacheFor > TimeSpan.Zero ? ToTicks(UnknownMemory) : 0;
+        }
+
+        /// <summary>The entries the cache holds (what this copy has read or registered, not what the store holds).</summary>
+        public int CachedCount
+        {
+            get { return m_entries.Count; }
+        }
+
+        /// <summary>The capabilities remembered as unknown.</summary>
+        public int UnknownCount
+        {
+            get { return m_unknown.Count; }
+        }
+
+        private long ToTicks(TimeSpan span)
+        {
+            return (long)(span.TotalSeconds * m_time.TimestampFrequency);
+        }
 
         /// <summary>
-        /// Registers a capability for an agent, or renews it. A renewal for the same agent and session keeps the
-        /// capability's state; one that names another agent or session replaces it.
+        /// Registers a capability for an agent, or renews it, in the store. A renewal for the same agent and session keeps the
+        /// capability's soft state; one that names another agent or session replaces it.
         /// </summary>
-        public void Add(UUID capabilityId, UUID agentId, UUID secureSessionId)
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached: nothing is kept by this copy alone.</exception>
+        public async Task AddAsync(UUID capabilityId, UUID agentId, UUID secureSessionId)
         {
-            DateTime expires = m_clock() + m_lease;
-            m_grants.AddOrUpdate(capabilityId,
-                id => new CapabilityGrant(id, agentId, secureSessionId, expires, null),
-                (id, existing) =>
-                {
-                    // A new object either way, so an expiry check that races a renewal removes only the grant it saw.
-                    bool same = existing.AgentId == agentId && existing.SecureSessionId == secureSessionId;
-                    return new CapabilityGrant(id, agentId, secureSessionId, expires, same ? existing : null);
-                });
-        }
-
-        /// <summary>Removes a capability. Removing one that is not registered does nothing.</summary>
-        public void Remove(UUID capabilityId)
-        {
-            CapabilityGrant removed;
-            m_grants.TryRemove(capabilityId, out removed);
-        }
-
-        /// <summary>The live grant for a capability; false for one that is unknown or whose lease has ended.</summary>
-        public bool TryGet(UUID capabilityId, out CapabilityGrant grant)
-        {
-            if (!m_grants.TryGetValue(capabilityId, out grant))
-                return false;
-
-            if (grant.ExpiresUtc <= m_clock())
+            try
             {
-                // Removed only if it is still the same grant: a renewal that raced this keeps it.
-                ((System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<UUID, CapabilityGrant>>)m_grants)
-                    .Remove(new System.Collections.Generic.KeyValuePair<UUID, CapabilityGrant>(capabilityId, grant));
-                grant = null;
-                return false;
+                await m_store.SetAsync(capabilityId, agentId, secureSessionId, m_lease);
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                NoteOutage();
+                throw;
             }
 
-            return true;
+            NoteRecovery();
+            m_unknown.Remove(capabilityId);
+            Install(capabilityId, agentId, secureSessionId, m_lease, m_time.GetTimestamp());
         }
 
-        /// <summary>Forgets every registration whose lease has ended. Returns how many.</summary>
+        /// <summary>Removes a capability from the store, and this copy's own entry at once. Removing one that is not registered does nothing.</summary>
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached: the lease ends the registration.</exception>
+        public async Task RemoveAsync(UUID capabilityId)
+        {
+            // Even when the store cannot be told, this copy stops honouring it: the logout is real.
+            m_entries.Remove(capabilityId);
+            try
+            {
+                await m_store.RemoveAsync(capabilityId);
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                NoteOutage();
+                throw;
+            }
+
+            NoteRecovery();
+        }
+
+        /// <summary>The live grant for a capability; null when it is unknown or its lease has ended.</summary>
+        /// <exception cref="SharedStoreUnavailableException">
+        /// The store cannot be reached and this copy has no entry whose lease is still running: the answer is 503, not 404.
+        /// </exception>
+        public async Task<CapabilityGrant> FindAsync(UUID capabilityId)
+        {
+            long now = m_time.GetTimestamp();
+            m_entries.TryGet(capabilityId, out Entry entry);
+            if (entry != null && m_cacheTicks > 0 && now - entry.FetchedAt < m_cacheTicks && now < entry.LeaseEndsAt)
+                return entry.Grant;
+            if (m_unknownTicks > 0 && m_unknown.TryGet(capabilityId, out long unknownUntil) && now < unknownUntil)
+                return null;
+
+            StoredRegistration found;
+            try
+            {
+                found = await m_store.GetAsync(capabilityId);
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                NoteOutage();
+
+                // The store cannot say, and the entry's lease has not ended: it is exactly the exposure a lost REMCAP already is.
+                if (entry != null && now < entry.LeaseEndsAt)
+                    return entry.Grant;
+                throw;
+            }
+
+            NoteRecovery();
+            now = m_time.GetTimestamp();
+            if (found == null)
+            {
+                m_entries.Remove(capabilityId);
+                if (m_unknownTicks > 0)
+                    m_unknown.Update(capabilityId, _ => now + m_unknownTicks);
+                return null;
+            }
+
+            return Install(capabilityId, found.AgentId, found.SecureSessionId, found.Remaining, now);
+        }
+
+        private CapabilityGrant Install(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan remaining, long now)
+        {
+            long leaseEnds = now + ToTicks(remaining);
+            return m_entries.Update(capabilityId, existing =>
+            {
+                // The soft state carries over only for the same agent and session; the lock makes two refreshes at once agree on one grant.
+                bool same = existing != null && existing.Grant.AgentId == agentId && existing.Grant.SecureSessionId == secureSessionId;
+                CapabilityGrant grant = same ? existing.Grant : new CapabilityGrant(capabilityId, agentId, secureSessionId, null);
+                return new Entry { Grant = grant, FetchedAt = now, LeaseEndsAt = leaseEnds };
+            }).Grant;
+        }
+
+        /// <summary>
+        /// Forgets what this copy holds whose lease has ended (and unknown capabilities whose second is up), and, with the memory
+        /// store, the registrations whose lease has ended. Returns how many registrations the memory store forgot.
+        /// </summary>
         public int Sweep()
         {
-            DateTime now = m_clock();
-            int removed = 0;
-            foreach (var pair in m_grants)
+            long now = m_time.GetTimestamp();
+            m_entries.RemoveWhere(entry => entry.LeaseEndsAt <= now);
+            m_unknown.RemoveWhere(until => until <= now);
+            return (m_store as MemoryRegistrationStore)?.Sweep() ?? 0;
+        }
+
+        private void NoteOutage()
+        {
+            Interlocked.Increment(ref m_affected);
+            if (Interlocked.CompareExchange(ref m_inOutage, 1, 0) == 0)
             {
-                if (pair.Value.ExpiresUtc <= now
-                    && ((System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<UUID, CapabilityGrant>>)m_grants).Remove(pair))
-                {
-                    removed++;
-                }
+                m_log.Warn("[INVENTORY SERVER]: The shared store cannot be reached. Capabilities this copy has read are served until their leases would have ended; "
+                    + "any other gets 503 with Retry-After 5, and ADDCAP and REMCAP get 503 (the regions' next renewals repair what was missed). Health is not affected.");
             }
-            return removed;
+        }
+
+        private void NoteRecovery()
+        {
+            if (Volatile.Read(ref m_inOutage) == 0)
+                return;
+            if (Interlocked.CompareExchange(ref m_inOutage, 0, 1) == 1)
+                m_log.InfoFormat("[INVENTORY SERVER]: The shared store answers again ({0} operations were affected).", Interlocked.Exchange(ref m_affected, 0));
+        }
+    }
+
+    /// <summary>The answer while the shared store cannot be reached (decision 6.5): 503, and the viewer's background fetch retries.</summary>
+    internal static class StoreOutage
+    {
+        /// <summary>The seconds a caller is asked to wait (the same as a MySQL outage, inventory/0002 point 11).</summary>
+        public const int RetryAfterSeconds = 5;
+
+        public static Microsoft.AspNetCore.Http.IResult Unavailable(Microsoft.AspNetCore.Http.HttpContext context)
+        {
+            context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Microsoft.AspNetCore.Http.Results.StatusCode(Microsoft.AspNetCore.Http.StatusCodes.Status503ServiceUnavailable);
         }
     }
 }

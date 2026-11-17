@@ -45,6 +45,10 @@ namespace Halcyon.InventoryServer
         public const int DefaultLeaseSeconds = 180;
         public const int DefaultAisMaxObjects = 20000;
         public const int DefaultShutdownDrainSeconds = 0;
+        public const int DefaultRegistrationCacheSeconds = 5;
+
+        /// <summary>The longest <c>registration_cache_seconds</c> allowed: it is the bound on how long a removal made through another copy goes unseen.</summary>
+        public const int MaxRegistrationCacheSeconds = 30;
 
         /// <summary>An IP address or host name to listen on, or "*" for every address.</summary>
         public string ListenAddress { get; set; } = "*";
@@ -73,7 +77,7 @@ namespace Halcyon.InventoryServer
         /// How long a copy keeps a registration it read from the shared store before it reads it again (local monotonic time): the
         /// bound on how long a removal made through another copy is not seen. Zero turns the cache off.
         /// </summary>
-        public TimeSpan RegistrationCache { get; set; } = TimeSpan.Zero;
+        public TimeSpan RegistrationCache { get; set; } = TimeSpan.FromSeconds(DefaultRegistrationCacheSeconds);
 
         /// <summary>The MySQL connection string of the inventory database (the core database, unless inventory has its own).</summary>
         public string InventoryConnectionString { get; set; } = String.Empty;
@@ -115,6 +119,7 @@ namespace Halcyon.InventoryServer
                 settings.CoreConnectionString = server.GetString("core_connection_string", settings.CoreConnectionString);
                 settings.AisMaxObjects = server.GetInt("ais_max_objects", settings.AisMaxObjects);
                 settings.ShutdownDrain = TimeSpan.FromSeconds(server.GetInt("shutdown_drain_seconds", DefaultShutdownDrainSeconds));
+                settings.RegistrationCache = TimeSpan.FromSeconds(server.GetInt("registration_cache_seconds", DefaultRegistrationCacheSeconds));
             }
 
             IConfig library = source.Configs[LibrarySection];
@@ -146,6 +151,9 @@ namespace Halcyon.InventoryServer
                 yield return "[InventoryServer] lease_seconds must be more than 0.";
             if (ShutdownDrain < TimeSpan.Zero)
                 yield return "[InventoryServer] shutdown_drain_seconds must not be negative.";
+            if (RegistrationCache < TimeSpan.Zero || RegistrationCache > TimeSpan.FromSeconds(MaxRegistrationCacheSeconds))
+                yield return "[InventoryServer] registration_cache_seconds must be from 0 (no cache) to " + MaxRegistrationCacheSeconds
+                    + ": it is how long a removal made through another copy of the service can go unseen.";
         }
     }
 }

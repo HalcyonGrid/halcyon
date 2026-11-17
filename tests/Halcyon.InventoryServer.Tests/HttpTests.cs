@@ -49,9 +49,10 @@ namespace Halcyon.InventoryServer.Tests
     {
         private const string Token = "inventory-test-token";
 
-        private DateTime m_now;
+        private ManualTimeProvider m_time;
         private ICheckedInventoryStorage m_storage;
         private InventoryServer m_server;
+        private MemoryRegistrationStore m_store;
         private HttpClient m_viewer;
         private HttpClient m_internal;
 
@@ -62,7 +63,7 @@ namespace Halcyon.InventoryServer.Tests
         [SetUp]
         public void Start()
         {
-            m_now = DateTime.UtcNow;
+            m_time = new ManualTimeProvider();
             m_root = new InventoryFolderBase(UUID.Random(), "My Inventory", m_agent, 8, UUID.Zero, 7);
             m_root.Items.Add(new InventoryItemBase(UUID.Random(), m_agent)
             {
@@ -79,7 +80,8 @@ namespace Halcyon.InventoryServer.Tests
             {
                 ListenAddress = "127.0.0.1", ViewerPort = 0, InternalPort = 0, Token = Token, InventoryConnectionString = "unused",
             };
-            m_server = new InventoryServer(settings, m_storage, null, () => m_now);
+            m_store = new MemoryRegistrationStore(m_time);
+            m_server = new InventoryServer(settings, m_storage, null, m_time, null, m_store);
             m_server.Start();
 
             m_viewer = new HttpClient { BaseAddress = new Uri(m_server.ViewerAddresses.First()), Timeout = TimeSpan.FromSeconds(30) };
@@ -138,27 +140,6 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
-        public async Task EveryAnswerOnTheInternalPortNamesTheProcessAndTheViewerPortNeverDoes()
-        {
-            // A region that sends its registrations to several copies tells a restarted copy by this name (ADR inventory/0003).
-            string name = null;
-            foreach (string path in new[] { "/CAPS/INV/TEST", "/health/ready", "/CAPS/INV/ADDCAP/" + Token + "/" + UUID.Random() + "/" + m_agent + "/" + m_session, "/CAPS/INV/ADDCAP/wrong/x/y/z" })
-            {
-                using (HttpResponseMessage response = await m_internal.GetAsync(path))
-                {
-                    Assert.That(response.Headers.TryGetValues(InventoryServer.InstanceHeader, out var values), Is.True, path);
-                    string seen = values.Single();
-                    Assert.That(seen, Is.EqualTo(m_server.InstanceId.ToString("N")));
-                    Assert.That(name == null || name == seen, Is.True, "the same on every answer of one process");
-                    name = seen;
-                }
-            }
-
-            using (HttpResponseMessage response = await m_viewer.GetAsync("/CAPS/INV/" + UUID.Random() + "/InventoryAPIv3/category/root"))
-                Assert.That(response.Headers.Contains(InventoryServer.InstanceHeader), Is.False);
-        }
-
-        [Test]
         public async Task ReadinessTurnsUnhealthyWhenShutdownBegins()
         {
             m_server.Health.BeginShutdown();
@@ -175,16 +156,16 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(await Get(m_internal, "/CAPS/INV/ADDCAP/wrong/" + cap + "/" + m_agent + "/" + m_session), Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(await Get(m_internal, "/CAPS/INV/ADDCAP/" + Token + "/not-a-uuid/" + m_agent + "/" + m_session), Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(await Get(m_internal, "/CAPS/INV/ADDCAP/" + Token + "/" + cap + "/" + m_agent), Is.EqualTo(HttpStatusCode.NotFound), "no session");
-            Assert.That(m_server.Registry.Count, Is.EqualTo(0));
+            Assert.That(m_store.Count, Is.EqualTo(0));
 
             Assert.That(await AddCap(cap), Is.EqualTo(HttpStatusCode.OK));
             Assert.That(await AddCap(cap), Is.EqualTo(HttpStatusCode.OK), "a renewal");
-            Assert.That(m_server.Registry.Count, Is.EqualTo(1));
+            Assert.That(m_store.Count, Is.EqualTo(1));
 
             Assert.That(await Get(m_internal, "/CAPS/INV/REMCAP/wrong/" + cap), Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(await Get(m_internal, "/CAPS/INV/REMCAP/" + Token + "/" + cap), Is.EqualTo(HttpStatusCode.OK));
             Assert.That(await Get(m_internal, "/CAPS/INV/REMCAP/" + Token + "/" + cap), Is.EqualTo(HttpStatusCode.OK), "also when not registered");
-            Assert.That(m_server.Registry.Count, Is.EqualTo(0));
+            Assert.That(m_store.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -226,7 +207,7 @@ namespace Halcyon.InventoryServer.Tests
 
             UUID expired = UUID.Random();
             await AddCap(expired);
-            m_now += TimeSpan.FromSeconds(181);
+            m_time.Advance(TimeSpan.FromSeconds(181));
             using (HttpResponseMessage response = await Fetch(expired))
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "the lease ended");
 
