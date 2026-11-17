@@ -22,14 +22,18 @@ namespace Halcyon.ServiceHost
         private const long RefusalReportMilliseconds = 60_000;
 
         private readonly string m_tag;
-        private readonly byte[] m_tokenDigest;
+        private readonly byte[][] m_tokenDigests;
         private long m_refusedSinceReport;
         private long m_lastRefusalReport = Environment.TickCount64 - RefusalReportMilliseconds;
 
-        public HostPipeline(string logTag, string token)
+        /// <param name="token">The service's token.</param>
+        /// <param name="previousToken">The token it replaced, still accepted during a rotation, or empty.</param>
+        public HostPipeline(string logTag, string token, string previousToken = null)
         {
             m_tag = logTag;
-            m_tokenDigest = TokenGuard.Digest(token);
+            m_tokenDigests = String.IsNullOrEmpty(previousToken)
+                ? new[] { TokenGuard.Digest(token) }
+                : new[] { TokenGuard.Digest(token), TokenGuard.Digest(previousToken) };
         }
 
         /// <summary>Adds the catch-all, routing and the token guard, and maps the health endpoints. The service maps its routes after this.</summary>
@@ -99,7 +103,7 @@ namespace Halcyon.ServiceHost
 
             // One Authorization header, exactly: two are as wrong as none, whatever they say.
             Microsoft.Extensions.Primitives.StringValues header = context.Request.Headers.Authorization;
-            if (header.Count == 1 && TokenGuard.Matches(m_tokenDigest, header[0]))
+            if (header.Count == 1 && TokenGuard.Matches(m_tokenDigests, header[0]))
             {
                 await next(context);
                 return;

@@ -28,6 +28,24 @@ The inventory service (`Halcyon.InventoryServer`) predates the library and has i
 | No leaks | Kestrel with no logging providers but log4net. An unhandled exception becomes a fixed `500` (`{"error":"internal_error"}`) and one `Error` line with the exception's **type**, the top stack frame's method, the HTTP method, the **route template** and the remote address. Never a path, header, query string, body or exception message (a `MySqlException` carries SQL and the values being stored). A body over `MaxRequestBodyBytes` (1 MiB unless the service sets it) is `413` before the route runs. |
 | Admin API | Optional: `builder.AdminApi(groups)`, below. |
 
+## Rotating the token
+
+The region token is a shared secret, and a secret is changed from time to time and at once when it may have leaked. A service accepts **two**
+tokens during a rotation, `token` and the optional `token_previous`, from the same two sources as the main one (`token_previous` in the
+environment, `HALCYON__<SECTION>__TOKEN_PREVIOUS`, or `token_previous_file`, the path of a file that holds it). Either one passes; a third gets
+the same `401` as no token at all, byte for byte. The procedure never has a gap, and the order of the restarts does not matter:
+
+1. Make the new token (long, random, 24 characters or more).
+2. On every copy of the service set the **new** token as `token` and the **old** one as `token_previous`, and restart them (in any order, one at
+   a time behind a balancer). From here a copy takes both. The log says, once at start-up, that a previous token is accepted and a rotation is open.
+3. On every region set the new token (`[Messaging] OfflineMessageToken` for the offline service, and so on) and restart them in any order. A
+   region still on the old token keeps working, and so does one on the new one.
+4. When no region sends the old token any more, remove `token_previous` from every copy and restart them. The old token is refused from then on.
+
+If the old token leaked, do step 4 as soon as step 3 is done, not later: while `token_previous` is set, whoever holds the old token can still
+call the service. Setting it equal to `token` is a start-up error, and so is a previous token that is too weak to be a token. Neither token is
+ever written to the log, and a refusal is the same whichever of the two was close.
+
 ## Building a service
 
 ```csharp

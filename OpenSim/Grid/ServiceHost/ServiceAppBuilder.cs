@@ -123,6 +123,11 @@ namespace Halcyon.ServiceHost
                 IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
                 WarnIfPlainHttp(address, port);
+                if (!String.IsNullOrEmpty(Settings.PreviousToken))
+                {
+                    m_log.WarnFormat("[{0}]: A previous token is accepted beside the token: a rotation is open. Remove token_previous (and restart) once every "
+                        + "region sends the new token.", m_logTag);
+                }
                 long maxBody = MaxRequestBodyBytes;
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
@@ -142,7 +147,7 @@ namespace Halcyon.ServiceHost
                 GuardHostedServices(builder.Services, framework);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token).Use(app, Health);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 

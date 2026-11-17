@@ -24,7 +24,9 @@ namespace Halcyon.ServiceHost.Tests.Contract
         /// <param name="token">The service's token.</param>
         /// <param name="method">The method the route takes (GET by default).</param>
         /// <param name="jsonBody">The body to send with it, or null.</param>
-        public static async Task Assert(string url, string token, HttpMethod method = null, string jsonBody = null)
+        /// <param name="previousToken">The service's previous token during a rotation, or null: it must be let through as the token is, and
+        /// a third token (neither of the two) is refused with the identical 401.</param>
+        public static async Task Assert(string url, string token, HttpMethod method = null, string jsonBody = null, string previousToken = null)
         {
             method = method ?? HttpMethod.Get;
             Uri uri = new Uri(url);
@@ -52,6 +54,21 @@ namespace Halcyon.ServiceHost.Tests.Contract
 
             Refusal good = await Send(uri, method, jsonBody, "Bearer " + token, "the right token");
             NUnitAssert.That(good.Status, Is.EqualTo(200), "the right token must be let through");
+
+            if (previousToken != null)
+            {
+                Refusal previous = await Send(uri, method, jsonBody, "Bearer " + previousToken, "the previous token");
+                NUnitAssert.That(previous.Status, Is.EqualTo(200), "the previous token is accepted during a rotation");
+
+                // A third token, of each length, and the two joined, are refused exactly as no token is.
+                foreach (string third in new[] { new string('y', token.Length), new string('y', previousToken.Length), token + previousToken, previousToken + token })
+                {
+                    Refusal other = await Send(uri, method, jsonBody, "Bearer " + third, "a third token");
+                    NUnitAssert.That(other.Status, Is.EqualTo(401), other.Name);
+                    NUnitAssert.That(other.Body, Is.EqualTo(first.Body), "a third token got a different body from no header");
+                    NUnitAssert.That(other.Headers, Is.EqualTo(first.Headers), "a third token got different headers from no header");
+                }
+            }
         }
 
         private sealed class Refusal
