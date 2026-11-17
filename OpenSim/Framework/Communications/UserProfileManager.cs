@@ -1344,20 +1344,42 @@ namespace OpenSim.Framework.Communications
             }
             else
             {
-                CreateInventorySkel(userProf);
-                return userProf.ID;
+                // The account row exists; if its inventory cannot be made the account's first login builds it
+                // (InventoryAccountMaintenance.RepairRoot), and the failure value is the documented one.
+                return CreateInventorySkel(userProf) ? userProf.ID : UUID.Zero;
             }
         }
 
-        private void CreateInventorySkel(UserProfileData userProf)
+        private bool CreateInventorySkel(UserProfileData userProf)
         {
             InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
             IInventoryStorage storage = inventorySelect.GetProvider();
 
             // The root first, then what hangs off it: the one definition of the skeleton (InventorySkeleton).
-            foreach (InventoryFolderBase folder in InventorySkeleton.Create(userProf.ID))
+            List<InventoryFolderBase> skeleton = InventorySkeleton.Create(userProf.ID);
+            try
             {
-                storage.CreateFolder(folder);
+                foreach (InventoryFolderBase folder in skeleton)
+                {
+                    storage.CreateFolder(folder);
+                }
+                return true;
+            }
+            catch (InventoryStorageException)
+            {
+                // A skeleton that stops half-way is a half-applied inventory (the login's repair would not add the original
+                // folders to it). One transaction removes the whole partial tree under the root, so the next login finds an
+                // account with no folders and builds a complete skeleton.
+                m_log.ErrorFormat("[USERSTORAGE]: The inventory of the new account {0} was not created: the account exists and its first login will build the inventory", userProf.ID);
+                try
+                {
+                    storage.PurgeFolder(skeleton[0]);
+                }
+                catch (InventoryStorageException)
+                {
+                    m_log.ErrorFormat("[USERSTORAGE]: The part of the inventory of account {0} that was created could not be removed", userProf.ID);
+                }
+                return false;
             }
         }
 
