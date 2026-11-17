@@ -96,6 +96,18 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public async Task AServiceWithItsLog4NetConfigurationDoesNotWarn()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            Assert.That(process.Output(), Does.Not.Contain("no log4net configuration"));
+        }
+
+        [Test]
         public void ABackgroundServiceThatThrowsAfterStartUpIsLoggedByTypeAndTheProcessEndsWithExitCodeFour()
         {
             ChildProcess process = Start("background-throws", ChildProcess.FreeTcpPort());

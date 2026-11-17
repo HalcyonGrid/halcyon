@@ -48,7 +48,7 @@ namespace Halcyon.ServiceHost
             IDictionary environment = context.Environment ?? Environment.GetEnvironmentVariables();
 
             if (context.ConfigureLogging)
-                XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
+                ServiceLogging.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()), tag, Console.Error);
             m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Assembly.GetEntryAssembly()?.GetName().Version);
 
             // Nothing before the service is built may throw out of Main: the runtime would abort (134) and its dump holds the exception's message,

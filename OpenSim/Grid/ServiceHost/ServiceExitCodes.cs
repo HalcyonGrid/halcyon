@@ -7,7 +7,7 @@ namespace Halcyon.ServiceHost
 {
     /// <summary>
     /// What a service built on the host exits with (docs/service-host.md, ADR 0028 point 5). A supervisor restarts on any non-zero code
-    /// (Compose <c>on-failure</c>, Kubernetes); the codes are for the operator reading <c>docker ps</c> or the log.
+    /// (the Compose grid uses <c>unless-stopped</c>, which restarts after any exit, 0 included; Kubernetes <c>Always</c> the same); the codes are for the operator reading <c>docker ps</c> or the log. docs/service-host.md.
     /// </summary>
     public static class ServiceExitCodes
     {

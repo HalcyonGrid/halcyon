@@ -6,6 +6,7 @@ using System.Linq;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Routing;
 
 namespace Halcyon.ServiceHost.Tests
@@ -63,6 +64,17 @@ namespace Halcyon.ServiceHost.Tests
                 await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);
                 return "late";
             });
+            // A route that legitimately takes longer than request_timeout_seconds (a bulk hand-over) opts out of it, or sets a timeout of its own.
+            app.MapGet("/test/long", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2.5), context.RequestAborted);
+                return "long";
+            }).DisableRequestTimeout();
+            app.MapGet("/test/own-timeout", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2.5), context.RequestAborted);
+                return "own";
+            }).WithRequestTimeout(TimeSpan.FromSeconds(10));
             app.MapGet("/test/items/{id}", (string id) =>
             {
                 throw new FakeDatabaseException(SecretSql + " -- for " + id);

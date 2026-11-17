@@ -203,6 +203,21 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [TestCase("/test/long", 200, "a route that opts out with DisableRequestTimeout() is not cut at the default")]
+        [TestCase("/test/own-timeout", 200, "a route with WithRequestTimeout(...) has its own clock")]
+        [TestCase("/test/slow", 504, "a route that does neither has the default")]
+        public async Task ARouteCanOptOutOfTheRequestTimeoutOrSetItsOwn(string route, int expected, string why)
+        {
+            using (ServiceApp app = TestService.Start(adjust: settings => settings.RequestTimeout = TimeSpan.FromSeconds(1)))
+            using (HttpClient client = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(30) })
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestSettings.GoodToken);
+
+                using (HttpResponseMessage response = await client.GetAsync(TestService.BaseUrl(app) + route))
+                    Assert.That((int)response.StatusCode, Is.EqualTo(expected), why);
+            }
+        }
+
         [Test]
         public async Task OnlyTheConfiguredNumberOfConnectionsAreServedAtOnce()
         {
