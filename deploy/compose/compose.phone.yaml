@@ -173,8 +173,9 @@ services:
       HALCYON__IMBRIDGE__XMPP_ADMIN_PASSWORD: ${HALCYON_XMPP_INVITES_PASSWORD:-halcyon-test-xmpp-invites-password}
       # The processes of the grid share one network namespace (the `net` container): the user server and the grid server are on 127.0.0.1, which the user
       # server trusts (trustednetworks.txt).
-      # How often the stream pings the server's domain (seconds; 0 is off): it notices a connection whose peer went silent without a reset.
-      HALCYON__IMBRIDGE__PING_INTERVAL_SECONDS: ${HALCYON_IMBRIDGE_PING_SECONDS:-15}
+      # How often the stream pings the server's domain (seconds; 0, off, is the default): ONLY FOR ONE COPY of the bridge (the server routes the answer to one of the
+      # connected copies at random, so with several each drops healthy connections). The container test sets 3 for its one copy.
+      HALCYON__IMBRIDGE__PING_INTERVAL_SECONDS: ${HALCYON_IMBRIDGE_PING_SECONDS:-0}
       # How often this copy asks which friends of linked residents are online and tells the phones what changed (seconds; 0 is off).
       HALCYON__IMBRIDGE__PRESENCE_POLL_SECONDS: ${HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS:-30}
       # The rate counters are kept in the grid's shared store (the valkey service), so one bound holds however many copies of the bridge run. Left out, they are kept in each

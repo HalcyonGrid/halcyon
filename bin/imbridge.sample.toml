@@ -105,10 +105,12 @@
 
     # The XMPP stream: the wait after a lost connection starts at reconnect_min_seconds and doubles up to reconnect_max_seconds; every
     # ping_interval_seconds the bridge pings the server's domain and drops the connection if no answer comes within ping_timeout_seconds
-    # (0 turns the check off). It notices a peer that went silent without a reset, which TCP would take a minute or more to see.
+    # (0, the default, turns the check off). USE IT ONLY WITH EXACTLY ONE COPY of the bridge: the server routes the answer, like every stanza for
+    # the component's domain, to one of the connected copies at random, so with N copies the answer reaches the one that asked with probability
+    # 1/N and the others drop a healthy connection (and lose what is in flight). docs/in-world-messaging.md 12.4.
     #reconnect_min_seconds = 1
     #reconnect_max_seconds = 30
-    #ping_interval_seconds = 15
+    #ping_interval_seconds = 0
     #ping_timeout_seconds = 5
 
     # The limits every service has (docs/service-host.md): shutdown_drain_seconds, request and connection limits.

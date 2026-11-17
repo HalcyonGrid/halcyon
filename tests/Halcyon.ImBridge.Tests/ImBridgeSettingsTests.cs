@@ -38,7 +38,7 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(settings.AccountStateCacheSeconds, Is.EqualTo(60));
             Assert.That(settings.ReconnectMinSeconds, Is.EqualTo(1));
             Assert.That(settings.ReconnectMaxSeconds, Is.EqualTo(30));
-            Assert.That(settings.PingIntervalSeconds, Is.EqualTo(15));
+            Assert.That(settings.PingIntervalSeconds, Is.EqualTo(0), "off: with several copies the server routes the answer to one of them at random");
             Assert.That(settings.PingTimeoutSeconds, Is.EqualTo(5));
             Assert.That(settings.XmppComponentPort, Is.EqualTo(5275));
             Assert.That(settings.OfflineUpstream, Is.EqualTo("none"));

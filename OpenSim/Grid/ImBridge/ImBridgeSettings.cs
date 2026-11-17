@@ -138,8 +138,12 @@ namespace Halcyon.ImBridge
         /// <summary>The longest wait between attempts (<c>reconnect_max_seconds</c>, 30).</summary>
         public int ReconnectMaxSeconds { get; set; } = 30;
 
-        /// <summary>How often the stream pings the server (<c>ping_interval_seconds</c>, 15; 0 is off).</summary>
-        public int PingIntervalSeconds { get; set; } = 15;
+        /// <summary>
+        /// How often the stream pings the server (<c>ping_interval_seconds</c>; <b>0, off, by default</b>). A ping is answered, but ejabberd routes the answer (like every stanza for the component's
+        /// domain) to <b>one of the connections at random</b>, so with N copies connected the answer comes back to the one that asked with probability 1/N and the others drop a healthy
+        /// connection for a missing answer (measured with two copies: a drop every few pings). It is only right with exactly one copy; docs/in-world-messaging.md 12.4.
+        /// </summary>
+        public int PingIntervalSeconds { get; set; } = 0;
 
         /// <summary>How long a ping may go unanswered (<c>ping_timeout_seconds</c>, 5).</summary>
         public int PingTimeoutSeconds { get; set; } = 5;
