@@ -1,11 +1,11 @@
 # 0037. Typed operations in the admin API: a route for every operator task, no remote console
 
-- Status: Proposed
+- Status: Accepted (2026-11-17, the owner; "I accept ADR 0037"). Nothing in it is built yet: handoff brief 43 stages 1 to 5 build it
 - Date: 2026-11-17
 - Decided by: the owner (the admin API has typed endpoints that do what console commands do, "so that nobody needs the console"; no remote console at the
   end; content is placed by the administrator in one folder and named by file name; a region is taken offline and brought online inside its process; no
   statistics route; no login tiers by god level), in the handoff brief 43 and the amendments to ADR 0019. The details below are the stage 0 worker's, settled
-  against an audit of every console command, for the owner to accept. Nothing here is built.
+  against an audit of every console command, and accepted by the owner on 2026-11-17. Nothing here is built.
 - Refines: 0019 (Amendments 1 and 2: it supersedes Amendment 1's "stays as an opt-in power tool" and fixes what replaces the passthrough), 0031 (where a route
   lives), 0032 (the scaling position of each family), 0036 (the scopes this record adds are granted through its templates), 0038 (no statistics route)
 - Related: 0018, 0020, 0033, handoff briefs 10, 11, 12, 43, 44 and 45; [docs/admin-operations.md](../admin-operations.md), the audit this record rests on
