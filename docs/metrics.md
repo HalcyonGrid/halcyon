@@ -185,9 +185,11 @@ reads a name in the catalog above. Edit it in a copy: the provisioned one is rea
 
 ## What replaces `show stats` and `Stats_URI`
 
-The console's `show stats`, the hourly statistics log line and the statistics JSON served at `[Startup] Stats_URI` (and at the path made
-from the simulator's secret) are being removed (ADR 0038 point 8); the metrics in the catalog above are what replaces them, read from the
-metrics backend. The viewer's statistics bar is almost unchanged: `SimStatsReporter` still sends it and the metrics are taken from
+The console's `show stats` and `show assets`, the hourly statistics log line and the statistics JSON the simulator served at `[Startup] Stats_URI`
+(and at the path made from its secret) are removed (ADR 0038 point 8, with no replacement route or report in any process); the metrics in
+the catalog above are what replaces them, read from the metrics backend. `[Startup] Stats_URI` is ignored with one warning for one
+release. An operator whose tool read the JSON reads Prometheus (or whatever receives the export) instead: set `[Metrics] otlp_endpoint`.
+The simulator's `/simstatus/` is a different thing, a plain `OK` that the grid server and the website toolkit poll, and it is unchanged. The viewer's statistics bar is almost unchanged: `SimStatsReporter` still sends it and the metrics are taken from
 the same numbers, with two precise differences. Stat 24 (unacknowledged bytes) no longer counts a resend a second time and ignores a client that
 is closing. The packets-in and packets-out stats are still 0 in the bar, as they always were: `AddPacketsStats` has no caller. The metric
 `halcyon.region.udp.packets` is counted separately, in the UDP server, and is not 0.

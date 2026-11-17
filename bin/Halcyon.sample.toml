@@ -839,3 +839,13 @@
     # not have it. Baked textures are marked local, so never use "local" alone. See
     # docs/configuration.md before turning this on.
     #NotSentToAssetServer = "local+temporary"
+
+[Metrics]
+    # Export metrics over OTLP to a receiver you run (Prometheus 3 with its OTLP receiver, or an OpenTelemetry
+    # Collector). Off unless otlp_endpoint is set. Catalog and setup: docs/metrics.md.
+    #otlp_endpoint = "http://prometheus:9090/api/v1/otlp"
+    #otlp_protocol = "http/protobuf"       # or "grpc"
+    #export_interval_seconds = 15
+    #
+    # A token the receiver wants (key=value,key=value) is a secret: set it in the environment
+    # (HALCYON__METRICS__OTLP_HEADERS), never here; a value in this file stops the simulator.

@@ -233,6 +233,21 @@ The health endpoints (ADR 0028).
 | --- | --- | --- |
 | `heartbeat_stall_seconds` | `120` | A region whose frame loop has not finished a frame for this long makes the liveness check fail. |
 
+## [Metrics]
+
+Metrics exported over OTLP (ADR 0038); the catalog, the resource attributes and how to point Prometheus or a Collector at Halcyon are in
+[metrics.md](metrics.md). Export is off unless `otlp_endpoint` is set. The same four keys in every process. The simulator, the inventory
+service, Aperture and the services on the service host read them from their configuration file and the environment; the user, grid and
+messaging servers read **the environment only** (`HALCYON__METRICS__OTLP_ENDPOINT` and so on), as `[AdminApi]`. The SDK's own `OTEL_*`
+variables are ignored.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `otlp_endpoint` | none | The receiver's base URL, for example `http://prometheus:9090/api/v1/otlp` or `http://collector:4318`. Empty: no export. |
+| `otlp_protocol` | `http/protobuf` | `http/protobuf` or `grpc`. |
+| `export_interval_seconds` | `15` | How often metrics are sent, 1 to 3600. |
+| `otlp_headers` | none | `key=value,key=value`, for a receiver that wants a token. **A secret: the environment only** (`HALCYON__METRICS__OTLP_HEADERS`); a value in a settings file stops the process at start-up. Never logged. |
+
 ## [AdminApi]
 
 The admin API (ADR 0019, 0031): one HTTP/JSON API under `/v1`, on a Kestrel listener of its own. Read by the simulator

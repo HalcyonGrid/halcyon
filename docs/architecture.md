@@ -24,6 +24,16 @@ The three grid servers are configured by XML files of their own (`UserServer_Con
 `Halcyon.toml` ([configuration.md](configuration.md)). Defaults for the ports are in
 [`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
 a region's HTTP listener 9000; Aperture's own default is 8000, the inventory service's are 8004 (viewers) and 8005 (regions, health), and the offline message service's is 8008 (regions, health; never published) and the grid pages' is 8009 (viewers' browsers; published behind a proxy).
+Every process can export metrics over OTLP, to a receiver of the operator's choosing (`[Metrics] otlp_endpoint`, off by default; ADR 0038,
+[metrics.md](metrics.md)); nothing is scraped and no process serves a metrics page. The simulator exports, per region, frame time, time
+dilation, agents, objects, active scripts, UDP packets and unacknowledged bytes, plus script compile time and runtime errors, asset read
+and write time (Chattel) and HTTP request time; the user server (and a standalone simulator) exports logins by outcome, their duration and
+logouts; Aperture exports its requests and the bytes it sent; every process exports the runtime's meters, and the ASP.NET Core ones
+(Aperture, the inventory service, the services on the service host, the admin API listener) the hosting and Kestrel meters, whose
+`http.server.request.duration` is the same instrument the older HTTP server of the simulator and the grid servers records. Every series
+carries `service.name`, `service.version` and a per-process `service.instance.id`, so several instances behind a balancer are several
+series that the backend adds up. The viewer's statistics bar is separate and unchanged.
+
 The admin API (ADR 0019), when a process enables it, has a listener of its own, `127.0.0.1:9701` by default (`[AdminApi]`,
 [configuration.md](configuration.md#adminapi), usage in [admin-api.md](admin-api.md)). It is the only way to administer a
 process from elsewhere: the remote console, the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) and the user server's JWTs are
