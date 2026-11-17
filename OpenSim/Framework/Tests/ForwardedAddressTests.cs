@@ -350,6 +350,17 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void RangesWiderThanSlash8OrSlash32AreReportedNotRefused()
+        {
+            TrustedProxies proxies = TrustedProxies.Parse("10.0.0.0/7, 192.0.2.0/24, 172.16.0.0/12, 8.0.0.0/8, 2001:db8::/31, 2001:db8::/32, ::1, 2000::/3");
+
+            Assert.That(proxies.Count, Is.EqualTo(8), "none is refused");
+            Assert.That(proxies.WideRanges, Is.EqualTo(new[] { "10.0.0.0/7", "2001:db8::/31", "2000::/3" }), "as written, in order; /8 and /32 and narrower are not reported");
+            Assert.That(TrustedProxies.Parse("192.0.2.10, 10.1.0.0/16").WideRanges, Is.Empty);
+            Assert.That(TrustedProxies.None.WideRanges, Is.Empty);
+        }
+
+        [Test]
         public void ARangeThatTrustsEveryPeerIsRefused()
         {
             FormatException e = Assert.Throws<FormatException>(() => TrustedProxies.Parse("10.0.0.0/0"));

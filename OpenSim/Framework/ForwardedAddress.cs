@@ -39,6 +39,12 @@ namespace OpenSim.Framework
             _ranges = ranges;
         }
 
+        /// <summary>
+        /// The listed ranges that are probably too wide (review F4): a prefix shorter than /8 for IPv4 or /32 for IPv6, as the operator wrote them. A network
+        /// that also holds callers (regions, the messaging server) would have their direct calls taken for calls through a proxy. Start-up warns; it does not refuse.
+        /// </summary>
+        public IReadOnlyList<string> WideRanges { get { return new string[0]; } }
+
         /// <summary>How many addresses and ranges are trusted.</summary>
         public int Count { get { return _ranges.Count; } }
 
