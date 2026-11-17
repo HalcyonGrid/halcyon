@@ -111,7 +111,7 @@ sub write_text {
 
 # ---------- namespace rewriting ----------
 # A dotted name that is part of a path (a directory or file name such as InWorldz.Phlox.Engine/) is not a namespace.
-my $ns_name = qr/(?<![\w.\/\\])((?:OpenSimProfile|OpenSim|InWorldz)(?:\.[A-Z]\w*)*)(?![\w\/\\])/;
+my $ns_name = qr/(?<![\w.\\])(?<!\w\/)((?:OpenSimProfile|OpenSim|InWorldz)(?:\.[A-Z]\w*)*)(?![\w\/\\])/;
 
 sub only_ok {
     my ($old) = @_;
