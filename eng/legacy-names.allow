@@ -93,8 +93,8 @@ tests/Halcyon.Simulator.Tests/RetiredPhysicsSettingsTests.cs | (?i)inworldz     
 tests/Halcyon.Scripting.Tests/GodFunctionsGateTests.cs  | "InWorldz\.Phlox"                                 | K2 | the test that the old section name is not read
 tests/Halcyon.Physics.Tests/JoltSceneTests.cs           | InWorldz\.PhysxPhysics                            | K2 | the test that the removed fallback section is not read
 tests/Halcyon.Scripting.Tests/HttpRequestIdentityTests.cs | (?i)inworldz(?!\.Phlox)                          | K2 | the test that the old viewer's agent is not the embedded browser
-**/FrameworkTests/CoreModules/OldProductNameBehaviourTests.cs | (?i)inworldz(?!\.Testing)                  | K2 | the tests of behaviour that was keyed on the old product's name and was removed (ADR 0039 decisions 4 and 7)
-**/FrameworkTests/GetEnvTests.cs                        | (?i)inworldz(?!\.Testing)                          | K3 | the llGetEnv "inworldz" key: a script-visible name, kept, and its tests
+**/CoreModules/OldProductNameBehaviourTests.cs | (?i)inworldz(?!\.Testing)                  | K2 | the tests of behaviour that was keyed on the old product's name and was removed (ADR 0039 decisions 4 and 7)
+**/GetEnvTests.cs                        | (?i)inworldz(?!\.Testing)                          | K3 | the llGetEnv "inworldz" key: a script-visible name, kept, and its tests
 tests/Halcyon.Configuration.Tests/Fixtures/Halcyon.sample.ini | .*                                          | K2 | a verbatim copy of an operator's old-format sample file: the input of the config converter's tests; editing it changes what is tested
 tests/Halcyon.Configuration.Tests/Snapshots/Halcyon.sample.ini.txt | .*                                     | K2 | the converter's expected output for that old-format fixture
 **/Corpus/repo/assets-GrafittiBoard.lsl                 | OpenSim                                           | K5 | a third-party script kept verbatim as a compiler test input
@@ -116,4 +116,4 @@ docs/in-world-messaging.md                              | a 2009 OpenSim module 
 **/Profile/OpenProfile.cs                               | Profiles for InWorldz, LLC                        | K2 | the attribution header of a rewritten file
 **/LSLSystemAPI.cs                                      | Massively adapted by InWorldz, LLC in March 2011  | K1 | attribution header of a file adapted from another project's
 bin/Halcyon.sample.toml                                 | "Legacy" \(Match the way Halcyon used it in InWorldz\) | K2 | says which behaviour the old setting value matches
-**/Physics/Docs/README.md                               | InWorldz/InWorldz\.PhysxPhysics                   | K2 | the imported engine's record: where the audited code was
+**/Halcyon.Physics/Docs/README.md                               | InWorldz/InWorldz\.PhysxPhysics                   | K2 | the imported engine's record: where the audited code was
