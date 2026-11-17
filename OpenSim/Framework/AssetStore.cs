@@ -398,13 +398,9 @@ namespace OpenSim.Framework
                 return null;
             }
 
-            ulong startTime = Util.GetLongTickCount();
-
-            // Chattel calls the handler before returning, on this thread.
+            // Chattel calls the handler before returning, on this thread. How long it took is Chattel's own metric (chattel.asset.duration).
             StratusAsset found = null;
             m_reader.GetAssetAsync(assetID.Guid, delegate(StratusAsset asset) { found = asset; });
-
-            OpenSim.Framework.Statistics.StatsManager.SimExtraStats?.AddAssetRequestTime((long)(Util.GetLongTickCount() - startTime));
 
             if (found == null)
             {
@@ -418,8 +414,6 @@ namespace OpenSim.Framework
         private void Store(AssetBase asset)
         {
             Interlocked.Increment(ref m_writes);
-
-            ulong startTime = Util.GetLongTickCount();
 
             try
             {
@@ -442,10 +436,6 @@ namespace OpenSim.Framework
                     throw new AssetServerException("Could not store asset " + asset.FullID + ": " + e.Flatten().InnerExceptions[0].Message, e);
 
                 Interlocked.Increment(ref m_writesAlreadyPresent);
-            }
-            finally
-            {
-                OpenSim.Framework.Statistics.StatsManager.SimExtraStats?.AddAssetWriteTime((long)(Util.GetLongTickCount() - startTime));
             }
         }
 

@@ -28,6 +28,7 @@ namespace Halcyon.Simulator.Tests.Metrics
             typeof(OpenSim.Framework.Servers.HttpServer.HttpMetrics),
             typeof(OpenSim.Framework.Communications.Services.LoginMetrics),
             typeof(InWorldz.Phlox.Engine.ScriptingMetrics),
+            typeof(Chattel.ChattelMetrics),
         };
 
         private static List<InstrumentInfo> AllInstruments()

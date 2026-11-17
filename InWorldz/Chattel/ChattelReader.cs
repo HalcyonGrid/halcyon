@@ -26,6 +26,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -149,9 +150,21 @@ namespace Chattel {
 		}
 
 		private async Task<StratusAsset?> FetchAssetAsync(Guid assetId, CacheRule cacheRule) {
-			if (!(cacheRule.HasFlag(CacheRule.SkipRead) && HasUpstream) &&
-				(_localStorage?.TryGetAsset(assetId, out var cached) ?? false)) {
-				return cached;
+			if (!(cacheRule.HasFlag(CacheRule.SkipRead) && HasUpstream) && _localStorage != null) {
+				var localStarted = Stopwatch.GetTimestamp();
+				StratusAsset? cached;
+				bool hit;
+				try {
+					hit = _localStorage.TryGetAsset(assetId, out cached);
+				}
+				catch {
+					ChattelMetrics.Record(ChattelMetrics.Read, ChattelMetrics.Error, ChattelMetrics.Local, localStarted);
+					throw;
+				}
+				ChattelMetrics.Record(ChattelMetrics.Read, hit ? ChattelMetrics.Found : ChattelMetrics.NotFound, ChattelMetrics.Local, localStarted);
+				if (hit) {
+					return cached;
+				}
 			}
             var errors = new List<Exception>();
             foreach (var servers in _config.SerialParallelAssetServers) {
@@ -175,7 +188,7 @@ namespace Chattel {
         private async Task<StratusAsset?> ReadGroupAsync(IEnumerable<IAssetServer> servers, Guid assetId, List<Exception> errors) {
             // Offload connector entry too: a synchronous throw or blocking send must not
             // prevent starting the other replicas. Observe even the tasks we leave behind.
-            var pending = servers.Select(server => Task.Run(() => AssetServerTasks.RequestAsync(server, assetId))).ToList();
+            var pending = servers.Select(server => Task.Run(() => TimedRequestAsync(server, assetId))).ToList();
             foreach (var request in pending) {
                 AssetServerTasks.ObserveFailure(request);
             }
@@ -208,6 +221,20 @@ namespace Chattel {
                 deadlineCancellation.Cancel();
             }
         }
+
+		// One metrics sample per server asked, timed until it answers (a late answer of a replica left behind is still recorded).
+		private static async Task<StratusAsset?> TimedRequestAsync(IAssetServer server, Guid assetId) {
+			var started = Stopwatch.GetTimestamp();
+			try {
+				var result = await AssetServerTasks.RequestAsync(server, assetId).ConfigureAwait(false);
+				ChattelMetrics.Record(ChattelMetrics.Read, result != null ? ChattelMetrics.Found : ChattelMetrics.NotFound, ChattelMetrics.SourceOf(server), started);
+				return result;
+			}
+			catch {
+				ChattelMetrics.Record(ChattelMetrics.Read, ChattelMetrics.Error, ChattelMetrics.SourceOf(server), started);
+				throw;
+			}
+		}
 
 		/// <summary>
 		/// Gets the asset from the server using CacheRule.Normal

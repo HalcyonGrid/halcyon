@@ -7,7 +7,12 @@
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <!-- The catalog parser of the metrics guard (docs/metrics.md): every attribute a test records is checked against the catalog. -->
   <ItemGroup>
+    <Compile Include="../Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
