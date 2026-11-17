@@ -1,6 +1,6 @@
 # 0019. One admin API with opaque tokens in a RESP-compatible store
 
-- Status: Accepted (design decided and the token-store approach proven by a spike; implementation is handoff brief 10; point 1's `console` group amended 2026-11-16 by the owner: a transition bridge, see the last section)
+- Status: Implemented through handoff brief 10 stage 6 (2026-11-16; see the stage 6 note at the end), and amended the same day by the owner: point 1's `console` group is a transition bridge and handoff brief 43 adds typed routes. Accepted 2026-11-12 (design decided and the token-store approach proven by a spike)
 - Date: 2026-11-12
 - Supersedes: 0006
 
@@ -195,3 +195,25 @@ command line's arguments) and the removal of the old interfaces (point 8).
 - **The API's output is redacted, the terminal's is not**: values of settings whose names say they are secrets, and capability
   paths, are replaced in the console's output event. `config set`, `config save` and `command-script` are refused to API callers
   (`403 forbidden_command`).
+
+## Implementation note (2026-11-16, handoff brief 10 stage 6, documentation): Implemented
+
+Stages 1 to 6 of brief 10 are done, and points 1 to 8 stand as written, as amended above. Stage 6 wrote the documentation and
+changed no product code:
+
+- [docs/admin-api.md](../admin-api.md): concepts, the scopes, the routes, the console, how to set up the token store (Valkey and
+  Garnet, `noeviction`, persistence, passwords from the environment or a file, the Compose test grid's `valkey` service and what a
+  real deployment changes, and why the `memory` store is for a single instance only), `curl` and PowerShell examples,
+  troubleshooting and an operator's checklist.
+- [docs/website-toolkit/admin-api.md](../website-toolkit/admin-api.md): the recipe for the website toolkit's grid manager, the
+  replacement point 6 and the Consequences promised: its three actions as one `POST /v1/console/commands` each, to the region's own
+  admin API address, with a service token holding only `console:execute`; its lifetime and rotation; revocation; the old-to-new
+  call table; a VB.NET client.
+- `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/scaling.md`, `docs/compatibility.md` (row 11) say the same.
+
+Every setting name, route, scope, status code and default in those documents was checked against the code. What is **not** done
+and is recorded where it belongs: the typed routes and the `[AdminApi] console_passthrough` setting that the amendment plans (brief 43;
+until then the passthrough is always on, `console:execute` equals every scope, and the website's token must be re-issued with narrower
+scopes when the typed routes exist); the real client address behind a proxy for the login throttle (brief 35 stage 2); the move
+of the store's connection settings to `[SharedStore]` (brief 34); and the decisions the stage 5 note leaves to the owner
+(`[Network] SSLCertFile`, a console group on the messaging server).
