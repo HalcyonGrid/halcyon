@@ -5,6 +5,7 @@
     <Project Path="InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
     <Project Path="InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" />
     <Project Path="InWorldz/Halcyon.Physics/Halcyon.Physics.csproj" />
+    <Project Path="InWorldz/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
     <Project Path="InWorldz/Halcyon/Halcyon.csproj" />
     <Project Path="InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
     <Project Path="InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
@@ -49,6 +50,7 @@
     <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />
+    <Project Path="tests/Halcyon.SharedStore.Tests/Halcyon.SharedStore.Tests.csproj" />
     <Project Path="tests/Halcyon.Simulator.Tests/Halcyon.Simulator.Tests.csproj" />
     <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
     <Project Path="tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj" />
