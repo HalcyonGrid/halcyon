@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>The settings of the trivial service these tests host: the common keys and one of its own.</summary>
-    internal sealed class TestSettings : ServiceSettings
+    public sealed class TestSettings : ServiceSettings
     {
         public const string SectionName = "TestService";
         public const string GoodToken = "test-service-token-0123456789";

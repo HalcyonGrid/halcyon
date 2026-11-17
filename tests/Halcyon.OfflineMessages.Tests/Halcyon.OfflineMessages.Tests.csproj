@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />
+    <!-- The real-process half of the contract (ServiceProcessContractTests) starts the built executable with this. -->
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
   </ItemGroup>
 
   <ItemGroup>

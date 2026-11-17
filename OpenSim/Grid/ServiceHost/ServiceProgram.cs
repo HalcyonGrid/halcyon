@@ -36,7 +36,8 @@ namespace Halcyon.ServiceHost
             return Run(args, definition, new ServiceRunContext());
         }
 
-        internal static int Run<TSettings>(string[] args, ServiceDefinition<TSettings> definition, ServiceRunContext context) where TSettings : ServiceSettings
+        /// <summary>As above with the environment, logging set-up and crash handler a test replaces (<see cref="ServiceRunContext"/>): the service's own <c>Main</c> in process.</summary>
+        public static int Run<TSettings>(string[] args, ServiceDefinition<TSettings> definition, ServiceRunContext context) where TSettings : ServiceSettings
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).
             if (HealthCheckCommand.IsRequested(args))
@@ -229,7 +230,7 @@ namespace Halcyon.ServiceHost
     }
 
     /// <summary>What a test replaces when it runs <see cref="ServiceProgram"/> in its own process.</summary>
-    internal sealed class ServiceRunContext
+    public sealed class ServiceRunContext
     {
         /// <summary>The environment variables; null is the process's.</summary>
         public IDictionary Environment { get; init; }

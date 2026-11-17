@@ -175,24 +175,60 @@ service hosts none: its operator route would need a group and scopes, which are 
 ## Testing a service
 
 `tests/Halcyon.ServiceHost.Tests/Contract/` is the contract-test scaffolding. A service's own test project compiles it in
-(`<Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />`, as the integration tests'
-`ChildProcess` is compiled into the viewer tests), and a service's tests do not restate any of it:
+(`<Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />`, and
+`<Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />` for the real-process half, as the
+integration tests' `ChildProcess` is compiled into the viewer tests), and a service's tests do not restate any of it. **A second service's
+tests are its golden file, its routes, and three short classes**; `Halcyon.OfflineMessages.Tests` is the example (`OfflineContractTests`,
+`OfflineHostContractTests`).
+
+**In process, against a running service** (static helpers; call them from a test that has started the service with
+`ServiceProgram.CreateApp(definition, settings)`, `settings.Port = 0`, `app.Start()`, `app.Addresses`):
 
 - `HealthContract.Assert(baseUrl, beginShutdown, stillAnswersUrl, token)`: the three paths, GET and HEAD, status, content type and exact
   bodies; readiness 503 after the shutdown call while liveness and the latched start-up stay 200 and a service route still answers.
   `AssertServing(baseUrl)` alone is for a service you cannot shut down from the test (a container).
-- `TokenContract.Assert(url, token)`: no header, wrong tokens of three lengths, another scheme, an empty value and the header twice (as two
-  lines on the wire) give identical `401`s; the right token gets `200`.
+- `TokenContract.Assert(url, token, previousToken: ...)`: no header, wrong tokens of three lengths, another scheme, an empty value and the header
+  twice (as two lines on the wire) give identical `401`s; the right token gets `200`; with a previous token (a rotation) it passes too and a third
+  token, of any length, gets the same `401`.
+- `PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(baseUrl, route)`: written on the wire by hand (a client would normalise the
+  target), the unknown path, `HEAD`, `OPTIONS` and every other method, 25 ways of writing a path that is not a health path (`%3F`, `//`, a
+  trailing `/`, case, `;`, `%2F`...), a token in the query string, a cookie and forwarding headers: all the byte-identical `401`, while the real
+  health paths stay open with a query string.
 - `GoldenJson.Assert(actual, "name")`: compares the **shape** of a reply (names, kinds, nesting; not values or the order of properties)
-  with `Contract/name.json` beside the calling test file. Fails with "the wire format changed: if that is deliberate set
+  with `Contract/name.json` beside the calling test file. An array is shaped by its **first element** (the others are not checked), and a golden file with an **empty array** matches only an empty reply and
+  pins nothing about what an element looks like, so pin a reply that has at least one element. Fails with "the wire format changed: if that is deliberate set
   `HALCYON_UPDATE_CONTRACT=1` and say so in the commit"; with the variable set it rewrites the file and the test is inconclusive. A service's
   wire format is a contract from its first release (ADR 0029 point 5).
 - `LogCapture`: collects the log while it lives; `Text()` is every message and every exception, for tests that assert what is **not** there (a token,
-  a path, SQL).
+  a path, SQL). It sees what is logged in the test's own flow of execution (it marks the flow with a log4net `LogicalThreadContext` property that
+  follows tasks and threads), so captures in tests running side by side do not fill each other. Lines from threads that inherit no mark (Kestrel's
+  request threads) go to the capture only when it is the **only** one alive and to none when several are, so a test that asserts on what a service
+  logged while answering a request must not run in parallel with another capture, and **must create the capture before it starts the service**.
 
-In process, `ServiceProgram.CreateApp(definition, settings)` builds the service with `settings.Port = 0` for a free port, `app.Start()`
-listens, `app.Addresses` says where. The shutdown sequence and the exit codes in a real process are tested with
-`ChildProcess` (`ServiceHostProcessTests`).
+**Deriving from a base class** (the service inherits every test by saying how it starts):
+
+- `ServiceStartupContractTests<TSettings>`, **in process** and quick: give it the `ServiceDefinition`, a token and a valid environment, and it runs
+  `ServiceProgram.Run` for each way a start-up fails: a listen address that does not resolve (exit 2), a port that is taken (2), a hosted service
+  that throws from `StartAsync`, of five exception types, `SocketException` and `IOException` included (3, the message never logged), a bad setting
+  (1), a mistyped number (1), a token written in the settings file (1), a TOML syntax error that must not print a fragment of the value (1).
+- `ServiceProcessContractTests`, **the real executable in a child process** started the way a container starts it (a `ServiceProcessSpec`: the
+  project, the section, a token, a route, the other required settings in the environment): SIGTERM turns readiness `503` while the route still
+  answers for the drain and then the exit code is 0; **a second SIGTERM is ignored** and the drain runs once, to its end; no drain stops at once;
+  the environment alone configures a process and the command line wins; no token is exit 1; an unresolvable address is exit 2 and not an abort;
+  a mistyped number is exit 1; a token in the settings file is refused; a mounted token file works; and the token is never in the output.
+  The drain tests **cannot pass falsely under load**: they wait for the log line that says the drain began, they check state during it, and they
+  assert that the time since the signal is *at least* the drain (10 s), which a slow machine can only make larger; a slow machine can fail a check
+  that a fast one passes, never pass a drain that did not happen. Linux and macOS (the signal is `kill(2)`).
+- `ServiceProcessHarness` is the pattern on its own, for a service's own process tests: `new ServiceProcessHarness(spec)`, `Start(port, extraEnvironment,
+  arguments)` (the settings in `HALCYON__SECTION__KEY` variables, the token in a file, no settings file, `-config=` at a file that is not there),
+  `StartWithFile(toml, environment)`, `Get(url, withToken)`, `Variable(key)`; then `process.Signal(ChildProcess.SigTerm)`, `process.Output()`,
+  `process.WaitForExit`, `process.ExitCode`. Disposing it kills what it started and removes its directory.
+
+`tests/Halcyon.ServiceHost.TestService/` is a trivial service as an executable that can be told to fail in each way a service can
+(`HALCYON_TESTSERVICE_FAULT`: a hosted service that throws when it starts or stops, a thread that crashes, a request that never ends). The host's
+own process tests (`ServiceHostProcessTests`) use it for the exit codes 3 and 4, the failed stop and the request cut off by the stop timeout; a
+service does not copy it. `ChildProcess.FreeTcpPort()` never hands the same port out twice in a process and `FreeTcpPorts(n)` chooses several
+together (another test process can still take a port between the probe and the use: the cause of an "address already in use" once in a long while).
 
 ## A new service's checklist (ADR 0029 point 5, ADR 0032, AGENTS.md rules 10, 11 and 13)
 

@@ -57,6 +57,28 @@ namespace Halcyon.OfflineMessages.Tests
         }
 
         [Test]
+        public async Task DuringARotationEitherTokenIsLetThroughAndAThirdGetsTheIdenticalRefusal()
+        {
+            const string previous = "offline-previous-test-token-01";
+            OfflineSettings settings = new OfflineSettings
+            {
+                ListenAddress = "127.0.0.1",
+                Port = 0,
+                Token = Token,
+                PreviousToken = previous,
+                CoreConnectionString = "Server=never-opened;Database=none;",
+            };
+
+            using (ServiceApp rotating = ServiceProgram.CreateApp(OfflineService.Definition, settings))
+            {
+                rotating.Start();
+                string url = System.Linq.Enumerable.First(rotating.Addresses).Replace("[::]", "127.0.0.1");
+
+                await TokenContract.Assert(url + "/offline/v1/status", Token, previousToken: previous);
+            }
+        }
+
+        [Test]
         public async Task NothingButTheHealthPathsIsOpenWhateverTheMethodAndHoweverThePathIsWritten()
         {
             await PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(m_url, "/offline/v1/status");

@@ -31,7 +31,22 @@ namespace Halcyon.ServiceHost.TestProcess
         public static int Main(string[] args)
         {
             string fault = Environment.GetEnvironmentVariable(FaultVariable) ?? String.Empty;
-            return ServiceProgram.Run(args, TestService.Definition(builder => Apply(builder, fault)));
+
+            // Like a real service: nothing is set until the environment sets it (the in-process tests' settings start with a token).
+            ServiceDefinition<TestSettings> definition = new ServiceDefinition<TestSettings>(TestSettings.SectionName, "TEST SERVICE", "testservice.toml",
+                source =>
+                {
+                    TestSettings settings = new TestSettings { Token = String.Empty };
+                    settings.ReadFrom(source);
+                    return settings;
+                },
+                (builder, settings) =>
+                {
+                    builder.MapRoutes(TestService.MapRoutes);
+                    Apply(builder, fault);
+                }) { CommandLineKeys = TestService.CommandLineKeys };
+
+            return ServiceProgram.Run(args, definition);
         }
 
         private static void Apply(ServiceAppBuilder builder, string fault)
