@@ -56,18 +56,16 @@ namespace InWorldz.Testing
             throw new InventoryWriteFailedException();
         }
 
-        /// <summary>Runs a write, the way the storage's callers see it: failing writes throw, before or (CommitThenThrow) after the change.</summary>
+        /// <summary>Runs a write, the way the storage's callers see it: failing writes throw, before or (CommitThenThrow) after the change. The predicate is asked once.</summary>
         private T Write<T>(string write, Func<T> inner)
         {
             bool fail = FailOnly != null ? FailOnly(write) : FailWrites;
-            if (fail && CommitThenThrow)
-            {
+            if (!fail)
+                return inner();
+            if (CommitThenThrow)
                 inner();
-                System.Threading.Interlocked.Increment(ref m_failed);
-                throw new InventoryWriteFailedException();
-            }
-            Gate(write);
-            return inner();
+            System.Threading.Interlocked.Increment(ref m_failed);
+            throw new InventoryWriteFailedException();
         }
 
         public List<InventoryFolderBase> GetInventorySkeleton(UUID userId) { return m_inner.GetInventorySkeleton(userId); }

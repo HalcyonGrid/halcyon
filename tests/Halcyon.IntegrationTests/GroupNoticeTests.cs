@@ -528,28 +528,30 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AReadErrorRightAfterAGoodWriteDoesNotMakeTheNoticeFail()
+        public void AReadErrorRightAfterAGoodWriteIsNeverMetBecauseTheStoreIsNotReadBack()
         {
             InventoryItemBase notecard = SendersNotecard("Wedding photo");
             var flaky = new FlakyReads(HalcyonDatabase.CoreConnectionString) { FailuresLeft = 1 };
             SendNoticeWithGroupStorage(flaky, NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
 
-            Assert.That(flaky.FailuresLeft, Is.Zero, "the first read failed");
+            // Brief 36: a write that did not complete throws, so there is no read-back to fail; the read errors are never met.
+            Assert.That(flaky.FailuresLeft, Is.EqualTo(1), "the store is not read after the write");
             Assert.That(m_sender.Alerts, Is.Empty);
             Assert.That(Notices().Single().Attachment, Is.EqualTo("Wedding photo"));
             Assert.That(GroupInventoryItems(), Is.EqualTo(1));
         }
 
         [Test]
-        public void ReadsThatKeepFailingAfterTheWriteRefuseTheNoticeAndRemoveTheItemItMayHaveLeft()
+        public void ReadsThatKeepFailingAfterTheWriteDoNotRefuseANoticeWhoseWriteCompleted()
         {
+            // Before brief 36 a read-back stood in for the store's failure, and a notice was refused when it failed twice.
             InventoryItemBase notecard = SendersNotecard("Wedding photo");
             var flaky = new FlakyReads(HalcyonDatabase.CoreConnectionString) { FailuresLeft = 100 };
             SendNoticeWithGroupStorage(flaky, NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
 
-            Assert.That(Notices(), Is.Empty);
-            Assert.That(m_sender.Alerts, Is.EqualTo(new[] { "Attachment could not be saved to the group's inventory." }));
-            Assert.That(GroupInventoryItems(), Is.Zero, "the item the write left was removed: it is not known to be good, and no notice points at it");
+            Assert.That(Notices().Single().Attachment, Is.EqualTo("Wedding photo"));
+            Assert.That(m_sender.Alerts, Is.Empty);
+            Assert.That(GroupInventoryItems(), Is.EqualTo(1));
         }
 
         private static void Execute(string sql)
