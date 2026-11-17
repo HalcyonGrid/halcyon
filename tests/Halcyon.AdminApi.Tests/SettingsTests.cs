@@ -305,5 +305,43 @@ namespace Halcyon.AdminApi.Tests
             ConfigException error = Assert.Throws<ConfigException>(() => AdminApiServer.FromConfig(source, null));
             Assert.That(error.Message, Does.Contain("no RESP server is configured"));
         }
+
+        private sealed class Owned : IDisposable
+        {
+            public bool Disposed;
+
+            public void Dispose()
+            {
+                Disposed = true;
+            }
+        }
+
+        [Test]
+        public void WhatTheGroupsHoldIsLetGoWhenNoServerStarts()
+        {
+            Owned off = new Owned();
+            Assert.That(AdminApiServer.FromConfig(new ConfigSource(), new[] { new AdminApiRouteGroup("console", group => { }, off) }), Is.Null);
+            Assert.That(off.Disposed, Is.True, "the API is off");
+
+            ConfigSource broken = new ConfigSource();
+            IConfig config = broken.AddConfig("AdminApi");
+            config.Set("enabled", true);
+            config.Set("token_store", "resp");
+            Owned failed = new Owned();
+            Assert.Throws<ConfigException>(() => AdminApiServer.FromConfig(broken, new[] { new AdminApiRouteGroup("console", group => { }, failed) }));
+            Assert.That(failed.Disposed, Is.True, "the API cannot start");
+        }
+
+        [Test]
+        public void WhatTheGroupsHoldIsDisposedWithTheServer()
+        {
+            Owned owned = new Owned();
+            ApiServerFixture api = new ApiServerFixture(groups: new[] { new AdminApiRouteGroup("console", group => { }, owned) });
+            Assert.That(owned.Disposed, Is.False);
+
+            api.Dispose();
+
+            Assert.That(owned.Disposed, Is.True);
+        }
     }
 }

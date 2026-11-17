@@ -191,8 +191,8 @@ namespace OpenSim.Grid.UserServer
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
-            // It serves auth (the accounts are here) and tokens; its token store then backs the permission-change hook and the
-            // viewer login's throttle.
+            // It serves auth (the accounts are here), tokens and console (this process's); its token store then backs the
+            // permission-change hook and the viewer login's throttle.
             EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
             Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
             Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
@@ -201,6 +201,7 @@ namespace OpenSim.Grid.UserServer
                 {
                     Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
                     Halcyon.AdminApi.Auth.TokenRoutes.Group(),
+                    Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
                 },
                 () => !Health.IsShuttingDown);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);

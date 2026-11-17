@@ -309,22 +309,39 @@ namespace Halcyon.AdminApi
         /// <exception cref="ConfigException">Enabled, and the settings have a problem.</exception>
         public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null)
         {
-            AdminApiSettings settings = AdminApiSettings.FromConfig(source);
-            if (!settings.Enabled)
+            // What the groups hold (the console's feed) is let go of when no server takes them.
+            List<AdminApiRouteGroup> groupList = (groups ?? Enumerable.Empty<AdminApiRouteGroup>()).ToList();
+            try
             {
-                m_log.Info("[ADMIN API]: Off ([AdminApi] enabled is false).");
-                return null;
-            }
+                AdminApiSettings settings = AdminApiSettings.FromConfig(source);
+                if (!settings.Enabled)
+                {
+                    m_log.Info("[ADMIN API]: Off ([AdminApi] enabled is false).");
+                    DisposeOwned(groupList);
+                    return null;
+                }
 
-            string[] problems = settings.Problems().ToArray();
-            if (problems.Length > 0)
+                string[] problems = settings.Problems().ToArray();
+                if (problems.Length > 0)
+                {
+                    foreach (string problem in problems)
+                        m_log.Fatal("[ADMIN API]: " + problem);
+                    throw new ConfigException("The admin API is enabled but cannot start: " + String.Join(" ", problems));
+                }
+
+                return new AdminApiServer(settings, groupList, isUp);
+            }
+            catch
             {
-                foreach (string problem in problems)
-                    m_log.Fatal("[ADMIN API]: " + problem);
-                throw new ConfigException("The admin API is enabled but cannot start: " + String.Join(" ", problems));
+                DisposeOwned(groupList);
+                throw;
             }
+        }
 
-            return new AdminApiServer(settings, groups, isUp);
+        private static void DisposeOwned(IEnumerable<AdminApiRouteGroup> groups)
+        {
+            foreach (AdminApiRouteGroup group in groups)
+                group.Owned?.Dispose();
         }
 
         private static X509Certificate2 LoadCertificate(AdminApiSettings settings)
