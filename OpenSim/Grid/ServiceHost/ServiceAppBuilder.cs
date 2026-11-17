@@ -151,6 +151,10 @@ namespace Halcyon.ServiceHost
                     builder.Services.AddRequestTimeouts(options => options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = requestTimeout });
                 }
 
+                // How long Stop() waits for requests in flight and hosted services: the host's default is 30 s, which is all of a Compose grace period.
+                TimeSpan shutdownTimeout = Settings.ShutdownTimeout;
+                builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = shutdownTimeout);
+
                 builder.Services.AddSingleton(Health);
                 builder.Services.AddSingleton(Settings.GetType(), Settings);
                 int framework = builder.Services.Count;

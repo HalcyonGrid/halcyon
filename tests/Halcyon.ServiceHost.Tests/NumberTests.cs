@@ -26,6 +26,7 @@ namespace Halcyon.ServiceHost.Tests
             "request_timeout_seconds",
             "keep_alive_timeout_seconds",
             "max_concurrent_connections",
+            "shutdown_timeout_seconds",
         };
 
         private static TestSettings Read(string key, string value)

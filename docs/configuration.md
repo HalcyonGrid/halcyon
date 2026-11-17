@@ -784,7 +784,8 @@ setting and the exit code is 1. So far the service has only the keys below; the 
 | `token_file` | none | Instead of `token`: the path of a file that holds only the token (a mounted Kubernetes or Compose secret). Read once; the trailing newline is stripped; a relative path is relative to the configuration directory. |
 | `token_previous`, `token_previous_file` | none | The token a rotation replaces, accepted beside `token` until it is removed (the same two sources). See "Rotating the token" in [service-host.md](service-host.md). |
 | `core_connection_string` | none | The MySQL connection string of the core database (where `offlines` is). Required. |
-| `shutdown_drain_seconds` | `0` | How long it keeps serving after SIGTERM with readiness already `503`, before the listeners stop: a few seconds more than the balancer's poll interval when there are several copies. |
+| `shutdown_drain_seconds` | `0` | How long it keeps serving after SIGTERM with readiness already `503`, before the listeners stop: a few seconds more than the balancer's poll interval when there are several copies. 0 to 300. A second SIGTERM during the drain is ignored. |
+| `shutdown_timeout_seconds` | `10` | How long the stop waits for requests in flight once the drain is over, before it cuts them off (1 to 120). Drain plus this plus 5 s is the least a container's `stop_grace_period` may be. |
 | `max_request_header_bytes`, `request_header_timeout_seconds`, `request_timeout_seconds`, `keep_alive_timeout_seconds`, `max_concurrent_connections` | `32768`, `30`, `60`, `120`, `1000` | Limits on what a caller can hold open or send; each is bounded, a number that is not a whole number stops start-up, and what each does is in [service-host.md](service-host.md) ("Limits"). |
 
 ## The grid servers

@@ -88,6 +88,35 @@ namespace Halcyon.ServiceHost.Tests
             Assert.That(Read((key, "lots")).Problems().Single(), Does.Contain(key).And.Contain("whole number"));
         }
 
+        // The drain and the stop
+
+        [TestCase("shutdown_drain_seconds", "300", true)]
+        [TestCase("shutdown_drain_seconds", "301", false)]
+        [TestCase("shutdown_drain_seconds", "3000000", false)]
+        [TestCase("shutdown_drain_seconds", "-1", false)]
+        [TestCase("shutdown_timeout_seconds", "1", true)]
+        [TestCase("shutdown_timeout_seconds", "120", true)]
+        [TestCase("shutdown_timeout_seconds", "0", false)]
+        [TestCase("shutdown_timeout_seconds", "121", false)]
+        public void TheDrainAndTheStopTimeoutAreBounded(string key, string value, bool allowed)
+        {
+            string[] problems = Read((key, value)).Problems().ToArray();
+
+            if (allowed)
+                Assert.That(problems, Is.Empty);
+            else
+                Assert.That(problems.Single(), Does.Contain("[TestService] " + key).And.Contain("from"));
+        }
+
+        [Test]
+        public void TheStopTimeoutDefaultsToTenSecondsAndTheDrainToNone()
+        {
+            TestSettings settings = new TestSettings();
+
+            Assert.That(settings.ShutdownTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
+            Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.Zero));
+        }
+
         [Test]
         public void ARequestTimeoutOfZeroSwitchesItOffAndAConnectionCapOfZeroIsNoCap()
         {

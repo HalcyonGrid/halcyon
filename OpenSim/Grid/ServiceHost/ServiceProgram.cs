@@ -111,9 +111,19 @@ namespace Halcyon.ServiceHost
 
         private static int Serve(ServiceApp app, ServiceSettings settings, string tag)
         {
+            int signals = 0;
             using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
             using (new ShutdownSignals(signal =>
             {
+                // A second SIGTERM (a supervisor that sends one after another, an operator who presses Ctrl-C twice) neither starts the stop again
+                // nor shortens it: the drain is the time a balancer needs to notice, and cutting it short sends it traffic for a stopped copy.
+                // It is ignored, with a line that says so; SIGKILL is how to end a stop at once.
+                if (Interlocked.Increment(ref signals) > 1)
+                {
+                    m_log.InfoFormat("[{0}]: {1} received, but the service is already stopping: ignored (the drain is not shortened; SIGKILL ends it at once)", tag, signal);
+                    return;
+                }
+
                 m_log.InfoFormat("[{0}]: {1} received, stopping", tag, signal);
                 app.Health.BeginShutdown();
                 stop.Set();
@@ -153,7 +163,9 @@ namespace Halcyon.ServiceHost
                 // requests it sends here are still answered (ADR 0032 point 6).
                 if (settings.ShutdownDrain > TimeSpan.Zero)
                 {
-                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop", tag, settings.ShutdownDrain.TotalSeconds);
+                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop; then up to {2} s for requests in flight. The container's stop grace period must be longer than {3} s",
+                        tag, settings.ShutdownDrain.TotalSeconds, settings.ShutdownTimeout.TotalSeconds,
+                        settings.ShutdownDrain.TotalSeconds + settings.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds);
                     Thread.Sleep(settings.ShutdownDrain);
                 }
 

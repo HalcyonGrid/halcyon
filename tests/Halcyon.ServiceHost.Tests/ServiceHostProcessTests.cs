@@ -232,6 +232,62 @@ namespace Halcyon.ServiceHost.Tests
             Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("InvalidOperationException"));
         }
 
+        // The drain and the stop (docs/service-host.md, "Shutdown")
+
+        [Test]
+        public async Task ASecondSigtermDuringTheDrainIsIgnoredWithALogLineAndTheDrainRunsOnceToTheEnd()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = StartTestService("", port, "-shutdown_drain_seconds=8");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            Stopwatch sinceFirst = Stopwatch.StartNew();
+            process.Signal(ChildProcess.SigTerm);
+            await process.WaitForOutput("Draining for 8 s", TimeSpan.FromSeconds(30));
+            Assert.That(process.Output(), Does.Contain("Draining for 8 s"), process.OutputTail());
+
+            process.Signal(ChildProcess.SigTerm);
+            await process.WaitForOutput("already stopping", TimeSpan.FromSeconds(30));
+            Assert.That(process.Output(), Does.Contain("already stopping").And.Contain("ignored"), process.OutputTail());
+
+            // The second signal did not end the drain: the process is still there and still answering.
+            Assert.That(process.HasExited, Is.False, "the second SIGTERM did not stop it\n" + process.OutputTail());
+            Assert.That(await ChildProcess.TryGetStatus("http://127.0.0.1:" + port + "/health/live"), Is.EqualTo(200));
+
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(0), process.OutputTail());
+            Assert.That(sinceFirst.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(7.5)), "the whole drain was waited out, from the first signal");
+
+            string output = process.Output();
+            Assert.That(System.Text.RegularExpressions.Regex.Matches(output, "Draining for").Count, Is.EqualTo(1), "the drain is not run twice");
+            Assert.That(System.Text.RegularExpressions.Regex.Matches(output, "SIGTERM received, stopping").Count, Is.EqualTo(1), "nor is the stop started twice");
+        }
+
+        [Test]
+        public async Task ARequestThatNeverEndsIsCutOffWhenTheStopTimeoutEndsAndTheStopIsStillClean()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = StartTestService("hung-request", port, "-shutdown_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            using (System.Net.Http.HttpClient client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(2) })
+            using (System.Net.Http.HttpRequestMessage request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, "http://127.0.0.1:" + port + "/test/hang"))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestSettings.GoodToken);
+                Task<System.Net.Http.HttpResponseMessage> hung = client.SendAsync(request);
+                await Task.Delay(1000);
+                Assert.That(hung.IsCompleted, Is.False, "the request is in flight");
+
+                Stopwatch sinceSignal = Stopwatch.StartNew();
+                process.Signal(ChildProcess.SigTerm);
+
+                Assert.That(process.WaitForExit(TimeSpan.FromSeconds(30)), Is.True, "it does not wait for ever for a request that never ends\n" + process.OutputTail());
+                Assert.That(process.ExitCode, Is.EqualTo(0), process.OutputTail());
+                Assert.That(sinceSignal.Elapsed, Is.LessThan(TimeSpan.FromSeconds(20)));
+                Assert.That(process.Output(), Does.Not.Contain(FaultSecret));
+            }
+        }
+
         [Test]
         public void ATokenWrittenInTheSettingsFileIsRefusedAtStartUpNamingTheKeyAndNeverTheValue()
         {

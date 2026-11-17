@@ -21,7 +21,6 @@ namespace Halcyon.ServiceHost.TestProcess
     /// <item><c>stop-throws</c>: a hosted service throws in <c>StopAsync</c>.</item>
     /// <item><c>thread-crash</c>: a thread that is not serving a request throws after the service is up.</item>
     /// <item><c>hung-request</c>: <c>GET /test/hang</c> never answers (a request in flight when the process is told to stop).</item>
-    /// <item><c>slow-stop</c>: a hosted service whose <c>StopAsync</c> ignores its token for ten seconds.</item>
     /// </list>
     /// </summary>
     public static class Program
@@ -65,9 +64,6 @@ namespace Halcyon.ServiceHost.TestProcess
                         await Task.Delay(TimeSpan.FromMinutes(5), context.RequestAborted);
                         return "late";
                     }));
-                    break;
-                case "slow-stop":
-                    builder.ConfigureServices(services => services.AddHostedService(_ => new Faulty(null, () => Thread.Sleep(TimeSpan.FromSeconds(10)))));
                     break;
                 case "":
                     break;

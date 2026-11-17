@@ -20,7 +20,7 @@ namespace Halcyon.ServiceHost
         public const int MinimumTokenLength = 16;
 
         /// <summary>The keys <see cref="ReadFrom"/> reads that the command line may also set (<c>-port=8008</c>). The token is not one: a command line is visible to every user of the machine.</summary>
-        internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds" };
+        internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds", "shutdown_timeout_seconds" };
 
         /// <summary>The keys that hold a secret, which a settings file may not set (<see cref="ServiceConfiguration"/>): the environment, or a <c>_file</c> key, does.</summary>
         internal static readonly string[] SecretKeys = { "token", "token_previous" };
@@ -61,6 +61,20 @@ namespace Halcyon.ServiceHost
         /// </summary>
         public TimeSpan ShutdownDrain { get; set; } = TimeSpan.Zero;
 
+        /// <summary>
+        /// How long the stop waits for requests still in flight once the drain is over (<c>shutdown_timeout_seconds</c>), before it cuts them
+        /// off. Kestrel stops accepting at once and lets a request finish; one that never does must not hold the process until its supervisor
+        /// kills it. 10 s. The worst case of a stop is <c>shutdown_drain_seconds + shutdown_timeout_seconds</c> plus a second or two to exit, and
+        /// the container's <c>stop_grace_period</c> must be longer than that (docs/service-host.md).
+        /// </summary>
+        public TimeSpan ShutdownTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+        /// <summary>Seconds beyond drain and stop timeout that a process needs to log, release and exit; the margin a grace period should keep.</summary>
+        public const int StopMarginSeconds = 5;
+
+        /// <summary>The longest drain accepted: five minutes is longer than any balancer's health interval and short enough that a typo (a value in milliseconds) is caught.</summary>
+        public const int MaximumDrainSeconds = 300;
+
         /// <summary>The most bytes of request headers Kestrel reads (<c>max_request_header_bytes</c>); more is a <c>431</c> from Kestrel itself. Kestrel's own default, 32 KiB.</summary>
         public int MaxRequestHeaderBytes { get; set; } = 32768;
 
@@ -98,6 +112,7 @@ namespace Halcyon.ServiceHost
             Token = ReadSecret(config, "token", Token);
             PreviousToken = ReadSecret(config, "token_previous", PreviousToken);
             ShutdownDrain = TimeSpan.FromSeconds(ReadInt(config, "shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));
+            ShutdownTimeout = TimeSpan.FromSeconds(ReadInt(config, "shutdown_timeout_seconds", (int)ShutdownTimeout.TotalSeconds));
             MaxRequestHeaderBytes = ReadInt(config, "max_request_header_bytes", MaxRequestHeaderBytes);
             RequestHeaderTimeout = TimeSpan.FromSeconds(ReadInt(config, "request_header_timeout_seconds", (int)RequestHeaderTimeout.TotalSeconds));
             RequestTimeout = TimeSpan.FromSeconds(ReadInt(config, "request_timeout_seconds", (int)RequestTimeout.TotalSeconds));
@@ -181,8 +196,11 @@ namespace Halcyon.ServiceHost
             if (Port < 0 || Port > 65535)
                 yield return "[" + Section + "] port " + Port + " is not a port.";
 
-            if (ShutdownDrain < TimeSpan.Zero)
-                yield return "[" + Section + "] shutdown_drain_seconds must not be negative.";
+            if (ShutdownDrain < TimeSpan.Zero || ShutdownDrain > TimeSpan.FromSeconds(MaximumDrainSeconds))
+                yield return "[" + Section + "] shutdown_drain_seconds must be from 0 to " + MaximumDrainSeconds + ".";
+
+            if (ShutdownTimeout < TimeSpan.FromSeconds(1) || ShutdownTimeout > TimeSpan.FromSeconds(120))
+                yield return "[" + Section + "] shutdown_timeout_seconds must be from 1 to 120.";
 
             if (MaxRequestHeaderBytes < 1024 || MaxRequestHeaderBytes > 1048576)
                 yield return "[" + Section + "] max_request_header_bytes must be from 1024 to 1048576.";
