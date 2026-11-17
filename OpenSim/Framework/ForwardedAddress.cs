@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -200,8 +201,8 @@ namespace OpenSim.Framework
     /// The rule, the rightmost-untrusted algorithm:
     /// <list type="number">
     /// <item>A peer that is not a trusted proxy is the client; the header is ignored, so a viewer cannot lend itself a trusted address by writing one.</item>
-    /// <item>For a trusted proxy, every occurrence of <c>X-Forwarded-For</c> is joined in order and split at commas (at most 1,024 characters and 16
-    /// entries, or the header is unusable). The entries are walked from the right and a trusted proxy is skipped (a chain of balancers); the first
+    /// <item>For a trusted proxy, every occurrence of <c>X-Forwarded-For</c> is joined in order and split at commas, and only the rightmost 1,024
+    /// characters and 16 entries (the tail a proxy wrote) are considered; what a client wrote to the left of them is ignored, never an error. The entries are walked from the right and a trusted proxy is skipped (a chain of balancers); the first
     /// entry that is not one is the client. A proxy appends what it saw to the right, so what the client wrote itself is to the left of it and is
     /// reached only when every entry to its right is a trusted proxy; the entry before the first non-proxy is never read.</item>
     /// <item>An entry that is not an IP address (a name, <c>unknown</c>, an obfuscated token, a wrong form), met on the walk, makes the header
@@ -239,12 +240,22 @@ namespace OpenSim.Framework
                 return new ForwardedResult(peer, ForwardedOutcome.NotBehindProxy);
 
             string joined = Join(headerValues);
-            if (joined == null || joined.Length > MaxHeaderLength)
+            if (joined == null)
                 return NoClient();
+
+            // Only the tail the proxy wrote is looked at (review F1): the rightmost 1,024 characters and 16 entries. What a client wrote to the
+            // left of it, however much, is never an error: it is outside the window, and the walk from the right decides.
+            if (joined.Length > MaxHeaderLength)
+            {
+                // A first entry cut by the window is dropped whole.
+                string tail = joined.Substring(joined.Length - MaxHeaderLength);
+                int comma = tail.IndexOf(',');
+                joined = comma < 0 ? string.Empty : tail.Substring(comma + 1);
+            }
 
             string[] entries = joined.Split(',');
             if (entries.Length > MaxEntries)
-                return NoClient();
+                entries = entries.Skip(entries.Length - MaxEntries).ToArray();
 
             for (int i = entries.Length - 1; i >= 0; i--)
             {
@@ -280,10 +291,6 @@ namespace OpenSim.Framework
                 else
                     builder.Append(',');
                 builder.Append(value);
-
-                // No need to build more than can be accepted.
-                if (builder.Length > MaxHeaderLength)
-                    break;
             }
 
             return builder == null || builder.ToString().Trim().Length == 0 ? null : builder.ToString();
