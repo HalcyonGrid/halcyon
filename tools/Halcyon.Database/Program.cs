@@ -267,9 +267,8 @@ namespace Halcyon.Database
             "    SELECT a.Owner, a.OutfitName,\n" +
             "           (SELECT COUNT(*) FROM botattachments t WHERE t.UUID = a.Owner AND t.outfitName = a.OutfitName) AS attachments\n" +
             "      FROM botappearance a\n" +
-            "     WHERE (a.Owner, CONVERT(a.OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci) IN\n" +
-            "           (SELECT Owner, CONVERT(OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci FROM botappearance\n" +
-            "             GROUP BY Owner, CONVERT(OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1)\n" +
+            "     WHERE EXISTS (SELECT 1 FROM botappearance b WHERE b.Owner = a.Owner AND b.OutfitName <> a.OutfitName\n" +
+            "                    AND CONVERT(b.OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci = CONVERT(a.OutfitName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)\n" +
             "     ORDER BY a.Owner, a.OutfitName;\n" +
             "Then rename one outfit of each pair in BOTH tables, in one transaction (an outfit's attachments are found by owner and outfit name, so renaming only botappearance would " +
             "leave the renamed outfit without them and give them to the other), and do it before running the upgrade again: afterwards the two names can no longer be told apart:\n" +

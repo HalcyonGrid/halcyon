@@ -79,7 +79,7 @@ namespace Halcyon.IntegrationTests
             string query = output.Substring(start, end - start).Replace("\r", " ").Replace("\n", " ");
 
             List<string> rows = new List<string>();
-            using (MySqlConnection connection = new MySqlConnection(ConnectionString(schema)))
+            using (MySqlConnection connection = new MySqlConnection(ConnectionString(schema) + "GuidFormat=None;"))
             {
                 connection.Open();
                 using (MySqlCommand command = new MySqlCommand(query, connection))
