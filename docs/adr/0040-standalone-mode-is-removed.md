@@ -39,3 +39,7 @@ Issue #35 asked to remove standalone mode so that the code is only how the syste
 ## Status of the work
 
 Brief 47 does it in three stages: A, the record and the tests moved to grid mode; B, the removal and the settings (with a fresh-context review); C, the docs and the upgrade note. This record is marked Implemented in `docs/adr/README.md` when stage C lands.
+
+## Correction (2026-11-17)
+
+Decision 1 and the Context say the `-g` and `--gridmode` switches stay registered. `-g` was never a registered switch: the simulator registers `--gridmode` (also written `-gridmode`) only, so that is the switch that exists and stays, and `-g` is not recognised. The refusal in decision 1 also covers a `gridmode` value that is present and is not true or false (`0`, a misspelling, an empty value): the simulator cannot tell whether standalone mode was meant, so it stops with a message that says the value is not true or false; an absent key starts a grid region. The text above is left as written.
