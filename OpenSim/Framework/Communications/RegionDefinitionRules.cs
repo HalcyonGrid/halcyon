@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
@@ -10,8 +11,12 @@ namespace OpenSim.Framework.Communications
     /// the routes, the storage and their tests agree. The values are the attributes of the region XML (<c>sim_name</c>, <c>internal_ip_port</c>, ...), so a
     /// definition that passes here is one <c>RegionInfo</c> reads. None of these values is ever put in an error message.
     ///
-    /// <para>A name is 2 to 32 characters (the width of the grid server's <c>regions.regionName</c>), none of them a control character or outside the Basic
-    /// Multilingual Plane (that table is three-byte utf8), with no space at either end. Existing regions' names are not checked: only a definition the API writes.</para>
+    /// <para>A name is 2 to 32 characters (the width of the grid server's <c>regions.regionName</c>), all in the Basic Multilingual Plane (that table is three-byte utf8),
+    /// none of them a character a name cannot hold: control characters, line and paragraph separators, <b>format characters</b> (zero-width and bidirectional controls, which
+    /// make two names look the same or reorder what a viewer shows), private-use and unassigned code points, and the Unicode non-characters (U+FFFE and U+FFFF end the XML
+    /// writer: one such name would stop the whole port's region XML), with no white space at either end and <b>not starting with <c>$</c></b> (the configuration reader
+    /// replaces a value that starts with it by the environment variable of that name, which would put a secret of the process in a region's name). Existing regions' names
+    /// are not checked: only a definition the API writes (the region XML route refuses to serve a stored one that fails, and says so: <c>RegionXml.Problem</c>).</para>
     /// </summary>
     public static class RegionDefinitionRules
     {
@@ -38,19 +43,37 @@ namespace OpenSim.Framework.Communications
 
         private static readonly Regex s_addressText = new Regex("^[0-9A-Fa-f:.]{2," + MaxAddressLength + "}\\z", RegexOptions.CultureInvariant);
 
-        /// <summary>A region's name: 2 to 32 characters, no control character, nothing outside the Basic Multilingual Plane, no space at either end.</summary>
+        /// <summary>A region's name: see the class remarks. Letters, digits, spaces and punctuation of the Basic Multilingual Plane, 2 to 32 characters.</summary>
         public static bool IsValidName(string name)
         {
-            if (name == null || name.Length < MinNameLength || name.Length > MaxNameLength || name[0] == ' ' || name[name.Length - 1] == ' ')
+            if (name == null || name.Length < MinNameLength || name.Length > MaxNameLength || char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[name.Length - 1]) || name[0] == '$')
                 return false;
 
             foreach (char c in name)
             {
-                if (char.IsControl(c) || char.IsSurrogate(c) || c == '\u2028' || c == '\u2029')
+                if (IsNonCharacter(c))
                     return false;
+
+                switch (char.GetUnicodeCategory(c))
+                {
+                    case UnicodeCategory.Control:
+                    case UnicodeCategory.Format:
+                    case UnicodeCategory.Surrogate:
+                    case UnicodeCategory.PrivateUse:
+                    case UnicodeCategory.OtherNotAssigned:
+                    case UnicodeCategory.LineSeparator:
+                    case UnicodeCategory.ParagraphSeparator:
+                        return false;
+                }
             }
 
             return true;
+        }
+
+        /// <summary>The Unicode non-characters of the Basic Multilingual Plane: U+FDD0 to U+FDEF, U+FFFE and U+FFFF.</summary>
+        private static bool IsNonCharacter(char c)
+        {
+            return (c >= '\uFDD0' && c <= '\uFDEF') || c == '\uFFFE' || c == '\uFFFF';
         }
 
         public static bool IsValidCoordinate(uint value)

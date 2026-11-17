@@ -29,7 +29,8 @@ namespace Halcyon.AdminApi.Regions
     /// <summary>
     /// The body of <c>POST /v1/regions</c>. <c>name</c>, <c>locationX</c>, <c>locationY</c>, <c>internalPort</c> and <c>externalHost</c> are required; <c>httpPort</c> is the port of
     /// the region process's HTTP listener and defaults to <c>internalPort</c> (the one number most grids use for both); <c>id</c>, when given, is the region's UUID (an existing region
-    /// keeps the id its stored objects are filed under). There is no estate and no status: <c>enabled</c> is what a status would have been.
+    /// keeps the id its stored objects are filed under). <b><c>ownerId</c> is required</b> (<c>400 owner_required</c>) and never the nil UUID: a region with no owner would make the
+    /// simulator look for, or make, an account called Test User. There is no estate and no status: <c>enabled</c> is what a status would have been.
     /// </summary>
     public sealed record CreateRegionRequest(
         Guid? Id,
@@ -71,8 +72,8 @@ namespace Halcyon.AdminApi.Regions
         string OutsideIp,
         bool? Enabled) : IRegionFields;
 
-    /// <summary>The body of <c>POST /v1/regions/{id}/tokens</c> (optional): when the token ends (none: when revoked).</summary>
-    public sealed record CreateRegionTokenRequest(DateTimeOffset? ExpiresAt);
+    /// <summary>The body of <c>POST /v1/regions/{id}/tokens</c> (optional): when the token ends, as a time or as a number of days from now, 1 to 3650 (not both; none of them: when revoked).</summary>
+    public sealed record CreateRegionTokenRequest(DateTimeOffset? ExpiresAt, int? ExpiresInDays);
 
     /// <summary>A region definition as the API shows it.</summary>
     public sealed record RegionView(

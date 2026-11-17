@@ -95,9 +95,11 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
 
             if (regionsToLoad.Length == 0)
             {
-                // A process whose definitions are all disabled (a region taken offline stays offline across a restart: region_info_source = "adminapi", brief 11) has nothing
-                // to start. The region modules' PostInitialize assumes a scene (LoadImageURLModule throws a NullReferenceException without one), so they are not set up.
-                m_log.Warn("[LOADREGIONS]: No region is enabled for this process, so it starts with none. Enable a definition (PUT /v1/regions/{id}) and restart it to start a region.");
+                // A region source that lists no region to start (every definition disabled: a region taken offline stays offline across a restart; or a web server that answers
+                // <Regions/>) leaves nothing to start. The region modules' PostInitialize assumes a scene (LoadImageURLModule throws a NullReferenceException without one), so they are
+                // not set up. This is what is known to work: start-up completes and the HTTP server answers. Other code that assumes a current scene (the console commands that
+                // use the current or first scene, for one) has not been looked at: docs/admin-operations.md, "A process with no region".
+                m_log.Warn("[LOADREGIONS]: The region source lists no region to start, so this process starts with none. Change the region definitions (with the admin API: enable one with PUT /v1/regions/{id}) and restart it to start a region.");
                 m_openSim.ExpectRegions(0);
                 return;
             }
@@ -164,6 +166,8 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 return false;
             }
 
+            // Unreachable while the rejection above stands (every path that gets here has returned): the duplicate checks below are what a process with several regions will need
+            // again, so they are kept, and they are not tested.
             for (int i = 0; i < regions.Length - 1; i++)
             {
                 for (int j = i + 1; j < regions.Length; j++)

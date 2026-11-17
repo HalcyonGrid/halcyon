@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Xml;
 using OpenSim.Data.MySQL;
+using OpenSim.Framework.Communications;
 
 namespace Halcyon.AdminApi.Regions
 {
@@ -13,15 +14,32 @@ namespace Halcyon.AdminApi.Regions
     /// <c>&lt;Regions&gt;&lt;Root&gt;&lt;Config sim_UUID="..." .../&gt;&lt;/Root&gt;&lt;/Regions&gt;</c>, one <c>Root</c> for each definition, the attributes in the toolkit's order with its
     /// formats (booleans in lower case, UUIDs in lower-case hyphenated form). A region that keeps using the web loader (<c>regionload_webserver_url</c>) can point it at
     /// <c>GET /v1/regions/by-port/{port}?format=regionxml</c>. <c>lastmap_uuid</c> and <c>lastmap_refresh</c> are written as the toolkit writes a new region's (the simulator
-    /// does not read them); an attribute the simulator does not know is ignored by its loader, so a later one can be added without breaking it. <b>A definition with no owner</b>
-    /// (the nil UUID, which is what one made with no <c>ownerId</c> has) also gets <c>master_avatar_first</c>, <c>_last</c> and <c>_pass</c>: the simulator asks for them when the owner is
-    /// missing, and a process with no terminal stops. The toolkit's own documents always have an owner, so they never carry these, and the fixture is matched for a definition that has one.
+    /// does not read them); an attribute the simulator does not know is ignored by its loader, so a later one can be added without breaking it.
+    ///
+    /// <para><b>A definition needs an owner</b> (the API refuses to make one without), and the document never carries a master avatar's names or a password: with an owner the simulator
+    /// asks for neither. A definition that is stored without one (written by SQL) or with a name the XML cannot hold is <b>not served</b>: <see cref="Problem"/> says so, and the route
+    /// answers for that port with a handled error. The simulator would otherwise ask a terminal for a master avatar, or make an account called Test User, and a name with a
+    /// non-character makes the writer throw.</para>
     /// </summary>
     public static class RegionXml
     {
         public const string ContentType = "text/xml";
 
-        /// <summary>The document for these definitions (the caller chooses which: the API gives only the enabled ones). No XML declaration, as the toolkit writes none.</summary>
+        /// <summary>
+        /// Why a stored definition cannot be written as region XML, or null when it can: a name the rules refuse (a non-character stops the XML writer; a leading <c>$</c> is replaced by
+        /// an environment variable by the simulator's configuration reader), or no owner. Never the name or any value, so the sentence can be answered and logged.
+        /// </summary>
+        public static string Problem(RegionDefinition region)
+        {
+            if (!RegionDefinitionRules.IsValidName(region.Name))
+                return "its name is not one the API accepts (a control, format or non-character, a leading $ or space)";
+            if (region.OwnerId == Guid.Empty)
+                return "it has no owner (ownerId is the nil UUID)";
+            return null;
+        }
+
+        /// <summary>The document for these definitions (the caller chooses which: the API gives only the enabled ones, and has checked <see cref="Problem"/>). No XML declaration, as the toolkit writes none.</summary>
+        /// <exception cref="ArgumentException">A definition has a character the XML cannot hold.</exception>
         public static string Build(IEnumerable<RegionDefinition> regions)
         {
             StringWriter text = new StringWriter(CultureInfo.InvariantCulture);
@@ -42,15 +60,6 @@ namespace Halcyon.AdminApi.Regions
                     xml.WriteAttributeString("allow_alternate_ports", Flag(region.AllowAlternatePorts));
                     xml.WriteAttributeString("external_host_name", region.ExternalHost);
                     xml.WriteAttributeString("master_avatar_uuid", region.OwnerId.ToString("D"));
-                    if (region.OwnerId == Guid.Empty)
-                    {
-                        // A region with no owner makes RegionInfo ask for the master avatar's names, and a process with no terminal stops ("master_avatar_first is missing").
-                        // The toolkit always has an owner, so its document never has these; the sample region files of this repository give them the same way.
-                        xml.WriteAttributeString("master_avatar_first", "Test");
-                        xml.WriteAttributeString("master_avatar_last", "User");
-                        xml.WriteAttributeString("master_avatar_pass", "test");
-                    }
-
                     xml.WriteAttributeString("lastmap_uuid", Guid.Empty.ToString("D"));
                     xml.WriteAttributeString("lastmap_refresh", "0");
                     xml.WriteAttributeString("nonphysical_prim_max", region.NonphysicalPrimMax.ToString(CultureInfo.InvariantCulture));
