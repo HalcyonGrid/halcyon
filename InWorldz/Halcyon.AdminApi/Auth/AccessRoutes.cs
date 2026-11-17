@@ -43,7 +43,7 @@ namespace Halcyon.AdminApi.Auth
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        /// <summary>The three groups, for a process that serves <c>auth</c> (the user server, a standalone simulator).</summary>
+        /// <summary>The three groups, for a process that serves <c>auth</c> (the user server).</summary>
         /// <param name="accounts">Looks an account up (<see cref="AdminAccounts.ReadFresh"/>): <c>404 user_not_found</c> when there is none.</param>
         /// <param name="access">The grants and the custom templates, in the core database.</param>
         /// <param name="alsoOnUsers">More routes for the <c>users</c> group, which is one path segment and so can be given to a server only once: the account routes

@@ -1117,7 +1117,7 @@ namespace OpenSim.Region.CoreModules.ServiceConnectors.Interregion
             if (parts.Length == 2)
                 UInt32.TryParse(parts[1], out port);
 
-            // local authority (standalone), local call
+            // local authority, local call
             if (m_thisIP.Equals(ipaddr) && (m_aScene.RegionInfo.HttpPort == port))
                 return ((IAuthentication)m_aScene.CommsManager.UserAdminService).VerifyKey(userID, key);
             // remote call

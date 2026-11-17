@@ -16,7 +16,7 @@ namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
     /// The <c>auth</c> route group (brief 10 stage 3 items 1 and 2): <c>POST /v1/auth/login</c>, <c>POST /v1/auth/logout</c>,
-    /// <c>GET /v1/auth/whoami</c>. Served where accounts live: the user server, and a standalone simulator.
+    /// <c>GET /v1/auth/whoami</c>. Served where accounts live: the user server (ADR 0040: a region serves no accounts).
     /// </summary>
     public static class AuthRoutes
     {

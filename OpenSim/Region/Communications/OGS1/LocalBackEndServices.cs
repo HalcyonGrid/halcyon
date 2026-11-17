@@ -306,7 +306,7 @@ namespace OpenSim.Region.Communications.OGS1
 
 
         /// <summary>
-        /// Is a Sandbox mode method, used by the local Login server to inform a region of a connection user/session
+        /// Used by the login to inform a region of a connection user/session
         /// </summary>
         /// <param name="regionHandle"></param>
         /// <param name="loginData"></param>

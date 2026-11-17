@@ -113,7 +113,7 @@ namespace Halcyon.AdminApi.Auth
         }
 
         /// <summary>
-        /// The routes that live in the core database and are served wherever <c>auth</c> is (the user server, a standalone simulator): the access routes (role templates, an
+        /// The routes that live in the core database and are served wherever <c>auth</c> is (the user server): the access routes (role templates, an
         /// account's scopes, the holders of a scope: <see cref="AccessRoutes"/>), the account routes in the <c>users</c> group beside them, and the region definitions
         /// (<see cref="Regions.RegionRoutes"/>, the <c>regions</c> group). No core database (null or empty connection): none, as there is nothing to read or write
         /// (<see cref="GrantsFrom(string)"/> says so at start-up).
