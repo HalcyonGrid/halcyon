@@ -15,7 +15,7 @@ namespace Halcyon.IntegrationTests
     /// is separate from the one the other tests share, because that one is started with the mode cleared.
     /// </summary>
     [TestFixture]
-    public class HalcyonDatabaseToolTests
+    public partial class HalcyonDatabaseToolTests
     {
         private MySqlContainer m_container;
         private string m_directory;
@@ -146,6 +146,8 @@ namespace Halcyon.IntegrationTests
                 {
                     "SELECT CONCAT('table ', table_name) FROM information_schema.tables WHERE table_schema = @s ORDER BY 1",
                     "SELECT CONCAT('trigger ', trigger_name, ' on ', event_object_table) FROM information_schema.triggers WHERE trigger_schema = @s ORDER BY 1",
+                    "SELECT CONCAT('tabledef ', table_name, ' ', IFNULL(table_collation, '-'), ' ', IFNULL(row_format, '-')) FROM information_schema.tables WHERE table_schema = @s ORDER BY 1",
+                    "SELECT CONCAT('index ', table_name, '.', index_name, ' #', seq_in_index, ' ', column_name, ' ', IFNULL(sub_part, '-'), ' ', non_unique) FROM information_schema.statistics WHERE table_schema = @s ORDER BY 1",
                     "SELECT CONCAT('column ', table_name, '.', column_name, ' ', column_type, ' ', IFNULL(character_set_name, '-'), ' ', IFNULL(collation_name, '-'), ' #', ordinal_position, ' ', is_nullable) FROM information_schema.columns WHERE table_schema = @s ORDER BY 1",
                 })
                 {
@@ -188,7 +190,7 @@ namespace Halcyon.IntegrationTests
             Execute("DROP TABLE schema_version", schema);
         }
 
-        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4" };
+        private static readonly string[] s_bothUpgrades = { "core 1", "core 2", "core 3", "core 4", "core 5" };
 
         private static readonly string[] s_pendingRevocationColumns = { "notBefore bigint", "recorded datetime", "userId char(36)" };
 
@@ -255,7 +257,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
-                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations" }));
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text" }));
         }
 
         [Test]
@@ -284,7 +286,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "4" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "5" }));
         }
 
         [Test]

@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using MySqlConnector;
+using NUnit.Framework;
+
+namespace Halcyon.IntegrationTests
+{
+    /// <summary>
+    /// The character sets of the two schemas are pinned, column by column, by TextColumns.tsv (brief 42): a resident's
+    /// text is utf8mb4 with utf8mb4_unicode_520_ci; an identifier is utf8mb3 and stays so. A bare MODIFY of a converted column puts
+    /// it back to the table's default (utf8mb3), a new column or table takes the server's default, and each of those fails here by
+    /// name. The website toolkit reads and writes both kinds, so the schema it sees may only change on purpose.
+    /// </summary>
+    [TestFixture]
+    public class TextColumnTests
+    {
+        private sealed class Actual
+        {
+            public string Schema, Table, Column, CharacterSet, Collation;
+            public override string ToString() { return Schema + "." + Table + "." + Column; }
+        }
+
+        private static List<Actual> ActualColumns()
+        {
+            List<Actual> columns = new List<Actual>();
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.ServerConnectionString))
+            {
+                connection.Open();
+                foreach (string schema in new[] { "core", "rdb" })
+                {
+                    using (MySqlCommand command = new MySqlCommand(
+                        "SELECT table_name, column_name, character_set_name, collation_name FROM information_schema.columns " +
+                        "WHERE table_schema = @db AND character_set_name IS NOT NULL ORDER BY table_name, ordinal_position", connection))
+                    {
+                        command.Parameters.AddWithValue("@db", schema == "core" ? HalcyonDatabase.CoreDatabase : HalcyonDatabase.RegionDatabase);
+                        using (MySqlDataReader reader = command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                                columns.Add(new Actual { Schema = schema, Table = reader.GetString(0), Column = reader.GetString(1), CharacterSet = reader.GetString(2), Collation = reader.GetString(3) });
+                        }
+                    }
+                }
+            }
+            return columns;
+        }
+
+        [Test]
+        public void EveryCharacterColumnIsInTheFileAndEveryRowOfTheFileIsAColumn()
+        {
+            HashSet<string> listed = new HashSet<string>(TextColumnFile.Load().Select(c => c.ToString()), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> real = new HashSet<string>(ActualColumns().Select(c => c.ToString()), StringComparer.OrdinalIgnoreCase);
+
+            Assert.That(real.Where(c => !listed.Contains(c)), Is.Empty,
+                "a character column that TextColumns.tsv does not classify: add its row (text or id) in the same commit that adds the column");
+            Assert.That(listed.Where(c => !real.Contains(c)), Is.Empty, "a row of TextColumns.tsv that is not a character column of either schema");
+            Assert.That(TextColumnFile.Load().Count, Is.EqualTo(listed.Count), "a column is listed twice");
+        }
+
+        [Test]
+        public void TheFileHoldsThirtyNineCoreAndTenRegionTextColumns()
+        {
+            Assert.That(TextColumnFile.Text("core").Count(), Is.EqualTo(39));
+            Assert.That(TextColumnFile.Text("rdb").Count(), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void ResidentTextIsUtf8mb4WithTheUnicode520Collation()
+        {
+            Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
+
+            List<string> wrong = TextColumnFile.Text()
+                .Where(c => !real.ContainsKey(c.ToString()) || real[c.ToString()].CharacterSet != "utf8mb4" || real[c.ToString()].Collation != "utf8mb4_unicode_520_ci")
+                .Select(c => c + " is " + (real.ContainsKey(c.ToString()) ? real[c.ToString()].CharacterSet + "/" + real[c.ToString()].Collation : "missing"))
+                .ToList();
+
+            Assert.That(wrong, Is.Empty, "a resident's text column that is not utf8mb4/utf8mb4_unicode_520_ci (an ALTER of one must restate both: a bare MODIFY puts it back to the table's utf8mb3)");
+        }
+
+        [Test]
+        public void IdentifiersAreUtf8mb3AsTheyAlwaysWere()
+        {
+            Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
+
+            List<string> wrong = TextColumnFile.Load().Where(c => !c.IsText && real.ContainsKey(c.ToString()))
+                .Where(c => real[c.ToString()].CharacterSet != "utf8mb3"
+                    || real[c.ToString()].Collation != (c.Class == "id-unicode" ? "utf8mb3_unicode_ci" : "utf8mb3_general_ci"))
+                .Select(c => c + " is " + real[c.ToString()].CharacterSet + "/" + real[c.ToString()].Collation + ", the file says " + c.Class)
+                .ToList();
+
+            Assert.That(wrong, Is.Empty, "an identifier column moved: names, UUIDs, hashes and keys keep their character set (decision 1)");
+        }
+
+        [Test]
+        public void AccountAndRegionNamesAreIdentifiers()
+        {
+            // The login lookup, the unique key on (username, lastname) and the throttle's trimmed-spaces rule depend on the collation.
+            Dictionary<string, TextColumn> rows = TextColumnFile.Load().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
+
+            Assert.That(rows["core.users.username"].Class, Is.EqualTo("id"));
+            Assert.That(rows["core.users.lastname"].Class, Is.EqualTo("id"));
+            Assert.That(rows["core.regions.regionName"].Class, Is.EqualTo("id"));
+            Assert.That(rows["core.users.customType"].Class, Is.EqualTo("id"));
+        }
+
+        [Test]
+        public void TheToolkitColumnIsExactlyTheColumnsOfTheSchemaContract()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "OperatorTooling", "SchemaContract.tsv");
+            HashSet<string> contract = new HashSet<string>(File.ReadAllLines(path)
+                .Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t')).Select(f => f[0] + "." + f[1] + "." + f[2]), StringComparer.OrdinalIgnoreCase);
+            List<TextColumn> rows = TextColumnFile.Load();
+
+            Assert.That(rows.Where(c => c.Toolkit != contract.Contains(c.ToString())).Select(c => c.ToString()), Is.Empty,
+                "toolkit = yes means the column is in SchemaContract.tsv, and only then");
+            foreach (TextColumn text in rows.Where(c => c.IsText && contract.Contains(c.ToString())))
+                Assert.That(text.Toolkit, Is.True, text.ToString());
+        }
+
+        [Test]
+        public void NoIndexKeyIsOverTheInnoDbLimitAndEveryTableIsDynamic()
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.ServerConnectionString))
+            {
+                connection.Open();
+                foreach (string database in new[] { HalcyonDatabase.CoreDatabase, HalcyonDatabase.RegionDatabase })
+                {
+                    List<string> keys = new List<string>();
+                    using (MySqlCommand command = new MySqlCommand(
+                        "SELECT s.table_name, s.index_name, SUM(IFNULL(s.sub_part, c.character_maximum_length) * cs.maxlen) AS bytes " +
+                        "FROM information_schema.statistics s " +
+                        "JOIN information_schema.columns c ON c.table_schema = s.table_schema AND c.table_name = s.table_name AND c.column_name = s.column_name " +
+                        "JOIN information_schema.character_sets cs ON cs.character_set_name = c.character_set_name " +
+                        "WHERE s.table_schema = @db GROUP BY s.table_name, s.index_name HAVING bytes > 3072", connection))
+                    {
+                        command.Parameters.AddWithValue("@db", database);
+                        using (MySqlDataReader reader = command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                                keys.Add(reader.GetString(0) + "." + reader.GetString(1) + " " + reader.GetValue(2));
+                        }
+                    }
+                    Assert.That(keys, Is.Empty, "an index key over 3072 bytes");
+
+                    List<string> formats = new List<string>();
+                    using (MySqlCommand command = new MySqlCommand(
+                        "SELECT table_name, row_format FROM information_schema.tables WHERE table_schema = @db AND table_type = 'BASE TABLE' AND row_format <> 'Dynamic'", connection))
+                    {
+                        command.Parameters.AddWithValue("@db", database);
+                        using (MySqlDataReader reader = command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                                formats.Add(reader.GetString(0) + " " + reader.GetString(1));
+                        }
+                    }
+                    Assert.That(formats, Is.Empty, "a table that is not DYNAMIC: its keys are limited to 767 bytes");
+                }
+            }
+        }
+
+        [Test]
+        public void ALoginNameWithAnAccentResolvesTheAccountStoredWithoutIt()
+        {
+            // users.username keeps utf8mb3_general_ci (V2, V3 of the brief): 'Eve' and 'Eve with an acute accent' are one account,
+            // trailing spaces do not count, and an emoji in a name is not stored (three-byte, owner question 1).
+            string last = "Accent" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            string id = Guid.NewGuid().ToString();
+            Sql("INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) VALUES ('" + id + "', 'Eve', '" + last + "', 'h', '', 1, 1)");
+            try
+            {
+                Assert.That(Scalar("SELECT UUID FROM users WHERE username = 'Éve' AND lastname = '" + last + "'"), Is.EqualTo(id));
+                Assert.That(Scalar("SELECT UUID FROM users WHERE username = 'eve  ' AND lastname = '" + last + "'"), Is.EqualTo(id), "trailing spaces are ignored (PAD SPACE)");
+            }
+            finally
+            {
+                Sql("DELETE FROM users WHERE UUID = '" + id + "'");
+            }
+        }
+
+        private static void Sql(string statement)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(statement, connection))
+                    command.ExecuteNonQuery();
+            }
+        }
+
+        private static string Scalar(string query)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(query, connection))
+                    return Convert.ToString(command.ExecuteScalar());
+            }
+        }
+    }
+}

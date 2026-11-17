@@ -48,6 +48,12 @@
     <None Include="OperatorTooling/SchemaContract.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Brief 42: every character column and what it holds, and the two schema dumps as they were before resident text became utf8mb4. -->
+  <ItemGroup>
+    <None Include="TextColumns.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/*.sql" CopyToOutputDirectory="PreserveNewest" LinkBase="" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />

@@ -45,12 +45,17 @@ namespace Halcyon.Database
             }
         }
 
-        /// <summary>Creates the schema (the database) if it is missing.</summary>
+        /// <summary>
+        /// Creates the schema (the database) if it is missing, as utf8mb4 with the collation Halcyon's resident text uses, written out:
+        /// a table another tool creates there later without a character set then gets a safe default (MySQL 8's own is utf8mb4_0900_ai_ci,
+        /// and a join between two collations of one character set is error 1267; an older server's is latin1). An existing database's
+        /// default is not changed, and the dumps name the character set of every table.
+        /// </summary>
         public static void CreateSchema(MySqlConnection connection, string schema)
         {
             using (MySqlCommand command = connection.CreateCommand())
             {
-                command.CommandText = "CREATE DATABASE IF NOT EXISTS " + Quote(schema);
+                command.CommandText = "CREATE DATABASE IF NOT EXISTS " + Quote(schema) + " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci";
                 command.ExecuteNonQuery();
             }
         }
