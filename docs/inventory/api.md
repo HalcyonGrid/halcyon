@@ -26,14 +26,18 @@ region's `Halcyon.toml`, compared exactly. The service never logs a control path
 | `/CAPS/INV/ADDCAP/{token}/{cap}/{agent}/{secure session}` | registers the capability for the agent, or renews it | `200`, also when already registered; `400` for a wrong token, a piece that is not a UUID, or a zero cap or agent |
 | `/CAPS/INV/REMCAP/{token}/{cap}` | removes it | `200`, also when not registered; `400` for a wrong token or a cap that is not a UUID |
 
-A registration lives for a **lease** (`lease_seconds`, 180 by default) from its last `ADDCAP`. The region sends `ADDCAP` again
-for each live capability every 60 seconds, so a restarted service has its registrations back within a minute and a crashed
-region's capabilities stop within the lease. Registrations are kept in memory only. A renewal for the same agent and session
-keeps what the service remembers for the capability; one naming another agent or session replaces it.
+A registration lives for a **lease** (`lease_seconds`, 180 by default) from its last `ADDCAP`. It is kept in the grid's shared store
+(`halcyon:invreg:{cap}`, ADR 0034), not in the copy that took the call, so **any copy takes any call** and every copy then serves the
+capability: a registration written through one copy is honoured by the others within a second, and a removal within
+`registration_cache_seconds` (5 by default; [scaling.md](scaling.md) has the bounds). The region sends `ADDCAP` again for each live
+capability every 60 seconds, so a store that comes back empty has its registrations back within a minute and a crashed region's
+capabilities stop within the lease. A renewal for the same agent and session keeps what a copy remembers for the capability; one
+naming another agent or session replaces it. With no `[SharedStore]` configured the registrations are kept in the process's memory
+(one copy only). While the store is unreachable, `ADDCAP` and `REMCAP` answer `503` with `Retry-After: 5`; the region's next renewal
+repairs what was missed.
 
-Every answer on the internal port (these routes and the health endpoints) carries **`X-Halcyon-Instance`**, a GUID chosen when the
-process starts. A region that sends its registrations to several copies tells a restarted copy by it, and sends that copy every live
-registration again (ADR inventory/0003). The header is additive: a copy without it is never judged restarted.
+The answers carry no header that names the process: the region neither probes the service nor re-sends registrations when a copy
+restarts (ADR 0034; ADR inventory/0003's `X-Halcyon-Instance` is removed). `TEST` is kept for operators.
 
 An incompatible change adds a route and keeps this one for a release; `TEST` says which version a service speaks.
 
@@ -44,16 +48,13 @@ An incompatible change adds a route and keeps this one for a release; `TEST` say
 | Key | Meaning |
 | --- | --- |
 | `public_url` | The service's viewer port as viewers reach it, for example `http://inventory.example.org:8004`. Capability URLs are built on it. |
-| `control_urls` | The internal port of every copy of the service, a TOML array or a comma-separated text, for example `["http://10.0.0.5:8005"]`. Every control call goes to each. |
+| `control_url` | **One** URL: a copy's internal port, or a balancer's internal address, for example `http://10.0.0.5:8005`. The registrations are in the shared store, so any copy takes any call. `control_urls` (a list of every copy) is removed; a region that still sets it logs one warning and offers no inventory capabilities. |
 | `token` | The shared token. |
 
-The region queues the calls and sends them from a background thread **for each copy** (a copy that does not answer delays only
-itself), each with a 5-second timeout and never while it holds a lock. A copy that failed is skipped for 30 seconds. Every 10
-seconds the region asks each copy `TEST`; a copy that answers with a different `X-Halcyon-Instance` than before (it restarted, and
-knows nothing) or that answers after having failed is sent every live registration at once, so a new or restarted copy is complete
-within about 10 seconds of becoming reachable and not after the next renewal. [scaling.md](scaling.md) has the bounds. A queued renewal for a capability removed in the
-meantime is dropped, so a renewal cannot bring a removed capability back. A region without the section, or with any key empty,
-offers no inventory capabilities and says so at start-up.
+The region queues the calls and sends them from one background thread, each with a 5-second timeout and never while it holds a
+lock. A service that failed is skipped for 30 seconds; what it missed is repaired by the next renewal, which sends every live
+registration. A queued renewal for a capability removed in the meantime is dropped, so a renewal cannot bring a removed capability
+back. A region without the section, or with any key empty, offers no inventory capabilities and says so at start-up.
 
 ## Capability URLs (viewer port)
 

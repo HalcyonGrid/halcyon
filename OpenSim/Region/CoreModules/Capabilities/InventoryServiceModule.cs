@@ -44,7 +44,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
     /// <see cref="InventoryServiceRegistrar"/>, which never sends on the caller's thread (the deregistration is raised
     /// inside CapabilitiesModule's lock).
     ///
-    /// Configured by <c>[InventoryService]</c> in Halcyon.toml: <c>public_url</c>, <c>control_urls</c>, <c>token</c>. The
+    /// Configured by <c>[InventoryService]</c> in Halcyon.toml: <c>public_url</c>, <c>control_url</c> (one URL: a copy's
+    /// internal port, or a balancer's; the registrations are in the grid's shared store, ADR 0034), <c>token</c>. The
     /// service is required (the owner's decision on the ADR's question 6): without it the region offers none of these
     /// capabilities and says so at start-up.
     /// </summary>
@@ -70,7 +71,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         private Scene m_scene;
         private string m_publicUrl;
-        private string[] m_controlUrls;
+        private string m_controlUrl;
         private string m_token;
         private InventoryServiceRegistrar m_registrar;
 
@@ -86,29 +87,16 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void Initialize(IConfigSource source)
         {
-            IConfig config = source.Configs[ConfigSection];
-            string publicUrl = config?.GetString("public_url", String.Empty) ?? String.Empty;
-            string controlUrls = config?.GetString("control_urls", String.Empty) ?? String.Empty;
-            string token = config?.GetString("token", String.Empty) ?? String.Empty;
-
-            List<string> controls = new List<string>();
-            foreach (string url in controlUrls.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            InventoryServiceSettings settings = InventoryServiceSettings.Read(source);
+            if (settings.Problem != null)
             {
-                if (!String.IsNullOrWhiteSpace(url))
-                    controls.Add(url.Trim());
-            }
-
-            if (String.IsNullOrWhiteSpace(publicUrl) || controls.Count == 0 || String.IsNullOrEmpty(token))
-            {
-                m_log.Warn("[INVENTORY SERVICE]: [InventoryService] public_url, control_urls and token are not all set. This region offers " +
-                    "no inventory capabilities: viewers fetch inventory over UDP, and Firestorm 7 cannot create folders. The inventory " +
-                    "service is required; see docs/inventory/api.md.");
+                m_log.Warn("[INVENTORY SERVICE]: " + settings.Problem);
                 return;
             }
 
-            m_publicUrl = publicUrl.Trim().TrimEnd('/');
-            m_controlUrls = controls.ToArray();
-            m_token = token;
+            m_publicUrl = settings.PublicUrl;
+            m_controlUrl = settings.ControlUrl;
+            m_token = settings.Token;
         }
 
         public void AddRegion(Scene scene)
@@ -121,7 +109,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             if (!Enabled)
                 return;
 
-            m_registrar = new InventoryServiceRegistrar(m_controlUrls, m_token);
+            m_registrar = new InventoryServiceRegistrar(m_controlUrl, m_token);
             m_scene.EventManager.OnRegisterCaps += OnRegisterCaps;
             m_scene.EventManager.OnDeregisterCaps += OnDeregisterCaps;
             m_log.InfoFormat("[INVENTORY SERVICE]: {0} hands out the inventory service's capabilities at {1}", scene.RegionInfo.RegionName, m_publicUrl);
