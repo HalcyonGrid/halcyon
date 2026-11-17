@@ -9,7 +9,7 @@ namespace OpenSim.Framework.Tests
     /// <summary>
     /// The defaults a resident sees on a grid that set nothing say Halcyon (ADR 0039, brief 46 stage B): the grid's name, one welcome
     /// text for every login path (the user server's own default is the same constant in code), the login page's title and the
-    /// library's name. An operator's setting still wins everywhere it did.
+    /// library's name (it is "Library": a viewer translates that exact name, so the brief's "Halcyon Library" was not used). An operator's setting still wins everywhere it did.
     /// </summary>
     [TestFixture]
     [NonParallelizable] // LoginService reads files from the working directory
@@ -98,10 +98,10 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
-        public void TheUserServersLibraryIsNamedHalcyonLibraryUnlessTheFileSaysOtherwise()
+        public void TheUserServersLibraryIsNamedLibraryUnlessTheFileSaysOtherwise()
         {
-            Assert.That(UserServerFile(null).LibraryName, Is.EqualTo("Halcyon Library"));
-            Assert.That(UserServerFile("Library").LibraryName, Is.EqualTo("Library"));
+            Assert.That(UserServerFile(null).LibraryName, Is.EqualTo("Library"), "a viewer translates the name Library; any other name breaks that (the same name as the simulator, the inventory server and the Compose file)");
+            Assert.That(UserServerFile("Elsewhere").LibraryName, Is.EqualTo("Elsewhere"), "an operator's name still wins");
         }
     }
 }

@@ -110,7 +110,7 @@ A grid that set one of these keeps what it set.
 | The grid is called `InWorldz` where `[GridInfo]` does not say (`llGetEnv` `grid_management`, `grid_nick`, `grid_name` and `shard`) | `Halcyon` | `[GridInfo] gridmanagement`, `gridnick`, `gridname`; `[Network] shard` |
 | The login message `Welcome to InWorldz`, `Welcome to InWorldz!` and `Welcome to an InWorldz compatible grid` | one text, `Welcome to Halcyon`, on every login path | `default_startup_message` in `UserServer_Config.xml`, or the login message in the `gridsettings` table |
 | The login page's title `InWorldz Login` | `Halcyon Login` | `http_loginform.html` in the configuration directory |
-| The user server's library name `InWorldz Library` | `Halcyon Library` | `library_name` in `UserServer_Config.xml` |
+| The user server's library name `InWorldz Library` | `Library`, the name the simulator, the inventory server and the Compose file already use | `library_name` in `UserServer_Config.xml`. A viewer translates the name `Library`, so it is not `Halcyon Library` as ADR 0039 first said |
 
 ### What scripts and viewers see
 
@@ -124,7 +124,7 @@ A grid that set one of these keeps what it set.
 | A 1.x viewer called `InWorldz Release 1.` was sent 15 wearables | sent all 16 | Imprudence still gets 15 |
 | The account types `inworldz co-founder`, `inworldz grid monkey` and `inworldz employee` counted as Plus users | they do not | `plus`, `cornerstone`, `cornerstone plus`, `founding member` and `retired founding member` still do |
 
-**The library and asset set folders** are renamed (`HalcyonLibrary` and `HalcyonAssetSet`, with the files in them, and the root folder's display name
+**The library and asset set folders** are renamed (`HalcyonLibrary` and `HalcyonAssetSet`, with the files in them, and the section name
 in `Libraries.xml`); the folder and item ids are unchanged, so nothing stored changes. A configuration that names the old files
 (`LibrariesXMLFile`, `AssetSetsXMLFile`) is edited to the new paths. The shipped `bin/inventory/Libraries.xml` and `bin/assets/AssetSets.xml` are
 already.

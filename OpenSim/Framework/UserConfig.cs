@@ -129,7 +129,7 @@ namespace OpenSim.Framework
             m_configMember.addConfigurationOption("library_name",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Displayed name of common inventory library - anything other than 'Library' is going to cause language translation issues in the viewer",
-                                                "Halcyon Library", true);
+                                                "Library", true);
             m_configMember.addConfigurationOption("library_location",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Path to library control file",
