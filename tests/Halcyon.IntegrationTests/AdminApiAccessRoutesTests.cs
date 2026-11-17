@@ -189,7 +189,7 @@ namespace Halcyon.IntegrationTests
             m_access.PutTemplate(name, "ops team", new[] { AdminScopes.RegionsRead, AdminScopes.UsersRead });
             string token = await Login(new[] { AdminScopes.AccessRead });
 
-            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Get, "/v1/role-templates", token);
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Get, "/v1/role-templates?limit=200", token);   // earlier tests leave templates: the page must hold them all
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
             JsonElement[] templates = body.GetProperty("templates").EnumerateArray().ToArray();
