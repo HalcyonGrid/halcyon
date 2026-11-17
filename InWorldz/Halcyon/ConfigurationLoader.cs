@@ -262,10 +262,15 @@ namespace OpenSim
         private string LibrarySetting(string key, string defaultValue)
         {
             IConfig library = m_config.Source.Configs["Library"];
-            if (library != null && library.Contains(key))
-                return library.GetString(key);
-
             IConfig old = m_config.Source.Configs["StandAlone"];
+            if (library != null && library.Contains(key))
+            {
+                // The shipped sample is the master file under an operator's own, and has [Library]: an old key in the operator's file loses to it.
+                if (old != null && old.Contains(key))
+                    m_log.WarnFormat("[CONFIG]: [StandAlone] {0} is ignored because [Library] {0} takes precedence (standalone mode is removed, ADR 0040).", key);
+                return library.GetString(key);
+            }
+
             if (old != null && old.Contains(key))
             {
                 m_log.WarnFormat("[CONFIG]: [StandAlone] {0} is read for now: move it to [Library] {0} (standalone mode is removed, ADR 0040).", key);
@@ -284,6 +289,14 @@ namespace OpenSim
             {
                 m_log.FatalFormat("[CONFIG] {0}", modeProblem);
                 Environment.Exit(1);
+            }
+
+            IConfig standalone = m_config.Source.Configs["StandAlone"];
+            if (standalone != null && standalone.GetKeys().Length > 0)
+            {
+                // An old standalone file has no gridmode key (false was the default), so nothing above stopped it: it starts as a region of a grid.
+                m_log.Error("[CONFIG]: This configuration has a [StandAlone] section, but standalone mode is removed (ADR 0040): this process starts as a region of a grid, "
+                    + "and needs the grid servers (docs/developing.md). Each [StandAlone] key is read or ignored as the warnings below say.");
             }
 
             ObsoleteSettings.Warn(m_config.Source);

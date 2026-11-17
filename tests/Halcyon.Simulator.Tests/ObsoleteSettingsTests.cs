@@ -149,6 +149,29 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings, Has.All.Contain("standalone mode is removed (ADR 0040)"));
         }
 
+        /// <summary>
+        /// An old standalone configuration has no gridmode key (false was the default) and a [StandAlone] section: it now starts as a grid region,
+        /// which is not what its operator meant, so one error-level line says what happened, in addition to the warning for each key (ADR 0040).
+        /// </summary>
+        [Test]
+        public void AnyStandAloneKeyGetsOneErrorLineThatSaysTheSimulatorStartsAsAGridRegion()
+        {
+            Load("[StandAlone]\nuser_source = \"x\"\nLibraryName = \"Library\"\n");
+
+            LoggingEvent[] lines = _log.GetEvents().Where(e => e.RenderedMessage.Contains("starts as a region of a grid")).ToArray();
+            Assert.That(lines, Has.Length.EqualTo(1));
+            Assert.That(lines[0].Level, Is.EqualTo(Level.Error));
+            Assert.That(lines[0].RenderedMessage, Does.Contain("[StandAlone]").And.Contain("standalone mode is removed (ADR 0040)").And.Contain("docs/developing.md"));
+        }
+
+        [Test]
+        public void NoStandAloneKeyNoErrorLine()
+        {
+            Load("[Startup]\nstorage_plugin = \"mysql\"\n[Library]\nLibraryName = \"Library\"\n");
+
+            Assert.That(_log.GetEvents().Where(e => e.RenderedMessage.Contains("starts as a region of a grid")), Is.Empty);
+        }
+
         /// <summary>The library's keys are read, not obsolete: <c>LibrarySettingsTests</c> says what is said about them.</summary>
         [Test]
         public void TheLibraryKeysInTheOldPlaceAreNotObsolete()
