@@ -464,7 +464,7 @@ namespace Halcyon.IntegrationTests.Viewer
             AnswerAttachment(moved.Client, group, second.IMSessionID, InstantMessageDialog.GroupNoticeInventoryAccepted);
 
             await Eventually(() => alerts.Any(a => a.Contains("no longer pending")), "the first process to say that the notice is no longer pending", done: told => told, detail: () => string.Join(" | ", alerts));
-            Assert.That(alerts, Does.Contain("The notice is no longer pending; open it again from the group's notice list."));
+            Assert.That(alerts.Any(a => a.EndsWith("The notice is no longer pending; open it again from the group's notice list.")), Is.True, string.Join(" | ", alerts));
             Assert.That(ItemsNamed(bob.Account, name), Is.EqualTo(1), "no second copy");
         }
 

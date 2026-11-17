@@ -240,8 +240,7 @@ namespace Halcyon.IntegrationTests
 
             // The recipient is online: the module remembers the IM's session id against the notice until they accept it.
             Guid session = Guid.NewGuid();
-            var cache = (Dictionary<Guid, UUID>)typeof(FlexiGroupsModule).GetField("GroupAttachmentCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m_module);
-            lock (cache) { cache[session] = notice.NoticeID; }
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
 
             HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session });
 
@@ -292,8 +291,7 @@ namespace Halcyon.IntegrationTests
             GroupNoticeData notice = Notices().Single();
             Execute("DELETE FROM inventoryitems WHERE inventoryID = '" + notice.ItemID + "'");
             Guid session = Guid.NewGuid();
-            var cache = (Dictionary<Guid, UUID>)typeof(FlexiGroupsModule).GetField("GroupAttachmentCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m_module);
-            lock (cache) { cache[session] = notice.NoticeID; }
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
 
             Assert.That(() => HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session }), Throws.Nothing);
 
