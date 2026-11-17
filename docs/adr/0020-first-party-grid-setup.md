@@ -37,3 +37,16 @@ The owner decided (2026-11-12) that Halcyon should provide these directly, on to
 Point 1 is built (`/v1/users`, [admin-api.md](../admin-api.md#accounts-through-the-api)) with two changes that later decisions made: **no god level goes through any account route** (god level is an in-world power and is
 no part of the admin API, ADR 0036), and **passwords are Argon2id** (ADR 0021), set through the same `UserProfileManager` the console uses. Setting a password, blocking, unblocking and deleting an account
 need every scope the account holds, as granting does (ADR 0036 point 4, third amendment). Points 2 to 6 are unchanged.
+
+## Note (2026-11-17, handoff brief 11 stage 2: the region definitions)
+
+Point 2 is built ([admin-api.md](../admin-api.md#region-definitions-through-the-api), core upgrade 8), with these settled where the decision was silent:
+
+- **A definition names its process by the HTTP listener port** (`httpPort`, the `http_listener_port` of the process), and a process finds its definitions by it: `by-port/{port}` answers a **list**, so a second region in one process is a row. The UDP
+  port is what is unique, with the external host. There is **no estate** (estates are the region database's and out of scope here) and **no status**: `enabled` is what it would have been for, and keeps a region offline across a restart (brief 43).
+- **`region:self` is a token of kind `region` bound to one port.** It is made with `POST /v1/regions/{id}/tokens` (scope `tokens:admin`, and the maker must hold `regions:read`, since the token reads what that scope reads) and carries the port of the definition
+  as it was then; `by-port` compares it with the port asked for. The decision said the scope existed and that no login or service token made through `POST /v1/tokens` may hold it; it did not say how a region process gets one, and brief 12's
+  `halcyon-admin` needs a route to call. It is not a general capability: it reads definitions of one port, and no other route accepts it.
+- **The loader refuses to start a process with a wrong region** (a refused token, an unknown port, an unreadable definition, an answer for another port, definitions on several hosts without `adminapi_host`) and **asks again, with a bounded back-off, only
+  when the API is away** (connection error, timeout, `5xx`, `429`).
+- **The website toolkit's region XML is served by the same route** (`?format=regionxml`), the enabled definitions only, so a toolkit grid can move the definitions to Halcyon before it moves the loader; the web loader gained an optional header for the token.
