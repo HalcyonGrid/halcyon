@@ -16,6 +16,7 @@ using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Regions;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
+using Halcyon.IntegrationTests.OperatorTooling;
 using Halcyon.Security;
 using NUnit.Framework;
 using OpenSim.Data.MySQL;
@@ -41,6 +42,7 @@ namespace Halcyon.IntegrationTests
         private string m_admin;
         private string m_url;
 
+        private Guid m_owner;
         private string m_runDirectory;
         private ChildProcess m_simulator;
         private readonly List<Guid> m_created = new List<Guid>();
@@ -64,6 +66,9 @@ namespace Halcyon.IntegrationTests
             m_server.Start();
             m_url = m_server.Addresses.First();
             m_http = new HttpClient { BaseAddress = new Uri(m_url), Timeout = TimeSpan.FromSeconds(60) };
+
+            // The region's owner is an account that exists, as in a real grid: the simulator looks it up and makes no account of its own.
+            m_owner = WebsiteAccountTests.RegisterLikeTheWebsite("Bootowner", WebsiteAccountTests.UniqueSurname(), "boot-owner-password", "boot-owner@example.org").Guid;
 
             m_admin = (await m_store.CreateAsync(new NewPrincipal
             {
@@ -115,7 +120,7 @@ namespace Halcyon.IntegrationTests
             await Call(HttpMethod.Post, "/v1/regions", new
             {
                 id, name, locationX = 1000 + (uint)(httpPort % 5000), locationY = 4000 + (uint)(regionPort % 5000), internalAddress = "0.0.0.0", internalPort = regionPort,
-                externalHost = "127.0.0.1", httpPort, nonphysicalPrimMax = 256, physicalPrimMax = 10, enabled,
+                externalHost = "127.0.0.1", httpPort, nonphysicalPrimMax = 256, physicalPrimMax = 10, enabled, ownerId = m_owner,
             });
             m_created.Add(id);
             JsonElement made = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens");
@@ -190,7 +195,7 @@ namespace Halcyon.IntegrationTests
 
             // The process runs with no region: it did not die on a module that expects a scene (exit 134, a NullReferenceException in a region module's PostInitialize, before the guard).
             Assert.That(m_simulator.HasExited, Is.False, m_simulator.OutputTail());
-            Assert.That(output, Does.Contain("[LOADREGIONS]: No region is enabled for this process, so it starts with none").And.Contain("serving 0 region"), m_simulator.OutputTail());
+            Assert.That(output, Does.Contain("[LOADREGIONS]: The region source lists no region to start, so this process starts with none").And.Contain("serving 0 region"), m_simulator.OutputTail());
             Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED").And.Not.Contain("Unhandled exception"), m_simulator.OutputTail());
             await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(60));
         }
@@ -215,6 +220,43 @@ namespace Halcyon.IntegrationTests
             Assert.That(output, Does.Not.Contain(otherToken).And.Not.Contain(token));
 
             _ = id;
+        }
+
+        private static int UsersNamedTestUser()
+        {
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand("SELECT COUNT(*) FROM users WHERE username = 'Test' AND lastname = 'User'", connection))
+                    return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+
+        [Test]
+        public async Task ADefinitionWithNoOwnerStopsTheProcessAndNoTestUserAccountIsMade()
+        {
+            // The simulator used to take such a region as owned by Test User, and make that account (with the password "test") if it was missing. The API no longer lets one be made; a row
+            // that has none anyway (written by SQL) is refused by the loader.
+            int httpPort = ChildProcess.FreeTcpPort();
+            int regionPort = ChildProcess.FreeUdpPort();
+            (Guid id, string token) = await DefineARegion(httpPort, regionPort, "Owner Missing");
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand("UPDATE region_definitions SET ownerId = '00000000-0000-0000-0000-000000000000' WHERE id = @id", connection);
+                command.Parameters.AddWithValue("@id", id.ToString());
+                command.ExecuteNonQuery();
+            }
+
+            int before = UsersNamedTestUser();
+            StartTheSimulator(httpPort, regionPort, token);
+
+            Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "the process kept running with an ownerless region\n" + m_simulator.OutputTail());
+            Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
+            string output = m_simulator.Output();
+            Assert.That(output, Does.Contain("has no owner").And.Contain("Test User"), m_simulator.OutputTail());
+            Assert.That(output, Does.Not.Contain("[LOADREGIONS]: Creating Region").And.Not.Contain("Unknown Master User"), m_simulator.OutputTail());
+            Assert.That(UsersNamedTestUser(), Is.EqualTo(before), "no Test User account was made");
         }
 
         [Test]

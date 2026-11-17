@@ -124,6 +124,12 @@ The nine base commands are registered by `BaseOpenSimServer.StartupSpecific` whe
 `help export`, `help terrain`, `export` and `terrain` (simulator) are the commanders' topic entries: **console-only**, mechanics of the `terrain` and
 `export` commanders below.
 
+**A process with no region (brief 43 note, brief 11 stage 2).** A region process whose definitions are all disabled (`region_info_source = "adminapi"`, or a web server that answers `<Regions/>`) now starts with no region:
+`LoadRegionsStartup` returns before the region modules' `PostInitialize`, which assumes a scene (`LoadImageURLModule` threw a `NullReferenceException`, exit 134). **What that proves is only that start-up completes and the
+HTTP server answers ("serving 0 region").** Nothing else was looked at: the console commands that use `SceneManager.CurrentScene` or `CurrentOrFirstScene` (`HalcyonSimulator` uses them in 32 places, among them `show users`, `backup`, `edit scale`
+and the `debug` commands, and `SceneManager` has 48 more), the region modules that are only set up when a region is created (so brief 43's "online" in such a process must set them up itself), the health checks
+and anything that assumes one scene at start-up are a **known gap**, to be settled with brief 43's H11.
+
 ## Simulator (a region process)
 
 Registered by `HalcyonSimulator.RegisterConsoleCommands` unless another file is named. Rows use the first words as the registered command.

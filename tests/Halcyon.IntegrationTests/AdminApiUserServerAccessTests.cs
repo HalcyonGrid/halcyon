@@ -105,7 +105,7 @@ namespace Halcyon.IntegrationTests
             int port = 30000 + new Random().Next(0, 20000);
             string name = "Usr" + Guid.NewGuid().ToString("N").Substring(0, 10);
             (HttpStatusCode status, JsonElement created) = await Call(HttpMethod.Post, "/v1/regions", adminToken,
-                new { name, locationX = 900000 + port, locationY = 900001, internalPort = port, externalHost = "user-server-test.example.org" });
+                new { name, locationX = 900000 + port, locationY = 900001, internalPort = port, externalHost = "user-server-test.example.org", ownerId = admin.Guid });
             Assert.That(status, Is.EqualTo(HttpStatusCode.Created), created.GetRawText() + m_grid.UserServer.OutputTail());
             Guid id = created.GetProperty("id").GetGuid();
 
