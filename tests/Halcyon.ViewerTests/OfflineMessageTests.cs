@@ -55,6 +55,23 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>The text column of every row waiting for an agent, in the order the service numbered them (the order they were stored).</summary>
+        private static string[] StoredTexts(UUID agent)
+        {
+            List<string> texts = new List<string>();
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT offlineMessage FROM offlines WHERE toAgentId = '" + agent + "' ORDER BY id", connection))
+                using (MySqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                        texts.Add(reader.GetString(0));
+                }
+            }
+            return texts.ToArray();
+        }
+
         private static void Sql(string sql)
         {
             using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
@@ -96,27 +113,29 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task AnAwkwardTextIsStoredAndArrivesUnchangedAndInTheOrderSentAndTheRowGoesAfterTheAcknowledgement()
         {
+            // The region stores one sender's messages to one recipient one after the other (a store starts when the previous one has finished), and every store goes through a balancer
+            // that alternates between two copies of the service: unchained, ten messages sent at once are numbered out of order often enough to see. So the order is read where it is
+            // decided, from the rows' ids, before the recipient ever logs in, and then again as the viewer receives them.
             ViewerAccount alice = await NewAccount("Alice"), bob = await NewAccount("Bob");
             Mailbox aliceBox = new Mailbox(), bobBox = new Mailbox();
             string awkward = "Cafe & Co <b>\"hi\"</b> &amp; \U0001F600";
-            const string second = "second, after it";
+            string[] sent = new[] { awkward }.Concat(Enumerable.Range(1, 11).Select(i => "message " + i.ToString("D2") + " after it")).ToArray();
 
             await using (ViewerSession a = await LogIn(alice, aliceBox))
             {
-                a.Client.Self.InstantMessage(bob.Id, awkward);
-                a.Client.Self.InstantMessage(bob.Id, second);
-                await SenderIsToldSaved(aliceBox, 2);
-                Assert.That(Rows(bob.Id), Is.EqualTo(2), "one row for each message, in offlines");
+                foreach (string text in sent)
+                    a.Client.Self.InstantMessage(bob.Id, text);
+                await SenderIsToldSaved(aliceBox, sent.Length);
+                Assert.That(Rows(bob.Id), Is.EqualTo(sent.Length), "one row for each message, in offlines");
+                Assert.That(StoredTexts(bob.Id), Is.EqualTo(sent), "stored in the order sent: the ids the service gave are in that order");
             }
 
             await using (ViewerSession b = await LogIn(bob, bobBox))
             {
-                await Task.Delay(TimeSpan.FromSeconds(6));
-                if (bobBox.Plain.Length == 0)
-                    AskForOfflineMessages(b);
+                AskForOfflineMessages(b);   // the region waits for the root agent before it claims, so the request may come at once
 
-                await Eventually(() => bobBox.Plain.Length >= 2, "both messages to arrive for the recipient");
-                Assert.That(bobBox.Plain.Take(2).ToArray(), Is.EqualTo(new[] { awkward, second }), "unchanged (a bare &, <, quotes, &amp;, an emoji) and in the order sent");
+                await Eventually(() => bobBox.Plain.Length >= sent.Length, "all the messages to arrive for the recipient");
+                Assert.That(bobBox.Plain.Take(sent.Length).ToArray(), Is.EqualTo(sent), "unchanged (a bare &, <, quotes, &amp;, an emoji) and in the order sent");
                 await Eventually(() => Rows(bob.Id) == 0, "the rows to be deleted once the region acknowledged them");
             }
         }
@@ -146,20 +165,76 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task ATeleportLureToAnOfflineResidentIsNotStored()
+        public async Task ATeleportLureToAnOfflineResidentIsNotStoredAndTheServiceRefusesOneEvenWhenItIsAskedDirectly()
         {
+            // Two facts, each observed and neither able to pass for want of traffic. (1) The region's own list stops a lure before the service is called: the balancer in front of the
+            // service saw the store of the message sent after the lure (so the route works and the region is calling) and no store of a lure. (2) The service refuses a lure itself:
+            // the same call made straight to it, with the token, is answered "not_allowed" and writes nothing.
             ViewerAccount alice = await NewAccount("Alice"), bob = await NewAccount("Bob");
+            RoundRobinProxy balancer = World.OfflineProxy;
+            int seenBefore = balancer.Requests.Length;
 
             await using (ViewerSession a = await LogIn(alice, new Mailbox()))
             {
                 a.Client.Self.SendTeleportLure(bob.Id, "come and see");
-                a.Client.Self.InstantMessage(bob.Id, "a message after the lure");   // proves the path works: this one is stored, the lure is not
+                a.Client.Self.InstantMessage(bob.Id, "a message after the lure");
                 await Eventually(() => Rows(bob.Id) >= 1, "the message to be stored");
-                await Task.Delay(TimeSpan.FromSeconds(3));
             }
 
+            (string Path, string Body)[] stores = balancer.Requests.Skip(seenBefore).Where(r => r.Path == "/offline/v1/store" && r.Body != null && r.Body.Contains(bob.Id.ToString())).ToArray();
+            Assert.That(stores.Select(r => System.Text.Json.JsonDocument.Parse(r.Body).RootElement.GetProperty("message").GetString()), Is.EqualTo(new[] { "a message after the lure" }),
+                "the region stored the message and called the service for nothing else: the lure never left the region");
             Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + bob.Id + "' AND dialogVal IN (22, 23, 24, 25, 26)"), Is.EqualTo(0), "no lure row");
             Assert.That(Rows(bob.Id), Is.EqualTo(1), "only the message");
+
+            string lure = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                fromAgentId = alice.Id.ToString(), fromAgentName = "Alice", toAgentId = bob.Id.ToString(), dialog = (int)InstantMessageDialog.RequestTeleport, fromGroup = false,
+                message = "come and see", imSessionId = Guid.NewGuid().ToString(), offline = 0, position = new { x = 1, y = 2, z = 3 }, binaryBucket = "", parentEstateId = 1,
+                regionId = Guid.NewGuid().ToString(), timestamp = 1700000000,
+            });
+            using (System.Net.Http.HttpClient http = new System.Net.Http.HttpClient())
+            using (System.Net.Http.HttpRequestMessage request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, World.OfflineServiceUrl + "/offline/v1/store"))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ViewerWorld.OfflineToken);
+                request.Content = new System.Net.Http.StringContent(lure, System.Text.Encoding.UTF8, "application/json");
+                using (System.Net.Http.HttpResponseMessage reply = await http.SendAsync(request))
+                {
+                    string body = await reply.Content.ReadAsStringAsync();
+                    Assert.That((int)reply.StatusCode, Is.EqualTo(200), body);
+                    Assert.That(System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("reason").GetString(), Is.EqualTo("not_allowed"), body);
+                }
+            }
+            Assert.That(Rows(bob.Id), Is.EqualTo(1), "the service wrote nothing for the lure");
+        }
+
+        [Test]
+        public async Task RowsTheToolkitWroteThatAreNotForAViewerAreNeverDeliveredAndAForgedAnswerIsDeletedUnseen()
+        {
+            // A dialog off the service's list is never handed out at all (the claim is an allow-list), so those rows stay until they expire. A "friendship accepted" that claims to be from
+            // a group is on the list as a dialog but not as a combination: the service hands it out, the region refuses to deliver it and reports it delivered so that it is deleted.
+            ViewerAccount alice = await NewAccount("Alice"), bob = await NewAccount("Bob");
+            Mailbox bobBox = new Mailbox();
+            string insert = "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, parentEstateId, regionId, messageTimestamp, offlineVal) VALUES ";
+            Action<int, string, string> toolkitRow = (dialog, fromGroup, text) =>
+                Sql(insert + "('" + alice.Id + "', 'Alice Tester', '" + bob.Id + "', " + dialog + ", '" + fromGroup + "', '" + text + "', '" + Guid.NewGuid() + "', '1', '2', '3', '', 1, '" + Guid.NewGuid() + "', UNIX_TIMESTAMP(), 0)");
+            toolkitRow((int)InstantMessageDialog.GroupInvitationAccept, "false", "accept");
+            toolkitRow((int)InstantMessageDialog.SessionSend, "false", "session text");
+            toolkitRow((int)InstantMessageDialog.FriendshipAccepted, "true", "forged answer");
+            toolkitRow((int)InstantMessageDialog.MessageFromAgent, "false", "the real message");
+
+            await using (ViewerSession b = await LogIn(bob, bobBox))
+            {
+                AskForOfflineMessages(b);
+
+                await Eventually(() => bobBox.Plain.Length >= 1, "the real message to arrive");
+                await Eventually(() => Rows(bob.Id) == 2, "the real message and the forged answer to be deleted");
+                Assert.That(bobBox.Plain, Is.EqualTo(new[] { "the real message" }));
+                Assert.That(bobBox.Ims.Select(i => i.Dialog).Where(d => d == InstantMessageDialog.FriendshipAccepted || d == InstantMessageDialog.GroupInvitationAccept || d == InstantMessageDialog.SessionSend),
+                    Is.Empty, "nothing the policy does not store reached the viewer");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + bob.Id + "' AND dialogVal IN (" + (int)InstantMessageDialog.GroupInvitationAccept + "," + (int)InstantMessageDialog.SessionSend + ")"),
+                    Is.EqualTo(2), "rows that are never handed out wait for their expiry");
+            }
         }
 
         [Test]
@@ -197,12 +272,20 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task AFailedAcknowledgementKeepsTheMessageAndItIsDeliveredAgainAfterTheLeaseThenDeleted()
         {
-            // A second region whose address for the service is a proxy that forwards the claim and answers 502 to the acknowledgement: the region hands the message to
-            // the viewer and cannot say so. The row keeps its claim (lease 2 seconds in this world); a login at the normal region claims it again, delivers it again (the
-            // honest repeat) and now the acknowledgement goes through and the row is deleted.
+            // A second region whose address for the service is a proxy that forwards the claim and answers 502 to the acknowledgement: the region hands the message to the viewer and
+            // cannot say so. The row keeps its claim (lease 2 seconds in this world, and a lapsed lease still carries its claim id) and the one attempt the claim counted; a login at the
+            // normal region claims it again after the lease, delivers it again (the honest repeat) and now the acknowledgement goes through and the row is deleted. Every wait is a poll
+            // with a deadline on what happened, not a sleep.
+            int refusedAcks = 0;
             using (RoundRobinProxy fault = new RoundRobinProxy(ChildProcess.FreeTcpPort(), World.OfflineServiceUrl))
             {
-                fault.Refuse = path => path.EndsWith("/ack", StringComparison.Ordinal) ? 502 : (int?)null;
+                fault.Refuse = path =>
+                {
+                    if (!path.EndsWith("/ack", StringComparison.Ordinal))
+                        return null;
+                    System.Threading.Interlocked.Increment(ref refusedAcks);
+                    return 502;
+                };
                 ChildProcess second = await World.StartRegion(FaultRegion, 1002, config => config.Configs["Messaging"].Set("OfflineMessageService", fault.Url));
 
                 ViewerAccount alice = await NewAccount("Alice"), bob = await NewAccount("Bob");
@@ -215,26 +298,25 @@ namespace Halcyon.IntegrationTests.Viewer
                     await SenderIsToldSaved(aliceBox, 1);
                 }
 
+                string region = "\n" + string.Join("\n", second.Output().Split('\n').Where(l => l.Contains("OFFLINE") || l.Contains("ERROR") || l.Contains("WARN")));
                 await using (ViewerSession b = await LogIn(bob, bobBox, "uri:" + FaultRegion + "&128&128&30"))
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(6));
-                    if (bobBox.Plain.Length == 0)
-                        AskForOfflineMessages(b);
+                    AskForOfflineMessages(b);
 
                     await Eventually(() => bobBox.Plain.Length >= 1, "the message to arrive at the region whose acknowledgement fails");
-                    await Task.Delay(TimeSpan.FromSeconds(3));
-                    Assert.That(Rows(bob.Id), Is.EqualTo(1), "not acknowledged, so not deleted: the message is kept\n"
-                        + string.Join("\n", second.Output().Split('\n').Where(l => l.Contains("OFFLINE") || l.Contains("ERROR") || l.Contains("regist") || l.Contains("WARN"))) + "\nproxy served " + string.Join(",", fault.Served) + " in region " + b.Client.Network.CurrentSim.Name);
+                    await Eventually(() => System.Threading.Volatile.Read(ref refusedAcks) >= 1, "the acknowledgement to be refused by the proxy");
+                    // Nothing else of this login touches the row once the acknowledgement was refused (it stops there), so what the database says now is what the failure left.
+                    Assert.That(Rows(bob.Id), Is.EqualTo(1), "not acknowledged, so not deleted: the message is kept" + region + "\nproxy served " + string.Join(",", fault.Served));
+                    Assert.That(Number("SELECT claimId IS NOT NULL FROM offlines WHERE toAgentId = '" + bob.Id + "'"), Is.EqualTo(1), "still carries the claim that was never acknowledged");
+                    Assert.That(Number("SELECT attempts FROM offlines WHERE toAgentId = '" + bob.Id + "'"), Is.EqualTo(1), "the one hand-over the claim counted");
                 }
 
                 fault.Refuse = null;
-                await Task.Delay(TimeSpan.FromSeconds(3));   // the lease of 2 seconds lapses
+                await Eventually(() => Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + bob.Id + "' AND claimUntil <= UNIX_TIMESTAMP()") == 1, "the lease of 2 seconds to lapse");
 
                 await using (ViewerSession b = await LogIn(bob, bobAgain, "uri:" + MainRegion + "&128&128&30"))
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(6));
-                    if (bobAgain.Plain.Length == 0)
-                        AskForOfflineMessages(b);
+                    AskForOfflineMessages(b);
 
                     await Eventually(() => bobAgain.Plain.Length >= 1, "the message to arrive again");
                     Assert.That(bobAgain.Plain[0], Is.EqualTo("do not lose me"));

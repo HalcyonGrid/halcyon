@@ -92,6 +92,9 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The address the regions are given for the offline message service: a round-robin proxy in front of two copies over the one MySQL (ADR 0032), with a lease of 2 seconds so a test can wait it out.</summary>
         public string OfflineServiceUrl { get; private set; }
 
+        /// <summary>The balancer in front of the offline message service's two copies: its <see cref="RoundRobinProxy.Requests"/> are what the regions sent.</summary>
+        public RoundRobinProxy OfflineProxy { get { return m_offlineProxy; } }
+
         /// <summary>The two copies of the offline message service.</summary>
         public ChildProcess[] OfflineServices { get { return m_offline; } }
         public int SimulatorPort { get; private set; }

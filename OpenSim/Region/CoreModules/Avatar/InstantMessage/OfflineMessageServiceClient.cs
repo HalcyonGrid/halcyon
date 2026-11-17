@@ -43,8 +43,8 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
 
     /// <summary>
     /// The region's client of the built-in offline message service (brief 37 stage 3, <c>docs/offline-messages/api.md</c>): <c>store</c>, <c>claim</c> and <c>ack</c> as JSON under
-    /// <c>/offline/v1/</c>, with <c>Authorization: Bearer</c> (the token is never in a URL and never logged). One <see cref="HttpClient"/> with a timeout; nothing here holds a lock
-    /// or blocks a thread across a call. A non-success status or a transport failure is an exception (the caller logs its <b>type</b>, never the message, which holds an address),
+    /// <c>/offline/v1/</c>, with <c>Authorization: Bearer</c> (the token is never in a URL and never logged). One <see cref="HttpClient"/> whose calls take their timeout from the caller's cancellation token (a store 5 s, a claim and an acknowledgement 20 s); replies are read with a
+    /// 4 MiB limit; nothing here holds a lock or blocks a thread across a call. A non-success status or a transport failure is an exception (the caller logs its <b>type</b>, never the message, which holds an address),
     /// and a <c>store</c> is <b>never retried</b>: it has no key, so a retry of one that completed after the timeout would write the message twice.
     /// </summary>
     internal sealed class OfflineMessageServiceClient : IDisposable
