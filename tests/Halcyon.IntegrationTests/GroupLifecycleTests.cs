@@ -397,6 +397,134 @@ namespace Halcyon.IntegrationTests
             Assert.That(InviteRows(young), Is.EqualTo(1));
         }
 
+        // ---- invitations that name a role ----
+
+        private int InviteTo(MockClientAPI inviter, MockClientAPI invitee, UUID role, out UUID inviteId)
+        {
+            inviteId = UUID.Random();
+            return m_groups.AddAgentToGroupInvite(Request(inviter), inviter.AgentId, inviteId, m_group, role, invitee.AgentId, out _);
+        }
+
+        [Test]
+        public void AnInvitationNamesARoleThatExistsAndThatTheInviterMayGive()
+        {
+            UUID staff = MakeRole("Staff", GroupPowers.Eject | GroupPowers.Invite);
+            MakeRole("Recruiters", GroupPowers.Invite, m_bob);   // Bob may invite, not assign
+
+            Assert.That(InviteTo(m_alice, m_carol, UUID.Random(), out UUID gone), Is.Not.EqualTo((int)Constants.GenericReturnCodes.SUCCESS), "a role that is not in the group");
+            Assert.That(InviteRows(gone), Is.Zero);
+            Assert.That(InviteTo(m_bob, m_carol, staff, out UUID unauthorised), Is.Not.EqualTo((int)Constants.GenericReturnCodes.SUCCESS), "Bob cannot assign a role, so cannot invite into one");
+            Assert.That(InviteRows(unauthorised), Is.Zero);
+            Assert.That(InviteTo(m_alice, m_carol, staff, out UUID good), Is.EqualTo((int)Constants.GenericReturnCodes.SUCCESS));
+            Assert.That(InviteRows(good), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AcceptingAnInvitationToTheOwnersRoleMakesAMemberAndNotAnOwner()
+        {
+            Assert.That(InviteTo(m_alice, m_carol, m_ownerRole, out UUID invite), Is.EqualTo((int)Constants.GenericReturnCodes.SUCCESS), "an owner may offer it");
+
+            Answer(m_carol, invite, InstantMessageDialog.GroupInvitationAccept);
+
+            Assert.That(IsMember(m_carol), Is.True, "she is in the group");
+            Assert.That(Count("SELECT COUNT(*) FROM osgrouprolemembership WHERE GroupID = @g AND AgentID = @a AND RoleID = '" + m_ownerRole + "'", m_carol.AgentId), Is.Zero,
+                "the invitation does not record who sent it, so whether the sender is still an owner cannot be known: the Owners role is given by an owner afterwards");
+            Assert.That(m_carol.Alerts.Concat(m_transfer.Sent.Select(m => m.message)).Any(t => t != null && t.Contains("Owners")), Is.True, "and she is told so");
+        }
+
+        /// <summary>Puts the agent in as many (hidden, real) groups as there may be, and returns the marker their names carry so that it can be undone.</summary>
+        private string InAsManyGroupsAsThereMayBe(MockClientAPI who)
+        {
+            string marker = "Filler" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            for (int i = 0; i < Constants.MaxGroups; i++)
+            {
+                string id = UUID.Random().ToString();
+                Sql("INSERT INTO osgroup (GroupID, Name, Charter, InsigniaID, FounderID, MembershipFee, OpenEnrollment, ShowInList, AllowPublish, MaturePublish, OwnerRoleID) " +
+                    "VALUES (@g, @n, '', @z, @z, 0, '0', 0, 0, 0, @z)", ("@g", id), ("@n", marker + i), ("@z", UUID.Zero.ToString()));
+                Sql("INSERT INTO osgroupmembership (GroupID, AgentID, Contribution, ListInProfile, AcceptNotices, SelectedRoleID) VALUES (@g, @a, 0, 1, 1, @r)",
+                    ("@g", id), ("@a", who.AgentId.ToString()), ("@r", UUID.Zero.ToString()));
+            }
+            return marker;
+        }
+
+        private static void NotInTheFillerGroups(MockClientAPI who, string marker)
+        {
+            Sql("DELETE FROM osgroupmembership WHERE AgentID = @a AND GroupID IN (SELECT GroupID FROM osgroup WHERE Name LIKE @m)", ("@a", who.AgentId.ToString()), ("@m", marker + "%"));
+            Sql("DELETE FROM osgroup WHERE Name LIKE @m", ("@m", marker + "%"));
+        }
+
+        [Test]
+        public void AnAcceptWhoseJoinFailsIsToldSoAndNotThatTheyWereAdded()
+        {
+            UUID invite = Invite(m_carol);
+            string marker = InAsManyGroupsAsThereMayBe(m_carol);
+            m_transfer.Sent.Clear();
+            try
+            {
+                Answer(m_carol, invite, InstantMessageDialog.GroupInvitationAccept);
+
+                Assert.That(IsMember(m_carol), Is.False);
+                Assert.That(m_carol.Alerts, Has.Count.EqualTo(1));
+                Assert.That(m_carol.Alerts[0], Does.Not.Contain("added"));
+                Assert.That(m_transfer.Sent.Where(m => new UUID(m.toAgentID) == m_carol.AgentId && (m.message ?? "").Contains("added")), Is.Empty, "no message that says she was added");
+                Assert.That(InviteRows(invite), Is.EqualTo(1), "the invitation stays, for when she has room");
+            }
+            finally
+            {
+                NotInTheFillerGroups(m_carol, marker);
+            }
+        }
+
+        [Test]
+        public void AnInvitationToARoleThatIsGoneCannotBeAccepted()
+        {
+            UUID staff = MakeRole("Staff", GroupPowers.Invite);
+            UUID invite = UUID.Random();
+            Sql("INSERT INTO osgroupinvite (InviteID, GroupID, RoleID, AgentID) VALUES (@i, @g, @r, @a)", ("@i", invite.ToString()), ("@g", m_group.ToString()), ("@r", UUID.Random().ToString()), ("@a", m_carol.AgentId.ToString()));
+            Assert.That(staff, Is.Not.EqualTo(UUID.Zero));
+
+            Answer(m_carol, invite, InstantMessageDialog.GroupInvitationAccept);
+
+            Assert.That(IsMember(m_carol), Is.False);
+            Assert.That(m_carol.Alerts, Is.EqualTo(new[] { "This invitation is no longer valid." }));
+            Assert.That(InviteRows(invite), Is.Zero);
+        }
+
+        [Test]
+        public void RemovingARoleRemovesItsPendingInvitationsAndMembersSelectionsOfItInOneStroke()
+        {
+            UUID staff = MakeRole("Staff", GroupPowers.Invite, m_bob);
+            Sql("UPDATE osgroupmembership SET SelectedRoleID = @r WHERE GroupID = @g AND AgentID = @a", ("@r", staff.ToString()), ("@g", m_group.ToString()), ("@a", m_bob.AgentId.ToString()));
+            Assert.That(InviteTo(m_alice, m_carol, staff, out UUID invite), Is.EqualTo((int)Constants.GenericReturnCodes.SUCCESS));
+
+            m_module.GroupRoleUpdate(m_alice, m_group, staff, "Staff", "", "", 0, (byte)GroupRoleUpdate.Delete);
+
+            Assert.That(RoleExists(staff), Is.False);
+            Assert.That(InviteRows(invite), Is.Zero, "nobody can accept an invitation to a role that is gone");
+            Assert.That(Convert.ToString(Scalar("SELECT SelectedRoleID FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", ("@g", m_group.ToString()), ("@a", m_bob.AgentId.ToString()))), Is.EqualTo(UUID.Zero.ToString()), "Bob's title falls back to Everyone");
+            Assert.That(Count("SELECT COUNT(*) FROM osgrouprolemembership WHERE GroupID = @g AND AgentID = @a AND RoleID = '" + staff + "'", m_bob.AgentId), Is.Zero);
+        }
+
+        [Test]
+        public void AGroupThatCannotHaveItsFounderLeavesNothingBehind()
+        {
+            MockClientAPI founder = NewAccount("Founder");
+            string marker = InAsManyGroupsAsThereMayBe(founder);
+            string name = "Orphan" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            try
+            {
+                UUID made = m_groups.CreateGroup(Request(founder), name, "charter", true, UUID.Zero, 0, false, false, false, founder.AgentId);
+
+                Assert.That(made, Is.EqualTo(UUID.Zero), "the founder is in as many groups as there may be");
+                Assert.That(Scalar("SELECT COUNT(*) FROM osgroup WHERE Name = @n", ("@n", name)), Is.EqualTo(0L), "no group without an owner");
+                Assert.That(Scalar("SELECT COUNT(*) FROM osrole WHERE Name = 'Owners' AND Description = @d", ("@d", "Owners of " + name)), Is.EqualTo(0L), "and none of its roles");
+            }
+            finally
+            {
+                NotInTheFillerGroups(founder, marker);
+            }
+        }
+
         [Test]
         public void ThePurgeDoesNothingToInvitationsWhenTheLifeIsZero()
         {
@@ -569,8 +697,9 @@ namespace Halcyon.IntegrationTests
         public void TheSearchAnswersAtMostAHundredGroups()
         {
             string token = "Crowd" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            MockClientAPI[] founders = { m_alice, NewAccount("Founder1"), NewAccount("Founder2") };   // one agent may found a hundred groups at most
             for (int i = 0; i < 105; i++)
-                Assert.That(NewGroupNamed(token + " " + i, true), Is.Not.EqualTo(UUID.Zero));
+                Assert.That(m_groups.CreateGroup(Request(founders[i / 50]), token + " " + i, "charter", true, UUID.Zero, 0, false, false, false, founders[i / 50].AgentId), Is.Not.EqualTo(UUID.Zero));
 
             Assert.That(Find(token), Has.Count.EqualTo(100));
         }

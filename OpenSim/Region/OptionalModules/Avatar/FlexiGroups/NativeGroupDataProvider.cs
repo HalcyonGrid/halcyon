@@ -210,7 +210,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 this.AddGroupRole(requestID, groupID, EVERYONE_ROLEID, "Everyone", "Everyone in the group is in the everyone role.", "Member of " + name, (ulong)Constants.DefaultEveryonePowers, true);
                 this.AddGroupRole(requestID, groupID, ownerRoleID, "Owners", "Owners of " + name, "Owner of " + name, (ulong) ownerPowers, true);
-                this.AddAgentToGroup(requestID, founderID, groupID, ownerRoleID, true);
+                if (!this.AddAgentToGroup(requestID, founderID, groupID, ownerRoleID, true))
+                {
+                    // The founder could not be put in (they are in as many groups as there may be, or the database failed): a group nobody owns is
+                    // not left behind. These are the rows made above, by this call's own ids.
+                    m_log.WarnFormat("[GROUPS]: {0} could not be made the owner of a new group; it is removed again", founderID);
+                    Dictionary<string, object> undo = new Dictionary<string, object> { { "?groupID", groupID } };
+                    db.QueryNoResults("DELETE FROM osgrouprolemembership WHERE GroupID = ?groupID", undo);
+                    db.QueryNoResults("DELETE FROM osgroupmembership WHERE GroupID = ?groupID", undo);
+                    db.QueryNoResults("DELETE FROM osrole WHERE GroupID = ?groupID", undo);
+                    db.QueryNoResults("DELETE FROM osgroup WHERE GroupID = ?groupID", undo);
+                    return UUID.Zero;
+                }
                 this.SetAgentGroupSelectedRole(db, founderID, groupID, ownerRoleID);
                 this.SetAgentActiveGroup(requestID, founderID, groupID);
 
@@ -691,15 +702,16 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 parms.Add("?groupID", groupID);
                 parms.Add("?roleID", roleID);
 
-                string query = "DELETE FROM osgrouprolemembership WHERE GroupID = ?groupID AND RoleID = ?roleID";
-                db.QueryNoResults(query, parms);
-
-                query = "UPDATE osgroupmembership SET SelectedRoleID = '" +
-                    EVERYONE_ROLEID.ToString() + "' WHERE GroupID = ?groupID AND SelectedRoleID = ?roleID";
-                db.QueryNoResults(query, parms);
-
-                query = "DELETE FROM osrole WHERE GroupID = ?groupID AND RoleID = ?roleID";
-                return db.QueryNoResults(query, parms) > 0;
+                // One transaction: a role is never half gone (members still in it, a title pointing at it, an invitation to it that can be accepted).
+                using (ITransaction transaction = db.BeginTransaction())
+                {
+                    db.QueryNoResults("DELETE FROM osgrouprolemembership WHERE GroupID = ?groupID AND RoleID = ?roleID", parms);
+                    db.QueryNoResults("UPDATE osgroupmembership SET SelectedRoleID = '" + EVERYONE_ROLEID.ToString() + "' WHERE GroupID = ?groupID AND SelectedRoleID = ?roleID", parms);
+                    db.QueryNoResults("DELETE FROM osgroupinvite WHERE GroupID = ?groupID AND RoleID = ?roleID", parms);
+                    bool removed = db.QueryNoResults("DELETE FROM osrole WHERE GroupID = ?groupID AND RoleID = ?roleID", parms) > 0;
+                    transaction.Commit();
+                    return removed;
+                }
             }
         }
 

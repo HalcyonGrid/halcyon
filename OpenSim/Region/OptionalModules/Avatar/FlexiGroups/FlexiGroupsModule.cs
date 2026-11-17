@@ -627,8 +627,38 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     {
                         if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Received an accept invite notice.");
 
-                        // and the sessionid is the role
-                        m_groupData.AddAgentToGroup(GetClientGroupRequestID(remoteClient), inviteInfo.AgentID, inviteInfo.GroupID, inviteInfo.RoleID, false);
+                        // The invitation names a role (RoleID; Zero is Everyone). Checked again now, because the group may have changed since it was sent.
+                        GroupRequestID inviteRequest = GetClientGroupRequestID(remoteClient);
+                        UUID joinRole = inviteInfo.RoleID;
+                        string joinNote = String.Empty;
+                        if (joinRole != UUID.Zero)
+                        {
+                            GroupRecord inviteGroup = m_groupData.GetGroupRecord(inviteRequest, inviteInfo.GroupID, null);
+                            if (inviteGroup == null || !m_groupData.GetGroupRoles(inviteRequest, inviteInfo.GroupID).Exists(r => r.RoleID == joinRole))
+                            {
+                                // The role was deleted (that also deletes its invitations: this is the one that raced it) or the group is gone.
+                                m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+                                if (remoteClient != null)
+                                    remoteClient.SendAgentAlertMessage(InvitationNoLongerValid, false);
+                                return;
+                            }
+
+                            if (joinRole == inviteGroup.OwnerRoleID)
+                            {
+                                // The invitation does not record who sent it, so that they are still an owner cannot be checked: the invitee joins as a member and
+                                // an owner gives them the Owners role.
+                                joinRole = UUID.Zero;
+                                joinNote = " The Owners role has to be given to you by an owner.";
+                            }
+                        }
+
+                        // The invitation was checked above (it is the invitee's, it is not past its life, its role is there): the join itself still stops at the number of groups.
+                        if (!m_groupData.AddAgentToGroup(inviteRequest, inviteInfo.AgentID, inviteInfo.GroupID, joinRole, true))
+                        {
+                            if (!AlertIfUnavailable(remoteClient) && remoteClient != null)
+                                remoteClient.SendAgentAlertMessage(JoinFailed, false);
+                            return;
+                        }
 
                         GridInstantMessage msg = new GridInstantMessage();
                         msg.imSessionID = UUID.Zero.Guid;
@@ -636,7 +666,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                         msg.toAgentID = inviteInfo.AgentID.Guid;
                         msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
                         msg.fromAgentName = "Groups";
-                        msg.message = string.Format("You have been added to the group.");
+                        msg.message = "You have been added to the group." + joinNote;
                         msg.dialog = (byte)LibreMetaverse.InstantMessageDialog.MessageBox;
                         msg.fromGroup = false;
                         msg.offline = (byte)0;  // don't bother storing this one to fetch on login if user offline
@@ -1671,6 +1701,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         private const string GroupsUnavailable = "Groups are temporarily unavailable. Please try again later.";
         private const string InvitationExpired = "This invitation has expired.";
+        private const string InvitationNoLongerValid = "This invitation is no longer valid.";
+        private const string JoinFailed = "You could not join the group. You may already be in as many groups as there can be.";
         private const string NoticeNotPending = "The notice is no longer pending; open it again from the group's notice list.";
 
         /// <summary>Clears what an earlier request on this thread left, before an action whose failure may be the database's.</summary>
