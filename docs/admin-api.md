@@ -111,6 +111,7 @@ token's scopes do not depend on it, ADR 0036.)
 | `users:read`, `users:write` | Accounts ([below](#accounts-through-the-api)): reading and searching (read); creating, setting a password, blocking, unblocking and deleting (write). A write on an account that holds scopes also needs those scopes ([the takeover rule](#accounts-through-the-api)) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
 | `access:read`, `access:write` | The access routes ([below](#giving-and-taking-access-through-the-api)): who holds which scope and the role templates (read); creating and deleting templates, and granting, applying and removing scopes (write). A service token can hold them only if its creator does |
+| `im:read`, `im:write` | The instant-message bridge's links ([below](#the-instant-message-bridges-links-through-the-api)): listing and reading (read); revoking one (write). Served by the bridge only. **No route creates a link**: a link is made by the resident, in-world |
 | `region:self` | A region process reading the definitions of its own port (`GET /v1/regions/by-port/{port}`, nothing else; ADR 0020). It is the scope of a **region token** made with `POST /v1/regions/{id}/tokens`; never from a login, never in a service token made through `POST /v1/tokens` |
 
 Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
@@ -133,7 +134,7 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 
 | Template | Scopes |
 | --- | --- |
-| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write` |
+| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write` |
 | `observer` | `auth:login`, `regions:read`, `users:read`, `access:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
@@ -339,6 +340,19 @@ curl -sS "$BASE/v1/regions/by-port/9000?format=regionxml" -H "Authorization: Bea
 curl -sS -X PUT $BASE/v1/regions/<the id> -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data '{"enabled": false}'   # offline across restarts
 ```
 
+### The instant-message bridge's links through the API
+
+The bridge (`Halcyon.ImBridge`, [in-world-messaging.md](in-world-messaging.md)) keeps one row per avatar in `im_links`: a **pending** link (an invite was made and has not been used), an **active** one, or a **revoked** one. The `im` group lists and revokes them; it is
+served by the bridge process, on the `[AdminApi]` listener the environment turns on for it, and a token made for it needs `im:read` and, to revoke, `im:write` (`POST /v1/tokens`, as for any service token).
+
+- **No route creates a link.** A resident makes it in-world, by an IM to the service avatar; nothing here does that for them.
+- **A revoke is honest about what it does.** The row becomes `revoked` and **stays**: the phone account's name is never reused, and the avatar cannot ask for a new link until an operator deletes that row (`DELETE FROM im_links WHERE avatarId = '...'` on the core database: a
+  decision, not a route). Messages in both directions stop with the next one, because each message reads the link. **The phone account is left on the XMPP server** for the operator to remove (`ejabberdctl unregister <account> <domain>`; `account` in the answer is its local part), and the
+  phone is not told. A link whose avatar is blocked is revoked by the bridge itself within its sweep interval, with the same state.
+- **A malformed id is `400 invalid_request`, an unknown one `404 link_not_found`**, a database failure `503 unavailable` (the answer never carries the driver's text).
+- **The audit line** is `[ADMIN API]: user <id> token <id> kind <kind> op im.revoke target <avatar id> scope - via - outcome <revoked | already revoked | refused: not found | failed: <exception type>>`: ids and one word, never a name, a phone account or a message.
+- A list shows the `account` of each link, which is a random handle with no relation to the avatar's name; the avatar's name is not in any answer.
+
 ### What a service token gets
 
 The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
@@ -384,12 +398,15 @@ Neither needs a token, nor does `GET /v1/health`.
 | `DELETE /v1/users/{id}/scopes/{scope}` | `access:write` | Removes one scope the caller holds and revokes the account's tokens (`revoked`, and `revocation`: `applied`, `recorded`, `failed`, `no_store` or `not_needed`, [below](#giving-and-taking-access-through-the-api)). `409 last_holder` when no other account that can log in would hold it |
 | `DELETE /v1/users/{id}/scopes` | `access:write` | Removes every scope of the account and revokes its tokens; refused whole (`403`) when the account holds a scope the caller lacks, `409 last_holder` when that would leave a scope with no holder |
 | `GET /v1/scopes/{scope}/holders[?limit=50&offset=0]` | `access:read` | Who holds a scope, by account id, a page at a time (`limit` 1 to 200; `next` is the next offset, or null). `counts` is false for an account that is blocked, missing or **cannot log in** (does not hold `auth:login`) |
+| `GET /v1/im/links[?state=&limit=50&offset=0]` | `im:read` | The links between avatars and phone accounts, a page at a time in avatar-id order (`limit` 1 to 200, `offset` 0 to 100000, `next` is the next offset or null); `state` is `pending`, `active` or `revoked`. Each link: `avatarId`, `account` (the phone account's local part, for removing it on the XMPP server), `state`, `createdAt`, `activatedAt`, `lastUsedAt`, `inviteExpiresAt` (a pending link's) |
+| `GET /v1/im/links/{avatarId}` | `im:read` | One link. `400 invalid_request` for an id that is not a UUID, `404 link_not_found` |
+| `DELETE /v1/im/links/{avatarId}` | `im:write` | Revokes the link: `{avatarId, state: "revoked", changed, note}`; `changed` is false when it was already revoked. The row stays; the phone account is left on the XMPP server and the phone is not told (`note` says so). `404 link_not_found` |
 | `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
 | `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 
 Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users`, `scopes` and `regions`; the account
 routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, the access
-routes, the account routes, the region definitions, `tokens` and `console`. A process with no core database connection serves none of the access, account and region routes.
+routes, the account routes, the region definitions, `tokens` and `console`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -398,7 +415,7 @@ Every error is `{"error": "code", "message": "..."}`. The codes: `invalid_reques
 empty command or an unknown scope), `invalid_template_name` and `unknown_scope` (`400`: a template name that is not 2 to 32 lower-case letters, digits and dashes or is a
 built-in's; a scope that is not exactly one an account may hold, `region:self` included), `bad_request` (`400`: a body that is not the JSON the route takes, an unknown field included),
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
-`forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
+`forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` and `link_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
 `internal_error` (`500`) and `unavailable` (`503`).
 

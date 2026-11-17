@@ -246,6 +246,13 @@ of the store's connection settings to `[SharedStore]` (brief 34); and the decisi
 the scope `auth:login`, the token no longer carries a god level, and `[AdminApi] admin_min_god_level` is gone. The rest of the stage 3 note stands: a service token carries its
 creator's user id and only scopes its creator holds, every route declares its access, every refusal is one answer, and logins are throttled.
 
+## Amendment 3 (2026-11-17, handoff brief 41): the `im` route group and the scopes `im:read` and `im:write`
+
+Point 7's list of scopes gains `im:read` and `im:write`, and point 1's list of route groups gains `im`: the instant-message bridge (ADR messaging/0001) serves it on its own `[AdminApi]` listener, with `GET /v1/im/links`, `GET /v1/im/links/{avatarId}` (`im:read`) and
+`DELETE /v1/im/links/{avatarId}` (`im:write`). Both scopes may be held by a service token and by an account, and the `administrator` role template (every scope an account may hold, as defined when it is applied, except the console's) includes them from the release that adds them,
+which reaches an account only when the template is applied again; `observer` does not. The no-escalation rules are the existing ones and need no change: a scope is a name the caller must hold to hand it on. **No route creates a link**; a revoke keeps the row and leaves the phone
+account on the XMPP server, and its answer says so. Nothing else in this record changes.
+
 ## Note (2026-11-17, handoff brief 34): the store is the grid's, in `[SharedStore]`
 
 The RESP store this record introduced is now a component of the whole grid ([ADR 0034](0034-grid-shared-state-store.md)): its connection plumbing (the parse, the start-up probe of every command family, the eviction warning, the server's clock, the one exception for any client failure, and never logging a connection string) is the project `Halcyon.SharedStore`, which the token store sits on, and the inventory service keeps its capability registrations in the same server. The settings moved with it: `[AdminApi] resp_connection` and `resp_connection_file` are **removed** (a configuration that still sets either stops the API starting, with a message naming `[SharedStore] connection`) and the connection is `[SharedStore] connection` or `connection_file`, with a password accepted only from the environment or the file. `[AdminApi] token_store` has three values: `auto` (the default: follow `[SharedStore]`), `memory` (force it) and `resp` (require it). The token store's behaviour (documents, the not-valid-before marker, the throttle, fail closed, the server's clock) is unchanged and the contract suite passes on memory, Valkey and Garnet as before.
