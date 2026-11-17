@@ -21,6 +21,9 @@ namespace Halcyon.ServiceHost
         /// <summary>The keys <see cref="ReadFrom"/> reads that the command line may also set (<c>-port=8008</c>). The token is not one: a command line is visible to every user of the machine.</summary>
         internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds" };
 
+        /// <summary>The keys that hold a secret, which a settings file may not set (<see cref="ServiceConfiguration"/>): the environment, or a <c>_file</c> key, does.</summary>
+        internal static readonly string[] SecretKeys = { "token", "token_previous" };
+
         private readonly List<string> m_readProblems = new List<string>();
 
         /// <param name="section">The configuration section, as the service's docs name it (<c>OfflineMessages</c>).</param>

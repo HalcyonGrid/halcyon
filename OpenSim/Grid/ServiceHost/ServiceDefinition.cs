@@ -33,5 +33,12 @@ namespace Halcyon.ServiceHost
 
         /// <summary>The service's own keys the command line may set, beyond <c>listen_address</c>, <c>port</c> and <c>shutdown_drain_seconds</c>. Never a secret.</summary>
         public IReadOnlyList<string> CommandLineKeys { get; init; } = Array.Empty<string>();
+
+        /// <summary>
+        /// The service's own keys that hold a secret (a connection string with its password), beyond the host's <c>token</c> and
+        /// <c>token_previous</c>: a settings file that sets one stops start-up, naming the key (never the value), and says to use the
+        /// environment. Only for a key that a service wants to refuse in a file; none by default.
+        /// </summary>
+        public IReadOnlyList<string> SecretKeys { get; init; } = Array.Empty<string>();
     }
 }

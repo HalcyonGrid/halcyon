@@ -79,6 +79,7 @@ namespace Halcyon.OfflineMessages.Tests
             ConfigSource asShipped = ConfigFiles.Open(path);
             Assert.That(asShipped.Configs["OfflineMessages"], Is.Not.Null, "the sample has the [OfflineMessages] section");
             Assert.That(OfflineSettings.FromConfig(asShipped).Problems().Count(), Is.EqualTo(2), "the token and the connection string are the two things an operator must fill in");
+            Assert.That(asShipped.Configs["OfflineMessages"].Get("token"), Is.Null.Or.Empty, "a token is a secret: the sample has none, and a file that has one is refused at start-up");
 
             // ... and every commented-out `#key = value` line is the default the code has: uncomment them all and nothing changes.
             string uncommented = string.Join("\n", File.ReadAllLines(path).Select(line => Regex.Replace(line, @"^(\s*)#(\w+ = )", "$1$2")));

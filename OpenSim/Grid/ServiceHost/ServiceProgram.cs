@@ -49,7 +49,7 @@ namespace Halcyon.ServiceHost
                 XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
             m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Assembly.GetEntryAssembly()?.GetName().Version);
 
-            ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment);
+            ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment, definition.SecretKeys);
             if (config == null)
                 return ServiceExitCodes.BadConfiguration;
 

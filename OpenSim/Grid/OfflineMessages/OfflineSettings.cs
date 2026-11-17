@@ -8,7 +8,8 @@ namespace Halcyon.OfflineMessages
     /// <summary>
     /// What <c>offlinemessages.toml</c> says (brief 37 decision 12), read through Halcyon.Configuration (ADR 0016), so
     /// <c>HALCYON__OFFLINEMESSAGES__TOKEN</c> and the other environment variables override the file. The keys every service has
-    /// (<c>listen_address</c>, <c>port</c>, <c>token</c>, <c>shutdown_drain_seconds</c>) come from <see cref="ServiceSettings"/>.
+    /// (<c>listen_address</c>, <c>port</c>, <c>token</c> or <c>token_file</c>, <c>token_previous</c>, <c>shutdown_drain_seconds</c>) come from
+    /// <see cref="ServiceSettings"/>. The token is a secret: only the environment or a file it names, never <c>offlinemessages.toml</c>.
     /// There is no <c>enabled</c> key: a grid turns offline messages off by not starting the process.
     /// </summary>
     public sealed class OfflineSettings : ServiceSettings

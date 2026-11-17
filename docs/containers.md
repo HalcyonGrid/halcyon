@@ -158,7 +158,7 @@ its own and a shifted port, so it can run beside a grid that holds 8004.
 `Halcyon.ServiceHost` ([service-host.md](service-host.md)), and the template for the ones after it. It has **one port, 8008**, which
 the regions call and the health endpoints answer on; **never publish it** (the Compose file does not). It reads
 `/config/offlinemessages.toml` and `HALCYON__OFFLINEMESSAGES__*` variables over it; the token (`HALCYON_OFFLINE_TOKEN`, the same
-secret the regions get as `HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`) and the core database's connection string are the two settings
+secret the regions get as `HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`; the service takes it from the environment or a mounted file named by `token_file`, never from `offlinemessages.toml`) and the core database's connection string are the two settings
 it cannot default, and it will not start without them (exit code 1, one fatal log line each). It starts after the schema step and
 **no region waits for it**: a region starts without it and its offline message module copes with it being away. A grid that does not want
 the feature leaves the service out. So far (stage 1 of the brief) the service is empty: it answers the health endpoints and

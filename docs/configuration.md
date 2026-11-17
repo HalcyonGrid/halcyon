@@ -780,7 +780,9 @@ setting and the exit code is 1. So far the service has only the keys below; the 
 | --- | --- | --- |
 | `listen_address` | `*` | The address it binds to; `*` is every address. |
 | `port` | `8008` | The port the regions call and the health endpoints answer on. Internal: never publish it. |
-| `token` | none | The token every region sends as `Authorization: Bearer`; equal to each region's `[Messaging] OfflineMessageToken`. Required, at least 16 characters; the service does not start without it. Never logged, never in a URL. |
+| `token` | none | The token every region sends as `Authorization: Bearer`; equal to each region's `[Messaging] OfflineMessageToken`. Required, 24 to 512 characters, no spaces, not one character repeated; the service does not start without it. **A secret: accepted only from the environment (`HALCYON__OFFLINEMESSAGES__TOKEN`) or from `token_file`; a `token` written in `offlinemessages.toml` stops start-up** (exit 1, the message names the key, never the value). Never logged, never in a URL. |
+| `token_file` | none | Instead of `token`: the path of a file that holds only the token (a mounted Kubernetes or Compose secret). Read once; the trailing newline is stripped; a relative path is relative to the configuration directory. |
+| `token_previous`, `token_previous_file` | none | The token a rotation replaces, accepted beside `token` until it is removed (the same two sources). See "Rotating the token" in [service-host.md](service-host.md). |
 | `core_connection_string` | none | The MySQL connection string of the core database (where `offlines` is). Required. |
 | `shutdown_drain_seconds` | `0` | How long it keeps serving after SIGTERM with readiness already `503`, before the listeners stop: a few seconds more than the balancer's poll interval when there are several copies. |
 

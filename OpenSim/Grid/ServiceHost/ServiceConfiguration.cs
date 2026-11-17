@@ -27,8 +27,10 @@ namespace Halcyon.ServiceHost
         /// <param name="logTag">The tag of the log lines.</param>
         /// <param name="environment">The environment variables, normally <c>Environment.GetEnvironmentVariables()</c>.</param>
         /// <returns>The merged configuration, or null when the file exists and cannot be read (already logged as fatal).</returns>
+        /// <param name="secretKeys">The service's own keys that hold a secret (a connection string with a password), beyond the host's
+        /// <c>token</c> and <c>token_previous</c>. None of them may be written in the file.</param>
         public static ConfigSource Load(string[] args, string section, IEnumerable<string> commandLineKeys, string configFileName, string logTag,
-            IDictionary environment)
+            IDictionary environment, IEnumerable<string> secretKeys = null)
         {
             ArgvConfigSource argv;
             string configPath;
@@ -64,12 +66,43 @@ namespace Halcyon.ServiceHost
                 return null;
             }
 
+            // Before the layers are merged, so that what the file says is what is judged: the environment may set a secret, the file may not.
+            if (!SecretsAreOutOfTheFile(config, configPath, section, logTag, ServiceSettings.SecretKeys.Concat(secretKeys ?? Array.Empty<string>())))
+                return null;
+
             config.Merge(new EnvironmentConfigSource(environment));
             foreach (string name in EnvironmentConfigSource.NamesIn(environment).OrderBy(n => n, StringComparer.Ordinal))
                 m_log.InfoFormat("[{0}]: Configuration layer: environment variable {1}", logTag, name);
 
             config.Merge(argv);
             return config;
+        }
+
+        /// <summary>
+        /// A secret is accepted from the environment, or from a file a <c>key_file</c> names (a mounted Kubernetes or Compose secret), and
+        /// never from the settings file: a settings file is copied, committed, backed up and read by whoever can read the directory
+        /// (ADR 0016 point 4; the admin API refuses a password in a file the same way). The message names the key and never the value.
+        /// An empty value is not a secret, so a sample that ships <c>token = ""</c> is not refused.
+        /// </summary>
+        private static bool SecretsAreOutOfTheFile(IConfigSource file, string path, string section, string logTag, IEnumerable<string> secretKeys)
+        {
+            IConfig config = file.Configs[section];
+            if (config == null)
+                return true;
+
+            bool clean = true;
+            foreach (string key in secretKeys)
+            {
+                if (String.IsNullOrEmpty(config.Get(key)))
+                    continue;
+
+                m_log.FatalFormat("[{0}]: {1} sets {2} in [{3}]. A secret is not accepted from a settings file, which is copied, backed up and read by anyone who can "
+                    + "read the directory. Set {4} in the environment, or put it in a file of its own (a mounted secret) and name that file with {2}_file.",
+                    logTag, path, key, section, EnvironmentConfigSource.VariableName(section, key));
+                clean = false;
+            }
+
+            return clean;
         }
     }
 }

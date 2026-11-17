@@ -33,6 +33,8 @@ namespace Halcyon.ServiceHost.Tests
 
             m_directory = Path.Combine(Path.GetTempPath(), "halcyon-servicehost-process-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(m_directory);
+            // A mounted secret: the token in a file of its own, with the newline an editor adds.
+            File.WriteAllText(Path.Combine(m_directory, "token"), Token + "\n");
         }
 
         [TearDown]
@@ -58,12 +60,12 @@ namespace Halcyon.ServiceHost.Tests
             return process;
         }
 
-        private static string Toml(int port, int drainSeconds = 0)
+        private string Toml(int port, int drainSeconds = 0)
         {
             return "[OfflineMessages]\n" +
                 "listen_address = \"127.0.0.1\"\n" +
                 "port = " + port + "\n" +
-                "token = \"" + Token + "\"\n" +
+                "token_file = \"" + Path.Combine(m_directory, "token") + "\"\n" +
                 "core_connection_string = \"" + Connection + "\"\n" +
                 "shutdown_drain_seconds = " + drainSeconds + "\n";
         }
@@ -228,6 +230,28 @@ namespace Halcyon.ServiceHost.Tests
 
             AssertEndedCleanly(process, 4);
             Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("InvalidOperationException"));
+        }
+
+        [Test]
+        public void ATokenWrittenInTheSettingsFileIsRefusedAtStartUpNamingTheKeyAndNeverTheValue()
+        {
+            ChildProcess process = Start(Toml(ChildProcess.FreeTcpPort()).Replace("token_file = ", "token = \"" + Token + "\"\n#token_file = "));
+
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(30)), Is.True, process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(1), process.OutputTail());
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("sets token in [OfflineMessages]").And.Contain("HALCYON__OFFLINEMESSAGES__TOKEN").And.Contain("token_file"));
+            Assert.That(process.Output(), Does.Not.Contain(Token));
+        }
+
+        [Test]
+        public async Task ATokenInAMountedFileIsReadOnceWithItsNewlineStrippedAndTheServiceAnswersToIt()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start(Toml(port));
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            Assert.That(await Status("http://127.0.0.1:" + port + "/offline/v1/status", true), Is.EqualTo(200), process.OutputTail());
+            Assert.That(process.Output(), Does.Not.Contain(Token));
         }
 
         [Test]

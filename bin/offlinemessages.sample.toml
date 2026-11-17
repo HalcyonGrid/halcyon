@@ -19,8 +19,18 @@
     #port = 8008
 
     # The token every region sends with each call, as "Authorization: Bearer <token>"; it must match [Messaging] OfflineMessageToken
-    # in each region's Halcyon.toml. Required, at least 16 characters. Anyone who knows it can store a message for any account.
-    token = ""
+    # in each region's Halcyon.toml. Required, 24 to 512 characters with no space, and not one character repeated. Anyone who knows
+    # it can store a message for any account, so it is a SECRET and is NOT accepted in this file: a token written here stops the
+    # service at start-up. Give it one of two ways:
+    #   - the environment: HALCYON__OFFLINEMESSAGES__TOKEN (what a container gets), or
+    #   - a file of its own that holds only the token (a mounted Kubernetes or Compose secret; its trailing newline is ignored,
+    #     it is read once at start-up, a relative path is relative to the configuration directory):
+    # token_file = "/run/secrets/halcyon_offline_token"
+
+    # Rotating the token without a gap: set the new one as the token and the old one as the previous token, restart the copies and
+    # the regions in any order, then remove the previous one (docs/service-host.md, "Rotating the token"). The same two ways:
+    # HALCYON__OFFLINEMESSAGES__TOKEN_PREVIOUS, or
+    # token_previous_file = "/run/secrets/halcyon_offline_token_previous"
 
     # The MySQL connection string of the grid's core database (where the offlines table is): the regions' [Startup]
     # core_connection_string. Required.

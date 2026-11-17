@@ -263,6 +263,9 @@ services:
   offlinemessages:
     <<: *halcyon-service
     image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-offlinemessages:${HALCYON_TAG:-dev}
+    # The token is a secret: the service takes it from the environment or from a mounted file (token_file), and refuses one written in
+    # offlinemessages.toml. A real grid sets HALCYON_OFFLINE_TOKEN (24 characters or more, random) or mounts a Compose secret and sets
+    # HALCYON__OFFLINEMESSAGES__TOKEN_FILE; to rotate it, see docs/service-host.md.
     environment:
       HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
       HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
