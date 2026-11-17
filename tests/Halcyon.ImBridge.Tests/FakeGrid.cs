@@ -356,16 +356,16 @@ namespace Halcyon.ImBridge.Tests
             }
         }
 
-        public override Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
+        public override Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken, bool onlineOnly = true)
         {
             Fail();
             lock (FriendRows)
             {
                 IEnumerable<OnlineFriend> rows = FriendRows
-                    .Where(r => r.Online)
+                    .Where(r => r.Online || !onlineOnly)
                     .Select(r => (Row: r, Link: LinkOf(r.Owner)))
                     .Where(x => x.Link != null && x.Link.State == LinkState.Active && !(Accounts.TryGetValue(x.Row.Owner, out AccountInfo info) && info.Blocked))
-                    .Select(x => new OnlineFriend(x.Row.Owner, x.Link.Account, x.Row.Friend, x.Row.First, x.Row.Last))
+                    .Select(x => new OnlineFriend(x.Row.Owner, x.Link.Account, x.Row.Friend, x.Row.First, x.Row.Last, x.Row.Online))
                     .OrderBy(f => f.Avatar.ToString("D"), StringComparer.Ordinal).ThenBy(f => f.Friend.ToString("D"), StringComparer.Ordinal);
                 if (afterAvatar != null)
                 {

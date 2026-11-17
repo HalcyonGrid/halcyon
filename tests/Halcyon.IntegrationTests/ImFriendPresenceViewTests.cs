@@ -255,6 +255,31 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task AFullReadAlsoReturnsTheFriendsWhoAreOfflineOrHidTheirStatusWithTheirStateSoTheFirstPassAfterAStartCanSayWhatIsTrue()
+        {
+            ImStore store = new ImStore(HalcyonDatabase.CoreConnectionString);
+            Guid resident = NewUser("Resident"), online = NewUser("On"), away = NewUser("Away"), hides = NewUser("Hides");
+            foreach (Guid friend in new[] { online, away, hides })
+                Friends(resident, friend, 1);
+            Friends(online, resident, 1);
+            Online(online, true);
+            Friends(away, resident, 1);
+            Online(away, false);
+            Friends(hides, resident, 0);
+            Online(hides, true);
+            Link(resident, 1);
+
+            var onlyOnline = (await store.GetOnlineFriendsOfLinkedAsync(null, null, 5000, None)).Where(r => r.Avatar == resident).ToArray();
+            var everyone = (await store.GetOnlineFriendsOfLinkedAsync(null, null, 5000, None, onlineOnly: false)).Where(r => r.Avatar == resident).ToDictionary(r => r.Friend);
+
+            Assert.That(onlyOnline.Select(r => r.Friend), Is.EqualTo(new[] { online }));
+            Assert.That(everyone.Keys, Is.EquivalentTo(new[] { online, away, hides }));
+            Assert.That(everyone[online].Online, Is.True);
+            Assert.That(everyone[away].Online, Is.False);
+            Assert.That(everyone[hides].Online, Is.False, "logged in but did not grant the right: offline here");
+        }
+
+        [Test]
         public async Task OneFriendshipIsReadByTheTwoAvatarsAsTheViewShowsItAndANonFriendIsNull()
         {
             ImStore store = new ImStore(HalcyonDatabase.CoreConnectionString);

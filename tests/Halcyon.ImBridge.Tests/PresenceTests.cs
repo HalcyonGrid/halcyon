@@ -204,7 +204,8 @@ namespace Halcyon.ImBridge.Tests
             string[] first = await Poll();
             string[] second = await Poll();
 
-            Assert.That(first, Is.EquivalentTo(new[] { "available bob.builder -> a-abc12345", "available " + m_zoe.Id.ToString("D") + " -> a-abc12345" }), "Carol is offline: there is nothing to say yet");
+            Assert.That(first, Is.EquivalentTo(new[] { "available bob.builder -> a-abc12345", "available " + m_zoe.Id.ToString("D") + " -> a-abc12345", "unavailable carol.offline -> a-abc12345" }),
+                "the first pass after a start says what is true for every friend, so a phone never keeps a state an earlier process told it");
             Assert.That(second, Is.Empty);
         }
 
@@ -255,7 +256,7 @@ namespace Halcyon.ImBridge.Tests
 
             string[] again = await Poll(restarted);
 
-            Assert.That(again, Has.Length.EqualTo(2), "no state of its own: it says what is true now, once");
+            Assert.That(again, Has.Length.EqualTo(3), "no state of its own: it says what is true now, once, for every friend (Carol is told offline)");
             Assert.That(await Poll(restarted), Is.Empty);
             Assert.That(await Poll(), Is.Empty, "the first copy has nothing new to say");
         }
@@ -272,6 +273,33 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(await Poll(), Is.Empty);
             m_store.SetFriendOnline(m_alice.Id, m_carol.Id, true);
             Assert.That(await Poll(), Is.Empty, "and nothing more reaches it");
+        }
+
+        [Test]
+        public async Task AFriendWhoWentOfflineWhileTheBridgeWasDownIsToldUnavailableByTheFirstPassOfTheNextCopy()
+        {
+            await Poll();                                                    // the old process told the phone Bob is online
+            m_store.SetFriendOnline(m_alice.Id, m_bob.Id, false);           // he logged out while it was down
+            BridgeMessenger restarted = NewCopy();
+
+            string[] sent = await Poll(restarted);
+
+            Assert.That(sent, Does.Contain("unavailable bob.builder -> a-abc12345"));
+            Assert.That(sent, Does.Not.Contain("available bob.builder -> a-abc12345"));
+            Assert.That(await Poll(restarted), Is.Empty);
+        }
+
+        [Test]
+        public async Task AFriendWhoIsRenamedWhileOnlineIsToldUnavailableAtTheOldContactBeforeAvailableAtTheNewOne()
+        {
+            await Poll();
+            m_store.FriendRows.RemoveAll(r => r.Friend == m_bob.Id);
+            m_store.FriendRows.Add((m_alice.Id, m_bob.Id, "Robert", "Builder", true));
+
+            string[] sent = await Poll();
+
+            Assert.That(sent, Is.EqualTo(new[] { "unavailable bob.builder -> a-abc12345", "available robert.builder -> a-abc12345" }), "the old contact does not stay online on the phone");
+            Assert.That(await Poll(), Is.Empty);
         }
 
         [Test]
