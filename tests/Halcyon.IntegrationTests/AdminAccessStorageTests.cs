@@ -104,7 +104,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(refused.LastHolderOf, Is.EqualTo(scope));
             Assert.That(refused.Removed, Is.Empty);
-            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { "regions:read", scope }), "whole request refused: nothing changed");
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { scope, "regions:read" }), "whole request refused: nothing changed (by scope)");
 
             access.Grant(other, new[] { scope }, Operator, null);
             GuardedRemoval allowed = access.RemoveGuarded(only, new[] { "regions:read", scope });

@@ -280,6 +280,22 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void AConfigurationThatStillSetsTheRemovedMinimumGodLevelGetsOneWarningAndNoError()
+        {
+            using LogCapture log = new LogCapture();
+
+            AdminApiServer server = AdminApiServer.FromConfig(TomlConfigSource.Parse("[AdminApi]\nenabled = false\nadmin_min_god_level = 200\n", "test.toml"), null);
+
+            Assert.That(server, Is.Null, "the API is off here; the key is not what stops anything");
+            Assert.That(log.Lines.Count(l => l.Contains("admin_min_god_level is removed")), Is.EqualTo(1));
+            Assert.That(log.Lines.First(l => l.Contains("admin_min_god_level is removed")), Does.Contain("scopes an account was granted"));
+
+            using LogCapture quiet = new LogCapture();
+            AdminApiServer.FromConfig(TomlConfigSource.Parse("[AdminApi]\nenabled = false\n", "test.toml"), null);
+            Assert.That(quiet.Lines, Has.None.Contains("admin_min_god_level"), "no warning without the key");
+        }
+
+        [Test]
         public void SessionLengthsBelowOneAreProblems()
         {
             string[] problems = ProblemsOf("[AdminApi]\nsession_idle_minutes = 0\nsession_absolute_hours = 0\n");

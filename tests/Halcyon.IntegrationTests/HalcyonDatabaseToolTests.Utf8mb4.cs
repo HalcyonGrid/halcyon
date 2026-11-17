@@ -312,7 +312,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Duplicate entry"));
-            Assert.That(result.Output, Does.Contain("SELECT Owner").And.Contain("rename one"), "the tool says how to find the colliding rows and what to do");
+            Assert.That(result.Output, Does.Contain("SELECT a.Owner").And.Contain("rename one"), "the tool says how to find the colliding rows and what to do");
             Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'botappearance' AND column_name = 'OutfitName'"),
                 Is.EqualTo(new[] { "utf8mb3" }), "the failed ALTER left the column as it was");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
