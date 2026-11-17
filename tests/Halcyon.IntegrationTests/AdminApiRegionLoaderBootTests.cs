@@ -26,8 +26,8 @@ namespace Halcyon.IntegrationTests
     /// <summary>
     /// <c>region_info_source = "adminapi"</c> end to end (ADR 0020 point 2, handoff brief 11 stage 2): the real simulator executable, with the region's definition in the core database
     /// (MySQL container) and read through the region definition routes, the token in a Valkey container (the RESP store a grid shares between processes). The simulator is
-    /// standalone, so only the way it gets its region differs from <see cref="SimulatorBootTests"/>: the definition, not a file, says what region it creates, and a process with
-    /// a wrong or refused definition does not start one.
+    /// a grid region (the grid servers run once for the fixture; before ADR 0040 it was standalone), so only the way it gets its region differs from <see cref="SimulatorBootTests"/>:
+    /// the definition, not a file, says what region it creates, and a process with a wrong or refused definition does not start one.
     /// </summary>
     [TestFixture]
     public class AdminApiRegionLoaderBootTests
@@ -42,8 +42,8 @@ namespace Halcyon.IntegrationTests
         private string m_admin;
         private string m_url;
 
+        private TestGrid m_grid;
         private Guid m_owner;
-        private string m_runDirectory;
         private ChildProcess m_simulator;
         private readonly List<Guid> m_created = new List<Guid>();
 
@@ -69,6 +69,8 @@ namespace Halcyon.IntegrationTests
             m_url = m_server.Addresses.First();
             m_http = new HttpClient { BaseAddress = new Uri(m_url), Timeout = TimeSpan.FromSeconds(60) };
 
+            m_grid = await TestGrid.Start();
+
             // The region's owner is an account that exists, as in a real grid: the simulator looks it up and makes no account of its own.
             m_owner = WebsiteAccountTests.RegisterLikeTheWebsite("Bootowner", WebsiteAccountTests.UniqueSurname(), "boot-owner-password", "boot-owner@example.org").Guid;
 
@@ -82,6 +84,7 @@ namespace Halcyon.IntegrationTests
         [OneTimeTearDown]
         public async Task Stop()
         {
+            m_grid?.Dispose();
             m_http?.Dispose();
             m_server?.Dispose();
             m_store?.Dispose();
@@ -94,10 +97,6 @@ namespace Halcyon.IntegrationTests
         {
             m_simulator?.Dispose();
             m_simulator = null;
-            if (m_runDirectory != null && Directory.Exists(m_runDirectory))
-            {
-                try { Directory.Delete(m_runDirectory, true); } catch (IOException) { }
-            }
 
             foreach (Guid id in m_created)
                 m_definitions.Delete(id);
@@ -133,13 +132,6 @@ namespace Halcyon.IntegrationTests
         private void StartTheSimulator(int httpPort, int regionPort, string token, IDictionary<string, string> extraEnvironment = null)
         {
             Dictionary<string, string> environment = new Dictionary<string, string>();
-            m_runDirectory = SimulatorRunDirectory.Create(httpPort, regionPort, null, null, Guid.NewGuid(), environment, config =>
-            {
-                IConfig startup = config.Configs["Startup"];
-                startup.Set("region_info_source", "adminapi");
-                startup.Set("adminapi_url", m_url);
-                startup.Set("adminapi_attempts", 2);
-            }, regionName: "The Region In The File");
             environment[EnvironmentConfigSource.VariableName("Startup", "adminapi_token")] = token;
             if (extraEnvironment != null)
             {
@@ -147,8 +139,15 @@ namespace Halcyon.IntegrationTests
                     environment[pair.Key] = pair.Value;
             }
 
-            Assert.That(File.ReadAllText(Path.Combine(m_runDirectory, "Halcyon.toml")), Does.Not.Contain(token), "the token is in the environment, never in the file");
-            m_simulator = new ChildProcess("Halcyon", "Halcyon", m_runDirectory, new[] { "-background=true" }, environment);
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), null, config =>
+            {
+                IConfig startup = config.Configs["Startup"];
+                startup.Set("region_info_source", "adminapi");
+                startup.Set("adminapi_url", m_url);
+                startup.Set("adminapi_attempts", 2);
+            }, regionName: "The Region In The File", environment: environment, regionPort: regionPort);
+
+            Assert.That(File.ReadAllText(Path.Combine(m_grid.RunDirectoryOf(m_simulator), "Halcyon.toml")), Does.Not.Contain(token), "the token is in the environment, never in the file");
         }
 
         [Test]
@@ -160,7 +159,7 @@ namespace Halcyon.IntegrationTests
 
             StartTheSimulator(httpPort, regionPort, token);
 
-            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/health/live", TimeSpan.FromSeconds(120));
             await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
             await Task.Delay(TimeSpan.FromSeconds(10));
 
@@ -199,7 +198,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_simulator.HasExited, Is.False, m_simulator.OutputTail());
             Assert.That(output, Does.Contain("[LOADREGIONS]: The region source lists no region to start, so this process starts with none").And.Contain("serving 0 region"), m_simulator.OutputTail());
             Assert.That(output, Does.Not.Contain("APPLICATION EXCEPTION DETECTED").And.Not.Contain("Unhandled exception"), m_simulator.OutputTail());
-            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/get_grid_info", TimeSpan.FromSeconds(60));
+            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/health/live", TimeSpan.FromSeconds(60));
         }
 
         [Test]
