@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
 
@@ -60,6 +61,52 @@ namespace Halcyon.Region.Tests.Groups
         {
             Assert.That(GroupText.Name(typed), Is.EqualTo(stored));
             Assert.That(GroupText.Body(typed), Is.EqualTo(stored));
+        }
+
+        // Review F1: a joiner between two letters is invisible, so "Adm" + joiner + "ins" would read as "Admins" and not be the same name.
+        [TestCase("Adm\u200Dins", "Admins", Description = "Latin")]
+        [TestCase("\u0410\u0434\u200D\u043C\u0438\u043D", "\u0410\u0434\u043C\u0438\u043D", Description = "Cyrillic")]
+        [TestCase("\u0391\u200D\u0392", "\u0391\u0392", Description = "Greek")]
+        [TestCase("a1\u200D2b", "a12b", Description = "between digits")]
+        [TestCase("a\u200D1", "a1", Description = "letter and digit")]
+        [TestCase("\u4E2D\u200D\u6587", "\u4E2D\u6587", Description = "Han")]
+        [TestCase("a \u200D b", "a  b", Description = "spaces")]
+        public void AZeroWidthJoinerBetweenLettersAndDigitsIsDropped(string typed, string stored)
+        {
+            Assert.That(GroupText.Name(typed), Is.EqualTo(stored));
+            Assert.That(GroupText.Body(typed), Is.EqualTo(stored));
+        }
+
+        [Test]
+        public void ANameWithAJoinerBetweenLettersIsTheSameNameAsWithout()
+        {
+            Assert.That(GroupText.Name("Adm\u200Dins"), Is.EqualTo(GroupText.Name("Admins")));
+        }
+
+        [TestCase("\u0915\u094D\u200D\u0937", Description = "Devanagari: ka, virama, joiner, ssa (a combining mark before it)")]
+        [TestCase("\u0D2F\u200D\u0D3E", Description = "a combining spacing mark after it")]
+        [TestCase("a\uFE0F\u200D\U0001F525", Description = "a variation selector before it")]
+        [TestCase("a\u200D\U0001F468", Description = "a pictograph after it")]
+        [TestCase("\U0001F468\u200D b", Description = "a pictograph before it")]
+        [TestCase("\U0001F466\U0001F3FB\u200D\U0001F467", Description = "an emoji modifier before it")]
+        [TestCase("\U0001F1E6\u200D\U0001F1E7", Description = "regional indicators")]
+        [TestCase("\u2764\u200D\U0001F525", Description = "a dingbat heart")]
+        public void AZeroWidthJoinerBesideAnEmojiAVariationSelectorOrACombiningMarkIsKept(string typed)
+        {
+            Assert.That(GroupText.Name(typed), Is.EqualTo(typed));
+        }
+
+        [Test]
+        public void NoMoreThanTenJoinersAreKeptInOneString()
+        {
+            string person = "\U0001F468";
+            string text = string.Concat(Enumerable.Repeat(person + "\u200D", 12)) + person;
+
+            string stored = GroupText.Name(text);
+
+            Assert.That(stored.Count(c => c == '\u200D'), Is.EqualTo(10), "twelve typed, ten kept");
+            Assert.That(stored.Replace("\u200D", ""), Is.EqualTo(string.Concat(Enumerable.Repeat(person, 13))), "everything else stays");
+            Assert.That(GroupText.Body(text).Count(c => c == '\u200D'), Is.EqualTo(10));
         }
 
         [Test]
