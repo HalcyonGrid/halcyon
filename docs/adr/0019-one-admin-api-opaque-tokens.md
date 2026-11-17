@@ -238,3 +238,10 @@ until then the passthrough is always on, `console:execute` equals every scope, a
 scopes when the typed routes exist); the real client address behind a proxy for the login throttle (brief 35 stage 2); the move
 of the store's connection settings to `[SharedStore]` (brief 34); and the decisions the stage 5 note leaves to the owner
 (`[Network] SSLCertFile`, a console group on the messaging server).
+
+## Note (2026-11-16, handoff brief 44): who gets which scope is now ADR 0036
+
+[ADR 0036](0036-admin-api-access-by-granted-scopes.md) replaces "The login scope table" of the stage 3 note above and the rule that `console:read` needs god level 250
+(review of stage 4): an account holds the scopes it was granted (applied from role templates, which are copies, so editing a template changes no account), logging in is
+the scope `auth:login`, the token no longer carries a god level, and `[AdminApi] admin_min_god_level` is gone. The rest of the stage 3 note stands: a service token carries its
+creator's user id and only scopes its creator holds, every route declares its access, every refusal is one answer, and logins are throttled.
