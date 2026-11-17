@@ -610,9 +610,6 @@
     # Leave unset to use the core database. Set it only to keep group data in another MySQL database.
     #NativeProviderConnString = ""
 
-    # "Default" runs a stub with one fake group, for tests; never use it on a grid.
-    #Module = "Default"
-
     # This makes the XmlRpcGroups modules very chatty on the console.
     XmlRpcDebugEnabled     = false
 

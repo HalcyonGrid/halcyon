@@ -3,15 +3,15 @@ using System.Reflection;
 using Halcyon.Configuration;
 using InWorldz.Testing;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.Avatar.Groups;
 using OpenSim.Region.Framework.Scenes;
+using OpenSim.Region.FrameworkTests.CoreModules;
 using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
     /// Groups work with no [Groups] section (brief 38, decision 2): the core database is the default store, and the three modules
-    /// that read the section (the groups module, group chat, and the stub) agree on which of them runs. A group data store that
+    /// that read the section (the groups module and group chat) agree on which of them runs. A group data store that
     /// cannot be opened is a start-up error that names the setting and never prints the connection string (decision 3).
     /// </summary>
     [TestFixture]
@@ -77,21 +77,39 @@ namespace Halcyon.Region.Tests.Groups
             Assert.That(GroupsSettings.Enabled(With("[Groups]\nEnabled = false\n")), Is.False);
         }
 
-        [TestCase("", true, false)]
-        [TestCase("[Groups]\n", true, false)]
-        [TestCase("[Groups]\nEnabled = true\n", true, false)]
-        [TestCase("[Groups]\nModule = \"FlexiGroups\"\n", true, false)]
-        [TestCase("[Groups]\nModule = \"Default\"\n", false, true)]
-        [TestCase("[Groups]\nEnabled = false\n", false, false)]
-        [TestCase("[Groups]\nEnabled = false\nModule = \"Default\"\n", false, false)]
-        [TestCase("[Groups]\nModule = \"Nonsense\"\n", false, false)]
-        public void TheThreeModulesAgreeOnWhichOneRuns(string groups, bool flexi, bool stub)
+        [TestCase("", true)]
+        [TestCase("[Groups]\n", true)]
+        [TestCase("[Groups]\nEnabled = true\n", true)]
+        [TestCase("[Groups]\nModule = \"FlexiGroups\"\n", true)]
+        [TestCase("[Groups]\nEnabled = false\n", false)]
+        [TestCase("[Groups]\nModule = \"Nonsense\"\n", false)]
+        public void TheTwoModulesAgreeOnWhetherGroupsRun(string groups, bool runs)
         {
             IConfigSource config = With(CoreString(Unreachable) + groups);
 
-            Assert.That(FlexiGroupsRuns(config), Is.EqualTo(flexi), "FlexiGroupsModule");
-            Assert.That(MessagingRuns(config), Is.EqualTo(flexi), "XmlRpcGroupsMessaging");
-            Assert.That(StubRuns(config), Is.EqualTo(stub), "the stub GroupsModule");
+            Assert.That(FlexiGroupsRuns(config), Is.EqualTo(runs), "FlexiGroupsModule");
+            Assert.That(MessagingRuns(config), Is.EqualTo(runs), "XmlRpcGroupsMessaging");
+        }
+
+        /// <summary>
+        /// The stub groups module (one fake group, <c>Module = "Default"</c>) is gone: the value is an unknown module like any
+        /// other, groups are off, and the log says that FlexiGroups is the only one.
+        /// </summary>
+        [TestCase("Default")]
+        [TestCase("Nonsense")]
+        public void AnUnknownGroupsModuleTurnsGroupsOffAndNamesTheOnlyValidOne(string module)
+        {
+            IConfigSource config = With(CoreString(Unreachable) + "[Groups]\nModule = \"" + module + "\"\n");
+
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Error))
+            {
+                Assert.That(FlexiGroupsRuns(config), Is.False);
+                Assert.That(MessagingRuns(config), Is.False);
+
+                string message = string.Join("\n", log.Messages);
+                Assert.That(message, Does.Contain("\"" + module + "\" is not known"), message);
+                Assert.That(message, Does.Contain("The only valid value is FlexiGroups."), "the stub is gone, so it is not offered: " + message);
+            }
         }
 
         /// <summary>The module is on when it is enabled, even if what it does next is refuse to start.</summary>
@@ -115,14 +133,6 @@ namespace Halcyon.Region.Tests.Groups
             XmlRpcGroupsMessaging module = new XmlRpcGroupsMessaging();
             module.Initialize(config);
             return (bool)typeof(XmlRpcGroupsMessaging).GetField("m_groupMessagingEnabled", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(module);
-        }
-
-        private bool StubRuns(IConfigSource config)
-        {
-            GroupsModule module = new GroupsModule();
-            module.Initialize(m_scene, config);
-            System.Collections.ICollection scenes = (System.Collections.ICollection)typeof(GroupsModule).GetField("m_SceneList", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(module);
-            return scenes.Count > 0;
         }
 
         // ---- start-up refusals ----

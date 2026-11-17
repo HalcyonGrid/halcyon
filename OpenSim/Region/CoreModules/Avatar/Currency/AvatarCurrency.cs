@@ -106,15 +106,27 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
         public void Initialize(Scene scene, IConfigSource config)
         {
             IConfig economyConfig = config.Configs["Economy"];
-            string connstr = economyConfig.GetString("EconomyConnString", String.Empty);
-            if (connstr.Length <= 0) // EconomyConnString not found or blank, try the connection string this code previously used.
+            string connstr = String.Empty;
+            if (economyConfig == null)
             {
-                m_log.Info("[CURRENCY] EconomyConnString not found in INI file section [Economy]. Falling back to legacy usage of ProfileConnString in [Profile].");
-            IConfig profileConfig = config.Configs["Profile"];
-                connstr = profileConfig.GetString("ProfileConnString", String.Empty);
+                // No [Economy] section is a free economy: every setting at its documented default, no economy database.
+                m_log.Info("[CURRENCY] No economy is configured (no [Economy] section): prices are at their defaults, nothing is charged and no balances are kept.");
+                economyConfig = new ConfigSource().AddConfig("Economy");
+            }
+            else
+            {
+                connstr = economyConfig.GetString("EconomyConnString", String.Empty);
+                if (connstr.Length <= 0) // EconomyConnString not found or blank, try the connection string this code previously used.
+                {
+                    m_log.Info("[CURRENCY] EconomyConnString not found in INI file section [Economy]. Falling back to legacy usage of ProfileConnString in [Profile].");
+                    IConfig profileConfig = config.Configs["Profile"];
+                    if (profileConfig != null)
+                        connstr = profileConfig.GetString("ProfileConnString", String.Empty);
+                }
             }
 
-            _connFactory = new ConnectionFactory("MySQL", connstr);
+            // With no connection string there is no economy database: balances are zero and nothing is recorded.
+            _connFactory = (connstr.Length > 0) ? new ConnectionFactory("MySQL", connstr) : null;
 
             m_log.Info("[CURRENCY] InWorldz Currency Module is activated");
 
@@ -134,58 +146,34 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
             const int DEFAULT_PRICE_PARCEL_RENT = 1;
             const int DEFAULT_PRICE_GROUP_CREATE = -1;
 
-            if (economyConfig != null)
-            {
-                ObjectCapacity = economyConfig.GetInt("ObjectCapacity", OpenSim.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT);
-                PriceEnergyUnit = economyConfig.GetInt("PriceEnergyUnit", DEFAULT_PRICE_ENERGY_UNIT);
-                PriceObjectClaim = economyConfig.GetInt("PriceObjectClaim", DEFAULT_PRICE_OBJECT_CLAIM);
-                PricePublicObjectDecay = economyConfig.GetInt("PricePublicObjectDecay", DEFAULT_PRICE_PUBLIC_OBJECT_DECAY);
-                PricePublicObjectDelete = economyConfig.GetInt("PricePublicObjectDelete", DEFAULT_PRICE_PUBLIC_OBJECT_DELETE);
-                PriceParcelClaim = economyConfig.GetInt("PriceParcelClaim", DEFAULT_PRICE_PARCEL_CLAIM);
-                PriceParcelClaimFactor = economyConfig.GetFloat("PriceParcelClaimFactor", DEFAULT_PRICE_PARCEL_CLAIM_FACTOR);
-                PriceUpload = economyConfig.GetInt("PriceUpload", DEFAULT_PRICE_UPLOAD);
-                PriceRentLight = economyConfig.GetInt("PriceRentLight", DEFAULT_PRICE_RENT_LIGHT);
-                TeleportMinPrice = economyConfig.GetInt("TeleportMinPrice", DEFAULT_TELEPORT_MIN_PRICE);
-                TeleportPriceExponent = economyConfig.GetFloat("TeleportPriceExponent", DEFAULT_TELEPORT_PRICE_EXPONENT);
-                EnergyEfficiency = economyConfig.GetFloat("EnergyEfficiency", DEFAULT_ENERGY_EFFICIENCY);
-                PriceObjectRent = economyConfig.GetFloat("PriceObjectRent", DEFAULT_PRICE_OBJECT_RENT);
-                PriceObjectScaleFactor = economyConfig.GetFloat("PriceObjectScaleFactor", DEFAULT_PRICE_OBJECT_SCALE_FACTOR);
-                PriceParcelRent = economyConfig.GetInt("PriceParcelRent", DEFAULT_PRICE_PARCEL_RENT);
-                PriceGroupCreate = economyConfig.GetInt("PriceGroupCreate", DEFAULT_PRICE_GROUP_CREATE);
+            ObjectCapacity = economyConfig.GetInt("ObjectCapacity", OpenSim.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT);
+            PriceEnergyUnit = economyConfig.GetInt("PriceEnergyUnit", DEFAULT_PRICE_ENERGY_UNIT);
+            PriceObjectClaim = economyConfig.GetInt("PriceObjectClaim", DEFAULT_PRICE_OBJECT_CLAIM);
+            PricePublicObjectDecay = economyConfig.GetInt("PricePublicObjectDecay", DEFAULT_PRICE_PUBLIC_OBJECT_DECAY);
+            PricePublicObjectDelete = economyConfig.GetInt("PricePublicObjectDelete", DEFAULT_PRICE_PUBLIC_OBJECT_DELETE);
+            PriceParcelClaim = economyConfig.GetInt("PriceParcelClaim", DEFAULT_PRICE_PARCEL_CLAIM);
+            PriceParcelClaimFactor = economyConfig.GetFloat("PriceParcelClaimFactor", DEFAULT_PRICE_PARCEL_CLAIM_FACTOR);
+            PriceUpload = economyConfig.GetInt("PriceUpload", DEFAULT_PRICE_UPLOAD);
+            PriceRentLight = economyConfig.GetInt("PriceRentLight", DEFAULT_PRICE_RENT_LIGHT);
+            TeleportMinPrice = economyConfig.GetInt("TeleportMinPrice", DEFAULT_TELEPORT_MIN_PRICE);
+            TeleportPriceExponent = economyConfig.GetFloat("TeleportPriceExponent", DEFAULT_TELEPORT_PRICE_EXPONENT);
+            EnergyEfficiency = economyConfig.GetFloat("EnergyEfficiency", DEFAULT_ENERGY_EFFICIENCY);
+            PriceObjectRent = economyConfig.GetFloat("PriceObjectRent", DEFAULT_PRICE_OBJECT_RENT);
+            PriceObjectScaleFactor = economyConfig.GetFloat("PriceObjectScaleFactor", DEFAULT_PRICE_OBJECT_SCALE_FACTOR);
+            PriceParcelRent = economyConfig.GetInt("PriceParcelRent", DEFAULT_PRICE_PARCEL_RENT);
+            PriceGroupCreate = economyConfig.GetInt("PriceGroupCreate", DEFAULT_PRICE_GROUP_CREATE);
 
-                CurrencySymbol = economyConfig.GetString("CurrencySymbol", CurrencySymbol);
+            CurrencySymbol = economyConfig.GetString("CurrencySymbol", CurrencySymbol);
 
-                string option = economyConfig.GetString("CurrencyAccount", DEFAULT_CURRENCY_ACCOUNT_ID.ToString()).Trim();
-                if (!UUID.TryParse(option, out CurrencyAccountID)) {
-                    CurrencyAccountID = DEFAULT_CURRENCY_ACCOUNT_ID;
-                }
-
-                // easy way for all accounts on debug servers to have some cash to test Buy operations and transfers
-                MinDebugMoney = economyConfig.GetInt("MinDebugMoney", Int32.MinValue);
-                if (MinDebugMoney != Int32.MinValue)
-                    m_log.InfoFormat("[CURRENCY] MinDebugMoney activated at: {0}", MinDebugMoney);
+            string option = economyConfig.GetString("CurrencyAccount", DEFAULT_CURRENCY_ACCOUNT_ID.ToString()).Trim();
+            if (!UUID.TryParse(option, out CurrencyAccountID)) {
+                CurrencyAccountID = DEFAULT_CURRENCY_ACCOUNT_ID;
             }
-            else
-            {
-                ObjectCapacity = OpenSim.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT;
-                PriceEnergyUnit = DEFAULT_PRICE_ENERGY_UNIT;
-                PriceObjectClaim = DEFAULT_PRICE_OBJECT_CLAIM;
-                PricePublicObjectDecay = DEFAULT_PRICE_PUBLIC_OBJECT_DECAY;
-                PricePublicObjectDelete = DEFAULT_PRICE_PUBLIC_OBJECT_DELETE;
-                PriceParcelClaim = DEFAULT_PRICE_PARCEL_CLAIM;
-                PriceParcelClaimFactor = DEFAULT_PRICE_PARCEL_CLAIM_FACTOR;
-                PriceUpload = DEFAULT_PRICE_UPLOAD;
-                PriceRentLight = DEFAULT_PRICE_RENT_LIGHT;
-                TeleportMinPrice = DEFAULT_TELEPORT_MIN_PRICE;
-                TeleportPriceExponent = DEFAULT_TELEPORT_PRICE_EXPONENT;
-                EnergyEfficiency = DEFAULT_ENERGY_EFFICIENCY;
-                PriceObjectRent = DEFAULT_PRICE_OBJECT_RENT;
-                PriceObjectScaleFactor = DEFAULT_PRICE_OBJECT_SCALE_FACTOR;
-                PriceParcelRent = DEFAULT_PRICE_PARCEL_RENT;
-                PriceGroupCreate = DEFAULT_PRICE_GROUP_CREATE;
 
-                MinDebugMoney = Int32.MinValue;
-            }
+            // easy way for all accounts on debug servers to have some cash to test Buy operations and transfers
+            MinDebugMoney = economyConfig.GetInt("MinDebugMoney", Int32.MinValue);
+            if (MinDebugMoney != Int32.MinValue)
+                m_log.InfoFormat("[CURRENCY] MinDebugMoney activated at: {0}", MinDebugMoney);
 
             scene.RegisterModuleInterface<IMoneyModule>(this);
             IHttpServer httpServer = scene.CommsManager.HttpServer;
@@ -379,6 +367,9 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
         {
             int avatarFunds = 0;
 
+            if (_connFactory == null)
+                return Math.Max(avatarFunds, MinDebugMoney);    // no economy database: nobody has anything
+
             using (ISimpleDB db = _connFactory.GetConnection())
             {
                 const string TOTALS_SEARCH = "SELECT total FROM economy_totals WHERE user_id=?avatarID";
@@ -432,6 +423,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
         private UUID doMoneyTransfer(UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description)
         {
             if (amount < 0) return UUID.Zero;
+            if (_connFactory == null) return UUID.Zero;    // no economy database: nothing can be recorded
 
             // This is where we do all transfers of monies. This is a two step process, one to update the giver, and one
             // to update the recipient.

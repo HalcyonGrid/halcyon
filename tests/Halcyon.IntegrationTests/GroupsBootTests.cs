@@ -49,7 +49,6 @@ namespace Halcyon.IntegrationTests
             string output = m_simulator.Output();
             Assert.That(output, Does.Contain("[GROUPS]: Initializing FlexiGroups"), m_simulator.OutputTail());
             Assert.That(output, Does.Contain("[GROUPS]: Testing connection succeeded"), m_simulator.OutputTail());
-            Assert.That(output, Does.Not.Contain("No configuration found"), "the stub groups module ran: " + m_simulator.OutputTail());
             Assert.That(output, Does.Not.Contain(HalcyonDatabase.CoreConnectionString), "a connection string was logged");
         }
 
