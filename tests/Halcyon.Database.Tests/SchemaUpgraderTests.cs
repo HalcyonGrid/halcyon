@@ -131,5 +131,100 @@ namespace Halcyon.Database.Tests
             Assert.That(Program.Run(new[] { "--upgrade", "--type=nope", "--host=h", "--user=u" }, new StringWriter(), error), Is.EqualTo(1));
             Assert.That(error.ToString(), Does.Contain("Unknown database type: nope"));
         }
+
+        /// <summary>The resident-text columns of the audit (tests/Halcyon.IntegrationTests/TextColumns.tsv): table to its columns, for one schema.</summary>
+        private static System.Collections.Generic.Dictionary<string, string[]> AuditedTextColumns(string schema)
+        {
+            string root = System.AppContext.BaseDirectory;
+            while (root != null && !File.Exists(Path.Combine(root, "Halcyon.slnx")))
+                root = Path.GetDirectoryName(root);
+            Assert.That(root, Is.Not.Null);
+
+            return File.ReadAllLines(Path.Combine(root, "tests", "Halcyon.IntegrationTests", "TextColumns.tsv"))
+                .Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'))
+                .Where(f => f[0] == schema && f[3] == "text")
+                .GroupBy(f => f[1])
+                .ToDictionary(g => g.Key, g => g.Select(f => f[2]).ToArray());
+        }
+
+        private static void AssertAConversionScript(string text, string schema)
+        {
+            System.Collections.Generic.Dictionary<string, string[]> audit = AuditedTextColumns(schema);
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            // One SET SESSION for the length of a long ALTER, then five statements a table: the lookup, the statement built from
+            // it, and the three that run it.
+            Assert.That(statements, Has.Length.EqualTo(1 + 5 * audit.Count));
+            Assert.That(statements[0], Is.EqualTo("SET SESSION group_concat_max_len = 65536"));
+            Assert.That(statements.Count(s => s.StartsWith("PREPARE ")), Is.EqualTo(audit.Count));
+            Assert.That(statements.Count(s => s.StartsWith("EXECUTE ")), Is.EqualTo(audit.Count));
+            Assert.That(text, Does.Not.Contain("DROP ").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE ")
+                .And.Not.Contain("INSERT").And.Not.Contain("CONVERT").And.Not.Contain("ADD COLUMN"), "no value is read, rewritten or removed");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            foreach (string statement in statements.Where(s => s.StartsWith("SET @halcyon_cols")))
+            {
+                Assert.That(statement, Does.Contain("CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci"));
+                Assert.That(statement, Does.Contain("column_type"), "the type is the column's own, read from information_schema, never restated");
+            }
+
+            // Exactly the audit's tables and columns, each table named in its own lookup.
+            foreach (var table in audit)
+            {
+                string lookup = statements.Single(s => s.StartsWith("SET @halcyon_cols") && s.Contains("table_name = '" + table.Key + "'"));
+                string inList = "column_name IN (" + string.Join(", ", table.Value.Select(c => "'" + c + "'")) + ")";
+                Assert.That(lookup, Does.Contain(inList), table.Key);
+                Assert.That(statements.Single(s => s.StartsWith("SET @halcyon_sql") && s.Contains("ALTER TABLE `" + table.Key + "` ENGINE=InnoDB")), Is.Not.Null, "a missing table fails, it is not skipped");
+            }
+            Assert.That(statements.Count(s => s.StartsWith("SET @halcyon_cols")), Is.EqualTo(audit.Count), "no table that is not in the audit");
+        }
+
+        [Test]
+        public void TheFifthCoreUpgradeConvertsTheAuditedResidentTextColumnsAndNothingElse()
+        {
+            UpgradeScript fifth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 5);
+
+            Assert.That(fifth.Name, Is.EqualTo("utf8mb4-resident-text"));
+            Assert.That(AuditedTextColumns("core"), Has.Count.EqualTo(20));
+            Assert.That(AuditedTextColumns("core").Values.Sum(c => c.Length), Is.EqualTo(39));
+            AssertAConversionScript(fifth.Read(), "core");
+        }
+
+        [Test]
+        public void TheFirstRegionUpgradeConvertsTheAuditedResidentTextColumnsAndNothingElse()
+        {
+            UpgradeScript first = SchemaUpgrader.Scripts(SchemaKind.Region).Single(s => s.Version == 1);
+
+            Assert.That(first.Name, Is.EqualTo("utf8mb4-resident-text"));
+            Assert.That(AuditedTextColumns("rdb"), Has.Count.EqualTo(4));
+            Assert.That(AuditedTextColumns("rdb").Values.Sum(c => c.Length), Is.EqualTo(10));
+            AssertAConversionScript(first.Read(), "rdb");
+        }
+
+        [Test]
+        public void TheRegionDumpHasTheVersionTableAndRecordsEveryRegionUpgrade()
+        {
+            // Both dumps may be loaded into one schema (--type both), so the region dump makes the table only if it is missing and
+            // records its own series with INSERT IGNORE: a region database made from it is up to date.
+            string dump = Schemas.Read(SchemaKind.Region);
+            int[] recorded = Regex.Matches(dump, @"INSERT IGNORE INTO `schema_version` \(`series`, `version`, `name`, `applied`\) VALUES \('rdb', (\d+),")
+                .Select(m => int.Parse(m.Groups[1].Value)).ToArray();
+
+            Assert.That(dump, Does.Contain("CREATE TABLE IF NOT EXISTS `schema_version`"));
+            Assert.That(recorded, Is.EqualTo(SchemaUpgrader.Scripts(SchemaKind.Region).Select(s => s.Version).ToArray()));
+            Assert.That(recorded, Is.Not.Empty);
+        }
+
+        [Test]
+        public void BothDumpsWriteTheCharacterSetOfEveryResidentTextColumnOut()
+        {
+            foreach (var (kind, schema) in new[] { (SchemaKind.Core, "core"), (SchemaKind.Region, "rdb") })
+            {
+                string dump = Schemas.Read(kind);
+                int converted = Regex.Matches(dump, @"CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").Count;
+
+                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length)), schema + " dump");
+            }
+        }
     }
 }
