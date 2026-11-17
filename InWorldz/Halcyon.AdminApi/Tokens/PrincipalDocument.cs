@@ -84,6 +84,12 @@ namespace Halcyon.AdminApi.Tokens
         /// <summary>The sliding lifetime: the token lapses after this long unused. Null: it does not lapse by idling (a service token).</summary>
         public TimeSpan? IdleTimeout { get; init; }
 
+        /// <summary>
+        /// For a <see cref="PrincipalKind.Region"/> token: the HTTP listener port of the one region process it speaks for, which is the only definition it may read
+        /// (<c>region:self</c>, ADR 0020). Null for every other kind.
+        /// </summary>
+        public int? RegionPort { get; init; }
+
         /// <summary>A name for people, such as the service a token was made for.</summary>
         public string Label { get; init; }
 
@@ -128,6 +134,9 @@ namespace Halcyon.AdminApi.Tokens
         public string Label { get; init; } = String.Empty;
 
         public string Origin { get; init; } = String.Empty;
+
+        /// <summary>For a <see cref="PrincipalKind.Region"/> token: the HTTP listener port of the region process it is for (<see cref="PrincipalDocument.RegionPort"/>).</summary>
+        public int? RegionPort { get; init; }
 
         /// <summary>The sliding lifetime (<c>session_idle_minutes</c> for a login). Null: no idle expiry. Needs <see cref="Lifetime"/>.</summary>
         public TimeSpan? IdleTimeout { get; init; }
