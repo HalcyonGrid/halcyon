@@ -1491,11 +1491,10 @@ namespace OpenSim.Data.MySQL
         }
 
         /// <summary>
-        /// Create (or replace if existing) an avatar appearence
+        /// Create (or replace if existing) the appearance row of a bot outfit, on the connection (and in the transaction) the
+        /// caller has. Throws when the database refuses it.
         /// </summary>
-        /// <param name="appearance"></param>
-        /// <returns>Succes?</returns>
-        public bool insertBotAppearanceRow(string outfitName, AvatarAppearance appearance)
+        private void InsertBotAppearanceRow(ISimpleDB conn, string outfitName, AvatarAppearance appearance)
         {
             string sql = String.Empty;
             sql += "REPLACE INTO ";
@@ -1510,30 +1509,13 @@ namespace OpenSim.Data.MySQL
             sql += "?jacket_item, ?jacket_asset, ?gloves_item, ?gloves_asset, ?undershirt_item, ?undershirt_asset, ?underpants_item, ?underpants_asset, ";
             sql += "?skirt_item, ?skirt_asset, ?alpha_item, ?alpha_asset, ?tattoo_item, ?tattoo_asset, ?physics_item, ?physics_asset)";
 
-            bool returnval = false;
-
             // we want to send in byte data, which means we can't just pass down strings
-            try
-            {
-                Dictionary<string, object> parms = new Dictionary<string, object>();
-                CreateParametersForAppearance(appearance, parms);
-                parms.Add("?outfitName", outfitName);
-                parms.Add("?lastUsed", Util.UnixTimeSinceEpoch());
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            CreateParametersForAppearance(appearance, parms);
+            parms.Add("?outfitName", outfitName);
+            parms.Add("?lastUsed", Util.UnixTimeSinceEpoch());
 
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    conn.QueryNoResults(sql, parms);
-                    returnval = true;
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-                return false;
-            }
-
-            return returnval;
-
+            conn.QueryNoResults(sql, parms);
         }
 
         private static void CreateParametersForAppearance(AvatarAppearance appearance, Dictionary<string, object> parms)
@@ -1617,23 +1599,98 @@ namespace OpenSim.Data.MySQL
         }
 
         /// <summary>
-        /// Adds an outfit into the database
+        /// Adds an outfit into the database, or replaces the one of that name: the appearance row and the attachment rows
+        /// in one transaction, so a failure of either leaves what was there as it was.
         /// </summary>
-        /// <param name="user">The user UUID</param>
+        /// <remarks>
+        /// The owner's limit is held here, where every writer (a region of this or of any other process, through the user server
+        /// or not) goes through it: a named lock of the owner's, taken on the connection before the transaction begins, makes
+        /// the count and the write one step as far as another writer for the same owner can see, in this process or in another
+        /// copy of the user server (the lock is the database's). A name the owner already has, by the key's own collation (case
+        /// and accents do not tell names apart), adds none and is never refused for the limit.
+        /// </remarks>
+        /// <param name="userID">The user UUID</param>
+        /// <param name="outfitName">The outfit's name</param>
         /// <param name="appearance">The avatar appearance</param>
+        /// <param name="maxOutfits">The most outfits the owner may have; <c>int.MaxValue</c> for no limit</param>
         // override
-        public override void AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance)
+        public override BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance, int maxOutfits)
         {
             try
             {
                 appearance.Owner = userID;
-                this.insertBotAppearanceRow(outfitName, appearance);
-                UpdateBotAttachments(userID, outfitName, appearance.GetAttachments());
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    string lockName = "halcyon.botoutfit." + userID;
+                    if (!TryGetNamedLock(conn, lockName))
+                    {
+                        m_log.Error("[USERDATA]: Could not take the bot outfit lock of " + userID + " (another writer held it too long)");
+                        return BotOutfitStoreResult.Failed;
+                    }
+
+                    try
+                    {
+                        // the transaction begins after the lock is held, so what it reads includes what the last holder committed
+                        using (ITransaction transaction = conn.BeginTransaction())
+                        {
+                            if (maxOutfits != Int32.MaxValue && !HasBotOutfit(conn, userID, outfitName) && CountBotOutfits(conn, userID) >= maxOutfits)
+                                return BotOutfitStoreResult.LimitReached;
+
+                            InsertBotAppearanceRow(conn, outfitName, appearance);
+                            WriteBotAttachments(conn, userID, outfitName, appearance.GetAttachments());
+                            transaction.Commit();
+                        }
+                    }
+                    finally
+                    {
+                        ReleaseNamedLock(conn, lockName);
+                    }
+                }
+                return BotOutfitStoreResult.Stored;
             }
             catch (Exception e)
             {
-                m_log.Error(e.ToString());
+                m_log.Error("[USERDATA]: Could not store bot outfit '" + outfitName + "' of " + userID + ": " + e);
+                return BotOutfitStoreResult.Failed;
             }
+        }
+
+        private static bool TryGetNamedLock(ISimpleDB conn, string name)
+        {
+            var parms = new Dictionary<string, object> { { "?name", name } };
+            List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT GET_LOCK(?name, 10) AS got", parms);
+            return rows.Count == 1 && rows[0]["got"] == "1";
+        }
+
+        private void ReleaseNamedLock(ISimpleDB conn, string name)
+        {
+            try
+            {
+                conn.QueryWithResults("SELECT RELEASE_LOCK(?name) AS released", new Dictionary<string, object> { { "?name", name } });
+            }
+            catch (Exception e)
+            {
+                // a connection that cannot say so is closed with its lock
+                m_log.Warn("[USERDATA]: Could not release the bot outfit lock " + name + ": " + e.Message);
+            }
+        }
+
+        private static bool HasBotOutfit(ISimpleDB conn, UUID owner, string outfitName)
+        {
+            var parms = new Dictionary<string, object> { { "?owner", owner.ToString() }, { "?outfitName", outfitName } };
+            return CountOf(conn, "SELECT COUNT(*) AS n FROM botappearance WHERE owner = ?owner AND outfitName = ?outfitName", parms) > 0;
+        }
+
+        private static int CountBotOutfits(ISimpleDB conn, UUID owner)
+        {
+            var parms = new Dictionary<string, object> { { "?owner", owner.ToString() } };
+            return CountOf(conn, "SELECT COUNT(*) AS n FROM botappearance WHERE owner = ?owner", parms);
+        }
+
+        private static int CountOf(ISimpleDB conn, string sql, Dictionary<string, object> parms)
+        {
+            List<Dictionary<string, string>> rows = conn.QueryWithResults(sql, parms);
+            return rows.Count == 1 ? Int32.Parse(rows[0]["n"], System.Globalization.CultureInfo.InvariantCulture) : 0;
         }
 
         public override void RemoveBotOutfit(UUID userID, string outfitName)
@@ -1900,49 +1957,40 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        public void UpdateBotAttachments(UUID agentID, string outfitName, List<AvatarAttachment> attachments)
+        /// <summary>The attachment rows of a bot outfit, replaced, on the caller's connection and in its transaction.</summary>
+        private void WriteBotAttachments(ISimpleDB conn, UUID agentID, string outfitName, List<AvatarAttachment> attachments)
         {
-            using (ISimpleDB conn = _connFactory.GetConnection())
+            string sql = "delete from botattachments where UUID = ?uuid and outfitName = ?outfitName";
+
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            parms.Add("?uuid", agentID.ToString());
+            parms.Add("?outfitName", outfitName);
+
+            conn.QueryNoResults(sql, parms);
+
+            if (attachments == null || attachments.Count == 0)
+                return;
+
+            parms.Clear();
+            sql = "insert into botattachments (UUID, outfitName, attachpoint, item, asset, source, name) values ";
+
+            int number = 0;
+            foreach (AvatarAttachment attachment in attachments)
             {
-                using (ITransaction transaction = conn.BeginTransaction())
-                {
-                    string sql = "delete from botattachments where UUID = ?uuid and outfitName = ?outfitName";
+                sql += this.GenerateAttachmentParams(number, outfitName);
 
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?uuid", agentID.ToString());
-                    parms.Add("?outfitName", outfitName);
+                parms.Add("?uuid" + Convert.ToString(number), agentID.ToString());
+                parms.Add("?outfitName" + Convert.ToString(number), outfitName);
+                parms.Add("?attachpoint" + Convert.ToString(number), attachment.AttachPoint);
+                parms.Add("?item" + Convert.ToString(number), attachment.ItemID.ToString());
+                parms.Add("?asset" + Convert.ToString(number), attachment.AssetID.ToString());
+                parms.Add("?source" + Convert.ToString(number), attachment.Source);
+                parms.Add("?name" + Convert.ToString(number), attachment.Name ?? String.Empty);
 
-                    conn.QueryNoResults(sql, parms);
-
-                    if (attachments == null || attachments.Count == 0)
-                    {
-                        transaction.Commit();
-                        return;
-                    }
-
-                    parms.Clear();
-                    sql = "insert into botattachments (UUID, outfitName, attachpoint, item, asset, source, name) values ";
-
-                    int number = 0;
-                    foreach (AvatarAttachment attachment in attachments)
-                    {
-                        sql += this.GenerateAttachmentParams(number, outfitName);
-
-                        parms.Add("?uuid" + Convert.ToString(number), agentID.ToString());
-                        parms.Add("?outfitName" + Convert.ToString(number), outfitName);
-                        parms.Add("?attachpoint" + Convert.ToString(number), attachment.AttachPoint);
-                        parms.Add("?item" + Convert.ToString(number), attachment.ItemID.ToString());
-                        parms.Add("?asset" + Convert.ToString(number), attachment.AssetID.ToString());
-                        parms.Add("?source" + Convert.ToString(number), attachment.Source);
-                        parms.Add("?name" + Convert.ToString(number), attachment.Name ?? String.Empty);
-
-                        number++;
-                    }
-
-                    conn.QueryNoResults(sql, parms);
-                    transaction.Commit();
-                }
+                number++;
             }
+
+            conn.QueryNoResults(sql, parms);
         }
 
         public override void ResetAttachments(UUID userID)

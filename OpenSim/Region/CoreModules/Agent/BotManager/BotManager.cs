@@ -44,11 +44,15 @@ using OpenSim.Region.Framework;
 using OpenSim.Data;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Reflection;
+using log4net;
 
 namespace OpenSim.Region.CoreModules.Agent.BotManager
 {
     public class BotManager : IRegionModule, IBotManager
     {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
         #region Declares
 
         private Scene m_scene;
@@ -56,6 +60,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         private int m_maxNumberOfBots = 40;
         private int m_maxLandImpactAllowedByOutfitAttachments = 5000;
         private int m_maxOutfitsPerOwner = 40;
+        private int m_maxAttachmentsPerOutfit = 38;
         private readonly object m_outfitEditLock = new object();
 
         #endregion
@@ -73,6 +78,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 m_maxNumberOfBots = conf.GetInt("MaximumNumberOfBots", m_maxNumberOfBots);
                 m_maxLandImpactAllowedByOutfitAttachments = conf.GetInt("MaxLandImpactAllowedByBotOutfitAttachments", m_maxLandImpactAllowedByOutfitAttachments);
                 m_maxOutfitsPerOwner = conf.GetInt("MaximumNumberOfBotOutfits", m_maxOutfitsPerOwner);
+                m_maxAttachmentsPerOutfit = conf.GetInt("MaximumNumberOfBotOutfitAttachments", m_maxAttachmentsPerOutfit);
             }
         }
 
@@ -280,10 +286,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
                     sp.CompleteMovement();
 
-                    new Thread(() =>
-                    {
-                        InitialAttachmentRez(sp, appearance.GetAttachments(), originalOwner, isSavedOutfit);
-                    }).Start();
+                    StartAttachmentRez(sp, appearance.GetAttachments(), originalOwner, isSavedOutfit);
 
                     BotRegisterForPathUpdateEvents(client.AgentID, itemID, owner);
 
@@ -333,16 +336,32 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         }
 
         /// <summary>
-        /// The item an attachment of a saved outfit is rezzed from: the owner's inventory item for an ordinary attachment,
-        /// and for one added from a prim's inventory (which has no item in the owner's inventory) a transient item made
-        /// from the stored asset, which only has to be rezzable: its permissions were checked when it was added.
+        /// The item an attachment of a saved outfit is rezzed from: the owner's inventory item for an ordinary attachment
+        /// (null when it is gone from the inventory, with no refusal), and for one added from a prim's inventory (which has
+        /// no item in the owner's inventory) a transient item made from the stored asset, with every permission, so that
+        /// it only has to be rezzable. Because that item has them all, nothing but this method stands between a stored row and a
+        /// rez, and it does not trust who wrote the row: the object is read and must still be one, may be copied (its own
+        /// effective permissions) and weigh less than <c>MaxLandImpactAllowedByBotOutfitAttachments</c>, the checks
+        /// <see cref="AddOutfitItem"/> makes. When it is not, the answer is null and <paramref name="refusal"/> says why.
         /// </summary>
-        private static InventoryItemBase GetAttachmentItem(AvatarAttachment attachment, UUID origItemID, UUID owner)
+        public InventoryItemBase GetAttachmentItem(AvatarAttachment attachment, UUID origItemID, UUID owner, out string refusal)
         {
+            return ResolveAttachment(attachment, origItemID, owner, out _, out refusal);
+        }
+
+        /// <summary>
+        /// <see cref="GetAttachmentItem"/>, and for a prim attachment the object it read to check it (so a caller that
+        /// needs its land impact does not read it twice).
+        /// </summary>
+        private InventoryItemBase ResolveAttachment(AvatarAttachment attachment, UUID origItemID, UUID owner, out SceneObjectGroup group, out string refusal)
+        {
+            group = null;
+            refusal = null;
+
             if (attachment.Source == AvatarAttachment.SourcePrimAsset)
             {
                 const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
-                return new InventoryItemBase(origItemID, owner)
+                var item = new InventoryItemBase(origItemID, owner)
                 {
                     AssetID = attachment.AssetID,
                     AssetType = (int)AssetType.Object,
@@ -356,6 +375,27 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     EveryOnePermissions = 0,
                     GroupPermissions = 0,
                 };
+
+                group = LoadAttachmentObject(item);
+                if (group == null)
+                {
+                    refusal = "'" + item.Name + "' does not hold an object that can be attached.";
+                    return null;
+                }
+
+                if ((group.GetEffectivePermissions(true) & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
+                {
+                    refusal = "'" + item.Name + "' cannot be copied, so a bot cannot wear it.";
+                    return null;
+                }
+
+                if (group.LandImpact >= m_maxLandImpactAllowedByOutfitAttachments)
+                {
+                    refusal = "'" + item.Name + "' has a land impact of " + group.LandImpact + ", more than a bot outfit's attachments may have.";
+                    return null;
+                }
+
+                return item;
             }
 
             InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
@@ -363,27 +403,60 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             return provider.GetItem(origItemID, UUID.Zero);
         }
 
+        /// <summary>
+        /// Whether a bot may wear what the appearance holds, here: no more attachments than
+        /// <c>MaximumNumberOfBotOutfitAttachments</c> (default 38, what an avatar can wear), a total land impact below
+        /// <c>MaxLandImpactAllowedByBotOutfitAttachments</c> (what botSetOutfit requires of an avatar's own), the parcel's and
+        /// region's room for it, and, for an attachment rezzed from a stored asset, an object that may be copied. Whatever
+        /// wrote the outfit, it is held to the limits <see cref="AddOutfitItem"/> holds an added item to.
+        /// </summary>
         public bool CheckAttachmentCount(UUID botID, AvatarAppearance appearance, ILandObject parcel, UUID originalOwner, out string reason)
         {
+            List<AvatarAttachment> attachments = appearance.GetAttachments();
+            if (attachments.Count > m_maxAttachmentsPerOutfit)
+            {
+                reason = "The outfit has " + attachments.Count + " attachments, the most a bot may wear is " + m_maxAttachmentsPerOutfit + ".";
+                return false;
+            }
+
             int landImpact = 0;
-            foreach (AvatarAttachment attachment in appearance.GetAttachments())
+            foreach (AvatarAttachment attachment in attachments)
             {
                 // get original itemID
                 UUID origItemID = attachment.ItemID ^ botID;
                 if (origItemID == UUID.Zero)
                     continue;
 
-                InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner);
+                SceneObjectGroup grp;
+                string refusal;
+                InventoryItemBase item = ResolveAttachment(attachment, origItemID, originalOwner, out grp, out refusal);
                 if (item == null)
+                {
+                    if (refusal != null)
+                    {
+                        // a stored prim attachment that does not pass what botOutfitAdd checks: it got here another way
+                        reason = refusal;
+                        return false;
+                    }
                     continue;//the item is gone from the owner's inventory
+                }
 
-                SceneObjectGroup grp = m_scene.GetObjectFromItem(item);
+                if (grp == null)
+                    grp = LoadAttachmentObject(item);
                 if (grp != null)
                 {
+                    // (an attachment from the owner's inventory that may not be copied is left out here, and refused with a
+                    // message to the owner when it is rezzed: the item's own permissions say no)
                     if ((grp.GetEffectivePermissions(true) & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
                         continue;//No copy objects cannot be attached
                     landImpact += grp.LandImpact;
                 }
+            }
+
+            if (landImpact >= m_maxLandImpactAllowedByOutfitAttachments)
+            {
+                reason = "The attachments have a land impact of " + landImpact + " together, more than a bot outfit's attachments may have (" + m_maxLandImpactAllowedByOutfitAttachments + ").";
+                return false;
             }
 
             if (!m_scene.CheckLandImpact(parcel, landImpact, out reason))
@@ -395,6 +468,42 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
             reason = null;
             return true;
+        }
+
+        /// <summary>The object an attachment's item holds, or null when it cannot be read as one (a missing or damaged asset).</summary>
+        private SceneObjectGroup LoadAttachmentObject(InventoryItemBase item)
+        {
+            try
+            {
+                return m_scene.GetObjectFromItem(item);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Rezzes the attachments on a thread of its own, as the bot is made (the rez takes a while). Nothing may escape the
+        /// thread: an exception on a raw thread ends the whole simulator, and this one now reads an asset for every
+        /// attachment from a prim, so the asset store or the rez can throw.
+        /// </summary>
+        private void StartAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
+        {
+            new Thread(() => RunAttachmentRez(sp, attachments, originalOwner, isSavedOutfit)).Start();
+        }
+
+        /// <summary>The body of that thread: <see cref=InitialAttachmentRez/>, with whatever it throws logged and swallowed.</summary>
+        protected void RunAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
+        {
+            try
+            {
+                InitialAttachmentRez(sp, attachments, originalOwner, isSavedOutfit);
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[BOTS]: Attaching the outfit to bot " + sp.UUID + " failed: " + e);
+            }
         }
 
         public void InitialAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
@@ -413,9 +522,21 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 // Are we already attached?
                 if (sp.Appearance.GetAttachmentForItem(origItemID) == null)
                 {
-                    InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner);
+                    string refusal;
+                    InventoryItemBase item = GetAttachmentItem(attachment, origItemID, originalOwner, out refusal);
                     if (item == null)
+                    {
+                        if (refusal != null)
+                        {
+                            // a stored row that botOutfitAdd would have refused (or an object that has since gone bad): not rezzed
+                            m_log.WarnFormat("[BOTS]: Not attaching '{0}' to bot {1}: {2}", attachment.Name, sp.Name, refusal);
+                            if (ownerSP == null)
+                                ownerSP = m_scene.GetScenePresence(originalOwner);
+                            if (ownerSP != null)
+                                ownerSP.ControllingClient.SendAgentAlertMessage("Bot cannot wear '" + attachment.Name + "': " + refusal, true);
+                        }
                         continue;//the item is gone from the owner's inventory
+                    }
 
                     if ((item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy)
                     {
@@ -431,40 +552,49 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     if (remoteClient == null)
                         return;
 
-                    SceneObjectGroup grp = m_scene.RezObject(remoteClient, remoteClient.ActiveGroupId,
-                        origItemID, Vector3.Zero, Vector3.Zero, UUID.Zero, (byte)1, true,
-                        false, false, sp.UUID, true, (uint)attachment.AttachPoint, 0, null, item, false);
-
-                    if (grp != null)
-                    {
-                        grp.OwnerID = sp.UUID; //Force UUID to botID, this should probably update the parts too, but right now they are separate
-                        grp.SetOwnerId(grp.OwnerID);  // let's do this for safety and consistency. In case childpart.OwnerID is referenced, or rootpart.OwnerID
-                        bool tainted = false;
-                        if (attachment.AttachPoint != 0 && attachment.AttachPoint != grp.GetBestAttachmentPoint())
-                            tainted = true;
-
-                        m_scene.SceneGraph.AttachObject(remoteClient, grp.LocalId, (uint)attachment.AttachPoint, true, false, AttachFlags.None);
-
-                        if (tainted)
-                            grp.HasGroupChanged = true;
-
-                        // Fire after attach, so we don't get messy perms dialogs
-                        //
-                        grp.CreateScriptInstances(0, ScriptStartFlags.PostOnRez, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
-
-                        attachment.AttachPoint = grp.RootPart.AttachmentPoint;
-                        // An attachment of the owner's inventory records the rezzed object's id here (as it always has); one
-                        // rezzed from a prim's asset keeps the asset, which is all botOutfitSaveAs has to rez it again from.
-                        UUID assetId = attachment.Source == AvatarAttachment.SourcePrimAsset ? attachment.AssetID : grp.UUID;
-                        sp.Appearance.SetAttachment(new AvatarAttachment((int)attachment.AttachPoint, attachment.ItemID, assetId)
-                        {
-                            Source = attachment.Source,
-                            Name = attachment.Name,
-                        }, true);
-                        grp.DisableUpdates = false;
-                        grp.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
-                    }
+                    RezAndAttach(sp, remoteClient, attachment, origItemID, item);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Rezzes one attachment on the bot, attaches it and records it in the bot's appearance. A seam for the tests, which
+        /// have no avatar to attach to: they record the attachments that get this far.
+        /// </summary>
+        protected virtual void RezAndAttach(ScenePresence sp, IClientAPI remoteClient, AvatarAttachment attachment, UUID origItemID, InventoryItemBase item)
+        {
+            SceneObjectGroup grp = m_scene.RezObject(remoteClient, remoteClient.ActiveGroupId,
+                origItemID, Vector3.Zero, Vector3.Zero, UUID.Zero, (byte)1, true,
+                false, false, sp.UUID, true, (uint)attachment.AttachPoint, 0, null, item, false);
+
+            if (grp != null)
+            {
+                grp.OwnerID = sp.UUID; //Force UUID to botID, this should probably update the parts too, but right now they are separate
+                grp.SetOwnerId(grp.OwnerID);  // let's do this for safety and consistency. In case childpart.OwnerID is referenced, or rootpart.OwnerID
+                bool tainted = false;
+                if (attachment.AttachPoint != 0 && attachment.AttachPoint != grp.GetBestAttachmentPoint())
+                    tainted = true;
+
+                m_scene.SceneGraph.AttachObject(remoteClient, grp.LocalId, (uint)attachment.AttachPoint, true, false, AttachFlags.None);
+
+                if (tainted)
+                    grp.HasGroupChanged = true;
+
+                // Fire after attach, so we don't get messy perms dialogs
+                //
+                grp.CreateScriptInstances(0, ScriptStartFlags.PostOnRez, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
+
+                attachment.AttachPoint = grp.RootPart.AttachmentPoint;
+                // An attachment of the owner's inventory records the rezzed object's id here (as it always has); one
+                // rezzed from a prim's asset keeps the asset, which is all botOutfitSaveAs has to rez it again from.
+                UUID assetId = attachment.Source == AvatarAttachment.SourcePrimAsset ? attachment.AssetID : grp.UUID;
+                sp.Appearance.SetAttachment(new AvatarAttachment((int)attachment.AttachPoint, attachment.ItemID, assetId)
+                {
+                    Source = attachment.Source,
+                    Name = attachment.Name,
+                }, true);
+                grp.DisableUpdates = false;
+                grp.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
             }
         }
 
@@ -635,32 +765,95 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 return named;
             }).ToList());
 
-            m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(userID, outfitName, outfit);
+            return StoreOutfit(userID, outfitName, outfit, out reason);
+        }
+
+        /// <summary>
+        /// Stores an outfit and says whether it was stored: a script is told BOT_SUCCESS only for what is in the store, not
+        /// for a write the store refused (a name its columns cannot hold, a user server that could not be reached).
+        /// </summary>
+        private bool StoreOutfit(UUID ownerID, string outfitName, AvatarAppearance outfit, out string reason)
+        {
+            // The name columns are varchar(255) in a three-byte utf8 table. A name that does not fit is refused or, with the
+            // loose sql_mode the schema dumps load under, cut, which stores a name nothing will ever match again (botOutfitRemove,
+            // botCreateBot): so it is refused here, whatever the database is set to.
+            foreach (string name in new[] { outfitName }.Concat(outfit.GetAttachments().Select(a => a.Name ?? String.Empty)))
+            {
+                if (!NameCanBeStored(name))
+                {
+                    reason = "The name '" + (name.Length > 40 ? name.Substring(0, 40) + "..." : name) + "' cannot be stored: at most 255 characters, none outside the basic multilingual plane (no emoji).";
+                    return false;
+                }
+            }
+
+            BotOutfitStoreResult result;
+            try
+            {
+                // the limit goes with the write: the store counts and writes as one step, which no check made here can be
+                result = m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit, m_maxOutfitsPerOwner);
+            }
+            catch (Exception e)
+            {
+                m_log.Warn("[BOTS]: Storing bot outfit '" + outfitName + "' failed: " + e.Message);
+                result = BotOutfitStoreResult.Failed;
+            }
+
+            if (result == BotOutfitStoreResult.LimitReached)
+            {
+                reason = OutfitLimitReason(null);
+                return false;
+            }
+
+            if (result != BotOutfitStoreResult.Stored)
+            {
+                reason = "The outfit '" + outfitName + "' could not be stored.";
+                return false;
+            }
+
+            reason = null;
             return true;
         }
 
         /// <summary>
-        /// Whether the user may save an outfit by this name: saving over one they have, whatever the case of the name (the
-        /// database does not tell them apart), adds none; a new name is refused when they already have the most the
-        /// setting <c>[BotSettings] MaximumNumberOfBotOutfits</c> allows (default 40).
+        /// Whether the user may save an outfit by this name: saving over one they have adds none; a new name is refused when
+        /// they already have the most the setting <c>[BotSettings] MaximumNumberOfBotOutfits</c> allows (default 40), and so
+        /// is any name when the outfits cannot be listed. This is the early answer, so that a script is refused before the
+        /// work of a save is done; the limit itself is held by the store, in the write (<see cref="StoreOutfit"/>), where
+        /// the count and the write are one step, so scripts that run together cannot overshoot it.
         /// </summary>
         public bool CheckOutfitLimit(UUID userID, string outfitName, out string reason)
         {
             reason = null;
             List<string> existing = m_scene.CommsManager.AvatarService.GetBotOutfitsByOwner(userID);
             if (existing == null)
-                return true;//the store could not say; it will refuse the save itself if it cannot take it
+            {
+                // a limit that cannot be checked is not passed
+                reason = "Your bot outfits could not be listed, so the limit on them could not be checked.";
+                return false;
+            }
 
             if (existing.Any(name => String.Equals(name, outfitName, StringComparison.OrdinalIgnoreCase)))
                 return true;
 
             if (existing.Count >= m_maxOutfitsPerOwner)
             {
-                reason = "You already have " + existing.Count + " bot outfits, the most allowed is " + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
+                reason = OutfitLimitReason(existing.Count);
                 return false;
             }
 
             return true;
+        }
+
+        private string OutfitLimitReason(int? have)
+        {
+            return "You already have " + (have.HasValue ? have.Value + " bot outfits, the most allowed is " : "the most bot outfits allowed, ")
+                + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
+        }
+
+        /// <summary>Whether the name columns (varchar(255), three-byte utf8) hold the name as it is.</summary>
+        private static bool NameCanBeStored(string name)
+        {
+            return name.Length <= 255 && !name.Any(Char.IsSurrogate);
         }
 
         /// <summary>The attachment points a bot can wear: 1 to 30 and 39 to the last (not the HUDs, 31 to 38), or 0 for the object's own.</summary>
@@ -699,29 +892,22 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             }
 
             // What is added is checked before the outfit is read, so a refusal never touches it.
-            AvatarAttachment attachment = null;
-            AvatarWearable wearable = null;
-            if (asset.Type == (sbyte)AssetType.Object)
+            if (asset.Type == (sbyte)AssetType.Clothing || asset.Type == (sbyte)AssetType.Bodypart)
             {
-                if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out reason))
-                    return BotOutfitResult.Error;
-                attachment = new AvatarAttachment(attachPoint, itemID, assetID) { Source = AvatarAttachment.SourcePrimAsset, Name = itemName };
-            }
-            else if (asset.Type == (sbyte)AssetType.Clothing || asset.Type == (sbyte)AssetType.Bodypart)
-            {
-                int type;
-                if (!TryReadWearableType(asset.Data, out type))
-                {
-                    reason = "'" + itemName + "' does not hold a wearable of a type this grid knows (it has no type, or one out of range).";
-                    return BotOutfitResult.Error;
-                }
-                wearable = new AvatarWearable(type, itemID, assetID);
-            }
-            else
-            {
-                reason = "'" + itemName + "' is not clothing, a body part or an object.";
+                reason = "'" + itemName + "' is clothing or a body part: a bot's looks are its baked textures and nothing bakes for a bot, so wearables are not supported (objects are).";
                 return BotOutfitResult.Error;
             }
+
+            if (asset.Type != (sbyte)AssetType.Object)
+            {
+                reason = "'" + itemName + "' is not an object.";
+                return BotOutfitResult.Error;
+            }
+
+            int newLandImpact;
+            if (!CheckObjectForOutfit(asset, itemID, itemName, ownerID, out newLandImpact, out reason))
+                return BotOutfitResult.Error;
+            AvatarAttachment attachment = new AvatarAttachment(attachPoint, itemID, assetID) { Source = AvatarAttachment.SourcePrimAsset, Name = itemName };
 
             lock (m_outfitEditLock)
             {
@@ -733,20 +919,16 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 }
 
                 outfit.Owner = ownerID;
-                if (attachment != null)
-                {
-                    List<AvatarAttachment> attachments = outfit.GetAttachments()
-                        .Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal))   // the same item again replaces it
-                        .ToList();
-                    attachments.Add(attachment);
-                    outfit.SetAttachments(attachments);
-                }
-                else
-                {
-                    outfit.SetWearable(wearable);
-                }
+                List<AvatarAttachment> attachments = outfit.GetAttachments()
+                    .Where(a => !String.Equals(a.Name, itemName, StringComparison.Ordinal))   // the same item again replaces it
+                    .ToList();
+                if (!CheckOutfitTotals(ownerID, attachments, newLandImpact, itemName, out reason))
+                    return BotOutfitResult.Error;
+                attachments.Add(attachment);
+                outfit.SetAttachments(attachments);
 
-                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+                if (!StoreOutfit(ownerID, outfitName, outfit, out reason))
+                    return BotOutfitResult.Error;
             }
 
             reason = null;
@@ -758,18 +940,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         /// (a bot would otherwise wear a new copy of a no-copy object every time it is made), and may not weigh more than
         /// the outfit limit (<c>MaxLandImpactAllowedByBotOutfitAttachments</c>). Nothing is kept of the object but its asset.
         /// </summary>
-        private bool CheckObjectForOutfit(AssetBase asset, UUID itemID, string itemName, UUID ownerID, out string reason)
+        private bool CheckObjectForOutfit(AssetBase asset, UUID itemID, string itemName, UUID ownerID, out int landImpact, out string reason)
         {
-            SceneObjectGroup group;
-            try
-            {
-                var transient = new InventoryItemBase(itemID, ownerID) { AssetID = asset.FullID, Name = itemName, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object };
-                group = m_scene.GetObjectFromItem(transient);
-            }
-            catch (Exception)
-            {
-                group = null;
-            }
+            landImpact = 0;
+            var transient = new InventoryItemBase(itemID, ownerID) { AssetID = asset.FullID, Name = itemName, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object };
+            SceneObjectGroup group = LoadAttachmentObject(transient);
 
             if (group == null)
             {
@@ -789,30 +964,53 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                 return false;
             }
 
+            landImpact = group.LandImpact;
             reason = null;
             return true;
         }
 
-        /// <summary>The wearable type a clothing or body part asset says it is (its "type" line), if it is one a bot outfit can hold.</summary>
-        private static bool TryReadWearableType(byte[] data, out int type)
+        /// <summary>
+        /// What an outfit may hold in all, checked when an object is added to what it already has (the objects were checked
+        /// one by one before): the number of attachments, and the land impact of the whole outfit, the sum of the objects
+        /// already in it and the new one. Each object already stored is read to measure it (at most the setting's count of
+        /// them); one that is gone or damaged weighs nothing, as it is not worn.
+        /// </summary>
+        private bool CheckOutfitTotals(UUID ownerID, List<AvatarAttachment> kept, int newLandImpact, string itemName, out string reason)
         {
-            type = -1;
-            if (data == null)
-                return false;
-
-            using (System.IO.StringReader reader = new System.IO.StringReader(Encoding.UTF8.GetString(data)))
+            if (kept.Count + 1 > m_maxAttachmentsPerOutfit)
             {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    if (!line.StartsWith("type ", StringComparison.Ordinal))
-                        continue;
-
-                    return Int32.TryParse(line.Substring(5).Trim(), out type) && type >= 0 && type < AvatarWearable.MAX_WEARABLES;
-                }
+                reason = "The outfit already has " + kept.Count + " attachments, the most a bot may wear is " + m_maxAttachmentsPerOutfit + ". Remove one first (botOutfitRemove).";
+                return false;
             }
 
-            return false;
+            int total = newLandImpact;
+            try
+            {
+                foreach (AvatarAttachment existing in kept)
+                {
+                    SceneObjectGroup group;
+                    InventoryItemBase item = ResolveAttachment(existing, existing.ItemID, ownerID, out group, out _);
+                    if (item != null && group == null)
+                        group = LoadAttachmentObject(item);
+                    if (group != null)
+                        total += group.LandImpact;
+                }
+            }
+            catch (Exception e)
+            {
+                // an item that cannot be read cannot be counted, and a limit that cannot be checked is not passed
+                reason = "The outfit's attachments could not be measured (" + e.Message + ").";
+                return false;
+            }
+
+            if (total >= m_maxLandImpactAllowedByOutfitAttachments)
+            {
+                reason = "With '" + itemName + "' the outfit's attachments would have a land impact of " + total + " together, more than a bot outfit's attachments may have (" + m_maxLandImpactAllowedByOutfitAttachments + ").";
+                return false;
+            }
+
+            reason = null;
+            return true;
         }
 
         public BotOutfitResult RemoveOutfitItem(UUID ownerID, string outfitName, string itemName, out string reason)
@@ -842,7 +1040,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
 
                 outfit.Owner = ownerID;
                 outfit.SetAttachments(kept);
-                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(ownerID, outfitName, outfit);
+                if (!StoreOutfit(ownerID, outfitName, outfit, out reason))
+                    return BotOutfitResult.Error;
             }
 
             reason = null;
@@ -871,7 +1070,8 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             AvatarAppearance outfit = OutfitFromLiveAppearance(sp.Appearance, bot.AgentID, attemptingUser);
             lock (m_outfitEditLock)
             {
-                m_scene.CommsManager.AvatarService.AddOrUpdateBotOutfit(attemptingUser, newOutfitName, outfit);
+                if (!StoreOutfit(attemptingUser, newOutfitName, outfit, out reason))
+                    return BotOutfitResult.Error;
             }
 
             reason = null;
@@ -1006,10 +1206,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     m_scene.DeleteSceneObject(group, false);
                 }
 
-                new Thread(() =>
-                {
-                    InitialAttachmentRez(sp, attachments, originalOwner, true);
-                }).Start();
+                StartAttachmentRez(sp, attachments, originalOwner, true);
 
                 return true;
             }

@@ -628,7 +628,11 @@
 # WARNING: the "god" LSL functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject) change an object's
 # or an inventory item's permissions without any permission check, and rez any object asset by its id. They are off, and
 # should stay off unless you run a grid where every scripter you let in is trusted. Even when this is true they work only
-# for a prim whose owner passes the scene's god check; for anyone else they do nothing.
+# for a prim whose owner is a god (allow_grid_gods is on and the account's god level is 200 or more, checked on every call
+# whatever the permissions setting is); for anyone else they do nothing. The god is whoever owns the prim at that moment,
+# so a god should not run other people's scripts in a prim they own. The region does not start with this on and
+# serverside_object_permissions off. A god level taken away stops the functions at the next call, up to the user server's
+# profile cache ([UserServer] profile_cache_seconds, 0 by default, at most 60).
 #["InWorldz.Phlox"]
 #    AllowGodFunctions = false
 
@@ -637,6 +641,7 @@
 #[BotSettings]
 #    MaximumNumberOfBots = 40                              # most bots a region may have
 #    MaxLandImpactAllowedByBotOutfitAttachments = 5000     # land impact a bot's attachments may total
+#    MaximumNumberOfBotOutfitAttachments = 38              # most attachments one saved bot outfit may hold
 #    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
 
 [Jolt]

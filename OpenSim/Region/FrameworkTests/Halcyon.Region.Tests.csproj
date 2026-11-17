@@ -12,6 +12,7 @@
   <ItemGroup>
     <PackageReference Include="CompareNETObjects" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>

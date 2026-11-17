@@ -59,7 +59,11 @@ namespace OpenSim.Framework.Communications
         /// <param name="userID"></param>
         /// <param name="outfitName"></param>
         /// <param name="appearance"></param>
-        void AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance);
+        /// <param name="maxOutfits">The most outfits the owner may have: a name that is not one of theirs yet is refused
+        /// (<see cref="BotOutfitStoreResult.LimitReached"/>) when they already have that many, counted and written under one lock by
+        /// the store, so writers that run together cannot all find room. Replacing an outfit adds none. <c>int.MaxValue</c> is no limit.</param>
+        /// <returns>Whether it was stored: the outfit and all its attachments, or nothing.</returns>
+        BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance, int maxOutfits);
 
         /// <summary>
         /// Removes a bot outfit from the database

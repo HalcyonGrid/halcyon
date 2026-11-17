@@ -112,7 +112,7 @@ namespace Halcyon.IntegrationTests
                 new AvatarAttachment(2, inventoryItem, UUID.Random()),
                 new AvatarAttachment(6, primItem, primAsset) { Source = AvatarAttachment.SourcePrimAsset, Name = "Wings, large" },
             });
-            users.AddOrUpdateBotOutfit(owner, "Guard", outfit);
+            users.AddOrUpdateBotOutfit(owner, "Guard", outfit, int.MaxValue);
 
             AvatarAppearance read = users.GetBotOutfit(owner, "Guard");
 
@@ -129,7 +129,7 @@ namespace Halcyon.IntegrationTests
 
             // saving again replaces the rows, and removing the outfit removes them
             outfit.SetAttachments(new List<AvatarAttachment> { new AvatarAttachment(6, primItem, primAsset) { Source = AvatarAttachment.SourcePrimAsset, Name = "Wings" } });
-            users.AddOrUpdateBotOutfit(owner, "Guard", outfit);
+            users.AddOrUpdateBotOutfit(owner, "Guard", outfit, int.MaxValue);
             Assert.That(users.GetBotOutfit(owner, "Guard").GetAttachments().Single().Name, Is.EqualTo("Wings"));
 
             users.RemoveBotOutfit(owner, "Guard");

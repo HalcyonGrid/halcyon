@@ -4507,6 +4507,27 @@ namespace InWorldz.Phlox.Engine
             string reason;
             try
             {
+                // Scene.RezObject names the object for its item and, for an item that is not flagged as holding several objects,
+                // reads the asset as one. So: the item is named for what the asset holds, as Second Life rezzes an object with
+                // its own name and description, and an asset that holds several objects (which an asset id alone cannot flag)
+                // is refused here instead of being merged into one object.
+                AssetBase asset = World.CommsManager.AssetCache.GetAsset(assetId, AssetRequestInfo.InternalRequest());
+                if (asset != null)
+                {
+                    if (World.IsCoalescedObjectAsset(asset.Data))
+                    {
+                        ScriptShoutError("llGodLikeRezObject: asset " + assetId + " holds several objects (a coalesced object); llGodLikeRezObject rezzes one object, so it was not rezzed.");
+                        return;
+                    }
+
+                    SceneObjectGroup own = World.GetObjectFromItem(new InventoryItemBase(item.ItemID, item.OwnerID) { AssetID = assetId, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object });
+                    if (own != null)
+                    {
+                        item.Name = own.Name;
+                        item.Description = own.RootPart.Description ?? String.Empty;
+                    }
+                }
+
                 if (World.RezObject(m_host, item, true, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z),
                         Quaternion.Identity, Vector3.Zero, 0, out reason) == null)
                 {
@@ -12758,13 +12779,28 @@ namespace InWorldz.Phlox.Engine
 
         /// <summary>
         /// The one gate of the god functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject): the engine
-        /// setting AllowGodFunctions (default false) and the scene's god check on the prim's owner. Both must pass; when
+        /// setting AllowGodFunctions (default false) and the god level of the prim's owner. Both must pass; when
         /// either does not, the functions do nothing, silently, as llSetObjectPermMask always did.
         /// </summary>
+        /// <remarks>
+        /// The level is the owner's own: <c>allow_grid_gods</c> and an account at 200 or more (<c>Permissions.HasGodLevel</c>),
+        /// asked on every call of whoever owns the prim at that moment. It is not "the permissions module says yes", which
+        /// it does to everyone when permissions are bypassed (a configuration without
+        /// <c>serverside_object_permissions</c>). The region's profile cache is read past once for an account that is a god,
+        /// so a level taken away stops at once, up to the user server's own cache (<c>[UserServer] profile_cache_seconds</c>,
+        /// 0 by default, at most 60); an account that is not a god never costs a read of the user server. A prim deeded to
+        /// a group is owned by an id that is no account, and is refused without a lookup.
+        /// </remarks>
         private bool GodFunctionsAllowed()
         {
-            return m_ScriptEngine.Config.GetBoolean("AllowGodFunctions", false)
-                && World.Permissions.CanRunConsoleCommand(m_host.OwnerID);
+            if (!m_ScriptEngine.Config.GetBoolean("AllowGodFunctions", false))
+                return false;
+
+            UUID owner = m_host.OwnerID;
+            if (m_host.GroupID != UUID.Zero && owner == m_host.GroupID)
+                return false;
+
+            return World.Permissions.HasGodLevel(owner, true);
         }
 
         public void llSetObjectPermMask(int mask, int value)
@@ -17689,9 +17725,11 @@ namespace InWorldz.Phlox.Engine
         /// botOutfitAdd (HalcyonGrid/phlox#9): add an item of this prim's inventory to a saved bot outfit, without copying it
         /// anywhere. A Halcyon function, so there is no Second Life behaviour to follow. Returns BOT_SUCCESS, BOT_NOT_FOUND
         /// (no such item here, or no such outfit) or BOT_ERROR, with the reason shouted to the owner as the other bot
-        /// functions do. The item must be in this prim (not another link), be owned by the prim's owner, be a clothing, body
-        /// part or object item, and be copyable; the outfit is the owner's. These are checked now and only now: the outfit
-        /// keeps the asset and goes on working if the item or the prim is deleted or given away.
+        /// functions do. The item must be in this prim (not another link), be owned by the prim's owner, be an object, and be
+        /// copyable; the outfit is the owner's. Clothing and body parts are refused (BOT_ERROR): a bot's looks are its baked
+        /// textures and nothing bakes for a bot, so a wearable would be recorded and change nothing. The item and the prim are
+        /// checked now and only now: the outfit keeps the asset and goes on working if the item or the prim is deleted or
+        /// given away (the object is checked again when a bot wears it).
         /// </summary>
         public int BotOutfitAddCore(string outfitName, string itemName, int attachPoint, out string reason)
         {
@@ -17727,9 +17765,15 @@ namespace InWorldz.Phlox.Engine
                 return ScriptBaseClass.BOT_ERROR;
             }
 
-            if (item.Type != (int)AssetType.Object && item.Type != (int)AssetType.Clothing && item.Type != (int)AssetType.Bodypart)
+            if (item.Type == (int)AssetType.Clothing || item.Type == (int)AssetType.Bodypart)
             {
-                reason = "'" + itemName + "' is not clothing, a body part or an object.";
+                reason = "'" + itemName + "' is clothing or a body part: a bot's looks are its baked textures and nothing bakes for a bot, so wearables are not supported (objects are).";
+                return ScriptBaseClass.BOT_ERROR;
+            }
+
+            if (item.Type != (int)AssetType.Object)
+            {
+                reason = "'" + itemName + "' is not an object.";
                 return ScriptBaseClass.BOT_ERROR;
             }
 
@@ -17847,7 +17891,7 @@ namespace InWorldz.Phlox.Engine
                     IBotManager manager = World.RequestModuleInterface<IBotManager>();
                     if (manager != null)
                     {
-                        List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID);
+                        List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID) ?? new List<string>();
                         int count=0;
                         foreach(string outfit in itms)
                         {
@@ -17882,7 +17926,7 @@ namespace InWorldz.Phlox.Engine
                 IBotManager manager = World.RequestModuleInterface<IBotManager>();
                 if (manager != null)
                 {
-                    List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID);
+                    List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID) ?? new List<string>();
                     retVal = new LSL_List(itms.ConvertAll<object>((s) => s));
                 }
             }

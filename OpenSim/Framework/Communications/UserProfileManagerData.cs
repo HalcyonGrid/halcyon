@@ -558,20 +558,29 @@ namespace OpenSim.Framework.Communications
             }
         }
 
-        public virtual void AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance)
+        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance, int maxOutfits)
         {
             // m_log.DebugFormat("[USERSTORAGE]: AddOrUpdateBotOutfit plugin request for {0}", uuid);
+            // Stored only when there is a plugin to store it and every plugin did.
+            BotOutfitStoreResult result = BotOutfitStoreResult.Failed;
+            bool first = true;
             foreach (IUserDataPlugin plugin in m_plugins)
             {
+                BotOutfitStoreResult stored;
                 try
                 {
-                    plugin.AddOrUpdateBotOutfit(uuid, outfitName, appearance);
+                    stored = plugin.AddOrUpdateBotOutfit(uuid, outfitName, appearance, maxOutfits);
                 }
                 catch (Exception e)
                 {
                     m_log.ErrorFormat("[USERSTORAGE]: Unable to add bot outfit {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
+                    stored = BotOutfitStoreResult.Failed;
                 }
+
+                result = first || result == BotOutfitStoreResult.Stored ? stored : result;
+                first = false;
             }
+            return result;
         }
 
         public virtual void RemoveBotOutfit(UUID uuid, string outfitName)

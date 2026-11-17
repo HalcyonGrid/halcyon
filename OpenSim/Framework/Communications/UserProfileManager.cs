@@ -289,7 +289,7 @@ namespace OpenSim.Framework.Communications
 
         private Dictionary<UUID, object> m_fetchLocks = new Dictionary<UUID, object>();
 
-        public UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
+        public virtual UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
         {
             if (uuid == UUID.Zero)
                 return null;    // fast exit for no user specified
@@ -1448,9 +1448,9 @@ namespace OpenSim.Framework.Communications
             m_storage.UpdateUserAppearance(uuid, appearance);
         }
 
-        public virtual void AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance)
+        public virtual BotOutfitStoreResult AddOrUpdateBotOutfit(UUID uuid, string outfitName, AvatarAppearance appearance, int maxOutfits)
         {
-            m_storage.AddOrUpdateBotOutfit(uuid, outfitName, appearance);
+            return m_storage.AddOrUpdateBotOutfit(uuid, outfitName, appearance, maxOutfits);
         }
 
         public virtual void RemoveBotOutfit(UUID uuid, string outfitName)

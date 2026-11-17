@@ -147,6 +147,7 @@ namespace OpenSim.Region.CoreModules.World.Permissions
             m_scene.Permissions.OnDeedParcel += CanDeedParcel;
             m_scene.Permissions.OnDeedObject += CanDeedObject;
             m_scene.Permissions.OnIsGod += IsGod;
+            m_scene.Permissions.OnHasGodLevel += HasGodLevel;
             m_scene.Permissions.OnDuplicateObject += CanDuplicateObject;
             m_scene.Permissions.OnDeleteObject += CanDeleteObject;
             m_scene.Permissions.OnEditObject += CanEditObject;
@@ -1098,6 +1099,28 @@ namespace OpenSim.Region.CoreModules.World.Permissions
                 return false;
 
             return true;
+        }
+
+        /// <summary>
+        /// The god level itself: <c>allow_grid_gods</c> and an account at 200 or more, whatever the bypass setting says.
+        /// </summary>
+        private bool HasGodLevel(UUID user, bool confirmFresh, Scene scene)
+        {
+            if (user == UUID.Zero || !m_allowGridGods)
+                return false;
+
+            OpenSim.Framework.Communications.IUserService users = m_scene.CommsManager.UserService;
+            UserProfileData profile = users.GetUserProfile(user);
+            if (profile == null || profile.GodLevel < 200)
+                return false;
+
+            if (!confirmFresh)
+                return true;
+
+            // The cached answer says god: ask again past the region's cache, so a revoked level stops at once. An account
+            // that is not a god never costs a read of the user server.
+            profile = users.GetUserProfile(user, true);
+            return profile != null && profile.GodLevel >= 200;
         }
 
         private bool IsGod(UUID user, Scene scene)

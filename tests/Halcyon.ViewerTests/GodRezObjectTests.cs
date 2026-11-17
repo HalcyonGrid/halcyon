@@ -33,11 +33,12 @@ namespace Halcyon.IntegrationTests.Viewer
 
         private static int s_channel = 1000;
         internal static readonly Vector3 DistinctScale = new Vector3(0.31f, 0.52f, 0.73f);
-        private const string RezzedName = "God-like rez";
+        /// <summary>The name the object of the asset has: the rezzed object keeps it, as in Second Life.</summary>
+        internal const string ObjectName = "God Rez Box";
 
         private ChildProcess m_off, m_on;
         private ViewerAccount m_god, m_plain;
-        private UUID m_asset;
+        private UUID m_asset, m_coalescedAsset;
         private string m_heard = "";
 
         private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
@@ -64,6 +65,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await SetGodLevel(m_god, 200);
 
             m_asset = await MakeAnObjectAsset(maker);
+            m_coalescedAsset = await MakeACoalescedAsset(maker);
 
             m_off = await off;
             m_on = await on;
@@ -97,7 +99,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>A box the avatar rezzes, names and takes into inventory: its asset is an object in the asset store.</summary>
-        internal static async Task<UUID> MakeAnObjectAsset(ViewerAccount maker)
+        internal static async Task<UUID> MakeAnObjectAsset(ViewerAccount maker, string name = ObjectName)
         {
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, maker))
             {
@@ -106,6 +108,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 // What marks the asset's object: a size nobody gives a new prim. (The rezzed object is named for the transient
                 // item the function makes, "God-like rez", so the name cannot say which asset it came from.)
                 viewer.Client.Objects.SetScale(viewer.Client.Network.CurrentSim, box.LocalID, DistinctScale, false, false);
+                viewer.Client.Objects.SetName(viewer.Client.Network.CurrentSim, box.LocalID, name);
                 await Task.Delay(1500);
 
                 viewer.Client.Network.SendPacket(new DeRezObjectPacket
@@ -125,6 +128,44 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>Two boxes taken into inventory with one request, which makes one item whose asset holds both (a coalesced object).</summary>
+        private static async Task<UUID> MakeACoalescedAsset(ViewerAccount maker)
+        {
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, maker))
+            {
+                await Task.Delay(3000);
+                Primitive first = await RezBox(viewer, maker);
+                Primitive second = await RezBox(viewer, maker);
+                await Task.Delay(1500);
+
+                viewer.Client.Network.SendPacket(new DeRezObjectPacket
+                {
+                    AgentData = new DeRezObjectPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                    AgentBlock = new DeRezObjectPacket.AgentBlockBlock
+                    {
+                        GroupID = UUID.Zero, Destination = 4 /* take */, DestinationID = ObjectsFolder(maker),
+                        TransactionID = UUID.Random(), PacketCount = 1, PacketNumber = 0,
+                    },
+                    ObjectData = new[]
+                    {
+                        new DeRezObjectPacket.ObjectDataBlock { ObjectLocalID = first.LocalID },
+                        new DeRezObjectPacket.ObjectDataBlock { ObjectLocalID = second.LocalID },
+                    },
+                });
+
+                UUID asset = UUID.Zero;
+                await LoginTests.WaitFor(() => (asset = CoalescedItemAsset(maker)) != UUID.Zero, "the two boxes taken as one item in " + maker + "'s inventory");
+                return asset;
+            }
+        }
+
+        private static UUID CoalescedItemAsset(ViewerAccount account)
+        {
+            // OBJECT_HAS_MULTIPLE_ITEMS, 0x200000, is the item's flag for an asset that holds several objects
+            string asset = Scalar("SELECT assetID FROM inventoryitems WHERE avatarID = @a AND assetType = 6 AND (flags & 2097152) <> 0 LIMIT 1", account);
+            return string.IsNullOrEmpty(asset) ? UUID.Zero : new UUID(asset);
+        }
+
         private static UUID ObjectsFolder(ViewerAccount account)
         {
             return new UUID(Scalar("SELECT folderID FROM inventoryfolders WHERE agentID = @a AND type = 6", account));
@@ -132,7 +173,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
         private static UUID TakenObjectAsset(ViewerAccount account)
         {
-            string asset = Scalar("SELECT assetID FROM inventoryitems WHERE avatarID = @a AND assetType = 6 LIMIT 1", account);
+            string asset = Scalar("SELECT assetID FROM inventoryitems WHERE avatarID = @a AND assetType = 6 AND (flags & 2097152) = 0 LIMIT 1", account);
             return string.IsNullOrEmpty(asset) ? UUID.Zero : new UUID(asset);
         }
 
@@ -225,9 +266,9 @@ namespace Halcyon.IntegrationTests.Viewer
             "        llSay(0, \"done\");\n    }\n}\n";
 
         /// <summary>Rezzes a box owned by the visitor, puts the listener script in it and waits for the script to say it is ready.</summary>
-        private Task<Primitive> PrimWithTheScript(Visitor owner, int channel)
+        private Task<Primitive> PrimWithTheScript(Visitor owner, int channel, UUID? asset = null)
         {
-            return InstallScript(owner, ListenerScript.Replace("ASSET", m_asset.ToString()).Replace("CHANNEL", channel.ToString()));
+            return InstallScript(owner, ListenerScript.Replace("ASSET", (asset ?? m_asset).ToString()).Replace("CHANNEL", channel.ToString()));
         }
 
         /// <summary>
@@ -326,12 +367,12 @@ namespace Halcyon.IntegrationTests.Viewer
         /// result is the objects that appeared that were not there before. The script's own "heard" and "done" are required
         /// even when nothing is rezzed: they prove the script ran the function and that silence is the function's.
         /// </summary>
-        private async Task<List<Rezzed>> AskToRez(string region, ViewerAccount owner, ViewerAccount speaker, int secondsToWait)
+        private async Task<List<Rezzed>> AskToRez(string region, ViewerAccount owner, ViewerAccount speaker, int secondsToWait, UUID? asset = null)
         {
             int channel = System.Threading.Interlocked.Increment(ref s_channel);
             await using (Visitor ownerVisitor = await Visitor.Enter(owner, region))
             {
-                await PrimWithTheScript(ownerVisitor, channel);
+                await PrimWithTheScript(ownerVisitor, channel, asset);
                 HashSet<UUID> before = ownerVisitor.KnownObjects();
 
                 if (speaker.Id == owner.Id)
@@ -375,8 +416,17 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(rezzed[0].Prim.Scale.X, Is.EqualTo(DistinctScale.X).Within(0.01), "it is the object the asset holds");
             Assert.That(rezzed[0].Prim.Scale.Y, Is.EqualTo(DistinctScale.Y).Within(0.01));
             Assert.That(rezzed[0].Prim.Scale.Z, Is.EqualTo(DistinctScale.Z).Within(0.01));
-            Assert.That(rezzed[0].Properties.Name, Is.EqualTo(RezzedName), "named for the function's transient item");
+            Assert.That(rezzed[0].Properties.Name, Is.EqualTo(ObjectName), "the object keeps its own name, as Second Life rezzes it; it was named for the function's transient item");
             Assert.That(rezzed[0].Properties.OwnerID, Is.EqualTo(m_god.Id));
+        }
+
+        [Test]
+        public async Task AnAssetThatHoldsSeveralObjectsIsRefusedNotMergedIntoOne()
+        {
+            List<Rezzed> rezzed = await AskToRez("God Rez On", m_god, m_god, 8, m_coalescedAsset);
+
+            Assert.That(rezzed, Is.Empty, "a coalesced asset is not rezzed as one merged object.\nheard: " + m_heard + "\n" + World.Logs(m_on));
+            Assert.That(m_heard, Does.Contain("holds several objects"), "the owner is told why, on the debug channel");
         }
 
         [Test]

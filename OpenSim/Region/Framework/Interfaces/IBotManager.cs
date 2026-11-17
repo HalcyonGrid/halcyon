@@ -296,7 +296,8 @@ namespace OpenSim.Region.Framework.Interfaces
         /// Adds an item of a prim's inventory to a saved outfit, without copying it anywhere (botOutfitAdd). The caller has
         /// already checked what only it can: that the item is in its own prim, is the prim owner's and may be copied. The
         /// asset must be an object (the attachment is rezzed from it, at <paramref name="attachPoint"/>, 0 meaning the
-        /// object's own default) or a wearable (it replaces the outfit's wearable of its type). Adding an item whose name
+        /// object's own default); clothing and body parts are refused, as a bot's looks are baked textures that nothing
+        /// bakes for a bot. Adding an item whose name
         /// the outfit already has as an attachment replaces that attachment.
         /// </summary>
         /// <param name="ownerID">The owner of the outfit and of the prim</param>
@@ -304,13 +305,12 @@ namespace OpenSim.Region.Framework.Interfaces
         /// <param name="itemID">The item's id in the prim's inventory</param>
         /// <param name="itemName">The item's name, which botOutfitRemove matches</param>
         /// <param name="assetID">The item's asset</param>
-        /// <param name="attachPoint">Where to attach an object; ignored for a wearable</param>
+        /// <param name="attachPoint">Where to attach the object</param>
         /// <param name="reason">Why it failed, or null</param>
         BotOutfitResult AddOutfitItem(UUID ownerID, string outfitName, UUID itemID, string itemName, UUID assetID, int attachPoint, out string reason);
 
         /// <summary>
-        /// Removes the attachment named <paramref name="itemName"/> from a saved outfit (botOutfitRemove). Wearables have
-        /// no name in an outfit and can only be replaced.
+        /// Removes the attachment named <paramref name="itemName"/> from a saved outfit (botOutfitRemove).
         /// </summary>
         BotOutfitResult RemoveOutfitItem(UUID ownerID, string outfitName, string itemName, out string reason);
 

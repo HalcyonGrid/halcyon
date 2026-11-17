@@ -63,6 +63,7 @@ namespace OpenSim.Region.Framework.Scenes
     public delegate bool RunConsoleCommandHandler(UUID user, Scene requestFromScene);
     public delegate bool IssueEstateCommandHandler(UUID user, Scene requestFromScene, bool ownerCommand);
     public delegate bool IsGodHandler(UUID user, Scene requestFromScene);
+    public delegate bool HasGodLevelHandler(UUID user, bool confirmFresh, Scene requestFromScene);
     public delegate bool EditParcelHandler(UUID user, ILandObject parcel, GroupPowers p, Scene scene);
     public delegate bool SellParcelHandler(UUID user, ILandObject parcel, Scene scene);
     public delegate bool AbandonParcelHandler(UUID user, ILandObject parcel, Scene scene);
@@ -124,6 +125,7 @@ namespace OpenSim.Region.Framework.Scenes
         public event RunConsoleCommandHandler OnRunConsoleCommand;
         public event IssueEstateCommandHandler OnIssueEstateCommand;
         public event IsGodHandler OnIsGod;
+        public event HasGodLevelHandler OnHasGodLevel;
         public event EditParcelHandler OnEditParcel;
 //        public event SellParcelHandler OnSellParcel;
         public event AbandonParcelHandler OnAbandonParcel;
@@ -641,6 +643,29 @@ namespace OpenSim.Region.Framework.Scenes
                     if (h(user, m_scene) == false)
                         return false;
                 }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Does the account hold a god level of 200 or more, on a grid that lets gods act as gods (<c>allow_grid_gods</c>)?
+        /// Unlike <see cref="IsGod"/>, this is never answered by "permissions are bypassed": under a bypass every user is a
+        /// "god" there, which is not what code that grants extra power (the god functions of the script engine) may rely on.
+        /// False when no permissions module is registered.
+        /// </summary>
+        /// <param name="confirmFresh">When the cached profile says yes, read the profile again past the region's cache
+        /// before saying so, so that a god level taken away stops working at once (the region caches a profile for five
+        /// minutes).</param>
+        public bool HasGodLevel(UUID user, bool confirmFresh)
+        {
+            HasGodLevelHandler handler = OnHasGodLevel;
+            if (handler == null)
+                return false;
+
+            foreach (HasGodLevelHandler h in handler.GetInvocationList())
+            {
+                if (h(user, confirmFresh, m_scene) == false)
+                    return false;
             }
             return true;
         }

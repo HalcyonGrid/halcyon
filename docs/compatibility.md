@@ -49,6 +49,17 @@ reset and login were its safety net. The behaviour it added is in `PasswordStora
 Reading the toolkit's source to build them showed the following; none of it is a promise, it is what
 `docs/upgrading.md` has to account for.
 
+- **Release note: a region of this version against a database that `hc-database --upgrade` has not brought to core upgrade 3
+  sees every saved bot outfit as missing (2026-11-16, bot outfits from a prim's inventory).** The region now reads
+  `botattachments.source` and `name`; without them the read of an outfit's attachments fails, `botCreateBot` and
+  `botChangeOutfit` with an outfit name answer that no such outfit could be found, and `botGetBotOutfits` lists what is
+  there while every one of them fails to load (the region's log says which column is missing), and saving an outfit answers an error. Nothing is lost: run
+  `hc-database --upgrade --type core` (additive, with defaults, safe to run twice) and the outfits are there again. The
+  same applies to a mixed-version grid: a region of an older version cannot wear an outfit that holds an object added with
+  `botOutfitAdd` (it does not know the source of the row), so do not use `botOutfitAdd` until every region is upgraded.
+  The user server answers a region's `add_bot_outfit` with `returnString` `FALSE` and an `error_type` (`store_failed`,
+  `outfit_limit`) when it stored nothing, and a region sends `maxOutfits` with it; an older region ignores the answer's
+  detail and sends none, so its saves are not limited by the user server.
 - **WARNING for the upgrade guide: on a toolkit grid, one offline message with a bare `&` destroys every offline
   message of the agent it was for (found in the review of brief 33, 2026-11-16).** The toolkit's offline page
   (`offline.aspx.vb`) stores a message in `offlines.offlineMessage` replacing only `<` by `&lt;`, and writes the stored text

@@ -13,7 +13,7 @@ default
         integer rc = botOutfitAdd(outfitName, "Wings", ATTACH_BACK);
         if (rc != BOT_SUCCESS)
         {
-            // BOT_NOT_FOUND: no such item here, or no such outfit. BOT_ERROR: not copyable, not yours, not wearable.
+            // BOT_NOT_FOUND: no such item here, or no such outfit. BOT_ERROR: not copyable, not yours, not an object (clothing and body parts are refused).
             // The reason has been said on the debug channel.
             llOwnerSay("Could not add the wings: " + (string)rc);
             return;

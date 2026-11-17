@@ -13,8 +13,8 @@ namespace InWorldz.Phlox.Engine.Tests
 {
     /// <summary>
     /// The god functions (HalcyonGrid/phlox#7, brief 23 item 4): llSetObjectPermMask, llSetInventoryPermMask and
-    /// llGodLikeRezObject all pass one gate, the engine setting AllowGodFunctions (default off) and the scene's god check
-    /// on the prim's owner, and do nothing, silently, when either fails.
+    /// llGodLikeRezObject all pass one gate, the engine setting AllowGodFunctions (default off) and the owner's god level
+    /// (<see cref="ScenePermissions.HasGodLevel"/>), and do nothing, silently, when either fails.
     /// </summary>
     /// <remarks>
     /// Not covered here: the enabled llGodLikeRezObject path (parse the asset id, rez through <c>Scene.RezObject</c>). It ends
@@ -37,7 +37,8 @@ namespace InWorldz.Phlox.Engine.Tests
             world = SceneHelper.CreateFullScene(9203, 1000, 1000);
             engine = new MockScriptEngine(world, configSource);
             isGod = true;
-            world.Permissions.OnRunConsoleCommand += (user, scene) => isGod;
+            // the god level check, stood in for here; GodFunctionsGateTests runs the real permissions module
+            world.Permissions.OnHasGodLevel += (user, confirmFresh, scene) => isGod;
         }
 
         [TearDown]

@@ -123,6 +123,19 @@ namespace InWorldz.Phlox.Engine.Tests
         }
 
         [Test]
+        public void AWriteTheStoreRefusesIsBotErrorNotSuccess()
+        {
+            AddObject();
+            comms.Outfits.FailNextWrites = 1;
+
+            int result = api.BotOutfitAddCore("Guard", "Wings", 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(ScriptBaseClass.BOT_ERROR), "nothing was stored: the script must not be told it was");
+            Assert.That(reason, Does.Contain("could not be stored"));
+            Assert.That(Attachments(sop.OwnerID), Is.Empty);
+        }
+
+        [Test]
         public void ANoCopyItemIsRefused()
         {
             AddObject("Sealed", permissions: 0x7FFFFFFF & ~(uint)PermissionMask.Copy);
@@ -173,14 +186,14 @@ namespace InWorldz.Phlox.Engine.Tests
         [TestCase(AssetType.Notecard)]
         [TestCase(AssetType.LSLText)]
         [TestCase(AssetType.Texture)]
-        public void OnlyClothingBodyPartsAndObjectsAreAccepted(AssetType type)
+        public void OnlyObjectsAreAccepted(AssetType type)
         {
             AddItem(sop, "Other", type, UUID.Random());
 
             int result = api.BotOutfitAddCore("Guard", "Other", 6, out string reason);
 
             Assert.That(result, Is.EqualTo(ScriptBaseClass.BOT_ERROR));
-            Assert.That(reason, Does.Contain("clothing, a body part or an object"));
+            Assert.That(reason, Does.Contain("not an object"));
         }
 
         [Test]
@@ -197,17 +210,22 @@ namespace InWorldz.Phlox.Engine.Tests
             Assert.That(Attachments(stranger, "Parade"), Is.Empty, "another owner's outfit is not touched");
         }
 
-        [Test]
-        public void AClothingItemIsAddedAsAWearable()
+        [TestCase(AssetType.Clothing)]
+        [TestCase(AssetType.Bodypart)]
+        public void ClothingAndBodyPartsAreRefusedBecauseNothingBakesThemForABot(AssetType type)
         {
-            var shirt = new AssetBase(UUID.Random(), "shirt") { Type = (sbyte)AssetType.Clothing, Data = Encoding.UTF8.GetBytes("LLWearable version 22\nshirt\n\ntype 4\nparameters 0\n") };
-            world.CommsManager.AssetCache.AddAsset(shirt, AssetRequestInfo.InternalRequest());
-            AddItem(sop, "Shirt", AssetType.Clothing, shirt.FullID);
+            // a success that changes nothing a viewer shows would mislead the script's author (owner's decision, 2026-11-16)
+            var wearable = new AssetBase(UUID.Random(), "shirt") { Type = (sbyte)type, Data = Encoding.UTF8.GetBytes("LLWearable version 22\nshirt\n\ntype 4\nparameters 0\n") };
+            world.CommsManager.AssetCache.AddAsset(wearable, AssetRequestInfo.InternalRequest());
+            AddItem(sop, "Shirt", type, wearable.FullID);
+            int writes = comms.Outfits.Writes;
 
             int result = api.BotOutfitAddCore("Guard", "Shirt", 0, out string reason);
 
-            Assert.That(result, Is.EqualTo(ScriptBaseClass.BOT_SUCCESS), reason);
-            Assert.That(comms.Outfits.GetBotOutfit(sop.OwnerID, "Guard").GetWearableOfType(AvatarWearable.SHIRT).AssetID, Is.EqualTo(shirt.FullID));
+            Assert.That(result, Is.EqualTo(ScriptBaseClass.BOT_ERROR));
+            Assert.That(reason, Does.Contain("baked textures").And.Contain("not supported"));
+            Assert.That(comms.Outfits.Writes, Is.EqualTo(writes));
+            Assert.That(comms.Outfits.GetBotOutfit(sop.OwnerID, "Guard").GetWearableOfType(AvatarWearable.SHIRT).AssetID, Is.Not.EqualTo(wearable.FullID), "the outfit's shirt is not the one refused");
         }
 
         [Test]

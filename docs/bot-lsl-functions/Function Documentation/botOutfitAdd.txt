@@ -3,16 +3,18 @@ Function: integer botOutfitAdd(string outfitName, string itemName, integer attac
 Adds an item from the inventory of the prim the script is in to a saved bot outfit, so that a bot created with the outfit (botCreateBot) or changed to it (botChangeOutfit) wears it. Nothing is copied: the outfit keeps the item's asset.
 
 outfitName - the name of a saved outfit of the script owner. It must already exist (botSetOutfit or botOutfitSaveAs makes one).
-itemName - the name of an item in this prim's inventory (not another prim of the object). The item must be owned by the owner of the object, must be copyable, and must be an object, clothing or a body part.
-attachPoint - where to attach an object (ATTACH_*, 1 to 30 and 39 and up: a bot cannot wear a HUD). 0 means the point the object was last worn at. Ignored for clothing and body parts, which replace the outfit's item of the same type.
+itemName - the name of an item in this prim's inventory (not another prim of the object). The item must be owned by the owner of the object, must be copyable, and must be an object. Clothing and body parts are refused (BOT_ERROR).
+attachPoint - where to attach the object (ATTACH_*, 1 to 30 and 39 and up: a bot cannot wear a HUD). 0 means the point the object was last worn at.
 
-Returns BOT_SUCCESS, BOT_NOT_FOUND (no such item in this prim, or no such outfit) or BOT_ERROR (the item is not acceptable, or the attach point is not one a bot can wear). The reason is said on the debug channel, as the other bot functions do.
+Returns BOT_SUCCESS, BOT_NOT_FOUND (no such item in this prim, or no such outfit) or BOT_ERROR (the item is not acceptable, the attach point is not one a bot can wear, a name is more than 255 characters or has a character outside the basic multilingual plane such as an emoji, or the outfit could not be stored). BOT_SUCCESS means the outfit is stored. The reason is said on the debug channel, as the other bot functions do.
+
+An outfit holds at most MaximumNumberOfBotOutfitAttachments attachments (38 unless the [BotSettings] setting says otherwise) and their land impact together must stay below MaxLandImpactAllowedByBotOutfitAttachments (5000); botOutfitAdd returns BOT_ERROR, with the reason on the debug channel, for an object that would take the outfit over either. Replacing an attachment of the same name adds none.
 
 An object is attached by name, so adding an item that has the same name as an attachment already in the outfit replaces that attachment, and different items may share an attach point.
 
-The checks are made when the item is added and not again. The outfit keeps working if the item is deleted from the prim, the prim is deleted or the object is given away; botOutfitRemove (or botRemoveOutfit) is how it leaves the outfit.
+The object itself is checked when the item is added and again each time a bot wears the outfit (it must still read as an object, be copyable and be within the land impact limits), so an outfit never makes a bot wear what the checks would refuse. The item and the prim are not checked again: the outfit keeps working if the item is deleted from the prim, the prim is deleted or the object is given away; botOutfitRemove (or botRemoveOutfit) is how it leaves the outfit.
 
-Note: a bot's body and clothes are the baked textures saved in the outfit, and Halcyon does not bake them for a bot, so clothing and body parts added this way are recorded in the outfit but do not change how the bot looks. Objects attach and show.
+Note: a bot's body and clothes are the baked textures saved in the outfit, and Halcyon does not bake anything for a bot, so a clothing or body part item would be recorded and change nothing a viewer shows. botOutfitAdd refuses them (BOT_ERROR, the reason on the debug channel) rather than say BOT_SUCCESS. Objects attach and show. To dress a bot, save the outfit from an avatar that wears the clothes (botSetOutfit) and add objects to it.
 
 Example: bot Outfit From Prim.lsl
 

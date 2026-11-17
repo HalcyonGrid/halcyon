@@ -69,7 +69,7 @@ namespace OpenSim.Data
         public abstract AvatarAppearance GetUserAppearance(UUID user);
         public abstract AvatarAppearance GetBotOutfit(UUID user, string outfitName);
         public abstract void UpdateUserAppearance(UUID user, AvatarAppearance appearance);
-        public abstract void AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance);
+        public abstract BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance, int maxOutfits);
         public abstract void RemoveBotOutfit(UUID userID, string outfitName);
         public abstract List<string> GetBotOutfitsByOwner(UUID userID);
         public abstract List<CachedAgentArgs> GetCachedBakedTextures(List<CachedAgentArgs> args);
