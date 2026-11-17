@@ -648,6 +648,131 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
         }
 
+        // ---- the deleter's other failures (final review of brief 36, items 2 and 3) ----
+
+        /// <summary>A group a test can make fail at each step the deleter takes.</summary>
+        private sealed class PoisonedGroup : SceneObjectGroup
+        {
+            public bool ThrowOnName, ThrowOnRestore, ThrowOnDelete;
+            private int m_deletes;
+
+            public PoisonedGroup(SceneObjectPart part) : base(part) { }
+
+            public override string Name
+            {
+                get { if (ThrowOnName) throw new InvalidOperationException("poisoned (test)"); return base.Name; }
+                set { base.Name = value; }
+            }
+
+            public override void RestoreAfterFailedDerez()
+            {
+                if (ThrowOnRestore) throw new InvalidOperationException("poisoned (test)");
+                base.RestoreAfterFailedDerez();
+            }
+
+            public override void DeleteGroup(bool silent, bool fromCrossing)
+            {
+                // The first call is the deleter hiding the object from the viewers; the second is the real delete.
+                bool secondOrLater = m_deletes++ >= 1;
+                if (ThrowOnDelete && secondOrLater) throw new InvalidOperationException("poisoned (test)");
+                base.DeleteGroup(silent, fromCrossing);
+            }
+        }
+
+        private PoisonedGroup NewPoisonedObject(string name)
+        {
+            SceneObjectPart part = new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            PoisonedGroup group = new PoisonedGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+            return group;
+        }
+
+        private void ReturnObjects(params SceneObjectGroup[] groups)
+        {
+            m_scene.DeRezObjects(m_client, groups.Select(g => g.LocalId).ToList(), UUID.Zero, DeRezAction.Return, UUID.Zero);
+        }
+
+        [Test]
+        public void AFailureOutsideTheUnitsPutsEveryObjectBackAndLogsAtError()
+        {
+            PoisonedGroup first = NewPoisonedObject("first");
+            SceneObjectGroup second = NewObjectInScene(m_agent, "second");
+            ReturnObjects(first, second);
+            first.ThrowOnName = true;     // StoreToInventory lists the names before it stores anything
+
+            string[] lines = Logged(() => RunTheDeleter());
+
+            Assert.That(first.IsDeleted, Is.False);
+            Assert.That(second.IsDeleted, Is.False, "nothing is left invisible but in the scene");
+            Assert.That(m_scene.GetSceneObjectPart(first.LocalId), Is.Not.Null);
+            Assert.That(m_scene.GetSceneObjectPart(second.LocalId), Is.Not.Null);
+            Assert.That(m_storage.GetItemsInFolders(new[] { m_system[16].ID }), Is.Empty, "and nothing was stored");
+            Assert.That(lines.Any(l => l.Contains(first.UUID.ToString()) && l.Contains(second.UUID.ToString())), Is.True, "an error line with the ids: " + string.Join("\n", lines));
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
+        [Test]
+        public void ARestoreThatThrowsOnTheFirstObjectDoesNotStopTheRestoreOfTheOthers()
+        {
+            PoisonedGroup first = NewPoisonedObject("first");
+            SceneObjectGroup second = NewObjectInScene(m_agent, "second");
+            m_failing.FailWrites = true;
+            ReturnObjects(first, second);
+            first.ThrowOnRestore = true;
+
+            RunTheDeleter();
+
+            Assert.That(second.IsDeleted, Is.False);
+            Assert.That(second.IsBeingDerezzed, Is.False);
+        }
+
+        [Test]
+        public void ADeleteThatThrowsOnAStoredObjectDoesNotLeaveTheOthersStoredAndUndeleted()
+        {
+            // The two poisoned objects bracket the healthy one, so whichever order the stored list has, a delete that throws
+            // comes before it.
+            PoisonedGroup first = NewPoisonedObject("first");
+            SceneObjectGroup middle = NewObjectInScene(m_agent, "middle");
+            PoisonedGroup last = NewPoisonedObject("last");
+            ReturnObjects(first, middle, last);
+            first.ThrowOnDelete = true;
+            last.ThrowOnDelete = true;
+
+            Logged(() => RunTheDeleter());
+
+            Assert.That(m_storage.GetItemsInFolders(new[] { m_system[16].ID }).Count, Is.EqualTo(3), "all three copies were stored");
+            Assert.That(m_scene.GetSceneObjectPart(middle.LocalId), Is.Null, "so the healthy object is gone from the scene");
+        }
+
+        [Test]
+        public void AnObjectAnotherPathRemovedWhileItWasHiddenIsNotResurrected()
+        {
+            // llDie, an estate return or a god delete running while the take is queued: the group is already out of the scene.
+            SceneObjectGroup group = NewObjectInScene(m_agent, "doomed");
+            m_failing.FailWrites = true;
+            m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, Objects.ID);
+            m_scene.DeleteSceneObject(group, true);
+
+            Logged(() => RunTheDeleter());
+
+            Assert.That(group.IsDeleted, Is.True, "a removed object stays removed");
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Null);
+        }
+
+        [Test]
+        public void ASecondDeleteOfAHiddenGroupDoesNotForgetThatItWasOnTheBackupList()
+        {
+            SceneObjectGroup group = NewObjectInScene(m_agent, "persisted");
+            FieldInfo backedUp = typeof(SceneObjectGroup).GetField("m_isBackedUp", BindingFlags.Instance | BindingFlags.NonPublic);
+            backedUp.SetValue(group, true);
+
+            group.DeleteGroup(false);       // the deleter hides it
+            group.DeleteGroup(true);        // another path deletes it too: the group was no longer on the backup list by then
+            group.RestoreAfterFailedDerez();
+
+            Assert.That((bool)backedUp.GetValue(group), Is.True, "the state of the first delete is the one restored");
+        }
+
         // ---- scripts and bots ----
 
         private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem, uint current = (uint)(PermissionMask.Transfer | PermissionMask.Modify))

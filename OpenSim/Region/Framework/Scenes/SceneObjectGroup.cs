@@ -1688,7 +1688,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// Delete this group from its scene and tell all the scene presences about that deletion.
         /// </summary>        
         /// <param name="silent">Broadcast deletions to all clients.</param>
-        public void DeleteGroup(bool silent, bool fromCrossing)
+        public virtual void DeleteGroup(bool silent, bool fromCrossing)
         {
             int threadId = Thread.CurrentThread.ManagedThreadId;
             if (!IsAttachment)
@@ -1743,7 +1743,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// every viewer is sent the object, which they were told had gone. A script that serializing the object for the take stopped
         /// stays stopped (the engine has no restart for a derez stop); reset the object to run it again.
         /// </summary>
-        public void RestoreAfterFailedDerez()
+        public virtual void RestoreAfterFailedDerez()
         {
             lock (Scene.SyncRoot)
             {
