@@ -189,11 +189,7 @@ namespace OpenSim.Framework.Communications.Services
                     {
                         bannedIPsLoadedAt = DateTime.Now;
                         bannedIPs.Clear();
-                        string[] lines = File.ReadAllLines("bans.txt");
-                        foreach (string line in lines)
-                        {
-                            bannedIPs.Add(line.Trim());
-                        }
+                        bannedIPs.AddRange(AddressPrefixList.Read(File.ReadAllLines(BANS_FILE), BANS_FILE));
                     }
                 }
             }
@@ -206,13 +202,8 @@ namespace OpenSim.Framework.Communications.Services
 
             lock (bannedIPs)
             {
-                foreach (string ban in bannedIPs)
-                {
-                    if (IPstr.StartsWith(ban))
-                        return true;
-                }
+                return AddressPrefixList.Matches(bannedIPs, IPstr);
             }
-            return false;
         }
 
 
