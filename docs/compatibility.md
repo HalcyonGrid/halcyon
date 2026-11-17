@@ -182,10 +182,19 @@ Reading the toolkit's source to build them showed the following; none of it is a
   flag, is always allowed; the flag is set only for a group the agent is in, and a group-owned item with no group is
   not group-owned. A change to a group the agent is not in is not made: the item keeps its stored group and flag
   together, the rest of the update applies, and the region logs it. The region asks the agent's own client
-  (`IsGroupMember`, as the rest of the region does). **The inventory service has no group service**, so it passes no
-  membership test and keeps the stored group and flag for any change to another group (clearing still works); a
-  group set from a viewer that uses AISv3 therefore does not take until the service has a membership source (an
-  owner's question, see the brief 28 review fixes).
+  (`IsGroupMember`, as the rest of the region does). **The inventory service asks the group data itself (behaviour change,
+  brief 38 stage 4):** it reads `osgroupmembership` in the core database, one primary key lookup on `(GroupID, AgentID)`
+  with the agent of the capability, and only when an AISv3 item update sets a group other than the stored one or sets the
+  group-owned flag (an update that does not touch the group, such as a rename or the viewer echoing the stored group, makes no
+  query). A member's group and flag take; a group the agent is not in (a stranger's, one the agent left, a group id of another
+  agent's group) is not set: the item keeps its group and flag, the rest of the update applies, and the service logs the ids at
+  Info. Clearing is always allowed and asks nothing. **There is no cache**: a member who leaves a group, or is ejected, is refused
+  by the next call on every copy of the service (the staleness bound is none; the region's own cache of its client's groups, up to
+  30 seconds, is a different check). **A lookup that cannot be made is a refusal, not a yes**: the whole update is answered `503`
+  with a fixed body, the log line has ids and the exception's type only, and nothing is stored; the viewer retries. A grid whose
+  inventory service has a `core_connection_string` that does not reach `osgroupmembership` (a separate inventory database with no
+  core string set) answers `503` to every such update: see [inventory/scaling.md](inventory/scaling.md). The groups' tables are the
+  website toolkit's too, and it writes `osgroupmembership`: a member the toolkit adds counts at once.
 - **The same rule applies to an object's group and to a task-inventory item's group (behaviour change).** The region's
   `ObjectGroup` handler (the object's group, owner only as before) and `UpdateTaskInventory` (the group of an item in a
   prim) used to set whatever group the packet named, so a modified client could set any group, one the agent is not in.

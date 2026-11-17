@@ -83,8 +83,9 @@ namespace Halcyon.InventoryServer
         public string InventoryConnectionString { get; set; } = String.Empty;
 
         /// <summary>
-        /// The MySQL connection string of the core database, where the regions store each avatar's attachments: the inventory
-        /// service reads it to refuse a permission change on a worn item. Empty means the inventory connection string.
+        /// The MySQL connection string of the core database, where the regions store each avatar's attachments and the groups'
+        /// membership: the inventory service reads <c>avatarattachments</c> to refuse a permission change on a worn item and
+        /// <c>osgroupmembership</c> to check an item's group. Empty means the inventory connection string.
         /// </summary>
         public string CoreConnectionString { get; set; } = String.Empty;
 
