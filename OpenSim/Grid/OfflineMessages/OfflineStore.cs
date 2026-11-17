@@ -110,14 +110,14 @@ namespace Halcyon.OfflineMessages
 
         // The claim. One atomic UPDATE: two copies claiming for one agent lock the same rows in the same order (IDX_toAgentId's entries end with
         // the primary key, so the scan is already in id order and there is no filesort), and the second finds the first's rows already leased.
-        // A row is claimable when it is unleased or its lease has lapsed, has attempts left, is not a dialog that is never delivered (a lure, typing:
-        // a row the toolkit wrote may be one) and has not expired; a row the toolkit wrote has no expiresAt and expires at its timestamp plus the
-        // system time to live. EVERY claim counts one attempt (a hand-over): a message that kills the region, or one whose acknowledgement never comes,
+        // A row is claimable when it is unleased or its lease has lapsed, has attempts left, is a dialog on the allow-list (OfflineRules.AllowedDialogs: a
+        // lure, typing, a session message or any number the service does not store is never handed out, whoever wrote the row) and has not expired; a row
+        // the toolkit wrote has no expiresAt and expires at its timestamp plus the system time to live. EVERY claim counts one attempt (a hand-over): a message that kills the region, or one whose acknowledgement never comes,
         // is handed out at most max_attempts times and not redelivered at every login for its whole life.
         public static readonly string ClaimSql =
             "UPDATE offlines SET claimId = @claim, claimUntil = UNIX_TIMESTAMP() + @lease, attempts = LEAST(attempts + 1, 255) " +
             "WHERE toAgentId = @agent AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) AND attempts < @maxAttempts " +
-            "AND dialogVal NOT IN (" + String.Join(",", OfflineRules.NeverDeliveredDialogs) + ") " +
+            "AND dialogVal IN (" + String.Join(",", OfflineRules.AllowedDialogs) + ") " +
             "AND COALESCE(expiresAt, messageTimestamp + @systemTtl) > UNIX_TIMESTAMP() " +
             "ORDER BY id LIMIT @limit";
 
@@ -131,8 +131,9 @@ namespace Halcyon.OfflineMessages
         // single-statement form (INSERT ... SELECT ... WHERE the counts are under the caps) is strict, but InnoDB's shared locks on the rows its subqueries read
         // make two concurrent stores for one recipient deadlock, and a burst of them (measured: 100 at once) runs the bounded retry out and answers 503 to the
         // senders who lost. A cap that is exceeded by a handful beats a message refused for a database reason.
-        private const string WaitingSql =
-            "SELECT (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to), (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to AND fromAgentId = @from)";
+        private static readonly string WaitingSql =
+            "SELECT (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to), (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to AND fromAgentId = @from), " +
+            "(SELECT COUNT(*) FROM offlines WHERE toAgentId = @to AND dialogVal IN (" + String.Join(",", OfflineRules.SystemDialogs) + "))";
 
         private const string InsertSql =
             "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, " +
@@ -196,8 +197,8 @@ namespace Halcyon.OfflineMessages
 
         /// <summary>
         /// Stores a message: refuses what is not allowed or too large, counts the attempt against the sender's hour, checks the recipient is an account,
-        /// and stores it unless a cap is reached (a notice or a system message at the mailbox cap first removes the recipient's oldest unclaimed plain
-        /// message). The caps are a bound, not a lock: see <see cref="WaitingSql"/>. The message's ids are valid GUIDs: the endpoint checked them.
+        /// and stores it unless a cap is reached (a plain message, a notice or a system message at the mailbox cap first removes an unclaimed plain message of the recipient's,
+        /// or failing that one from an object; the system class is held to half the cap). The caps are a bound, not a lock: see <see cref="WaitingSql"/>. The message's ids are valid GUIDs: the endpoint checked them.
         /// </summary>
         /// <exception cref="MySqlException">The database failed; nothing of it is in a message the caller may log.</exception>
         public async Task<StoreResult> StoreAsync(OfflineMessage message, CancellationToken cancellationToken)
@@ -229,11 +230,18 @@ namespace Halcyon.OfflineMessages
                         return Refused(StoreRefusal.UnknownRecipient);
                 }
 
-                (long waiting, long fromThisSender) = await CountWaitingAsync(connection, from, to, cancellationToken);
+                (long waiting, long fromThisSender, long system) = await CountWaitingAsync(connection, from, to, cancellationToken);
+
+                // The system class (friend and inventory offers, invitations, notices) holds at most half of the box: a crowd of throwaway senders cannot push real
+                // mail out of a full mailbox and cannot fill it either.
+                if (OfflineRules.IsSystem(dialog) && system >= OfflineRules.MaxSystemPerAgent(m_settings.MaxPerAgent))
+                    return Refused(StoreRefusal.MailboxFull);
+
                 if (waiting >= m_settings.MaxPerAgent)
                 {
-                    // The mailbox is full: only a notice or a system message may take another message's place (a plain one first, then one from an object), and
-                    // only if its sender is within its own share. The removal and the insert are one transaction, so an insert that fails never costs a message.
+                    // The mailbox is full: a plain message or a system message may take unclaimed messages' places (a plain one first, then one from an object; the same
+                    // sender's older ones before anyone else's), and only if its sender is within its own share. The removal and the insert are one transaction, so an
+                    // insert that fails never costs a message.
                     if (!OfflineRules.MakesRoom(dialog) || fromThisSender >= m_settings.MaxPerSenderPerAgent)
                         return Refused(StoreRefusal.MailboxFull);
 
@@ -271,8 +279,8 @@ namespace Halcyon.OfflineMessages
             }, cancellationToken);
         }
 
-        /// <summary>What is waiting for the recipient, and how much of it is this sender's: one statement, two reads that take no locks.</summary>
-        private async Task<(long Waiting, long FromThisSender)> CountWaitingAsync(MySqlConnection connection, Guid from, Guid to, CancellationToken cancellationToken)
+        /// <summary>What is waiting for the recipient, how much of it is this sender's and how much is the system class: one statement, reads that take no locks.</summary>
+        private async Task<(long Waiting, long FromThisSender, long System)> CountWaitingAsync(MySqlConnection connection, Guid from, Guid to, CancellationToken cancellationToken)
         {
             using (MySqlCommand count = Command(connection, WaitingSql))
             {
@@ -281,7 +289,8 @@ namespace Halcyon.OfflineMessages
                 using (MySqlDataReader reader = await count.ExecuteReaderAsync(cancellationToken))
                 {
                     await reader.ReadAsync(cancellationToken);
-                    return (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture));
+                    return (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture),
+                        Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture));
                 }
             }
         }
@@ -315,9 +324,10 @@ namespace Halcyon.OfflineMessages
         }
 
         /// <summary>
-        /// Stores a message in a full mailbox by removing, in the same transaction, the recipient's oldest plain message that no region holds, or failing that
-        /// the oldest message from an object. Returns the new row's id, or 0 when there is nothing that may give way (the transaction is rolled back: nothing was
-        /// removed). If the insert fails the removal is rolled back with it, so a message is never dropped for nothing. The whole transaction is retried on a deadlock.
+        /// Stores a message in a full mailbox by removing, in the same transaction, one unclaimed message of the recipient's: a plain one, and failing that one from an
+        /// object, the same sender's oldest first and otherwise the recipient's oldest. Returns the new row's id, or 0 when there is nothing that may give way (the
+        /// transaction is rolled back: nothing was removed). If the insert fails the removal is rolled back with it, so a message is never dropped for nothing. The whole
+        /// transaction is retried on a deadlock.
         /// </summary>
         private async Task<long> InsertMakingRoomAsync(MySqlConnection connection, OfflineMessage message, Guid from, Guid to, byte dialog, string name, string text,
             string bucket, CancellationToken cancellationToken)
@@ -326,8 +336,16 @@ namespace Halcyon.OfflineMessages
             {
                 using (MySqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken))
                 {
-                    if (!await RemoveOldestAsync(connection, transaction, to, LibreMetaverse.InstantMessageDialog.MessageFromAgent, cancellationToken)
-                        && !await RemoveOldestAsync(connection, transaction, to, LibreMetaverse.InstantMessageDialog.MessageFromObject, cancellationToken))
+                    bool removed = false;
+                    foreach (LibreMetaverse.InstantMessageDialog kind in new[] { LibreMetaverse.InstantMessageDialog.MessageFromAgent, LibreMetaverse.InstantMessageDialog.MessageFromObject })
+                    {
+                        removed = await RemoveOldestAsync(connection, transaction, to, kind, from, cancellationToken)
+                            || await RemoveOldestAsync(connection, transaction, to, kind, null, cancellationToken);
+                        if (removed)
+                            break;
+                    }
+
+                    if (!removed)
                     {
                         await transaction.RollbackAsync(cancellationToken);
                         return 0L;
@@ -340,14 +358,17 @@ namespace Halcyon.OfflineMessages
             }, cancellationToken);
         }
 
-        private async Task<bool> RemoveOldestAsync(MySqlConnection connection, MySqlTransaction transaction, Guid recipient, LibreMetaverse.InstantMessageDialog kind,
+        private async Task<bool> RemoveOldestAsync(MySqlConnection connection, MySqlTransaction transaction, Guid recipient, LibreMetaverse.InstantMessageDialog kind, Guid? sender,
             CancellationToken cancellationToken)
         {
             using (MySqlCommand delete = Command(connection,
-                "DELETE FROM offlines WHERE toAgentId = @to AND dialogVal = @kind AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) ORDER BY id LIMIT 1", transaction))
+                "DELETE FROM offlines WHERE toAgentId = @to AND dialogVal = @kind AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP())" +
+                (sender.HasValue ? " AND fromAgentId = @sender" : "") + " ORDER BY id LIMIT 1", transaction))
             {
                 delete.Parameters.AddWithValue("@to", recipient.ToString());
                 delete.Parameters.AddWithValue("@kind", (byte)kind);
+                if (sender.HasValue)
+                    delete.Parameters.AddWithValue("@sender", sender.Value.ToString());
                 return await delete.ExecuteNonQueryAsync(cancellationToken) == 1;
             }
         }
@@ -371,74 +392,85 @@ namespace Halcyon.OfflineMessages
             public string Field { get; }
         }
 
+        /// <summary>The most statements one claim runs when a whole batch of rows turns out to be unreadable: 100 rows each, so 5,000 unreadable rows before a readable one.</summary>
+        public const int MaxClaimStatements = 50;
+
         /// <summary>
         /// Leases up to <c>claim_batch</c> of an agent's messages to the caller and returns them in the order stored. Nothing is deleted: the rows go when
         /// the caller acknowledges them. A message that cannot be read (a row the toolkit wrote with an id that is not a GUID, a bucket that is not base64)
-        /// is skipped, logged by id, and released (its claim already counted an attempt), so it never fails the others and stops being claimed after
-        /// <c>max_attempts</c>.
+        /// is skipped, logged by id, released and <b>spent</b> (its attempts are set to <c>max_attempts</c>: nothing will make it readable, so it is not claimed
+        /// again, and stays until it expires), so it never fails the others and can never block the rows behind it. When a whole batch is unreadable the claim goes
+        /// on to the next rows (up to <see cref="MaxClaimStatements"/> statements), so a reply with no messages means the agent has nothing more that can be handed over.
         /// </summary>
         public async Task<ClaimResult> ClaimAsync(Guid agent, CancellationToken cancellationToken)
         {
             ClaimResult result = new ClaimResult { ClaimId = Guid.NewGuid().ToString() };
-            List<long> unreadable = new List<long>();
 
             using (MySqlConnection connection = await OpenAsync(cancellationToken))
             {
-                int claimed = await WithDeadlockRetry(async () =>
+                for (int statement = 0; statement < MaxClaimStatements; statement++)
                 {
-                    using (MySqlCommand claim = Command(connection, ClaimSql))
+                    int claimed = await WithDeadlockRetry(async () =>
                     {
-                        claim.Parameters.AddWithValue("@claim", result.ClaimId);
-                        claim.Parameters.AddWithValue("@lease", (long)m_settings.ClaimLease.TotalSeconds);
-                        claim.Parameters.AddWithValue("@agent", agent.ToString());
-                        claim.Parameters.AddWithValue("@maxAttempts", m_settings.MaxAttempts);
-                        claim.Parameters.AddWithValue("@systemTtl", (long)m_settings.TtlDaysSystem * 86400);
-                        claim.Parameters.AddWithValue("@limit", m_settings.ClaimBatch);
-                        return await claim.ExecuteNonQueryAsync(cancellationToken);
-                    }
-                }, cancellationToken);
-
-                if (claimed == 0)
-                    return result;
-
-                using (MySqlCommand read = Command(connection, ReadClaimedSql))
-                {
-                    read.Parameters.AddWithValue("@agent", agent.ToString());
-                    read.Parameters.AddWithValue("@claim", result.ClaimId);
-                    using (MySqlDataReader reader = await read.ExecuteReaderAsync(cancellationToken))
-                    {
-                        while (await reader.ReadAsync(cancellationToken))
+                        using (MySqlCommand claim = Command(connection, ClaimSql))
                         {
-                            long id = Convert.ToInt64(reader["id"], CultureInfo.InvariantCulture);
-                            if (Convert.ToInt32(reader["attempts"], CultureInfo.InvariantCulture) >= m_settings.MaxAttempts)
-                            {
-                                // This hand-over was the last: unless it is acknowledged the row is never claimed again, and nothing else says so. Once per row (an
-                                // exhausted row is not claimable), by id, never the text.
-                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} has been handed over max_attempts times; if it is not acknowledged it is not claimed again and stays until it expires",
-                                    LogTag, id, agent);
-                            }
+                            claim.Parameters.AddWithValue("@claim", result.ClaimId);
+                            claim.Parameters.AddWithValue("@lease", (long)m_settings.ClaimLease.TotalSeconds);
+                            claim.Parameters.AddWithValue("@agent", agent.ToString());
+                            claim.Parameters.AddWithValue("@maxAttempts", m_settings.MaxAttempts);
+                            claim.Parameters.AddWithValue("@systemTtl", (long)m_settings.TtlDaysSystem * 86400);
+                            claim.Parameters.AddWithValue("@limit", m_settings.ClaimBatch);
+                            return await claim.ExecuteNonQueryAsync(cancellationToken);
+                        }
+                    }, cancellationToken);
 
-                            try
+                    if (claimed == 0)
+                        return result;
+
+                    List<long> unreadable = new List<long>();
+                    using (MySqlCommand read = Command(connection, ReadClaimedSql))
+                    {
+                        read.Parameters.AddWithValue("@agent", agent.ToString());
+                        read.Parameters.AddWithValue("@claim", result.ClaimId);
+                        using (MySqlDataReader reader = await read.ExecuteReaderAsync(cancellationToken))
+                        {
+                            while (await reader.ReadAsync(cancellationToken))
                             {
-                                result.Messages.Add(ReadRow(reader, id));
-                            }
-                            catch (UnreadableRowException e)
-                            {
-                                // The field's name, never its content.
-                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read (field {3}) and is skipped", LogTag, id, agent, e.Field);
-                                unreadable.Add(id);
-                            }
-                            catch (Exception e) when (e is FormatException || e is OverflowException || e is InvalidCastException)
-                            {
-                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}) and is skipped", LogTag, id, agent, e.GetType().Name);
-                                unreadable.Add(id);
+                                long id = Convert.ToInt64(reader["id"], CultureInfo.InvariantCulture);
+                                if (Convert.ToInt32(reader["attempts"], CultureInfo.InvariantCulture) >= m_settings.MaxAttempts)
+                                {
+                                    // This hand-over was the last: unless it is acknowledged the row is never claimed again, and nothing else says so. Once per row (an
+                                    // exhausted row is not claimable), by id, never the text.
+                                    m_log.WarnFormat("[{0}]: Message id {1} for agent {2} has been handed over max_attempts times; if it is not acknowledged it is not claimed again and stays until it expires",
+                                        LogTag, id, agent);
+                                }
+
+                                try
+                                {
+                                    result.Messages.Add(ReadRow(reader, id));
+                                }
+                                catch (UnreadableRowException e)
+                                {
+                                    // The field's name, never its content.
+                                    m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read (field {3}) and is skipped", LogTag, id, agent, e.Field);
+                                    unreadable.Add(id);
+                                }
+                                catch (Exception e) when (e is FormatException || e is OverflowException || e is InvalidCastException)
+                                {
+                                    m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}) and is skipped", LogTag, id, agent, e.GetType().Name);
+                                    unreadable.Add(id);
+                                }
                             }
                         }
                     }
-                }
 
-                if (unreadable.Count > 0)
-                    await ReleaseAsync(connection, agent, result.ClaimId, unreadable, cancellationToken);
+                    if (unreadable.Count > 0)
+                        await ReleaseAsync(connection, agent, result.ClaimId, unreadable, spend: true, cancellationToken);
+
+                    // Something readable, or the last rows there were: done. A batch of nothing but unreadable rows says nothing about the rows behind it, so go on.
+                    if (result.Messages.Count > 0 || claimed < m_settings.ClaimBatch)
+                        return result;
+                }
             }
 
             return result;
@@ -460,7 +492,7 @@ namespace Halcyon.OfflineMessages
             {
                 Id = id,
                 FromAgentId = fromId,
-                FromAgentName = OfflineRules.CleanText(reader.GetString("fromAgentName")),
+                FromAgentName = OfflineRules.CleanName(reader.GetString("fromAgentName"), OfflineRules.MaxNameCodePoints),
                 ToAgentId = toId,
                 Dialog = Convert.ToInt32(reader["dialogVal"], CultureInfo.InvariantCulture),
                 FromGroup = String.Equals(reader.GetString("fromGroupVal").Trim(), "true", StringComparison.OrdinalIgnoreCase),
@@ -523,22 +555,25 @@ namespace Halcyon.OfflineMessages
                 }
 
                 if (failedIds.Length > 0)
-                    result.Released = await ReleaseAsync(connection, agent, claimId, failedIds, cancellationToken);
+                    result.Released = await ReleaseAsync(connection, agent, claimId, failedIds, spend: false, cancellationToken);
             }
 
             return result;
         }
 
-        private async Task<int> ReleaseAsync(MySqlConnection connection, Guid agent, string claimId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+        /// <param name="spend">Also set the rows' attempts to <c>max_attempts</c>: a row that cannot be read is never claimed again.</param>
+        private async Task<int> ReleaseAsync(MySqlConnection connection, Guid agent, string claimId, IReadOnlyCollection<long> ids, bool spend, CancellationToken cancellationToken)
         {
             return await WithDeadlockRetry(async () =>
             {
                 using (MySqlCommand release = Command(connection,
-                    "UPDATE offlines SET claimId = NULL, claimUntil = NULL " +
+                    "UPDATE offlines SET claimId = NULL, claimUntil = NULL" + (spend ? ", attempts = GREATEST(attempts, @maxAttempts)" : "") + " " +
                     "WHERE toAgentId = @agent AND claimId = @claim AND id IN (" + IdList(ids) + ")"))
                 {
                     release.Parameters.AddWithValue("@agent", agent.ToString());
                     release.Parameters.AddWithValue("@claim", claimId);
+                    if (spend)
+                        release.Parameters.AddWithValue("@maxAttempts", m_settings.MaxAttempts);
                     return await release.ExecuteNonQueryAsync(cancellationToken);
                 }
             }, cancellationToken);

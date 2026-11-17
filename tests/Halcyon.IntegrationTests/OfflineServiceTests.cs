@@ -29,6 +29,15 @@ namespace Halcyon.IntegrationTests
             return Number("SELECT UNIX_TIMESTAMP()");
         }
 
+        private const string ToolkitInsert = "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, parentEstateId, regionId, messageTimestamp, offlineVal) VALUES ";
+
+        /// <summary>A row as the website toolkit's page writes it (no expiry), with whatever dialog and from-group text a test wants; ids are valid unless a test breaks them.</summary>
+        private static void ToolkitRow(string agent, int dialog, string text, string name = "Toolkit Sender", string from = null, string fromGroup = "false", string bucket = "AAAA")
+        {
+            string id = Guid.NewGuid().ToString();
+            Sql(ToolkitInsert + "('" + (from ?? Guid.NewGuid().ToString()) + "', '" + name + "', '" + agent + "', " + dialog + ", '" + fromGroup + "', '" + text + "', '" + id + "', '1', '2', '3', '" + bucket + "', 1, '" + id + "', UNIX_TIMESTAMP(), 0)");
+        }
+
         // store, claim, acknowledge
 
         [Test]
@@ -228,6 +237,83 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+
+        [Test]
+        public async Task ClaimIsAnAllowListSoADialogOffTheListIsNeverHandedOutWhoeverWroteTheRowAndTheRowStays()
+        {
+            using (Service service = new Service(null))
+            {
+                string agent = CreateAccount();
+                foreach (InstantMessageDialog dialog in new[] { InstantMessageDialog.GroupInvitationAccept, InstantMessageDialog.SessionSend, InstantMessageDialog.GroupVote,
+                    InstantMessageDialog.BusyAutoResponse, InstantMessageDialog.SessionGroupStart })
+                    ToolkitRow(agent, (int)dialog, "not for a viewer");
+                ToolkitRow(agent, 200, "a number that is no dialog");
+                await service.Store(Message(agent, "a real message"));
+
+                JsonNode claim = await service.Claim(agent);
+
+                Assert.That(claim["messages"].AsArray().Select(m => m["message"].GetValue<string>()), Is.EqualTo(new[] { "a real message" }));
+                Assert.That(Rows(agent), Is.EqualTo(7), "the rows wait for their expiry; nothing hands them out and nothing deletes them");
+            }
+        }
+
+        [Test]
+        public async Task ALegacyRowsNameIsCleanedLikeAStoredOneWithoutBidirectionalControls()
+        {
+            using (Service service = new Service(null))
+            {
+                string agent = CreateAccount();
+                ToolkitRow(agent, 0, "hello", name: "\u202EAnn\u200F" + new string('x', 59));   // 64 characters, the width of the column: the controls are what is removed
+
+                string name = (await service.Claim(agent))["messages"][0]["fromAgentName"].GetValue<string>();
+
+                Assert.That(name.IndexOf('\u202E') < 0 && name.IndexOf('\u200F') < 0, Is.True, "no bidirectional control (compared by character: a culture-aware Contain ignores them)");
+                Assert.That(name, Is.EqualTo("Ann" + new string('x', 59)));
+            }
+        }
+
+        [Test]
+        public async Task AMailboxOfUnreadableRowsAtTheLowestIdsNeverStrandsTheReadableOnesBehindThem()
+        {
+            // 130 rows with a sender id that is not a UUID come first (the toolkit wrote them): more than one batch of 100. One claim must reach the good rows, and
+            // the bad ones are spent at once (their attempts set to max_attempts), so the next claim is not spent on them again.
+            using (LogCapture log = new LogCapture())
+            using (Service service = new Service(s => s.MaxAttempts = 3))
+            {
+                string agent = CreateAccount();
+                for (int i = 0; i < 130; i++)
+                    Sql(ToolkitInsert + "('not-a-guid', 'Bad', '" + agent + "', 0, 'false', 'secret text of a bad row', '" + Guid.NewGuid() + "', '1', '2', '3', 'AAAA', 1, '" + Guid.NewGuid() + "', UNIX_TIMESTAMP(), 0)");
+                await service.Store(Message(agent, "good one"));
+                await service.Store(Message(agent, "good two", from: Guid.NewGuid().ToString()));
+
+                JsonNode claim = await service.Claim(agent);
+
+                Assert.That(claim["messages"].AsArray().Select(m => m["message"].GetValue<string>()), Is.EqualTo(new[] { "good one", "good two" }));
+                Assert.That(Number("SELECT MIN(attempts) FROM offlines WHERE toAgentId = '" + agent + "' AND fromAgentId = 'not-a-guid'"), Is.EqualTo(3), "spent at once: nothing will make them readable");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND claimId IS NOT NULL AND fromAgentId = 'not-a-guid'"), Is.EqualTo(0), "released");
+                Assert.That(log.Text(), Does.Not.Contain("secret text"));
+                await service.Ack(agent, claim["claimId"].GetValue<string>(), Service.Ids(claim));
+                Assert.That(Service.Ids(await service.Claim(agent)), Is.Empty);
+                Assert.That(Rows(agent), Is.EqualTo(130), "the unreadable rows stay until they expire");
+            }
+        }
+
+        [Test]
+        public async Task AMailboxOfOnlyUnreadableRowsGivesAnEmptyClaimNotAnErrorAndNoRowIsLeasedOnAfterwards()
+        {
+            using (Service service = new Service(null))
+            {
+                string agent = CreateAccount();
+                for (int i = 0; i < 120; i++)
+                    Sql(ToolkitInsert + "('not-a-guid', 'Bad', '" + agent + "', 0, 'false', 'x', '" + Guid.NewGuid() + "', '1', '2', '3', 'AAAA', 1, '" + Guid.NewGuid() + "', UNIX_TIMESTAMP(), 0)");
+
+                JsonNode claim = await service.Claim(agent);
+
+                Assert.That(Service.Ids(claim), Is.Empty);
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND claimId IS NOT NULL"), Is.EqualTo(0));
+            }
+        }
+
         [Test]
         public async Task AFailedInsertNeverDropsAMessageToMakeRoomForNothing()
         {
@@ -255,28 +341,128 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task ASystemMessageAtTheCapDisplacesPlainMessagesFirstThenObjectMessagesAndNeverAnotherSystemMessage()
         {
-            using (Service service = new Service(s => s.MaxPerAgent = 3))
+            using (Service service = new Service(s => s.MaxPerAgent = 6))   // the system class may hold 3
             {
                 string agent = CreateAccount();
                 long obj1 = (await service.Store(Message(agent, "object one", dialog: (int)InstantMessageDialog.MessageFromObject)))["id"].GetValue<long>();
                 long plain = (await service.Store(Message(agent, "plain")))["id"].GetValue<long>();
                 long obj2 = (await service.Store(Message(agent, "object two", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString())))["id"].GetValue<long>();
+                long obj3 = (await service.Store(Message(agent, "object three", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString())))["id"].GetValue<long>();
+                await service.Store(Message(agent, "friend 0", dialog: (int)InstantMessageDialog.FriendshipOffered));
+                await service.Store(Message(agent, "friend 1", dialog: (int)InstantMessageDialog.FriendshipOffered, from: Guid.NewGuid().ToString()));   // the box is full
 
-                JsonNode first = await service.Store(Message(agent, "friend", dialog: (int)InstantMessageDialog.FriendshipOffered));
+                JsonNode first = await service.Store(Message(agent, "friend", dialog: (int)InstantMessageDialog.InventoryOffered));
                 Assert.That(first["stored"].GetValue<bool>(), Is.True, first.ToJsonString());
                 Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + plain), Is.EqualTo(0), "the plain message went first, though it is not the oldest");
-                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + obj1 + "," + obj2 + ")"), Is.EqualTo(2));
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + obj1 + "," + obj2 + "," + obj3 + ")"), Is.EqualTo(3));
 
-                JsonNode second = await service.Store(Message(agent, "Subject|Body", dialog: (int)InstantMessageDialog.GroupNotice, fromGroup: true));
-                Assert.That(second["stored"].GetValue<bool>(), Is.True, second.ToJsonString());
-                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + obj1), Is.EqualTo(0), "then the oldest object message");
-                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + obj2), Is.EqualTo(1));
-
-                await service.Store(Message(agent, "inventory", dialog: (int)InstantMessageDialog.InventoryOffered));   // takes obj2's place
+                // three system messages: the class is at its share, so a fourth is refused whatever is in the box
                 JsonNode refused = await service.Store(Message(agent, "invitation", dialog: (int)InstantMessageDialog.GroupInvitation, fromGroup: true));
+                Assert.That(refused["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"));
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + obj1 + "," + obj2 + "," + obj3 + ")"), Is.EqualTo(3), "a refused message removed nothing");
+            }
+        }
 
-                Assert.That(refused["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"), "three system messages: nothing left that may give way");
-                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND dialogVal IN (0, 19)"), Is.EqualTo(0));
+        [Test]
+        public async Task AMessageFromAnObjectIsRefusedAtTheCapAndItNeverMakesRoom()
+        {
+            using (Service service = new Service(s => s.MaxPerAgent = 2))
+            {
+                string agent = CreateAccount();
+                await service.Store(Message(agent, "plain one"));
+                await service.Store(Message(agent, "plain two", from: Guid.NewGuid().ToString()));
+
+                JsonNode refused = await service.Store(Message(agent, "a thing", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString()));
+
+                Assert.That(refused["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"));
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND dialogVal = 0"), Is.EqualTo(2));
+            }
+        }
+
+        [Test]
+        public async Task APlainMessageAtTheCapTakesAPlainMessagesPlaceTheSameSendersOldestFirstAndOnlyThenAnObjectMessagesNeverASystemMessage()
+        {
+            using (Service service = new Service(s => s.MaxPerAgent = 4))
+            {
+                string agent = CreateAccount();
+                string a = Guid.NewGuid().ToString(), b = Guid.NewGuid().ToString(), c = Guid.NewGuid().ToString();
+                long b1 = (await service.Store(Message(agent, "b1", from: b)))["id"].GetValue<long>();
+                long a1 = (await service.Store(Message(agent, "a1", from: a)))["id"].GetValue<long>();
+                long c1 = (await service.Store(Message(agent, "c1", from: c)))["id"].GetValue<long>();
+                long friend = (await service.Store(Message(agent, "friend", dialog: (int)InstantMessageDialog.FriendshipOffered)))["id"].GetValue<long>();
+
+                JsonNode a2 = await service.Store(Message(agent, "a2", from: a));
+                Assert.That(a2["stored"].GetValue<bool>(), Is.True, a2.ToJsonString());
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + a1), Is.EqualTo(0), "the same sender's older message gave way, not b1, which is the oldest");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + b1 + "," + c1 + ")"), Is.EqualTo(2));
+
+                JsonNode d1 = await service.Store(Message(agent, "d1", from: Guid.NewGuid().ToString()));
+                Assert.That(d1["stored"].GetValue<bool>(), Is.True, "a stranger's plain message takes the oldest plain one's place");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + b1), Is.EqualTo(0));
+
+                await service.Store(Message(agent, "d2", from: Guid.NewGuid().ToString()));
+                await service.Store(Message(agent, "d3", from: Guid.NewGuid().ToString()));
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + friend), Is.EqualTo(1), "a flood of plain messages never removes a system message");
+                Assert.That(Rows(agent), Is.EqualTo(4));
+
+                // with no plain message left an object message gives way
+                string objects = CreateAccount();
+                long o1 = (await service.Store(Message(objects, "o1", dialog: (int)InstantMessageDialog.MessageFromObject)))["id"].GetValue<long>();
+                await service.Store(Message(objects, "o2", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString()));
+                await service.Store(Message(objects, "o3", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString()));
+                await service.Store(Message(objects, "o4", dialog: (int)InstantMessageDialog.MessageFromObject, from: Guid.NewGuid().ToString()));
+                JsonNode plain = await service.Store(Message(objects, "finally a person"));
+                Assert.That(plain["stored"].GetValue<bool>(), Is.True, plain.ToJsonString());
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + o1), Is.EqualTo(0), "the oldest object message went");
+            }
+        }
+
+        [Test]
+        public async Task AFloodOfFriendOffersFromThrowawaySendersNeitherEmptiesAFullBoxOfRealMailNorFillsTheBox()
+        {
+            using (Service service = new Service(s => { s.MaxPerAgent = 10; s.MaxPerSenderPerHour = 1000; }))   // the system class may hold 5
+            {
+                string agent = CreateAccount();
+                List<long> real = new List<long>();
+                for (int i = 0; i < 10; i++)
+                    real.Add((await service.Store(Message(agent, "real " + i, from: Guid.NewGuid().ToString())))["id"].GetValue<long>());
+
+                int stored = 0, refused = 0;
+                for (int i = 0; i < 25; i++)
+                {
+                    JsonNode reply = await service.Store(Message(agent, "be my friend", dialog: (int)InstantMessageDialog.FriendshipOffered, from: Guid.NewGuid().ToString()));
+                    if (reply["stored"].GetValue<bool>())
+                        stored++;
+                    else
+                    {
+                        refused++;
+                        Assert.That(reply["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"));
+                    }
+                }
+
+                Assert.That(stored, Is.EqualTo(5), "half the box and no more");
+                Assert.That(refused, Is.EqualTo(20));
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + string.Join(",", real) + ")"), Is.EqualTo(5), "at most half of the real mail was displaced, and the oldest went first");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + string.Join(",", real.Skip(5)) + ")"), Is.EqualTo(5));
+                Assert.That(Rows(agent), Is.EqualTo(10));
+            }
+        }
+
+        [Test]
+        public async Task AFloodOfPlainMessagesFromThrowawaySendersNeverRemovesASystemMessage()
+        {
+            using (Service service = new Service(s => { s.MaxPerAgent = 6; s.MaxPerSenderPerHour = 1000; }))
+            {
+                string agent = CreateAccount();
+                List<long> system = new List<long>();
+                for (int i = 0; i < 3; i++)
+                    system.Add((await service.Store(Message(agent, "offer " + i, dialog: (int)InstantMessageDialog.InventoryOffered, from: Guid.NewGuid().ToString())))["id"].GetValue<long>());
+
+                for (int i = 0; i < 30; i++)
+                    Assert.That((await service.Store(Message(agent, "spam " + i, from: Guid.NewGuid().ToString())))["stored"].GetValue<bool>(), Is.True, "a plain message rolls the plain ones over");
+
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + string.Join(",", system) + ")"), Is.EqualTo(3));
+                Assert.That(Rows(agent), Is.EqualTo(6));
             }
         }
 
@@ -473,7 +659,7 @@ namespace Halcyon.IntegrationTests
                 string a = CreateAccount(), b = CreateAccount(), c = CreateAccount();
 
                 JsonNode one = await service.Store(Message(a, from: sender));
-                JsonNode refusedFull = await service.Store(Message(a, from: sender));     // refused (mailbox_full) and still counted
+                JsonNode refusedFull = await service.Store(Message(a, from: sender, dialog: (int)InstantMessageDialog.MessageFromObject));     // refused (mailbox_full: an object's message never makes room) and still counted
                 JsonNode two = await service.Store(Message(b, from: sender));
                 JsonNode limited = await service.Store(Message(c, from: sender));
 
@@ -571,8 +757,9 @@ namespace Halcyon.IntegrationTests
                 Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id = " + oldest), Is.EqualTo(0), "the oldest plain message made room");
                 Assert.That(Rows(agent), Is.EqualTo(2));
 
-                // a plain message at the cap is refused, not made room for
-                Assert.That((await service.Store(Message(agent, "plain three", from: Guid.NewGuid().ToString())))["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"));
+                // a plain message at the cap takes the other plain message's place (it is only the system class that is held to half of the box)
+                Assert.That((await service.Store(Message(agent, "plain three", from: Guid.NewGuid().ToString())))["stored"].GetValue<bool>(), Is.True);
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + agent + "' AND dialogVal = " + (int)InstantMessageDialog.GroupNotice), Is.EqualTo(1), "the notice is still there");
             }
         }
 
@@ -589,10 +776,10 @@ namespace Halcyon.IntegrationTests
                 Assert.That(refusedClaimed["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"), "a message handed to a region is not taken back");
 
                 string system = CreateAccount();
-                await service.Store(Message(system, dialog: (int)InstantMessageDialog.InventoryOffered));
-                await service.Store(Message(system, dialog: (int)InstantMessageDialog.FriendshipOffered));
+                ToolkitRow(system, (int)InstantMessageDialog.InventoryOffered, "an offer the page kept");
+                ToolkitRow(system, (int)InstantMessageDialog.FriendshipOffered, "a friend offer the page kept");
                 JsonNode refusedSystem = await service.Store(Message(system, "N", dialog: (int)InstantMessageDialog.GroupNotice, fromGroup: true));
-                Assert.That(refusedSystem["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"), "only a plain message gives way");
+                Assert.That(refusedSystem["reason"].GetValue<string>(), Is.EqualTo("mailbox_full"), "only a plain message or one from an object gives way");
                 Assert.That(Rows(system), Is.EqualTo(2));
             }
         }
@@ -633,7 +820,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task OneUnreadableRowNeverFailsTheOthersAndCostsItAnAttemptNamedInTheLogByItsId()
+        public async Task OneUnreadableRowNeverFailsTheOthersAndIsSpentAtOnceAndNamedInTheLogByItsId()
         {
             using (LogCapture log = new LogCapture())
             using (Service service = new Service(s => s.MaxAttempts = 3))
@@ -653,8 +840,8 @@ namespace Halcyon.IntegrationTests
                 foreach (long id in bad)
                     Assert.That(text, Does.Contain("id " + id), "the unreadable row is named by its id");
                 Assert.That(text, Does.Not.Contain("secret text").And.Not.Contain("another secret").And.Not.Contain("Bad Sender").And.Not.Contain("not-a-guid"));
-                Assert.That(Number("SELECT MIN(attempts) FROM offlines WHERE id IN (" + string.Join(",", bad) + ")"), Is.EqualTo(1));
-                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + string.Join(",", bad) + ") AND claimId IS NOT NULL"), Is.EqualTo(0), "released, so the next claim tries them again until max_attempts");
+                Assert.That(Number("SELECT MIN(attempts) FROM offlines WHERE id IN (" + string.Join(",", bad) + ")"), Is.EqualTo(3), "spent at once: nothing will make a row readable, and it must not take a claim's place again");
+                Assert.That(Number("SELECT COUNT(*) FROM offlines WHERE id IN (" + string.Join(",", bad) + ") AND claimId IS NOT NULL"), Is.EqualTo(0), "released");
             }
         }
 
@@ -790,7 +977,7 @@ namespace Halcyon.IntegrationTests
                 string agent = CreateAccount();
 
                 var stored = await service.Post("/offline/v1/store", Message(agent, dialog: (int)InstantMessageDialog.MessageFromAgent));
-                var refused = await service.Post("/offline/v1/store", Message(agent, from: Guid.NewGuid().ToString()));
+                var refused = await service.Post("/offline/v1/store", Message(agent, from: Guid.NewGuid().ToString(), dialog: (int)InstantMessageDialog.MessageFromObject));   // an object's message at the cap is refused
                 var claim = await service.Post("/offline/v1/claim", new JsonObject { ["agentId"] = agent });
                 JsonNode claimed = JsonNode.Parse(claim.Body);
                 var ack = await service.Post("/offline/v1/ack", new JsonObject
