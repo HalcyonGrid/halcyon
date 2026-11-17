@@ -138,7 +138,9 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
 `console:read` (the console routes are going away, [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) Amendment 2: those two are granted one by one,
-deliberately, by someone who holds them). **A scope added by a later release reaches nobody until someone applies the template again** (or grants
+deliberately, by someone who holds them). **`console:execute` is equivalent to every scope**: the user server's console can reset any account's
+password, and that account then logs in with whatever it holds, so **granting `console:execute` grants everything**, which is why the template leaves it out on
+purpose. **A scope added by a later release reaches nobody until someone applies the template again** (or grants
 it): re-apply `administrator` after an upgrade that adds scopes; the release notes say so.
 
 **Who gets access on the day this lands.** The upgrade (core upgrade 7) grants every scope that exists at that release, `auth:login` and, this once,

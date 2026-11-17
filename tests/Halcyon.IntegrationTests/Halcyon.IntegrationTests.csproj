@@ -15,6 +15,8 @@
     <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
     <ProjectReference Include="../../OpenSim/Region/Halcyon.Region.csproj" />
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The login's source of grants (AdminApiHosting.GrantsFrom) is run against a real MySQL. -->
+    <ProjectReference Include="../../InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
     <!-- The schema loader is used as code, and the tool is started as a child process. -->
     <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
     <!-- Built first so the boot test can start it; not referenced as code. -->

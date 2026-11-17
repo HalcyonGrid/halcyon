@@ -79,6 +79,27 @@ login, logoff and agent commit) only to tell a god-level change from any other a
 10. **Audit**: one line per change in the form ADR 0019 fixed (`op access.grant target <userId> scope <scope> via <template> outcome ...`); `hc-database` logs
     each change in the same shape with the operator `database`. Scope and template names are safe to log; a template's description is not logged.
 
+## Amendment (2026-11-16, after the fresh-context review of session A)
+
+- **`console:execute` is equivalent to every scope.** The user server's console can reset any account's password, and that account then logs in
+  with whatever it holds, so whoever holds `console:execute` can arrange to hold anything. **Granting it grants everything**, and that is why the
+  `administrator` template leaves it out, on purpose: it is granted one account at a time, deliberately, by someone who holds it (and who must
+  hold it: no escalation). `console:read` is a smaller power (it reads what the process writes) and goes the same way.
+- **The no-escalation rule is in the framework** so that no route can forget it: `AdminScopes.Escalates(callerScopes, wanted)` returns the scopes the
+  caller lacks, and four uses fix the list: **applying** a template needs every scope the template lists (`template.Scopes`, not only the ones the
+  account lacks), **granting** and **removing** one scope need the caller to hold it, and **removing all** of an account's scopes is refused whole if
+  the account holds any scope the caller lacks. Exact, ordinal comparison.
+- **A scope is spelled exactly.** The scope columns are `utf8mb4_unicode_520_ci`, which ignores case and trailing spaces, so a loose spelling would
+  match the real name. `MySQLAdminAccess` refuses (an `ArgumentException`) any scope string that is not exactly one an account may hold, compares scope
+  names with a binary collation, validates the length of a grant's `via` before the insert (an ignored truncation is not "already held"), and a grant
+  for an account that does not exist stores nothing.
+- **`last_holder` is not atomic against a concurrent block** of the other holder: two requests that remove one holder's scope and block the other can
+  both pass, because blocking writes `users` and not the grants rows the removal locks. Brief 11's block route needs its own check. **It counts only accounts
+  in the `users` table of the connection's schema** (the core database the process is configured with): an account in another database is not a holder.
+- **Upgrade 7 does not end tokens issued before it.** They carry the scopes they were issued with and live up to the session cap (12 hours for a
+  login; a service token until revoked): after running the script restart the token store or revoke everything (`POST /v1/tokens/revoke-all`, or the
+  `hc-database --access-remove` of an account), so that every account logs in again and reads the new rules.
+
 ## Consequences
 
 - A grid's operators decide who may administer it, separately from who is a god in the world. Brief 43's typed routes get scopes that mean what they say.

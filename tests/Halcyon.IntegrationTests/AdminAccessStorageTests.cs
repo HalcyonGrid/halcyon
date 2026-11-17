@@ -115,6 +115,59 @@ namespace Halcyon.IntegrationTests
             Assert.That(access.RemoveGuarded(other, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "the last one cannot go");
         }
 
+        [TestCase("REGIONS:READ")]
+        [TestCase("regions:read ")]
+        [TestCase(" regions:read")]
+        [TestCase("regions:read\n")]
+        [TestCase("regions:rea")]
+        [TestCase("")]
+        public void AScopeThatIsNotExactlyAScopeNameIsRefusedEverywhereAndNothingChanges(string spelled)
+        {
+            // The scope column's collation ignores case and trailing spaces, so a loose spelling would remove (or find a holder for) the exact name:
+            // every write refuses anything that is not exactly a scope an account may hold.
+            Guid only = NewAccount();
+            MySQLAdminAccess access = Open();
+            string scope = AdminScopes.RegionsRead;
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            access.Grant(only, new[] { scope }, Operator, null);
+
+            Assert.That(() => access.RemoveGuarded(only, new[] { spelled }), Throws.InstanceOf<ArgumentException>());
+            Assert.That(() => access.Remove(only, spelled), Throws.InstanceOf<ArgumentException>());
+            Assert.That(() => access.Grant(only, new[] { spelled }, Operator, null), Throws.InstanceOf<ArgumentException>());
+
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { scope }), "unchanged");
+            Assert.That(access.RemoveGuarded(only, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "the guard still fires for the exact name");
+        }
+
+        [Test]
+        public void TheGuardCountsHoldersOfTheExactStoredNameNotOfAStrayRowThatDiffersByCase()
+        {
+            Guid only = NewAccount();
+            Guid stray = NewAccount();
+            MySQLAdminAccess access = Open();
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", AdminScopes.AuthLogin));
+            access.Grant(only, new[] { AdminScopes.AuthLogin }, Operator, null);
+            Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, 'AUTH:LOGIN', UTC_TIMESTAMP(), @by)", ("@u", stray.ToString()), ("@by", Operator.ToString()));
+
+            Assert.That(access.CountHolders(AdminScopes.AuthLogin), Is.EqualTo(1), "a row spelled in capitals is not a holder of auth:login");
+            Assert.That(access.RemoveGuarded(only, new[] { AdminScopes.AuthLogin }).LastHolderOf, Is.EqualTo(AdminScopes.AuthLogin), "so the last real holder cannot go");
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { AdminScopes.AuthLogin }));
+            Sql("DELETE FROM adminapi_account_scopes WHERE userId = @u", ("@u", stray.ToString()));
+        }
+
+        [Test]
+        public void AGrantForAnAccountThatDoesNotExistOrWithATooLongLabelStoresNothingAndIsNotReportedAsHeld()
+        {
+            Guid ghost = Guid.NewGuid();
+            Guid real = NewAccount();
+            MySQLAdminAccess access = Open();
+
+            Assert.That(() => access.Grant(ghost, new[] { AdminScopes.UsersRead }, Operator, null), Throws.InstanceOf<InvalidOperationException>(), "no dangling row for a missing account");
+            Assert.That(access.GrantsOf(ghost), Is.Empty);
+            Assert.That(() => access.Grant(real, new[] { AdminScopes.UsersRead }, Operator, new string('x', 33)), Throws.InstanceOf<ArgumentException>(), "via is 32 characters at most");
+            Assert.That(access.GrantsOf(real), Is.Empty, "refused before the insert, so not truncated and not counted as already held");
+        }
+
         [Test]
         public void ABlockedOrMissingAccountIsNotAHolder()
         {
@@ -125,8 +178,10 @@ namespace Halcyon.IntegrationTests
             MySQLAdminAccess access = Open();
             string scope = AdminScopes.UsersWrite;
             Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
-            foreach (Guid holder in new[] { blocked, hardBlocked, live, gone })
+            foreach (Guid holder in new[] { blocked, hardBlocked, live })
                 access.Grant(holder, new[] { scope }, Operator, null);
+            Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, @scope, UTC_TIMESTAMP(), @by)",
+                ("@u", gone.ToString()), ("@scope", scope), ("@by", Operator.ToString()));   // an account that was deleted since: Grant would refuse it
 
             Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", ("@id", blocked.ToString()));      // the website's block
             Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = @id", ("@id", hardBlocked.ToString()));   // its other marker
@@ -216,6 +271,37 @@ namespace Halcyon.IntegrationTests
             {
                 Sql("DELETE FROM adminapi_role_templates WHERE name = 'observer'");
                 Sql("DELETE FROM adminapi_role_template_scopes WHERE template = 'observer'");
+            }
+        }
+
+        [Test]
+        public void ADatabaseWithoutTheGrantsTableIsLoggedLoudlyAndGrantsNothingInsteadOfFailing()
+        {
+            // Core upgrade 7 not run: the login's source of grants says so in the log and answers "nothing granted" (the ordinary 401), not an exception.
+            string schema = "halcyon_nogrants_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            Sql("CREATE DATABASE `" + schema + "`");
+            log4net.Appender.MemoryAppender memory = new log4net.Appender.MemoryAppender();
+            log4net.Repository.Hierarchy.Hierarchy repository = (log4net.Repository.Hierarchy.Hierarchy)log4net.LogManager.GetRepository(typeof(Halcyon.AdminApi.AdminApiServer).Assembly);
+            log4net.Core.Level before = repository.Root.Level;
+            repository.Root.AddAppender(memory);
+            repository.Root.Level = log4net.Core.Level.All;
+            repository.Configured = true;
+            try
+            {
+                Halcyon.AdminApi.Auth.AdminApiHosting.ResetMissingTableLogForTests();
+                Func<Guid, IReadOnlyList<string>> grants = Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(HalcyonDatabase.ServerConnectionString + "Database=" + schema + ";");
+
+                Assert.That(grants(Guid.NewGuid()), Is.Empty);
+                Assert.That(grants(Guid.NewGuid()), Is.Empty);
+                string[] errors = memory.GetEvents().Where(e => e.Level == log4net.Core.Level.Error).Select(e => e.RenderedMessage).ToArray();
+                Assert.That(errors, Has.Length.EqualTo(1), "once, not on every login");
+                Assert.That(errors[0], Does.Contain("core upgrade 7 has not been run").And.Contain("hc-database --upgrade --type core"));
+            }
+            finally
+            {
+                repository.Root.RemoveAppender(memory);
+                repository.Root.Level = before;
+                Sql("DROP DATABASE `" + schema + "`");
             }
         }
 

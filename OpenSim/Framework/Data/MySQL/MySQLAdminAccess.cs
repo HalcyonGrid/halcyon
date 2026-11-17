@@ -17,6 +17,14 @@ namespace OpenSim.Data.MySQL
     /// <summary>A custom role template as stored (<c>adminapi_role_templates</c> and its scopes).</summary>
     public sealed record StoredRoleTemplate(string Name, string Description, IReadOnlyList<string> Scopes, DateTime CreatedUtc, DateTime UpdatedUtc);
 
+    /// <summary><see cref="MySQLAdminAccess.Grant"/> was asked for an account that does not exist: nothing is stored (no row without an account).</summary>
+    public sealed class NoSuchAccountException : InvalidOperationException
+    {
+        public NoSuchAccountException() : base("There is no such account.")
+        {
+        }
+    }
+
     /// <summary>What <see cref="MySQLAdminAccess.RemoveGuarded"/> did.</summary>
     public sealed record GuardedRemoval(IReadOnlyList<string> Removed, string LastHolderOf);
 
@@ -26,8 +34,12 @@ namespace OpenSim.Data.MySQL
     /// to <c>users</c> (their columns differ in character set, and a join would convert the indexed side): it asks for the ids and
     /// then asks <c>users</c> about those ids as literals.
     ///
-    /// <para>This class checks <b>nothing</b> about who is asking: the no-escalation rule (a caller grants and removes only what they hold)
-    /// is the caller's, and <see cref="RemoveGuarded"/> is the one place that enforces <c>last_holder</c>, under row locks.
+    /// <para>This class checks <b>nothing</b> about who is asking: the no-escalation rule (a caller grants and removes only what they hold:
+    /// <see cref="AdminScopes.Escalates"/>) is the caller's, and <see cref="RemoveGuarded"/> is the one place that enforces <c>last_holder</c>,
+    /// under row locks. It does check what is written: a scope must be exactly a string an account may hold (<see cref="AdminScopes.CanBeHeld"/>;
+    /// the column's collation ignores case and trailing spaces, so a loose spelling would match the exact name), compared in SQL with a binary
+    /// collation, and a grant needs an account that exists. <c>last_holder</c> counts only accounts in the <c>users</c> table of this
+    /// connection's schema, and is not atomic against a concurrent block of the other holder (the block route has its own check).
     /// Nothing here logs a scope, a name or an id: the callers audit.</para>
     /// </summary>
     public sealed class MySQLAdminAccess
@@ -38,6 +50,15 @@ namespace OpenSim.Data.MySQL
         public static readonly Guid NobodyGranted = Guid.Empty;
 
         private const int MaxDeadlockRetries = 3;
+
+        // Scope names are compared as bytes in SQL: the columns are utf8mb4_unicode_520_ci, which ignores case and trailing spaces.
+        private const string ScopeIs = "scope = ?scope COLLATE utf8mb4_bin";
+
+        private static void RequireScope(string scope)
+        {
+            if (!AdminScopes.CanBeHeld(scope))
+                throw new ArgumentException("That is not a scope an account may hold (it must be spelled exactly).", nameof(scope));
+        }
 
         private readonly ConnectionFactory m_connections;
 
@@ -81,18 +102,30 @@ namespace OpenSim.Data.MySQL
         public (IReadOnlyList<string> Granted, IReadOnlyList<string> AlreadyHeld) Grant(Guid userId, IEnumerable<string> scopes, Guid grantedBy, string via)
         {
             string[] wanted = scopes.Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
+            foreach (string scope in wanted)
+                RequireScope(scope);
+            if (via != null && (via.Length > AdminScopes.MaxTemplateNameLength || !AdminScopes.HasTemplateNameShape(via)))
+                throw new ArgumentException("The template name a grant records is a template's name: lower-case letters, digits and dashes, 2 to 32 characters.", nameof(via));
+
             List<string> granted = new List<string>();
             List<string> held = new List<string>();
 
             using (ISimpleDB conn = m_connections.GetConnection())
             using (ITransaction transaction = conn.BeginTransaction())
             {
+                // No row without an account.
+                if (conn.QueryWithResults("SELECT UUID FROM users WHERE UUID = ?user", new Dictionary<string, object> { ["?user"] = Text(userId) }).Count == 0)
+                    throw new NoSuchAccountException();
+
                 foreach (string scope in wanted)
                 {
                     // INSERT IGNORE on the primary key: 1 when the row is new, 0 when it was there (or another request just made it).
                     int inserted = conn.QueryNoResults(
                         "INSERT IGNORE INTO adminapi_account_scopes (userId, scope, granted, grantedBy, via) VALUES (?user, ?scope, UTC_TIMESTAMP(), ?by, ?via)",
                         new Dictionary<string, object> { ["?user"] = Text(userId), ["?scope"] = scope, ["?by"] = Text(grantedBy), ["?via"] = (object)via ?? DBNull.Value });
+                    if (inserted == 0 && conn.QueryWithResults("SELECT scope FROM adminapi_account_scopes WHERE userId = ?user AND " + ScopeIs,
+                            new Dictionary<string, object> { ["?user"] = Text(userId), ["?scope"] = scope }).Count == 0)
+                        throw new InvalidOperationException("The grant was not stored.");   // an ignored error is not "already held"
                     (inserted > 0 ? granted : held).Add(scope);
                 }
 
@@ -105,9 +138,10 @@ namespace OpenSim.Data.MySQL
         /// <summary>Removes one scope of an account without the <c>last_holder</c> check (the server-side tool's). True when the account held it.</summary>
         public bool Remove(Guid userId, string scope)
         {
+            RequireScope(scope);
             using (ISimpleDB conn = m_connections.GetConnection())
             {
-                return conn.QueryNoResults("DELETE FROM adminapi_account_scopes WHERE userId = ?user AND scope = ?scope",
+                return conn.QueryNoResults("DELETE FROM adminapi_account_scopes WHERE userId = ?user AND " + ScopeIs,
                     new Dictionary<string, object> { ["?user"] = Text(userId), ["?scope"] = scope }) > 0;
             }
         }
@@ -134,6 +168,8 @@ namespace OpenSim.Data.MySQL
         public GuardedRemoval RemoveGuarded(Guid userId, IEnumerable<string> scopes)
         {
             string[] wanted = scopes.Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
+            foreach (string scope in wanted)
+                RequireScope(scope);
 
             for (int attempt = 0; ; attempt++)
             {
@@ -158,7 +194,7 @@ namespace OpenSim.Data.MySQL
                 {
                     List<Guid> holders = new List<Guid>();
                     foreach (Dictionary<string, string> row in conn.QueryWithResults(
-                        "SELECT userId FROM adminapi_account_scopes WHERE scope = ?scope ORDER BY userId FOR UPDATE", new Dictionary<string, object> { ["?scope"] = scope }))
+                        "SELECT userId FROM adminapi_account_scopes WHERE " + ScopeIs + " ORDER BY userId FOR UPDATE", new Dictionary<string, object> { ["?scope"] = scope }))
                     {
                         if (Guid.TryParse(row["userId"], out Guid holder))
                             holders.Add(holder);
@@ -171,7 +207,7 @@ namespace OpenSim.Data.MySQL
                     if (counting.Contains(userId) && !counting.Any(h => h != userId) && IsAccountScope(scope))
                         return new GuardedRemoval(Array.Empty<string>(), scope);   // dispose rolls the transaction back
 
-                    conn.QueryNoResults("DELETE FROM adminapi_account_scopes WHERE userId = ?user AND scope = ?scope",
+                    conn.QueryNoResults("DELETE FROM adminapi_account_scopes WHERE userId = ?user AND " + ScopeIs,
                         new Dictionary<string, object> { ["?user"] = Text(userId), ["?scope"] = scope });
                     removed.Add(scope);
                 }
@@ -196,7 +232,7 @@ namespace OpenSim.Data.MySQL
             {
                 List<(Guid, DateTime, Guid, string)> rows = new List<(Guid, DateTime, Guid, string)>();
                 foreach (Dictionary<string, string> row in conn.QueryWithResults(
-                    "SELECT userId, granted, grantedBy, via FROM adminapi_account_scopes WHERE scope = ?scope ORDER BY userId LIMIT " + Math.Max(0, skip) + ", " + Math.Max(0, take),
+                    "SELECT userId, granted, grantedBy, via FROM adminapi_account_scopes WHERE " + ScopeIs + " ORDER BY userId LIMIT " + Math.Max(0, skip) + ", " + Math.Max(0, take),
                     new Dictionary<string, object> { ["?scope"] = scope }))
                 {
                     if (Guid.TryParse(row["userId"], out Guid user))
@@ -215,7 +251,7 @@ namespace OpenSim.Data.MySQL
             {
                 List<Guid> holders = new List<Guid>();
                 foreach (Dictionary<string, string> row in conn.QueryWithResults(
-                    "SELECT userId FROM adminapi_account_scopes WHERE scope = ?scope", new Dictionary<string, object> { ["?scope"] = scope }))
+                    "SELECT userId FROM adminapi_account_scopes WHERE " + ScopeIs, new Dictionary<string, object> { ["?scope"] = scope }))
                 {
                     if (Guid.TryParse(row["userId"], out Guid holder))
                         holders.Add(holder);
