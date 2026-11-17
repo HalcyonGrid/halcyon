@@ -179,6 +179,7 @@ namespace Halcyon.ImBridge
                 ReconnectMaximum = TimeSpan.FromSeconds(settings.ReconnectMaxSeconds),
                 PingInterval = TimeSpan.FromSeconds(settings.PingIntervalSeconds),
                 PingTimeout = TimeSpan.FromSeconds(settings.PingTimeoutSeconds),
+                TcpKeepAlive = TimeSpan.FromSeconds(settings.TcpKeepAliveSeconds),
             }, stanza => messenger.HandleStanzaAsync(stanza));
 
             // The rate counters: in the grid's shared store when [SharedStore] names one (one bound for every copy, brief 34), otherwise in this copy's memory (the bound is the limit times the

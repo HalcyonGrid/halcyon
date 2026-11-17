@@ -29,7 +29,7 @@ namespace Halcyon.ImBridge.Tests
                 Assert.That((int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval), Is.EqualTo(10));
                 Assert.That((int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount), Is.EqualTo(3));
                 if (OperatingSystem.IsLinux())
-                    Assert.That((int)socket.GetSocketOption(SocketOptionLevel.Tcp, (SocketOptionName)18), Is.EqualTo(60000), "TCP_USER_TIMEOUT: the keep-alive time plus interval times retries, in milliseconds");
+                    Assert.That(TcpKeepAlive.ReadUserTimeout(socket), Is.EqualTo(60000), "TCP_USER_TIMEOUT: the keep-alive time plus interval times retries, in milliseconds");
             }
         }
 

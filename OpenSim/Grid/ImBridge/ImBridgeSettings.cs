@@ -130,7 +130,7 @@ namespace Halcyon.ImBridge
         public int PresenceRequestsPerMinute { get; set; } = 120;
 
         /// <summary>TCP keep-alive time on the XMPP stream's socket (<c>tcp_keepalive_seconds</c>, 30; 0 is off).</summary>
-        public int TcpKeepAliveSeconds { get; set; } = 0;
+        public int TcpKeepAliveSeconds { get; set; } = 30;
 
         /// <summary>How long an account-state answer is kept (<c>account_state_cache_seconds</c>, 60): the bound on how long a blocked account keeps sending.</summary>
         public int AccountStateCacheSeconds { get; set; } = 60;
@@ -208,6 +208,7 @@ namespace Halcyon.ImBridge
             ReconnectMaxSeconds = ReadInt(config, "reconnect_max_seconds", ReconnectMaxSeconds);
             PingIntervalSeconds = ReadInt(config, "ping_interval_seconds", PingIntervalSeconds);
             PingTimeoutSeconds = ReadInt(config, "ping_timeout_seconds", PingTimeoutSeconds);
+            TcpKeepAliveSeconds = ReadInt(config, "tcp_keepalive_seconds", TcpKeepAliveSeconds);
         }
 
         public override IEnumerable<string> Problems()
@@ -314,6 +315,11 @@ namespace Halcyon.ImBridge
                 yield return problem;
             foreach (string problem in Range("ping_timeout_seconds", PingTimeoutSeconds, 1, 300))
                 yield return problem;
+            if (TcpKeepAliveSeconds != 0)
+            {
+                foreach (string problem in Range("tcp_keepalive_seconds", TcpKeepAliveSeconds, 5, 3600))
+                    yield return problem + " (0 turns it off.)";
+            }
         }
 
         private static bool IsHostName(string value)

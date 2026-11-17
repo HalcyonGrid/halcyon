@@ -151,6 +151,7 @@ namespace Halcyon.ImBridge.Xmpp
         {
             using (Connection connection = new Connection())
             {
+                TcpKeepAlive.Apply(connection.Client.Client, m_options.TcpKeepAlive);
                 using (CancellationTokenSource connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(stopping))
                 {
                     connectTimeout.CancelAfter(m_options.ConnectTimeout);
