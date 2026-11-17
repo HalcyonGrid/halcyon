@@ -52,7 +52,7 @@ the process's name (a working name), whether it should also serve the legacy XML
 7. **The owner's decisions of this stage.** The connection string is a secret: from the environment or a `_file` setting, never from the settings file (the same refusal as the token). The
    host's `behind_tls_proxy` setting (default false) silences the plain-HTTP warning when the operator says a TLS-terminating proxy or a private network fronts the service.
 8. **What is stored**: ordinary messages, group notices, friend offers and answers, inventory offers and answers, group invitations and messages from objects. Never: typing, teleport requests
-   and lures, group chat. A group notice or system message at the recipient's cap first removes the recipient's oldest plain message that no region holds, and only then is refused.
+   and lures, group chat. A plain message, a group notice or a system message at the recipient's cap first removes an unclaimed plain message (then an object message; the same sender's oldest first), and only then is refused; the system class holds at most half of the cap (amended by the review of stage 3, below).
 9. **The region delivers after it has a root agent** (stage 3): the module waits for the avatar to be in the world, then claims, hands the messages over in order and acknowledges, and claims
    once more after 30 seconds; a region with no root agent in time claims **nothing**, so nothing is lost and no lease is left hanging. (Recorded here because it is what makes decision 2 enough;
    it is built and tested in stage 3.)
@@ -68,6 +68,17 @@ the process's name (a working name), whether it should also serve the legacy XML
 - **Making room** is one transaction with the insert (a failed insert costs no message) and displaces a plain message, then a message from an object, before it refuses a friend offer, an inventory offer, an invitation or a notice.
   `TaskInventoryOffered` is on the list; a claim never hands out a lure or typing, even from a toolkit-era row; names lose bidirectional controls.
 
+## Notes after the review of stage 3 (2026-11-16)
+
+- **A failed message costs one attempt per login.** The region acknowledges `failed` ids once, when the login ends, so a message that fails stays leased while the login's rounds and second pass run, instead of being released and claimed again at once
+  (which spent `max_attempts` in one login). A poison row cannot block the rows behind it: unreadable rows are spent by the service when the claim finds them and the claim goes on to the next rows.
+- **The claim is an allow-list** (`dialogVal IN (the stored set)`), not an exclusion of five, so a dialog the service does not store is never handed out; the region applies the store's own rule and an addressee check to every claimed message and has the service delete what fails them.
+- **Making room** now also lets a plain message take a plain (then an object) message's place at the cap, and caps the system class at half of `max_per_agent`, so that many throwaway senders can neither empty a full mailbox of real mail
+  nor fill it with offers. A mailbox of plain mail is a rolling window; the protected thing is the system class and the bounded thing is its share.
+- **One sender's order** is kept by the region, which stores one (sender, recipient) pair's messages one after the other; the service still numbers by insertion.
+- **A lost claim reply** is re-claimed once after the lease lapses (the claim timeout is now 20 seconds, over the statement timeout); an agent who left mid-delivery is never re-stored through the undelivered hook; a store whose reply was lost
+  tells the sender "may not have been saved".
+
 ## What this does not decide
 
 - The name of the process, the image and the settings section (`Halcyon.OfflineMessages` is a working name).
@@ -82,7 +93,7 @@ the process's name (a working name), whether it should also serve the legacy XML
   service; the two then never run against one table together.
 - The upgrade is the first on this table that adds a **primary key**. The ids of rows the page wrote are assigned in an unspecified order, so the service promises order for rows it writes, not for rows it finds.
 - Retention and abuse limits are settings with defaults, so the privacy statement is a table in the API page, and an operator can shorten it. A message never delivered is kept until it expires: 30, 90 or 7 days.
-- The count of messages waiting per recipient includes messages that a region holds. A resident whose region is slow can briefly be at the cap; a notice still makes room.
+- The count of messages waiting per recipient includes messages that a region holds. A resident whose region is slow can briefly be at the cap; a notice, an offer or an ordinary message still makes room (never taking back a message a region holds).
 - The service adds one table and five columns to the core database and one process. A grid that does not start the process has them, unused.
 
 ## Alternatives rejected

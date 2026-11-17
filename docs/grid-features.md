@@ -284,9 +284,9 @@ on purpose, with the usual line in `docs/upgrading.md`).
 `max_per_agent` (200 stored for one recipient); `max_per_sender_per_agent` (20: one sender cannot fill a mailbox); `max_per_sender_per_hour`
 (60: counted from `messageTimestamp`); `max_message_bytes` (the viewer cannot send more than 1024 bytes anyway, so a bound
 against other callers); a name and a dialog that are not valid are refused. At a limit the service answers `mailbox_full` or
-`rate_limited`, and the region tells a sender of a plain message ("Message not saved: their mailbox is full"). A group notice is
-refused at the cap only after the service has made room by dropping the oldest *person to person* row, because a grid operator's
-notice should not be lost to a full mailbox of chat. Calls from a region carry a shared token (`[GridServices] region_token`),
+`rate_limited`, and the region tells a sender of a plain message ("Message not saved: their mailbox is full"). At the cap an
+ordinary message, a notice or a friend or inventory offer first makes room by dropping an unclaimed ordinary message (then one from an object), so a grid operator's
+notice is not lost to a full mailbox of chat; the offers, invitations and notices together may hold only half of a mailbox, so a crowd of strangers cannot fill it with them. Calls from a region carry a shared token (`[GridServices] region_token`),
 which the toolkit's page never asked for.
 
 **Delivery on login, in order, confirmed.**

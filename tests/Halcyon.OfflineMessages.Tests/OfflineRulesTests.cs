@@ -84,15 +84,34 @@ namespace Halcyon.OfflineMessages.Tests
         }
 
         [Test]
-        public void OnlyAPlainMessageMayBeDroppedToMakeRoomForANoticeOrASystemMessage()
+        public void APlainMessageAndTheSystemClassMakeRoomAndAMessageFromAnObjectDoesNot()
         {
             Assert.That(OfflineRules.IsPlain(D(InstantMessageDialog.MessageFromAgent)), Is.True);
             Assert.That(OfflineRules.IsPlain(D(InstantMessageDialog.MessageFromObject)), Is.False);
             Assert.That(OfflineRules.IsPlain(D(InstantMessageDialog.GroupNotice)), Is.False);
             Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.GroupNotice)), Is.True, "a notice may take a plain message's place");
             Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.InventoryOffered)), Is.True);
-            Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.MessageFromAgent)), Is.False, "a plain message at the cap is refused");
-            Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.MessageFromObject)), Is.False);
+            Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.MessageFromAgent)), Is.True, "a plain message may take a plain message's (or an object's) place");
+            Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.MessageFromObject)), Is.False, "a message from an object at the cap is refused");
+            Assert.That(OfflineRules.MakesRoom(D(InstantMessageDialog.StartTyping)), Is.False);
+        }
+
+        [Test]
+        public void TheSystemClassIsEveryAllowedDialogThatIsNeitherPlainNorFromAnObjectAndIsCappedAtHalfTheBox()
+        {
+            byte[] expected =
+            {
+                D(InstantMessageDialog.FriendshipOffered), D(InstantMessageDialog.FriendshipAccepted), D(InstantMessageDialog.FriendshipDeclined),
+                D(InstantMessageDialog.InventoryOffered), D(InstantMessageDialog.InventoryAccepted), D(InstantMessageDialog.InventoryDeclined),
+                D(InstantMessageDialog.TaskInventoryOffered), D(InstantMessageDialog.GroupInvitation), D(InstantMessageDialog.GroupNotice),
+            };
+
+            Assert.That(OfflineRules.SystemDialogs, Is.EquivalentTo(expected));
+            foreach (int dialog in Enumerable.Range(0, 256))
+                Assert.That(OfflineRules.IsSystem((byte)dialog), Is.EqualTo(expected.Contains((byte)dialog)), "dialog " + dialog);
+            Assert.That(OfflineRules.MaxSystemPerAgent(200), Is.EqualTo(100));
+            Assert.That(OfflineRules.MaxSystemPerAgent(3), Is.EqualTo(1));
+            Assert.That(OfflineRules.MaxSystemPerAgent(1), Is.EqualTo(1), "never zero: a box of one still takes a friend offer");
         }
 
         [TestCase(InstantMessageDialog.RequestTeleport)]
@@ -100,20 +119,22 @@ namespace Halcyon.OfflineMessages.Tests
         [TestCase(InstantMessageDialog.GodLikeRequestTeleport)]
         [TestCase(InstantMessageDialog.StartTyping)]
         [TestCase(InstantMessageDialog.StopTyping)]
-        public void ALureOrTypingIsNeverDeliveredEvenIfARowOfThatDialogIsInTheTable(InstantMessageDialog dialog)
+        [TestCase(InstantMessageDialog.GroupInvitationAccept)]
+        [TestCase(InstantMessageDialog.SessionSend)]
+        [TestCase(InstantMessageDialog.GroupVote)]
+        public void ADialogOffTheListIsNeverClaimableEvenIfARowOfThatDialogIsInTheTable(InstantMessageDialog dialog)
         {
-            Assert.That(OfflineRules.IsNeverDelivered(D(dialog)), Is.True, dialog.ToString());
+            Assert.That(OfflineRules.IsDeliverable(D(dialog)), Is.False, dialog.ToString());
+            Assert.That(OfflineRules.AllowedDialogs, Does.Not.Contain(D(dialog)));
         }
 
         [Test]
-        public void EveryDialogOnTheAllowListIsDeliverableAndTheNeverDeliveredSetHoldsNoneOfThem()
+        public void TheClaimsAllowListIsExactlyTheDialogsAStoreAccepts()
         {
             foreach (int dialog in Enumerable.Range(0, 256))
-            {
-                if (OfflineRules.IsAllowed((byte)dialog, false) || OfflineRules.IsAllowed((byte)dialog, true))
-                    Assert.That(OfflineRules.IsNeverDelivered((byte)dialog), Is.False, "dialog " + dialog);
-            }
-            Assert.That(OfflineRules.NeverDeliveredDialogs, Is.Not.Empty);
+                Assert.That(OfflineRules.IsDeliverable((byte)dialog), Is.EqualTo(OfflineRules.IsAllowed((byte)dialog, false) || OfflineRules.IsAllowed((byte)dialog, true)), "dialog " + dialog);
+            Assert.That(OfflineStore.ClaimSql, Does.Contain("dialogVal IN (" + string.Join(",", OfflineRules.AllowedDialogs) + ")"), "an allow-list in the claim, not an exclusion of five");
+            Assert.That(OfflineStore.ClaimSql, Does.Not.Contain("NOT IN"));
         }
 
         // text on the way in

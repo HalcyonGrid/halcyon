@@ -240,11 +240,10 @@ namespace Halcyon.IntegrationTests
                 replies.AddRange(await Task.WhenAll(Enumerable.Range(0, InFlight).Select(_ => Post(m_proxy.Url, "/offline/v1/store", Message(agent)))));
 
             Assert.That(replies.Select(r => r.Status), Is.All.EqualTo(200), "no 503: a plain INSERT never deadlocks\n" + m_a.Process.OutputTail() + m_b.Process.OutputTail());
-            int stored = replies.Count(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>());
-            Assert.That(Rows(agent), Is.EqualTo(stored), "what was reported stored is what is there");
-            Assert.That(stored, Is.GreaterThanOrEqualTo(Cap));
-            Assert.That(stored, Is.LessThanOrEqualTo(Cap + InFlight - 1), "the bound: the cap plus the stores in flight, less the one that saw it full");
-            Assert.That(replies.Where(r => !JsonNode.Parse(r.Body)["stored"].GetValue<bool>()).Select(r => JsonNode.Parse(r.Body)["reason"].GetValue<string>()), Is.All.EqualTo("mailbox_full"));
+            // A plain message at the cap takes the oldest plain message's place, so every store is answered "stored" (nothing here is claimed) and what is there is the cap plus the overshoot.
+            Assert.That(replies.Select(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>()), Is.All.True);
+            Assert.That(Rows(agent), Is.GreaterThanOrEqualTo(Cap));
+            Assert.That(Rows(agent), Is.LessThanOrEqualTo(Cap + InFlight - 1), "the bound: the cap plus the stores in flight, less the one that saw it full");
             Assert.That(m_proxy.Served.All(n => n > 0), Is.True, "both copies took part");
         }
 
@@ -258,7 +257,7 @@ namespace Halcyon.IntegrationTests
             var replies = await Task.WhenAll(Enumerable.Range(0, 100).Select(_ => Post(m_proxy.Url, "/offline/v1/store", Message(agent))));
 
             Assert.That(replies.Select(r => r.Status), Is.All.EqualTo(200), m_a.Process.OutputTail() + m_b.Process.OutputTail());
-            Assert.That(Rows(agent), Is.EqualTo(replies.Count(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>())));
+            Assert.That(replies.Select(r => JsonNode.Parse(r.Body)["stored"].GetValue<bool>()), Is.All.True, "a plain message takes a plain message's place");
             Assert.That(Rows(agent), Is.InRange(10, 109));
         }
 

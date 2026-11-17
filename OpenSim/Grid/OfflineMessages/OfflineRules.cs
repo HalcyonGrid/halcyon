@@ -56,34 +56,61 @@ namespace Halcyon.OfflineMessages
         }
 
         /// <summary>
-        /// The dialogs a claim never hands out, whatever a row says: a teleport lure or request and typing. The service never stores them (a lure to a login
-        /// hours later is a link to a place and a person who may not be there), but a row the website toolkit wrote can be one, and an upgrade must not deliver it.
+        /// Every dialog the service stores and a claim hands out, by number, whatever <c>fromGroup</c> says (the group combination is <see cref="IsAllowed"/>'s, and the region
+        /// applies it again to what it is handed). The claim is an allow-list over this set: a row of any other dialog, one the website toolkit wrote or a number that is no
+        /// dialog at all, is never handed out and stays until it expires. Nothing that must be refused is named, so a dialog added to the viewer protocol is refused by default.
         /// </summary>
-        public static readonly System.Collections.Generic.IReadOnlyList<byte> NeverDeliveredDialogs = new byte[]
+        public static readonly System.Collections.Generic.IReadOnlyList<byte> AllowedDialogs = new byte[]
         {
-            (byte)InstantMessageDialog.RequestTeleport, (byte)InstantMessageDialog.GodLikeRequestTeleport, (byte)InstantMessageDialog.RequestLure,
-            (byte)InstantMessageDialog.StartTyping, (byte)InstantMessageDialog.StopTyping,
+            (byte)InstantMessageDialog.MessageFromAgent, (byte)InstantMessageDialog.MessageFromObject,
+            (byte)InstantMessageDialog.FriendshipOffered, (byte)InstantMessageDialog.FriendshipAccepted, (byte)InstantMessageDialog.FriendshipDeclined,
+            (byte)InstantMessageDialog.InventoryOffered, (byte)InstantMessageDialog.InventoryAccepted, (byte)InstantMessageDialog.InventoryDeclined,
+            (byte)InstantMessageDialog.TaskInventoryOffered, (byte)InstantMessageDialog.GroupInvitation, (byte)InstantMessageDialog.GroupNotice,
         };
 
-        /// <summary>Whether a claim skips a row of this dialog (the row stays until it expires).</summary>
-        public static bool IsNeverDelivered(byte dialog)
+        /// <summary>Whether a claim may hand out a row of this dialog (the claim's SQL says the same with <c>dialogVal IN (<see cref="AllowedDialogs"/>)</c>).</summary>
+        public static bool IsDeliverable(byte dialog)
         {
-            return System.Linq.Enumerable.Contains(NeverDeliveredDialogs, dialog);
+            return System.Linq.Enumerable.Contains(AllowedDialogs, dialog);
         }
 
-        /// <summary>An ordinary message: the only kind that gives way to a notice or a system message when a mailbox is full.</summary>
+        /// <summary>An ordinary message: the first kind that gives way when a mailbox is full.</summary>
         public static bool IsPlain(byte dialog)
         {
             return Is(dialog, InstantMessageDialog.MessageFromAgent);
         }
 
+        /// <summary>A message from an object: the second kind that gives way when a mailbox is full.</summary>
+        public static bool IsObject(byte dialog)
+        {
+            return Is(dialog, InstantMessageDialog.MessageFromObject);
+        }
+
         /// <summary>
-        /// Whether a message of this dialog may take an unclaimed plain message's place in a full mailbox: the system class (friendship, inventory, group
-        /// invitation and notice), which a resident would otherwise never see. A plain message or one from an object at the cap is refused.
+        /// The system class: friendship, inventory (an object's too), group invitation and notice, everything on the list that is neither a plain message nor one from an object.
+        /// A recipient's mailbox holds at most <see cref="MaxSystemPerAgent"/> of them, and none is ever removed to make room.
+        /// </summary>
+        public static bool IsSystem(byte dialog)
+        {
+            return IsDeliverable(dialog) && !IsPlain(dialog) && !IsObject(dialog);
+        }
+
+        /// <summary>The dialogs of the system class, for the SQL that counts them.</summary>
+        public static readonly System.Collections.Generic.IReadOnlyList<byte> SystemDialogs = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(AllowedDialogs, IsSystem));
+
+        /// <summary>Half of the per-agent cap, at least one: what the system class may hold, so that a crowd of senders cannot push real mail out nor fill the whole box.</summary>
+        public static int MaxSystemPerAgent(int maxPerAgent)
+        {
+            return Math.Max(1, maxPerAgent / 2);
+        }
+
+        /// <summary>
+        /// Whether a message of this dialog may take unclaimed messages' places in a full mailbox: a plain message (a plain one's, then an object's) and the system class. A message from an
+        /// object at the cap is refused. A removed message is always a plain one or one from an object, never the system class and never one a region holds.
         /// </summary>
         public static bool MakesRoom(byte dialog)
         {
-            return !Is(dialog, InstantMessageDialog.MessageFromAgent) && !Is(dialog, InstantMessageDialog.MessageFromObject);
+            return IsPlain(dialog) || IsSystem(dialog);
         }
 
         private static bool IsRemovedControl(char c)

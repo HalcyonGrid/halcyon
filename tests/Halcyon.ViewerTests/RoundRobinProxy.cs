@@ -77,6 +77,11 @@ namespace Halcyon.IntegrationTests.Viewer
             Task.Run(AcceptLoop);
         }
 
+        /// <summary>Every request the proxy has received (path and body, a fault's refusals included), in the order they arrived: a test's way to see what a region really sent.</summary>
+        public (string Path, string Body)[] Requests { get { lock (m_requests) return m_requests.ToArray(); } }
+
+        private readonly List<(string Path, string Body)> m_requests = new List<(string, string)>();
+
         /// <summary>How many requests each backend has answered, in the order the backends were given.</summary>
         public int[] Served { get { return (int[])m_served.Clone(); } }
 
@@ -102,14 +107,6 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             try
             {
-                int? refused = Refuse?.Invoke(context.Request.Url.AbsolutePath);
-                if (refused.HasValue)
-                {
-                    context.Response.StatusCode = refused.Value;
-                    context.Response.Close();
-                    return;
-                }
-
                 byte[] body = null;
                 if (context.Request.HasEntityBody)
                 {
@@ -118,6 +115,16 @@ namespace Halcyon.IntegrationTests.Viewer
                         await context.Request.InputStream.CopyToAsync(copy);
                         body = copy.ToArray();
                     }
+                }
+                lock (m_requests)
+                    m_requests.Add((context.Request.Url.AbsolutePath, body == null ? null : System.Text.Encoding.UTF8.GetString(body)));
+
+                int? refused = Refuse?.Invoke(context.Request.Url.AbsolutePath);
+                if (refused.HasValue)
+                {
+                    context.Response.StatusCode = refused.Value;
+                    context.Response.Close();
+                    return;
                 }
 
                 // The next copy; if that one refuses the connection, the one after it (as a balancer's redispatch does).
