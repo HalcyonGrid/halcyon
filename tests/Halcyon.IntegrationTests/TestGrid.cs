@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 
@@ -133,12 +134,13 @@ namespace Halcyon.IntegrationTests
         /// so a caller that needs more variables adds them before the call (the entries it makes are kept).</param>
         /// <param name="regionPort">The region's UDP port, or 0 for a free one.</param>
         public ChildProcess StartSimulator(int simulatorPort, Guid regionId, string assetServerUrl = null, Action<ConfigSource> configure = null,
-            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region", IDictionary<string, string> environment = null, int regionPort = 0)
+            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region", IDictionary<string, string> environment = null, int regionPort = 0,
+            params string[] arguments)
         {
             string runDirectory = SimulatorRunDirectory.Create(simulatorPort, regionPort == 0 ? ChildProcess.FreeUdpPort() : regionPort, assetServerUrl, Endpoints, regionId,
                 environment, configure, regionX, regionY, regionName);
             m_directories.Add(runDirectory);
-            ChildProcess simulator = new ChildProcess("Halcyon", "Halcyon", runDirectory, new[] { "-background=true" }, environment);
+            ChildProcess simulator = new ChildProcess("Halcyon", "Halcyon", runDirectory, new[] { "-background=true" }.Concat(arguments).ToArray(), environment);
             m_processes.Add(simulator);
             m_simulatorDirectories[simulator] = runDirectory;
             return simulator;
