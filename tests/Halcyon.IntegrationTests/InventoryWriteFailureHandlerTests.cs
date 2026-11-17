@@ -643,7 +643,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersZero()
+        public void AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersItsRealId()
         {
             MySQLUserData users = new MySQLUserData();
             users.Initialize(HalcyonDatabase.CoreConnectionString);
@@ -652,11 +652,17 @@ namespace Halcyon.IntegrationTests
             int creates = 0;
             m_failing.FailOnly = write => write == "CreateFolder" && Interlocked.Increment(ref creates) == 3;   // the root and one folder are made, then it fails
 
-            UUID answered = UUID.Random();
+            UUID answered = UUID.Zero;
+            bool inventoryCreated = true;
+            string last = "Fail" + id.ToString().Substring(0, 8);
             string[] lines = Logged(() =>
-                Assert.That(() => answered = manager.AddUser("Add", "Fail" + id.ToString().Substring(0, 8), "pass word", "x@example.org", 1000, 1000, id), Throws.Nothing));
+                Assert.That(() => answered = manager.AddUser("Add", last, "pass word", "x@example.org", 1000, 1000, id, out inventoryCreated), Throws.Nothing));
 
-            Assert.That(answered, Is.EqualTo(UUID.Zero));
+            // Review of brief 36, A3: the account exists, so its id is the answer (a retry would be refused: the name is taken).
+            Assert.That(answered, Is.EqualTo(id));
+            Assert.That(inventoryCreated, Is.False);
+            Assert.That(manager.GetUserProfile("Add", last), Is.Not.Null, "the account row exists");
+            Assert.That(manager.AddUser("Add", last, "pass word", "x@example.org", 1000, 1000), Is.EqualTo(UUID.Zero), "a retry says the name is taken");
             Assert.That(m_storage.GetAllFolders(id), Is.Empty, "the half skeleton was taken back");
             AssertLoggedWithIds(lines, id);
         }
