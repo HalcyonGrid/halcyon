@@ -76,6 +76,26 @@ namespace Halcyon.Configuration
         };
 
         /// <summary>
+        /// The region module ids that are full class names (<c>[Modules] Setup_&lt;Id&gt;</c>) and so followed the namespace rename of
+        /// ADR 0039: <c>Setup_OpenSim.&lt;suffix&gt;</c> is now <c>Setup_Halcyon.&lt;suffix&gt;</c>. Each is the part after the first namespace segment.
+        /// </summary>
+        private static readonly string[] ClassNameModuleIds =
+        {
+            "Region.CoreModules.Agent.SceneView.SceneViewModule",
+            "Region.CoreModules.Capabilities.AgentPreferencesModule",
+            "Region.CoreModules.Capabilities.AssetCapsModule",
+            "Region.CoreModules.Capabilities.AssortedCapsModule",
+            "Region.CoreModules.Capabilities.CapabilitiesModule",
+            "Region.CoreModules.Capabilities.EventQueueGetModule",
+            "Region.CoreModules.Capabilities.InventoryCapsModule",
+            "Region.CoreModules.Capabilities.InventoryServiceModule",
+            "Region.CoreModules.Capabilities.MeshUploadFlagModule",
+            "Region.CoreModules.Capabilities.SeedCapModule",
+            "Region.CoreModules.Capabilities.SimulatorFeaturesModule",
+            "Region.CoreModules.Capabilities.TaskInventoryCapsModule",
+        };
+
+        /// <summary>
         /// Attributes of the grid servers' own files (<c>UserServer_Config.xml</c>, <c>GridServer_Config.xml</c>,
         /// <c>MessagingServer_Config.xml</c>, read by <c>ConfigurationMember</c>) that nothing reads any more.
         /// </summary>
@@ -106,6 +126,20 @@ namespace Halcyon.Configuration
                 {
                     found++;
                     m_log.WarnFormat("[CONFIG]: [{0}] {1} = \"{2}\" is ignored: {3}.", section, key, value, reason);
+                }
+            }
+
+            IConfig modules = source.Configs["Modules"];
+            if (modules != null)
+            {
+                foreach (string suffix in ClassNameModuleIds)
+                {
+                    string oldKey = "Setup_OpenSim." + suffix;
+                    if (!modules.Contains(oldKey))
+                        continue;
+
+                    found++;
+                    m_log.WarnFormat("[CONFIG]: [Modules] {0} is ignored: {1}: the key is Setup_Halcyon.{2}.", oldKey, Renamed, suffix);
                 }
             }
 

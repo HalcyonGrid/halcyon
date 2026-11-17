@@ -87,7 +87,8 @@ docs/configuration-migration.md                         | (?i)^\| [^|]*(inworldz
 docs/configuration-migration.md                         | makes Halcyon's own code, settings and defaults say Halcyon where they said | K2 | the Upgrading list's introduction names the products it replaces
 docs/compatibility.md                                   | ^\| 15 \| \*\*Halcyon names its own                | K2 | compatibility row 15 lists the old spellings that stage B of brief 46 changed
 **/HalcyonConfiguration/ObsoleteSettings.cs             | "(Setup_InWorldz\w+|InWorldz\.(Phlox|Thoosa|PhysxPhysics))" | K2 | the old setting names that ObsoleteSettings warns about (one warning each); they are never read
-tests/Halcyon.Simulator.Tests/ObsoleteSettingsTests.cs  | (?i)InWorldz|OpenSim\.Data\.(MySQL|Null)\.dll     | K2 | tests that a removed spelling is warned about, or stops start-up, and is not read
+**/HalcyonConfiguration/ObsoleteSettings.cs             | Setup_OpenSim\.                                  | K2 | the old class-name module keys that ObsoleteSettings warns about (one warning each); they are never read
+tests/Halcyon.Simulator.Tests/ObsoleteSettingsTests.cs  | (?i)InWorldz|OpenSim\.Data\.(MySQL|Null)\.dll|Setup_OpenSim\. | K2 | tests that a removed spelling is warned about, or stops start-up, and is not read
 tests/Halcyon.Simulator.Tests/RegionModuleCatalogTests.cs | StartsWith\("InWorldz"                           | K2 | the test that no region module id carries the old product name
 tests/Halcyon.Simulator.Tests/RetiredPhysicsSettingsTests.cs | (?i)inworldz                                  | K2 | the old section name, as a value the test ignores
 tests/Halcyon.Scripting.Tests/GodFunctionsGateTests.cs  | "InWorldz\.Phlox"                                 | K2 | the test that the old section name is not read
@@ -119,6 +120,4 @@ bin/Halcyon.sample.toml                                 | "Legacy" \(Match the w
 **/Halcyon.Physics/Docs/README.md                               | InWorldz/InWorldz\.PhysxPhysics                   | K2 | the imported engine's record: where the audited code was
 **/HalcyonConfiguration/ConfigConverter.cs              | (?i)InWorldz                                      | K2 | the converter names the old sections and keys it carries across unchanged, so it can say what ADR 0039 did to each
 tests/Halcyon.Configuration.Tests/ConfigConverterTests.cs | (?i)InWorldz(?!\.Testing)                        | K2 | the tests of those notes
-docs/configuration-migration.md                         | OpenSim\.Framework\.Console\.OpenSimAppender      | K2 | the Upgrading list says which appender type becomes which: the old name must survive the rename script
-docs/configuration-migration.md                         | <logger name="OpenSim\.Region                     | K2 | the Upgrading list names the old logger prefix an operator's filter matches
 docs/lsl-string-codec.md                                | is an InWorldz-era extension                      | K2 | where the function came from
