@@ -50,7 +50,7 @@ using LibreMetaverse.StructuredData;
 namespace OpenSim.Framework.Servers
 {
     /// <summary>
-    /// Common base for the main OpenSimServers (user, grid, inventory, region, etc)
+    /// Common base for the main Halcyon servers (user, grid, inventory, region, etc)
     /// </summary>
     public abstract class BaseOpenSimServer
     {

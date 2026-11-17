@@ -126,7 +126,7 @@ namespace OpenSim.Framework.Servers
         }
 
         /// <summary>
-        /// Turn on some debugging values for OpenSim.
+        /// Turn on some debugging values.
         /// </summary>
         /// <param name="args"></param>
         private static void HandleDebugHttpCommand(string module, string[] cmdparams)

@@ -246,10 +246,6 @@ bin/*.stg
 bin/*/*.dll*
 bin/Halcyon.exe
 bin/Halcyon.vshost.exe
-bin/OpenSim.Grid.UserServer.exe
-bin/OpenSim.Grid.GridServer.exe
-bin/OpenSim.Grid.MessagingServer.exe
-bin/OpenSim.TestSuite.exe
 bin/crashes
 bin/Grid
 bin/GridLogin

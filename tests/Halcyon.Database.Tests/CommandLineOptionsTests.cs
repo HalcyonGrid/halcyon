@@ -40,12 +40,12 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheWikiCommandLineWorks()
         {
-            CommandLineOptions o = Parse("--init", "--type", "core", "-h", "10.0.2.10", "-u", "inworldz", "-p", "OperationPassword");
+            CommandLineOptions o = Parse("--init", "--type", "core", "-h", "10.0.2.10", "-u", "halcyon", "-p", "OperationPassword");
 
             Assert.That(o.Errors, Is.Empty);
             Assert.That(o.Type, Is.EqualTo("core"));
             Assert.That(o.Host, Is.EqualTo("10.0.2.10"));
-            Assert.That(o.User, Is.EqualTo("inworldz"));
+            Assert.That(o.User, Is.EqualTo("halcyon"));
             Assert.That(o.Password, Is.EqualTo("OperationPassword"));
         }
 

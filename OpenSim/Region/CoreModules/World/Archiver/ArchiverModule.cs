@@ -38,7 +38,7 @@ using System.Collections.Generic;
 namespace OpenSim.Region.CoreModules.World.Archiver
 {
     /// <summary>
-    /// This module loads and saves OpenSimulator region archives
+    /// This module loads and saves region archives (OAR)
     /// </summary>
     public class ArchiverModule : IRegionModule, IRegionArchiverModule
     {

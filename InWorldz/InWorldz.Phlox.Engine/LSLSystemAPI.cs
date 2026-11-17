@@ -2445,7 +2445,7 @@ namespace InWorldz.Phlox.Engine
             // Unattached root prims: 10m
             // Child prims: 54m
 
-            // See http://inworldz.com/mantis/view.php?id=1929
+            // See the old tracker, bug 1929
             if (part.IsRootPart())
             {
                 if (part.IsAttachment)
@@ -4209,7 +4209,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -4276,7 +4276,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -4332,7 +4332,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -4402,7 +4402,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -5734,7 +5734,7 @@ namespace InWorldz.Phlox.Engine
                             if (prefs != null)
                             {
                                 // This is where we check the "Only friend and groups know I'm online" option.
-                                // Only applies to friends (not groups) in InWorldz (for now at least).
+                                // Only applies to friends (not groups) in Halcyon (for now at least).
                                 if (prefs.ListedInDirectory)
                                     reply = "1";
                             }
@@ -8358,13 +8358,13 @@ namespace InWorldz.Phlox.Engine
         // This results in values from 0 to 255 when incoded this way. (7.96875 -> 0xFF)
         // We'll limit the values here since the OMV encoder does not. (8.0 -> 0x00)
         // See LLPartData::pack() in llpartdata.cpp in the viewer source.
-        const float MAX_SRC_SCALE = 7.96875f; // See Mantis http://inworldz.com/mantis/view.php?id=955
+        const float MAX_SRC_SCALE = 7.96875f; // See the old tracker, bug 955
         private float LimitScaleForByteEncoding(float value)
         {
             return LimitFloat(value, MAX_SRC_SCALE, false);
         }
 
-        const float MIN_SRC_BURST_RATE = 0.05f; // See Mantis http://inworldz.com/mantis/view.php?id=955
+        const float MIN_SRC_BURST_RATE = 0.05f; // See the old tracker, bug 955
         public void PrimParticleSystem(SceneObjectPart part, LSL_List rules)
         {
             

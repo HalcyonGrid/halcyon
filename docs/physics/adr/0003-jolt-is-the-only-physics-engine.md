@@ -38,3 +38,7 @@ Jolt is the only physics engine.
 - Commit 2909f758 (2015-09-28) message, quoted in physics/0001.
 - `OpenSim/Region/ClientStack/RegionApplicationBase.cs` (`GetPhysicsScene`), `InWorldz/Halcyon/OpenSimBase.cs`, `InWorldz/Halcyon/ConfigurationLoader.cs`, `tests/Halcyon.Testing/SceneHelper.cs`, `tests/Halcyon.IntegrationTests/SimulatorRunDirectory.cs`: every place that selects or constructs basic physics, read on 2026-11-13.
 - `OpenSim/Framework/RegionSettings.cs` (`DisablePhysics`) and `EstateManagementModule.cs`: the existing per-region switch.
+
+## Note, 2026-11-17
+
+ADR 0039 (handoff brief 46, stage B) removed the other half of "keep working" for the PhysX engine's name: the `[InWorldz.PhysxPhysics]` section was read as a fallback for `[Jolt]`, and is no longer read (the simulator warns once if a file still has it; move its keys to `[Jolt]`). The `physics = ...` setting above is still ignored with one warning. Everything else in this record stands.

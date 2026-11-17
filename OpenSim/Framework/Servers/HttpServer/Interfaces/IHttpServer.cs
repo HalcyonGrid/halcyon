@@ -31,7 +31,7 @@ using System.Collections;
 namespace OpenSim.Framework.Servers.HttpServer
 {
     /// <summary>
-    /// Interface to OpenSimulator's built in HTTP server.  Use this to register handlers (http, llsd, xmlrpc, etc.)
+    /// Interface to Halcyon's built-in HTTP server.  Use this to register handlers (http, llsd, xmlrpc, etc.)
     /// for given URLs.
     /// </summary>
     public interface IHttpServer

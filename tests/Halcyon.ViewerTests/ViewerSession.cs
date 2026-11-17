@@ -49,7 +49,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// await using ViewerSession viewer = await ViewerSession.LogIn(ViewerWorld.Current, account);
     /// </code>
     ///
-    /// LibreMetaverse 3 logs in with an LLSD POST, which Halcyon's login service does not take: Halcyon, like OpenSimulator
+    /// LibreMetaverse 3 logs in with an LLSD POST, which Halcyon's login service does not take: Halcyon
     /// and the viewers' OpenSim builds, answers the XML-RPC <c>login_to_simulator</c>. A <see cref="LoginTranslator"/> stands
     /// between them for the one login, so the GridClient does the whole login itself (circuit, region handshake, the seed
     /// capability, the event queue) and the session keeps what the login server really said:

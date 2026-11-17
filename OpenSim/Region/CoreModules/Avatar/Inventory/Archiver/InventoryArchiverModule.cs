@@ -41,7 +41,7 @@ using OpenSim.Region.Framework.Scenes;
 namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
 {          
     /// <summary>
-    /// This module loads and saves OpenSimulator inventory archives
+    /// This module loads and saves inventory archives (IAR)
     /// </summary>    
     public class InventoryArchiverModule : IRegionModule, IInventoryArchiverModule
     {    

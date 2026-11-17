@@ -458,7 +458,7 @@ namespace OpenSim.Region.Framework.Scenes
         #endregion
         
         /// <summary>
-        /// Shows various details about the sim based on the parameters supplied by the console command in openSimMain.
+        /// Shows various details about the sim based on the parameters supplied by the console command in the simulator.
         /// </summary>
         /// <param name="showParams">What to show</param>        
         public virtual void Show(string[] showParams)

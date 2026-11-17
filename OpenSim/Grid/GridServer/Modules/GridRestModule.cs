@@ -50,26 +50,17 @@ namespace OpenSim.Grid.GridServer.Modules
 
         protected GridConfig m_config;
 
-        /// <value>
-        /// Used to notify old regions as to which OpenSim version to upgrade to
-        /// </value>
-        //private string m_opensimVersion;
-
         protected BaseHttpServer m_httpServer;
 
         /// <summary>
         /// Constructor
         /// </summary>
-        /// <param name="opensimVersion">
-        /// Used to notify old regions as to which OpenSim version to upgrade to
-        /// </param>
         public GridRestModule()
         {
         }
 
         public void Initialize(GridDBService gridDBService, IGridServiceCore gridCore, GridConfig config)
         {
-            //m_opensimVersion = opensimVersion;
             m_gridDBService = gridDBService;
             m_gridCore = gridCore;
             m_config = config;

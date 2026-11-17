@@ -5128,7 +5128,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         /// <summary>
         /// This is currently only used for scale (to scale to MegaPrim size)
-        /// There is a console command that calls this in OpenSimMain
+        /// There is a console command that calls this in the simulator
         /// </summary>
         /// <param name="cmdparams"></param>
         public void HandleEditCommand(string[] cmdparams)

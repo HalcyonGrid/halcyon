@@ -1597,7 +1597,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 for (int y = 0; y < 16; y++)
                 {
                     // For some terrains, sending more than one terrain patch at once results in a libsecondlife exception
-                    // see http://opensimulator.org/mantis/view.php?id=1662
                     //for (int x = 0; x < 16; x += 4)
                     //{
                     //    SendLayerPacket(map, y, x);
@@ -6512,7 +6511,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 if (prefs != null)
                 {
                     // This is where we check the "Only friend and groups know I'm online" option.
-                    // Only applies to friends (not groups) in InWorldz (for now at least).
+                    // Only applies to friends (not groups) in Halcyon (for now at least).
                     if (prefs.ListedInDirectory || IsMyFriend(otherUser, friends))
                         return "Online";    // everyone can see or these users are friends
                 }

@@ -214,26 +214,26 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 m_features["PhysicsShapeTypes"] = typesMap;
     
                 // Extra information for viewers that want to use it
-                OSDMap opensimFeatures = new OSDMap();
+                OSDMap extras = new OSDMap();
                 if (!String.IsNullOrEmpty(m_MapImageServerURL))
-                    opensimFeatures["map-server-url"] = OSD.FromString(m_MapImageServerURL);
+                    extras["map-server-url"] = OSD.FromString(m_MapImageServerURL);
                 if (!String.IsNullOrEmpty(m_SearchURL))
-                    opensimFeatures["search-server-url"] = OSD.FromString(m_SearchURL);
+                    extras["search-server-url"] = OSD.FromString(m_SearchURL);
                 if (!String.IsNullOrEmpty(m_DestinationGuideURL))
-                    opensimFeatures["destination-guide-url"] = OSD.FromString(m_DestinationGuideURL);
+                    extras["destination-guide-url"] = OSD.FromString(m_DestinationGuideURL);
                 if (!String.IsNullOrEmpty(m_CurrencyBaseURI))
-                    opensimFeatures["currency-base-uri"] = OSD.FromString(m_CurrencyBaseURI);
+                    extras["currency-base-uri"] = OSD.FromString(m_CurrencyBaseURI);
                 if (!String.IsNullOrEmpty(m_GridName))
-                    opensimFeatures["GridName"] = OSD.FromString(m_GridName);
+                    extras["GridName"] = OSD.FromString(m_GridName);
                 if (!String.IsNullOrEmpty(m_GridNick))
-                    opensimFeatures["GridNick"] = OSD.FromString(m_GridNick);
+                    extras["GridNick"] = OSD.FromString(m_GridNick);
                 if (!String.IsNullOrEmpty(m_GridURL))
-                    opensimFeatures["GridURL"] = OSD.FromString(m_GridURL);
-                opensimFeatures["ExportSupported"] = m_ExportSupported;
-                opensimFeatures["whisper-range"] = m_whisperdistance;
-                opensimFeatures["say-range"] = m_saydistance;
-                opensimFeatures["shout-range"] = m_shoutdistance;
-                m_features["OpenSimExtras"] = opensimFeatures;
+                    extras["GridURL"] = OSD.FromString(m_GridURL);
+                extras["ExportSupported"] = m_ExportSupported;
+                extras["whisper-range"] = m_whisperdistance;
+                extras["say-range"] = m_saydistance;
+                extras["shout-range"] = m_shoutdistance;
+                m_features["OpenSimExtras"] = extras;
 
                 m_log.InfoFormat("[SimulatorFeatures]: mesh={0} meshUpload={1} physMat={2} exp={3} map='{4}' search='{5}'", m_MeshEnabled, m_MeshEnabled && m_MeshUploadAllowed, m_PhysicsMaterialsEnabled, m_ExportSupported, m_MapImageServerURL, m_SearchURL);
             }

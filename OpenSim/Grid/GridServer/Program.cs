@@ -37,7 +37,7 @@ namespace OpenSim.Grid.GridServer
 {
     public static class Program
     {
-        private static readonly ILog m_log = LogManager.GetLogger("OpenSim.Grid.GridServer");
+        private static readonly ILog m_log = LogManager.GetLogger("Halcyon.Grid.GridServer");
 
         public static void Main(string[] args)
         {

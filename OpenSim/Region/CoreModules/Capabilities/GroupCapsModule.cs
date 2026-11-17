@@ -138,7 +138,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 if (prefs != null)
                 {
                     // This is where we check the "Only friend and groups know I'm online" option.
-                    // Only applies to friends (not groups) in InWorldz (for now at least).
+                    // Only applies to friends (not groups) in Halcyon (for now at least).
                     if (prefs.ListedInDirectory || IsMyFriend(otherUser, friends))
                         return "Online";    // everyone can see or these users are friends
                 }

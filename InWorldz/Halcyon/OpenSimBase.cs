@@ -58,7 +58,7 @@ using OpenSim.Region.Interfaces;
 namespace OpenSim
 {
     /// <summary>
-    /// Common OpenSim simulator code
+    /// Common simulator code
     /// </summary>
     public class OpenSimBase : RegionApplicationBase
     {
@@ -78,7 +78,7 @@ namespace OpenSim
         protected const string DEFAULT_PRIM_BACKUP_FILENAME = "prim-backup.xml";
 
         /// <summary>
-        /// The file used to load and save an opensim archive if no filename has been specified
+        /// The file used to load and save a region archive if no filename has been specified
         /// </summary>
         protected const string DEFAULT_OAR_BACKUP_FILENAME = "region.oar";
 
@@ -100,7 +100,7 @@ namespace OpenSim
         private AdminApiStartup m_adminApiStartup;
 
         /// <value>
-        /// The config information passed into the OpenSim region server.
+        /// The config information passed into the region server.
         /// </value>        
         public OpenSimConfigSource ConfigSource
         {

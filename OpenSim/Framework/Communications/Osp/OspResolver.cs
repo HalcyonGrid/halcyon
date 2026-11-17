@@ -35,7 +35,7 @@ using OpenSim.Framework.Communications.Cache;
 namespace OpenSim.Framework.Communications.Osp
 {    
     /// <summary>
-    /// Resolves OpenSim Profile Anchors (OSPA).  An OSPA is a string used to provide information for 
+    /// Resolves profile anchors (OSPA).  An OSPA is a string used to provide information for 
     /// identifying user profiles or supplying a simple name if no profile is available.
     /// </summary>
     public class OspResolver
@@ -77,7 +77,7 @@ namespace OpenSim.Framework.Communications.Osp
         }        
         
         /// <summary>
-        /// Resolve an osp string into the most suitable internal OpenSim identifier.
+        /// Resolve an osp string into the most suitable internal identifier.
         /// </summary>
         /// 
         /// In some cases this will be a UUID if a suitable profile exists on the system.  In other cases, this may
@@ -136,7 +136,7 @@ namespace OpenSim.Framework.Communications.Osp
         /// <param name="name"></param>
         /// <param name="commsManager"></param>
         /// <returns>
-        /// An OpenSim internal identifier for the name given.  Returns null if the name was not valid
+        /// An internal identifier for the name given.  Returns null if the name was not valid
         /// </returns>
         protected static UUID ResolveOspaName(string name, CommunicationsManager commsManager)
         {

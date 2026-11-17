@@ -1125,7 +1125,7 @@ namespace OpenSim.Framework.Communications
         }
 
         /// <summary>
-        /// Process a user logoff from OpenSim.
+        /// Process a user logoff from a region.
         /// </summary>
         /// <param name="uuid"></param>
         /// <param name="regionid"></param>

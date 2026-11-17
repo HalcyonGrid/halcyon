@@ -34,7 +34,7 @@ using Halcyon.Configuration;
 namespace OpenSim
 {
     /// <summary>
-    /// Consoleless OpenSimulator region server
+    /// Consoleless region server
     /// </summary>
     public class OpenSimBackground : HalcyonSimulator
     {

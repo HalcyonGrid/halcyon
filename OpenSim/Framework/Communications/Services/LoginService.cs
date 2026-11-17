@@ -67,7 +67,7 @@ namespace OpenSim.Framework.Communications.Services
         protected UserProfileManager m_userManager = null;
 
         /// <summary>
-        /// Used during login to send the skeleton of the OpenSim Library to the client.
+        /// Used during login to send the skeleton of the Library to the client.
         /// </summary>
         protected LibraryRootFolder m_libraryRootFolder;
 

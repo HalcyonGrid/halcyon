@@ -183,7 +183,7 @@ namespace OpenSim.Region.CoreModules.World.Land
                 ConnectionFactory rdbFactory;
                 if ((++whichDB == 1) || String.IsNullOrWhiteSpace(_rdbConnectionTemplateDebug))
                     rdbFactory = new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplate, host));
-                else  // Special debugging support for multiple RDBs on one machine ("inworldz_rdb2", etc)
+                else  // Special debugging support for multiple RDBs on one machine ("rdb2", etc)
                     rdbFactory = new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplateDebug, host, whichDB));
                 using (ISimpleDB rdb = rdbFactory.GetConnection())
                 {

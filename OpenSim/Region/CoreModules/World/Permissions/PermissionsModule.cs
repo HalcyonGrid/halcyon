@@ -756,7 +756,7 @@ namespace OpenSim.Region.CoreModules.World.Permissions
 
             if (m_scene.RegionInfo.Product == ProductRulesUse.PlusUse)
             {
-                // On a Plus region, only the EO (InWorldz Mainland) can return objects owned by that EO.
+                // On a Plus region, only the EO (the Mainland estate owner) can return objects owned by that EO.
                 // We already checked for object owner deleting above, now check for others deleting EO stuff.
                 if (m_scene.IsEstateOwner(group.OwnerID))
                     return false;
@@ -1411,7 +1411,7 @@ namespace OpenSim.Region.CoreModules.World.Permissions
 
                 if (m_scene.RegionInfo.Product == ProductRulesUse.PlusUse)
                 {
-                    // On a Plus region, only the EO (InWorldz Mainland) can move objects owned by that EO.
+                    // On a Plus region, only the EO (the Mainland estate owner) can move objects owned by that EO.
                     if (task.OwnerID == moverID)
                         return true;
                     if (m_scene.IsEstateOwner(task.OwnerID))
@@ -1474,7 +1474,7 @@ namespace OpenSim.Region.CoreModules.World.Permissions
 
                 if (m_scene.RegionInfo.Product == ProductRulesUse.PlusUse)
                 {
-                    // On a Plus region, only the EO (InWorldz Mainland) can move objects owned by that EO.
+                    // On a Plus region, only the EO (the Mainland estate owner) can move objects owned by that EO.
                     if (group.OwnerID == moverID)
                         return true;
                     if (m_scene.IsEstateOwner(group.OwnerID))

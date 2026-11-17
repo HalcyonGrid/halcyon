@@ -48,7 +48,7 @@ using System.Runtime;
 namespace OpenSim
 {
     /// <summary>
-    /// Interactive OpenSim region server
+    /// Interactive region server
     /// </summary>
     public class HalcyonSimulator : OpenSimBase
     {
@@ -821,7 +821,7 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// Turn on some debugging values for OpenSim.
+        /// Turn on some debugging values.
         /// </summary>
         /// <param name="args"></param>
         protected void Debug(string module, string[] args)
@@ -1455,7 +1455,7 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// Load a whole region from an opensim archive with optional table name.
+        /// Load a whole region from a region archive with optional table name.
         /// </summary>
         /// <param name="cmdparams"></param>
         protected void LoadOarWithOptions(string module, string[] cmdparams, HashSet<UUID> allowedUUIDs)
@@ -1494,7 +1494,7 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// Load a whole region from an opensim archive.
+        /// Load a whole region from a region archive.
         /// </summary>
         /// <param name="cmdparams"></param>
         protected void LoadOar(string module, string[] cmdparams)
@@ -1581,7 +1581,7 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// Load a whole region from an opensim archive.
+        /// Load a whole region from a region archive.
         /// </summary>
         /// <param name="cmdparams"></param>
         protected void LoadExplicitOar(string module, string[] cmdparams)
