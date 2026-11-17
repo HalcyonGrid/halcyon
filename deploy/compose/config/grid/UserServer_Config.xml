@@ -22,7 +22,5 @@
     enable_hg_login="False"
     default_loginLevel="0"
     currency_symbol=""
-    ssl_private_certificate=""
-    ssl_public_certificate=""
   />
 </Root>

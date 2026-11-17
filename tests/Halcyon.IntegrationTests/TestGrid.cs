@@ -270,8 +270,6 @@ namespace Halcyon.IntegrationTests
                 "    enable_hg_login=\"False\"\n" +
                 "    default_loginLevel=\"0\"\n" +
                 "    currency_symbol=\"\"\n" +
-                "    ssl_private_certificate=\"\"\n" +
-                "    ssl_public_certificate=\"\"\n" +
                 "  />\n</Root>\n";
         }
 
@@ -291,7 +289,6 @@ namespace Halcyon.IntegrationTests
                 "    http_port=\"" + grid.GridServerPort + "\"\n" +
                 "    allow_forceful_banlines=\"TRUE\"\n" +
                 "    allow_region_registration=\"True\"\n" +
-                "    ssl_public_certificate=\"\"\n" +
                 "  />\n</Root>\n";
         }
 
@@ -310,7 +307,6 @@ namespace Halcyon.IntegrationTests
                 "    http_port=\"" + grid.MessagingServerPort + "\"\n" +
                 "    http_ssl=\"False\"\n" +
                 "    published_ip=\"127.0.0.1\"\n" +
-                "    ssl_public_certificate=\"\"\n" +
                 "  />\n</Root>\n";
         }
 

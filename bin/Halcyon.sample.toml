@@ -56,9 +56,8 @@
     # "basic" - the default when Halcyon is run as a foreground process, this
     #   console has a full command line for administering and controlling
     #   various aspects of the region from the terminal window.
-    # "rest" - a RESTful API configured in the [Network] section of this file.
-    #   Swagger specification and more can be found in the doc folder of the
-    #   source code tree.
+    # The remote console ("rest") is gone: the admin API's console routes
+    # ([AdminApi] below, docs/admin-api.md) replace it.
     #console = "basic"
 
     # Path to a text file that contains single-line commands as they would be
@@ -386,11 +385,6 @@
     # " (Mozilla Compatible)" to the text where there are problems with a
     # web server.
     #user_agent = "Halcyon LSL (Mozilla Compatible)"
-
-    # Path to public key for verifying JWTs used for remote administration tools.
-    # The default is empty, though a common value is "./server.crt" as is
-    # documented in "doc/JWT Authentication/CreatingSelfSignedCert.txt"
-    #SSLCertFile = ""
 
 [Chat]
     # Controls whether the chat module is enabled.  Default is true.

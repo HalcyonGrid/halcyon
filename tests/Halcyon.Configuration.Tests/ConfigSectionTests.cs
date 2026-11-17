@@ -72,7 +72,7 @@ namespace Halcyon.Configuration.Tests
         [TestCase("password")]
         [TestCase("storage_connection_string")]
         [TestCase("aperture_server_caps_token")]
-        [TestCase("jwt_signing_key")]
+        [TestCase("api_signing_key")]
         [TestCase("client_secret")]
         public void TheValueOfASecretLookingKeyIsNeverLogged(string key)
         {
