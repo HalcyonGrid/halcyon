@@ -810,8 +810,29 @@ namespace OpenSim.Region.Framework.Scenes
                             }
                             catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
                             {
-                                // The copy exists and the no-copy original was not deleted: take the copy back, so the item is
-                                // in one inventory only. If that fails too, one line says so for an operator.
+                                // The copy exists and the delete of the no-copy original was reported as failed. A throw may still have
+                                // committed (a connection that dropped during the commit), and a no-copy item must never be lost: look
+                                // at the original before taking the copy back. Gone: the give stands. Not there to be read, or still
+                                // there: the copy is kept or taken back as below, and a duplicate is preferred to a loss.
+                                bool originalStillThere = true;
+                                try
+                                {
+                                    originalStillThere = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider().FindItem(senderId, item.ID) != null;
+                                }
+                                catch (InventoryStorageException)
+                                {
+                                    m_log.ErrorFormat("[AGENT INVENTORY]: Item {0} of agent {1} could not be read after its delete was reported failed; the copy {2} of agent {3} is kept: possible duplicate of a no-copy item",
+                                        item.ID, senderId, itemCopy.ID, recipientId);
+                                    ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
+                                    return null;
+                                }
+
+                                if (!originalStillThere)
+                                {
+                                    m_log.WarnFormat("[AGENT INVENTORY]: The delete of item {0} of agent {1} was reported failed but happened; the give to {2} stands", item.ID, senderId, recipientId);
+                                    return itemCopy;
+                                }
+
                                 ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
                                 try
                                 {
