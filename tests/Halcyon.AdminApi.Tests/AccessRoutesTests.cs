@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Halcyon.AdminApi.Auth;
+using Halcyon.AdminApi.Tokens;
+using Halcyon.Security;
+using NUnit.Framework;
+using OpenSim.Data.MySQL;
+
+namespace Halcyon.AdminApi.Tests
+{
+    /// <summary>
+    /// The access routes (ADR 0036, brief 44 stage B) that need no database: what each route needs to be reached, the OpenAPI document and the
+    /// docs. The routes against MySQL, with the no-escalation table, are <c>AdminApiAccessRoutesTests</c> in the integration tests.
+    /// </summary>
+    [TestFixture]
+    public sealed class AccessRoutesTests
+    {
+        // Nothing here reaches the database: a request that is refused before the handler runs never opens a connection.
+        private static IEnumerable<AdminApiRouteGroup> Groups()
+        {
+            return AccessRoutes.Groups(new TestAccounts().Accounts(), new MySQLAdminAccess("Server=127.0.0.1;Port=1;Database=none;Uid=none;Pwd=none;ConnectionTimeout=1"));
+        }
+
+        private static readonly Guid Someone = Guid.NewGuid();
+
+        /// <summary>Every route of stage B: the method, the path as a client writes it, the scope it needs, and the path as OpenAPI writes it.</summary>
+        public static readonly (string Method, string Path, string Scope, string OpenApiPath)[] Routes =
+        {
+            ("GET", "/v1/role-templates", Scopes.AccessRead, "/v1/role-templates"),
+            ("GET", "/v1/role-templates/{name}", Scopes.AccessRead, "/v1/role-templates/{name}"),
+            ("PUT", "/v1/role-templates/{name}", Scopes.AccessWrite, "/v1/role-templates/{name}"),
+            ("DELETE", "/v1/role-templates/{name}", Scopes.AccessWrite, "/v1/role-templates/{name}"),
+            ("GET", "/v1/users/{id}/scopes", Scopes.AccessRead, "/v1/users/{id}/scopes"),
+            ("POST", "/v1/users/{id}/scopes:apply", Scopes.AccessWrite, "/v1/users/{id}/scopes:apply"),
+            ("PUT", "/v1/users/{id}/scopes/{scope}", Scopes.AccessWrite, "/v1/users/{id}/scopes/{scope}"),
+            ("DELETE", "/v1/users/{id}/scopes/{scope}", Scopes.AccessWrite, "/v1/users/{id}/scopes/{scope}"),
+            ("DELETE", "/v1/users/{id}/scopes", Scopes.AccessWrite, "/v1/users/{id}/scopes"),
+            ("GET", "/v1/scopes/{scope}/holders", Scopes.AccessRead, "/v1/scopes/{scope}/holders"),
+        };
+
+        private static string Concrete(string path)
+        {
+            return path.Replace("{name}", "observer").Replace("{id}", Someone.ToString()).Replace("{scope}", "regions:read");
+        }
+
+        [Test]
+        public async Task EveryRouteIsRefusedWithoutItsScopeBeforeAnythingIsRead()
+        {
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups());
+            auth.Accounts.Grant(auth.Accounts.Add("Reg", "Only", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.RegionsRead, Scopes.TokensAdmin, Scopes.UsersWrite);
+            string token = await auth.TokenFor("Reg Only");
+
+            foreach ((string method, string path, string scope, _) in Routes)
+            {
+                string concrete = Concrete(path);
+                using (HttpResponseMessage none = await auth.Send(new HttpMethod(method), concrete, null))
+                    Assert.That(none.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), method + " " + path + " with no token");
+                using (HttpResponseMessage wrong = await auth.Send(new HttpMethod(method), concrete, token, method == "GET" || method == "DELETE" ? null : (object)new { }))
+                    Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), method + " " + path + " without " + scope);
+            }
+        }
+
+        [Test]
+        public void ARouteGroupIsOnePathSegmentAndTheThreeGroupsAreTheOnesTheRoutesNeed()
+        {
+            Assert.That(Groups().Select(g => g.Name), Is.EqualTo(new[] { "role-templates", "users", "scopes" }));
+            Assert.That(AdminApiRouteGroup.Names, Is.SupersetOf(new[] { "role-templates", "users", "scopes" }));
+        }
+
+        [Test]
+        public async Task CapabilitiesListTheGroupsAndTheOpenApiDocumentDescribesEveryRouteWithItsErrors()
+        {
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups());
+
+            using (HttpResponseMessage capabilities = await auth.Http.GetAsync("/v1/capabilities"))
+                Assert.That(await capabilities.Content.ReadAsStringAsync(), Does.Contain("role-templates").And.Contain("\"users\"").And.Contain("\"scopes\""));
+
+            using JsonDocument document = await OpenApiTests.FetchDocument(auth.Api);
+            JsonElement paths = document.RootElement.GetProperty("paths");
+            foreach ((string method, _, _, string openApiPath) in Routes)
+            {
+                Assert.That(paths.TryGetProperty(openApiPath, out JsonElement path), Is.True, openApiPath);
+                Assert.That(path.TryGetProperty(method.ToLowerInvariant(), out JsonElement operation), Is.True, method + " " + openApiPath);
+                Assert.That(operation.GetProperty("responses").TryGetProperty("500", out _), Is.True, method + " " + openApiPath + " declares its error answers");
+                Assert.That(operation.GetProperty("responses").TryGetProperty("403", out _), Is.True, method + " " + openApiPath + " says it can be refused");
+            }
+        }
+
+        [Test]
+        public void AccessRoutesNeverGrantByAnAccountsGodLevelOrDecideByWhereAScopeCameFrom()
+        {
+            // "via" is a label for people (ADR 0036 point 3): the routes show it and nothing reads it to decide; god level is not in the library at all.
+            string root = Path.Combine(RepositoryRoot().FullName, "InWorldz", "Halcyon.AdminApi");
+            foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || Path.GetFileName(file) == "AccessModels.cs")
+                    continue;
+                foreach ((string line, int number) in File.ReadAllLines(file).Select((l, i) => (l, i + 1)))
+                {
+                    string code = line.TrimStart();
+                    if (code.StartsWith("//", StringComparison.Ordinal) || code.StartsWith("*", StringComparison.Ordinal) || code.StartsWith("/*", StringComparison.Ordinal))
+                        continue;
+                    Assert.That(code, Does.Not.Contain(".Via"), Path.GetFileName(file) + ":" + number + " reads where a grant came from");
+                }
+            }
+        }
+
+        private static DirectoryInfo RepositoryRoot()
+        {
+            DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "Halcyon.slnx")))
+                directory = directory.Parent;
+            Assert.That(directory, Is.Not.Null);
+            return directory;
+        }
+
+        [Test]
+        public void TheDocsListEveryRouteItsScopeAndTheNewErrorCodes()
+        {
+            string docs = File.ReadAllText(Path.Combine(RepositoryRoot().FullName, "docs", "admin-api.md"));
+
+            foreach ((string method, string path, string scope, _) in Routes)
+            {
+                string row = docs.Split('\n').FirstOrDefault(l => l.StartsWith("| `" + method + " " + path, StringComparison.Ordinal));
+                Assert.That(row, Is.Not.Null, "docs/admin-api.md has no row for " + method + " " + path);
+                Assert.That(row, Does.Contain("`" + scope + "`"), "the row of " + method + " " + path + " names its scope");
+            }
+
+            foreach (string code in new[] { "template_not_found", "invalid_template_name", "unknown_scope", "last_holder", "user_not_found" })
+                Assert.That(docs, Does.Contain("`" + code + "`"), code);
+        }
+
+        [Test]
+        public void ALoginHoldsAuthLoginForTheNoEscalationRuleAndAServiceTokenDoesNot()
+        {
+            PrincipalDocument login = Principal(PrincipalKind.User, Scopes.AccessWrite);
+            PrincipalDocument service = Principal(PrincipalKind.Service, Scopes.AccessWrite);
+
+            Assert.That(AccessRoutes.Held(login), Is.EquivalentTo(new[] { Scopes.AccessWrite, Scopes.AuthLogin }));
+            Assert.That(AccessRoutes.Held(service), Is.EquivalentTo(new[] { Scopes.AccessWrite }));
+            Assert.That(AdminScopes.EscalationByApplying(AccessRoutes.Held(login), AdminScopes.BuiltIn("administrator")), Has.Count.EqualTo(AdminScopes.Administrator.Count - 2), "a login lacks every scope of the template but access:write and auth:login");
+            Assert.That(AdminScopes.EscalationByApplying(AccessRoutes.Held(service), AdminScopes.BuiltIn("administrator")), Does.Contain(Scopes.AuthLogin));
+        }
+
+        private static PrincipalDocument Principal(PrincipalKind kind, params string[] scopes)
+        {
+            using MemoryTokenStore store = new MemoryTokenStore();
+            return store.CreateAsync(new NewPrincipal { Kind = kind, UserId = Guid.NewGuid(), UserName = "T", Scopes = scopes, Label = "t", Origin = "t" }).GetAwaiter().GetResult().Principal;
+        }
+    }
+}

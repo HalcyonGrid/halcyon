@@ -39,7 +39,7 @@ namespace Halcyon.AdminApi
     public sealed class AdminApiRouteGroup
     {
         /// <summary>The groups ADR 0019 defines. A name outside this list is a programming error.</summary>
-        public static readonly IReadOnlyList<string> Names = new[] { "auth", "tokens", "console", "regions", "users" };
+        public static readonly IReadOnlyList<string> Names = new[] { "auth", "tokens", "console", "regions", "users", "role-templates", "scopes" };
 
         /// <param name="name">One of <see cref="Names"/>.</param>
         /// <param name="map">Maps the group's routes, relative to <c>/v1/&lt;name&gt;</c>.</param>

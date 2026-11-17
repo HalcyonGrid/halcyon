@@ -100,6 +100,33 @@ login, logoff and agent commit) only to tell a god-level change from any other a
   login; a service token until revoked): after running the script restart the token store or revoke everything (`POST /v1/tokens/revoke-all`, or the
   `hc-database --access-remove` of an account), so that every account logs in again and reads the new rules.
 
+## Amendment (stage B: the routes)
+
+Decision 9's routes are built, in three route groups because their paths are three (`role-templates`, `users` for `/v1/users/{id}/scopes...`, and `scopes`), served
+wherever `POST /v1/auth/login` is (the user server, a standalone simulator) when the process has a core database connection. What the worker settled where the
+brief was silent, for the owner to accept:
+
+- **What "the caller holds" means.** A token carries the scopes it was issued with, and `auth:login` is never one of them. A **login** holds `auth:login` for the
+  no-escalation rule: the token exists only because its account held it, and removing it revokes the account's tokens. A **service token does not**, since none can
+  (decision 1). So a service token can neither grant `auth:login` nor apply a template that lists it, and that includes both built-in templates: the website's
+  service token cannot hand out access; a person with a login does (or `hc-database`). A service token can hold `access:read` and `access:write` only if its creator
+  does (the existing service-token rule, now with these two scopes in `Scopes.Grantable`).
+- **Order of checks.** A malformed id, template name or scope is `400`; then the no-escalation check, which needs no database (`403 forbidden`, nothing
+  changed, the answer names no scope, the audit line does); then the account (`404 user_not_found`); then the write. A scope that is not exactly spelled, or that no
+  account may hold, is `400 unknown_scope` and nothing is stored; an account that disappears between the check and the write is `404`.
+- **The check and the grant use one read.** Applying reads the template once and uses that list for the check and for the grant, so a template replaced in
+  between cannot give more than was checked; removing all removes exactly the scopes it checked (a scope granted in between stays).
+- **A stored name an account may not hold** (a stray row, or a template naming a scope the code later dropped) grants nothing and is not a scope the caller could
+  hold: removing all leaves such a row alone (`hc-database --access-remove all` takes it), and **a template that lists one cannot be applied through the API** (the
+  framework's rule asks for the template's full list) until it is edited. `hc-database` applies it and skips the name, saying so. Brief 43 removes the two
+  console scopes, which will make this visible for any custom template that lists them.
+- **Idempotence.** Granting what is held, or removing what is not, is `200` with `changed: false` and revokes nothing. Applying is safe to repeat.
+- **Replacing a template** needs `access:write` only and reads no scope of the caller's: it grants nothing. The answer is `201` on create and `200` on replace.
+- **The holders list** is by account id (no name lookup: the account routes of brief 11 give names), paged by `limit` (1 to 200, default 50) and `offset`, and says
+  per holder whether it counts for `last_holder`.
+- **Brief 11 shares the `users` group name.** The group is one path segment and a server refuses a group given twice, so when brief 11 adds `/v1/users` it adds its
+  routes to this group (or the access routes move into its group); nothing else changes.
+
 ## Consequences
 
 - A grid's operators decide who may administer it, separately from who is a god in the world. Brief 43's typed routes get scopes that mean what they say.

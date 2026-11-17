@@ -73,5 +73,12 @@ namespace Halcyon.AdminApi.Auth
         public const string InvalidCredentials = "invalid_credentials";
         public const string InvalidRequest = "invalid_request";
         public const string ScopeNotHeld = "scope_not_held";
+
+        // Access routes (ADR 0036, handoff brief 44 stage B).
+        public const string TemplateNotFound = "template_not_found";
+        public const string InvalidTemplateName = "invalid_template_name";
+        public const string UnknownScope = "unknown_scope";
+        public const string LastHolder = "last_holder";
+        public const string UserNotFound = "user_not_found";
     }
 }

@@ -110,6 +110,17 @@ namespace Halcyon.AdminApi.Auth
             };
         }
 
+        /// <summary>
+        /// The access routes (role templates, an account's scopes, the holders of a scope: <see cref="AccessRoutes"/>), served wherever <c>auth</c> is. No core
+        /// database (null or empty connection): none, as there is nothing to read or write (<see cref="GrantsFrom(string)"/> says so at start-up).
+        /// </summary>
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection)
+        {
+            if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
+                return Array.Empty<AdminApiRouteGroup>();
+            return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection));
+        }
+
         /// <summary>The estate roles of an account, read from the core database.</summary>
         public static Func<Guid, IReadOnlyList<EstateRole>> EstateRolesFrom(string coreConnection)
         {
