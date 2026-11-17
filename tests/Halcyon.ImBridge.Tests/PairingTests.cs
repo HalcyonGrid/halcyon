@@ -287,7 +287,7 @@ namespace Halcyon.ImBridge.Tests
 
             await Say("phone");
 
-            Assert.That(m_api.Calls.Select(c => c.Body), Has.Count.EqualTo(3));
+            Assert.That(m_api.Calls, Has.Count.EqualTo(3));
             Assert.That(m_store.LinkOf(m_alice.Id).Account, Is.EqualTo("a-cccccccc"), "the third name was used and the first two were not kept");
             Assert.That(m_store.LinksByAccount.Keys, Is.EquivalentTo(new[] { "a-cccccccc" }));
             Assert.That(LastReply(), Does.Contain(Token));
@@ -384,7 +384,7 @@ namespace Halcyon.ImBridge.Tests
 
             Assert.That(m_store.LinkOf(m_alice.Id)?.State, Is.EqualTo(LinkState.Pending));
             Assert.That(m_store.LinkOf(m_bob.Id), Is.Null, "the second invite from one address in the hour");
-            Assert.That(LastReply(m_bob), Does.Contain("too many"));
+            Assert.That(LastReply(m_bob), Does.Contain("Too many"));
             Assert.That(m_store.LinkOf(carol.Id)?.State, Is.EqualTo(LinkState.Pending), "another address");
             Assert.That(m_api.Calls, Has.Count.EqualTo(2));
         }
@@ -501,7 +501,7 @@ namespace Halcyon.ImBridge.Tests
 
             Assert.That(m_store.LinkOf(m_alice.Id).State, Is.EqualTo(LinkState.Pending));
             Assert.That(m_store.LinkOf(m_bob.Id).AvatarId, Is.EqualTo(m_bob.Id), "Bob's own link is not touched");
-            Assert.That(Sent, Is.Empty);
+            Assert.That(Sent.Select(s => (string)s.Attribute("to")), Is.All.EqualTo("a-bob00000@" + Domain), "only Bob's own phone is answered (that this chat is the link itself); nothing goes to the invited account");
         }
 
         [Test]

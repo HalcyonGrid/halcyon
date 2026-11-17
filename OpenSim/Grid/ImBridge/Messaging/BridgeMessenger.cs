@@ -305,7 +305,7 @@ namespace Halcyon.ImBridge.Messaging
                 // The first stanza from the exact account the bridge invited finishes the link (docs/in-world-messaging.md section 7). It is the account in the server's own from
                 // address that counts: no other account's stanza reaches this row, because the row is found by that account and no other.
                 link = await m_pairing.ActivateAsync(link, token).ConfigureAwait(false);
-                if (link.State == LinkState.Active && contactLocal == m_pairing.ServiceContactLocal)
+                if (link != null && link.State == LinkState.Active && contactLocal == m_pairing.ServiceContactLocal)
                     return;   // the message that finished the link was to the service contact: the welcome notice was its answer
             }
 

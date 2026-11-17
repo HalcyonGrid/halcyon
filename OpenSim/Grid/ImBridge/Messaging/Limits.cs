@@ -1,45 +1,109 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.ImBridge.Data;
+using Halcyon.SharedStore;
+using log4net;
 
 namespace Halcyon.ImBridge.Messaging
 {
     /// <summary>
     /// What the bridge counts (docs/in-world-messaging.md section 9, brief 41 decision 11), over <see cref="IRateCounters"/>: per linked account IMs a minute and a day and first contacts
     /// with a new recipient an hour, per avatar <c>phone</c> commands an hour, and per source address a pairing flood limit. A counter that cannot be read (the shared store is down)
-    /// <b>refuses</b>: the bound is a limit on abuse, and a bound that opens in an outage is none.
+    /// <b>refuses</b>: the bound is a limit on abuse, and a bound that opens in an outage is none. Windows are fixed windows that start at their first count, so a burst across the end
+    /// of one window and the start of the next can be up to twice the limit; a refusal in the minute is not counted against the day.
     /// </summary>
     internal sealed class RateLimits
     {
+        private static readonly ILog Log = LogManager.GetLogger(typeof(RateLimits));
+        private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1), Hour = TimeSpan.FromHours(1), Day = TimeSpan.FromDays(1);
+
+        // The outage line is logged at most this often, so a store that is down does not turn every message into a log line.
+        private static long s_lastOutageLog = long.MinValue;
+
+        private readonly ImBridgeSettings m_settings;
+        private readonly IRateCounters m_counters;
+
         public RateLimits(ImBridgeSettings settings, IRateCounters counters)
         {
-            throw new NotImplementedException();
+            m_settings = settings;
+            m_counters = counters;
         }
 
         /// <summary>Counts one message of an account against the minute and then the day; false when either limit is reached.</summary>
         public Task<bool> TryMessageAsync(string account, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            string id = Part(account);
+            return Safe(async () => await m_counters.TryCountAsync("m-" + id, Minute, m_settings.RatePerMinute, cancellationToken).ConfigureAwait(false)
+                && await m_counters.TryCountAsync("d-" + id, Day, m_settings.RatePerDay, cancellationToken).ConfigureAwait(false));
         }
 
         /// <summary>Whether the account may message this recipient: one it has messaged within a day always may; a new one counts against <c>new_recipients_per_hour</c>.</summary>
         public Task<bool> TryRecipientAsync(string account, Guid recipient, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            string id = Part(account);
+            string known = "k-" + id + "-" + recipient.ToString("N");
+            return Safe(async () =>
+            {
+                if (!await m_counters.TryMarkAsync(known, Day, cancellationToken).ConfigureAwait(false))
+                    return true;
+                if (await m_counters.TryCountAsync("n-" + id, Hour, m_settings.NewRecipientsPerHour, cancellationToken).ConfigureAwait(false))
+                    return true;
+
+                // Refused: the recipient is not known by it (a retry must count again, not slip through).
+                await m_counters.ForgetAsync(known, cancellationToken).ConfigureAwait(false);
+                return false;
+            });
         }
 
         /// <summary>Counts one <c>phone</c> command of an avatar against <c>phone_commands_per_hour</c>.</summary>
         public Task<bool> TryPhoneCommandAsync(Guid avatar, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            return Safe(() => m_counters.TryCountAsync("p-" + avatar.ToString("D"), Hour, m_settings.PhoneCommandsPerHour, cancellationToken));
         }
 
-        /// <summary>Counts one <c>phone</c> command that would make an invite, from a source address, against <c>pairing_flood_per_hour</c>.</summary>
+        /// <summary>Counts one <c>phone</c> command that would make an invite, from a source address, against <c>pairing_flood_per_hour</c>. The address is hashed into the key, never written.</summary>
         public Task<bool> TryPairingFloodAsync(string source, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            return Safe(() => m_counters.TryCountAsync("f-" + Hash(source ?? String.Empty), Hour, m_settings.PairingFloodPerHour, cancellationToken));
+        }
+
+        private static async Task<bool> Safe(Func<Task<bool>> count)
+        {
+            try
+            {
+                return await count().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                long now = Environment.TickCount64;
+                long last = Interlocked.Read(ref s_lastOutageLog);
+                if ((last == long.MinValue || now - last >= 30000) && Interlocked.CompareExchange(ref s_lastOutageLog, now, last) == last)
+                    Log.Warn("[IM BRIDGE] A rate counter could not be read (" + e.GetType().Name + "): requests that need it are refused until it can.");
+                return false;
+            }
+        }
+
+        /// <summary>An id as a key part: itself when it is word-like and short, otherwise a hash of it, so no key ever holds a character the store's rule refuses.</summary>
+        private static string Part(string id)
+        {
+            if (!String.IsNullOrEmpty(id) && id.Length <= 64 && id.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '-'))
+                return id;
+            return "h" + Hash(id ?? String.Empty);
+        }
+
+        private static string Hash(string text)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).Substring(0, 32).ToLowerInvariant();
         }
     }
 
@@ -60,52 +124,106 @@ namespace Halcyon.ImBridge.Messaging
         Task ForgetAsync(string key, CancellationToken cancellationToken);
     }
 
+    /// <summary>Counters in this copy's memory, on the injected clock. Expired entries are dropped (at most once a minute), so the table is bounded by what was counted within the longest window.</summary>
     internal sealed class MemoryRateCounters : IRateCounters
     {
+        private readonly object m_lock = new object();
+        private readonly Dictionary<string, (long Expires, int Count)> m_entries = new Dictionary<string, (long, int)>();
+        private readonly TimeProvider m_time;
+        private long m_lastPrune;
+
         public MemoryRateCounters(TimeProvider time)
         {
-            throw new NotImplementedException();
+            m_time = time;
+            m_lastPrune = Now;
         }
 
+        private long Now { get { return m_time.GetUtcNow().ToUnixTimeSeconds(); } }
+
         /// <summary>How many keys are held (windows and remembered keys), for the test that shows the table is bounded.</summary>
-        public int EntryCount { get { throw new NotImplementedException(); } }
+        public int EntryCount
+        {
+            get
+            {
+                lock (m_lock)
+                    return m_entries.Count;
+            }
+        }
 
         public Task<bool> TryCountAsync(string key, TimeSpan window, int limit, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            lock (m_lock)
+            {
+                long now = Now;
+                Prune(now);
+                (long expires, int count) = m_entries.TryGetValue(key, out var entry) && entry.Expires > now ? entry : (now + (long)window.TotalSeconds, 0);
+                count++;
+                m_entries[key] = (expires, count);
+                return Task.FromResult(count <= limit);
+            }
         }
 
         public Task<bool> TryMarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            lock (m_lock)
+            {
+                long now = Now;
+                Prune(now);
+                if (m_entries.TryGetValue(key, out var entry) && entry.Expires > now)
+                    return Task.FromResult(false);
+                m_entries[key] = (now + (long)lifetime.TotalSeconds, 1);
+                return Task.FromResult(true);
+            }
         }
 
         public Task ForgetAsync(string key, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            lock (m_lock)
+                m_entries.Remove(key);
+            return Task.CompletedTask;
+        }
+
+        private void Prune(long now)
+        {
+            if (now - m_lastPrune < 60)
+                return;
+            m_lastPrune = now;
+            foreach (string key in m_entries.Where(e => e.Value.Expires <= now).Select(e => e.Key).ToList())
+                m_entries.Remove(key);
         }
     }
 
+    /// <summary>
+    /// Counters in the grid's shared store (<c>halcyon:imrate:&lt;key&gt;</c>, brief 34): a counter is the library's one-transaction increment with the window as its lifetime, a remembered key is
+    /// <c>SET NX</c> with a lifetime, so one bound holds for every copy. Every failure is the library's one <c>SharedStoreUnavailableException</c> (it logs the type and never a key or a
+    /// message), which <see cref="RateLimits"/> turns into a refusal.
+    /// </summary>
     internal sealed class SharedRateCounters : IRateCounters
     {
-        public SharedRateCounters(Halcyon.SharedStore.SharedStoreConnection connection)
+        private readonly SharedStoreConnection m_connection;
+
+        public SharedRateCounters(SharedStoreConnection connection)
         {
-            throw new NotImplementedException();
+            m_connection = connection ?? throw new ArgumentNullException(nameof(connection));
         }
 
-        public Task<bool> TryCountAsync(string key, TimeSpan window, int limit, CancellationToken cancellationToken)
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
+        public async Task<bool> TryCountAsync(string key, TimeSpan window, int limit, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            (long count, _) = await m_connection.IncrementAsync(SharedKeys.ImRate.Key(key), window, cancellationToken).ConfigureAwait(false);
+            return count <= limit;
         }
 
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
         public Task<bool> TryMarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            return m_connection.SetAsync(SharedKeys.ImRate.Key(key), "1", lifetime, 8, StackExchange.Redis.When.NotExists, cancellationToken);
         }
 
-        public Task ForgetAsync(string key, CancellationToken cancellationToken)
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
+        public async Task ForgetAsync(string key, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            await m_connection.DeleteAsync(SharedKeys.ImRate.Key(key), cancellationToken).ConfigureAwait(false);
         }
     }
 
