@@ -128,7 +128,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
             // With no connection string there is no economy database: balances are zero and nothing is recorded.
             _connFactory = (connstr.Length > 0) ? new ConnectionFactory("MySQL", connstr) : null;
 
-            m_log.Info("[CURRENCY] InWorldz Currency Module is activated");
+            m_log.Info("[CURRENCY] Currency module is activated");
 
             const int DEFAULT_PRICE_ENERGY_UNIT = 100;
             const int DEFAULT_PRICE_OBJECT_CLAIM = 10;
@@ -299,7 +299,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
 
         public string Name
         {
-            get { return "InWorldzCurrencyModule"; }
+            get { return "AvatarCurrency"; }
         }
 
         public bool IsSharedModule

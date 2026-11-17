@@ -114,11 +114,6 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
                     reason = "Invalid name: Bots require both first and last name.";
                     return UUID.Zero;
                 }
-                if (lastName.ToLower().Contains("inworldz") || firstName.ToLower().Contains("inworldz"))
-                {
-                    reason = "Invalid name: This name has already been taken.";
-                    return UUID.Zero;//You cannot put inworldz in the name
-                }
                 var regex = new Regex(@"\s");
                 if (regex.IsMatch(firstName) || regex.IsMatch(lastName))
                 {

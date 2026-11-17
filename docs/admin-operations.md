@@ -85,7 +85,7 @@ These findings shape the typed routes; each was read in the code.
 
 ## The rule behind the verdicts
 
-**Ask "does a Halcyon operator need this?" before "how would its route look?"** (ADR 0037 decision 4). Many commands came with the OpenSim code Halcyon
+**Ask "does a Halcyon operator need this?" before "how would its route look?"** (ADR 0037 decision 4). Many commands came with the older simulator code Halcyon
 grew from and serve a feature, a mode or a workflow Halcyon does not have or want; those are *not relevant*, get no route, and stage 5 proposes
 deleting them (the owner decides: each carries its doubt). **An operator's task is never console-only**: it has a route, is covered by another
 brief, is read from the metrics, or is not relevant and deleted. *Console-only* is only for a **developer's** tool at a local terminal and the
@@ -201,7 +201,7 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `terrain revert` | loads the revert map into the heightmap | content | yes: the terrain | none | **route** (`confirm`) | `POST .../terrain:revert`, `content:write` |
 | `terrain stats` | prints the heightmap's minimum, maximum and mean | runtime | no | none | **console-only**: its own help says "for debugging purposes" | none |
 | `terrain newbrushes <bool>` | switches the viewer terrain brushes to experimental ones; its help: "a debug setting and may be removed at any time" | developer-only | no | a boolean | **console-only**: a developer's switch | none |
-| `terrain effect <name\|list\|reload>` | runs a terrain plugin effect, lists them or reloads the plugins | content | edits the terrain | a name | **not relevant**: OpenSim's terrain plugins (and `reload` loads them at run time, which rule 1 forbids). Doubt: a grid might script an effect; the owner decides | none |
+| `terrain effect <name\|list\|reload>` | runs a terrain plugin effect, lists them or reloads the plugins | content | edits the terrain | a name | **not relevant**: the older simulator's terrain plugins (and `reload` loads them at run time, which rule 1 forbids). Doubt: a grid might script an effect; the owner decides | none |
 
 ### Diagnostics and runtime reads
 
@@ -268,7 +268,7 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `trust reload` | re-reads `trustednetworks.txt` (the default list if the file is missing) | **not relevant** | The list only gates the user server's messaging-server calls (`MessageServersConnector`); a restart rereads it. Doubt: reloading without a restart; with several user server copies it would be per copy |
 | `sun`, and `sun year_length\|day_length\|day_night_offset\|update_interval\|day_time_sun_hour_scale` (6 registrations, one row) | prints or sets a sun parameter of the selected region in memory | **not relevant** | The same settings are `[Sun]` keys read at start; a change is lost at restart. Doubt: live tuning of the day length; the owner decides |
 | `wind`, `wind base wind_plugin <name>` (3), `wind base wind_update_rate`, and each plugin's parameters (`SimpleRandomWind` 1, `ZephyrWind` 6, `ConfigurableWind` 5): 17 registrations, one row | prints or sets a wind parameter or the active plugin of the selected region in memory | **not relevant** | The same settings are `[Wind]` keys read at start; a change is lost at restart. Same doubt as `sun` |
-| `tree plant`, `tree active <bool>` | the optional TreePopulator module: plants trees, or switches its activity (default off) | **not relevant** | OpenSim's automatic tree growth, off by default; no Halcyon workflow uses it |
+| `tree plant`, `tree active <bool>` | the optional TreePopulator module: plants trees, or switches its activity (default off) | **not relevant** | the older simulator's automatic tree growth, off by default; no Halcyon workflow uses it |
 
 ## User server
 

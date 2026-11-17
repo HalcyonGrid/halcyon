@@ -32,7 +32,7 @@ using log4net;
 namespace OpenSim.Grid.GridServer
 {
 	/// <summary>
-	/// Consoleless OpenSimulator GridServer
+	/// Consoleless GridServer
 	/// </summary>
 	public class GridServerBackground : GridServerBase
 	{

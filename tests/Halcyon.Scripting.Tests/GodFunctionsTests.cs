@@ -33,7 +33,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void Setup()
         {
             configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox");
+            configSource.AddConfig("Phlox");
             world = SceneHelper.CreateFullScene(9203, 1000, 1000);
             engine = new MockScriptEngine(world, configSource);
             isGod = true;
@@ -49,7 +49,7 @@ namespace InWorldz.Phlox.Engine.Tests
 
         private void AllowGodFunctions(bool on)
         {
-            configSource.Configs["InWorldz.Phlox"].Set("AllowGodFunctions", on);
+            configSource.Configs["Phlox"].Set("AllowGodFunctions", on);
         }
 
         private LSLSystemAPI PrimWithItem(out SceneObjectPart sop, out TaskInventoryItem item)

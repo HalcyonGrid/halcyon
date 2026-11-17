@@ -1630,13 +1630,13 @@ namespace Halcyon.Physics.Vehicle
                 case VehicleType.Car:
                     break;
 
-                case VehicleType.Motorcycle:    // An InWorldz vehicle type
+                case VehicleType.Motorcycle:    // Not a Second Life vehicle type
                     break;
 
                 case VehicleType.Boat:
                     break;
 
-                case VehicleType.Sailboat:  // An InWorldz vehicle type
+                case VehicleType.Sailboat:  // Not a Second Life vehicle type
                     break;
 
                 case VehicleType.Airplane:
@@ -1813,7 +1813,7 @@ namespace Halcyon.Physics.Vehicle
                     // ~(VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly | VehicleFlags.HoverGlobalHeight);
                     break;
 
-                case VehicleType.Motorcycle:    // An InWorldz vehicle type
+                case VehicleType.Motorcycle:    // Not a Second Life vehicle type
                     _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(100.0f, 0.1f, 10.0f);
                     _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(3.0f, 0.2f, 10.0f);
                     _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;
@@ -1893,7 +1893,7 @@ namespace Halcyon.Physics.Vehicle
                     // ~(VehicleFlags.HoverTerrainOnly | VehicleFlags.LimitRollOnly | VehicleFlags.HoverGlobalHeight | VehicleFlags.HoverUpOnly );
                     break;
 
-                case VehicleType.Sailboat:  // An InWorldz vehicle type
+                case VehicleType.Sailboat:  // Not a Second Life vehicle type
                     _props.ParamsVec[VectorParams.VehicleLinearFrictionTimescale]       = new LibreMetaverse.Vector3(200.0f, 0.5f, 3.0f);
                     _props.ParamsVec[VectorParams.VehicleAngularFrictionTimescale]      = new LibreMetaverse.Vector3(10.0f, 1.0f, 0.2f);
                     _props.ParamsVec[VectorParams.VehicleLinearMotorDirection]          = LibreMetaverse.Vector3.Zero;

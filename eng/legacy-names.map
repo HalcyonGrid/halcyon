@@ -70,11 +70,6 @@ file | OpenSimBackground.cs | HalcyonBackground.cs
 file | OpenSimAppender.cs | AnsiConsoleAppender.cs
 file | BaseOpenSimServer.cs | BaseHalcyonServer.cs
 file | OpenSimUDPBase.cs | UdpServerBase.cs
-# The default asset set and the default library (stage B renames them with their references and
-# keeps every UUID; listed so the script is complete if B has not run).
-file | OpenSimAssetSet.xml | HalcyonAssetSet.xml
-file | OpenSimLibrary.xml | HalcyonLibrary.xml
-file | OpenSimLibraryFolders.xml | HalcyonLibraryFolders.xml
 
 # ---- path segments written as separate strings (Path.Combine and friends) --------------------
 # Only where the new path is one-to-one; a call that scans a whole old tree (all of OpenSim/Grid,
@@ -89,8 +84,6 @@ segments | new[] { "OpenSim", "InWorldz", "tools" } | new[] { "src", "tools" }
 # ---- directories (D1) -----------------------------------------------------------------------
 # Inner renames and nested projects first.
 dir | OpenSim/Region/InWorldzModules | OpenSim/Region/ApplicationPlugins
-dir | bin/assets/OpenSimAssetSet | bin/assets/HalcyonAssetSet
-dir | bin/inventory/OpenSimLibrary | bin/inventory/HalcyonLibrary
 dir | OpenSim/Framework/Tests | tests/Halcyon.Framework.Tests
 dir | OpenSim/Region/FrameworkTests | tests/Halcyon.Region.Tests
 # Every project moves to src/<project name>.

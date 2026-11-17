@@ -58,7 +58,6 @@ namespace OpenSim.Framework
         /// <summary>
         /// This is the default configuration DLL loaded
         /// </summary>
-        private string configurationPluginFilename = "OpenSim.Framework.Configuration.XML.dll";
 
         private ConfigurationOptionsLoad loadFunction;
         private ConfigurationOptionResult resultFunction;
@@ -99,11 +98,6 @@ namespace OpenSim.Framework
         public void setConfigurationResultFunction(ConfigurationOptionResult result)
         {
             resultFunction = result;
-        }
-
-        public void forceConfigurationPluginLibrary(string dll_filename)
-        {
-            configurationPluginFilename = dll_filename;
         }
 
         private void checkAndAddConfigOption(ConfigurationOption option)

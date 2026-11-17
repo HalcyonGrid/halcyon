@@ -8,8 +8,6 @@
     grid_send_key="$HALCYON_GRID_KEY"
     grid_recv_key="$HALCYON_GRID_KEY"
     database_connect="$HALCYON_CORE_CONNECTION"
-    database_provider="OpenSim.Data.MySQL.dll"
-    region_comms_provider="OpenSim.Region.Communications.OGS1.dll"
     http_port="8006"
     http_ssl="False"
     published_ip="127.0.0.1"

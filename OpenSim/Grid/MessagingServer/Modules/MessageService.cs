@@ -70,7 +70,6 @@ namespace OpenSim.Grid.MessagingServer.Modules
             //??? 
             UserConfig uc = new UserConfig();
             uc.DatabaseConnect = cfg.DatabaseConnect;
-            uc.DatabaseProvider = cfg.DatabaseProvider;
         }
 
         public void Initialize()

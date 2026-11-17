@@ -343,7 +343,6 @@ namespace Halcyon.IntegrationTests
                 "    default_authentication_server=\"http://127.0.0.1:" + grid.UserServerPort + "/\"\n" +
                 "    library_name=\"Library\"\n" +
                 "    library_location=\"./inventory/Libraries.xml\"\n" +
-                "    database_provider=\"OpenSim.Data.MySQL.dll\"\n" +
                 "    database_connect=\"" + Escape(HalcyonDatabase.CoreConnectionString) + "\"\n" +
                 "    http_port=\"" + grid.UserServerPort + "\"\n" +
                 "    http_ssl=\"False\"\n" +
@@ -368,7 +367,6 @@ namespace Halcyon.IntegrationTests
                 "    user_recv_key=\"" + GridEndpoints.Key + "\"\n" +
                 "    sim_send_key=\"" + GridEndpoints.Key + "\"\n" +
                 "    sim_recv_key=\"" + GridEndpoints.Key + "\"\n" +
-                "    database_provider=\"OpenSim.Data.MySQL.dll\"\n" +
                 "    database_connect=\"" + Escape(HalcyonDatabase.CoreConnectionString) + "\"\n" +
                 "    http_port=\"" + grid.GridServerPort + "\"\n" +
                 "    allow_forceful_banlines=\"TRUE\"\n" +
@@ -386,8 +384,6 @@ namespace Halcyon.IntegrationTests
                 "    grid_send_key=\"" + GridEndpoints.Key + "\"\n" +
                 "    grid_recv_key=\"" + GridEndpoints.Key + "\"\n" +
                 "    database_connect=\"" + Escape(HalcyonDatabase.CoreConnectionString) + "\"\n" +
-                "    database_provider=\"OpenSim.Data.MySQL.dll\"\n" +
-                "    region_comms_provider=\"OpenSim.Region.Communications.OGS1.dll\"\n" +
                 "    http_port=\"" + grid.MessagingServerPort + "\"\n" +
                 "    http_ssl=\"False\"\n" +
                 "    published_ip=\"127.0.0.1\"\n" +

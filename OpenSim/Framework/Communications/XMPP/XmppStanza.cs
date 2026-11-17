@@ -64,7 +64,7 @@ namespace OpenSim.Framework.Communications.XMPP
         {
             ToJid = toJid;
             FromJid = fromJid;
-            MessageId = String.Format("OpenSim_{0}{1}", DateTime.UtcNow.Ticks, _ctr++);
+            MessageId = String.Format("Halcyon_{0}{1}", DateTime.UtcNow.Ticks, _ctr++);
         }
     }
 }

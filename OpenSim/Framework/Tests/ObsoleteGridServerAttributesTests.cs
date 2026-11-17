@@ -10,7 +10,9 @@ namespace OpenSim.Framework.Tests
     /// <summary>
     /// The grid servers' own files (<c>UserServer_Config.xml</c> and the others, read by <see cref="ConfigurationMember"/>)
     /// had <c>ssl_public_certificate</c> and <c>ssl_private_certificate</c> for the JWT code, which is removed (ADR 0019
-    /// point 8). A file that still has one keeps working, with one warning per attribute that names it and says it is ignored.
+    /// point 8), and <c>database_provider</c> and <c>region_comms_provider</c>, which named plug-in DLLs that nothing has loaded
+    /// since ADR 0012 and which ADR 0039 removed. A file that still has one keeps working, with one warning per attribute that
+    /// names it and says it is ignored.
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -44,6 +46,8 @@ namespace OpenSim.Framework.Tests
 
         [TestCase("ssl_public_certificate")]
         [TestCase("ssl_private_certificate")]
+        [TestCase("database_provider")]
+        [TestCase("region_comms_provider")]
         public void ARemovedCertificateAttributeIsIgnoredWithOneWarningNamingIt(string attribute)
         {
             (string port, string[] warnings) = Read("    " + attribute + "=\"server.crt\"\n");

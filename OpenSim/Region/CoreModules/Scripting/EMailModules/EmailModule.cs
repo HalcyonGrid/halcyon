@@ -59,7 +59,8 @@ namespace OpenSim.Region.CoreModules.Scripting.EmailModules
 
         private Dictionary<UUID, DateTime> m_LastGetEmailCall = new Dictionary<UUID, DateTime>();
         private TimeSpan m_QueueTimeout = new TimeSpan(2, 0, 0); // 2 hours without llGetNextEmail drops the queue
-        private string m_InterObjectHostname = "lsl.inworldz.local";
+        // Read from [SMTP] internal_object_host and consulted by nothing: llEMail always goes through the SMTP server (ADR 0039 renamed the default).
+        private string m_InterObjectHostname = "lsl.halcyon.local";
 
         // Scenes by Region Handle
         private Dictionary<ulong, Scene> m_Scenes =

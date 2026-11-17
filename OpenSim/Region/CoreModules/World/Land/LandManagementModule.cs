@@ -183,7 +183,7 @@ namespace OpenSim.Region.CoreModules.World.Land
                 ConnectionFactory rdbFactory;
                 if ((++whichDB == 1) || String.IsNullOrWhiteSpace(_rdbConnectionTemplateDebug))
                     rdbFactory = new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplate, host));
-                else  // Special debugging support for multiple RDBs on one machine ("inworldz_rdb2", etc)
+                else  // Special debugging support for multiple RDBs on one machine ("rdb2", etc)
                     rdbFactory = new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplateDebug, host, whichDB));
                 using (ISimpleDB rdb = rdbFactory.GetConnection())
                 {
@@ -1333,7 +1333,6 @@ namespace OpenSim.Region.CoreModules.World.Land
             }
         }
 
-        public readonly String WEBSITE_ABANDON = "http://inworldz.com/plus/abandon";
         public void handleParcelAbandonRequest(int local_id, IClientAPI remote_client)
         {
             ILandObject land;
@@ -1348,7 +1347,7 @@ namespace OpenSim.Region.CoreModules.World.Land
                 {
                     if (m_scene.RegionInfo.Product == ProductRulesUse.PlusUse)
                     {
-                        remote_client.SendAgentAlertMessage("To abandon this Plus parcel, please do so from the website at " + WEBSITE_ABANDON, false);
+                        remote_client.SendAgentAlertMessage("To abandon this Plus parcel, please do so from the grid's website.", false);
                         return;
                     }
                     if (m_scene.RegionInfo.EstateSettings.EstateOwner != UUID.Zero)

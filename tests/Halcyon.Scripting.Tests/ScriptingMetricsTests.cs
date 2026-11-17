@@ -105,7 +105,7 @@ namespace InWorldz.Phlox.Engine.Tests
             try
             {
                 ConfigSource config = new ConfigSource();
-                config.AddConfig("InWorldz.Phlox");
+                config.AddConfig("Phlox");
                 SceneObjectPart part = new SceneObjectPart(UUID.Random(), PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
                 world.AddNewSceneObject(new SceneObjectGroup(part), false);
                 LSLSystemAPI api = new LSLSystemAPI(new MockScriptEngine(world, config), part, part.LocalId, UUID.Random());

@@ -108,7 +108,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         public void TestSetMediaUrl()
         {
             
-            string homeUrl = "opensimulator.org";            
+            string homeUrl = "example.org";            
             
             SceneObjectPart part = AddRootPart();
             MediaEntry me = new MediaEntry() { HomeURL = homeUrl };            

@@ -316,7 +316,7 @@ namespace InWorldz.Phlox.Engine
 
         // TODO: Replace placeholders below
         // NOTE! THE PARAMETERS FOR THESE FUNCTIONS ARE NOT CORRECT!
-        //  These needs to be hooked up to OpenSim during init of this class
+        //  These needs to be hooked up to the region during init of this class
         //   then queued in EventQueueManager.
         // When queued in EventQueueManager they need to be LSL compatible (name and params)
 

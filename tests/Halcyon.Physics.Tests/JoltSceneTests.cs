@@ -157,17 +157,18 @@ namespace Halcyon.Physics.Tests
             Assert.That(Settings.Instance.UseCCD, Is.False);
         }
 
+        /// <summary>The PhysX engine's section was a fallback for [Jolt] until ADR 0039 removed it: its keys are never read (ObsoleteSettings warns).</summary>
         [Test]
-        public void TheOldPhysXSectionIsStillRead()
+        public void TheOldPhysXSectionIsNotRead()
         {
             ConfigSource config = new ConfigSource();
             config.AddConfig("InWorldz.PhysxPhysics").Set("gravity", "-5");
 
-            Assert.That(JoltScene.ReadSettings(config).Gravity, Is.EqualTo(-5f));
+            Assert.That(JoltScene.ReadSettings(config).Gravity, Is.EqualTo(-9.8f));
         }
 
         [Test]
-        public void JoltWinsOverTheOldSection()
+        public void JoltIsReadWhenTheOldSectionIsAlsoThere()
         {
             ConfigSource config = new ConfigSource();
             config.AddConfig("InWorldz.PhysxPhysics").Set("gravity", "-5");

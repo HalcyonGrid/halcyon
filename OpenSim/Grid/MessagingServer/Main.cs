@@ -202,7 +202,7 @@ namespace OpenSim.Grid.MessagingServer
             Cfg = new MessageServerConfig("MESSAGING SERVER", (Path.Combine(Util.configDir(), "MessagingServer_Config.xml")));
 
             m_userDataBaseService = new UserDataBaseService();
-            m_userDataBaseService.AddPlugin(Cfg.DatabaseProvider, Cfg.DatabaseConnect);
+            m_userDataBaseService.AddPlugin(Cfg.DatabaseConnect);
 
             //Register the database access service so modules can fetch it
             // RegisterInterface<UserDataBaseService>(m_userDataBaseService);

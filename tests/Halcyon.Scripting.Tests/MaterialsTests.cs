@@ -21,7 +21,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void Setup()
         {
             var configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox");
+            configSource.AddConfig("Phlox");
             world = SceneHelper.CreateScene(9000, 1000, 1000);
             engine = new MockScriptEngine(world, configSource);
         }

@@ -64,16 +64,13 @@ namespace OpenSim.Framework.Communications
         }
 
         /// <summary>
-        /// Adds a list of user data plugins, as described by `provider' and
+        /// Adds the MySQL user data plugin, as described by
         /// `connect', to `_plugins'.
         /// </summary>
-        /// <param name="provider">
-        /// The filename of the inventory server plugin DLL.
-        /// </param>
         /// <param name="connect">
         /// The connection string for the storage backend.
         /// </param>
-        public void AddPlugin(string provider, string connect)
+        public void AddPlugin(string connect)
         {
             OpenSim.Data.MySQL.MySQLUserData plugin = new OpenSim.Data.MySQL.MySQLUserData();
             plugin.Initialize(connect);

@@ -59,7 +59,7 @@ the strings the old format gave. `ConfigurationLoader` layers defaults, the mast
 `LegacyIniConfigSource` for one release; `Halcyon --convert-config <file>` converts it (`docs/configuration-migration.md`).
 Sample: `bin/Halcyon.sample.toml`. `tests/Halcyon.Configuration.Tests` pins what nini-core did (its replacement is done).
 
-Namespaces are still `OpenSim.*` and `InWorldz.*` until stage C of handoff brief 46 renames them to `Halcyon.*` (ADR 0039; the directories follow in stage D).
+The namespaces still carry the old names until stage C of handoff brief 46 renames them to `Halcyon.*` (ADR 0039; the directories follow in stage D).
 Phlox's namespace is `Halcyon.Phlox`. **New code, text and settings say Halcyon; the old names survive only where ADR 0039 allows, and the guard test enforces it**
 (`tests/Halcyon.Repository.Tests`, which reads `eng/legacy-names.allow`; it reports in this branch until the end of stage D and then fails the build). Until stage C, code you add keeps using today's namespaces (the script renames them
 then); every other new line, a comment, a default, a log tag, a setting or a doc, says Halcyon, and a name that must stay goes in the allow-list with its category and reason.

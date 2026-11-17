@@ -29,7 +29,7 @@ namespace OpenSim.Framework
                     continue;
 
                 // A name that appears again adds its keys to the section already read (later values win), as nini-core's
-                // XML reader did: bin/assets/OpenSimAssetSet and TexturesAssetSet have repeated section names.
+                // XML reader did: bin/assets/HalcyonAssetSet and TexturesAssetSet have repeated section names.
                 IConfig config = source.Configs[name] ?? source.AddConfig(name);
                 foreach (XElement key in section.Elements("Key"))
                 {

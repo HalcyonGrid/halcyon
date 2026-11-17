@@ -61,7 +61,7 @@ namespace OpenSim.Grid.UserServer.Modules
             UserConfig cfg;
             if (m_core.TryGet<UserConfig>(out cfg))
             {
-                AddPlugin(cfg.DatabaseProvider, cfg.DatabaseConnect);
+                AddPlugin(cfg.DatabaseConnect);
             }
 
             m_core.RegisterInterface<UserDataBaseService>(this);

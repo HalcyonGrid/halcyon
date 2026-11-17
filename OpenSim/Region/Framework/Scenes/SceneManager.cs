@@ -195,7 +195,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Save the prims in the current scene to an xml file in OpenSimulator's original 'xml' format
+        /// Save the prims in the current scene to an xml file in the original 'xml' format
         /// </summary>
         /// <param name="filename"></param>
         public void SaveCurrentSceneToXml(string filename)
@@ -206,7 +206,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Load an xml file of prims in OpenSimulator's original 'xml' file format to the current scene
+        /// Load an xml file of prims in the original 'xml' file format to the current scene
         /// </summary>
         /// <param name="filename"></param>
         /// <param name="generateNewIDs"></param>
@@ -219,7 +219,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Save the prims in the current scene to an xml file in OpenSimulator's current 'xml2' format
+        /// Save the prims in the current scene to an xml file in the current 'xml2' format
         /// </summary>
         /// <param name="filename"></param>
         public void SaveCurrentSceneToXml2(string filename)
@@ -237,7 +237,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Load an xml file of prims in OpenSimulator's current 'xml2' file format to the current scene
+        /// Load an xml file of prims in the current 'xml2' file format to the current scene
         /// </summary>
         public void LoadCurrentSceneFromXml2(string filename)
         {
@@ -247,7 +247,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Load an xml file of prims in OpenSimulator's current 'xml2' file format to the current scene
+        /// Load an xml file of prims in the current 'xml2' file format to the current scene
         /// </summary>
         /// <summary>
         /// Scans objects in an OAR file for creator IDs to save for assets.
@@ -262,7 +262,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Save the current scene to an OpenSimulator archive.  This archive will eventually include the prim's assets
+        /// Save the current scene to a region archive (OAR).  This archive will eventually include the prim's assets
         /// as well as the details of the prims themselves.
         /// </summary>
         /// <param name="filename"></param>
@@ -274,7 +274,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Sets the debug level on loading or scanning an OpenSim archive.
+        /// Sets the debug level on loading or scanning a region archive.
         /// </summary>
         /// <param name="level"></param>
         public void SetOARDebug(int level)
@@ -285,7 +285,7 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Load an OpenSim archive into the current scene.  This will load both the shapes of the prims and upload
+        /// Load a region archive into the current scene.  This will load both the shapes of the prims and upload
         /// their assets to the asset service.
         /// </summary>
         /// <param name="filename"></param>

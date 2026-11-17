@@ -34,9 +34,7 @@ namespace OpenSim.Framework
     /// </summary>
     public class MessageServerConfig:ConfigBase
     {
-        public string DatabaseProvider = String.Empty;
         public string DatabaseConnect = String.Empty;
-        public string GridCommsProvider = String.Empty;
         public string GridRecvKey = String.Empty;
         public string GridSendKey = String.Empty;
         public string GridServerURL = String.Empty;
@@ -76,12 +74,6 @@ namespace OpenSim.Framework
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Connection String for Database", String.Empty, false);
 
-            m_configMember.addConfigurationOption("database_provider", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "DLL for database provider", "OpenSim.Data.MySQL.dll", false);
-
-            m_configMember.addConfigurationOption("region_comms_provider", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "DLL for comms provider", "OpenSim.Region.Communications.OGS1.dll", false);
-
             m_configMember.addConfigurationOption("http_port", ConfigurationOption.ConfigurationTypes.TYPE_UINT32,
                                                 "Http Listener port", ConfigSettings.DefaultMessageServerHttpPort.ToString(), false);
             m_configMember.addConfigurationOption("http_ssl", ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
@@ -112,9 +104,6 @@ namespace OpenSim.Framework
                 case "grid_recv_key":
                     GridRecvKey = (string) configuration_result;
                     break;
-                case "database_provider":
-                    DatabaseProvider = (string) configuration_result;
-                    break;
                 case "database_connect":
                     DatabaseConnect = (string)configuration_result;
                     break;
@@ -123,9 +112,6 @@ namespace OpenSim.Framework
                     break;
                 case "http_ssl":
                     HttpSSL = (bool) configuration_result;
-                    break;
-                case "region_comms_provider":
-                    GridCommsProvider = (string) configuration_result;
                     break;
                 case "published_ip":
                     MessageServerIP = (string) configuration_result;

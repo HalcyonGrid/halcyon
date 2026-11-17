@@ -58,13 +58,13 @@ namespace OpenSim.Data.MySQL
         /// <param name="connect">connect string.</param>
         override public void Initialize(string connect)
         {
-            m_log.Info("[MySQLGridData.InWorldz]: Starting up");
+            m_log.Info("[MySQLGridData]: Starting up");
 
             _connFactory = new ConnectionFactory("MySQL", connect);
 
             using (ISimpleDB db = _connFactory.GetConnection())
             {
-                m_log.Info("[MySQLGridData.InWorldz]: Sucessfully made connection to database");
+                m_log.Info("[MySQLGridData]: Sucessfully made connection to database");
             }
         }
 

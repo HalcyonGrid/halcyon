@@ -60,9 +60,6 @@ namespace OpenSim.Grid.GridServer.Modules
         /// <summary>
         /// Constructor
         /// </summary>
-        /// <param name="opensimVersion">
-        /// Used to notify old regions as to which OpenSim version to upgrade to
-        /// </param>
         public GridXmlRpcModule()
         {
         }

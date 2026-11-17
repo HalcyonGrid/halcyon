@@ -9,7 +9,6 @@
     user_recv_key="$HALCYON_GRID_KEY"
     sim_send_key="$HALCYON_GRID_KEY"
     sim_recv_key="$HALCYON_GRID_KEY"
-    database_provider="OpenSim.Data.MySQL.dll"
     database_connect="$HALCYON_CORE_CONNECTION"
     http_port="8001"
     allow_forceful_banlines="TRUE"

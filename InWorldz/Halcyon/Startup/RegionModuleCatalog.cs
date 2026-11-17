@@ -90,11 +90,11 @@ namespace OpenSim
             new RegionModuleEntry("FriendPermissions", typeof(OpenSim.Region.OptionalModules.Avatar.FriendPermissions.FriendPermissionsModule)),
             new RegionModuleEntry("AvatarRemoteCommandModule", typeof(InWorldz.ApplicationPlugins.AvatarRemoteCommandModule.AvatarRemoteCommandModule)),
             new RegionModuleEntry("ChatFilterModule", typeof(InWorldz.ApplicationPlugins.ChatFilterModule.ChatFilterModule)),
-            new RegionModuleEntry("InWorldzChatLogModule", typeof(InWorldz.ApplicationPlugins.ChatLog.InWorldzChatLogModule)),
+            new RegionModuleEntry("ChatLogModule", typeof(InWorldz.ApplicationPlugins.ChatLog.InWorldzChatLogModule)),
             new RegionModuleEntry("GuestModule", typeof(InWorldz.ApplicationPlugins.GuestModule.GuestModule)),
-            new RegionModuleEntry("InWorldzPhloxEngine", typeof(InWorldz.Phlox.Engine.EngineInterface)),
-            new RegionModuleEntry("InWorldzThoosa", typeof(InWorldz.Region.Data.Thoosa.ThoosaModule)),
-            new RegionModuleEntry("InWorldzVivoxVoice", typeof(InWorldz.VivoxVoice.VivoxVoiceModule)),
+            new RegionModuleEntry("PhloxEngine", typeof(InWorldz.Phlox.Engine.EngineInterface)),
+            new RegionModuleEntry("Thoosa", typeof(InWorldz.Region.Data.Thoosa.ThoosaModule)),
+            new RegionModuleEntry("VivoxVoice", typeof(InWorldz.VivoxVoice.VivoxVoiceModule)),
             new RegionModuleEntry("MOSESFreeSwitchVoice", typeof(MOSES.FreeSwitchVoice.FreeSwitchVoiceModule)),
         };
 

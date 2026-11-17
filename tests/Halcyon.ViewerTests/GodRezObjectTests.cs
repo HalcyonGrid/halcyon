@@ -14,7 +14,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// <summary>
     /// <c>llGodLikeRezObject</c> with the god functions enabled (brief 23 item 4; HalcyonGrid/phlox#7), through scripts that
     /// really run in regions of a real grid: the function rezzes an object's asset, by id, as the owner of the prim the
-    /// script is in, and only when the engine setting <c>[InWorldz.Phlox] AllowGodFunctions</c> is on and the prim's owner
+    /// script is in, and only when the engine setting <c>[Phlox] AllowGodFunctions</c> is on and the prim's owner
     /// passes the scene's god check (<c>allow_grid_gods</c> and a god level of 200). The unit tests cannot cover this:
     /// the unit scene has no chat module, and the function ends in a chat message.
     ///
@@ -74,7 +74,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static void Gods(Halcyon.Configuration.ConfigSource config, bool engineSetting)
         {
             config.Configs["Startup"].Set("allow_grid_gods", true);
-            Halcyon.Configuration.IConfig phlox = config.Configs["InWorldz.Phlox"] ?? config.AddConfig("InWorldz.Phlox");
+            Halcyon.Configuration.IConfig phlox = config.Configs["Phlox"] ?? config.AddConfig("Phlox");
             phlox.Set("AllowGodFunctions", engineSetting);
         }
 

@@ -35,7 +35,7 @@ using OpenSim.Framework.Servers.HttpServer;
 namespace OpenSim.Framework.Communications
 {
     /// <summary>
-    /// This class manages references to OpenSim non-region services (asset, user, etc.)
+    /// This class manages references to the non-region services (asset, user, etc.)
     /// </summary>
     /// 
     /// TODO: Service retrieval needs to be managed via plugin and interfaces requests, as happens for region
@@ -102,7 +102,7 @@ namespace OpenSim.Framework.Communications
         protected IUserAdminService m_userAdminService;        
 
         /// <value>
-        /// OpenSimulator's built in HTTP server
+        /// Halcyon's built-in HTTP server
         /// </value>
         public IHttpServer HttpServer
         {

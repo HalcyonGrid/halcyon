@@ -36,7 +36,6 @@ namespace OpenSim.Framework
         public string AssetRecvKey = String.Empty;
         public string AssetSendKey = String.Empty;
 
-        public string DatabaseProvider = String.Empty;
         public string DatabaseConnect = String.Empty;
         public string DefaultAssetServer = String.Empty;
         public string DefaultUserServer = String.Empty;
@@ -78,8 +77,6 @@ namespace OpenSim.Framework
                                                 "Key to send to a simulator", "null", false);
             m_configMember.addConfigurationOption("sim_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Key to expect from a simulator", "null", false);
-            m_configMember.addConfigurationOption("database_provider", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "DLL for database provider", "OpenSim.Data.MySQL.dll", false);
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Database connect string", String.Empty, false);
 
@@ -124,9 +121,6 @@ namespace OpenSim.Framework
                     break;
                 case "sim_recv_key":
                     SimRecvKey = (string) configuration_result;
-                    break;
-                case "database_provider":
-                    DatabaseProvider = (string) configuration_result;
                     break;
                 case "database_connect":
                     DatabaseConnect = (string) configuration_result;

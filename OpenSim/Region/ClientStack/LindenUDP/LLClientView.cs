@@ -1597,7 +1597,6 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 for (int y = 0; y < 16; y++)
                 {
                     // For some terrains, sending more than one terrain patch at once results in a libsecondlife exception
-                    // see http://opensimulator.org/mantis/view.php?id=1662
                     //for (int x = 0; x < 16; x += 4)
                     //{
                     //    SendLayerPacket(map, y, x);
@@ -3048,8 +3047,18 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         // We'll play it safe though and not send the "extras".
         public int MaxWearables(int actual)
         {
+            return MaxWearables(_clientVersion, actual);
+        }
+
+        /// <summary>
+        /// How many of <paramref name="actual"/> wearables a viewer of this version is sent. Imprudence (a 1.x viewer) does not support the
+        /// physics layers, so it gets 15 of 16; anything else is assumed to handle everything. (A 1.x release of another grid's viewer was
+        /// treated the same until ADR 0039.)
+        /// </summary>
+        public static int MaxWearables(string clientVersion, int actual)
+        {
             int limit;
-            if (_clientVersion.Contains("InWorldz Release 1.") || _clientVersion.Contains("Imprudence"))
+            if (clientVersion.Contains("Imprudence"))
                 limit = AvatarWearable.MAX_WEARABLES_1X;    // 15 out of 16, 1.x does not support physics layers
             else    // Assume anything else can handle everything we support.
                 limit = AvatarWearable.MAX_WEARABLES;
@@ -6502,7 +6511,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 if (prefs != null)
                 {
                     // This is where we check the "Only friend and groups know I'm online" option.
-                    // Only applies to friends (not groups) in InWorldz (for now at least).
+                    // Only applies to friends (not groups) in Halcyon (for now at least).
                     if (prefs.ListedInDirectory || IsMyFriend(otherUser, friends))
                         return "Online";    // everyone can see or these users are friends
                 }

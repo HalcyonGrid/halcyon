@@ -70,7 +70,7 @@ namespace OpenSim.Data.MySQL
             {
                 RequirePasswordColumns(conn);
                 WarnIfTextIsThreeBytes(conn);
-                m_log.Info("[MySQLUserData.InWorldz]: Started");
+                m_log.Info("[MySQLUserData]: Started");
             }
         }
 
@@ -86,7 +86,7 @@ namespace OpenSim.Data.MySQL
 
             if (found.Count > 0 && found[0]["n"] != "0")
             {
-                m_log.Warn("[MySQLUserData.InWorldz]: Residents' text is stored three bytes a character: an emoji is replaced by '?' (or the write is refused in a strict sql_mode). " +
+                m_log.Warn("[MySQLUserData]: Residents' text is stored three bytes a character: an emoji is replaced by '?' (or the write is refused in a strict sql_mode). " +
                     "Run `hc-database --upgrade --type core` on this database with an administrative account (`--type both` if the core and region tables share one schema), " +
                     "and `--type rdb --schema NAME` on every region database (docs/database.md).");
             }
@@ -131,7 +131,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[MySQLUserData.InWorldz]: Could not save user preferences: " + e.ToString());
+                m_log.Error("[MySQLUserData]: Could not save user preferences: " + e.ToString());
             }
         }
 
@@ -163,7 +163,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[MySQLUserData.InWorldz]: Could not retrieve user preferences: " + e.ToString());
+                m_log.Error("[MySQLUserData]: Could not retrieve user preferences: " + e.ToString());
                 return null;
             }
         }
@@ -984,7 +984,7 @@ namespace OpenSim.Data.MySQL
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[MySQLUserData.InWorldz] UpdateLoginHistory: " + e.ToString());
+                    m_log.Error("[MySQLUserData] UpdateLoginHistory: " + e.ToString());
                 }
             }
             else
@@ -1007,7 +1007,7 @@ namespace OpenSim.Data.MySQL
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[MySQLUserData.InWorldz] UpdateLoginHistory: " + e.ToString());
+                    m_log.Error("[MySQLUserData] UpdateLoginHistory: " + e.ToString());
                 }
             }
         }
@@ -1148,7 +1148,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[MySQLUserData.InWorldz]: Could not set the password of " + user + ": " + e.GetType().Name);
+                m_log.Error("[MySQLUserData]: Could not set the password of " + user + ": " + e.GetType().Name);
                 return false;
             }
         }
@@ -1175,7 +1175,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[MySQLUserData.InWorldz]: Could not upgrade the password of " + user + ": " + e.GetType().Name);
+                m_log.Error("[MySQLUserData]: Could not upgrade the password of " + user + ": " + e.GetType().Name);
                 return false;
             }
         }
@@ -1199,7 +1199,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[MySQLUserData.InWorldz]: Could not rehash the password of " + user + ": " + e.GetType().Name);
+                m_log.Error("[MySQLUserData]: Could not rehash the password of " + user + ": " + e.GetType().Name);
                 return false;
             }
         }
@@ -1233,7 +1233,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[MySQLUserData.InWorldz]: Could not count the password states: " + e.GetType().Name);
+                m_log.Error("[MySQLUserData]: Could not count the password states: " + e.GetType().Name);
                 return null;
             }
         }

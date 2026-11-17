@@ -115,7 +115,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         /// <summary>
-        /// Test saving a V0.2 OpenSim Region Archive.
+        /// Test saving a V0.2 region archive.
         /// </summary>
         [Test]
         public void TestSaveOarV0p2()
@@ -174,7 +174,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         /// <summary>
-        /// Test loading a V0.2 OpenSim Region Archive.
+        /// Test loading a V0.2 region archive.
         /// </summary>
         [Test]
         public void TestLoadOarV0p2()
@@ -226,7 +226,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         /// <summary>
-        /// Test merging a V0.2 OpenSim Region Archive into an existing scene
+        /// Test merging a V0.2 region archive into an existing scene
         /// </summary>
         [Test]
         public void TestMergeOarV0p2()

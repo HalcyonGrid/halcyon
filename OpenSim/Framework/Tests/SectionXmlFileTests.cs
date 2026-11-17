@@ -57,7 +57,7 @@ namespace OpenSim.Framework.Tests
             if (!Directory.Exists(root))
                 Assert.Ignore("bin/assets not found from the test directory");
 
-            // The simulator reads these on its first start; OpenSimAssetSet and TexturesAssetSet repeat section names.
+            // The simulator reads these on its first start; HalcyonAssetSet and TexturesAssetSet repeat section names.
             foreach (string file in Directory.GetFiles(root, "*.xml", SearchOption.AllDirectories))
                 Assert.DoesNotThrow(() => SectionXmlFile.Read(file), file);
         }
@@ -84,7 +84,7 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
-        public void TheScriptsLibraryHoldsNoOpenSimOnlyScripts()
+        public void TheScriptsLibraryHoldsNoScriptsHalcyonCannotRun()
         {
             // HalcyonGrid/halcyon#128: osTextBoard, osWeatherMap and GrafittiBoard call functions Halcyon does not have.
             string root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "bin"));
@@ -100,7 +100,7 @@ namespace OpenSim.Framework.Tests
             ConfigSource assetSource = SectionXmlFile.Read(assets);
 
             foreach (IConfig folder in folderSource.Configs)
-                Assert.That(folder.GetString("name"), Is.Not.EqualTo("OpenSim Specific Scripts"));
+                Assert.That(folder.GetString("name"), Does.Not.Contain("Specific Scripts"));
             foreach (string name in removed)
             {
                 Assert.That(itemSource.Configs[name], Is.Null, name + " in the library items");

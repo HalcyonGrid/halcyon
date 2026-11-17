@@ -24,6 +24,8 @@ namespace Halcyon.Configuration
 
         private const string StandaloneGone = "standalone mode is removed (ADR 0040)";
 
+        private const string Renamed = "renamed by ADR 0039 (Halcyon names its own code), with no old spelling kept";
+
         /// <summary>The obsolete settings. A <c>Value</c> of null means any value of the key; otherwise only that value is obsolete.</summary>
         private static readonly (string Section, string Key, string Value, string Reason)[] Settings =
         {
@@ -47,6 +49,10 @@ namespace Halcyon.Configuration
             ("Network", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Modules", "UserServices", "LocalUserServicesConnector", StandaloneGone + "; the user server holds the accounts"),
             ("Inventory", "inventory_plugin", null, "inventory is always stored in MySQL"),
+            ("Modules", "Setup_InWorldzChatLogModule", null, Renamed + ": the key is Setup_ChatLogModule"),
+            ("Modules", "Setup_InWorldzPhloxEngine", null, Renamed + ": the key is Setup_PhloxEngine"),
+            ("Modules", "Setup_InWorldzThoosa", null, Renamed + ": the key is Setup_Thoosa"),
+            ("Modules", "Setup_InWorldzVivoxVoice", null, Renamed + ": the key is Setup_VivoxVoice"),
             ("Startup", "gridmode", "true", "the simulator always runs as a grid region (ADR 0040)"),
             ("Startup", "use_aperture_server", null, "Aperture is always used (ADR 0027); set aperture_server_caps_token, and aperture_server_port if it is not 8000"),
             ("Startup", "console", "rest", RemoteConsoleGone + "; the local console is used"),
@@ -58,6 +64,17 @@ namespace Halcyon.Configuration
         };
 
         /// <summary>
+        /// Whole sections that were renamed or removed: one warning for the section, whatever keys it holds, so a stale file is told
+        /// that nothing in it is read. (A key-by-key list would miss the keys nobody remembered.)
+        /// </summary>
+        private static readonly (string Section, string Reason)[] Sections =
+        {
+            ("InWorldz.Phlox", Renamed + ": the script engine's section is [Phlox], with the same keys"),
+            ("InWorldz.Thoosa", Renamed + ": the serialization engine's section is [Thoosa], with the same keys"),
+            ("InWorldz.PhysxPhysics", "the PhysX engine's section was a fallback for [Jolt]; the fallback is removed (ADR 0039), so move its keys to [Jolt]"),
+        };
+
+        /// <summary>
         /// Attributes of the grid servers' own files (<c>UserServer_Config.xml</c>, <c>GridServer_Config.xml</c>,
         /// <c>MessagingServer_Config.xml</c>, read by <c>ConfigurationMember</c>) that nothing reads any more.
         /// </summary>
@@ -65,6 +82,8 @@ namespace Halcyon.Configuration
         {
             ("ssl_public_certificate", JwtGone),
             ("ssl_private_certificate", JwtGone),
+            ("database_provider", "nothing is loaded by name (ADR 0012): the grid servers use MySQL, and ADR 0039 removed the setting"),
+            ("region_comms_provider", "nothing is loaded by name (ADR 0012): nothing read this setting, and ADR 0039 removed it"),
         };
 
         /// <summary>Logs one warning for each obsolete setting present in <paramref name="source"/>. Returns how many there were.</summary>
@@ -87,6 +106,15 @@ namespace Halcyon.Configuration
                     found++;
                     m_log.WarnFormat("[CONFIG]: [{0}] {1} = \"{2}\" is ignored: {3}.", section, key, value, reason);
                 }
+            }
+
+            foreach ((string section, string reason) in Sections)
+            {
+                if (source.Configs[section] == null)
+                    continue;
+
+                found++;
+                m_log.WarnFormat("[CONFIG]: [{0}] is ignored: {1}.", section, reason);
             }
             return found;
         }

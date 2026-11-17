@@ -50,17 +50,14 @@ namespace OpenSim.Grid.GridServer.Modules
         private List<ILogDataPlugin> _logplugins = new List<ILogDataPlugin>();
 
         /// <summary>
-        /// Adds a list of grid and log data plugins, as described by
-        /// `provider' and `connect', to `_plugins' and `_logplugins',
+        /// Adds the MySQL grid and log data plugins, as described by
+        /// `connect', to `_plugins' and `_logplugins',
         /// respectively.
         /// </summary>
-        /// <param name="provider">
-        /// The filename of the inventory server plugin DLL.
-        /// </param>
         /// <param name="connect">
         /// The connection string for the storage backend.
         /// </param>
-        public void AddPlugin(string provider, string connect)
+        public void AddPlugin(string connect)
         {
             OpenSim.Data.MySQL.MySQLGridData gridData = new OpenSim.Data.MySQL.MySQLGridData();
             gridData.Initialize(connect);

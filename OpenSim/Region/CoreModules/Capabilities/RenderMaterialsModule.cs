@@ -160,7 +160,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
         {
             string renderCap = CapsUtil.CreateCAPS("RenderMaterials", String.Empty);
 
-            // OpenSimulator CAPs infrastructure seems to be somewhat hostile towards any CAP that requires both GET
+            // The CAPs infrastructure seems to be somewhat hostile towards any CAP that requires both GET
             // and POST handlers, so we first set up a POST handler normally and then add a GET/PUT handler via MainServer
 
             IRequestHandler renderMaterialsPostHandler

@@ -2445,7 +2445,7 @@ namespace InWorldz.Phlox.Engine
             // Unattached root prims: 10m
             // Child prims: 54m
 
-            // See http://inworldz.com/mantis/view.php?id=1929
+            // See the old tracker, bug 1929
             if (part.IsRootPart())
             {
                 if (part.IsAttachment)
@@ -4209,7 +4209,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -4276,7 +4276,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -4332,7 +4332,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -4402,7 +4402,7 @@ namespace InWorldz.Phlox.Engine
                 else
                 {
                     // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See Mantis #2798 http://bugs.inworldz.com/mantis/view.php?id=2798
+                    // See the old tracker, bug 2798
                     item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
                     if (item.PermsMask == 0)
                         item.PermsGranter = UUID.Zero;
@@ -5734,7 +5734,7 @@ namespace InWorldz.Phlox.Engine
                             if (prefs != null)
                             {
                                 // This is where we check the "Only friend and groups know I'm online" option.
-                                // Only applies to friends (not groups) in InWorldz (for now at least).
+                                // Only applies to friends (not groups) in Halcyon (for now at least).
                                 if (prefs.ListedInDirectory)
                                     reply = "1";
                             }
@@ -8358,13 +8358,13 @@ namespace InWorldz.Phlox.Engine
         // This results in values from 0 to 255 when incoded this way. (7.96875 -> 0xFF)
         // We'll limit the values here since the OMV encoder does not. (8.0 -> 0x00)
         // See LLPartData::pack() in llpartdata.cpp in the viewer source.
-        const float MAX_SRC_SCALE = 7.96875f; // See Mantis http://inworldz.com/mantis/view.php?id=955
+        const float MAX_SRC_SCALE = 7.96875f; // See the old tracker, bug 955
         private float LimitScaleForByteEncoding(float value)
         {
             return LimitFloat(value, MAX_SRC_SCALE, false);
         }
 
-        const float MIN_SRC_BURST_RATE = 0.05f; // See Mantis http://inworldz.com/mantis/view.php?id=955
+        const float MIN_SRC_BURST_RATE = 0.05f; // See the old tracker, bug 955
         public void PrimParticleSystem(SceneObjectPart part, LSL_List rules)
         {
             
@@ -14076,16 +14076,35 @@ namespace InWorldz.Phlox.Engine
             httpHeaders["X-SecondLife-Local-Rotation"] = string.Format("({0:0.000000}, {1:0.000000}, {2:0.000000}, {3:0.000000})", rotation.X, rotation.Y, rotation.Z, rotation.W);
             httpHeaders["X-SecondLife-Owner-Name"] = ownerName;
             httpHeaders["X-SecondLife-Owner-Key"] = m_host.ObjectOwner.ToString();
-            string userAgent = config.Configs["Network"].GetString("user_agent", null);
-            if (userAgent == null)
-                userAgent = "InWorldz LSL/"+ VersionInfo.Version+ " (Mozilla Compatible)";
-
-            httpHeaders["User-Agent"] = userAgent;
+            httpHeaders["User-Agent"] = HttpUserAgent(config);
 
             UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body);
             if (reqId == UUID.Zero) ScriptSleep(ERROR_DELAY);
 
             return reqId.ToString();
+        }
+
+        /// <summary>The user agent an llHTTPRequest announces when <c>[Network] user_agent</c> is not set.</summary>
+        public static string DefaultHttpUserAgent()
+        {
+            return "Halcyon LSL/" + VersionInfo.Version + " (Mozilla Compatible)";
+        }
+
+        /// <summary>The user agent of an llHTTPRequest: <c>[Network] user_agent</c> if the grid set it, else <see cref="DefaultHttpUserAgent"/>.</summary>
+        internal static string HttpUserAgent(IConfigSource config)
+        {
+            IConfig network = config == null ? null : config.Configs["Network"];
+            return (network == null ? null : network.GetString("user_agent", null)) ?? DefaultHttpUserAgent();
+        }
+
+        /// <summary>
+        /// Whether a request's user agent is the viewer's own embedded browser, the only caller llSetContentType serves. Firestorm and the
+        /// Cool VL Viewer both send <c>SecondLife/&lt;version&gt; (&lt;channel&gt;; &lt;skin&gt; skin)</c> (<c>LLViewerMedia::getCurrentUserAgent</c>
+        /// in each source), so that is the one test; another grid's viewer agent is no longer special (ADR 0039).
+        /// </summary>
+        internal static bool IsEmbeddedBrowser(string userAgent)
+        {
+            return userAgent != null && userAgent.IndexOf("SecondLife", StringComparison.CurrentCultureIgnoreCase) >= 0;
         }
 
         public void llSetContentType(string id, int type)
@@ -14109,9 +14128,8 @@ namespace InWorldz.Phlox.Engine
 
             // Is it the embeded browser?
             string userAgent = m_UrlModule.GetHttpHeader(key, "user-agent");
-            if (userAgent.IndexOf("SecondLife", StringComparison.CurrentCultureIgnoreCase) < 0 && 
-                userAgent.IndexOf("InWorldz", StringComparison.CurrentCultureIgnoreCase) < 0)
-                return; // Not the embedded browser. Is this check good enough?  
+            if (!IsEmbeddedBrowser(userAgent))
+                return; // Not the embedded browser. Is this check good enough?
 
             switch (type)
             {

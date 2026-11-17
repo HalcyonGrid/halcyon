@@ -35,7 +35,6 @@ namespace OpenSim.Framework
     /// </summary>
     public class UserConfig:ConfigBase
     {
-        public string DatabaseProvider = string.Empty;
         public string DatabaseConnect = string.Empty;
         public string DefaultStartupMsg = string.Empty;
         public string MapServerURI = string.Empty;
@@ -110,7 +109,7 @@ namespace OpenSim.Framework
         {
             m_configMember.addConfigurationOption("default_startup_message",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
-                                                "Default Startup Message", "Welcome to an InWorldz compatible grid", false);
+                                                "Default Startup Message", VersionInfo.DefaultWelcomeMessage, false);
 
             m_configMember.addConfigurationOption("default_grid_server",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
@@ -130,14 +129,12 @@ namespace OpenSim.Framework
             m_configMember.addConfigurationOption("library_name",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Displayed name of common inventory library - anything other than 'Library' is going to cause language translation issues in the viewer",
-                                                "InWorldz Library", true);
+                                                "Halcyon Library", true);
             m_configMember.addConfigurationOption("library_location",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Path to library control file",
                                                 string.Format(".{0}inventory{0}Libraries.xml", Path.DirectorySeparatorChar), false);
 
-            m_configMember.addConfigurationOption("database_provider", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "DLL for database provider", "OpenSim.Data.MySQL.dll", false);
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Connection String for Database", String.Empty, false);
 
@@ -187,9 +184,6 @@ namespace OpenSim.Framework
                     break;
                 case "default_authentication_server":
                     AuthUrl = new Uri((string)configuration_result);
-                    break;
-                case "database_provider":
-                    DatabaseProvider = (string) configuration_result;
                     break;
                 case "database_connect":
                     DatabaseConnect = (string) configuration_result;

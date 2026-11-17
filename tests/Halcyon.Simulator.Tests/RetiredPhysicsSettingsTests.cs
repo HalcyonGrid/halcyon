@@ -87,7 +87,7 @@ namespace Halcyon.Simulator.Tests
         }
 
         [TestCase("basicphysics")]
-        [TestCase("InWorldz.PhysxPhysics")]
+        [TestCase("physx")]
         [TestCase("jolt")]
         public void APhysicsSettingInTheFileIsIgnoredWithOneWarning(string engine)
         {

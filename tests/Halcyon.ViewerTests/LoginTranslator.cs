@@ -38,7 +38,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// LibreMetaverse 3 logs in with an LLSD POST; Halcyon's login service, like OpenSimulator's, answers the XML-RPC
+    /// LibreMetaverse 3 logs in with an LLSD POST; Halcyon's login service, answers the XML-RPC
     /// <c>login_to_simulator</c> that the viewers' OpenSim builds send. This is a one-login stand-in for a grid's login
     /// URI that the GridClient is pointed at: it turns the client's LLSD request into the XML-RPC request, sends it to the
     /// real login server, keeps both bodies as they travelled, and gives the client the answer as LLSD. LibreMetaverse

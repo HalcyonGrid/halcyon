@@ -28,7 +28,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void Setup()
         {
             var configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox");
+            configSource.AddConfig("Phlox");
             world = SceneHelper.CreateScene(9201, 1000, 1000);
             world.m_maxNonphys = 64f;      // set explicitly: the tests do not depend on the default
             engine = new MockScriptEngine(world, configSource);

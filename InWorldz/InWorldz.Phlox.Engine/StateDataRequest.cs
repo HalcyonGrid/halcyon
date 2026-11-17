@@ -197,7 +197,7 @@ namespace InWorldz.Phlox.Engine
                 }
                 else
                 {
-                    _log.Error("[InWorldz.Phlox]: StateDataRequest.TriggerDataReady() called, but no callback or event could be fired");
+                    _log.Error("[Phlox]: StateDataRequest.TriggerDataReady() called, but no callback or event could be fired");
                 }
             }
         }

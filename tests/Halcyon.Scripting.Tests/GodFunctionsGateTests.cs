@@ -30,7 +30,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void Setup()
         {
             configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox").Set("AllowGodFunctions", true);
+            configSource.AddConfig("Phlox").Set("AllowGodFunctions", true);
             world = SceneHelper.CreateFullScene(9204, 1000, 1000);
             engine = new MockScriptEngine(world, configSource);
             profiles = ((TestCommunicationsManager)world.CommsManager).Profiles;
@@ -133,7 +133,7 @@ namespace InWorldz.Phlox.Engine.Tests
         [Test]
         public void WithTheSettingOffAGodIsRefusedWhateverThePermissionsSay()
         {
-            configSource.Configs["InWorldz.Phlox"].Set("AllowGodFunctions", false);
+            configSource.Configs["Phlox"].Set("AllowGodFunctions", false);
             LoadPermissions(serverSideObjectPermissions: false, allowGridGods: true);
             var api = PrimOwnedByAccountWithGodLevel(255, out var sop);
 
@@ -220,7 +220,7 @@ namespace InWorldz.Phlox.Engine.Tests
         private static ConfigSource Settings(bool allowGodFunctions)
         {
             var source = new ConfigSource();
-            source.AddConfig("InWorldz.Phlox").Set("AllowGodFunctions", allowGodFunctions);
+            source.AddConfig("Phlox").Set("AllowGodFunctions", allowGodFunctions);
             return source;
         }
 
@@ -239,6 +239,16 @@ namespace InWorldz.Phlox.Engine.Tests
             Assert.That(EngineInterface.GodFunctionsConfigurationProblem(Settings(true), permissionsBypassed: false), Is.Null);
             Assert.That(EngineInterface.GodFunctionsConfigurationProblem(Settings(false), permissionsBypassed: true), Is.Null);
             Assert.That(EngineInterface.GodFunctionsConfigurationProblem(new ConfigSource(), permissionsBypassed: true), Is.Null, "no section at all: off");
+        }
+
+        /// <summary>The engine's section was renamed [Phlox] (ADR 0039) with no alias: the old name is not read (ObsoleteSettings warns).</summary>
+        [Test]
+        public void TheOldSectionNameIsNotRead()
+        {
+            var source = new ConfigSource();
+            source.AddConfig("InWorldz.Phlox").Set("AllowGodFunctions", true);
+
+            Assert.That(EngineInterface.GodFunctionsConfigurationProblem(source, permissionsBypassed: true), Is.Null);
         }
 
         private sealed class Collect : Halcyon.Phlox.Types.ILSLListener

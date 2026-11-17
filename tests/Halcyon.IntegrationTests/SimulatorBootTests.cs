@@ -182,6 +182,21 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_simulator.Output(), Does.Not.Contain("[LOADREGIONS]"), m_simulator.OutputTail());
         }
 
+        /// <summary>
+        /// <c>storage_plugin</c> used to name a DLL and the two old names were removed (ADR 0039): a file that still has one stops the process at
+        /// start-up with a reason that names the setting and the two words it takes, rather than guessing which store was meant.
+        /// </summary>
+        [Test]
+        public void TheSimulatorRefusesToStartWithAnOldStoragePluginDllName()
+        {
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("storage_plugin", "Old.Data.Null.dll"), TestGrid.UniqueRegionX());
+
+            Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
+            Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
+            Assert.That(m_simulator.Output(), Does.Contain("[Startup] storage_plugin must be \"mysql\""), m_simulator.OutputTail());
+            Assert.That(m_simulator.Output(), Does.Not.Contain("[LOADREGIONS]"), "a region was started: " + m_simulator.OutputTail());
+        }
+
         private void AssertRefusedForStandaloneMode()
         {
             Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());

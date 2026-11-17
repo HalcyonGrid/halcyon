@@ -32,7 +32,7 @@ using System.Text;
 namespace OpenSim.Framework.Servers.HttpServer
 {
     /// <summary>
-    /// OSHttpResponse is the OpenSim representation of an HTTP
+    /// OSHttpResponse is Halcyon's representation of an HTTP
     /// response.
     /// </summary>
     public class OSHttpResponse

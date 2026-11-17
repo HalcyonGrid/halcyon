@@ -39,7 +39,7 @@ using OpenSim.Framework.Health;
 namespace OpenSim
 {
     /// <summary>
-    /// Starting class for the OpenSimulator Region
+    /// Starting class for the Halcyon region simulator
     /// </summary>
     public static class Application
     {
@@ -59,7 +59,7 @@ namespace OpenSim
         public static string m_crashDir = "crashes";
 
         /// <summary>
-        /// Instance of the OpenSim class.  This could be OpenSim or OpenSimBackground depending on the configuration
+        /// The simulator.  This could be a HalcyonSimulator or an OpenSimBackground depending on the configuration
         /// </summary>
         private static OpenSimBase m_sim = null;
 
@@ -104,7 +104,7 @@ namespace OpenSim
             return configSource;
         }
 
-        //could move our main function into OpenSimMain and kill this class
+        //could move our main function into HalcyonSimulator and kill this class
         public static void Main(string[] args)
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).

@@ -34,7 +34,7 @@
     #save_crashes = false
 
     # Directory to save crashes to if above is enabled
-    # (eg default is /opensimdir/crashes/*.txt or C:\opensim\crashes\*.txt)
+    # (for example /var/halcyon/crashes/*.txt or C:\halcyon\crashes\*.txt)
     #crash_dir = "crashes"
 
     # Path for where to create a PID file. Default is to not create one.
@@ -110,8 +110,8 @@
     # ##
 
     # Prim Storage
-    # "null" (or the old "OpenSim.Data.Null.dll") stores nothing, effectively disabling persistence:
-    # "mysql" (or the old "OpenSim.Data.MySQL.dll") backs up region prims to MySQL. This is the default.
+    # "null" stores nothing, effectively disabling persistence;
+    # "mysql" backs up region prims to MySQL. This is the default. Nothing else is accepted: the old DLL names were removed.
     #  To use MySQL storage, supply your own *_connection_string as this is
     #   only an example): note that the supplied account needs create
     #   privileges if you want it to auto-create needed tables.
@@ -168,7 +168,7 @@
 
     # Aperture is required: it sends every texture and mesh to viewers, and
     #  the simulator serves none itself (docs/aperture/README.md). Run one per
-    #  region server host (InWorldz/Halcyon.Aperture). The region does not
+    #  region server host (the Halcyon.Aperture project). The region does not
     #  start without aperture_server_caps_token below. The old use_aperture_server
     #  switch is gone; a file that still has it is read, with a warning.
 
@@ -215,7 +215,7 @@
     enabled=false
 
     #enabled=true
-    #internal_object_host=lsl.inworldz.local
+    #internal_object_host=lsl.halcyon.local
     #host_domain_header_from=192.168.147.100
     #SMTP_SERVER_HOSTNAME=192.168.147.100
     #SMTP_SERVER_PORT=25
@@ -339,12 +339,12 @@
     http_listener_sslport = 9001 # Use this port for SSL connections
     http_listener_ssl_cert = "" # Currently unused, but will be used for OSHttpServer
 
-    # The URL and access keys for the grid server: OpenSim.Grid.GridServer.exe
+    # The URL and access keys for the grid server (Halcyon.GridServer)
     grid_server_url = "http://192.168.147.100:8001"
     grid_send_key = "null"
     grid_recv_key = "null"
 
-    # The URL and access keys for the user server: OpenSim.Grid.UserServer.exe
+    # The URL and access keys for the user server (Halcyon.UserServer)
     user_server_url = "http://192.168.147.100:8002"
     user_send_key = "null"
     user_recv_key = "null"
@@ -419,7 +419,7 @@
 
 [VivoxVoice]
     # NOTE: This requires contacting Vivox and putting in an application.
-    # Apply for Vivox at http://support.vivox.com/opensim/ for your account.
+    # Apply to Vivox for an account.
     #  See listed terms there.
 
     # Whether or not to enable Vivox voice.
@@ -647,7 +647,7 @@
 [Profile]
     ProfileConnString = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=5;"
 
-# The script engine's section is ["InWorldz.Phlox"] (the name must be quoted: it contains a dot). Every key has a default;
+# The script engine's section is [Phlox]. Every key has a default;
 # the full list is in docs/configuration.md. It is shown commented out because the defaults are what most grids want.
 #
 # WARNING: the "god" LSL functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject) change an object's
@@ -658,7 +658,7 @@
 # so a god should not run other people's scripts in a prim they own. The region does not start with this on and
 # serverside_object_permissions off. A god level taken away stops the functions at the next call, up to the user server's
 # profile cache ([UserServer] profile_cache_seconds, 0 by default, at most 60).
-#["InWorldz.Phlox"]
+#[Phlox]
 #    AllowGodFunctions = false
 
 # Bots. Shown commented out because the defaults are what most grids want (the full list is in docs/configuration.md).
@@ -670,10 +670,8 @@
 #    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
 
 [Jolt]
-    # Jolt Physics, the only physics engine. If a configuration file has no
-    #  [Jolt] section but has an [InWorldz.PhysxPhysics] one (the PhysX
-    #  engine's), that section is read instead, so existing files keep their
-    #  settings.
+    # Jolt Physics, the only physics engine. The PhysX engine's old section is
+    #  not read any more: move its keys here (the simulator warns about it).
 
     # Continuous collision detection for physical objects: a fast or small object
     #  is swept along its path so that it cannot pass through others in one step.
@@ -771,7 +769,7 @@
     # Sets up a remote HTTP POST url (on "http://regionIP:regionPort/avatarremotecommand")
     # to take in avatar commands such as the AvatarChatCommand and does
     # avatar-related commands in-world for the user.
-    # For more information see https://github.com/InWorldz/halcyon/blob/master/InWorldz/InWorldz.ApplicationPlugins/AvatarRemoteCommandModule/AvatarRemoteCommandModule.cs
+    # For more information see AvatarRemoteCommandModule.cs in the source.
     Enabled = false
 
 [WorldMap]

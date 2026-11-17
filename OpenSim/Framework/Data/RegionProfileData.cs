@@ -50,7 +50,7 @@ namespace OpenSim.Data
         public ulong regionHandle;
 
         /// <summary>
-        /// OGS/OpenSim Specific ID for a region
+        /// Grid-specific ID for a region
         /// </summary>
         public UUID UUID;
 
@@ -135,7 +135,7 @@ namespace OpenSim.Data
         public UUID owner_uuid = UUID.Zero;
 
         /// <summary>
-        /// OGS/OpenSim Specific original ID for a region after move/split
+        /// Grid-specific original ID for a region after move/split
         /// </summary>
         public UUID originUUID;
 
