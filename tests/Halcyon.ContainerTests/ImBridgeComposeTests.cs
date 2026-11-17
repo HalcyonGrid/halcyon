@@ -72,7 +72,7 @@ namespace Halcyon.ContainerTests
             File.WriteAllText(m_envFile, env.ToString());
 
             // Only what the bridge needs: MySQL and the schema, the shared store the user server's token store uses, the user server, the XMPP server, the cleanup sidecar and the bridge.
-            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "db-init-rdb", "valkey", "userserver", "ejabberd", "ejabberd-cleanup", "imbridge");
+            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "db-init-rdb", "valkey", "userserver", "offlinemessages", "ejabberd", "ejabberd-cleanup", "imbridge");
             Assert.That(up.ExitCode, Is.EqualTo(0),
                 "docker compose up --wait failed (are the images built with `mise run images:build`, and are ports 25222, 25280, 18200 to 18209 and 19200 and 19201 free?)\n" + up.Output + "\n" + Logs());
         }
@@ -388,6 +388,27 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(10)]
+        public void AnOfflineImForAnAvatarWithNoPhoneIsStoredInTheOfflineServiceBehindTheBridgeAndClaimedAtLogin()
+        {
+            // The overlay empties the regions' own offline service address, so without the bridge's upstream nothing would store this (review fix 3).
+            Guid nobody = Guid.Parse("5d8a2c10-0000-4000-8000-000000ac0099");
+            Mysql("INSERT IGNORE INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin, email) VALUES ('" + nobody + "', 'No', 'Phone', 'x', '', 1, 1, 'no@phone.test')");
+            Mysql("DELETE FROM offlines WHERE toAgentId = '" + nobody + "'");
+
+            ProcessResult saved = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", SaveMessageBody(Sender, "Phone Sender", nobody, "for someone with no phone secret-body-text-store"),
+                "http://net:8011/offline-hook/" + OfflineSecret + "/SaveMessage/");
+            Assert.That(saved.Output, Does.Contain("<boolean>true</boolean>"), "stored by the service behind the bridge\n" + saved.Output + Logs("imbridge"));
+            Assert.That(Mysql("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + nobody + "'"), Is.EqualTo("1"));
+
+            ProcessResult claimed = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", "<UUID><Guid>" + nobody + "</Guid></UUID>", "http://net:8011/offline-hook/" + OfflineSecret + "/RetrieveMessages/");
+            Assert.That(claimed.Output, Does.Contain("for someone with no phone secret-body-text-store"), claimed.Output + Logs("imbridge"));
+            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+            while (Mysql("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + nobody + "'") != "0" && DateTime.UtcNow < deadline)
+                Thread.Sleep(500);
+            Assert.That(Mysql("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + nobody + "'"), Is.EqualTo("0"), "deleted by the acknowledgement after the reply");
+        }
+
+        [Test, Order(11)]
         public void TheBridgeLogHoldsNoBodyNoNameNoSecretAndNoInviteAndAStopIsClean()
         {
             string log = Logs("imbridge");
