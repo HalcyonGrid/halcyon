@@ -41,6 +41,8 @@ namespace Halcyon.Configuration
             ("StandAlone", "map_server_uri", null, StandaloneGone + "; the user server's own configuration (UserServer_Config.xml) has map_server_uri"),
             ("StandAlone", "profile_server_uri", null, StandaloneGone + "; the user server's own configuration (UserServer_Config.xml) has profile_server_uri"),
             ("StandAlone", "dump_assets_to_file", null, StandaloneGone + "; the debugging dump of uploaded assets is removed"),
+            ("StandAlone", "default_location_x", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
+            ("StandAlone", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Network", "default_location_x", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Network", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Modules", "UserServices", "LocalUserServicesConnector", StandaloneGone + "; the user server holds the accounts"),

@@ -101,6 +101,8 @@ namespace Halcyon.Simulator.Tests
         [TestCase("StandAlone", "map_server_uri", "http://map.example/")]
         [TestCase("StandAlone", "profile_server_uri", "http://profile.example/")]
         [TestCase("StandAlone", "dump_assets_to_file", "true")]
+        [TestCase("StandAlone", "default_location_x", "1000")]
+        [TestCase("StandAlone", "default_location_y", "1000")]
         [TestCase("Network", "default_location_x", "1000")]
         [TestCase("Network", "default_location_y", "1000")]
         [TestCase("Startup", "use_aperture_server", "false")]
@@ -140,10 +142,10 @@ namespace Halcyon.Simulator.Tests
         {
             Load("[StandAlone]\naccounts_authenticate = false\nwelcome_message = \"x\"\ninventory_connection_string = \"x\"\nuser_source = \"x\"\n"
                 + "asset_source = \"x\"\nmap_server_uri = \"x\"\nprofile_server_uri = \"x\"\ndump_assets_to_file = true\n"
-                + "[Network]\ndefault_location_x = 1000\ndefault_location_y = 1000\n");
+                + "default_location_x = 1000\ndefault_location_y = 1000\n[Network]\ndefault_location_x = 1000\ndefault_location_y = 1000\n");
 
             string[] warnings = Warnings(" is ignored: ");
-            Assert.That(warnings, Has.Length.EqualTo(10));
+            Assert.That(warnings, Has.Length.EqualTo(12));
             Assert.That(warnings, Has.All.Contain("standalone mode is removed (ADR 0040)"));
         }
 
