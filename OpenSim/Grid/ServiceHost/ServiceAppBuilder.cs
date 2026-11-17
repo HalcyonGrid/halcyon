@@ -28,6 +28,8 @@ namespace Halcyon.ServiceHost
         /// <summary>The largest request body a route takes unless the service says otherwise: 1 MiB.</summary>
         public const long DefaultMaxRequestBodyBytes = 1024 * 1024;
 
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
         private readonly string m_logTag;
         private readonly List<Action<IServiceCollection>> m_services = new List<Action<IServiceCollection>>();
         private readonly List<Action<IEndpointRouteBuilder>> m_routes = new List<Action<IEndpointRouteBuilder>>();
@@ -120,6 +122,7 @@ namespace Halcyon.ServiceHost
                 // Resolved here and not in Kestrel's options callback, which runs lazily and would throw from the middle of the host.
                 IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
+                WarnIfPlainHttp(address, port);
                 long maxBody = MaxRequestBodyBytes;
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
@@ -150,6 +153,22 @@ namespace Halcyon.ServiceHost
                 admin?.Dispose();
                 throw;
             }
+        }
+
+        /// <summary>
+        /// The host speaks plain HTTP and has no TLS option (Halcyon terminates no TLS: a proxy in front does, ADR 0030), so off loopback the
+        /// region token and every message cross the network in the clear unless the network is private or a proxy terminates TLS. The admin API
+        /// warns the same way. Said once at start-up; it cannot be turned off, because the remedy is where the service is put.
+        /// </summary>
+        private void WarnIfPlainHttp(IPAddress address, int port)
+        {
+            if (address != null && IPAddress.IsLoopback(address))
+                return;
+
+            m_log.WarnFormat("[{0}]: Listening on {1}:{2} without TLS: the region token and every message cross the network in the clear. Halcyon does not "
+                + "terminate TLS itself: run the service on a private network that only the regions and the grid can reach, or put a TLS-terminating "
+                + "proxy in front of it (a load balancer, an ingress), or bind it to loopback with listen_address = \"127.0.0.1\".",
+                m_logTag, address == null ? "every address" : address.ToString(), port);
         }
 
         /// <summary>The address to listen on, or null for every address.</summary>
