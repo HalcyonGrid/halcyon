@@ -42,6 +42,20 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
+        public void KeysWithQuotesBackslashesAndAccentsRoundTripAtTheirFullLengthAndNothingThrows()
+        {
+            MessageServerInfo odd = Server("odd");
+            odd.sendkey = new string('"', 256);
+            odd.recvkey = new string('\\', 128) + new string('é', 128);
+
+            Assert.DoesNotThrow(() => Store.Put(odd, Lease), "the JSON escaping must not push a key over the value limit");
+
+            MessageServerInfo found = Store.ListLive().Single(s => s.URI == odd.URI);
+            Assert.That(found.sendkey, Is.EqualTo(odd.sendkey));
+            Assert.That(found.recvkey, Is.EqualTo(odd.recvkey));
+        }
+
+        [Test]
         public void APutForTheSameUriReplacesTheKeys()
         {
             MessageServerInfo one = Server("one");

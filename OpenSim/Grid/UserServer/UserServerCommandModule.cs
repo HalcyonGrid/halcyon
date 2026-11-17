@@ -317,7 +317,7 @@ namespace OpenSim.Grid.UserServer
                         }
                         failure = m_loginService.UpdateLoginSettings(level, null);
                         if (failure == null)
-                            m_console.Notice("Login level set to " + level + ". Every copy of the user server obeys it within " + LoginSettings.DefaultCacheFor.TotalSeconds + " seconds.");
+                            m_console.Notice("Login level set to " + level + ". Every copy of the user server obeys it within " + m_loginService.Settings.CacheFor.TotalSeconds + " seconds.");
                     }
                     break;
                 case "reset":

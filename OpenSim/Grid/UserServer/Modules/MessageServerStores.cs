@@ -95,7 +95,7 @@ namespace OpenSim.Grid.UserServer.Modules
             if (problem != null)
                 throw new ArgumentException("The registration is not acceptable: " + problem + ".", nameof(server));
             SharedKeys.CheckTtl(lease);
-            string json = JsonSerializer.Serialize(new Entry { uri = server.URI, sendkey = server.sendkey, recvkey = server.recvkey });
+            string json = MessageServerRules.Serialize(server);
             SharedKeys.CheckValue(json, SharedKeys.MessageServerMaxValueBytes);
             string id = MessageServerRules.IdOf(server.URI);
 

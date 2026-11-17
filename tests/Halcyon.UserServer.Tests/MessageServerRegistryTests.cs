@@ -19,6 +19,9 @@ namespace Halcyon.UserServer.Tests
         }
 
         public bool Down;
+
+        /// <summary>Runs when a call is about to fail because the store is down: a store that takes its time to fail.</summary>
+        public Action BeforeFailing;
         public int Lists;
         public int Writes;
 
@@ -45,7 +48,10 @@ namespace Halcyon.UserServer.Tests
         {
             Lists++;
             if (Down)
+            {
+                BeforeFailing?.Invoke();
                 throw new SharedStoreUnavailableException();
+            }
             IReadOnlyList<MessageServerInfo> answer = m_inner.ListLive();
             WhileReading?.Invoke();
             return answer;
@@ -168,9 +174,46 @@ namespace Halcyon.UserServer.Tests
             MessageServerInfo atTheLimit = Server("limit");
             atTheLimit.URI = "http://msg.example/" + new string('a', 256 - "http://msg.example/".Length);
             atTheLimit.sendkey = new string('s', 256);
-            atTheLimit.recvkey = "";
-            Assert.That(m_a.Register(atTheLimit), Is.EqualTo(RegistryOutcome.Done), "256 characters is allowed, and an empty key is what an unconfigured messaging server sends");
+            atTheLimit.recvkey = new string('r', 256);
+            Assert.That(m_a.Register(atTheLimit), Is.EqualTo(RegistryOutcome.Done), "256 characters is allowed");
             Assert.That(m_storeA.Writes, Is.EqualTo(1));
+        }
+
+        [TestCase("")]
+        [TestCase(null)]
+        public void AnEmptyKeyIsRefusedWhichIsWhatAnUnconfiguredMessagingServerSends(string key)
+        {
+            MessageServerInfo noRecv = Server("norecv");
+            noRecv.recvkey = key;
+            MessageServerInfo noSend = Server("nosend");
+            noSend.sendkey = key;
+
+            Assert.That(m_a.Register(noRecv), Is.EqualTo(RegistryOutcome.Invalid));
+            Assert.That(m_a.Register(noSend), Is.EqualTo(RegistryOutcome.Invalid));
+            Assert.That(m_storeA.Writes, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ARegistrationThatWouldNotFitTheStoresValueLimitIsInvalidNotAnException()
+        {
+            // 256 three-byte characters in each key: 1,536 bytes of keys alone, over the 1,536 byte limit with the address and the JSON around them.
+            MessageServerInfo big = Server("big");
+            big.sendkey = new string('€', 256);
+            big.recvkey = new string('€', 256);
+
+            Assert.That(MessageServerRules.Check(big), Is.Not.Null);
+            Assert.That(m_a.Register(big), Is.EqualTo(RegistryOutcome.Invalid));
+        }
+
+        [Test]
+        public void KeysWithQuotesAndBackslashesAndAccentsAreStillAcceptedAtTheirFullLength()
+        {
+            MessageServerInfo odd = Server("odd");
+            odd.sendkey = new string('"', 256);
+            odd.recvkey = new string('\\', 128) + new string('é', 128);
+
+            Assert.That(MessageServerRules.Check(odd), Is.Null, "the limit counts the stored bytes, with the escaping the store really uses");
+            Assert.That(m_a.Register(odd), Is.EqualTo(RegistryOutcome.Done));
         }
 
         [Test]
@@ -364,6 +407,22 @@ namespace Halcyon.UserServer.Tests
             m_time.Advance(TimeSpan.FromSeconds(3));
             m_b.Current();
             Assert.That(m_storeB.Lists, Is.EqualTo(2), "and one more after it");
+        }
+
+        [Test]
+        public void TheRetryGapRunsFromTheEndOfAFailureNotFromItsStartSoAStoreThatTakes5SecondsToFailIsNotAskedAgainAtOnce()
+        {
+            m_b.Current();
+            m_storeB.Down = true;
+            m_storeB.BeforeFailing = () => m_time.Advance(TimeSpan.FromSeconds(5));
+            m_time.Advance(Cache);
+            m_storeB.Lists = 0;
+
+            m_b.Current();
+            m_b.Current();
+            m_b.Current();
+
+            Assert.That(m_storeB.Lists, Is.EqualTo(1), "one slow failure, then the gap: not one 5 second wait for every notice");
         }
 
         [Test]

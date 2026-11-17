@@ -57,6 +57,8 @@ namespace OpenSim.Grid.MessagingServer.Modules
         /// </summary>
         public const int RenewalMilliseconds = 60000;
 
+        private bool m_warnedEmptyKey;
+
         private Timer reconnectTimer = new Timer(RenewalMilliseconds);
 
         public InterMessageUserServerModule(MessageServerConfig config, IGridServiceCore messageCore)
@@ -101,6 +103,12 @@ namespace OpenSim.Grid.MessagingServer.Modules
             else
             {
                 UserParams["uri"] = "http://" + m_cfg.MessageServerIP + ":" + m_cfg.HttpPort;
+            }
+
+            if (String.IsNullOrEmpty(m_cfg.UserRecvKey) && !m_warnedEmptyKey)
+            {
+                m_warnedEmptyKey = true;
+                m_log.Error("[SERVER] user_recv_key is empty in MessagingServer_Config.xml: the user server refuses a registration with no key, so this messaging server will not be told of any login. Set it to the key the user server and this server share.");
             }
 
             UserParams["recvkey"] = m_cfg.UserRecvKey;

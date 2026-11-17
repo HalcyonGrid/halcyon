@@ -392,7 +392,11 @@ namespace OpenSim.Framework.Servers
         public void Shutdown(int exitCode)
         {
             if (Interlocked.Exchange(ref m_shutdownStarted, 1) != 0)
+            {
+                // Ignored, as before (the first request decides the exit code), but not silently: an operator who typed quit during a drain wants to know why nothing happened.
+                m_log.Info("[SHUTDOWN]: Already stopping; this request is ignored.");
                 return;
+            }
 
             Health.BeginShutdown();
 

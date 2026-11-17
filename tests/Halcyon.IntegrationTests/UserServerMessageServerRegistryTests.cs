@@ -52,6 +52,12 @@ namespace Halcyon.IntegrationTests
             return reply != null && reply.ContainsKey("responsestring");
         }
 
+        /// <summary>The whole answer to <c>register_messageserver</c>, for a test that reads the error.</summary>
+        public static Hashtable RegisterReply(string userServerUrl, string uri, string sendKey, string recvKey)
+        {
+            return Call(userServerUrl, "register_messageserver", new Hashtable { { "uri", uri }, { "sendkey", sendKey }, { "recvkey", recvKey } }) ?? new Hashtable();
+        }
+
         public static bool Deregister(string userServerUrl, string uri)
         {
             Hashtable reply = Call(userServerUrl, "deregister_messageserver", new Hashtable { { "uri", uri } });
@@ -288,6 +294,16 @@ namespace Halcyon.IntegrationTests
         {
             // A port nothing listens on: a notice to it fails to connect, which is "sent to 0".
             return "http://127.0.0.1:" + ChildProcess.FreeTcpPort();
+        }
+
+        [Test]
+        public void ARegistrationWithAnEmptyKeyOverTheWireIsRefusedAndTheErrorNamesTheSettingThatIsEmpty()
+        {
+            // What an unconfigured messaging server sends: user_recv_key is empty, so both keys are the empty string (or arrive as null: both are refused).
+            Hashtable reply = MessageServerTestSupport.RegisterReply(m_urlA, FakeUri(), "", "");
+
+            Assert.That(reply, Does.Not.ContainKey("responsestring"));
+            Assert.That(reply["error"]?.ToString(), Does.Contain("user_recv_key"));
         }
 
         [Test]

@@ -73,8 +73,17 @@ namespace OpenSim.Data.MySQL
             {
                 using (ISimpleDB conn = m_connections.GetConnection())
                 {
-                    return conn.QueryWithResults("SELECT name, value FROM gridsettings WHERE name IN (" + string.Join(", ", markers) + ")", parms)
-                        .ToDictionary(row => row["name"], row => row["value"], StringComparer.Ordinal);
+                    // The column's collation is case-insensitive and ignores trailing spaces (utf8mb4_unicode_520_ci, PAD SPACE), so the query matches a row written by hand as
+                    // LOGIN_LEVEL or "login_level ": the answer is keyed by the name that was asked for, or that row would be found by MySQL and lost here.
+                    Dictionary<string, string> answer = new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (Dictionary<string, string> row in conn.QueryWithResults("SELECT name, value FROM gridsettings WHERE name IN (" + string.Join(", ", markers) + ")", parms))
+                    {
+                        string stored = row["name"].TrimEnd(' ');
+                        string asked = names.FirstOrDefault(n => string.Equals(n, stored, StringComparison.OrdinalIgnoreCase));
+                        if (asked != null)
+                            answer[asked] = row["value"];
+                    }
+                    return answer;
                 }
             }
             catch (MySqlException e) when (e.Number == TableMissingError)

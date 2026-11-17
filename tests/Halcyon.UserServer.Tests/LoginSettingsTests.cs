@@ -13,11 +13,17 @@ namespace Halcyon.UserServer.Tests
         private readonly Dictionary<string, string> m_rows = new Dictionary<string, string>();
 
         public int Reads;
+
+        /// <summary>Runs when a read is about to fail: a database that takes its time to fail.</summary>
+        public Action BeforeFailing;
         public List<string[]> Writes = new List<string[]>();
         public Exception FailWith;
 
         /// <summary>Runs after a read has taken its answer and before it returns it.</summary>
         public Action WhileReading;
+
+        /// <summary>A table that takes a write and keeps nothing (what a mis-keyed read looked like to the console).</summary>
+        public bool SwallowWrites;
 
         public void Plant(string name, string value)
         {
@@ -38,7 +44,10 @@ namespace Halcyon.UserServer.Tests
         {
             Reads++;
             if (FailWith != null)
+            {
+                BeforeFailing?.Invoke();
                 throw FailWith;
+            }
             Dictionary<string, string> answer = names.Where(m_rows.ContainsKey).ToDictionary(n => n, n => m_rows[n]);
             WhileReading?.Invoke();
             return answer;
@@ -49,6 +58,8 @@ namespace Halcyon.UserServer.Tests
             if (FailWith != null)
                 throw FailWith;
             Writes.Add(values.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            if (SwallowWrites)
+                return;
             foreach (KeyValuePair<string, string> row in values)
                 m_rows[row.Key] = row.Value;
         }
@@ -258,6 +269,21 @@ namespace Halcyon.UserServer.Tests
             Assert.That(m_a.Level, Is.EqualTo(100), "the grid stays closed when the write that would have opened it failed");
         }
 
+        [Test]
+        public void AWriteIsReadBackAndAValueThatIsNotTheOneWrittenIsAFailureNotASuccess()
+        {
+            m_table.SwallowWrites = true;
+
+            Assert.Throws<InvalidOperationException>(() => m_a.Update(100, null), "the console must not print success for a row nobody reads");
+            Assert.Throws<InvalidOperationException>(() => m_a.Update(null, "Back at six"));
+        }
+
+        [Test]
+        public void AWriteThatIsStoredIsReadBackAndIsNotAFailure()
+        {
+            Assert.DoesNotThrow(() => m_a.Update(100, "Back at six"));
+        }
+
         // ---- when MySQL cannot answer ----
 
         [Test]
@@ -312,6 +338,46 @@ namespace Halcyon.UserServer.Tests
             m_time.Advance(TimeSpan.FromSeconds(3));
             _ = m_a.Level;
             Assert.That(m_table.Reads, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TheRetryGapRunsFromTheEndOfAFailureSoADatabaseThatTakes5SecondsToFailIsNotAskedAgainByTheNextLogin()
+        {
+            _ = m_a.Level;
+            m_table.FailWith = new InvalidOperationException("MySQL is away");
+            m_table.BeforeFailing = () => m_time.Advance(TimeSpan.FromSeconds(5));
+            m_time.Advance(Cache);
+            m_table.Reads = 0;
+
+            _ = m_a.Level;
+            _ = m_a.Level;
+            _ = m_a.Level;
+
+            Assert.That(m_table.Reads, Is.EqualTo(1), "every login would otherwise wait 5 seconds for the same failure");
+        }
+
+        [Test]
+        public void ALoginMessageWrittenByHandThatUpdateWouldRefuseIsNotShownAndTheConfiguredOneIsUsed()
+        {
+            using LogCapture log = new LogCapture();
+            LoginSettings reader = New(0, "Configured", TimeSpan.Zero);
+
+            foreach (string bad in new[] { new string('m', LoginSettings.MaxMessageLength + 1), "has a\u0007bellMARK", "esc\u001b[31mredMARK", "nul\0byte" })
+            {
+                m_table.Plant(GridSettingNames.LoginMotd, bad);
+                Assert.That(reader.Message, Is.EqualTo("Configured"), "a row that Update would not have stored is not what viewers are shown");
+            }
+
+            m_table.Plant(GridSettingNames.LoginMotd, "Fine, with a\ttab and a\nnewline");
+            Assert.That(reader.Message, Is.EqualTo("Fine, with a\ttab and a\nnewline"));
+            Assert.That(log.Warnings.Count(w => w.Contains(GridSettingNames.LoginMotd)), Is.EqualTo(1), "one warning that names the row and not its text");
+            Assert.That(log.All, Does.Not.Contain("MARK"));
+        }
+
+        [Test]
+        public void TheCacheLifeIsAskableSoTheConsoleCanSayTheTrueBound()
+        {
+            Assert.That(New(0, "x", TimeSpan.FromSeconds(30)).CacheFor, Is.EqualTo(TimeSpan.FromSeconds(30)));
         }
 
         [Test]

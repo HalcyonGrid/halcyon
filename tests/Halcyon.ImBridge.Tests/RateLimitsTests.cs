@@ -178,7 +178,9 @@ namespace Halcyon.ImBridge.Tests
             {
                 Assert.That(key.Length, Is.LessThanOrEqualTo(128), key);
                 Assert.That(key, Does.Match("^[A-Za-z0-9_-]+$"), "the store's Word rule");
-                Assert.That(key, Does.Not.Contain("203").And.Not.Contain("2001"), "an address is hashed, not written into a key");
+                // Not the bare "203" or "2001": a random hash or UUID in the key contains those by chance in a few percent of runs. A whole address with its separators dropped
+                // (seven digits or hex digits in a row) cannot appear by chance.
+                Assert.That(key, Does.Not.Contain("2030113").And.Not.Contain("2001db8").And.Not.Contain("203.0.113.9").And.Not.Contain("203-0-113-9"), "an address is hashed, not written into a key");
             }
         }
 

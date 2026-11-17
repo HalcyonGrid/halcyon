@@ -112,6 +112,33 @@ namespace Halcyon.IntegrationTests
             Assert.Throws<ArgumentException>(() => m_settings.Set(new Dictionary<string, string> { { GridSettingNames.LoginMotd, null } }));
         }
 
+        [TestCase("LOGIN_LEVEL")]
+        [TestCase("Login_Level")]
+        [TestCase("login_level ")]
+        [TestCase("LOGIN_LEVEL   ")]
+        public void ARowWrittenByHandWithAnotherCaseOrTrailingSpacesIsTheSameSettingBecauseTheColumnsCollationSaysSo(string name)
+        {
+            // The column is utf8mb4_unicode_520_ci with PAD SPACE: the query matches such a row, so the answer must be keyed by the name that was asked for. Keyed by the stored
+            // name it was lost, the level read as "no row", and a closed grid stayed open.
+            Sql("INSERT INTO gridsettings (name, value, updated) VALUES ('" + name + "', '100', UNIX_TIMESTAMP())");
+
+            IReadOnlyDictionary<string, string> read = m_settings.Get(GridSettingNames.LoginLevel, GridSettingNames.LoginMotd);
+
+            Assert.That(read, Has.Count.EqualTo(1));
+            Assert.That(read[GridSettingNames.LoginLevel], Is.EqualTo("100"));
+        }
+
+        [Test]
+        public void AWriteReplacesTheMisCasedRowAndDoesNotMakeASecond()
+        {
+            Sql("INSERT INTO gridsettings (name, value, updated) VALUES ('LOGIN_LEVEL', '100', UNIX_TIMESTAMP())");
+
+            m_settings.Set(new Dictionary<string, string> { { GridSettingNames.LoginLevel, "0" } });
+
+            Assert.That(Scalar("SELECT COUNT(*) FROM gridsettings"), Is.EqualTo("1"));
+            Assert.That(m_settings.Get(GridSettingNames.LoginLevel)[GridSettingNames.LoginLevel], Is.EqualTo("0"));
+        }
+
         [Test]
         public void ADatabaseWithoutTheTableIsTheMissingTableExceptionAndNotAnAnswer()
         {
