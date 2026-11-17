@@ -244,7 +244,7 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(await Poll(), Is.Empty);
 
             m_streamUp = true;
-            Assert.That(await Poll(), Has.Length.EqualTo(2), "the same two, now that they can be sent");
+            Assert.That(await Poll(), Has.Length.EqualTo(3), "the same three, now that they can be sent");
             Assert.That(await Poll(), Is.Empty);
         }
 
@@ -338,7 +338,7 @@ namespace Halcyon.ImBridge.Tests
 
             string[] poll = await Poll();
 
-            Assert.That(poll, Is.EqualTo(new[] { "available " + m_zoe.Id.ToString("D") + " -> a-abc12345" }), "Bob was announced with the answer: the poll says only what it has not said");
+            Assert.That(poll, Is.EquivalentTo(new[] { "available " + m_zoe.Id.ToString("D") + " -> a-abc12345", "unavailable carol.offline -> a-abc12345" }), "Bob was announced with the answer: the poll says only what it has not said");
         }
 
         [Test]

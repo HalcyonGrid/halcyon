@@ -337,8 +337,8 @@ namespace Halcyon.ImBridge.Data
         {
             string cursor = afterAvatar == null ? String.Empty : " AND (l.avatarId > @avatar OR (l.avatarId = @avatar AND p.friendId > @friend))";
             await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
-            await using (MySqlCommand command = Command(connection, "SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_account_state AS a ON a.UUID = CONVERT(l.avatarId USING utf8mb3) AND a.blocked = 0 "
-                + "JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1 AND p.online = 1" + cursor + " ORDER BY l.avatarId, p.friendId LIMIT @take"))
+            await using (MySqlCommand command = Command(connection, "SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname, p.online FROM im_links AS l JOIN im_account_state AS a ON a.UUID = CONVERT(l.avatarId USING utf8mb3) AND a.blocked = 0 "
+                + "JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1" + (onlineOnly ? " AND p.online = 1" : String.Empty) + cursor + " ORDER BY l.avatarId, p.friendId LIMIT @take"))
             {
                 if (afterAvatar != null)
                 {
@@ -357,7 +357,8 @@ namespace Halcyon.ImBridge.Data
                             reader.GetString(1),
                             Guid.Parse(Convert.ToString(reader.GetValue(2), CultureInfo.InvariantCulture)),
                             reader.GetString(3),
-                            reader.GetString(4)));
+                            reader.GetString(4),
+                            Convert.ToInt64(reader.GetValue(5), CultureInfo.InvariantCulture) != 0));
                     }
                 }
 

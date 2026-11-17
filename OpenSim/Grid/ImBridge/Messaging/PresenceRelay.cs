@@ -44,8 +44,15 @@ namespace Halcyon.ImBridge.Messaging
         private readonly string m_componentDomain;
         private readonly object m_lock = new object();
 
-        // What this copy has told each phone: (the phone's bare address, the friend) -> the contact's address. Memory only.
-        private readonly Dictionary<(string Phone, Guid Friend), string> m_told = new Dictionary<(string, Guid), string>();
+        /// <summary>What this copy told one phone about one friend: the contact's address and whether it said online.</summary>
+        private sealed record Told(string Contact, bool Online);
+
+        // What this copy has told each phone: (the phone's bare address, the friend) -> what it said. Memory only. An offline entry exists only during the first full pass.
+        private readonly Dictionary<(string Phone, Guid Friend), Told> m_told = new Dictionary<(string, Guid), Told>();
+
+        // False until a full pass (every friend of every linked resident, online or not) has sent what it planned: the first pass after a start says what is true for every friend, so a phone
+        // never keeps a state an earlier process told it (a friend who logged out while the bridge was down, a contact that was renamed).
+        private bool m_synced;
 
         public PresenceRelay(ImBridgeSettings settings, ImStore store, Func<XElement, Task<bool>> send)
         {
@@ -76,7 +83,7 @@ namespace Halcyon.ImBridge.Messaging
             lock (m_lock)
             {
                 if (state.Online)
-                    m_told[(phone, friend.Id)] = contactAddress;
+                    m_told[(phone, friend.Id)] = new Told(contactAddress, true);
                 else
                     m_told.Remove((phone, friend.Id));
             }
@@ -84,10 +91,18 @@ namespace Halcyon.ImBridge.Messaging
 
         // ---- the poll ------------------------------------------------------------------------------------------------------------------------------------
 
-        /// <summary>One pass of the poll: read, compare with what this copy last told, send the difference. Never throws for a database or stream failure.</summary>
+        /// <summary>
+        /// One pass of the poll: read, compare with what this copy last told, send the difference. The <b>first</b> pass after a start (and every pass until one has sent everything it planned)
+        /// reads every friend, online or not, and says <c>available</c> or <c>unavailable</c> for each; later passes read the online friends only. A friend whose contact address changed (a
+        /// rename) is told <c>unavailable</c> at the old contact before <c>available</c> at the new one. Never throws for a database or stream failure.
+        /// </summary>
         public async Task RunOnceAsync(CancellationToken cancellationToken)
         {
-            Dictionary<(string Phone, Guid Friend), string> online = new Dictionary<(string, Guid), string>();
+            bool full;
+            lock (m_lock)
+                full = !m_synced;
+
+            Dictionary<(string Phone, Guid Friend), (string Contact, bool Online)> now = new Dictionary<(string, Guid), (string, bool)>();
             bool complete = true;
             try
             {
@@ -97,15 +112,15 @@ namespace Halcyon.ImBridge.Messaging
                     if (page >= MaxPages)
                     {
                         complete = false;
-                        Log.Warn("[IM BRIDGE] The online friends of linked residents are more than one pass reads (" + (MaxPages * PageSize) + "): only the first are announced as online, and none is announced as gone.");
+                        Log.Warn("[IM BRIDGE] The friends of linked residents are more than one pass reads (" + (MaxPages * PageSize) + "): only the first are announced, and none is announced as gone.");
                         break;
                     }
 
-                    IReadOnlyList<OnlineFriend> rows = await m_store.GetOnlineFriendsOfLinkedAsync(afterAvatar, afterFriend, PageSize, cancellationToken).ConfigureAwait(false);
+                    IReadOnlyList<OnlineFriend> rows = await m_store.GetOnlineFriendsOfLinkedAsync(afterAvatar, afterFriend, PageSize, cancellationToken, onlineOnly: !full).ConfigureAwait(false);
                     foreach (OnlineFriend row in rows)
                     {
                         string phone = row.Account + "@" + m_phoneDomain;
-                        online[(phone, row.Friend)] = BridgeMessenger.ContactLocal(row.First + " " + row.Last, row.Friend) + "@" + m_componentDomain;
+                        now[(phone, row.Friend)] = (BridgeMessenger.ContactLocal(row.First + " " + row.Last, row.Friend) + "@" + m_componentDomain, row.Online);
                     }
 
                     if (rows.Count < PageSize)
@@ -117,43 +132,75 @@ namespace Halcyon.ImBridge.Messaging
             catch (Exception e) when (!(e is OperationCanceledException && cancellationToken.IsCancellationRequested))
             {
                 // A failed read is not "everyone went offline": nothing is sent and nothing is forgotten.
-                Log.Warn("[IM BRIDGE] The online friends of linked residents could not be read (" + e.GetType().Name + ").");
+                Log.Warn("[IM BRIDGE] The friends of linked residents could not be read (" + e.GetType().Name + ").");
                 return;
             }
 
-            List<(string Phone, Guid Friend, string Contact, bool Available)> changes = new List<(string, Guid, string, bool)>();
+            // Each change: the phone, the friend, the contact to send from, whether to say online, and what to record afterwards (null: nothing is held for it).
+            List<(string Phone, Guid Friend, string Contact, bool Available, Told Record)> changes = new List<(string, Guid, string, bool, Told)>();
             lock (m_lock)
             {
-                foreach (KeyValuePair<(string Phone, Guid Friend), string> now in online)
+                foreach (KeyValuePair<(string Phone, Guid Friend), (string Contact, bool Online)> entry in now)
                 {
-                    if (!m_told.TryGetValue(now.Key, out string told) || told != now.Value)
-                        changes.Add((now.Key.Phone, now.Key.Friend, now.Value, true));
+                    m_told.TryGetValue(entry.Key, out Told told);
+                    if (entry.Value.Online)
+                    {
+                        if (told != null && told.Online && told.Contact == entry.Value.Contact)
+                            continue;
+                        if (told != null && told.Online)
+                            changes.Add((entry.Key.Phone, entry.Key.Friend, told.Contact, false, null));   // renamed: the old contact does not stay online on the phone
+                        changes.Add((entry.Key.Phone, entry.Key.Friend, entry.Value.Contact, true, new Told(entry.Value.Contact, true)));
+                    }
+                    else if (told == null || told.Online)
+                    {
+                        // Only a full pass sees offline friends: say so, once, and remember it so a pass that is cut short does not say it again.
+                        changes.Add((entry.Key.Phone, entry.Key.Friend, told != null ? told.Contact : entry.Value.Contact, false, new Told(entry.Value.Contact, false)));
+                    }
                 }
 
                 if (complete)
                 {
-                    foreach (KeyValuePair<(string Phone, Guid Friend), string> was in m_told)
+                    foreach (KeyValuePair<(string Phone, Guid Friend), Told> was in m_told)
                     {
-                        if (!online.ContainsKey(was.Key))
-                            changes.Add((was.Key.Phone, was.Key.Friend, was.Value, false));
+                        if (was.Value.Online && !now.ContainsKey(was.Key))
+                            changes.Add((was.Key.Phone, was.Key.Friend, was.Value.Contact, false, null));
                     }
                 }
             }
 
             int sent = 0;
-            foreach ((string phone, Guid friend, string contact, bool available) in changes)
+            bool all = true;
+            foreach ((string phone, Guid friend, string contact, bool available, Told record) in changes)
             {
                 if (sent >= MaxSendsPerPass)
+                {
+                    all = false;
                     break;
+                }
+
                 if (!await m_send(Stanzas.Presence(contact, phone, available ? null : "unavailable")).ConfigureAwait(false))
+                {
+                    all = false;
                     break;   // the stream is down: the rest wait for the next pass, nothing is recorded as told
+                }
+
                 sent++;
                 lock (m_lock)
                 {
-                    if (available)
-                        m_told[(phone, friend)] = contact;
+                    if (record != null)
+                        m_told[(phone, friend)] = record;
                     else
                         m_told.Remove((phone, friend));
+                }
+            }
+
+            if (full && all)
+            {
+                lock (m_lock)
+                {
+                    m_synced = true;
+                    foreach ((string Phone, Guid Friend) key in new List<(string, Guid)>(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(m_told, t => !t.Value.Online), t => t.Key)))
+                        m_told.Remove(key);   // an offline friend is simply absent from now on
                 }
             }
         }
