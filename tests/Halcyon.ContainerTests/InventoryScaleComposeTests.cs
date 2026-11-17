@@ -246,7 +246,7 @@ namespace Halcyon.ContainerTests
         private Task<HttpResponseMessage> Fetch(HttpClient client, string capability)
         {
             return client.PostAsync("http://127.0.0.1:" + m_port + "/CAPS/INV/" + capability + "/FetchInventory2",
-                new StringContent("<llsd><map/></llsd>", Encoding.UTF8, "application/llsd+xml"));
+                new StringContent("<llsd><map><key>items</key><array/></map></llsd>", Encoding.UTF8, "application/llsd+xml"));
         }
 
         /// <summary>HAProxy's own count of the requests each server answered (its stats page, inside its container).</summary>
