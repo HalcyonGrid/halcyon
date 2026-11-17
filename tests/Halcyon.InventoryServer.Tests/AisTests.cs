@@ -694,6 +694,17 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void AReadFailureOfTheStoreIsNotAWriteFailureAndKeepsItsOwnAnswer()
+        {
+            // Review of brief 36, A7: the 503 "did not complete the change" is for a failed write only. A read that throws the
+            // same family (no root for the skeleton; "Unable to read item") goes up to the endpoint, which logs the whole exception
+            // and answers 503 "could not be reached" as it always has.
+            m_store.ReadFailure = new InventoryStorageException("Unable to read item (test)");
+
+            Assert.That(() => Ais("GET", "category/root/children"), Throws.TypeOf<InventoryStorageException>());
+        }
+
+        [Test]
         public void ARefusalIsNotAFailureItKeepsItsStatusWhenTheStoreCannotWrite()
         {
             m_store.FailWrites = true;
