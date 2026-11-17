@@ -135,6 +135,8 @@ namespace Halcyon.IntegrationTests
         {
             m_grid?.Dispose();
             m_grid = null;
+            // The region the login test started is gone with its process; its row would block the next test that wants that place.
+            ForgetTheRegionsOfEarlierTests();
             if (m_valkey != null)
                 await m_valkey.DisposeAsync();
         }

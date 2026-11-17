@@ -52,6 +52,8 @@ namespace Halcyon.IntegrationTests
             Sql("DELETE FROM gridsettings");
             m_grid?.Dispose();
             m_grid = null;
+            // The region the message-of-the-day test started is gone with its process; its row would block the next test that wants that place.
+            UserServerMessageServerRegistryTests.ForgetTheRegionsOfEarlierTests();
         }
 
         [TearDown]
