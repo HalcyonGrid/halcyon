@@ -55,6 +55,7 @@
     <Project Path="tests/Halcyon.SharedStore.Tests/Halcyon.SharedStore.Tests.csproj" />
     <Project Path="tests/Halcyon.Simulator.Tests/Halcyon.Simulator.Tests.csproj" />
     <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
+    <Project Path="tests/Halcyon.UserServer.Tests/Halcyon.UserServer.Tests.csproj" />
     <Project Path="tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj" />
     <Project Path="tests/Halcyon.Whip.Client.Tests/Halcyon.Whip.Client.Tests.csproj" />
   </Folder>

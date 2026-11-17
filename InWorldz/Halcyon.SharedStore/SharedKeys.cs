@@ -121,10 +121,25 @@ namespace Halcyon.SharedStore
         /// </summary>
         public static readonly SharedKeyNamespace ImRate = new SharedKeyNamespace("imrate", SharedKeyRule.Word);
 
+        /// <summary>
+        /// The user server's registry of messaging servers (handoff brief 35 stage 3): <c>halcyon:msgsrv:&lt;first 32 hex digits of the SHA-256 of the server's URI&gt;</c>, one key per
+        /// messaging server, holding its URI and its two keys as JSON, with the lease as its lifetime. The keys are credentials: the store holds them as it holds a viewer's secure session id.
+        /// </summary>
+        public static readonly SharedKeyNamespace MessageServer = new SharedKeyNamespace("msgsrv", SharedKeyRule.Hex);
+
+        /// <summary>
+        /// The index of the registry's keys, so a copy can list the messaging servers without scanning the whole keyspace: the one key <c>halcyon:msgsrvidx:0</c>, a sorted set of the
+        /// <see cref="MessageServer"/> ids scored by the end of their lease on the store's clock.
+        /// </summary>
+        public static readonly SharedKeyNamespace MessageServerIndex = new SharedKeyNamespace("msgsrvidx", SharedKeyRule.Hex);
+
+        /// <summary>The largest value of a registry entry: a URI and two keys of at most 256 characters each, as JSON.</summary>
+        public const int MessageServerMaxValueBytes = 1536;
+
         /// <summary>The start-up probe's own keys.</summary>
         public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
 
-        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, Probe };
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, Probe };
 
         /// <summary>Every namespace.</summary>
         public static IReadOnlyList<SharedKeyNamespace> All
