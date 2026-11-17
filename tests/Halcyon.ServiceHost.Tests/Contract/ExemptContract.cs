@@ -10,13 +10,22 @@ namespace Halcyon.ServiceHost.Tests.Contract
     /// <summary>A request a service's own test knows its exempt route answers: with no <c>Authorization</c> header, the method and target (<c>GET /pages/about</c>) get this status.</summary>
     public sealed class ExemptProbe
     {
-        public ExemptProbe(string method, string target, int expectedStatus = 200, string body = null)
+        public ExemptProbe(string method, string target, int expectedStatus = 200, string body = null, string wrongCredentialTarget = null)
         {
             Method = method;
             Target = target;
             ExpectedStatus = expectedStatus;
             Body = body;
+            WrongCredentialTarget = wrongCredentialTarget;
         }
+
+        /// <summary>
+        /// For a <see cref="TokenExemptionMode.SelfAuthenticated"/> route that takes a body: the same request target with a credential that is wrong (the secret in the path
+        /// altered). The contract sends a malformed body and a good one to it and requires the host's own <c>401</c>, byte for byte, both times: an endpoint that
+        /// binds a typed body parameter has the framework parse it before the handler checks the credential, and answers a <c>400</c> to a stranger who has no credential
+        /// (an oracle, and a parse of up to the body limit for every anonymous request). Such an endpoint takes <c>HttpContext</c> and reads the body itself, after the check.
+        /// </summary>
+        public string WrongCredentialTarget { get; }
 
         public string Method { get; }
 
@@ -96,6 +105,22 @@ namespace Halcyon.ServiceHost.Tests.Contract
                     RawAnswer withToken = await RawHttp.Send(uri, probe.Method, probe.Target, probe.Body, "Authorization: Bearer " + token);
                     NUnitAssert.That(withToken.Text, Does.Not.Contain(token), probe.Method + " " + probe.Target + " echoed the token it was sent");
                     NUnitAssert.That(withToken.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with the token");
+                }
+
+                // A self-authenticated route that takes a body checks the credential before it reads or parses the body.
+                if (route.Mode == TokenExemptionMode.SelfAuthenticated && route.Methods.Contains("POST"))
+                {
+                    List<ExemptProbe> withWrong = mine.Where(p => p.Method == "POST" && p.WrongCredentialTarget != null).ToList();
+                    NUnitAssert.That(withWrong, Is.Not.Empty, "the self-authenticated route " + route.Template
+                        + " needs a POST probe with a WrongCredentialTarget: the contract proves a wrong credential is refused before the body is read");
+                    foreach (ExemptProbe probe in withWrong)
+                    {
+                        foreach (string body in new[] { "{not json", "{}", "[1,2", "", new string('x', 200_000) })
+                        {
+                            RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.WrongCredentialTarget, body, "Content-Type: application/json");
+                            AssertRefused(baseline, baselineHead, wrong, "POST", probe.WrongCredentialTarget + " (a wrong credential, a body of " + body.Length + " characters)");
+                        }
+                    }
                 }
 
                 // Every other method on a path the route covers.

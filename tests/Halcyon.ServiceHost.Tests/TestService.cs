@@ -3,8 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
@@ -128,15 +126,23 @@ namespace Halcyon.ServiceHost.Tests
                 // A self-authenticated route: checks its own secret in constant time, refuses with the host's own 401 bytes, and only then says the connection is a caller's.
                 app.MapPost("/hook/{secret}/save/", async (HttpContext context, string secret) =>
                 {
-                    if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(secret)), SHA256.HashData(Encoding.UTF8.GetBytes(HookSecret))))
+                    // The pattern: the endpoint takes HttpContext, not a typed body parameter (the framework would parse that before this check, and a malformed body
+                    // would be a 400 to a stranger who has no secret), compares the secret, and only then reads and parses the body.
+                    if (!TokenGuard.SecretMatches(secret, HookSecret))
                     {
                         await ServiceResponses.WriteUnauthorizedAsync(context);
                         return Results.Empty;
                     }
                     context.MarkConnectionAuthenticated();
-                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
-                        await reader.ReadToEndAsync();
-                    return Results.Text("saved");
+                    try
+                    {
+                        using (System.Text.Json.JsonDocument.Parse(await new System.IO.StreamReader(context.Request.Body).ReadToEndAsync()))
+                            return Results.Text("saved");
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return Results.Json(new { error = "bad_request" }, statusCode: 400);
+                    }
                 });
             });
         }

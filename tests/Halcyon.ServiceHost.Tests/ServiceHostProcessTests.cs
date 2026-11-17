@@ -297,7 +297,7 @@ namespace Halcyon.ServiceHost.Tests
                 new ExemptProbe("HEAD", "/pages/about"),
                 new ExemptProbe("GET", "/terms"),
                 new ExemptProbe("HEAD", "/terms"),
-                new ExemptProbe("POST", "/hook/" + TestService.HookSecret + "/save/", 200, "{}"),
+                new ExemptProbe("POST", "/hook/" + TestService.HookSecret + "/save/", 200, "{}", "/hook/" + TestService.HookSecret + "x/save/"),
             });
             Assert.That(await m_harness.Get(url + "/test/ok"), Is.EqualTo(401), "the service's own route still needs the token");
             Assert.That(await m_harness.Get(url + "/test/ok", withToken: true), Is.EqualTo(200));

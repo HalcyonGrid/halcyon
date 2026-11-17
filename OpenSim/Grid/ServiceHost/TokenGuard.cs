@@ -15,6 +15,12 @@ namespace Halcyon.ServiceHost
     {
         private const string Scheme = "Bearer ";
 
+        /// <summary>STUB (the tests come first): says no.</summary>
+        public static bool SecretMatches(string supplied, string expected)
+        {
+            return false;
+        }
+
         /// <summary>The SHA-256 digest of the value's UTF-8 bytes: 32 bytes, whatever the value.</summary>
         public static byte[] Digest(string value)
         {
