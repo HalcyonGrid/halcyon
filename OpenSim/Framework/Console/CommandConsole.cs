@@ -756,10 +756,10 @@ namespace OpenSim.Framework.Console
                 Output("Invalid command");
         }
 
-        public void RunCommand(string cmd)
+        public bool RunCommand(string cmd)
         {
             string[] parts = Parser.Parse(cmd);
-            Commands.Resolve(parts);
+            return Commands.Resolve(parts).Length != 0;
         }
 
         public override string ReadLine(string p, bool isCommand, bool e)

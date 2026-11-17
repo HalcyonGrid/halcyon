@@ -100,7 +100,10 @@ namespace Halcyon.AdminApi.Tests
         public async Task EveryRouteOfTheRealServerIsDescribed()
         {
             Auth.AdminLogin login = new Auth.AdminLogin(new TestAccounts().Accounts(), new AdminApiSettings());
-            IEnumerable<AdminApiRouteGroup> groups = new[] { Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group() };
+            IEnumerable<AdminApiRouteGroup> groups = new[]
+            {
+                Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group(), Consoles.ConsoleRoutes.Group(new OpenSim.Framework.Console.CommandConsole("Test")),
+            };
             using ApiServerFixture api = new ApiServerFixture(groups: groups);
             using JsonDocument document = await OpenApiTests.FetchDocument(api);
 
@@ -120,8 +123,10 @@ namespace Halcyon.AdminApi.Tests
                     JsonElement responses = operation.GetProperty("responses");
                     JsonProperty success = responses.EnumerateObject().FirstOrDefault(r => r.Name.StartsWith("2", StringComparison.Ordinal));
                     Assert.That(success.Value.ValueKind, Is.EqualTo(JsonValueKind.Object), where + " has no success answer");
-                    Assert.That(success.Value.GetProperty("content").GetProperty("application/json").GetProperty("schema").TryGetProperty("$ref", out _),
-                        Is.True, where + " has no typed answer");
+                    // JSON, or a typed event stream (the console's lines).
+                    JsonElement content = success.Value.GetProperty("content");
+                    JsonElement media = content.TryGetProperty("application/json", out JsonElement json) ? json : content.GetProperty(Consoles.ConsoleRoutes.EventStream);
+                    Assert.That(media.GetProperty("schema").TryGetProperty("$ref", out _), Is.True, where + " has no typed answer");
 
                     Assert.That(responses.TryGetProperty("500", out JsonElement error), Is.True, where + " declares no 500");
                     Assert.That(error.GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString(),
@@ -134,6 +139,7 @@ namespace Halcyon.AdminApi.Tests
                 "get /v1/health", "get /v1/capabilities",
                 "post /v1/auth/login", "post /v1/auth/logout", "get /v1/auth/whoami",
                 "post /v1/tokens", "get /v1/tokens", "delete /v1/tokens/{id}", "post /v1/tokens/revoke-all",
+                "post /v1/console/commands", "get /v1/console/stream",
             }));
         }
     }

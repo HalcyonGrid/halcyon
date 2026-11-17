@@ -72,6 +72,19 @@ namespace OpenSim.Framework.Tests.Console
         }
 
         [Test]
+        public void RunCommandSaysWhetherTheLineNamedACommand()
+        {
+            CommandConsole console = new CommandConsole("Test");
+            console.Commands.AddCommand("test", false, "say hello", "say hello", "Says hello", (module, args) => { });
+            console.Commands.AddCommand("test", false, "say hi", "say hi", "Says hi", (module, args) => { });
+
+            Assert.That(console.RunCommand("say hello"), Is.True);
+            Assert.That(console.RunCommand("say hel"), Is.True, "an abbreviation that fits one");
+            Assert.That(console.RunCommand("say h"), Is.False, "one that fits two");
+            Assert.That(console.RunCommand("frobnicate"), Is.False);
+        }
+
+        [Test]
         public void APromptWithoutInputThrowsInsteadOfReadingTheTerminal()
         {
             CommandConsole console = new CommandConsole("Test");

@@ -197,7 +197,7 @@ namespace Halcyon.AdminApi.Tests
     {
         public const string Password = "correct horse battery";
 
-        public AuthFixture(Action<AdminApiSettings> configure = null, ThrottleLimits limits = null)
+        public AuthFixture(Action<AdminApiSettings> configure = null, ThrottleLimits limits = null, IEnumerable<AdminApiRouteGroup> moreGroups = null)
         {
             Accounts = new TestAccounts();
             Admin = Accounts.Add("Grid", "Owner", Password, 255);
@@ -211,7 +211,7 @@ namespace Halcyon.AdminApi.Tests
             Api = new ApiServerFixture(s =>
             {
                 configure?.Invoke(s);
-            }, new[] { AuthRoutes.Group(Login), TokenRoutes.Group() }, tokenStore: Store);
+            }, new[] { AuthRoutes.Group(Login), TokenRoutes.Group() }.Concat(moreGroups ?? Enumerable.Empty<AdminApiRouteGroup>()), tokenStore: Store);
         }
 
         /// <summary>The limits without the slowing of failed logins, so a test with many failures does not wait for it.</summary>

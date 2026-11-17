@@ -43,17 +43,21 @@ namespace Halcyon.AdminApi
 
         /// <param name="name">One of <see cref="Names"/>.</param>
         /// <param name="map">Maps the group's routes, relative to <c>/v1/&lt;name&gt;</c>.</param>
-        public AdminApiRouteGroup(string name, Action<RouteGroupBuilder> map)
+        /// <param name="owned">What the group's routes hold for as long as they serve (the console's feed), disposed with the server; or null.</param>
+        public AdminApiRouteGroup(string name, Action<RouteGroupBuilder> map, IDisposable owned = null)
         {
             if (!Names.Contains(name, StringComparer.Ordinal))
                 throw new ArgumentException("\"" + name + "\" is not an admin API route group; the groups are " + String.Join(", ", Names) + ".", nameof(name));
 
             Name = name;
             Map = map ?? throw new ArgumentNullException(nameof(map));
+            Owned = owned;
         }
 
         public string Name { get; }
 
         internal Action<RouteGroupBuilder> Map { get; }
+
+        internal IDisposable Owned { get; }
     }
 }

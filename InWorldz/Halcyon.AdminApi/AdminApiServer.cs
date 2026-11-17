@@ -77,7 +77,15 @@ namespace Halcyon.AdminApi
         private readonly X509Certificate2 m_certificate;
         private readonly ITokenStore m_tokenStore;
         private readonly bool m_ownsTokenStore;
+        private readonly IDisposable[] m_owned;
+        private bool m_started;
         private bool m_disposed;
+
+        /// <summary>
+        /// How long stopping waits for the answers in flight: a console command that stops the process (<c>quit</c>) gets its
+        /// answer, and the console streams end, before the listener closes.
+        /// </summary>
+        public static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
         /// <param name="settings">The <c>[AdminApi]</c> section; its <see cref="AdminApiSettings.Problems"/> must be empty.</param>
         /// <param name="groups">The route groups this process serves.</param>
@@ -107,6 +115,7 @@ namespace Halcyon.AdminApi
                 throw new ArgumentException("The route group \"" + duplicate + "\" is given twice.", nameof(groups));
 
             RouteGroups = groupList.Select(g => g.Name).ToArray();
+            m_owned = groupList.Select(g => g.Owned).Where(o => o != null).ToArray();
             m_endpoint = settings.Endpoint;
 
             m_ownsTokenStore = tokenStore == null;
@@ -121,6 +130,7 @@ namespace Halcyon.AdminApi
                 if (m_ownsTokenStore)
                     m_tokenStore.Dispose();
                 m_certificate?.Dispose();
+                DisposeOwned();
                 throw;
             }
 
@@ -387,6 +397,7 @@ namespace Halcyon.AdminApi
             try
             {
                 m_app.StartAsync().GetAwaiter().GetResult();
+                m_started = true;
             }
             catch (IOException e)
             {
@@ -401,7 +412,17 @@ namespace Halcyon.AdminApi
         public void Stop()
         {
             if (!m_disposed)
-                m_app.StopAsync().GetAwaiter().GetResult();
+                StopAsync().GetAwaiter().GetResult();
+        }
+
+        /// <summary>Stops listening: the requests in flight are told the process is stopping and get <see cref="StopTimeout"/> to answer.</summary>
+        private async Task StopAsync()
+        {
+            if (!m_started)
+                return;
+            m_started = false;
+            using (System.Threading.CancellationTokenSource timeout = new System.Threading.CancellationTokenSource(StopTimeout))
+                await m_app.StopAsync(timeout.Token);
         }
 
         public async ValueTask DisposeAsync()
@@ -410,10 +431,25 @@ namespace Halcyon.AdminApi
                 return;
 
             m_disposed = true;
+            try
+            {
+                await StopAsync();
+            }
+            catch (Exception e) when (e is OperationCanceledException || e is ObjectDisposedException)
+            {
+                // Stopping took longer than allowed; disposing closes what is left.
+            }
             await m_app.DisposeAsync();
             m_certificate?.Dispose();
             if (m_ownsTokenStore)
                 m_tokenStore.Dispose();
+            DisposeOwned();
+        }
+
+        private void DisposeOwned()
+        {
+            foreach (IDisposable owned in m_owned ?? Array.Empty<IDisposable>())
+                owned.Dispose();
         }
 
         public void Dispose()
