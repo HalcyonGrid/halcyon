@@ -96,6 +96,22 @@ namespace Halcyon.Simulator.Tests
                 + "(InWorldz/Halcyon/Startup/RegionModuleCatalog.cs), delete it, or list it in NotInTheCatalogOnPurpose with the reason.");
         }
 
+        /// <summary>
+        /// The stub groups module, which offered one fake group ("Halcyon Testing") when asked for by name, was deleted when groups
+        /// became on by default (brief 38): nothing may bring a second groups implementation back through the catalog by accident.
+        /// </summary>
+        [Test]
+        public void TheStubGroupsModuleIsGone()
+        {
+            string[] stubs = CatalogedTypes().Concat(ModulesInTheAssemblies())
+                .Where(type => type.FullName == "OpenSim.Region.CoreModules.Avatar.Groups.GroupsModule")
+                .Select(type => type.FullName)
+                .Distinct()
+                .ToArray();
+
+            Assert.That(stubs, Is.Empty, "The stub groups module is back; FlexiGroupsModule is the only groups module.");
+        }
+
         [Test]
         public void EveryCatalogEntryIsARegionModule()
         {
