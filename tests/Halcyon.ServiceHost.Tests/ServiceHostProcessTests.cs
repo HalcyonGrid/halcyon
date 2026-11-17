@@ -87,6 +87,30 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void ABackgroundServiceThatThrowsAfterStartUpIsLoggedByTypeAndTheProcessEndsWithExitCodeFour()
+        {
+            ChildProcess process = Start("background-throws", ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 4);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("BackgroundThatThrows").And.Contain("InvalidOperationException"), process.OutputTail());
+        }
+
+        [Test]
+        public async Task ABackgroundServiceThatEndsByCancellationWhenTheServiceStopsIsNotACrash()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("background-ok", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            await Task.Delay(1500);
+            Assert.That(process.HasExited, Is.False, "a background service that is only waiting is not a fault\n" + process.OutputTail());
+
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            Assert.That(process.Output(), Does.Not.Contain("FATAL"));
+        }
+
+        [Test]
         public async Task ARequestThatNeverEndsIsCutOffWhenTheStopTimeoutEndsAndTheStopIsStillClean()
         {
             int port = ChildProcess.FreeTcpPort();

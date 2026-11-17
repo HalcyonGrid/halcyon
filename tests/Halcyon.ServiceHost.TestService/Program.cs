@@ -20,6 +20,9 @@ namespace Halcyon.ServiceHost.TestProcess
     /// <item><c>start-throws-io</c>: the same with an <see cref="IOException"/>, which is not a listen failure either.</item>
     /// <item><c>stop-throws</c>: a hosted service throws in <c>StopAsync</c>.</item>
     /// <item><c>thread-crash</c>: a thread that is not serving a request throws after the service is up.</item>
+    /// <item><c>background-throws</c>: a <see cref="BackgroundService"/> whose <c>ExecuteAsync</c> throws half a second after the service is up
+    /// (a store's reconnect loop that dies): a faulted task, not a thread that throws.</item>
+    /// <item><c>background-ok</c>: a <see cref="BackgroundService"/> that runs until it is told to stop and then ends by cancellation: no fault.</item>
     /// <item><c>hung-request</c>: <c>GET /test/hang</c> never answers (a request in flight when the process is told to stop).</item>
     /// </list>
     /// </summary>
@@ -73,6 +76,12 @@ namespace Halcyon.ServiceHost.TestProcess
                         thread.Start();
                     }, null)));
                     break;
+                case "background-throws":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new BackgroundThatThrows()));
+                    break;
+                case "background-ok":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new BackgroundThatWaits()));
+                    break;
                 case "hung-request":
                     builder.MapRoutes(app => app.MapGet("/test/hang", async (HttpContext context) =>
                     {
@@ -84,6 +93,23 @@ namespace Halcyon.ServiceHost.TestProcess
                     break;
                 default:
                     throw new ArgumentException("Unknown fault " + fault);
+            }
+        }
+
+        private sealed class BackgroundThatThrows : BackgroundService
+        {
+            protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+            {
+                await Task.Delay(500, stoppingToken);
+                throw new InvalidOperationException(Secret);
+            }
+        }
+
+        private sealed class BackgroundThatWaits : BackgroundService
+        {
+            protected override Task ExecuteAsync(CancellationToken stoppingToken)
+            {
+                return Task.Delay(Timeout.Infinite, stoppingToken);
             }
         }
 

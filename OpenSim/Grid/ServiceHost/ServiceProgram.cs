@@ -209,6 +209,18 @@ namespace Halcyon.ServiceHost
 
         private readonly string m_tag;
 
+        internal static ILog Log { get { return m_log; } }
+
+        /// <summary>
+        /// Logs what failed (already text without a message) and ends the process with <see cref="ServiceExitCodes.Crashed"/>, as an unhandled
+        /// exception on a thread would: for a failure the runtime would not see, a hosted service's task that faulted.
+        /// </summary>
+        internal static void Crash(string tag, string what)
+        {
+            m_log.FatalFormat("[{0}]: {1}; the process cannot continue (exit code {2}).", tag, what, ServiceExitCodes.Crashed);
+            Environment.Exit(ServiceExitCodes.Crashed);
+        }
+
         public CrashHandler(string tag)
         {
             m_tag = tag;
@@ -218,9 +230,7 @@ namespace Halcyon.ServiceHost
         private void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
         {
             Exception e = args.ExceptionObject as Exception;
-            m_log.FatalFormat("[{0}]: Unhandled {1} on a thread that was not serving a request; the process cannot continue (exit code {2}).",
-                m_tag, e == null ? "exception" : ExceptionText.Describe(e), ServiceExitCodes.Crashed);
-            Environment.Exit(ServiceExitCodes.Crashed);
+            Crash(m_tag, "Unhandled " + (e == null ? "exception" : ExceptionText.Describe(e)) + " on a thread that was not serving a request");
         }
 
         public void Dispose()
