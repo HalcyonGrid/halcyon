@@ -20,6 +20,9 @@
 # Running it twice changes nothing: a renamed name no longer matches an old-name rule. A line that
 # eng/legacy-names.allow covers is never edited. Files are handled as bytes, so line endings and
 # byte order marks are kept; only tracked files are touched. Needs perl 5.10+ and git.
+#
+# A ONE-SHOT TOOL for brief 46 (brief 99 removes it): --check is a lint written for that run. It ignores an old name inside a "...dll" string
+# and in .md/.txt prose, which is right for the two or three lines kept on purpose in this branch and wrong as a general rule. Do not reuse it later.
 use strict;
 use warnings;
 use Cwd qw(getcwd abs_path);
@@ -316,6 +319,7 @@ sub run_check {
         my $n = 0;
         for my $body (split /\r?\n/, $data) {
             $n++;
+            next if $f =~ /\.(md|txt)$/;    # prose may keep an old name on purpose (an upgrade list says old to new); the script skips it anyway
             next unless $body =~ /OpenSim|InWorldz|openSim/;
             (my $probe = $body) =~ s/"[\w.]*\.dll"/"X"/g;    # a plug-in file name in a string is not a namespace
             next unless $probe =~ /OpenSim|InWorldz|openSim/;

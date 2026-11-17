@@ -119,3 +119,6 @@ bin/Halcyon.sample.toml                                 | "Legacy" \(Match the w
 **/Halcyon.Physics/Docs/README.md                               | InWorldz/InWorldz\.PhysxPhysics                   | K2 | the imported engine's record: where the audited code was
 **/HalcyonConfiguration/ConfigConverter.cs              | (?i)InWorldz                                      | K2 | the converter names the old sections and keys it carries across unchanged, so it can say what ADR 0039 did to each
 tests/Halcyon.Configuration.Tests/ConfigConverterTests.cs | (?i)InWorldz(?!\.Testing)                        | K2 | the tests of those notes
+docs/configuration-migration.md                         | OpenSim\.Framework\.Console\.OpenSimAppender      | K2 | the Upgrading list says which appender type becomes which: the old name must survive the rename script
+docs/configuration-migration.md                         | <logger name="OpenSim\.Region                     | K2 | the Upgrading list names the old logger prefix an operator's filter matches
+docs/lsl-string-codec.md                                | is an InWorldz-era extension                      | K2 | where the function came from
