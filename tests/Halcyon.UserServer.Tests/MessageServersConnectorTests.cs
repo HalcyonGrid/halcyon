@@ -168,6 +168,22 @@ namespace Halcyon.UserServer.Tests
             Assert.That(await Eventually(() => good.Got("/xmlrpc/process_region_shutdown"), TimeSpan.FromSeconds(15)), Is.True, "within the 6 second timeout of the hung one, plus a margin");
         }
 
+        [Test]
+        public async Task TheNoticeQueueIsBoundedAndTheOldestAreDroppedWithOneLogLine()
+        {
+            using FakeMessagingServer hung = new FakeMessagingServer { Behaviour = FakeMessagingServer.Mode.Hang };
+            Assert.That(m_registry.Register(Hostile(hung.Uri)), Is.EqualTo(RegistryOutcome.Done));
+            using LogCapture log = new LogCapture();
+
+            Notify(m_connector);
+            Assert.That(await Eventually(() => hung.Requests.Count == 1, TimeSpan.FromSeconds(5)), Is.True, "the loop is busy with the first notice");
+            for (int i = 0; i < 1500; i++)
+                Notify(m_connector);
+
+            Assert.That(m_connector.PendingNotices, Is.EqualTo(1000));
+            Assert.That(log.Warnings.Count(w => w.Contains("notices") && w.Contains("dropped")), Is.EqualTo(1), "one line for the whole overflow: " + string.Join("\n", log.Warnings));
+        }
+
         [TestCase("http://127.0.0.1/x:y")]
         [TestCase("http://msg.example:8006/a:b/c")]
         [TestCase("http://msg.example:8006/?q=1")]

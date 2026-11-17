@@ -13,6 +13,9 @@ namespace Halcyon.UserServer.Tests
         private readonly Dictionary<string, string> m_rows = new Dictionary<string, string>();
 
         public int Reads;
+
+        /// <summary>Runs when a read is about to fail: a database that takes its time to fail.</summary>
+        public Action BeforeFailing;
         public List<string[]> Writes = new List<string[]>();
         public Exception FailWith;
 
@@ -41,7 +44,10 @@ namespace Halcyon.UserServer.Tests
         {
             Reads++;
             if (FailWith != null)
+            {
+                BeforeFailing?.Invoke();
                 throw FailWith;
+            }
             Dictionary<string, string> answer = names.Where(m_rows.ContainsKey).ToDictionary(n => n, n => m_rows[n]);
             WhileReading?.Invoke();
             return answer;
@@ -332,6 +338,22 @@ namespace Halcyon.UserServer.Tests
             m_time.Advance(TimeSpan.FromSeconds(3));
             _ = m_a.Level;
             Assert.That(m_table.Reads, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TheRetryGapRunsFromTheEndOfAFailureSoADatabaseThatTakes5SecondsToFailIsNotAskedAgainByTheNextLogin()
+        {
+            _ = m_a.Level;
+            m_table.FailWith = new InvalidOperationException("MySQL is away");
+            m_table.BeforeFailing = () => m_time.Advance(TimeSpan.FromSeconds(5));
+            m_time.Advance(Cache);
+            m_table.Reads = 0;
+
+            _ = m_a.Level;
+            _ = m_a.Level;
+            _ = m_a.Level;
+
+            Assert.That(m_table.Reads, Is.EqualTo(1), "every login would otherwise wait 5 seconds for the same failure");
         }
 
         [Test]

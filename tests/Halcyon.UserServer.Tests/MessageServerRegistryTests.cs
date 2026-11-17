@@ -19,6 +19,9 @@ namespace Halcyon.UserServer.Tests
         }
 
         public bool Down;
+
+        /// <summary>Runs when a call is about to fail because the store is down: a store that takes its time to fail.</summary>
+        public Action BeforeFailing;
         public int Lists;
         public int Writes;
 
@@ -45,7 +48,10 @@ namespace Halcyon.UserServer.Tests
         {
             Lists++;
             if (Down)
+            {
+                BeforeFailing?.Invoke();
                 throw new SharedStoreUnavailableException();
+            }
             IReadOnlyList<MessageServerInfo> answer = m_inner.ListLive();
             WhileReading?.Invoke();
             return answer;
@@ -364,6 +370,22 @@ namespace Halcyon.UserServer.Tests
             m_time.Advance(TimeSpan.FromSeconds(3));
             m_b.Current();
             Assert.That(m_storeB.Lists, Is.EqualTo(2), "and one more after it");
+        }
+
+        [Test]
+        public void TheRetryGapRunsFromTheEndOfAFailureNotFromItsStartSoAStoreThatTakes5SecondsToFailIsNotAskedAgainAtOnce()
+        {
+            m_b.Current();
+            m_storeB.Down = true;
+            m_storeB.BeforeFailing = () => m_time.Advance(TimeSpan.FromSeconds(5));
+            m_time.Advance(Cache);
+            m_storeB.Lists = 0;
+
+            m_b.Current();
+            m_b.Current();
+            m_b.Current();
+
+            Assert.That(m_storeB.Lists, Is.EqualTo(1), "one slow failure, then the gap: not one 5 second wait for every notice");
         }
 
         [Test]

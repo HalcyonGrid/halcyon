@@ -407,6 +407,12 @@ namespace OpenSim.Grid.UserServer.Modules
             }
         }
 
+        /// <summary>Notices waiting to be sent.</summary>
+        internal int PendingNotices
+        {
+            get { return int.MaxValue; }
+        }
+
         private long m_lastOddFailureLogged = long.MinValue;
 
         /// <summary>
