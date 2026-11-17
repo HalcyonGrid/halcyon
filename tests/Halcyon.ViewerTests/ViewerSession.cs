@@ -130,9 +130,11 @@ namespace Halcyon.IntegrationTests.Viewer
         /// event queue polling.
         /// </summary>
         /// <param name="start">"last", "home" or a <c>uri:Region&amp;x&amp;y&amp;z</c> start location.</param>
-        public static async Task<ViewerSession> LogIn(ViewerWorld world, ViewerAccount account, string start = "last")
+        /// <param name="prepare">Called with the new client before it logs in, to hook an event that fires during the login (an offline message arrives within moments of it).</param>
+        public static async Task<ViewerSession> LogIn(ViewerWorld world, ViewerAccount account, string start = "last", Action<GridClient> prepare = null)
         {
             ViewerSession session = new ViewerSession { World = world, Account = account, Client = new GridClient() };
+            prepare?.Invoke(session.Client);
 
             try
             {

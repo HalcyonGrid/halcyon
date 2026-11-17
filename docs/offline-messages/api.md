@@ -162,6 +162,19 @@ Messages come back in `id` order **within one claim**. The id is assigned when t
 was released, or whose lease lapsed, comes back with a later claim, after the messages that were claimed after it. Rows the toolkit wrote get their ids in an unspecified order when the table is
 upgraded, so order holds for rows the service writes, not for rows it finds.
 
+## The region's side
+
+`OfflineMessageModule` (a region module) speaks this protocol when `[Messaging] OfflineMessageService` (the base address, or the balancer's) and `OfflineMessageToken` are set; `OfflineMessageURL` keeps the website toolkit's XML
+protocol, and **setting both is a conflict** (the module does not run and the log names both keys; neither set is off, with a warning that names both). What the region does, and what it must:
+
+- **A store is one call, in the background, never retried** (the sender's thread does not wait for it): the region applies the allow-list first, calls `store`, and tells the sender "Message saved.", "Message not saved: their mailbox
+  is full.", "...too many messages sent, try later." or "Message not saved". A failed call is one warning with the agent id and the exception's type, never the address or the token.
+- **Nothing is claimed before the agent is a root agent.** At login the module waits (no thread held) for the avatar to become a root agent in one of its scenes, for the client to close (then it claims nothing), or for
+  `OfflineMessageRootWaitSeconds` (60; then it claims nothing and says so). It then claims, hands each message to the scene's event manager **in order**, collects the ids it handed over and the ids whose handler threw, and calls `ack`
+  with `delivered` and `failed`. It **claims again until a claim adds no message it has not already handed over at this login** (a mailbox can hold more than `claim_batch`; a message that comes back after a failure is released, not
+  delivered twice), at most 20 claims, and **once more after 30 seconds** for a message stored while the first pass ran. A failed `ack` is one warning: the rows keep their lease and come back at the next login.
+- The legacy path gets the same wait (the page deletes what it returns), a 15-second timeout, and a log line that the page may have deleted the queue when it cannot read a reply.
+
 ## Trust model
 
 **One token opens every mailbox.** `claim` and `ack` take any `agentId`: nothing ties the caller to a login. A caller with the token (a region, a leaked token, a compromised region) can read any resident's waiting
