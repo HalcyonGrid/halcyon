@@ -62,6 +62,8 @@ namespace Halcyon.IntegrationTests
 
         public const int SigTerm = 15;
 
+        public const int SigInt = 2;
+
         /// <summary>Sends a signal to the process, as kill(2) does. Linux and macOS only.</summary>
         public void Signal(int signal)
         {
