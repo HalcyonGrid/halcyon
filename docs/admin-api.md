@@ -3,8 +3,8 @@
 For grid operators and whoever writes a grid website or a script against Halcyon. The `/v1` HTTP/JSON API that replaces the
 remote console, the XML-RPC remote admin and their JWTs (decision: [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md); the
 assembly: [ADR 0031](adr/0031-admin-api-assembly.md)). Its settings are `[AdminApi]` in [configuration.md](configuration.md#adminapi),
-which also says what the RESP server must be. This page grows with the API: the console routes, setting up a store on each
-platform and the examples come with later stages of the work.
+which also says what the RESP server must be. This page grows with the API: setting up a store on each platform and the
+examples come with a later stage of the work.
 
 ## Concepts
 
@@ -100,8 +100,8 @@ the API on), to tell a god-level change from any other; a process without the AP
 
 | Scope | Allows |
 | --- | --- |
-| `console:execute` | Running console commands (`POST /v1/console/commands`, a later stage) |
-| `console:read` | Reading console output (`GET /v1/console/stream`, a later stage) |
+| `console:execute` | Running a console command (`POST /v1/console/commands`) |
+| `console:read` | Reading the console's output (`GET /v1/console/stream`) |
 | `regions:read`, `regions:write` | Region definitions (a later brief) |
 | `users:read`, `users:write` | Accounts (a later brief) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
@@ -146,11 +146,77 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/tokens[?user=<id>]` | `tokens:admin` | A user's live tokens (the caller's own by default), oldest first: labels, scopes, expiry, last use (to within a minute). For display: best effort |
 | `DELETE /v1/tokens/{id}` | `tokens:admin` | Revokes one token by its identifier; `404` when no live token has it |
 | `POST /v1/tokens/revoke-all?user=<id>` | `tokens:admin` | Revokes every token of that user issued until now, service tokens they made included; logins afterwards work |
+| `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
+| `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 
-Which process serves what: the **user server** serves `auth` and `tokens` (the accounts are there); the **grid server** and a
-**grid region** serve `tokens`; a **standalone simulator** serves `auth` and `tokens`. With `token_store = "resp"` shared by
-all of them, a token from the user server's login works on every process.
+Which process serves what: the **user server** serves `auth`, `tokens` and `console` (the accounts are there); the **grid
+server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, `tokens` and `console`.
+With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
+`console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
+the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
 
 Every error is `{"error": "code", "message": "..."}`: `invalid_request` (`400`), `token_in_query` (`400`),
 `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden` and `scope_not_held` (`403`), `not_found` (`404`),
-`too_many_requests` (`429`), `unavailable` (`503`).
+`console_busy` (`409`), `too_many_requests` (`429`), `unavailable` (`503`).
+
+## The console
+
+These two routes replace the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
+`Console.Command`. They are the local console's commands, the same ones an operator types; `help all` lists them.
+
+**Running a command** (`POST /v1/console/commands`). The line is run as the console runs a typed line (`RunCommand`: an
+abbreviation that fits one command runs it), on a thread of its own, and the answer waits for it, up to 30 seconds. Commands
+from the API run **one at a time** on a process: a second one waits up to five seconds for the first, then gets `409
+console_busy` with `Retry-After: 1`. (A command typed at the terminal meanwhile is not held back, as it never was.) The answer:
+
+- `status`: `completed` (the line named a command, which ran and returned); `unknown_command` (it named none, or an
+  abbreviation that fits several; nothing ran); `needs_input` (the command asked a question, as `create user` without its
+  arguments does: the API cannot answer one, so the prompt fails the command instead of waiting for, or taking, what the operator
+  types; give every argument on the line, and `message` says what was asked); `failed` (the command threw: `message` names the
+  exception's type, the process's log says where, and neither shows its text, which may quote the arguments); `running` (it had
+  not returned after 30 seconds and carries on, or the process began stopping, as `quit` makes it: the answer still comes back).
+  The console has no exit codes, so this is all it can tell: a command that reports a failure by writing a line reports
+  `completed`, and its line says what went wrong.
+- `output`: **the lines the command's own work wrote** to the console while it ran, log lines of that work included. They are
+  told apart from everything else the process writes at the same time by a scope that follows the command's thread and the work it
+  starts (`AsyncLocal`), so a log line of another thread, written meanwhile, does not end up in the answer. **Where the output is
+  not complete:** a command that hands work to a thread it did not start (the scene's heartbeat, a timer, a queue that already
+  exists), or that keeps working after the answer (`running`), writes those lines to the console only: they are in the stream,
+  not in the answer. `quit` is like that: its answer, `running`, holds what it wrote before the process began to stop. At most 10,000 lines or a million characters; `truncated` says when
+  there were more.
+- `message`: a sentence for people.
+
+The audit line names the administrator **by id**, the kind of token and its identifier, and the command **by its first word
+only when that is a command's name** (`"alert"`); never the rest of the line, which can hold a password (`create user`) or a
+name. A service token's id is its creator's, so the line names the person who made the token (see above).
+
+**The stream** (`GET /v1/console/stream`) is [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+(`text/event-stream`), which a browser's `EventSource` reads (with the token in the `Authorization` header: `EventSource`
+cannot set one, so use a fetch-based reader, or `curl -N`):
+
+```
+: console stream
+
+id: 5e1f09a2-1041
+data: {"line":1041,"text":"[SCENE]: Region Test Region A started"}
+
+event: gap
+data: {"missed":250}
+
+: heartbeat
+```
+
+- It starts with the **scrollback**, the last 1,000 lines the process wrote (as the remote console kept), then each line as it
+  is written. Each line's `id` is `<run>-<line>`: `run` tells this run of the process from an earlier one, `line` counts from 1.
+- **Resume** with `Last-Event-ID: <id>` (an `EventSource` sends it by itself when it reconnects): the lines after that one. If
+  some are no longer kept, or a reader fell more than 1,000 lines behind, an `event: gap` says how many were missed; after
+  a restart of the process (an id of another run) it says `{"missed": null}` and the whole scrollback follows.
+- A **heartbeat** comment every 15 seconds, and at each one **the token is checked again**: a token that was revoked (one by
+  one, or all of a user's by the marker), has expired, or a token store that cannot be reached, **ends the stream** at the next
+  heartbeat at the latest; reconnecting with that token gets the usual `401`. A validation is a use, so an open stream keeps a
+  login's idle timeout from lapsing, never past its absolute cap.
+- It ends when the client goes or the process stops. At most 16 streams are open on one process; past that, `503`.
+- A line longer than 8,192 characters is cut (`[cut]`).
+
+Every line the process writes to its console is in the stream, which is what an operator at the terminal sees: its log lines
+and every command's output, typed or sent through the API.

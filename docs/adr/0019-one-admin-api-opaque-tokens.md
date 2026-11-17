@@ -102,3 +102,26 @@ Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi
   it; the docs tell operators to revoke by hand. A process whose API is off has no store and writes no marker. **A revocation the store
   cannot take** (it is away) is recorded with the time of the change in the core database and written with that time once the store
   answers, and at the next start (review F4): while the store is down no token can be validated at all.
+
+## Implementation note (2026-11-16, handoff brief 10 stage 4; for the owner to confirm)
+
+The console routes (`InWorldz/Halcyon.AdminApi/Consoles/`, [docs/admin-api.md](../admin-api.md#the-console)), served by the
+simulator, the user server and the grid server, each for its own console:
+
+- **Per-command output by correlation, not by refactor.** A command's answer holds the lines written, through the console's
+  output event, by the thread it runs on and the work that thread starts (an `AsyncLocal` scope); lines of other threads are not
+  in it. Work handed to a thread the command did not start, or done after the answer, reaches the stream only. To make the event
+  carry every line, the plain console (`TERM=dumb`) now raises it, and so do `Notice`, `Warn` and the like, which bypassed it.
+- **The console has no exit codes**, so the status is what it can tell: `completed`, `unknown_command` (`RunCommand` now says
+  whether the line named a command), `needs_input`, `failed` or `running`.
+- **No prompt reads the terminal for the API.** A command that asks a question fails with `needs_input` instead, so an API call
+  can neither hang on standard input nor take what the operator types.
+- **One API command at a time per process** (`409 console_busy` after five seconds), waited for up to 30 seconds; the local
+  console is not held back, as the XML-RPC remote admin did not hold it back either.
+- **The stream re-checks its token at every heartbeat** (15 seconds), so a revocation ends it within that time, and the check
+  is the ordinary validation (a store that cannot be reached ends it too: fail closed). Resume uses `Last-Event-ID` against the
+  1,000-line scrollback; ids carry a per-run tag, so an id from before a restart is recognised as such.
+- **Nothing logs a command line**: the audit line has the user id, the token's identifier and the command's first word when that
+  is a command's name. A failed command's exception is logged by type and stack, without its message.
+- **The listener stops gracefully** (five seconds): a `quit` sent through the API gets its answer, and open streams end, before
+  the process exits.
