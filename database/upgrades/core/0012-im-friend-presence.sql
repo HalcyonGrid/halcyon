@@ -1,4 +1,4 @@
--- Core upgrade 11: the instant-message bridge's view of who a resident may see online (handoff brief 41 stage 2 item 2; ADR messaging/0001, docs/in-world-messaging.md section 10).
+-- Core upgrade 12: the instant-message bridge's view of who a resident may see online (handoff brief 41 stage 2 item 2; ADR messaging/0001, docs/in-world-messaging.md section 10).
 --
 -- Presence for friends on a resident's phone needs two things the bridge must not be granted tables for: whether a friend is online (`agents.agentOnline`, in a table that also holds the
 -- session ids, the secure session ids and the addresses of every logged-in agent) and who a resident's friends are (`userfriends`, the whole friend graph of the grid). This view is the

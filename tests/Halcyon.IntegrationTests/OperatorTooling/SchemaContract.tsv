@@ -13,6 +13,9 @@
 # display name is longer than a legacy name). The table also gains id (the primary key, after the last column), expiresAt, claimId, claimUntil and
 # attempts, and a new table offlinesenderrate: additions, so they are not listed here. The toolkit's count, insert, select and delete name their
 # columns and run unchanged against it (OfflineMessagesTests runs the four verbatim).
+# Changed on purpose 2026-11-17 (brief 35 stage 2, core upgrade 11): core agents agentIP was varchar(16), now varchar(45) (a widening: an IPv6 client address is up to 39
+# characters, 45 with the dotted form of a mapped one, and the user server stores the client address a load balancer forwards). The toolkit writes an IPv4 address
+# into it, which the wider column holds (WebsiteAccountTests inserts an agents row verbatim).
 rdb	land	UUID	varchar(255)
 rdb	land	RegionUUID	varchar(255)
 rdb	land	LocalLandID	int
@@ -191,7 +194,7 @@ rdb	regionsettings	covenantTimeStamp	int unsigned
 core	agents	UUID	varchar(36)
 core	agents	sessionID	varchar(36)
 core	agents	secureSessionID	varchar(36)
-core	agents	agentIP	varchar(16)
+core	agents	agentIP	varchar(45)
 core	agents	agentPort	int
 core	agents	agentOnline	tinyint
 core	agents	loginTime	int

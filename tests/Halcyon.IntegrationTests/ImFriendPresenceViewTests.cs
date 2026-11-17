@@ -10,7 +10,7 @@ using static Halcyon.IntegrationTests.OfflineTestSupport;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The view <c>im_friend_presence</c> (core upgrade 11, brief 41 stage 2 item 2) against the real schema: a row is a friendship that both directions of <c>userfriends</c> hold, with the friend's
+    /// The view <c>im_friend_presence</c> (core upgrade 12, brief 41 stage 2 item 2) against the real schema: a row is a friendship that both directions of <c>userfriends</c> hold, with the friend's
     /// name words, and <c>online</c> is 1 only when the friend is logged in (<c>agents.agentOnline</c>) and has granted the resident the right to see them online (bit 1 of the friend's
     /// <c>friendPerms</c> towards the resident, <c>FriendRights.CanSeeOnline</c>). The bridge's database account reads the view and no base table that holds sessions or the friend graph. The
     /// bridge's two reads over it (<c>GetOnlineFriendsOfLinkedAsync</c>, <c>GetFriendAsync</c>) are run against the same rows.

@@ -150,6 +150,9 @@ namespace OpenSim.Framework
 
         public bool IsTrustedPeer(IPEndPoint endPoint)
         {
+            // A trusted proxy that did not say who called (ForwardedAddress.Resolve, brief 35 stage 2): nobody is trusted, a "*" line included.
+            if (ForwardedAddress.IsUnknown(endPoint)) return false;
+
             lock (_lock)
             {
                 if (_trustAll) return true;
@@ -168,6 +171,8 @@ namespace OpenSim.Framework
 
         public bool IsTrustedPeer(string peer)
         {
+            if (peer == ForwardedAddress.Unknown.ToString()) return false;
+
             lock (_lock)
             {
                 if (_trustAll) return true;

@@ -134,9 +134,40 @@ namespace OpenSim.Framework.Servers.HttpServer
             get { return Url.AbsolutePath; }
         }
 
-        public IPEndPoint RemoteIPEndPoint 
+        private IPEndPoint m_clientEndPoint;
+
+        /// <summary>
+        /// The address of the caller: the TCP peer, unless a server that lists trusted proxies (<see cref="ResolveClient"/>, brief 35 stage 2) found
+        /// the real client behind one. Every handler that decides by address reads it here, and nothing else reads the peer or the header.
+        /// </summary>
+        public IPEndPoint RemoteIPEndPoint
         {
-            get { return (Request.RemoteEndPoint); }
+            get { return m_clientEndPoint ?? Request.RemoteEndPoint; }
+        }
+
+        /// <summary>
+        /// Works out the client behind the trusted proxies of the server that took the request (<see cref="ForwardedAddress.Resolve"/>), once,
+        /// before any handler runs. With no proxies this does nothing, and <see cref="RemoteIPEndPoint"/> is the peer as it always was.
+        /// </summary>
+        public ForwardedOutcome ResolveClient(TrustedProxies proxies)
+        {
+            if (proxies == null || proxies.Count == 0)
+                return ForwardedOutcome.NotBehindProxy;
+
+            try
+            {
+                // The values of every occurrence of the header; Resolve ignores them unless the peer is a trusted proxy.
+                ForwardedResult result = ForwardedAddress.Resolve(Request.RemoteEndPoint, Request.Headers.GetValues(ForwardedAddress.HeaderName), proxies);
+
+                m_clientEndPoint = result.Endpoint;
+                return result.Outcome;
+            }
+            catch (Exception)
+            {
+                // Whatever went wrong, nobody is trusted on the strength of it.
+                m_clientEndPoint = new IPEndPoint(ForwardedAddress.Unknown, 0);
+                return ForwardedOutcome.NoUsableHeader;
+            }
         }
 
         public string UserAgent 

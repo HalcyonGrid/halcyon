@@ -100,7 +100,9 @@ namespace Halcyon.IntegrationTests
         /// Starts the user server alone (nothing in the test needs the grid or messaging server) with environment variables added, so the admin API
         /// (which a grid server reads from the environment only) can be switched on. The grid and messaging servers are not started.
         /// </summary>
-        public static async Task<TestGrid> StartUserServerOnly(IDictionary<string, string> environment)
+        /// <param name="prepareDirectory">Called with the user server's working directory before it starts, to put a file there (<c>trustednetworks.txt</c>, <c>bans.txt</c>), or null.</param>
+        /// <param name="console">Run it with its console reading standard input, so that <see cref="CreateUser"/> works.</param>
+        public static async Task<TestGrid> StartUserServerOnly(IDictionary<string, string> environment, Action<string> prepareDirectory = null, bool console = false)
         {
             TestGrid grid = new TestGrid
             {
@@ -108,7 +110,7 @@ namespace Halcyon.IntegrationTests
             };
             try
             {
-                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), false, null, environment);
+                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), console, null, environment, prepareDirectory);
                 await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
             }
             catch
@@ -227,10 +229,12 @@ namespace Halcyon.IntegrationTests
         /// <summary>Starts one grid server (or the user server) in a directory of its own with the configuration it reads.</summary>
         /// <param name="configureToml">Changes to the Halcyon.toml the process reads, or null.</param>
         /// <param name="environment">Environment variables to add for the process (<c>HALCYON__SECTION__KEY</c>), or null.</param>
+        /// <param name="prepareDirectory">Called with the process's working directory before it starts (to write <c>trustednetworks.txt</c> or <c>bans.txt</c>), or null.</param>
         public ChildProcess StartGridServer(string project, string configFileName, string configuration, bool console = false, Action<ConfigSource> configureToml = null,
-            IDictionary<string, string> environment = null)
+            IDictionary<string, string> environment = null, Action<string> prepareDirectory = null)
         {
             string directory = NewDirectory("halcyon-grid-" + project + "-");
+            prepareDirectory?.Invoke(directory);
 
             File.WriteAllText(Path.Combine(directory, configFileName), configuration);
 

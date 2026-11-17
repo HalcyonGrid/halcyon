@@ -48,7 +48,7 @@ namespace Halcyon.ImBridge.Data
     /// (AGENTS.md rule 2: there is one store, a fake is a test class). A failure is the driver's exception, which the caller logs by type only: its message carries SQL and values.
     /// <para>
     /// The grants that make it least-privilege are in docs/in-world-messaging.md: <c>SELECT</c> on the view <c>im_account_state</c> (core upgrade 10: the id, the two name words and whether the
-    /// account is blocked) and on <c>mutelist</c>; <c>SELECT</c> on the view <c>im_friend_presence</c> (core upgrade 11: friendships and who may be seen online, so no grant on <c>agents</c> or <c>userfriends</c>); <c>SELECT</c>, <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c> on <c>im_links</c>. <b>No grant on <c>users</c></b>: no password hash, salt or email address
+    /// account is blocked) and on <c>mutelist</c>; <c>SELECT</c> on the view <c>im_friend_presence</c> (core upgrade 12: friendships and who may be seen online, so no grant on <c>agents</c> or <c>userfriends</c>); <c>SELECT</c>, <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c> on <c>im_links</c>. <b>No grant on <c>users</c></b>: no password hash, salt or email address
     /// is readable by this process.
     /// </para>
     /// </summary>

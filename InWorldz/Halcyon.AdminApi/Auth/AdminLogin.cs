@@ -156,6 +156,12 @@ namespace Halcyon.AdminApi.Auth
             m_settings = settings ?? throw new ArgumentNullException(nameof(settings));
         }
 
+        /// <summary>
+        /// The proxies whose forwarded-for header the login believes about who is calling (brief 35 stage 2: the process's <c>[UserServer] trusted_proxies</c>),
+        /// so that the throttle counts the client and not the balancer. None by default: the connection's own address.
+        /// </summary>
+        public OpenSim.Framework.TrustedProxies TrustedProxies { get; set; } = OpenSim.Framework.TrustedProxies.None;
+
         /// <summary>The least a failed login takes. Tests shorten it.</summary>
         public TimeSpan FailureFloor { get; set; } = DefaultFailureFloor;
 

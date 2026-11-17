@@ -195,7 +195,7 @@ namespace OpenSim.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
             System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup> adminApiGroups = new System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup>
             {
-                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
+                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies }),
                 Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
             };
@@ -239,6 +239,23 @@ namespace OpenSim.Grid.UserServer
             if (m_profileCacheSeconds < 0 || m_profileCacheSeconds > UserDataCaching.MaxUserServerProfileSeconds)
                 throw new InvalidOperationException("[UserServer] profile_cache_seconds is " + m_profileCacheSeconds
                     + "; it must be from 0 to " + UserDataCaching.MaxUserServerProfileSeconds + " (0 keeps no profile in memory).");
+
+            // Behind a layer-7 balancer every caller comes from the balancer's address, which the trusted-network checks of 31 handlers would
+            // believe. A balancer listed here is believed about who called, in X-Forwarded-For (ForwardedAddress: the rightmost entry that is
+            // not itself a listed proxy); no other peer's header is read. Empty (the default) believes no header. An invalid entry stops the start.
+            try
+            {
+                m_httpServer.TrustedProxies = TrustedProxies.Parse(defaultConfig.Configs["UserServer"]?.GetString("trusted_proxies", String.Empty));
+            }
+            catch (FormatException e)
+            {
+                throw new InvalidOperationException(e.Message, e);
+            }
+
+            m_log.InfoFormat(m_httpServer.TrustedProxies.Count == 0
+                ? "[STARTUP]: Client addresses: X-Forwarded-For is not believed ([UserServer] trusted_proxies is empty); every caller is the TCP peer"
+                : "[STARTUP]: Client addresses: X-Forwarded-For is believed from {0} trusted proxy address or range entries ([UserServer] trusted_proxies)",
+                m_httpServer.TrustedProxies.Count);
 
             // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
             Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));

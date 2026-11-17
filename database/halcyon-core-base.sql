@@ -102,7 +102,7 @@ CREATE TABLE `agents` (
   `UUID` varchar(36) NOT NULL,
   `sessionID` varchar(36) NOT NULL,
   `secureSessionID` varchar(36) NOT NULL,
-  `agentIP` varchar(16) NOT NULL,
+  `agentIP` varchar(45) NOT NULL,
   `agentPort` int(11) NOT NULL,
   `agentOnline` tinyint(4) NOT NULL,
   `loginTime` int(11) NOT NULL,
@@ -1190,11 +1190,11 @@ SELECT
 FROM `users`;
 
 --
--- View `im_friend_presence` (core upgrade 11, handoff brief 41 stage 2, ADR messaging/0001)
+-- View `im_friend_presence` (core upgrade 12, handoff brief 41 stage 2, ADR messaging/0001)
 --
 -- The instant-message bridge's view of who a resident may see online: a friendship both directions of which exist in `userfriends`, the friend's two name words, and whether the friend is
 -- logged in and has granted the resident the right to see them online (FriendRights.CanSeeOnline), so the bridge's database account needs no grant on `agents` (session ids, addresses) or
--- `userfriends` (the friend graph). See database/upgrades/core/0011; ImFriendPresenceViewTests holds it to those rules.
+-- `userfriends` (the friend graph). See database/upgrades/core/0012; ImFriendPresenceViewTests holds it to those rules.
 --
 
 CREATE OR REPLACE SQL SECURITY DEFINER VIEW `im_friend_presence` AS
@@ -1234,7 +1234,8 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 8, 'region-definitions', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 9, 'im-links', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 10, 'im-account-state', UTC_TIMESTAMP());
-INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 11, 'im-friend-presence', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 11, 'agent-ip-width', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 12, 'im-friend-presence', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
