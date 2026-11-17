@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -117,6 +118,7 @@ namespace Halcyon.IntegrationTests
             using HttpResponseMessage stream = await http.SendAsync(streamRequest, HttpCompletionOption.ResponseHeadersRead);
             Assert.That(stream.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             using StreamReader events = new StreamReader(await stream.Content.ReadAsStreamAsync(), Encoding.UTF8);
+            StringBuilder streamed = new StringBuilder();
 
             using (HttpRequestMessage run = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "show regions" }))
             using (HttpResponseMessage ran = await http.SendAsync(run))
@@ -128,12 +130,33 @@ namespace Halcyon.IntegrationTests
                 Assert.That(result.GetProperty("output").GetRawText(), Does.Contain("Integration Test Region"), body);
             }
 
+            // A setting that holds a secret (its name says so) is redacted in the API's output, and what only the terminal may run is refused.
+            using (HttpRequestMessage config = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "config get AdminApi resp_connection" }))
+            using (HttpResponseMessage got = await http.SendAsync(config))
+            {
+                string body = await got.Content.ReadAsStringAsync();
+                Assert.That(got.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+                Assert.That(body, Does.Contain("resp_connection: [redacted]"), body);
+                Assert.That(body, Does.Not.Contain(resp), "the value of a connection setting is in the answer");
+            }
+            foreach (string refused in new[] { "config set Startup something else", "config save", "command-script /nonexistent", "conf se Startup something else" })
+            {
+                using HttpRequestMessage forbidden = With(HttpMethod.Post, "/v1/console/commands", token, new { command = refused });
+                using HttpResponseMessage answer = await http.SendAsync(forbidden);
+                string body = await answer.Content.ReadAsStringAsync();
+                Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), refused + ": " + body);
+                Assert.That(body, Does.Contain("forbidden_command"), refused + ": " + body);
+            }
+
             // The same line arrives on the stream (after the scrollback of start-up's lines).
             using (CancellationTokenSource seen = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
             {
                 string line;
                 do
+                {
                     line = await events.ReadLineAsync(seen.Token);
+                    streamed.AppendLine(line);
+                }
                 while (line != null && !(line.StartsWith("data: ", StringComparison.Ordinal) && line.Contains("Region Name: Integration Test Region")));
                 Assert.That(line, Is.Not.Null, "the stream ended before the command's line");
             }
@@ -153,9 +176,9 @@ namespace Halcyon.IntegrationTests
                 bool ended = false;
                 try
                 {
-                    while (await events.ReadLineAsync(ends.Token) != null)
-                    {
-                    }
+                    string rest;
+                    while ((rest = await events.ReadLineAsync(ends.Token)) != null)
+                        streamed.AppendLine(rest);
                     ended = true;
                 }
                 catch (IOException)
@@ -168,6 +191,10 @@ namespace Halcyon.IntegrationTests
                 }
                 Assert.That(ended, Is.True, "the stream kept going with a revoked token");
             }
+
+            // What the stream carried (the scrollback and the live lines) never held the value of the secret setting.
+            Assert.That(streamed.ToString(), Does.Contain("resp_connection: [redacted]"), "the stream carried the command's line");
+            Assert.That(streamed.ToString().Split('\n').Where(l => l.Contains("resp_connection")), Has.All.Not.Contain(resp), "the stream carried a connection setting's value");
 
             string output = m_simulator.Output();
             Assert.That(output, Does.Not.Contain(token), "the token was logged");

@@ -64,7 +64,27 @@ namespace Halcyon.AdminApi.Tests
                     Auth.Api.Server.Dispose();
                 });
 
+                // What only the terminal may run (the simulator registers the same three), and what shows a secret.
+                Console.Commands.AddCommand("test", false, "config set", "config set <section> <key> <value>", "Sets", (module, args) => Ran("config set"));
+                Console.Commands.AddCommand("test", false, "config save", "config save", "Saves", (module, args) => Ran("config save"));
+                Console.Commands.AddCommand("test", false, "command-script", "command-script <file>", "Runs a file", (module, args) => Ran("command-script"));
+                foreach (string restricted in new[] { "config set", "config save", "command-script" })
+                    Console.Commands.RestrictToTerminal(restricted);
+                Console.Commands.AddCommand("test", false, "config get", "config get <key> <value>", "Shows a setting", (module, args) =>
+                    Console.Notice("{0}", new object[] { "CONFIG GET " + args[3] + ": " + ConsoleRedaction.Value(args[3], args[4]) }));
+                Console.Commands.AddCommand("test", false, "caps", "caps <path>", "Shows a capability", (module, args) =>
+                    Console.Output("seed " + ConsoleRedaction.Secret(args[1])));
+
                 Auth = new AuthFixture(moreGroups: new[] { ConsoleRoutes.Group(Console, options ?? Fast()) });
+            }
+
+            /// <summary>The commands that ran, by name, among those that only the terminal may run.</summary>
+            public readonly List<string> TerminalOnlyRan = new List<string>();
+
+            private void Ran(string command)
+            {
+                lock (TerminalOnlyRan)
+                    TerminalOnlyRan.Add(command);
             }
 
             public async Task<string> ServiceToken(string owner, params string[] scopes)
@@ -312,6 +332,74 @@ namespace Halcyon.AdminApi.Tests
             }
             lock (all)
                 Assert.That(all, Does.Not.Contain("said no"), "nothing ran");
+        }
+
+        [TestCase("config set Db password hunter2")]
+        [TestCase("config save")]
+        [TestCase("command-script /tmp/commands.txt")]
+        [TestCase("conf se Db password hunter2")]
+        [TestCase("command-s /tmp/commands.txt")]
+        public async Task ACommandOnlyTheTerminalMayRunIsRefusedAndNothingRuns(string command)
+        {
+            using ConsoleFixture fixture = new ConsoleFixture();
+            string token = await fixture.Auth.TokenFor("Grid Owner");
+            using LogCapture log = new LogCapture();
+
+            (HttpStatusCode status, JsonElement body) = await fixture.Run(token, command);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(body.GetProperty("error").GetString(), Is.EqualTo(ConsoleRoutes.ForbiddenCommand));
+            Assert.That(body.GetProperty("message").GetString(), Does.Contain("only be run at the console"));
+            Assert.That(body.GetRawText(), Does.Not.Contain("hunter2"), "the arguments are not echoed");
+            lock (fixture.TerminalOnlyRan)
+                Assert.That(fixture.TerminalOnlyRan, Is.Empty, "nothing ran");
+            Assert.That(String.Join("\n", log.Lines), Does.Not.Contain("hunter2"));
+
+            // The same commands at the terminal run as ever, and a command beside them is not affected by the refusal.
+            Assert.That(fixture.Console.RunCommand(command), Is.True);
+            lock (fixture.TerminalOnlyRan)
+                Assert.That(fixture.TerminalOnlyRan, Has.Count.EqualTo(1));
+            (HttpStatusCode next, JsonElement allowed) = await fixture.Run(token, "config get Db host db.example");
+            Assert.That(next, Is.EqualTo(HttpStatusCode.OK), "the gate is released after a refusal");
+            Assert.That(Output(allowed), Is.EqualTo(new[] { "CONFIG GET host: db.example" }));
+        }
+
+        [Test]
+        public async Task ASecretSettingIsRedactedInTheAnswerAndInWhatAStreamSees()
+        {
+            using ConsoleFixture fixture = new ConsoleFixture();
+            string admin = await fixture.Auth.TokenFor("Grid Owner");
+            string reader = await fixture.ServiceToken(admin, Scopes.ConsoleRead);
+
+            using EventReader attached = await EventReader.Open(fixture.Auth.Http, reader);
+            Assert.That(await attached.Next(Wait), Is.EqualTo(new[] { ": console stream" }));
+
+            (_, JsonElement secret) = await fixture.Run(admin, "config get Db db_password hunter2");
+            (_, JsonElement plain) = await fixture.Run(admin, "config get Db region_name Home");
+            (_, JsonElement capability) = await fixture.Run(admin, "caps /CAPS/6f1e-seed/");
+            fixture.Console.RunCommand("config get Db api_token typed-at-the-terminal");
+
+            Assert.That(Output(secret), Is.EqualTo(new[] { "CONFIG GET db_password: [redacted]" }));
+            Assert.That(Output(plain), Is.EqualTo(new[] { "CONFIG GET region_name: Home" }));
+            Assert.That(Output(capability), Is.EqualTo(new[] { "seed [redacted]" }));
+
+            // The stream that was attached while the commands ran saw the same, and so does one that attaches afterwards
+            // (the scrollback): whoever ran the command, typed or through the API.
+            List<string> seen = new List<string>();
+            for (int i = 0; i < 4; i++)
+                seen.Add((await attached.NextLine(Wait)).Data.GetProperty("text").GetString());
+            using EventReader later = await EventReader.Open(fixture.Auth.Http, reader);
+            for (int i = 0; i < 4; i++)
+                seen.Add((await later.NextLine(Wait)).Data.GetProperty("text").GetString());
+
+            string all = String.Join("\n", seen);
+            foreach (string value in new[] { "hunter2", "/CAPS/6f1e-seed/", "typed-at-the-terminal", "\uE000", "\uE001" })
+                Assert.That(all, Does.Not.Contain(value));
+            Assert.That(seen.Take(4), Is.EqualTo(new[]
+            {
+                "CONFIG GET db_password: [redacted]", "CONFIG GET region_name: Home", "seed [redacted]", "CONFIG GET api_token: [redacted]",
+            }));
+            Assert.That(seen.Skip(4), Is.EqualTo(seen.Take(4)));
         }
 
         [Test]

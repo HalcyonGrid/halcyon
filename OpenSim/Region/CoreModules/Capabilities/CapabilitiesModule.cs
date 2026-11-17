@@ -110,8 +110,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 if (m_capsObjects.TryGetValue(agentId, out caps))
                 {
-                    m_log.WarnFormat("[CAPS]: Recreating caps for agent {0}.  Old caps path {1}, new caps path {2}. ",
-                                        agentId, caps.CapsObjectPath, capsPath);
+                    // Not the paths: a capability path is a bearer secret, and the log reaches the console's output event (the admin API's stream).
+                    m_log.WarnFormat("[CAPS]: Recreating caps for agent {0}.  The new caps path {1} the old one.",
+                                        agentId, caps.CapsObjectPath == capsPath ? "is" : "is not");
                 }
 
                 caps = new Caps(MainServer.Instance, capsPath, agentId, m_scene.RegionInfo.RegionName);
@@ -223,7 +224,8 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     for (IDictionaryEnumerator kvp2 = kvp.Value.CapsHandlers.GetCapsDetails(false).GetEnumerator(); kvp2.MoveNext(); )
                     {
                         Uri uri = new Uri(kvp2.Value.ToString());
-                        caps.AppendFormat(m_showCapsCommandFormat, kvp2.Key, uri.PathAndQuery);
+                        // The path is a capability: the terminal shows it, the console's output event (the admin API's stream) does not.
+                        caps.AppendFormat(m_showCapsCommandFormat, kvp2.Key, ConsoleRedaction.Secret(uri.PathAndQuery));
                     }
 
                 }

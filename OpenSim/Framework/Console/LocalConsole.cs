@@ -320,6 +320,7 @@ namespace OpenSim.Framework.Console
         public override void Output(string text, string level)
         {
             FireOnOutput(text);
+            text = ConsoleRedaction.ForTerminal(text);
 
             lock (m_commandLine)
             {

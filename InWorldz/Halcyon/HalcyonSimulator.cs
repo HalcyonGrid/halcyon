@@ -425,6 +425,11 @@ namespace OpenSim
                                           "command-script <script>",
                                           "Run a command script from file", RunCommand);
 
+            // What reads or writes the configuration, or runs commands from a file, is for the terminal: the admin API refuses it.
+            m_console.Commands.RestrictToTerminal("config set");
+            m_console.Commands.RestrictToTerminal("config save");
+            m_console.Commands.RestrictToTerminal("command-script");
+
             m_console.Commands.AddCommand("region", false, "remove-region",
                                           "remove-region <name>",
                                           "Remove a region from this simulator", RunCommand);
@@ -691,8 +696,9 @@ namespace OpenSim
                                 c.Set(cmdparams[2], _value);
                                 m_config.Source.Merge(source);
 
-                                m_console.Error(n, n + " " + n + " " + cmdparams[1] + " " + cmdparams[2] + " " +
-                                                   _value);
+                                // A secret's value reaches the terminal but not the output event (the admin API's stream, the viewer console).
+                                m_console.Error(n, "{0}", n + " " + n + " " + cmdparams[1] + " " + cmdparams[2] + " " +
+                                                   ConsoleRedaction.Value(cmdparams[2], _value));
                             }
                         }
                         break;
@@ -713,8 +719,8 @@ namespace OpenSim
                             }
                             else
                             {
-                                m_console.Notice(n + " GET " + cmdparams[1] + " " + cmdparams[2] + ": " +
-                                                 c.GetString(cmdparams[2]));
+                                m_console.Notice("{0}", new object[] { n + " GET " + cmdparams[1] + " " + cmdparams[2] + ": " +
+                                                 ConsoleRedaction.Value(cmdparams[2], c.GetString(cmdparams[2])) });
                             }
                         }
 

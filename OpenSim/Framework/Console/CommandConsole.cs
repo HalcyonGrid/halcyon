@@ -70,6 +70,16 @@ namespace OpenSim.Framework.Console
             /// The method to invoke for this command
             /// </value>
             public List<CommandDelegate> fn;
+
+            /// <value>
+            /// The command as it was registered ("config set")
+            /// </value>
+            public string name;
+
+            /// <value>
+            /// Whether an admin API caller may not run it (<see cref="ICommands.RestrictToTerminal"/>)
+            /// </value>
+            public bool terminalOnly;
         }
 
         public const string GeneralHelpText
@@ -328,6 +338,7 @@ namespace OpenSim.Framework.Console
             info.descriptive_help = descriptivehelp;
             info.fn = new List<CommandDelegate>();
             info.fn.Add(fn);
+            info.name = String.Join(" ", parts);
             current[String.Empty] = info;
 
             // Now add command to modules dictionary
@@ -347,6 +358,21 @@ namespace OpenSim.Framework.Console
 //                m_log.DebugFormat("[COMMAND CONSOLE]: Adding to category {0} command {1}", module, command);
                 commands.Add(info);
             }
+        }
+
+        public void RestrictToTerminal(string command)
+        {
+            Dictionary<string, Object> current = tree;
+            foreach (string part in Parser.Parse(command))
+            {
+                if (!current.TryGetValue(part, out object next) || !(next is Dictionary<string, Object>))
+                    throw new ArgumentException("No command \"" + command + "\" is registered.", nameof(command));
+                current = (Dictionary<string, Object>)next;
+            }
+
+            if (!current.TryGetValue(String.Empty, out object info))
+                throw new ArgumentException("No command \"" + command + "\" is registered.", nameof(command));
+            ((CommandInfo)info).terminalOnly = true;
         }
 
         public string[] FindNextOption(string[] cmd, bool term)
@@ -464,6 +490,8 @@ namespace OpenSim.Framework.Console
                 CommandInfo ci = (CommandInfo)current[String.Empty];
                 if (ci.fn.Count == 0)
                     return new string[0];
+                if (ci.terminalOnly && ConsoleBase.IsApiCaller)
+                    throw new CommandForbiddenException(ci.name);
                 foreach (CommandDelegate fn in ci.fn)
                 {
                     if (fn != null)
@@ -730,7 +758,7 @@ namespace OpenSim.Framework.Console
         {
             OnOutputDelegate onOutput = OnOutput;
             if (onOutput != null)
-                onOutput(text);
+                onOutput(ConsoleRedaction.ForOutputEvent(text));
         }
 
         /// <summary>The plain console's output, reported by <see cref="OnOutput"/> as the other consoles report theirs.</summary>

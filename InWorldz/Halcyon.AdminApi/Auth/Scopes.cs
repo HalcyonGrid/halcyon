@@ -66,8 +66,12 @@ namespace Halcyon.AdminApi.Auth
             ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin,
         };
 
-        /// <summary>Looking, not changing: what a login below <see cref="AdministratorGodLevel"/> gets when an operator lets it in.</summary>
-        public static readonly IReadOnlyList<string> Observer = new[] { ConsoleRead, RegionsRead, UsersRead };
+        /// <summary>
+        /// Looking, not changing: what a login below <see cref="AdministratorGodLevel"/> gets when an operator lets it in. Not
+        /// <see cref="ConsoleRead"/>: the console shows what an operator at the terminal sees, which is for administrators
+        /// whatever <c>admin_min_god_level</c> says (review of brief 10 stage 4, F1).
+        /// </summary>
+        public static readonly IReadOnlyList<string> Observer = new[] { RegionsRead, UsersRead };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them).</summary>
         public static readonly IReadOnlyList<string> Grantable = Administrator;

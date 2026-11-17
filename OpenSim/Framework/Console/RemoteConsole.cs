@@ -125,6 +125,8 @@ namespace OpenSim.Framework.Console
 
         public override void Output(string text, string level)
         {
+            string reported = text;
+            text = ConsoleRedaction.ForTerminal(text);
             lock (m_Scrollback)
             {
                 while (m_Scrollback.Count >= 1000)
@@ -133,7 +135,7 @@ namespace OpenSim.Framework.Console
                 m_Scrollback.Add(string.Format("{0}", m_LineNumber) + ":" + level + ":" + text);
             }
 
-            FireOnOutput(text.Trim());
+            FireOnOutput(reported.Trim());
             System.Console.WriteLine(text.Trim());
             ResponseReady();
         }

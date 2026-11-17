@@ -37,6 +37,9 @@ namespace Halcyon.AdminApi.Consoles
 
         public const string ConsoleBusy = "console_busy";
 
+        /// <summary>The error code (<c>403</c>) of a command that only the terminal may run (<c>config set</c>, <c>config save</c>, <c>command-script</c>): nothing ran.</summary>
+        public const string ForbiddenCommand = "forbidden_command";
+
         /// <summary>What a stream's lines are sent as, so the OpenAPI document can say so.</summary>
         public const string EventStream = "text/event-stream";
 
@@ -88,6 +91,8 @@ namespace Halcyon.AdminApi.Consoles
                 context.Response.Headers.RetryAfter = "1";
                 return AuthRoutes.Error(StatusCodes.Status409Conflict, ConsoleBusy, "Another command from the API is still running on this console; try again shortly.");
             }
+            if (result.Status == CommandStatus.ForbiddenCommand)
+                return AuthRoutes.Error(StatusCodes.Status403Forbidden, ForbiddenCommand, result.Message);
             return TypedResults.Ok(result);
         }
 
@@ -282,12 +287,18 @@ namespace Halcyon.AdminApi.Consoles
             {
                 bool ran;
                 using (ConsoleBase.WithoutInput())
+                using (ConsoleBase.AsApiCaller())
                 using (m_feed.Capture(capture))
                     ran = m_feed.Console.RunCommand(command);
 
                 return ran
                     ? new CommandResult(CommandStatus.Completed, null, false, "The command ran.")
                     : new CommandResult(CommandStatus.UnknownCommand, null, false, "No command (or more than one) has that name; \"help\" lists them.");
+            }
+            catch (Exception e) when (Find<CommandForbiddenException>(e) != null)
+            {
+                // Nothing ran. The command's registered name is not a secret.
+                return new CommandResult(CommandStatus.ForbiddenCommand, null, false, Find<CommandForbiddenException>(e).Message);
             }
             catch (Exception e) when (InputWanted(e) != null)
             {
@@ -304,9 +315,14 @@ namespace Halcyon.AdminApi.Consoles
 
         private static ConsoleInputUnavailableException InputWanted(Exception e)
         {
+            return Find<ConsoleInputUnavailableException>(e);
+        }
+
+        private static T Find<T>(Exception e) where T : Exception
+        {
             for (Exception inner = e; inner != null; inner = inner.InnerException)
             {
-                if (inner is ConsoleInputUnavailableException wanted)
+                if (inner is T wanted)
                     return wanted;
             }
             return null;
