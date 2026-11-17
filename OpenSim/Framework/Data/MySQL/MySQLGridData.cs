@@ -210,6 +210,10 @@ namespace OpenSim.Data.MySQL
         /// <returns>A list of sim profiles</returns>
         override public List<RegionProfileData> GetRegionsByName(string namePrefix, uint maxNum)
         {
+            // Region names are three-byte utf8: none can start with an emoji, and asking the server is error 1267 (see IdentifierText).
+            if (IdentifierText.CannotMatchAnIdentifier(namePrefix))
+                return new List<RegionProfileData>();
+
             try
             {
                 Dictionary<string, object> parms = new Dictionary<string, object>();
@@ -303,6 +307,10 @@ namespace OpenSim.Data.MySQL
         /// <returns>The sim profile</returns>
         override public RegionProfileData GetProfileByString(string regionName)
         {
+            // Region names are three-byte utf8: none holds an emoji, and asking the server is error 1267 (see IdentifierText).
+            if (IdentifierText.CannotMatchAnIdentifier(regionName))
+                return null;
+
             if (regionName.Length > 2)
             {
                 try

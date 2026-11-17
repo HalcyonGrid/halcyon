@@ -17,6 +17,15 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         public static bool CannotMatchAnIdentifier(string text)
         {
+            if (string.IsNullOrEmpty(text))
+                return false;
+
+            foreach (char c in text)
+            {
+                if (char.IsSurrogate(c))
+                    return true;
+            }
+
             return false;
         }
     }
