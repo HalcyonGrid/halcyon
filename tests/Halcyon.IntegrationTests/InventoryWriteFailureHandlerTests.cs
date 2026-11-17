@@ -586,6 +586,62 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.Alerts, Is.EqualTo(s_alert), "one alert for the request");
         }
 
+        [Test]
+        public void AGiveWhoseWriteTheStoreFailsToCompleteTellsTheCallerWhichSoItCanAlertOnceWithTheRightText()
+        {
+            // Review of brief 36, A8: the module answered a failed give with a second, wrong alert ("Can't find item to give").
+            UUID recipient = NewAgent("Recipient");
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Copyable");
+            InventoryFolderBase folder = NewFolder(Objects.ID, "A gift");
+            NewItem(m_agent, folder.ID, "one");
+            NewItem(m_agent, folder.ID, "two");
+            m_failing.FailOnly = write => write == "CreateItem";
+
+            Scene.GiveOutcome itemOutcome = new Scene.GiveOutcome();
+            Assert.That(m_scene.GiveInventoryItem(recipient, m_agent, item.ID, itemOutcome), Is.Null);
+            Assert.That(itemOutcome.StoreFailed, Is.True);
+
+            Scene.GiveOutcome folderOutcome = new Scene.GiveOutcome();
+            InventoryFolderBase given = m_scene.GiveInventoryFolder(recipient, m_agent, folder.ID, UUID.Zero, folderOutcome);
+            Assert.That(folderOutcome.StoreFailed, Is.True, "the items of the folder failed to be given");
+            Assert.That(given, Is.Not.Null, "the folder itself was made");
+
+            Scene.GiveOutcome refused = new Scene.GiveOutcome();
+            Assert.That(m_scene.GiveInventoryItem(recipient, m_agent, UUID.Random(), refused), Is.Null, "an item that is not there");
+            Assert.That(refused.StoreFailed, Is.False, "a refusal is not a store failure");
+        }
+
+        [Test]
+        public void AnAttachmentWhoseItemTheStoreFailsToWriteIsNotWornWithAnItemIdThatHasNoItem()
+        {
+            SceneObjectGroup group = NewObjectInScene(m_agent, "hat");
+            m_failing.FailWrites = true;
+
+            UUID itemId = UUID.Random();
+            UUID asset = UUID.Random();
+            Assert.That(() => asset = m_scene.AttachObjectAssetStore(m_client, group, m_agent, Objects.ID, out itemId), Throws.Nothing);
+
+            Assert.That(asset, Is.EqualTo(UUID.Zero));
+            Assert.That(group.GetFromItemID(), Is.EqualTo(UUID.Zero), "no item id on an object whose item was never stored");
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
+        [Test]
+        public void SeveralItemMovesOfOneRequestAlertOnce()
+        {
+            InventoryItemBase a = NewItem(m_agent, Notecards.ID, "a");
+            InventoryItemBase b = NewItem(m_agent, Notecards.ID, "b");
+            m_failing.FailWrites = true;
+
+            using (InventoryWriteGuard.OneAlertPerRequest(m_client))
+            {
+                m_scene.MoveInventoryItem(m_client, Objects.ID, a.ID, 0, "");
+                m_scene.MoveInventoryItem(m_client, Objects.ID, b.ID, 0, "");
+            }
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
         // ---- scripts and bots ----
 
         private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem, uint current = (uint)(PermissionMask.Transfer | PermissionMask.Modify))

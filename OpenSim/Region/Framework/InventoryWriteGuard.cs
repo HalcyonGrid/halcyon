@@ -51,6 +51,16 @@ namespace OpenSim.Region.Framework
         /// The log line and the alert of a failed write, for a caller that catches the exception itself (it must put the
         /// failure back in its own way, such as a take that leaves the object in the scene).
         /// </summary>
+        /// <summary>
+        /// A scope for one request that makes several writes (a viewer's message naming many items or folders): within it, a failed
+        /// write for this client is logged each time but the alert is sent once, when the scope ends (review of brief 36, A8).
+        /// Per thread; the handler's loop runs on one thread.
+        /// </summary>
+        public static IDisposable OneAlertPerRequest(IClientAPI client)
+        {
+            throw new NotImplementedException();
+        }
+
         /// <param name="alert">False for a caller that alerts once for a whole request (several objects, several items).</param>
         public static void Failed(IClientAPI client, string what, bool alert = true)
         {

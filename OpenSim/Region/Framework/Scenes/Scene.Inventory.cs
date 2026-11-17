@@ -528,10 +528,10 @@ namespace OpenSim.Region.Framework.Scenes
         /// <param name="senderId">ID of the sender of the item</param>
         /// <param name="itemId"></param>
         /// <returns>The inventory item copy given, null if the give was unsuccessful</returns>
-        public virtual InventoryItemBase GiveInventoryItem(UUID recipient, UUID senderId, UUID itemId)
+        public virtual InventoryItemBase GiveInventoryItem(UUID recipient, UUID senderId, UUID itemId, GiveOutcome outcome = null)
         {
             // This function is assumed to be used by gives from users only, not group attachments.
-            return GiveInventoryItem(recipient, senderId, itemId, UUID.Zero);
+            return GiveInventoryItem(recipient, senderId, itemId, UUID.Zero, outcome);
         }
 
         // Used to add group notice attachments or deliver them to members.  Perms checks already done by caller.  May need to apply next owner perms.
@@ -727,10 +727,20 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// What a give came to, for a caller that tells the sender itself (review of brief 36, A8): <see cref="StoreFailed"/> is set
+        /// when the inventory store did not complete a write of the give. A caller that passes one gets no alert from the give;
+        /// without one the give alerts the sender once.
+        /// </summary>
+        public sealed class GiveOutcome
+        {
+            public bool StoreFailed;
+        }
+
         // Used to deliver group notice attachments.  Perms checks already done at send time.  May need to apply next owner perms.
         // Also called by GiveInventoryItem since it factors most of the guts of that operation.
         // Note: when sender is a group, senderID is groupID and senderUserInfo is null, otherwise senderUserInfo must be non-null.
-        public virtual InventoryItemBase DeliverItem(InventoryItemBase item, UUID recipientId, UUID recipientFolderId, UUID senderId, CachedUserInfo senderUserInfo)
+        public virtual InventoryItemBase DeliverItem(InventoryItemBase item, UUID recipientId, UUID recipientFolderId, UUID senderId, CachedUserInfo senderUserInfo, GiveOutcome outcome = null)
         {
             CachedUserInfo recipientUserInfo
                 = CommsManager.UserService.GetUserDetails(recipientId);
@@ -828,7 +838,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// The inventory item copy given, null if the give was unsuccessful
         /// </returns>
         public virtual InventoryItemBase GiveInventoryItem(
-            UUID recipientId, UUID senderId, UUID itemId, UUID recipientFolderId)
+            UUID recipientId, UUID senderId, UUID itemId, UUID recipientFolderId, GiveOutcome outcome = null)
         {
             CachedUserInfo senderUserInfo = null;
             InventoryItemBase item = null;
@@ -861,7 +871,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
             }
 
-            return DeliverItem(item, recipientId, recipientFolderId, senderId, senderUserInfo);
+            return DeliverItem(item, recipientId, recipientFolderId, senderId, senderUserInfo, outcome);
         }
 
         /// <summary>
@@ -879,7 +889,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// The inventory folder copy given, null if the copy was unsuccessful
         /// </returns>
         public virtual InventoryFolderBase GiveInventoryFolder(
-            UUID recipientId, UUID senderId, UUID folderId, UUID recipientParentFolderId)
+            UUID recipientId, UUID senderId, UUID folderId, UUID recipientParentFolderId, GiveOutcome outcome = null)
         {
             // Retrieve the folder from the sender
             CachedUserInfo senderUserInfo = CommsManager.UserService.GetUserDetails(senderId);

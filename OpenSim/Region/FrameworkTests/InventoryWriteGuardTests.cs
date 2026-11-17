@@ -106,5 +106,43 @@ namespace OpenSim.Region.FrameworkTests
             Assert.That(() => ok = InventoryWriteGuard.Run(null, "Adding item " + UUID.Random(), () => { throw new InventoryStorageException(s_failure); }), Throws.Nothing);
             Assert.That(ok, Is.False);
         }
+
+        [Test]
+        public void SeveralFailedWritesOfOneRequestAreLoggedEachAndAlertedOnce()
+        {
+            // Review of brief 36, A8: Empty Trash, multi-delete and multi-move are one request with many writes.
+            MockClientAPI client = new MockClientAPI { AgentId = UUID.Random() };
+            MockClientAPI other = new MockClientAPI { AgentId = UUID.Random() };
+            UUID[] folders = { UUID.Random(), UUID.Random(), UUID.Random() };
+
+            string[] lines = Logged(() =>
+            {
+                using (InventoryWriteGuard.OneAlertPerRequest(client))
+                {
+                    foreach (UUID folder in folders)
+                        InventoryWriteGuard.Run(client, "Moving folder " + folder, () => { throw new InventoryWriteFailedException(); });
+                    InventoryWriteGuard.Run(other, "Moving folder " + UUID.Random(), () => { throw new InventoryWriteFailedException(); });
+                    Assert.That(client.Alerts, Is.Empty, "nothing is sent until the request ends");
+                }
+            });
+
+            Assert.That(client.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText }));
+            Assert.That(other.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText }), "another viewer is not held back");
+            foreach (UUID folder in folders)
+                Assert.That(lines.Count(l => l.Contains(folder.ToString())), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ARequestWhoseWritesAllWorkSendsNoAlert()
+        {
+            MockClientAPI client = new MockClientAPI { AgentId = UUID.Random() };
+
+            using (InventoryWriteGuard.OneAlertPerRequest(client))
+            {
+                InventoryWriteGuard.Run(client, "x", () => { });
+            }
+
+            Assert.That(client.Alerts, Is.Empty);
+        }
     }
 }
