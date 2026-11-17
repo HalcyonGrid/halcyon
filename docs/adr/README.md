@@ -27,7 +27,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0009 | [mise manages the developer toolchain](0009-mise-for-developer-tooling.md) | Accepted | 2026-11-10 |
 | 0010 | [Dependencies come from NuGet, versions pinned centrally](0010-dependencies-from-nuget.md) | Accepted | 2026-11-10 |
 | 0011 | [Stay on LibreMetaverse 3 and adapt to its immutable structs](0011-libremetaverse-3-immutable-structs.md) | Accepted | 2026-11-11 |
-| 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted; physics seam amended by physics/0003 | 2026-11-11 |
+| 0012 | [No run-time plugin loading; eight assemblies; an abstraction needs two implementations](0012-no-runtime-plugin-loading.md) | Accepted; physics seam amended by physics/0003; "namespaces did not change" amended by 0039 | 2026-11-11 |
 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Superseded by 0025 | 2026-11-11 |
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
@@ -53,6 +53,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0036 | [Admin API access by granted scopes and role templates, not god levels](0036-admin-api-access-by-granted-scopes.md) | Proposed | 2026-11-16 |
 | 0037 | [Typed operations in the admin API: a route for every operator task, no remote console](0037-typed-operations-in-the-admin-api.md) | Proposed | 2026-11-17 |
 | 0038 | [Metrics are recorded with System.Diagnostics.Metrics and exported over OTLP; the old statistics are removed](0038-metrics-through-system-diagnostics-metrics-and-otlp.md) | Implemented (brief 45, 2026-11-17) | 2026-11-16 |
+| 0039 | [Halcyon names its own code](0039-halcyon-names-its-own-code.md) | Accepted (brief 46; stage A done 2026-11-17) | 2026-11-17 |
 
 Records from 0008 onward document the 2026 modernization.
 
