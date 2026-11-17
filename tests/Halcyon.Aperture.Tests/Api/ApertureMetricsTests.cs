@@ -28,9 +28,26 @@ namespace Halcyon.Aperture.Tests.Api {
 		}
 
 		[TearDown]
-		public void TearDown() {
+		public async Task TearDown() {
+			// Nothing this test caused may be recorded after it ends, into the next test's collectors.
+			await Sent();
 			_requests.Dispose();
 			_sent.Dispose();
+		}
+
+		/// <summary>
+		/// What was sent, once every reply that was answered with success has been counted. Aperture counts a reply's bytes after it has
+		/// written the last of them, so the viewer (here an HttpClient) can have its answer in full before the server has recorded it:
+		/// reading the measurement right after the response is a race that a loaded machine loses, and a late one lands in the next test.
+		/// The meter is process-wide, so this is how a test knows its own requests are all in, with nothing from it still to come.
+		/// </summary>
+		private async Task<IReadOnlyList<CollectedMeasurement<long>>> Sent() {
+			var deadline = DateTime.UtcNow.AddSeconds(30);
+			while (_sent.GetMeasurementSnapshot().Count < Requests().Count(r => r.Outcome == "success") && DateTime.UtcNow < deadline) {
+				await Task.Delay(10);
+			}
+
+			return _sent.GetMeasurementSnapshot();
 		}
 
 		private List<(string Kind, string Outcome)> Requests() =>
@@ -63,7 +80,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			await response.Content.ReadAsByteArrayAsync();
 
 			Assert.That(Requests(), Is.EqualTo(new[] { ("texture", "success") }));
-			var sent = _sent.GetMeasurementSnapshot().Single();
+			var sent = (await Sent()).Single();
 			Assert.That(sent.Value, Is.EqualTo(J2K.Length));
 			Assert.That((string)sent.Tags["halcyon.aperture.kind"], Is.EqualTo("texture"));
 			Assert.That(sent.Tags.Keys, Is.EquivalentTo(new[] { "halcyon.aperture.kind" }));
@@ -77,8 +94,9 @@ namespace Halcyon.Aperture.Tests.Api {
 			await response.Content.ReadAsByteArrayAsync();
 
 			Assert.That(Requests(), Is.EqualTo(new[] { ("mesh", "success") }));
-			Assert.That(_sent.GetMeasurementSnapshot().Single().Value, Is.EqualTo(3));
-			Assert.That((string)_sent.GetMeasurementSnapshot().Single().Tags["halcyon.aperture.kind"], Is.EqualTo("mesh"));
+			var sent = (await Sent()).Single();
+			Assert.That(sent.Value, Is.EqualTo(3));
+			Assert.That((string)sent.Tags["halcyon.aperture.kind"], Is.EqualTo("mesh"));
 		}
 
 		[Test]
@@ -104,7 +122,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			Assert.That(Requests(), Is.EqualTo(new[] {
 				("texture", "not_found"), ("texture", "not_found"), ("other", "bad_request"), ("texture", "bad_request"), ("other", "not_found"),
 			}));
-			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
+			Assert.That(await Sent(), Is.Empty);
 		}
 
 		private async Task<List<(string Kind, string Outcome)>> RequestsWhen(Func<bool> done) {
@@ -129,7 +147,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			await ApiServer.ResumeCap(_capId);
 
 			Assert.That(requests, Is.EqualTo(new[] { ("texture", "aborted") }));
-			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
+			Assert.That(await Sent(), Is.Empty);
 		}
 
 		[Test]
@@ -174,7 +192,7 @@ namespace Halcyon.Aperture.Tests.Api {
 
 			Assert.AreEqual(System.Net.HttpStatusCode.InternalServerError, response.StatusCode);
 			Assert.That(Requests(), Is.EqualTo(new[] { ("texture", "error") }));
-			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
+			Assert.That(await Sent(), Is.Empty);
 		}
 
 		[Test]
@@ -183,6 +201,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			var response = await ApiServer.GetAsset(_capId, texture.Id);
 			await response.Content.ReadAsByteArrayAsync();
 			await ApiServer.GetAsset(_capId, Guid.NewGuid());
+			await Sent();
 
 			var catalog = MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument());
 			Assert.That(MetricsCatalog.UnlistedAttributeKeys(catalog, "halcyon.aperture.requests", _requests.GetMeasurementSnapshot().SelectMany(m => m.Tags.Keys)), Is.Empty);
