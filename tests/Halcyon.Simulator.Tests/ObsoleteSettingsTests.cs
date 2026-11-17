@@ -95,6 +95,10 @@ namespace Halcyon.Simulator.Tests
         [TestCase("Inventory", "inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll")]
         [TestCase("Startup", "use_aperture_server", "false")]
         [TestCase("Startup", "use_aperture_server", "true")]
+        [TestCase("Network", "console_port", "9100")]
+        [TestCase("Network", "ConsoleAllowedOrigin", "https://grid.example.org")]
+        [TestCase("JWT", "enabled", "true")]
+        [TestCase("JWT", "enabled", "false")]
         public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
         {
             Load("[" + section + "]\n" + key + " = \"" + value + "\"\n");
@@ -102,6 +106,41 @@ namespace Halcyon.Simulator.Tests
             string[] warnings = Warnings(" is ignored: ");
             Assert.That(warnings, Has.Length.EqualTo(1));
             Assert.That(warnings[0], Does.Contain("[" + section + "] " + key + " is ignored"));
+        }
+
+        /// <summary>The remote console's type (ADR 0019 point 8): only that value is obsolete, and the local console is used.</summary>
+        [TestCase("rest")]
+        [TestCase("REST")]
+        public void TheRemoteConsoleTypeIsIgnoredWithOneWarning(string value)
+        {
+            Load("[Startup]\nconsole = \"" + value + "\"\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Startup] console = \"rest\" is ignored"));
+            Assert.That(warnings[0], Does.Contain("admin API"));
+        }
+
+        [TestCase("local")]
+        [TestCase("basic")]
+        public void TheLiveConsoleTypesAreNotWarnedAbout(string value)
+        {
+            Load("[Startup]\nconsole = \"" + value + "\"\n");
+
+            Assert.That(Warnings(" is ignored: "), Is.Empty);
+        }
+
+        /// <summary>Every key the remote console, the XML-RPC remote admin and the JWT code read, at once: one warning each.</summary>
+        [Test]
+        public void EachRemovedAdminInterfaceKeyGetsItsOwnWarning()
+        {
+            Load("[Startup]\nconsole = \"rest\"\n[Network]\nconsole_port = 9100\nConsoleAllowedOrigin = \"https://grid.example.org\"\n"
+                + "SSLCertFile = \"server.crt\"\n[JWT]\nenabled = true\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(4));
+            Assert.That(warnings.Any(w => w.Contains("SSLCertFile")), Is.False,
+                "SSLCertFile is still the HTTPS listener's certificate when http_listener_ssl_cert is empty; only its JWT use is gone");
         }
 
         [Test]
