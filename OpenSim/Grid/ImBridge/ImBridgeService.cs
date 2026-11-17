@@ -75,6 +75,7 @@ namespace Halcyon.ImBridge
                 services.AddSingleton(runtime);
                 services.AddHostedService<XmppStreamService>();
                 services.AddHostedService<LinkSweepService>();
+                services.AddHostedService<PresenceService>();
             });
 
             // The operator routes (list, read, revoke): on the bridge's own [AdminApi] listener, which the environment turns on (docs/admin-api.md). No route creates a link.
@@ -188,8 +189,10 @@ namespace Halcyon.ImBridge
                 ? "[IM BRIDGE] Rate counters: in the grid's shared store; one bound holds for every copy."
                 : "[IM BRIDGE] Rate counters: in this copy's memory ([SharedStore] is not set); with several copies the bound is the limit times the number of copies.");
 
-            messenger = new BridgeMessenger(settings, store, grid, stanza => stream.SendAsync(stanza), TimeProvider.System, counters, new InviteClient(settings));
-            return new ImBridgeRuntime(settings, store, grid, stream, messenger, new OfflineUpstream(settings), shared);
+            // One upstream, used for the regions' offline calls and for a phone's message to an avatar who is not online: there is no store of the bridge's own.
+            OfflineUpstream upstream = new OfflineUpstream(settings);
+            messenger = new BridgeMessenger(settings, store, grid, stanza => stream.SendAsync(stanza), TimeProvider.System, counters, new InviteClient(settings), upstream: upstream);
+            return new ImBridgeRuntime(settings, store, grid, stream, messenger, upstream, shared);
         }
     }
 
@@ -265,6 +268,44 @@ namespace Halcyon.ImBridge
                         {
                             Log.Warn("[IM BRIDGE] A sweep of the phone links failed (" + e.GetType().Name + "); it will be tried again.");
                         }
+                    }
+                    while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Runs this copy's presence poll (<see cref="PresenceRelay.RunOnceAsync"/>) every <c>presence_poll_seconds</c>, after a random first wait so several copies do not start together; 0 turns it off.
+    /// Every copy polls and tells only what changed against its own last known state, so a stanza may be sent twice and never needs to be coordinated (AGENTS.md rule 13). A failed pass is
+    /// the relay's own log line; this loop never stops for it.
+    /// </summary>
+    internal sealed class PresenceService : BackgroundService
+    {
+        private readonly ImBridgeRuntime m_runtime;
+
+        public PresenceService(ImBridgeRuntime runtime)
+        {
+            m_runtime = runtime;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            if (m_runtime.Settings.PresencePollSeconds <= 0)
+                return;
+
+            TimeSpan interval = TimeSpan.FromSeconds(m_runtime.Settings.PresencePollSeconds);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(Random.Shared.NextDouble() * Math.Min(interval.TotalSeconds, 30)), stoppingToken).ConfigureAwait(false);
+                using (PeriodicTimer timer = new PeriodicTimer(interval))
+                {
+                    do
+                    {
+                        await m_runtime.Messenger.Presence.RunOnceAsync(stoppingToken).ConfigureAwait(false);
                     }
                     while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
                 }

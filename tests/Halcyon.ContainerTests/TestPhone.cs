@@ -134,6 +134,32 @@ namespace Halcyon.ContainerTests
             Write(new XElement(XName.Get("message", Client), new XAttribute("to", to), new XAttribute("type", "chat"), new XElement(XName.Get("body", Client), body)).ToString(SaveOptions.DisableFormatting));
         }
 
+        /// <summary>Turns on stream management (XEP-0198) with resumption, as a phone app does before it enables push. Throws when the server does not say <c>enabled</c>.</summary>
+        public void EnableStreamManagement()
+        {
+            Write("<enable xmlns='urn:xmpp:sm:3' resume='true'/>");
+            XElement enabled = ReadUntil(e => e.Name.LocalName == "enabled" || e.Name.LocalName == "failed");
+            if (enabled == null || enabled.Name.LocalName != "enabled")
+                throw new InvalidOperationException("stream management was not enabled: " + enabled);
+        }
+
+        /// <summary>Enables push notifications (XEP-0357) towards <paramref name="pushService"/> with an app's node. Returns the iq's type (<c>result</c> when the server took it).</summary>
+        public string EnablePush(string pushService, string node)
+        {
+            Write("<iq type='set' id='push1'><enable xmlns='urn:xmpp:push:0' jid='" + pushService + "' node='" + node + "'/></iq>");
+            XElement answer = ReadUntil(e => e.Name.LocalName == "iq" && (string)e.Attribute("id") == "push1");
+            return answer == null ? "none" : (string)answer.Attribute("type");
+        }
+
+        /// <summary>A presence stanza to a contact: <c>subscribe</c>, <c>probe</c>, or none for a plain one.</summary>
+        public void SendPresence(string to, string type)
+        {
+            XElement presence = new XElement(XName.Get("presence", Client), new XAttribute("to", to));
+            if (type != null)
+                presence.SetAttributeValue("type", type);
+            Write(presence.ToString(SaveOptions.DisableFormatting));
+        }
+
         public void Send(XElement stanza)
         {
             Write(stanza.ToString(SaveOptions.DisableFormatting));

@@ -42,13 +42,13 @@ namespace Halcyon.ImBridge
         /// <summary>The secret path segment of the region's offline URL (<c>offline_secret</c> or <c>offline_secret_file</c>), 32 or more URL-safe characters. Never logged.</summary>
         public string OfflineSecret { get; set; } = String.Empty;
 
-        /// <summary>What happens to an offline message the bridge does not consume: <c>none</c> or <c>legacy</c> (<c>service</c> is the offline service's JSON protocol, a later stage).</summary>
+        /// <summary>What happens to an offline message the bridge does not consume: <c>none</c>, <c>legacy</c> (the toolkit's XML page) or <c>service</c> (the offline message service's JSON protocol: <c>store</c>, <c>claim</c> and <c>ack</c>).</summary>
         public string OfflineUpstream { get; set; } = "none";
 
-        /// <summary>The upstream's base address for <c>legacy</c> (the website toolkit's page).</summary>
+        /// <summary>The upstream's base address: the website toolkit's page for <c>legacy</c>, the offline message service (<c>http://offline:8008</c>) for <c>service</c>.</summary>
         public string OfflineUpstreamUrl { get; set; } = String.Empty;
 
-        /// <summary>The token for the upstream when it is the offline service (a later stage). A secret.</summary>
+        /// <summary>The offline message service's token for <c>service</c> (the regions' <c>[Messaging] OfflineMessageToken</c>, sent as <c>Authorization: Bearer</c>). A secret (environment or <c>offline_upstream_token_file</c>).</summary>
         public string OfflineUpstreamToken { get; set; } = String.Empty;
 
         /// <summary>The account of the service avatar, an ordinary account that never logs in (<c>service_avatar_id</c>).</summary>
@@ -123,6 +123,12 @@ namespace Halcyon.ImBridge
         /// </summary>
         public Halcyon.SharedStore.SharedStoreSettings SharedStore { get; set; } = new Halcyon.SharedStore.SharedStoreSettings();
 
+        /// <summary>How often each copy asks which friends of linked residents are online (<c>presence_poll_seconds</c>, 30; 0 is off).</summary>
+        public int PresencePollSeconds { get; set; } = 30;
+
+        /// <summary>Presence requests (a subscribe or a probe) a phone account may make a minute (<c>presence_requests_per_minute</c>, 120); the rest are ignored.</summary>
+        public int PresenceRequestsPerMinute { get; set; } = 120;
+
         /// <summary>How long an account-state answer is kept (<c>account_state_cache_seconds</c>, 60): the bound on how long a blocked account keeps sending.</summary>
         public int AccountStateCacheSeconds { get; set; } = 60;
 
@@ -132,8 +138,12 @@ namespace Halcyon.ImBridge
         /// <summary>The longest wait between attempts (<c>reconnect_max_seconds</c>, 30).</summary>
         public int ReconnectMaxSeconds { get; set; } = 30;
 
-        /// <summary>How often the stream pings the server (<c>ping_interval_seconds</c>, 15; 0 is off).</summary>
-        public int PingIntervalSeconds { get; set; } = 15;
+        /// <summary>
+        /// How often the stream pings the server (<c>ping_interval_seconds</c>; <b>0, off, by default</b>). A ping is answered, but ejabberd routes the answer (like every stanza for the component's
+        /// domain) to <b>one of the connections at random</b>, so with N copies connected the answer comes back to the one that asked with probability 1/N and the others drop a healthy
+        /// connection for a missing answer (measured with two copies: a drop every few pings). It is only right with exactly one copy; docs/in-world-messaging.md 12.4.
+        /// </summary>
+        public int PingIntervalSeconds { get; set; } = 0;
 
         /// <summary>How long a ping may go unanswered (<c>ping_timeout_seconds</c>, 5).</summary>
         public int PingTimeoutSeconds { get; set; } = 5;
@@ -188,6 +198,8 @@ namespace Halcyon.ImBridge
             CommandRatePerMinute = ReadInt(config, "command_rate_per_minute", CommandRatePerMinute);
             InboundRatePerPairPerMinute = ReadInt(config, "inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute);
             InboundRatePerRecipientPerMinute = ReadInt(config, "inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute);
+            PresencePollSeconds = ReadInt(config, "presence_poll_seconds", PresencePollSeconds);
+            PresenceRequestsPerMinute = ReadInt(config, "presence_requests_per_minute", PresenceRequestsPerMinute);
             AccountStateCacheSeconds = ReadInt(config, "account_state_cache_seconds", AccountStateCacheSeconds);
             ReconnectMinSeconds = ReadInt(config, "reconnect_min_seconds", ReconnectMinSeconds);
             ReconnectMaxSeconds = ReadInt(config, "reconnect_max_seconds", ReconnectMaxSeconds);
@@ -220,7 +232,10 @@ namespace Halcyon.ImBridge
                         yield return "[ImBridge] offline_upstream_url must be an http or https address when offline_upstream is legacy.";
                     break;
                 case "service":
-                    yield return "[ImBridge] offline_upstream = \"service\" (the offline message service's protocol) is not built in this version; use none or legacy.";
+                    if (!IsHttpUrl(OfflineUpstreamUrl))
+                        yield return "[ImBridge] offline_upstream_url must be an http or https address when offline_upstream is service (the offline message service's address).";
+                    if (String.IsNullOrEmpty(OfflineUpstreamToken))
+                        yield return "[ImBridge] offline_upstream_token is not set (set " + EnvironmentName("offline_upstream_token") + ", or offline_upstream_token_file to a file that holds it: the offline message service's token, the regions' OfflineMessageToken).";
                     break;
                 default:
                     yield return "[ImBridge] offline_upstream must be none, legacy or service.";
@@ -271,6 +286,13 @@ namespace Halcyon.ImBridge
             foreach (string problem in Range("inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute, 1, 10000))
                 yield return problem;
             foreach (string problem in Range("inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute, 1, 100000))
+                yield return problem;
+            if (PresencePollSeconds != 0)
+            {
+                foreach (string problem in Range("presence_poll_seconds", PresencePollSeconds, 5, 3600))
+                    yield return problem + " (0 turns presence off.)";
+            }
+            foreach (string problem in Range("presence_requests_per_minute", PresenceRequestsPerMinute, 1, 10000))
                 yield return problem;
             foreach (string problem in SharedStore.Problems())
                 yield return problem;

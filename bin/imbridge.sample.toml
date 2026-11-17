@@ -47,9 +47,13 @@
     #             "Message not saved"), and an empty list when a region asks for stored messages. Nothing is stored.
     #   "legacy"  the website toolkit's offline page: SaveMessage and RetrieveMessages are passed on unchanged and the page's answer is
     #             the answer.
-    # ("service", the offline message service's own protocol, is not built in this version.)
+    #   "service" the offline message service (brief 37): SaveMessage becomes store, RetrieveMessages becomes claim and then ack of what the reply held,
+    #             made after the reply has been written to the region. Needs offline_upstream_token (the regions' OfflineMessageToken: a SECRET,
+    #             HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN or offline_upstream_token_file).
+    # With "legacy" or "service" a phone's message to an avatar who is not online is stored through the same upstream, from the linked avatar.
     #offline_upstream = "none"
     #offline_upstream_url = "http://toolkit.example/offline"
+    # for "service": #offline_upstream_url = "http://offline:8008"
 
     # The account of the service avatar: an ordinary account that never logs in, to which a resident sends "phone" in the viewer. Required.
     #service_avatar_id = "11111111-2222-3333-4444-555555555555"
@@ -91,15 +95,22 @@
     #new_recipients_per_hour = 5
     #phone_commands_per_hour = 3
 
+    # Presence for friends: every copy asks, every presence_poll_seconds, which friends of linked residents are online and tells the phones what changed
+    # (0 turns it off); a phone account may make presence_requests_per_minute subscribe or probe requests a minute (the rest are ignored).
+    #presence_poll_seconds = 30
+    #presence_requests_per_minute = 120
+
     # How long an account's blocked-or-not answer is kept: the longest a blocked avatar keeps sending.
     #account_state_cache_seconds = 60
 
     # The XMPP stream: the wait after a lost connection starts at reconnect_min_seconds and doubles up to reconnect_max_seconds; every
     # ping_interval_seconds the bridge pings the server's domain and drops the connection if no answer comes within ping_timeout_seconds
-    # (0 turns the check off). It notices a peer that went silent without a reset, which TCP would take a minute or more to see.
+    # (0, the default, turns the check off). USE IT ONLY WITH EXACTLY ONE COPY of the bridge: the server routes the answer, like every stanza for
+    # the component's domain, to one of the connected copies at random, so with N copies the answer reaches the one that asked with probability
+    # 1/N and the others drop a healthy connection (and lose what is in flight). docs/in-world-messaging.md 12.4.
     #reconnect_min_seconds = 1
     #reconnect_max_seconds = 30
-    #ping_interval_seconds = 15
+    #ping_interval_seconds = 0
     #ping_timeout_seconds = 5
 
     # The limits every service has (docs/service-host.md): shutdown_drain_seconds, request and connection limits.

@@ -63,6 +63,8 @@ namespace Halcyon.ImBridge.Messaging
         private readonly RateLimits m_rates;
         private readonly SerialQueue m_queue = new SerialQueue("[IM BRIDGE] A message from a phone could not be handled", MaxQueuedPhoneMessages);
         private readonly PairingService m_pairing;
+        private readonly OfflineUpstream m_upstream;
+        private readonly PresenceRelay m_presence;
         private long m_dropped;
         private long m_lastDropLog = long.MinValue;
         private readonly ConcurrentDictionary<string, bool> m_introduced = new ConcurrentDictionary<string, bool>();
@@ -70,10 +72,12 @@ namespace Halcyon.ImBridge.Messaging
         /// <param name="counters">The rate counters: the shared store's when the grid has one, otherwise this copy's memory (null).</param>
         /// <param name="invites">The XMPP server's invite API; null is one that is not set up (a <c>phone</c> command is then answered with a notice).</param>
         /// <param name="nameGenerator">Makes a phone account name; null is the random one of decision 7. A test passes its own.</param>
+        /// <param name="upstream">Where a phone's message to an avatar who is not online is stored (<c>legacy</c> or <c>service</c>); null or <c>none</c> stores nothing and the phone is told the avatar is not online.</param>
         public BridgeMessenger(ImBridgeSettings settings, ImStore store, GridClient grid, Func<XElement, Task<bool>> send, TimeProvider time, IRateCounters counters = null,
-            InviteClient invites = null, Func<string> nameGenerator = null)
+            InviteClient invites = null, Func<string> nameGenerator = null, OfflineUpstream upstream = null)
         {
             m_settings = settings;
+            m_upstream = upstream;
             m_store = store;
             m_grid = grid;
             m_send = send;
@@ -82,8 +86,12 @@ namespace Halcyon.ImBridge.Messaging
             m_phoneDomain = settings.XmppDomain.Trim().ToLowerInvariant();
             m_accounts = new AccountStateCache(TimeSpan.FromSeconds(settings.AccountStateCacheSeconds), time);
             m_rates = new RateLimits(settings, counters ?? new MemoryRateCounters(time));
+            m_presence = new PresenceRelay(settings, store, send);
             m_pairing = new PairingService(settings, store, grid, invites ?? new InviteClient(new ImBridgeSettings()), m_rates, m_accounts, send, time, nameGenerator);
         }
+
+        /// <summary>Presence for friends (stage 2 item 2): the answers to a phone's subscribe and probe, and the poll that sends a change.</summary>
+        internal PresenceRelay Presence { get { return m_presence; } }
 
         /// <summary>The account-state cache (60 seconds, ADR messaging/0001 point 7), shared with the pairing commands.</summary>
         internal AccountStateCache Accounts { get { return m_accounts; } }
@@ -307,13 +315,15 @@ namespace Halcyon.ImBridge.Messaging
         }
 
         /// <summary>
-        /// A presence from the phone to the component (a subscribe to a contact, a directed presence) is an answer to nothing and gets none; it is also a stanza from the exact account, so a
-        /// pending link for that account is finished by it, like a message. Presence of any other kind is ignored.
+        /// A presence from the phone to the component: a stanza from the exact account, so a pending link for that account is finished by it, like a message (any presence, a subscribe or a
+        /// directed one). A <c>subscribe</c> or a <c>probe</c> to a contact of an active link is also a request for presence (<see cref="PresenceRelay"/>): it is answered when the contact is a
+        /// friend of the linked avatar and is otherwise not answered at all, not even with an error. Presence of any other kind is ignored.
         /// </summary>
         private void HandlePresence(XElement presence)
         {
             string type = Stanzas.TypeOf(presence);
-            if (type.Length != 0 && type != "subscribe")
+            bool subscribe = type == "subscribe", probe = type == "probe";
+            if (type.Length != 0 && !subscribe && !probe)
                 return;
 
             string from = (string)presence.Attribute("from");
@@ -324,16 +334,33 @@ namespace Halcyon.ImBridge.Messaging
             string account = Stanzas.LocalOf(from);
             if (account.Length == 0)
                 return;
-            m_queue.Enqueue(account, () => FinishPendingLinkAsync(account));
+
+            string phone = Stanzas.Bare(from);
+            string contactLocal = Stanzas.LocalOf(to);
+            m_queue.Enqueue(account, () => HandlePresenceAsync(account, phone, contactLocal, subscribe, probe));
         }
 
-        private async Task FinishPendingLinkAsync(string account)
+        private async Task HandlePresenceAsync(string account, string phone, string contactLocal, bool subscribe, bool probe)
         {
             using (CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
             {
-                ImLink link = await m_store.GetLinkByAccountAsync(account, limit.Token).ConfigureAwait(false);
+                CancellationToken token = limit.Token;
+                ImLink link = await m_store.GetLinkByAccountAsync(account, token).ConfigureAwait(false);
                 if (link != null && link.State == LinkState.Pending)
-                    await m_pairing.ActivateAsync(link, limit.Token).ConfigureAwait(false);
+                    link = await m_pairing.ActivateAsync(link, token).ConfigureAwait(false);
+
+                if ((!subscribe && !probe) || link == null || link.State != LinkState.Active || contactLocal.Length == 0 || contactLocal == m_pairing.ServiceContactLocal)
+                    return;
+
+                // Each request asks the grid who the contact is and the database whether they are friends: a phone that asks without end is ignored (counted per account).
+                if (!await m_rates.TryPresenceAsync(account, token).ConfigureAwait(false))
+                    return;
+
+                Resolution resolution = await ResolveAsync(contactLocal, token).ConfigureAwait(false);
+                if (resolution.Avatar == null || resolution.Avatar.Id == link.AvatarId)
+                    return;
+
+                await m_presence.AnswerAsync(phone, ContactAddress(resolution.Avatar.Full, resolution.Avatar.Id), link.AvatarId, resolution.Avatar, subscribe, token).ConfigureAwait(false);
             }
         }
 
@@ -426,12 +453,13 @@ namespace Halcyon.ImBridge.Messaging
             (IReadOnlyList<string> parts, bool truncated) = Split(text);
             uint now = (uint)m_time.GetUtcNow().ToUnixTimeSeconds();
             string senderName = Stanzas.Clean(sender.First + " " + sender.Last);
-            foreach (string part in parts)
+            for (int i = 0; i < parts.Count; i++)
             {
-                DeliveryResult result = await m_grid.DeliverAsync(new GridIm(link.AvatarId, senderName, recipient.Id, part, now), token).ConfigureAwait(false);
+                DeliveryResult result = await m_grid.DeliverAsync(new GridIm(link.AvatarId, senderName, recipient.Id, parts[i], now), token).ConfigureAwait(false);
                 if (result == DeliveryResult.NotOnline)
                 {
-                    await Notice(phone, contact, Stanzas.Clean(recipient.Full) + " is not online.").ConfigureAwait(false);
+                    // Not logged in (a part before this one may already have been delivered, if the avatar logged out between two): the rest is stored for the next login, or the phone is told.
+                    await StoreForLoginAsync(phone, contact, link.AvatarId, senderName, recipient, parts, i, now, truncated, token).ConfigureAwait(false);
                     return;
                 }
 
@@ -443,6 +471,38 @@ namespace Halcyon.ImBridge.Messaging
             }
 
             await TouchAsync(link.AvatarId, token).ConfigureAwait(false);
+            if (truncated)
+                await Notice(phone, contact, "Your message was too long: only the first four parts were sent.").ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// A phone's message to an avatar who is not online (stage 2 item 1): stored through the same upstream the regions' offline messages go to, one message for each part in order,
+        /// from the linked avatar's own id and name (so the avatar has it at the next login as an IM from them), and the phone is told it was stored. The first part the upstream does
+        /// not take ends it ("Not delivered.": no reason, a full mailbox is not news for a stranger); a part that was stored before it stays stored. With no upstream there is nothing to
+        /// store it in, and the phone is told the avatar is not online (stage 1). The bridge keeps no copy: the upstream is the only store (ADR messaging/0001 point 10).
+        /// </summary>
+        private async Task StoreForLoginAsync(string phone, string contact, Guid sender, string senderName, AvatarName recipient, IReadOnlyList<string> parts, int from, uint now, bool truncated,
+            CancellationToken token)
+        {
+            if (m_upstream == null || !m_upstream.CanStore)
+            {
+                await Notice(phone, contact, Stanzas.Clean(recipient.Full) + " is not online.").ConfigureAwait(false);
+                return;
+            }
+
+            Guid session = GridClient.Xor(sender, recipient.Id);
+            for (int i = from; i < parts.Count; i++)
+            {
+                OfflineIm im = new OfflineIm(sender, senderName, recipient.Id, DialogMessageFromAgent, false, parts[i], session, 1, Array.Empty<byte>(), 0, Guid.Empty, now, 0, 0, 0);
+                if (await m_upstream.StoreAsync(im, token).ConfigureAwait(false) != StoreOutcome.Stored)
+                {
+                    await Notice(phone, contact, "Not delivered.").ConfigureAwait(false);
+                    return;
+                }
+            }
+
+            await TouchAsync(sender, token).ConfigureAwait(false);
+            await Notice(phone, contact, "Stored for " + Stanzas.Clean(recipient.Full) + ": they will see it when they next log in.").ConfigureAwait(false);
             if (truncated)
                 await Notice(phone, contact, "Your message was too long: only the first four parts were sent.").ConfigureAwait(false);
         }

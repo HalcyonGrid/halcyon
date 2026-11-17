@@ -32,6 +32,12 @@ namespace Halcyon.ImBridge.Data
 
     internal sealed record PendingResult(PendingOutcome Outcome, ImLink Existing);
 
+    /// <summary>A friend of a linked resident who is online and visible to that resident (<c>im_friend_presence</c>): the resident's avatar and phone account, the friend and its two name words.</summary>
+    internal sealed record OnlineFriend(Guid Avatar, string Account, Guid Friend, string First, string Last);
+
+    /// <summary>A friendship as <c>im_friend_presence</c> shows it: the friend's name words and whether the resident may see the friend online right now.</summary>
+    internal sealed record FriendState(Guid Friend, string First, string Last, bool Online);
+
     /// <summary>An account as the bridge needs it: its name words, and whether the grid's rule says it cannot log in (computed by the view <c>im_account_state</c> exactly as <c>PasswordVerifier.IsBlocked</c> does).</summary>
     internal sealed record AccountInfo(Guid Id, string First, string Last, bool Blocked);
 
@@ -42,7 +48,7 @@ namespace Halcyon.ImBridge.Data
     /// (AGENTS.md rule 2: there is one store, a fake is a test class). A failure is the driver's exception, which the caller logs by type only: its message carries SQL and values.
     /// <para>
     /// The grants that make it least-privilege are in docs/in-world-messaging.md: <c>SELECT</c> on the view <c>im_account_state</c> (core upgrade 10: the id, the two name words and whether the
-    /// account is blocked) and on <c>mutelist</c>; <c>SELECT</c>, <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c> on <c>im_links</c>. <b>No grant on <c>users</c></b>: no password hash, salt or email address
+    /// account is blocked) and on <c>mutelist</c>; <c>SELECT</c> on the view <c>im_friend_presence</c> (core upgrade 12: friendships and who may be seen online, so no grant on <c>agents</c> or <c>userfriends</c>); <c>SELECT</c>, <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c> on <c>im_links</c>. <b>No grant on <c>users</c></b>: no password hash, salt or email address
     /// is readable by this process.
     /// </para>
     /// </summary>
@@ -317,6 +323,62 @@ namespace Halcyon.ImBridge.Data
                 }
 
                 return ids;
+            }
+        }
+
+        // ---- presence (brief 41 stage 2 item 2) --------------------------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// The online friends of the residents whose link is active, a page at a time in (avatar id, friend id) order after the cursor: each is a friend the resident may see online right now
+        /// (the view <c>im_friend_presence</c> computes both the friendship and the right). Only online rows are read, so a pass costs what the online friends of linked residents cost, not
+        /// the friend lists. The link's id is converted to the view's character set so the join can use the friends table's index.
+        /// </summary>
+        public virtual async Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
+        {
+            string cursor = afterAvatar == null ? String.Empty : " AND (l.avatarId > @avatar OR (l.avatarId = @avatar AND p.friendId > @friend))";
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, "SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) "
+                + "WHERE l.state = 1 AND p.online = 1" + cursor + " ORDER BY l.avatarId, p.friendId LIMIT @take"))
+            {
+                if (afterAvatar != null)
+                {
+                    command.Parameters.AddWithValue("@avatar", afterAvatar.Value.ToString());
+                    command.Parameters.AddWithValue("@friend", (afterFriend ?? Guid.Empty).ToString());
+                }
+
+                command.Parameters.AddWithValue("@take", take);
+                List<OnlineFriend> rows = new List<OnlineFriend>();
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        rows.Add(new OnlineFriend(
+                            Guid.Parse(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture)),
+                            reader.GetString(1),
+                            Guid.Parse(Convert.ToString(reader.GetValue(2), CultureInfo.InvariantCulture)),
+                            reader.GetString(3),
+                            reader.GetString(4)));
+                    }
+                }
+
+                return rows;
+            }
+        }
+
+        /// <summary>The friendship of <paramref name="owner"/> with <paramref name="friend"/> as the view <c>im_friend_presence</c> shows it, or null when the two are not friends.</summary>
+        public virtual async Task<FriendState> GetFriendAsync(Guid owner, Guid friend, CancellationToken cancellationToken)
+        {
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, "SELECT username, lastname, online FROM im_friend_presence WHERE ownerId = @owner AND friendId = @friend"))
+            {
+                command.Parameters.AddWithValue("@owner", owner.ToString());
+                command.Parameters.AddWithValue("@friend", friend.ToString());
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                        return null;
+                    return new FriendState(friend, reader.GetString(0), reader.GetString(1), Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture) != 0);
+                }
             }
         }
 

@@ -120,8 +120,8 @@ namespace Halcyon.IntegrationTests
         private List<string> CharacterSets(string schema, string kind, Func<TextColumn, bool> which)
         {
             List<string> lines = new List<string>();
-            // im_account_state is a view the bridge's upgrade (core 10) makes over users: it has no character set of its own and a database made before it has none. schema_version is the upgrader's own table: a region database made before region upgrade 1 has none until the tool makes it.
-            foreach (TextColumn column in TextColumnFile.Load().Where(c => c.Schema == kind && c.Table != "schema_version" && c.Table != "im_account_state" && which(c)).OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal))
+            // im_account_state and im_friend_presence are views the bridge's upgrades (core 10 and 12) make: it has no character set of its own and a database made before it has none. schema_version is the upgrader's own table: a region database made before region upgrade 1 has none until the tool makes it.
+            foreach (TextColumn column in TextColumnFile.Load().Where(c => c.Schema == kind && c.Table != "schema_version" && c.Table != "im_account_state" && c.Table != "im_friend_presence" && which(c)).OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal))
             {
                 lines.Add(column + " " + Query("SELECT CONCAT(character_set_name, '/', collation_name) FROM information_schema.columns WHERE table_schema = '" + schema +
                     "' AND table_name = '" + column.Table + "' AND column_name = '" + column.Column + "'").Single());
@@ -225,7 +225,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "rdb 1" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "rdb 1" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);

@@ -23,6 +23,8 @@
     <Compile Include="../Halcyon.IntegrationTests/HalcyonDatabase.cs" Link="Shared/HalcyonDatabase.cs" />
     <Compile Include="../Halcyon.IntegrationTests/WhipServer.cs" Link="Shared/WhipServer.cs" />
     <Compile Include="../Halcyon.IntegrationTests/TestGrid.cs" Link="Shared/TestGrid.cs" />
+    <!-- The scripted XMPP phone and the stand-in push component of the bridge's container tests, for the bridge's round trip through a real region (ImBridgeRoundTripTests). -->
+    <Compile Include="../Halcyon.ContainerTests/TestPhone.cs" Link="Shared/TestPhone.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +40,8 @@
     <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the world can start two copies of the offline message service; not referenced as code. -->
     <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the bridge's round trip can start two copies of the instant-message bridge; not referenced as code. -->
+    <ProjectReference Include="../../OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->
