@@ -25,7 +25,7 @@
 
 using System;
 using System.IO;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using Halcyon.Aperture;
 using NUnit.Framework;
 

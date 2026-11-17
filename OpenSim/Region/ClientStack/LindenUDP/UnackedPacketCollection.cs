@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Net;
 using LibreMetaverse;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// Special collection that is optimized for tracking unacknowledged packets
@@ -62,9 +62,9 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// <summary>Holds the actual unacked packet data, sorted by sequence number</summary>
         private SortedDictionary<uint, OutgoingPacket> m_packets = new SortedDictionary<uint, OutgoingPacket>();
         /// <summary>Holds packets that need to be added to the unacknowledged list</summary>
-        private OpenSim.Framework.LocklessQueue<OutgoingPacket> m_pendingAdds = new OpenSim.Framework.LocklessQueue<OutgoingPacket>();
+        private Halcyon.Framework.LocklessQueue<OutgoingPacket> m_pendingAdds = new Halcyon.Framework.LocklessQueue<OutgoingPacket>();
         /// <summary>Holds information about pending acknowledgements</summary>
-        private OpenSim.Framework.LocklessQueue<PendingAck> m_pendingRemoves = new OpenSim.Framework.LocklessQueue<PendingAck>();
+        private Halcyon.Framework.LocklessQueue<PendingAck> m_pendingRemoves = new Halcyon.Framework.LocklessQueue<PendingAck>();
 
         private LibreMetaverse.Interfaces.IByteBufferPool m_bufferPool;
 

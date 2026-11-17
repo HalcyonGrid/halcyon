@@ -33,10 +33,10 @@ using System.Text;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Client.Linden;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Client.Linden;
 using Halcyon.Data.Inventory.MySQL;
 
 namespace Halcyon.IntegrationTests.OperatorTooling

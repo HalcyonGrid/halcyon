@@ -30,7 +30,7 @@ using LibreMetaverse;
 using ProtoBuf;
 using ProtoBuf.Meta;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     // LibreMetaverse 1.x, as built for Halcyon, declared protobuf contracts on Vector3 and
     // Quaternion themselves ([ProtoContract], members 1 to 3 or 1 to 4). LibreMetaverse 3 does

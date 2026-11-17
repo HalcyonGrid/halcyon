@@ -3,7 +3,7 @@ using System.Linq;
 using System.Net;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The client address behind a balancer (brief 35 stage 2): <c>ForwardedAddress.Resolve</c> is the one function every trust-guarded

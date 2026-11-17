@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// Indicates what type of change has happened in a neighbor region

@@ -34,7 +34,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using ProtoBuf;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
 #if USE_REGION_ENVIRONMENT_DATA
     public class RegionEnvironmentData : ICloneable

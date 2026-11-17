@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Geom
+namespace Halcyon.Framework.Geom
 {
     /// <summary>
     /// Models a 3d rectangle

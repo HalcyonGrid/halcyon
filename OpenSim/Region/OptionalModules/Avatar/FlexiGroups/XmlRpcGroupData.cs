@@ -39,10 +39,10 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-using OpenSim.Framework;
-//using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+//using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     public class XmlRpcGroupDataProvider : IGroupDataProvider
     {

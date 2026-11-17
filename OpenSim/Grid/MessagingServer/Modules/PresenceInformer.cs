@@ -30,10 +30,10 @@ using System.Net;
 using System.Reflection;
 using log4net;
 using XmlRpcCore;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
-namespace OpenSim.Grid.MessagingServer.Modules
+namespace Halcyon.Grid.MessagingServer.Modules
 {
     public delegate RegionProfileData GetRegionData(ulong region_handle);
     public delegate void Done(PresenceInformer obj);

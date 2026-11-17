@@ -30,10 +30,10 @@
 
 using System.Collections.Generic;
 using System.Net;
-using OpenSim.Framework.Client;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework.Client;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Agent.IPBan
+namespace Halcyon.Region.CoreModules.Agent.IPBan
 {
     internal class SceneBanner
     {

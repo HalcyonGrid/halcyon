@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Services;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Services;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The defaults a resident sees on a grid that set nothing say Halcyon (ADR 0039, brief 46 stage B): the grid's name, one welcome

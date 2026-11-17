@@ -29,11 +29,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework.Communications.Messages;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework.Communications.Messages;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public enum ChildAgentUpdate2Response
     {

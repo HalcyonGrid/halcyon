@@ -28,7 +28,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     // ACL Class
     // Modelled after the structure of the Zend ACL Framework Library

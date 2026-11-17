@@ -35,7 +35,7 @@ using System.Text;
 using ProtoBuf;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Messages
+namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
     /// An animation currently executing on an avatar in a packed

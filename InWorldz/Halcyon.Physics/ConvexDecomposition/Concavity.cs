@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace OpenSim.Region.Physics.ConvexDecompositionDotNet
+namespace Halcyon.Physics.ConvexDecompositionDotNet
 {
     public static class Concavity
     {

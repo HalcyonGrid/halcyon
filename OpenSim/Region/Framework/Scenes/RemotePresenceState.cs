@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// The state a remote presence connection is currently in

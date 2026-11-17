@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace InWorldz.Region.Data.Thoosa.Serialization
+namespace Halcyon.Region.Data.Thoosa.Serialization
 {
     /// <summary>
     /// A snapshot in time of an item contained in a prim's inventory
@@ -108,9 +108,9 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         [ProtoMember(22)]
         public int Type;
 
-        internal OpenSim.Framework.TaskInventoryItem ToTaskInventoryItem()
+        internal Halcyon.Framework.TaskInventoryItem ToTaskInventoryItem()
         {
-            return new OpenSim.Framework.TaskInventoryItem
+            return new Halcyon.Framework.TaskInventoryItem
             {
                 AssetID = new LibreMetaverse.UUID(this.AssetId),
                 BasePermissions = this.BasePermissions,

@@ -5,13 +5,13 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Region.CoreModules.Capabilities;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Region.CoreModules.Capabilities;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

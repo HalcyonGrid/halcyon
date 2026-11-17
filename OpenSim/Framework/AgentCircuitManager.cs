@@ -29,7 +29,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Manage client circuits

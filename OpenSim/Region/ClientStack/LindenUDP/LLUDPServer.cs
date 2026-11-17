@@ -35,13 +35,13 @@ using System.Threading;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse.Packets;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 
-using TokenBucket = OpenSim.Region.ClientStack.LindenUDP.TokenBucket;
+using TokenBucket = Halcyon.Region.ClientStack.LindenUDP.TokenBucket;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// A shim around LLUDPServer that implements the IClientNetworkServer interface
@@ -89,7 +89,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
     /// The LLUDP server for a region. This handles incoming and outgoing
     /// packets for all UDP connections to the region
     /// </summary>
-    public class LLUDPServer : OpenSimUDPBase
+    public class LLUDPServer : UdpServerBase
     {
         /// <summary>Maximum transmission unit, or UDP packet size, for the LLUDP protocol</summary>
         public const int MTU = 1400;
@@ -1016,7 +1016,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
                 return true;
             }
-            catch (OpenSim.Region.Framework.Connection.AttachUdpCircuitException e)
+            catch (Halcyon.Region.Framework.Connection.AttachUdpCircuitException e)
             {
                 if (e.CircuitAlreadyExisted)
                 {

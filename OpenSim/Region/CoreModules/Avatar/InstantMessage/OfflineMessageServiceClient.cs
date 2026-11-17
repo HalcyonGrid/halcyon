@@ -9,9 +9,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
+namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>The answer to a store: stored, or refused with one of the service's reasons (<c>mailbox_full</c>, <c>rate_limited</c>, <c>too_large</c>, <c>not_allowed</c>, <c>unknown_recipient</c>).</summary>
     internal sealed class StoreAnswer

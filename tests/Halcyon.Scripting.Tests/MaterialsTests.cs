@@ -1,14 +1,14 @@
 using NUnit.Framework;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using Halcyon.Phlox.Types;
 using LibreMetaverse;
 using System.Collections.Generic;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
-using OpenSim.Region.FrameworkTests;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Scripting.Shared.ScriptBase;
+using Halcyon.Region.Tests;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
 
     [TestFixture]

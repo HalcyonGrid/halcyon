@@ -28,7 +28,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Region.Framework
+namespace Halcyon.Region.Framework
 {
     /// <summary>
     /// Where the script engine should load the script state from

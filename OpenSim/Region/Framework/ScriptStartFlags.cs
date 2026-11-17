@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Framework
+namespace Halcyon.Region.Framework
 {
     [Flags]
     public enum ScriptStartFlags

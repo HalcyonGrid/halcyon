@@ -35,7 +35,7 @@ using System.Text;
 using System.Threading.Tasks;
 using ProtoBuf;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Information about a presence we have on another region

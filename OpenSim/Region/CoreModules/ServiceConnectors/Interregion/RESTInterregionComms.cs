@@ -37,17 +37,17 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Messages;
-using OpenSim.Framework.Communications.Clients;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Messages;
+using Halcyon.Framework.Communications.Clients;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.CoreModules.ServiceConnectors.Interregion
+namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 {
     public class RESTInterregionComms : IRegionModule, IInterregionCommsOut
     {

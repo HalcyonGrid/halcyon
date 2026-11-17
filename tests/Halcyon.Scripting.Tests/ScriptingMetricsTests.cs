@@ -4,15 +4,15 @@ using System.Net;
 using System.Net.Sockets;
 using Halcyon.Configuration;
 using Halcyon.Simulator.Tests.Metrics;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>The script engine's instruments (ADR 0038, docs/metrics.md, brief 45 stage B).</summary>
     [TestFixture]
@@ -35,7 +35,7 @@ namespace InWorldz.Phlox.Engine.Tests
         // The chat module's listener side, which a bare test scene does not have: an error is said to the owner through it.
         private sealed class SilentWorldComm : IWorldComm
         {
-            public void SetWorkArrivedDelegate(OpenSim.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
+            public void SetWorkArrivedDelegate(Halcyon.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
             public int Listen(uint LocalID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg) { return 0; }
             public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, UUID DestID) { }
             public bool HasMessages() { return false; }

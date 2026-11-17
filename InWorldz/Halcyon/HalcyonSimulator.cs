@@ -36,21 +36,21 @@ using System.Timers;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Console;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Console;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework;
 using System.Runtime;
 
-namespace OpenSim
+namespace Halcyon
 {
     /// <summary>
     /// Interactive region server
     /// </summary>
-    public class HalcyonSimulator : OpenSimBase
+    public class HalcyonSimulator : HalcyonBase
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -917,7 +917,7 @@ namespace OpenSim
             }
         }
 
-        // see BaseOpenSimServer
+        // see BaseHalcyonServer
         public override void HandleShow(string mod, string[] cmd)
         {
             base.HandleShow(mod, cmd);
@@ -1138,7 +1138,7 @@ namespace OpenSim
             }
         }
 
-        // see BaseOpenSimServer
+        // see BaseHalcyonServer
         public override void HandleNuke(string mod, string[] cmd)
         {
             base.HandleNuke(mod, cmd);
@@ -1296,12 +1296,12 @@ namespace OpenSim
                                             {
                                                 scene.ForEachClient(delegate(IClientAPI client)
                                                                         {
-                                                                            if (client is OpenSim.Region.ClientStack.LindenUDP.LLClientView)
+                                                                            if (client is Halcyon.Region.ClientStack.LindenUDP.LLClientView)
                                                                             {
                                                                                 report = report + client.Name + "\n";
 
-                                                                                OpenSim.Region.ClientStack.LindenUDP.LLClientView stats =
-                                                                                    (OpenSim.Region.ClientStack.LindenUDP.LLClientView) client;
+                                                                                Halcyon.Region.ClientStack.LindenUDP.LLClientView stats =
+                                                                                    (Halcyon.Region.ClientStack.LindenUDP.LLClientView) client;
 
                                                                                 report = report + string.Format("{0,7} {1,7} {2,7} {3,7} {4,7} {5,7} {6,7} {7,7} {8,7} {9,7}\n",
                                                                                              "Send",

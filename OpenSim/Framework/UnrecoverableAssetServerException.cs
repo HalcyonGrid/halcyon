@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// An exception from the asset server that can not be remedied by a retry

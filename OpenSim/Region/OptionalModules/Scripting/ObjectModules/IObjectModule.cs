@@ -25,9 +25,9 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.OptionalModules.Scripting.ObjectModules
+namespace Halcyon.Region.OptionalModules.Scripting.ObjectModules
 {
     interface IObjectModule
     {

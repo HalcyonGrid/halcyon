@@ -29,7 +29,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     /// <summary>
     /// OSHttpResponse is Halcyon's representation of an HTTP

@@ -27,7 +27,7 @@
 
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public delegate OSD LLSDMethodString(OSD request, string thePath);
 }

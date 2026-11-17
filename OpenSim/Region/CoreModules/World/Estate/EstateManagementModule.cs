@@ -32,12 +32,12 @@ using System.Security;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Estate
+namespace Halcyon.Region.CoreModules.World.Estate
 {
     public class EstateManagementModule : IEstateModule
     {

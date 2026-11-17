@@ -4,15 +4,15 @@ using Halcyon.Phlox.Glue;
 using Halcyon.Phlox.Serialization;
 using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.FrameworkTests;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Tests;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// llScriptProfiler and llGetSPMaxMemory (HalcyonGrid/phlox#8, brief 23 item 3), run through the real VM, shim and

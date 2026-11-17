@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public delegate void NewRegionCreated(IScene scene);
     public interface IRegionCreator

@@ -6,7 +6,7 @@ using System.Text;
 using System.Xml.Serialization;
 using Halcyon.ImBridge.Offline;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.ImBridge.Tests
 {

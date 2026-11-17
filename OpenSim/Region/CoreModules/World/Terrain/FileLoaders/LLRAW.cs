@@ -27,11 +27,11 @@
 
 using System;
 using System.IO;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
+namespace Halcyon.Region.CoreModules.World.Terrain.FileLoaders
 {
     public class LLRAW : ITerrainLoader
     {

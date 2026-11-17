@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     /// <summary>
     /// Chooses the console of a grid server: <see cref="LocalConsole"/>, which moves the cursor and so needs a terminal

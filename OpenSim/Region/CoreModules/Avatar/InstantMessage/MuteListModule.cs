@@ -30,16 +30,16 @@ using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Client;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Servers;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Framework.Client;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Servers;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Region.CoreModules.Avatar.MuteList
+namespace Halcyon.Region.CoreModules.Avatar.MuteList
 {
     public class MuteListModule : IRegionModule, IMuteListModule
     {

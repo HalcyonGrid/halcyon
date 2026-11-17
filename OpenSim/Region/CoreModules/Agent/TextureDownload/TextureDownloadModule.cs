@@ -32,13 +32,13 @@ using System.Threading;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using BlockingQueue = OpenSim.Framework.BlockingQueue<OpenSim.Region.Framework.Interfaces.ITextureSender>;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using BlockingQueue = Halcyon.Framework.BlockingQueue<Halcyon.Region.Framework.Interfaces.ITextureSender>;
 
-namespace OpenSim.Region.CoreModules.Agent.TextureDownload
+namespace Halcyon.Region.CoreModules.Agent.TextureDownload
 {
     public class TextureDownloadModule : IRegionModule
     {

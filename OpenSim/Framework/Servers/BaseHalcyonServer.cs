@@ -37,27 +37,27 @@ using log4net;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Metrics;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Metrics;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
 
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
 
-namespace OpenSim.Framework.Servers
+namespace Halcyon.Framework.Servers
 {
     /// <summary>
     /// Common base for the main Halcyon servers (user, grid, inventory, region, etc)
     /// </summary>
-    public abstract class BaseOpenSimServer
+    public abstract class BaseHalcyonServer
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         protected CommandConsole m_console;
-        protected OpenSimAppender m_consoleAppender;
+        protected AnsiConsoleAppender m_consoleAppender;
         protected IAppender m_logFileAppender = null; 
 
         /// <summary>
@@ -100,7 +100,7 @@ namespace OpenSim.Framework.Servers
         public const int ExplicitShutdownExitCode = 64;
 
 
-        public BaseOpenSimServer()
+        public BaseHalcyonServer()
         {
             m_startuptime = DateTime.Now;
 
@@ -190,7 +190,7 @@ namespace OpenSim.Framework.Servers
                 {
                     if (appender.Name == "Console")
                     {
-                        m_consoleAppender = (OpenSimAppender)appender;
+                        m_consoleAppender = (AnsiConsoleAppender)appender;
                         break;
                     }
                 }

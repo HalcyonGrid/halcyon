@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
     /// Interface for an object which can send texture information to a client

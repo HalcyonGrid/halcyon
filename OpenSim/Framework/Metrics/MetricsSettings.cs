@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework.Metrics
+namespace Halcyon.Framework.Metrics
 {
     /// <summary>
     /// <c>[Metrics]</c> (ADR 0038, docs/metrics.md): where a process sends its metrics, and how. The same four keys in every Halcyon

@@ -32,14 +32,14 @@ using System.Reflection;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Serialization;
-using OpenSim.Framework.Serialization.External;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Serialization;
+using Halcyon.Framework.Serialization.External;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Archiver
+namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
     /// Method called when all the necessary assets for an archive request have been received.

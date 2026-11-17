@@ -6,8 +6,8 @@ using Halcyon.Configuration;
 using Halcyon.Security;
 using LibreMetaverse;
 using Microsoft.AspNetCore.Routing;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework.Communications;
 using MySqlConnector;
 
 namespace Halcyon.AdminApi.Auth

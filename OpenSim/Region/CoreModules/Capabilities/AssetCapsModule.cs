@@ -37,18 +37,18 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using JoltPrim = Halcyon.Physics.JoltPrim;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Framework.Communications.Capabilities;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Physics.Manager;
+using Halcyon.Framework.Communications.Capabilities;
 
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     public class AssetCapsModule : INonSharedRegionModule
     {

@@ -28,7 +28,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenSim.Region.Physics.ConvexDecompositionDotNet
+namespace Halcyon.Physics.ConvexDecompositionDotNet
 {
     public class VertexPool
     {

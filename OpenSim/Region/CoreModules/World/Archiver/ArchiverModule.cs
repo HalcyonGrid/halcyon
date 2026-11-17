@@ -30,12 +30,12 @@ using System.IO;
 using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 using System.Collections.Generic;
 
-namespace OpenSim.Region.CoreModules.World.Archiver
+namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
     /// This module loads and saves region archives (OAR)

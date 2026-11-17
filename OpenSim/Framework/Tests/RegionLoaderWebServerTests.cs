@@ -36,9 +36,9 @@ using System.Threading.Tasks;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework.RegionLoader.Web;
+using Halcyon.Framework.RegionLoader.Web;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The web region loader against a local HTTP server. The website toolkit serves each region its

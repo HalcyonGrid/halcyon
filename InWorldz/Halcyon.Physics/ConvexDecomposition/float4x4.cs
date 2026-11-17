@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Physics.ConvexDecompositionDotNet
+namespace Halcyon.Physics.ConvexDecompositionDotNet
 {
     public class float4x4
     {

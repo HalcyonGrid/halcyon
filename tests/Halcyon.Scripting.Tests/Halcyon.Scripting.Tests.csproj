@@ -3,7 +3,7 @@
   <!-- LSL API and type semantics, tested against the scripting assembly with a stand-in scene. -->
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>InWorldz.Phlox.Engine.Tests</RootNamespace>
+    <RootNamespace>Halcyon.Scripting.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

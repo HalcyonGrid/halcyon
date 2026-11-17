@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework.Communications;
 
 namespace Halcyon.AdminApi.Auth
 {

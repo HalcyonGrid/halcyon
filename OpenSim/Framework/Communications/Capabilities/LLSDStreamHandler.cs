@@ -28,10 +28,10 @@
 using System.Collections;
 using System.IO;
 using System.Text;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Communications.Capabilities
+namespace Halcyon.Framework.Communications.Capabilities
 {
     public class LLSDStreamhandler<TRequest, TResponse> : BaseStreamHandler
         where TRequest : new()

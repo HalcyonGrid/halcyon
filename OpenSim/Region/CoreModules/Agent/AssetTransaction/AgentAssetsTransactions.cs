@@ -32,12 +32,12 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
+namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 {
     /// <summary>
     /// Manage asset transactions for a single agent.

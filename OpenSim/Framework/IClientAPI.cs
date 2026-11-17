@@ -34,7 +34,7 @@ using LibreMetaverse.StructuredData;
 using System.Threading.Tasks;
 using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public struct ObjectPartInfo
     {

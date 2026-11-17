@@ -33,10 +33,10 @@ using System.Reflection;
 using System.Xml.Serialization;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// LibreMetaverse 3 made Vector3, Quaternion and Color4 read-only. XmlSerializer writes a

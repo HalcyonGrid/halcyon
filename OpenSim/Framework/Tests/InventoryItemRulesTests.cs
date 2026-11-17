@@ -28,9 +28,9 @@
 using System;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Data;
+using Halcyon.Data;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>The item-update rules (ADR inventory/0002 point 3): fields, masks limited by base, the slam, the worn refusal.</summary>
     [TestFixture]

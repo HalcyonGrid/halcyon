@@ -31,9 +31,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using LibreMetaverse.StructuredData;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
+using Halcyon.Scripting.Shared.ScriptBase;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// Raised for text that is not JSON. Its message is JSON_INVALID, because llList2Json hands an

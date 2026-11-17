@@ -31,9 +31,9 @@ using System.Collections.Generic;
 using System.Text;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     public class RegionProfileServiceProxy : IRegionProfileRouter
     {

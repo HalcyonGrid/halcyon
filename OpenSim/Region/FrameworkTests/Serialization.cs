@@ -31,15 +31,15 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using LibreMetaverse;
 using KellermanSoftware.CompareNetObjects;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System.IO;
 using System.Xml.Serialization;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     [TestFixture]
     public class XMLSerializerTests

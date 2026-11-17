@@ -27,9 +27,9 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Framework.Servers;
+using Halcyon.Framework.Servers;
 
-namespace OpenSim.Grid.Framework
+namespace Halcyon.Grid.Framework
 {
     public interface IMessagingServerDiscovery
     {

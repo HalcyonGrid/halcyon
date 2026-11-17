@@ -29,9 +29,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>The rules a folder change is checked against. The names are what a refusal logs.</summary>
     public enum InventoryFolderRule

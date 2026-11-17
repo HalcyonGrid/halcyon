@@ -2,10 +2,10 @@ using System;
 using System.IO;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Framework.RegionLoader.Filesystem;
+using Halcyon.Framework;
+using Halcyon.Framework.RegionLoader.Filesystem;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// Region definitions on disk: TOML (ADR 0016) is the form, the XML form stays readable and has no end date.

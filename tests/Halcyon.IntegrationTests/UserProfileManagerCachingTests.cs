@@ -5,9 +5,9 @@ using Halcyon.IntegrationTests.OperatorTooling;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 
 namespace Halcyon.IntegrationTests
 {

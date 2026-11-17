@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Halcyon.Configuration;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// What <c>[Startup]</c> says about Aperture (docs/configuration.md): the token, the port, and the three settings for

@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using Chattel;
 using Halcyon.Simulator.Tests.Metrics;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NSubstitute;
 using NUnit.Framework;

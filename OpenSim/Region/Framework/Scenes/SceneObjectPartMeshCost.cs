@@ -40,10 +40,10 @@ using LibreMetaverse.StructuredData;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public struct SceneObjectPartMeshCost
     {

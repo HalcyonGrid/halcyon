@@ -34,18 +34,18 @@ using System.Timers;
 using log4net;
 using LibreMetaverse;
 
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
 
-namespace OpenSim.Grid.GridServer
+namespace Halcyon.Grid.GridServer
 {
     /// <summary>
     /// </summary>
-    public class GridServerBase : BaseOpenSimServer, IGridServiceCore
+    public class GridServerBase : BaseHalcyonServer, IGridServiceCore
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         protected GridConfig m_config;
@@ -106,7 +106,7 @@ namespace OpenSim.Grid.GridServer
 
         protected virtual void LoadPlugins()
         {
-            m_plugins = new List<IGridPlugin> { new OpenSim.Grid.GridServer.Modules.GridServerPlugin() };
+            m_plugins = new List<IGridPlugin> { new Halcyon.Grid.GridServer.Modules.GridServerPlugin() };
 
             foreach (IGridPlugin plugin in m_plugins)
                 plugin.Initialize(this);

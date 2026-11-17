@@ -28,9 +28,9 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// A work in progress, to contain the SL specific file transfer code that is currently in various region modules

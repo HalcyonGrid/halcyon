@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// The region comms listener of the local grid services.  There is one of these per region

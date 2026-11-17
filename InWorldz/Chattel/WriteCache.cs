@@ -28,7 +28,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Linq;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace Chattel {
 	/// <summary>

@@ -30,14 +30,14 @@ using System.Collections.Generic;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using log4net;
 using SkiaSharp;
 using System.Reflection;
 
-namespace OpenSim.Region.CoreModules.Scripting.DynamicTexture
+namespace Halcyon.Region.CoreModules.Scripting.DynamicTexture
 {
     public class DynamicTextureModule : IRegionModule, IDynamicTextureManager
     {

@@ -33,7 +33,7 @@ using LibreMetaverse;
 
 //using log4net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class InventoryFolderImpl : InventoryFolderBase
     {

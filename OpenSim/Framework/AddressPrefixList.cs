@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using log4net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// The lines of <c>trustednetworks.txt</c> and <c>bans.txt</c> (brief 35 stage 2 review F5): an address is listed when its text starts with a line

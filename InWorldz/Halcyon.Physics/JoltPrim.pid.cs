@@ -39,8 +39,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using JoltPhysicsSharp;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics
 {
@@ -228,8 +228,8 @@ namespace Halcyon.Physics
             if (gtau != 0)
                 return;
 
-            if (hoverType == OpenSim.Region.Physics.Manager.PIDHoverFlag.None ||
-                hoverType == OpenSim.Region.Physics.Manager.PIDHoverFlag.Vehicle || 
+            if (hoverType == Halcyon.Physics.Manager.PIDHoverFlag.None ||
+                hoverType == Halcyon.Physics.Manager.PIDHoverFlag.Vehicle || 
                 hoverTau < MIN_TAU)
             {
                 if (_hoverDisableGravity == true)
@@ -259,7 +259,7 @@ namespace Halcyon.Physics
                 return;
             }
 
-            if ((hoverType & OpenSim.Region.Physics.Manager.PIDHoverFlag.Repel) != 0)
+            if ((hoverType & Halcyon.Physics.Manager.PIDHoverFlag.Repel) != 0)
             {
                 //if we're not within tolerance, we may be too high. if this is the case, we want to enable gravity and do nothing
                 if (groundHeight > hoverHeight + AT_HOVER_HEIGHT_TOLERANCE)
@@ -371,20 +371,20 @@ namespace Halcyon.Physics
             DoHoverDamping(1.0f, timeStep);
         }
 
-        internal float GetHeightAbove(OpenSim.Region.Physics.Manager.PIDHoverFlag hovertype)
+        internal float GetHeightAbove(Halcyon.Physics.Manager.PIDHoverFlag hovertype)
         {
-            if ((hovertype & OpenSim.Region.Physics.Manager.PIDHoverFlag.Ground) != 0 && 
-                (hovertype & OpenSim.Region.Physics.Manager.PIDHoverFlag.Water) != 0)
+            if ((hovertype & Halcyon.Physics.Manager.PIDHoverFlag.Ground) != 0 && 
+                (hovertype & Halcyon.Physics.Manager.PIDHoverFlag.Water) != 0)
             {
                 return _position.Z - Math.Max(_scene.TerrainChannel.CalculateHeightAt(_position.X, _position.Y), (float)_scene.RegionSettings.WaterHeight);
             }
 
-            else if ((hovertype & OpenSim.Region.Physics.Manager.PIDHoverFlag.Water) != 0)
+            else if ((hovertype & Halcyon.Physics.Manager.PIDHoverFlag.Water) != 0)
             {
                 return _position.Z - (float)_scene.RegionSettings.WaterHeight;
             }
 
-            else if ((hovertype & OpenSim.Region.Physics.Manager.PIDHoverFlag.Ground) != 0)
+            else if ((hovertype & Halcyon.Physics.Manager.PIDHoverFlag.Ground) != 0)
             {
                 return _position.Z - _scene.TerrainChannel.CalculateHeightAt(_position.X, _position.Y);
             }

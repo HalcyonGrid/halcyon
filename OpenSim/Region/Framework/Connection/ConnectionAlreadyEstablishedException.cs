@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Connection
+namespace Halcyon.Region.Framework.Connection
 {
     /// <summary>
     /// Exception thrown when a connection already exists for a user and we're 

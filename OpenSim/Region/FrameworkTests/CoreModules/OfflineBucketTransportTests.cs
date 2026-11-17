@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using System.Xml.Serialization;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

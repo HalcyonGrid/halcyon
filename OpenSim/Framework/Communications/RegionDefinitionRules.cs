@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// What a region definition created or changed through the admin API (<c>/v1/regions</c>, handoff brief 11 stage 2) must look like: the one place the rules live, so

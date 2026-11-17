@@ -28,7 +28,7 @@
 using System;
 using Halcyon.Configuration;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// A region's <c>[InventoryService]</c> section: <c>public_url</c> (what viewers are given), <c>control_url</c> (one URL:

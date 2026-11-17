@@ -3,7 +3,7 @@
   <!-- Grid service: presence and instant message routing. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenSim.Grid.MessagingServer</RootNamespace>
+    <RootNamespace>Halcyon.Grid.MessagingServer</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

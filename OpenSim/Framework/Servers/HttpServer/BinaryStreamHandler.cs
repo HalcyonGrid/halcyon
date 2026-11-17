@@ -28,7 +28,7 @@
 using System.IO;
 using System.Text;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public delegate string BinaryMethod(byte[] data, string path, string param);
     public delegate string BinaryStreamMethod(Stream data, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse);

@@ -2,20 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Data.Inventory.MySQL;
-using InWorldz.Region.Data.Thoosa.Engines;
-using InWorldz.Testing;
+using Halcyon.Region.Data.Thoosa.Engines;
+using Halcyon.Testing;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Data.SimpleDB;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.World.Land;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
-using OpenSim.Region.FrameworkTests;
-using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Land;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Tests;
+using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.IntegrationTests
 {

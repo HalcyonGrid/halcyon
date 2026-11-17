@@ -31,16 +31,16 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules;
-using OpenSim.Region;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.ScriptEngine.Shared;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules;
+using Halcyon.Region;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Scripting.Shared;
 using log4net;
-using OpenSim.Region.ScriptEngine.Interfaces;
+using Halcyon.Scripting.Interfaces;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
 
     internal class EventRouter

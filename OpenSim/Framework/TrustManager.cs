@@ -36,7 +36,7 @@ using log4net;
 using System.Reflection;
 using System.Net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Manages lists of trusted resources

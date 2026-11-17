@@ -34,10 +34,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.Framework.AvatarTransit.SendStates
+namespace Halcyon.Region.Framework.AvatarTransit.SendStates
 {
     /// <summary>
     /// State that runs when an avatar is beginning a send-transit
@@ -71,7 +71,7 @@ namespace OpenSim.Region.Framework.AvatarTransit.SendStates
             }
 
             //assert that this avatar is fully in this region before beginning a send
-            if (_avatar.ScenePresence.Connection.State != OpenSim.Framework.AvatarConnectionState.Established)
+            if (_avatar.ScenePresence.Connection.State != Halcyon.Framework.AvatarConnectionState.Established)
             {
                 throw new InvalidOperationException("An avatar can not begin transition to a new region while already in transit");
             }

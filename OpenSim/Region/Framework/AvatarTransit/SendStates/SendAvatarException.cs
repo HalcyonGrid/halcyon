@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.AvatarTransit.SendStates
+namespace Halcyon.Region.Framework.AvatarTransit.SendStates
 {
     /// <summary>
     /// Exception thrown where there is an error sending an avatar to a destination region

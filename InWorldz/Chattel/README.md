@@ -30,7 +30,7 @@ as part of the solution:
 using System;
 using System.IO;
 using Chattel;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 var directory = Directory.CreateTempSubdirectory("chattel-example-");
 try

@@ -26,9 +26,9 @@
  */
 
 using System;
-using OpenSim.Data;
+using Halcyon.Data;
 
-namespace OpenSim.Grid.Framework
+namespace Halcyon.Grid.Framework
 {
     public interface IMessageRegionLookup
     {

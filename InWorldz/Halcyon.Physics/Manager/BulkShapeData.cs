@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     /// <summary>
     /// Bulk shape data sent to the physics scene to create a parent shape with all its children
@@ -41,7 +41,7 @@ namespace OpenSim.Region.Physics.Manager
     /// </summary>
     public class BulkShapeData
     {
-        public OpenSim.Framework.PrimitiveBaseShape Pbs;
+        public Halcyon.Framework.PrimitiveBaseShape Pbs;
         public LibreMetaverse.Vector3 Position;
         public LibreMetaverse.Quaternion Rotation; 
         public LibreMetaverse.Vector3 Size;

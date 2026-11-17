@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Halcyon.AdminApi.Consoles;
 using NUnit.Framework;
-using OpenSim.Framework.Console;
+using Halcyon.Framework.Console;
 
 namespace Halcyon.AdminApi.Tests
 {

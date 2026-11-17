@@ -29,10 +29,10 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     #region Delegates
     public delegate uint GenerateClientFlagsHandler(UUID userID, UUID objectIDID, bool fastCheck);

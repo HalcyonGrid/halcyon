@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using Halcyon.Simulator.Tests.Metrics;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// Brief 35 stage 2 guards, read from the source: the 31 trust-guarded handlers of the user server decide by the address that

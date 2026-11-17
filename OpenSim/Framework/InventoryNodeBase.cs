@@ -28,7 +28,7 @@
 using System;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Common base class for inventory nodes of different types (files, folders, etc.)

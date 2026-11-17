@@ -37,7 +37,7 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public enum ProfileShape : byte
     {

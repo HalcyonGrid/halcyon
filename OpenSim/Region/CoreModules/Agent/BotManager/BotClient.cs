@@ -34,16 +34,16 @@ using System.Linq;
 using System.Text;
 using LibreMetaverse;
 using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 using System.Net;
 using System.Xml;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 using log4net;
 using System.Reflection;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Region.CoreModules.Agent.BotManager
+namespace Halcyon.Region.CoreModules.Agent.BotManager
 {
     public class BotClient : IBot, IClientAPI
     {
@@ -1593,7 +1593,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
         }
 
-        public void AfterAttachedToConnection(OpenSim.Framework.AgentCircuitData c)
+        public void AfterAttachedToConnection(Halcyon.Framework.AgentCircuitData c)
         {
         }
 

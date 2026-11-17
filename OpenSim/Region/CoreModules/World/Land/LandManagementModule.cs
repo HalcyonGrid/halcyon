@@ -34,17 +34,17 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using LibreMetaverse.Messages.Linden;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
-using Caps=OpenSim.Framework.Communications.Capabilities.Caps;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Physics.Manager;
+using Caps=Halcyon.Framework.Communications.Capabilities.Caps;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Region.CoreModules.World.Land
+namespace Halcyon.Region.CoreModules.World.Land
 {
     // used for caching
     internal class ExtendedLandData {

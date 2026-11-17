@@ -35,12 +35,12 @@ using System.Timers;
 using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Grid.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Grid.Framework;
 using Timer = System.Timers.Timer;
 
-namespace OpenSim.Grid.MessagingServer.Modules
+namespace Halcyon.Grid.MessagingServer.Modules
 {
     public class InterMessageUserServerModule : IInterServiceUserService
     {

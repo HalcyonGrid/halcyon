@@ -15,7 +15,7 @@ using LibreMetaverse;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.AdminApi.Tests
 {

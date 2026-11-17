@@ -33,7 +33,7 @@ using System.Text.RegularExpressions;
 using ProtoBuf;
 using System.IO;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     [ProtoContract]
     public class AgentGroupDataList

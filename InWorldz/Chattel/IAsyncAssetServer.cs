@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace Chattel {
 	/// <summary>Optional asynchronous transport capability for an asset server.</summary>

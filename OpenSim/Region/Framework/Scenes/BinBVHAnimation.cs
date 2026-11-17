@@ -25,12 +25,12 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System;
 using System.IO;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// Written to decode and encode a binary animation asset.

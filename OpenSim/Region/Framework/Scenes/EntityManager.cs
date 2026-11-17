@@ -32,7 +32,7 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class EntityManager : IEnumerable<EntityBase>
     {

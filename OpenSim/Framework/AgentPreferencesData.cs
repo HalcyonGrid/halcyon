@@ -29,7 +29,7 @@ using System.Collections.Generic;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Known information about a particular user preferences

@@ -33,7 +33,7 @@ using System.Net;
 using LibreMetaverse;
 using XmlRpcCore;
 
-namespace OpenSim.Framework.Communications.Clients
+namespace Halcyon.Framework.Communications.Clients
 {
     public class GridClient
     {

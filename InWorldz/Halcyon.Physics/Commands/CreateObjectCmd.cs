@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Commands
 {
@@ -44,7 +44,7 @@ namespace Halcyon.Physics.Commands
     {
         private JoltPrim _parent;
         private string _primName;
-        private OpenSim.Framework.PrimitiveBaseShape _pbs;
+        private Halcyon.Framework.PrimitiveBaseShape _pbs;
         private LibreMetaverse.Vector3 _position;
         private LibreMetaverse.Vector3 _size;
         private LibreMetaverse.Quaternion _rotation;
@@ -69,7 +69,7 @@ namespace Halcyon.Physics.Commands
 
         #region ICommand Members
 
-        public CreateObjectCmd(JoltPrim parent, string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 position,
+        public CreateObjectCmd(JoltPrim parent, string primName, Halcyon.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 position,
             LibreMetaverse.Vector3 size, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 angularVelocity,
             float lod, JoltScene.AddPrimShapeFlags flags, Material material, byte[] serializedPhysicsProperties, byte[] serializedPhysicsShapes,
             ulong interpolateTime)

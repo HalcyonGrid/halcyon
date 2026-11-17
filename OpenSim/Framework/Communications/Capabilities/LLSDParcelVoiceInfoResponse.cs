@@ -28,7 +28,7 @@
 
 using System.Collections;
 
-namespace OpenSim.Framework.Communications.Capabilities
+namespace Halcyon.Framework.Communications.Capabilities
 {
     [OSDMap]
     public class LLSDParcelVoiceInfoResponse

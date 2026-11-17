@@ -5,7 +5,7 @@
     (the ll*, os*, iw* and bot* functions) against the scene.
   -->
   <PropertyGroup>
-    <RootNamespace>InWorldz.Phlox.Engine</RootNamespace>
+    <RootNamespace>Halcyon.Scripting</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

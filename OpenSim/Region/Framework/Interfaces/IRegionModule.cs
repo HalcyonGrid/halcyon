@@ -27,9 +27,9 @@
 
 using System;
 using Halcyon.Configuration;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
     /// DEPRECATED! Use INonSharedRegionModule or ISharedRegionModule instead

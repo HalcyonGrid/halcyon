@@ -27,7 +27,7 @@
 
 using System.Collections.Generic;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public interface IConsole
     {

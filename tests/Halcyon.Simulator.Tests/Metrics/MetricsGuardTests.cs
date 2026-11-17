@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.Metrics;
 using System.Linq;
 using NUnit.Framework;
-using OpenSim.Framework.Metrics;
+using Halcyon.Framework.Metrics;
 
 namespace Halcyon.Simulator.Tests.Metrics
 {
@@ -24,10 +24,10 @@ namespace Halcyon.Simulator.Tests.Metrics
         /// <summary>Every class that holds a meter's instruments, except Aperture's (<see cref="MetersGuardedElsewhere"/>).</summary>
         public static readonly Type[] MetricsClasses = new Type[]
         {
-            typeof(OpenSim.Region.Framework.Scenes.RegionMetrics),
-            typeof(OpenSim.Framework.Servers.HttpServer.HttpMetrics),
-            typeof(OpenSim.Framework.Communications.Services.LoginMetrics),
-            typeof(InWorldz.Phlox.Engine.ScriptingMetrics),
+            typeof(Halcyon.Region.Framework.Scenes.RegionMetrics),
+            typeof(Halcyon.Framework.Servers.HttpServer.HttpMetrics),
+            typeof(Halcyon.Framework.Communications.Services.LoginMetrics),
+            typeof(Halcyon.Scripting.ScriptingMetrics),
             typeof(Chattel.ChattelMetrics),
         };
 

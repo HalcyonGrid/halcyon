@@ -27,9 +27,9 @@
 
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     public enum DataResponse
     {

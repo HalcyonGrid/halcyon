@@ -33,10 +33,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Agent.BotManager
+namespace Halcyon.Region.CoreModules.Agent.BotManager
 {
     public interface IBot
     {

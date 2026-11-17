@@ -36,12 +36,12 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Capabilities;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     public class XmlRpcGroupsMessaging : ISharedRegionModule
     {

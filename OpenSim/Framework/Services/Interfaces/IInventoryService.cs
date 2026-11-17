@@ -27,10 +27,10 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Services.Interfaces
+namespace Halcyon.Services.Interfaces
 {
     /// <summary>
     /// Callback used when a user's inventory is received from the inventory service

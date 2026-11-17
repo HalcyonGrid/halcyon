@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace OpenSim.Framework.Communications.Messages
+namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
     /// Data for a single wearable item in a format fit to be transmitted

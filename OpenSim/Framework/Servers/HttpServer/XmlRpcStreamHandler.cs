@@ -35,7 +35,7 @@ using log4net;
 using XmlRpcCore;
 using System.IO.Compression;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public delegate XmlRpcResponse XmlRpcMethod(XmlRpcRequest request, IPEndPoint client);
 

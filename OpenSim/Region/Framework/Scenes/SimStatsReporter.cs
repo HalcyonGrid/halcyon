@@ -29,10 +29,10 @@ using System;
 //using System.Collections.Generic;
 using System.Timers;
 using LibreMetaverse.Packets;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class SimStatsReporter
     {

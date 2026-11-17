@@ -33,8 +33,8 @@ using System.Threading;
 using log4net;
 using log4net.Config;
 using Halcyon.Configuration;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Metrics;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Metrics;
 
 namespace Halcyon.Aperture {
 	internal static class Program {

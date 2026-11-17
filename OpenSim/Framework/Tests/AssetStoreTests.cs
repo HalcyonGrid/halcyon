@@ -29,12 +29,12 @@ using System;
 using System.IO;
 using System.Threading;
 using Chattel;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// AssetStore against Chattel's local storage: real reads and writes, no asset server.

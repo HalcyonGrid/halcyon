@@ -5,7 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Channels;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.AdminApi.Consoles
 {

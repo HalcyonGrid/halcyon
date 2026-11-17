@@ -37,7 +37,7 @@ using System.Web;
 //using HttpServer;
 using log4net;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public class OSHttpRequest
     {

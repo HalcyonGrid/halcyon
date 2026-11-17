@@ -26,9 +26,9 @@
  */
 
 using System;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Grid.Framework
+namespace Halcyon.Grid.Framework
 {
     public interface IGridServiceModule
     {

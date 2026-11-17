@@ -5,9 +5,9 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using NUnit.Framework;
-using OpenSim.Framework.Health;
+using Halcyon.Framework.Health;
 
-namespace OpenSim.Framework.Tests.Health
+namespace Halcyon.Framework.Tests.Health
 {
     [TestFixture]
     public class HealthCheckCommandTests

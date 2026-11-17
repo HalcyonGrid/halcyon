@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace InWorldz.Region.Data.Thoosa.Serialization
+namespace Halcyon.Region.Data.Thoosa.Serialization
 {
     /// <summary>
     /// Snashot of an item permissions block for a coalesced object
@@ -57,7 +57,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         [ProtoMember(5)]
         public uint CurrentPermissions;
 
-        internal static ItemPermissionBlockSnapshot FromItemPermissionBlock(OpenSim.Framework.ItemPermissionBlock itemPermissionBlock)
+        internal static ItemPermissionBlockSnapshot FromItemPermissionBlock(Halcyon.Framework.ItemPermissionBlock itemPermissionBlock)
         {
             return new ItemPermissionBlockSnapshot
             {
@@ -69,9 +69,9 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             };
         }
 
-        internal OpenSim.Framework.ItemPermissionBlock ToItemPermissionBlock(LibreMetaverse.UUID itemId)
+        internal Halcyon.Framework.ItemPermissionBlock ToItemPermissionBlock(LibreMetaverse.UUID itemId)
         {
-            return new OpenSim.Framework.ItemPermissionBlock
+            return new Halcyon.Framework.ItemPermissionBlock
             {
                 BasePermissions = this.BasePermissions,
                 CurrentPermissions = this.CurrentPermissions,

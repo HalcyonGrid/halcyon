@@ -33,13 +33,13 @@ using System.Text;
 using System.Net;
 using XmlRpcCore;
 using log4net;
-using OpenSim.Data;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework;
-using OpenSim.Grid.Framework;
+using Halcyon.Data;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Framework;
+using Halcyon.Grid.Framework;
 
-namespace OpenSim.Grid.GridServer.Modules
+namespace Halcyon.Grid.GridServer.Modules
 {
     public class GridMessagingModule : IMessagingServerDiscovery
     {

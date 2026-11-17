@@ -33,9 +33,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     public class MockCapsControl : ICapsControl
     {

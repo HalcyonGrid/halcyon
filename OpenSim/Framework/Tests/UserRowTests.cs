@@ -5,9 +5,9 @@ using NUnit.Framework;
 
 using LibreMetaverse;
 
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// Reading a row of the users table (HalcyonGrid/halcyon#129): the table allows NULL in the home columns

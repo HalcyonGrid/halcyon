@@ -26,7 +26,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using Chattel;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace SpeedTests {
 	public class ReadTests {

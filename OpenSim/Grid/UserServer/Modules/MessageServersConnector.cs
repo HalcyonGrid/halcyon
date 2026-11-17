@@ -34,12 +34,12 @@ using System.Threading;
 using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
 
-namespace OpenSim.Grid.UserServer.Modules
+namespace Halcyon.Grid.UserServer.Modules
 {
     public enum NotificationRequest : int
     {

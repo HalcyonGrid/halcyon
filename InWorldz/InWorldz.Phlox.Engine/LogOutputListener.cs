@@ -37,11 +37,11 @@ using LibreMetaverse;
 using Halcyon.Phlox.Types;
 using log4net;
 using System.Reflection;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Scripting.Shared.ScriptBase;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     internal class LogOutputListener : ILSLListener
     {

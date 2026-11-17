@@ -33,10 +33,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     public class SceneUtil
     {
@@ -59,7 +59,7 @@ namespace OpenSim.Region.FrameworkTests
 
         public static SceneObjectPart RandomSOP(string name, uint localId)
         {
-            OpenSim.Framework.PrimitiveBaseShape shape = MockPrmitiveBaseShape();
+            Halcyon.Framework.PrimitiveBaseShape shape = MockPrmitiveBaseShape();
 
             SceneObjectPart part = new SceneObjectPart(UUID.Zero, shape, new Vector3(1, 2, 3), new Quaternion(4, 5, 6, 7), Vector3.Zero, false);
             part.Name = name;
@@ -70,7 +70,7 @@ namespace OpenSim.Region.FrameworkTests
             part.ClickAction = 5;
             part.CollisionSound = UUID.Random();
             part.CollisionSoundVolume = 1.1f;
-            part.CreationDate = OpenSim.Framework.Util.UnixTimeSinceEpoch();
+            part.CreationDate = Halcyon.Framework.Util.UnixTimeSinceEpoch();
             part.CreatorID = UUID.Random();
             part.EveryoneMask = 0x0543;
             part.Flags = PrimFlags.CameraSource | PrimFlags.DieAtEdge;
@@ -134,7 +134,7 @@ namespace OpenSim.Region.FrameworkTests
             shape.FlexiSoftness = 1;
             shape.FlexiTension = 999.4f;
             shape.FlexiWind = 9292.33f;
-            shape.HollowShape = OpenSim.Framework.HollowShape.Square;
+            shape.HollowShape = Halcyon.Framework.HollowShape.Square;
             shape.LightColorA = 0.3f;
             shape.LightColorB = 0.22f;
             shape.LightColorG = 0.44f;
@@ -144,7 +144,7 @@ namespace OpenSim.Region.FrameworkTests
             shape.LightFalloff = 7474;
             shape.LightIntensity = 0.0f;
             shape.LightRadius = 10.0f;
-            shape.Media = new OpenSim.Framework.PrimitiveBaseShape.PrimMedia();
+            shape.Media = new Halcyon.Framework.PrimitiveBaseShape.PrimMedia();
             shape.Media.New(2);
             shape.Media[0] = new MediaEntry
             {
@@ -203,7 +203,7 @@ namespace OpenSim.Region.FrameworkTests
             shape.ProfileCurve = 5;
             shape.ProfileEnd = 7;
             shape.ProfileHollow = 9;
-            shape.ProfileShape = OpenSim.Framework.ProfileShape.IsometricTriangle;
+            shape.ProfileShape = Halcyon.Framework.ProfileShape.IsometricTriangle;
             shape.ProjectionAmbiance = 0.1f;
             shape.ProjectionEntry = true;
             shape.ProjectionFocus = 3.4f;

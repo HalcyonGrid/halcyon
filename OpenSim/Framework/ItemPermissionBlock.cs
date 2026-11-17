@@ -35,7 +35,7 @@ using System.Xml;
 using LibreMetaverse;
 using System.Xml.Serialization;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class ItemPermissionBlock
     {

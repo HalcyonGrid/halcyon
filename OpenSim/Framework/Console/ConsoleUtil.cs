@@ -34,7 +34,7 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     public class ConsoleUtil
     {

@@ -26,10 +26,10 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System.Collections.Generic;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public interface IEstateDataStore
     {

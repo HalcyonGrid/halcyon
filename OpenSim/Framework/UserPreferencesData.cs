@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Data structure that represents user preferences 

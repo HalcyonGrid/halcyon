@@ -27,10 +27,10 @@
 
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
-using Caps=OpenSim.Framework.Communications.Capabilities.Caps;
+using Halcyon.Framework;
+using Caps=Halcyon.Framework.Communications.Capabilities.Caps;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public interface ICapabilitiesModule
     {

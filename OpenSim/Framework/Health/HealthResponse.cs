@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace OpenSim.Framework.Health
+namespace Halcyon.Framework.Health
 {
     /// <summary>
     /// The health endpoints' contract (ADR 0028): paths, status codes, content type and the two

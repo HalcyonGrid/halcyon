@@ -27,7 +27,7 @@
 
 using System;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Message Server Config - Configuration of the Message Server

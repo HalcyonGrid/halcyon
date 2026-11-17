@@ -26,9 +26,9 @@
  */
 
 using System;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Services.Interfaces
+namespace Halcyon.Services.Interfaces
 {
     public delegate void AssetRetrieved(string id, Object sender, AssetBase asset);
 

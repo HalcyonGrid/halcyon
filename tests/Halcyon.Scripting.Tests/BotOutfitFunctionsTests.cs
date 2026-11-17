@@ -2,20 +2,20 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Agent.BotManager;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
-using OpenSim.Region.FrameworkTests;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Agent.BotManager;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Tests;
+using Halcyon.Scripting.Shared.ScriptBase;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// botOutfitAdd, botOutfitRemove and botOutfitSaveAs (HalcyonGrid/phlox#9, brief 23 item 6): the checks that need the

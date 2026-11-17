@@ -28,7 +28,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>
     /// The inventory storage of this process, in the three forms its callers use: the storage itself, the storage

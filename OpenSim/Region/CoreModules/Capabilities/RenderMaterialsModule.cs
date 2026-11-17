@@ -37,18 +37,18 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-using OpenSim.Framework;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-using CapsUtil = OpenSim.Framework.CapsUtil;
+using CapsUtil = Halcyon.Framework.CapsUtil;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 using System.Text;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     public class RenderMaterialsModule : INonSharedRegionModule
     {
@@ -156,7 +156,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         #endregion INonSharedRegionModule Members
 
-        private void OnRegisterCaps(UUID agentID, OpenSim.Framework.Communications.Capabilities.Caps caps)
+        private void OnRegisterCaps(UUID agentID, Halcyon.Framework.Communications.Capabilities.Caps caps)
         {
             string renderCap = CapsUtil.CreateCAPS("RenderMaterials", String.Empty);
 

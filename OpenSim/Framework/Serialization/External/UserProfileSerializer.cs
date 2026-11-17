@@ -28,9 +28,9 @@
 using System.IO;
 using System.Xml;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Framework.Serialization.External
+namespace Halcyon.Framework.Serialization.External
 {
     /// <summary>
     /// Serialize and deserialize region settings as an external format.

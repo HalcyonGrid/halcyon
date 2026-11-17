@@ -6,7 +6,7 @@ using System.Text;
 using System.Xml;
 using XmlRpcCore;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// The standard XML-RPC error codes. XmlRpcCs had these as XmlRpcErrorCodes; XmlRpcCore does not.

@@ -33,9 +33,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Region.Data.Thoosa.Tests
+namespace Halcyon.Region.Data.Thoosa.Tests
 {
     internal class Util
     {
@@ -58,7 +58,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
 
         public static SceneObjectPart RandomSOP(string name, uint localId)
         {
-            var shape = new OpenSim.Framework.PrimitiveBaseShape();
+            var shape = new Halcyon.Framework.PrimitiveBaseShape();
             shape.ExtraParams = new byte[] { 0xA, 0x9, 0x8, 0x7, 0x6, 0x5 };
             shape.FlexiDrag = 0.3f;
             shape.FlexiEntry = true;
@@ -69,7 +69,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             shape.FlexiSoftness = 1;
             shape.FlexiTension = 999.4f;
             shape.FlexiWind = 9292.33f;
-            shape.HollowShape = OpenSim.Framework.HollowShape.Square;
+            shape.HollowShape = Halcyon.Framework.HollowShape.Square;
             shape.LightColorA = 0.3f;
             shape.LightColorB = 0.22f;
             shape.LightColorG = 0.44f;
@@ -79,7 +79,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             shape.LightFalloff = 7474;
             shape.LightIntensity = 0.0f;
             shape.LightRadius = 10.0f;
-            shape.Media = new OpenSim.Framework.PrimitiveBaseShape.PrimMedia();
+            shape.Media = new Halcyon.Framework.PrimitiveBaseShape.PrimMedia();
             shape.Media.New(2);
             shape.Media[0] = new MediaEntry
             {
@@ -138,7 +138,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             shape.ProfileCurve = 5;
             shape.ProfileEnd = 7;
             shape.ProfileHollow = 9;
-            shape.ProfileShape = OpenSim.Framework.ProfileShape.IsometricTriangle;
+            shape.ProfileShape = Halcyon.Framework.ProfileShape.IsometricTriangle;
             shape.ProjectionAmbiance = 0.1f;
             shape.ProjectionEntry = true;
             shape.ProjectionFocus = 3.4f;
@@ -163,7 +163,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             part.ClickAction = 5;
             part.CollisionSound = UUID.Random();
             part.CollisionSoundVolume = 1.1f;
-            part.CreationDate = OpenSim.Framework.Util.UnixTimeSinceEpoch();
+            part.CreationDate = Halcyon.Framework.Util.UnixTimeSinceEpoch();
             part.CreatorID = UUID.Random();
             part.EveryoneMask = 0x0543;
             part.Flags = PrimFlags.CameraSource | PrimFlags.DieAtEdge;

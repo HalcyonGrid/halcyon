@@ -3,9 +3,9 @@ using System.IO;
 using System.Linq;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim.Framework.Tests.Health;
+using Halcyon.Framework.Tests.Health;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The grid servers' own files (<c>UserServer_Config.xml</c> and the others, read by <see cref="ConfigurationMember"/>)

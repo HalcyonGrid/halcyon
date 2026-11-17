@@ -29,12 +29,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 using PrimMesher;
 using LibreMetaverse;
-using OpenSim.Region.Physics.ConvexDecompositionDotNet;
+using Halcyon.Physics.ConvexDecompositionDotNet;
 
-namespace OpenSim.Region.Physics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     public class Mesh : IMesh
     {

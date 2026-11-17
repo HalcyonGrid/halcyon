@@ -32,12 +32,12 @@ using System.Reflection;
 using System.Xml;
 using LibreMetaverse;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Physics.Manager;
 
-namespace OpenSim.Region.Framework.Scenes.Serialization
+namespace Halcyon.Region.Framework.Scenes.Serialization
 {
     /// <summary>
     /// Static methods to serialize and deserialize scene objects to and from XML

@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// Interface for the service for administrating users

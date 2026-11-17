@@ -32,7 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace OpenSim.Region.Physics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     /// <summary>
     /// Provides a centralized repository for mesh data and prevents unneeded garbage

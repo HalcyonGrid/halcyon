@@ -8,7 +8,7 @@ using System.Threading;
 using LibreMetaverse;
 using log4net;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// A region's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Region</c> meter). Every instrument carries <c>halcyon.region.id</c>

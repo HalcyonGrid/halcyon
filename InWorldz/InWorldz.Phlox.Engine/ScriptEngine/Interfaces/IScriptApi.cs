@@ -27,10 +27,10 @@
 
 using System;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
 
-namespace OpenSim.Region.ScriptEngine.Interfaces
+namespace Halcyon.Scripting.Interfaces
 {
     public interface IScriptApi
     {

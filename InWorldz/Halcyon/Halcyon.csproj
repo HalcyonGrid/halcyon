@@ -6,7 +6,7 @@
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenSim</RootNamespace>
+    <RootNamespace>Halcyon</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

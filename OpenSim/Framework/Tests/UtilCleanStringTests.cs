@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// <c>Util.CleanString</c> cuts a name or description a viewer sent at its first NUL, CR or LF. It used to look for them with the

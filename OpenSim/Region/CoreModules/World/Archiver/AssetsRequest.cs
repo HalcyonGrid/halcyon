@@ -31,10 +31,10 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Serialization;
+using Halcyon.Framework;
+using Halcyon.Framework.Serialization;
 
-namespace OpenSim.Region.CoreModules.World.Archiver
+namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
     /// Encapsulate the asynchronous requests for the assets required for an archive operation

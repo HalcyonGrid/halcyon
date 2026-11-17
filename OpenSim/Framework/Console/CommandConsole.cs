@@ -30,7 +30,7 @@ using System.Xml;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     public class Commands : ICommands
     {

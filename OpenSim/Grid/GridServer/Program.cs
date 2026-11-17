@@ -30,10 +30,10 @@ using System.Net;
 using log4net.Config;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Framework.Health;
+using Halcyon.Framework;
+using Halcyon.Framework.Health;
 
-namespace OpenSim.Grid.GridServer
+namespace Halcyon.Grid.GridServer
 {
     public static class Program
     {
@@ -54,7 +54,7 @@ namespace OpenSim.Grid.GridServer
             Environment.ExitCode = 1;
 
             // Worker threads must not take the operating system's culture (ADR 0025).
-            OpenSim.Framework.Culture.SetDefaultCulture();
+            Halcyon.Framework.Culture.SetDefaultCulture();
 
             ServicePointManager.DefaultConnectionLimit = 12;
 

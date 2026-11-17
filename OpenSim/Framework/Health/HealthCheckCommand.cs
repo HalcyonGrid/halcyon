@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 
-namespace OpenSim.Framework.Health
+namespace Halcyon.Framework.Health
 {
     /// <summary>
     /// <c>--health-check [url]</c>, handled first thing in every executable's Main (ADR 0028). The

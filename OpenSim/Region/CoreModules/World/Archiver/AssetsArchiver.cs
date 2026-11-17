@@ -30,15 +30,15 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Serialization;
+using Halcyon.Framework;
+using Halcyon.Framework.Serialization;
 
 // We need to include these because Tranq stored inventory assets in an alternative binary "Thoosa" format which need to be XML.
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.CoreModules.World.Archiver
+namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
     /// Archives assets

@@ -28,7 +28,7 @@
 using System;
 using System.IO;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// UserConfig -- For User Server Configuration

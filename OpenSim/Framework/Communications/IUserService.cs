@@ -28,9 +28,9 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     public interface IUserService
     {

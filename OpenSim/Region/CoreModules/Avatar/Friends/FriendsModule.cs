@@ -34,18 +34,18 @@ using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Data.SimpleDB;
 using System.Text;
 using System.Data;
 
 
-namespace OpenSim.Region.CoreModules.Avatar.Friends
+namespace Halcyon.Region.CoreModules.Avatar.Friends
 {
     /*
         This module handles adding/removing friends, and the the presence

@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -33,15 +33,15 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.CoreModules.World.Wind;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.CoreModules.World.Wind;
 
-namespace OpenSim.Region.CoreModules.World.Wind.Plugins
+namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 {
     class ZephyrWind : IWindModelPlugin
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-        private OpenSim.Region.Framework.Scenes.Scene _scene;
+        private Halcyon.Region.Framework.Scenes.Scene _scene;
 
         // This cell size cannot change without upending the entire wind framework.
         // To improve realism, Zephyr creates three bands of currents: sea, surface, and aloft.
@@ -103,7 +103,7 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 
         #region IWindModelPlugin Members
 
-        public void WindConfig(OpenSim.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
+        public void WindConfig(Halcyon.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
         {
             _scene = scene;
 
@@ -382,7 +382,7 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
             float h2o = (float)_scene.RegionInfo.RegionSettings.WaterHeight;
             int x = Utils.Clamp((int)pos.X/16, 0, 15);
             int y = Utils.Clamp((int)pos.Y/16, 0, 15);
-            pos = pos.WithZ(Utils.Clamp(pos.Z,  0, OpenSim.Framework.Constants.REGION_MAXIMUM_Z));
+            pos = pos.WithZ(Utils.Clamp(pos.Z,  0, Halcyon.Framework.Constants.REGION_MAXIMUM_Z));
             float maxheight = m_maxheights[y * 16 + x];
             float range = Math.Max(m_ranges[y * 16 + x], 15.0f);
             float boundary;

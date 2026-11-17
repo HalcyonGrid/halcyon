@@ -29,7 +29,7 @@ using System;
 using System.Reflection;
 using log4net;
 
-namespace OpenSim.Grid.GridServer
+namespace Halcyon.Grid.GridServer
 {
 	/// <summary>
 	/// Consoleless GridServer

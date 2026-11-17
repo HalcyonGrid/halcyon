@@ -34,7 +34,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using log4net;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     /// <summary>
     /// A console that uses cursor control and color

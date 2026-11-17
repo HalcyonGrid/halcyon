@@ -30,10 +30,10 @@ using System.Collections.Generic;
 using System.Runtime.Serialization;
 using System.Security.Permissions;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.Framework.Scenes.Types
+namespace Halcyon.Region.Framework.Scenes.Types
 {
     public class UpdateQueue
     {

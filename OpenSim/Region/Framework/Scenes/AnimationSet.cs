@@ -29,10 +29,10 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using log4net;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     [Serializable]
     public class AnimationSet
@@ -41,10 +41,10 @@ namespace OpenSim.Region.Framework.Scenes
 
         public static AvatarAnimations Animations = new AvatarAnimations();
 
-        private OpenSim.Framework.Animation m_defaultAnimation = new OpenSim.Framework.Animation();
-        private List<OpenSim.Framework.Animation> m_animations = new List<OpenSim.Framework.Animation>();
+        private Halcyon.Framework.Animation m_defaultAnimation = new Halcyon.Framework.Animation();
+        private List<Halcyon.Framework.Animation> m_animations = new List<Halcyon.Framework.Animation>();
 
-        public OpenSim.Framework.Animation DefaultAnimation 
+        public Halcyon.Framework.Animation DefaultAnimation 
         {
             get { return m_defaultAnimation; } 
         }
@@ -73,7 +73,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 if (!HasAnimation(animID))
                 {
-                    m_animations.Add(new OpenSim.Framework.Animation(animID, sequenceNum, objectID));
+                    m_animations.Add(new Halcyon.Framework.Animation(animID, sequenceNum, objectID));
                     return true;
                 }
             }
@@ -122,7 +122,7 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 if (m_defaultAnimation.AnimID != animID)
                 {
-                    m_defaultAnimation = new OpenSim.Framework.Animation(animID, sequenceNum, objectID);
+                    m_defaultAnimation = new Halcyon.Framework.Animation(animID, sequenceNum, objectID);
                     rc = true;
                 }
             }
@@ -169,9 +169,9 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        public OpenSim.Framework.Animation[] ToArray()
+        public Halcyon.Framework.Animation[] ToArray()
         {
-            OpenSim.Framework.Animation[] theArray = new OpenSim.Framework.Animation[m_animations.Count+1];
+            Halcyon.Framework.Animation[] theArray = new Halcyon.Framework.Animation[m_animations.Count+1];
 
             if (m_animations == null)
                 return theArray;    // let's try to keep known s%^t from happening
@@ -179,7 +179,7 @@ namespace OpenSim.Region.Framework.Scenes
             uint i = 0;
             try
             {
-                foreach (OpenSim.Framework.Animation anim in m_animations)
+                foreach (Halcyon.Framework.Animation anim in m_animations)
                     theArray[i++] = anim;
                 theArray[i++] = m_defaultAnimation;
             }
@@ -190,7 +190,7 @@ namespace OpenSim.Region.Framework.Scenes
             return theArray;
         }
 
-        public void FromArray(OpenSim.Framework.Animation[] theArray)
+        public void FromArray(Halcyon.Framework.Animation[] theArray)
         {
             m_animations.Clear();
 
@@ -198,7 +198,7 @@ namespace OpenSim.Region.Framework.Scenes
                 return; // no work to do, leave m_animations as is
 
             uint i = 0;
-            foreach (OpenSim.Framework.Animation anim in theArray)
+            foreach (Halcyon.Framework.Animation anim in theArray)
             {
                 if (++i == theArray.Length)
                     m_defaultAnimation = anim;

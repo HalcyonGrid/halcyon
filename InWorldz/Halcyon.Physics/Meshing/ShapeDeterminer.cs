@@ -32,8 +32,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Meshing
 {
@@ -127,7 +127,7 @@ namespace Halcyon.Physics.Meshing
             return false;
         }
 
-        private static bool CanUseEnginePrimitive(OpenSim.Framework.PrimitiveBaseShape pbs)
+        private static bool CanUseEnginePrimitive(Halcyon.Framework.PrimitiveBaseShape pbs)
         {
             //mesh nor sculpts should ever go through here.
             if (pbs.SculptEntry) return false;

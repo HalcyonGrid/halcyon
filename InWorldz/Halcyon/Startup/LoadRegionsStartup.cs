@@ -30,17 +30,17 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.RegionLoader.AdminApi;
-using OpenSim.Framework.RegionLoader.Filesystem;
-using OpenSim.Framework.RegionLoader.Web;
-using OpenSim.Region.CoreModules.Agent.AssetTransaction;
-using OpenSim.Region.CoreModules.Avatar.InstantMessage;
-using OpenSim.Region.CoreModules.Scripting.DynamicTexture;
-using OpenSim.Region.CoreModules.Scripting.LoadImageURL;
-using OpenSim.Region.CoreModules.Scripting.XMLRPC;
+using Halcyon.Framework;
+using Halcyon.Framework.RegionLoader.AdminApi;
+using Halcyon.Framework.RegionLoader.Filesystem;
+using Halcyon.Framework.RegionLoader.Web;
+using Halcyon.Region.CoreModules.Agent.AssetTransaction;
+using Halcyon.Region.CoreModules.Avatar.InstantMessage;
+using Halcyon.Region.CoreModules.Scripting.DynamicTexture;
+using Halcyon.Region.CoreModules.Scripting.LoadImageURL;
+using Halcyon.Region.CoreModules.Scripting.XMLRPC;
 
-namespace OpenSim.ApplicationPlugins.LoadRegions
+namespace Halcyon.ApplicationPlugins.LoadRegions
 {
     public class LoadRegionsStartup : IStartupStep, IRegionCreator
     {
@@ -51,12 +51,12 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
 
         #region IStartupStep Members
 
-        protected OpenSimBase m_openSim;
+        protected HalcyonBase m_halcyon;
 
-        public void Initialize(OpenSimBase openSim)
+        public void Initialize(HalcyonBase halcyon)
         {
-            m_openSim = openSim;
-            m_openSim.ApplicationRegistry.RegisterInterface<IRegionCreator>(this);
+            m_halcyon = halcyon;
+            m_halcyon.ApplicationRegistry.RegisterInterface<IRegionCreator>(this);
         }
 
         public void PostInitialize()
@@ -64,7 +64,7 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
             //m_log.Info("[LOADREGIONS]: Load Regions addin being initialized");
 
             IRegionLoader regionLoader;
-            string source = m_openSim.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem");
+            string source = m_halcyon.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem");
             if (source == "filesystem")
             {
                 m_log.Info("[LOADREGIONS]: Loading region configurations from filesystem");
@@ -84,7 +84,7 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 regionLoader = new RegionLoaderWebServer();
             }
 
-            regionLoader.SetIniConfigSource(m_openSim.ConfigSource.Source);
+            regionLoader.SetIniConfigSource(m_halcyon.ConfigSource.Source);
             RegionInfo[] regionsToLoad = regionLoader.LoadRegions();
             if (regionsToLoad == null)
             {
@@ -100,22 +100,22 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 // not set up. This is what is known to work: start-up completes and the HTTP server answers. Other code that assumes a current scene (the console commands that
                 // use the current or first scene, for one) has not been looked at: docs/admin-operations.md, "A process with no region".
                 m_log.Warn("[LOADREGIONS]: The region source lists no region to start, so this process starts with none. Change the region definitions (with the admin API: enable one with PUT /v1/regions/{id}) and restart it to start a region.");
-                m_openSim.ExpectRegions(0);
+                m_halcyon.ExpectRegions(0);
                 return;
             }
 
-            m_openSim.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());
-            m_openSim.ModuleLoader.LoadDefaultSharedModule(new InstantMessageModule());
-            m_openSim.ModuleLoader.LoadDefaultSharedModule(new LoadImageURLModule());
-            m_openSim.ModuleLoader.LoadDefaultSharedModule(new XMLRPCModule());
-            m_openSim.ModuleLoader.LoadDefaultSharedModule(new AssetTransactionModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new InstantMessageModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new LoadImageURLModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new XMLRPCModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new AssetTransactionModule());
             if (!CheckRegionsForSanity(regionsToLoad))
             {
                 m_log.Error("[LOADREGIONS]: Halting startup due to conflicts in region configurations");
                 Environment.Exit(1);
             }
 
-            m_openSim.ExpectRegions(regionsToLoad.Length);
+            m_halcyon.ExpectRegions(regionsToLoad.Length);
 
             List<IScene> loadedRegions = new List<IScene>();
 
@@ -125,7 +125,7 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 m_log.Debug("[LOADREGIONS]: Creating Region: " + regionsToLoad[i].RegionName + " (ThreadID: " +
                             Thread.CurrentThread.ManagedThreadId.ToString() +
                             ")");
-                m_openSim.CreateRegion(regionsToLoad[i], true, out scene);
+                m_halcyon.CreateRegion(regionsToLoad[i], true, out scene);
                 if (scene != null)
                 {
                     loadedRegions.Add(scene);
@@ -137,7 +137,7 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 }
             }
 
-            m_openSim.ModuleLoader.PostInitialize();
+            m_halcyon.ModuleLoader.PostInitialize();
 
             foreach (var region in loadedRegions)
             {

@@ -36,12 +36,12 @@ using System.Threading.Tasks;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Client;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Client;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
+namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
     /// Keeps instant messages for agents who are not logged in and hands them over when they log in. Two ways to do it, chosen by <c>[Messaging]</c> (brief 37, ADR 0033 point 3):

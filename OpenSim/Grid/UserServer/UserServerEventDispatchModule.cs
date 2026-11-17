@@ -26,11 +26,11 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
-using OpenSim.Grid.UserServer.Modules;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid.UserServer.Modules;
 
-namespace OpenSim.Grid.UserServer
+namespace Halcyon.Grid.UserServer
 {
     //Do we actually need these event dispatchers? 
     //shouldn't the other modules just directly register event handlers to each other?

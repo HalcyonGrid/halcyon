@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace OpenSim.Framework.Health
+namespace Halcyon.Framework.Health
 {
     /// <summary>
     /// Runs one callback when the process is asked to stop: SIGTERM (what <c>docker stop</c>, Kubernetes

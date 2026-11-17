@@ -1,10 +1,10 @@
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// Brief 28 review finding 2: a copy bought or taken from someone else's object (<c>SceneObjectGroup.GetNewItemPermissions</c>)

@@ -3,20 +3,20 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Halcyon.Data.Inventory.MySQL;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.IntegrationTests
 {

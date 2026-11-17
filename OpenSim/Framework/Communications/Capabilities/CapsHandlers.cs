@@ -27,10 +27,10 @@
 
 using System.Collections;
 using System.Collections.Generic;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Communications.Capabilities
+namespace Halcyon.Framework.Communications.Capabilities
 {
     /// <summary>
     /// CapsHandlers is a cap handler container but also takes
@@ -114,7 +114,7 @@ namespace OpenSim.Framework.Communications.Capabilities
                     if (value.RequestHandler != null)
                     {
                         // The capability's name is what its requests are called in the request metric: the path holds the agent's capability ID.
-                        OpenSim.Framework.Servers.HttpServer.BaseRequestHandler named = value.RequestHandler as OpenSim.Framework.Servers.HttpServer.BaseRequestHandler;
+                        Halcyon.Framework.Servers.HttpServer.BaseRequestHandler named = value.RequestHandler as Halcyon.Framework.Servers.HttpServer.BaseRequestHandler;
                         if (named != null && named.MetricsRoute == null)
                             named.MetricsRoute = idx;
 

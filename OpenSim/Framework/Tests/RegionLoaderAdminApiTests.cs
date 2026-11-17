@@ -12,9 +12,9 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using NUnit.Framework;
-using OpenSim.Framework.RegionLoader.AdminApi;
+using Halcyon.Framework.RegionLoader.AdminApi;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// <c>region_info_source = "adminapi"</c> (handoff brief 11 stage 2) against a local HTTP server that answers as the admin API's

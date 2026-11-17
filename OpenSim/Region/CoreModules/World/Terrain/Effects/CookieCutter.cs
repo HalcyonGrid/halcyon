@@ -25,15 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 using System;
-using OpenSim.Region.CoreModules.World.Terrain.PaintBrushes;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.World.Terrain.PaintBrushes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using log4net;
 using System.Reflection;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Interfaces;
 using LibreMetaverse;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.Effects
+namespace Halcyon.Region.CoreModules.World.Terrain.Effects
 {
     internal class CookieCutter : ITerrainEffect
     {

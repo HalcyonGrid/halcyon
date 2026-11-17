@@ -32,10 +32,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>
     /// Interface to an inventory storage provider that checks the security of the operations

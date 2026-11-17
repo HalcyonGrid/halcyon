@@ -28,11 +28,11 @@
 using System.Collections.Generic;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.Avatar.Gods
+namespace Halcyon.Region.CoreModules.Avatar.Gods
 {
     public class GodsModule : IRegionModule, IGodsModule
     {

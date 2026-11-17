@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Collections.Generic;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public sealed class FixedSizeMRU<T>
     {

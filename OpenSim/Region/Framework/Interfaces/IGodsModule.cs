@@ -26,9 +26,9 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {      
     /// <summary>
     /// This interface provides god related methods

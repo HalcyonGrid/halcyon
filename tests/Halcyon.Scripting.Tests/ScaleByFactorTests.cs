@@ -2,15 +2,15 @@ using System;
 using System.Linq;
 using Halcyon.Configuration;
 using Halcyon.Phlox.Types;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.FrameworkTests;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Tests;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// llGetMinScaleFactor, llGetMaxScaleFactor and llScaleByFactor (HalcyonGrid/phlox#6, brief 23 item 2). The limits are

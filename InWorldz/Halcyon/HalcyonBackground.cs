@@ -26,61 +26,46 @@
  */
 
 using System;
-using log4net.Appender;
-using log4net.Core;
+using System.Reflection;
+using System.Threading;
+using log4net;
+using Halcyon.Configuration;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon
 {
     /// <summary>
-    /// Writes log information out onto the console
+    /// Consoleless region server
     /// </summary>
-    public class OpenSimAppender : AnsiColorTerminalAppender
+    public class HalcyonBackground : HalcyonSimulator
     {
-        private ConsoleBase m_console = null;
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        public ConsoleBase Console
+        public HalcyonBackground(IConfigSource configSource) : base(configSource)
         {
-            get { return m_console; }
-            set { m_console = value; }
         }
 
-        override protected void Append(LoggingEvent le)
+        /// <summary>
+        /// Performs initialization of the scene, such as loading configuration from disk.
+        /// </summary>
+        public override void Startup()
         {
-            if (m_console != null)
-                m_console.LockOutput();
+            m_gui = false;
 
-            string loggingMessage = RenderLoggingEvent(le);
+            base.Startup();
 
-            try
-            {
-                if (m_console != null)
-                {
-                    string level = "normal";
+            m_log.InfoFormat("[HALCYON MAIN]: Startup complete, serving {0} region{1}",
+                             m_clientServers.Count.ToString(), m_clientServers.Count > 1 ? "s" : String.Empty);
 
-                    if (le.Level == Level.Error)
-                        level = "error";
-                    else if (le.Level == Level.Warn)
-                        level = "warn";
+            WaitForProcessExit();
+        }
 
-                    m_console.Output(loggingMessage, level);
-                }
-                else
-                {
-                    if (!loggingMessage.EndsWith("\n"))
-                        System.Console.WriteLine(loggingMessage);
-                    else
-                        System.Console.Write(loggingMessage);
-                }
-            }
-            catch (Exception e)
-            {
-                System.Console.WriteLine("Couldn't write out log message: {0}", e.ToString());
-            }
-            finally
-            {
-                if (m_console != null)
-                    m_console.UnlockOutput();
-            }
+        /// <summary>
+        /// Performs any last-minute sanity checking and shuts down the region server
+        /// </summary>
+        public override void ShutdownSpecific()
+        {
+            m_log.Info("[HALCYON MAIN]: World has come to an end");
+            base.ShutdownSpecific();
         }
     }
 }

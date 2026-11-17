@@ -31,7 +31,7 @@ using LibreMetaverse.StructuredData;
 using log4net;
 using System.Reflection;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Inventory Item - contains all the properties associated with an individual inventory piece.

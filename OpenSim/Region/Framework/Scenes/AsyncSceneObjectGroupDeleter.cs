@@ -32,9 +32,9 @@ using System.Reflection;
 using System.Timers;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {        
     class DeleteToInventoryHolder
     {

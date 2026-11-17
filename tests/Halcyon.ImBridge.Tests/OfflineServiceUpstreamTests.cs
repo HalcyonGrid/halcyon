@@ -15,7 +15,7 @@ using Halcyon.ServiceHost;
 using Halcyon.ServiceHost.Tests.Contract;
 using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.ImBridge.Tests
 {

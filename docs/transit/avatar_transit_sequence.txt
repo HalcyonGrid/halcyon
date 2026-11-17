@@ -423,5 +423,5 @@ Scene.cs:
 New Connection manager deps
 ------------------------------
 Deps:
-	OpenSim.Framework
-	OpenSim.Region.Framework
+	Halcyon.Framework
+	Halcyon.Region.Framework

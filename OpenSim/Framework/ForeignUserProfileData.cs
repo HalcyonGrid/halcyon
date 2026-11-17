@@ -27,7 +27,7 @@
 
 using System;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class ForeignUserProfileData : UserProfileData
     {

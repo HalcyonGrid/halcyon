@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using LibreMetaverse;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     internal class UnloadRequest
     {

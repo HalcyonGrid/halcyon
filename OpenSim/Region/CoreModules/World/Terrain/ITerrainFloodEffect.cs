@@ -26,10 +26,10 @@
  */
 
 using System;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.CoreModules.World.Terrain
+namespace Halcyon.Region.CoreModules.World.Terrain
 {
     public interface ITerrainFloodEffect
     {

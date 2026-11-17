@@ -1,6 +1,6 @@
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// The unacknowledged-bytes accounting of one reliable packet (ADR 0038, <see cref="RegionMetrics"/>): what is added when it first goes

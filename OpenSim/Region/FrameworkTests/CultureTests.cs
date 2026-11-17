@@ -4,9 +4,9 @@ using System.Threading;
 using Halcyon.Phlox.Glue;
 using Halcyon.Phlox.Types;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// ADR 0025: a server running under a locale with a decimal comma must still compile scripts

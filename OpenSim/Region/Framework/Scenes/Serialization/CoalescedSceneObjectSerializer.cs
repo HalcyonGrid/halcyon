@@ -34,12 +34,12 @@ using System.Reflection;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using System.Collections.Generic;
 
-namespace OpenSim.Region.Framework.Scenes.Serialization
+namespace Halcyon.Region.Framework.Scenes.Serialization
 {
     public class CoalescedSceneObjectSerializer
     {

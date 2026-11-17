@@ -34,16 +34,16 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using InWorldz.Testing;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
+using Halcyon.Framework;
 using System.Threading;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Connection;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Connection;
 using System.Collections;
 using LibreMetaverse;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     [TestFixture]
     public class AvatarConnectionTests
@@ -62,7 +62,7 @@ namespace OpenSim.Region.FrameworkTests
         {
             UUID agentId = UUID.Random();
 
-            OpenSim.Region.Framework.AvatarTransit.AvatarTransitController transitCont
+            Halcyon.Region.Framework.AvatarTransit.AvatarTransitController transitCont
                 = new Framework.AvatarTransit.AvatarTransitController(null);
 
             AvatarConnectionManager mgr = new AvatarConnectionManager(new MockCapsModule(), transitCont);
@@ -79,7 +79,7 @@ namespace OpenSim.Region.FrameworkTests
             UUID sessionId = UUID.Random();
             uint circuitCode = 5;
 
-            OpenSim.Region.Framework.AvatarTransit.AvatarTransitController transitCont
+            Halcyon.Region.Framework.AvatarTransit.AvatarTransitController transitCont
                 = new Framework.AvatarTransit.AvatarTransitController(null);
 
             AvatarConnectionManager mgr = new AvatarConnectionManager(new MockCapsModule(), transitCont);
@@ -95,7 +95,7 @@ namespace OpenSim.Region.FrameworkTests
             UUID sessionId = UUID.Random();
             uint circuitCode = 5;
 
-            OpenSim.Region.Framework.AvatarTransit.AvatarTransitController transitCont
+            Halcyon.Region.Framework.AvatarTransit.AvatarTransitController transitCont
                 = new Framework.AvatarTransit.AvatarTransitController(null);
 
             AvatarConnectionManager mgr = new AvatarConnectionManager(new MockCapsModule(), transitCont);
@@ -111,7 +111,7 @@ namespace OpenSim.Region.FrameworkTests
             UUID sessionId = UUID.Random();
             uint circuitCode = 5;
 
-            OpenSim.Region.Framework.AvatarTransit.AvatarTransitController transitCont
+            Halcyon.Region.Framework.AvatarTransit.AvatarTransitController transitCont
                 = new Framework.AvatarTransit.AvatarTransitController(null);
 
             AvatarConnectionManager mgr = new AvatarConnectionManager(new MockCapsModule(), transitCont);

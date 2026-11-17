@@ -28,11 +28,11 @@
 using System;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Sound
+namespace Halcyon.Region.CoreModules.World.Sound
 {        
     public class SoundModule : IRegionModule, ISoundModule
     {        

@@ -33,8 +33,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using JoltPhysicsSharp;
-using OpenSim.Region.Physics.Manager;
-using ShapeType = OpenSim.Region.Physics.Manager.ShapeType;
+using Halcyon.Physics.Manager;
+using ShapeType = Halcyon.Physics.Manager.ShapeType;
 using Shape = JoltPhysicsSharp.Shape;
 
 namespace Halcyon.Physics

@@ -6,7 +6,7 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
 namespace Halcyon.IntegrationTests
 {

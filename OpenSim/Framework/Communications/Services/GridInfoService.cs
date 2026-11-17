@@ -35,9 +35,9 @@ using System.Net;
 using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Communications.Services
+namespace Halcyon.Framework.Communications.Services
 {
     public class GridInfoService
     {

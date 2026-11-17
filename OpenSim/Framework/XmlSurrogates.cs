@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     // LibreMetaverse 3 made Vector3 and Quaternion read-only structs. XmlSerializer only
     // handles public writable members, so it writes such a value as an empty element and

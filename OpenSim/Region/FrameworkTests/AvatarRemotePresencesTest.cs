@@ -34,14 +34,14 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using InWorldz.Testing;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
+using Halcyon.Framework;
 using System.Threading;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 using System.Collections;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     [TestFixture]
     public class AvatarRemotePresencesTest
@@ -62,7 +62,7 @@ namespace OpenSim.Region.FrameworkTests
         public void Setup()
         {
             mockScene = SceneHelper.CreateScene(REGION_PORT_BASE, 1000, 1000);
-            mockScene.RegisterModuleInterface<IEventQueue>(new InWorldz.Testing.MockEventQueue());
+            mockScene.RegisterModuleInterface<IEventQueue>(new Halcyon.Testing.MockEventQueue());
 
             neighbor1left0up = SceneHelper.CreateScene(REGION_PORT_BASE + 1, 999, 1000);
             neighbor2left0up = SceneHelper.CreateScene(REGION_PORT_BASE + 2, 998, 1000);

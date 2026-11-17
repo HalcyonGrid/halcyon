@@ -32,11 +32,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     public class CheckedInventoryStorage : ICheckedInventoryStorage
     {

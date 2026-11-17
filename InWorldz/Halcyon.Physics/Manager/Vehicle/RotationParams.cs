@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Physics.Manager.Vehicle
+namespace Halcyon.Physics.Manager.Vehicle
 {
     /// <summary>
     /// Enum containing all the lsl vehicle rotation parameters ( http://wiki.secondlife.com/wiki/LlSetVehicleType )

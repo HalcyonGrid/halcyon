@@ -2,7 +2,7 @@ using System;
 using Halcyon.Security;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests.Security
+namespace Halcyon.Framework.Tests.Security
 {
     [TestFixture]
     public class PhcStringTests

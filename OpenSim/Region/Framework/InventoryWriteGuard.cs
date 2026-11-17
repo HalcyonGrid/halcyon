@@ -1,9 +1,9 @@
 using System;
 using System.Reflection;
 using log4net;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.Framework
+namespace Halcyon.Region.Framework
 {
     /// <summary>
     /// What a viewer-facing inventory handler does when the store does not complete a write (handoff brief 36; the policy is

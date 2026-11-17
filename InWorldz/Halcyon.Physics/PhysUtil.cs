@@ -30,7 +30,7 @@
 
 using System;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.Physics
 {

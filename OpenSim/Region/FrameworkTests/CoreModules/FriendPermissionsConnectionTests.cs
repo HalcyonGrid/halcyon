@@ -1,8 +1,8 @@
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Region.OptionalModules.Avatar.FriendPermissions;
+using Halcyon.Region.OptionalModules.Avatar.FriendPermissions;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Where the friend permissions module writes (ADR 0040): a grid region has no <c>[StandAlone] user_source</c> any more, so with no

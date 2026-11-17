@@ -5,9 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Region.CoreModules.Capabilities;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// The region's side of Aperture's control protocol for several instances: every verb goes to every instance, one

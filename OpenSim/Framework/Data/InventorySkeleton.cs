@@ -27,9 +27,9 @@
 
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>
     /// The folders every account has: the one definition of the account skeleton (brief 27 item 2). A new account is

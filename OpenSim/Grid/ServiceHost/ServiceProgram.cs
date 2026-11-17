@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using Halcyon.Configuration;
 using log4net;
 using log4net.Config;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Metrics;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Metrics;
 
 namespace Halcyon.ServiceHost
 {
@@ -106,7 +106,7 @@ namespace Halcyon.ServiceHost
             }
 
             // Exporting starts here and stops after the drain and the stop of the listeners, so the last values are sent.
-            IDisposable export = MetricsExport.Start(metrics, definition.MetricsServiceName, OpenSim.VersionInfo.Version);
+            IDisposable export = MetricsExport.Start(metrics, definition.MetricsServiceName, Halcyon.VersionInfo.Version);
             try
             {
                 using (context.HandleCrashes ? new CrashHandler(tag) : null)

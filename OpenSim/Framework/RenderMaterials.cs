@@ -7,7 +7,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using ProtoBuf;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// A single textured face. Don't instantiate this class yourself, use the

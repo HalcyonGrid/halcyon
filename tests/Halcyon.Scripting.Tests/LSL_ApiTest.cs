@@ -26,13 +26,13 @@
  */
 
 using System;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// Tests for the LSL API implementation

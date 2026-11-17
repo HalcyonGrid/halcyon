@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public delegate void AssetRequestCallback(UUID assetId, AssetBase asset);
 }

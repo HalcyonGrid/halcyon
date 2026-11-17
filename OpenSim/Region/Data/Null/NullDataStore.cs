@@ -27,12 +27,12 @@
 
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using System;
 
-namespace OpenSim.Data.Null
+namespace Halcyon.Data.Null
 {
     /// <summary>
     /// NULL DataStore, do not store anything

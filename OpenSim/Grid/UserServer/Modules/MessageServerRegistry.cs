@@ -5,9 +5,9 @@ using System.Security.Cryptography;
 using System.Text;
 using Halcyon.SharedStore;
 using log4net;
-using OpenSim.Framework.Servers;
+using Halcyon.Framework.Servers;
 
-namespace OpenSim.Grid.UserServer.Modules
+namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
     /// Where the messaging servers that registered with the user server are kept (handoff brief 35 stage 3, ADR 0032 point 2, ADR 0034). Two implementations: this
@@ -101,7 +101,7 @@ namespace OpenSim.Grid.UserServer.Modules
         /// </summary>
         public static string CallUri(string uri, string methodName)
         {
-            return uri.TrimEnd('/') + OpenSim.Framework.Util.XmlRpcRequestPrefix(methodName);
+            return uri.TrimEnd('/') + Halcyon.Framework.Util.XmlRpcRequestPrefix(methodName);
         }
 
         /// <summary>The first 32 hex digits of the SHA-256 of the address: what the key is named by, so an address is never in a key.</summary>

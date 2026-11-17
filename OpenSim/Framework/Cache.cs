@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     // The delegate we will use for performing fetch from backing store
     //

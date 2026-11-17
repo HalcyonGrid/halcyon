@@ -32,13 +32,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Physics.Manager;
+using Halcyon.Framework;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.Agent.BotManager
+namespace Halcyon.Region.CoreModules.Agent.BotManager
 {
     public class AvatarFollower : MovementAction
     {

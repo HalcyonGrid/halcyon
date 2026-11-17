@@ -29,9 +29,9 @@ using System;
 using System.Collections;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>
     /// A class which contains information known to the grid server about a region

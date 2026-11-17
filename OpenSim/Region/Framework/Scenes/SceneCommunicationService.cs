@@ -33,16 +33,16 @@ using System.Threading;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Region.Framework.Interfaces;
 using OSD = LibreMetaverse.StructuredData.OSD;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public delegate void KiPrimitiveDelegate(uint localID, SimpleRegionInfo movingToRegion);
 

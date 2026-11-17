@@ -32,14 +32,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System.IO;
 
-namespace InWorldz.Region.Data.Thoosa.Engines
+namespace Halcyon.Region.Data.Thoosa.Engines
 {
     public class CoalescedObjectSerializer : ICoalescedObjectSerializer
     {
-        public byte[] SerializeObjectToBytes(OpenSim.Region.Framework.Scenes.CoalescedObject csog, SerializationFlags flags)
+        public byte[] SerializeObjectToBytes(Halcyon.Region.Framework.Scenes.CoalescedObject csog, SerializationFlags flags)
         {
             Serialization.CoalescedObjectSnapshot snap = Serialization.CoalescedObjectSnapshot.FromCoalescedObject(csog, flags);
 
@@ -51,7 +51,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             }
         }
 
-        public OpenSim.Region.Framework.Scenes.CoalescedObject DeserializeObjectFromBytes(byte[] bytes)
+        public Halcyon.Region.Framework.Scenes.CoalescedObject DeserializeObjectFromBytes(byte[] bytes)
         {
             using (MemoryStream ms = new MemoryStream(bytes))
             {

@@ -2,7 +2,7 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// The version 2 ciphertext of iwStringCodec "aes" (ADR scripting/0002), as bytes: N || C || T.

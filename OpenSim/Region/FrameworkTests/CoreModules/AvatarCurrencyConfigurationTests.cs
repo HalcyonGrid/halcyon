@@ -2,13 +2,13 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Avatar.Currency;
-using OpenSim.Region.FrameworkTests.CoreModules;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.Currency;
+using Halcyon.Region.Tests.CoreModules;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

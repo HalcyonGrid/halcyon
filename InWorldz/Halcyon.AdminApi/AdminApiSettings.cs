@@ -32,7 +32,7 @@ using System.IO;
 using System.Linq;
 using Halcyon.Configuration;
 using Halcyon.SharedStore;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.AdminApi
 {

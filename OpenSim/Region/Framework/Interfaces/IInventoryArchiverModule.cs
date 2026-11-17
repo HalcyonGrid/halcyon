@@ -27,9 +27,9 @@
 
 using System;
 using System.IO;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {    
     /// <summary>
     /// Used for the OnInventoryArchiveSaved event.

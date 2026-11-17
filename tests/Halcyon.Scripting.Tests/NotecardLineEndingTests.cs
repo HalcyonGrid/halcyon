@@ -1,9 +1,9 @@
 using System.Text;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// What llGetNotecardLine sees of a notecard saved with CRLF (HalcyonGrid/halcyon#5), before and after the save

@@ -4,9 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Avatar.InstantMessage;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.InstantMessage;
+using Halcyon.Region.Framework.Interfaces;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

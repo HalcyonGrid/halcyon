@@ -26,11 +26,11 @@
  */
 
 using System;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// Holds a reference to a <seealso cref="LLUDPClient"/> and a <seealso cref="Packet"/>

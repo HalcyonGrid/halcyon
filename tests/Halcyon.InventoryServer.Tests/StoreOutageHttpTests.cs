@@ -8,8 +8,8 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using NSubstitute;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer.Tests
 {

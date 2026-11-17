@@ -31,12 +31,12 @@ using System.Net;
 using System.Reflection;
 using LibreMetaverse;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using System.Text;
 using System.IO;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public delegate void RestartSim(RegionInfo thisregion);
 

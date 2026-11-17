@@ -29,7 +29,7 @@ using System;
 using System.Xml.Serialization;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     [Serializable]
     public class AssetBase

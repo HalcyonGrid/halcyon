@@ -1,13 +1,13 @@
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.ClientStack.LindenUDP;
-using OpenSim.Region.CoreModules.Agent.BotManager;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.ClientStack.LindenUDP;
+using Halcyon.Region.CoreModules.Agent.BotManager;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Behaviour that was keyed on the old product's name and went with it (ADR 0039, brief 46 stage B, decisions 4 and 7): a bot may carry the

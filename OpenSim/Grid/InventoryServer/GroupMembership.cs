@@ -28,13 +28,13 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.InventoryServer
 {
     /// <summary>
     /// Whether an agent is a member of a group, from the group data the regions keep (<c>osgroupmembership</c>, in the core database),
-    /// for the rule that a viewer sets an item's group only to a group the agent is in (<see cref="OpenSim.Data.InventoryItemRules"/>).
+    /// for the rule that a viewer sets an item's group only to a group the agent is in (<see cref="Halcyon.Data.InventoryItemRules"/>).
     /// One parameterised query on the table's primary key (a point lookup: <c>EXPLAIN</c> says <c>const</c>, so no index is needed), and
     /// <b>no cache</b>: a member who leaves is refused by the very next call, on every copy of the service (ADR 0032 point 4: a cache
     /// needs a stated bound; this one's is none). It reads this one table and nothing else, so an account with only <c>SELECT</c> on it

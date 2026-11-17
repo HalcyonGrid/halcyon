@@ -4,9 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using log4net;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
-namespace OpenSim.Grid.UserServer.Modules
+namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
     /// The grid's login level and message of the day (handoff brief 35 stage 4, ADR 0032 point 4): the rows <c>login_level</c> and <c>login_motd</c> of <c>gridsettings</c> (core

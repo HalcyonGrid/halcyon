@@ -29,9 +29,9 @@ using System;
 using System.Collections;
 using System.Globalization;
 using System.Text.RegularExpressions;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.ScriptEngine.Shared
+namespace Halcyon.Scripting.Shared
 {
     [Serializable]
     public partial class LSL_Types

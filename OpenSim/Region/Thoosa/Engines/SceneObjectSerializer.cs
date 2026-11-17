@@ -32,16 +32,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System.IO;
 
-namespace InWorldz.Region.Data.Thoosa.Engines
+namespace Halcyon.Region.Data.Thoosa.Engines
 {
     public class SceneObjectSerializer : ISceneObjectSerializer
     {
         #region ISceneObjectSerializer Members
 
-        public byte[] SerializePartToBytes(OpenSim.Region.Framework.Scenes.SceneObjectPart part, SerializationFlags flags)
+        public byte[] SerializePartToBytes(Halcyon.Region.Framework.Scenes.SceneObjectPart part, SerializationFlags flags)
         {
             Serialization.SceneObjectPartSnapshot snap = Serialization.SceneObjectPartSnapshot.FromSceneObjectPart(part, flags);
 
@@ -52,7 +52,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             }
         }
 
-        public byte[] SerializeGroupToBytes(OpenSim.Region.Framework.Scenes.SceneObjectGroup group, SerializationFlags flags)
+        public byte[] SerializeGroupToBytes(Halcyon.Region.Framework.Scenes.SceneObjectGroup group, SerializationFlags flags)
         {
             Serialization.SceneObjectGroupSnapshot snap = Serialization.SceneObjectGroupSnapshot.FromSceneObjectGroup(group, flags);
 
@@ -63,7 +63,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             }
         }
 
-        public OpenSim.Region.Framework.Scenes.SceneObjectPart DeserializePartFromBytes(byte[] serializedPart)
+        public Halcyon.Region.Framework.Scenes.SceneObjectPart DeserializePartFromBytes(byte[] serializedPart)
         {
             using (MemoryStream ms = new MemoryStream(serializedPart))
             {
@@ -72,7 +72,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             }
         }
 
-        public OpenSim.Region.Framework.Scenes.SceneObjectGroup DeserializeGroupFromBytes(byte[] serializedGroup)
+        public Halcyon.Region.Framework.Scenes.SceneObjectGroup DeserializeGroupFromBytes(byte[] serializedGroup)
         {
             using (MemoryStream ms = new MemoryStream(serializedGroup))
             {

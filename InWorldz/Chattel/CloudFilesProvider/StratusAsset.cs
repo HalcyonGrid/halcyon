@@ -33,7 +33,7 @@ using System.Linq;
 using System.Net;
 using ProtoBuf;
 
-namespace InWorldz.Data.Assets.Stratus {
+namespace Chattel.Stratus {
 	/// <summary>
 	/// An asset in protobuf format for storage inside a stratus engine
 	/// </summary>
@@ -295,21 +295,21 @@ namespace InWorldz.Data.Assets.Stratus {
 		#region Comparison
 
 		/// <summary>
-		/// Determines whether the specified <see cref="object"/> is equal to the current <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>.
+		/// Determines whether the specified <see cref="object"/> is equal to the current <see cref="T:Chattel.Stratus.StratusAsset"/>.
 		/// </summary>
-		/// <param name="obj">The <see cref="object"/> to compare with the current <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>.</param>
+		/// <param name="obj">The <see cref="object"/> to compare with the current <see cref="T:Chattel.Stratus.StratusAsset"/>.</param>
 		/// <returns><c>true</c> if the specified <see cref="object"/> is equal to the current
-		/// <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>; otherwise, <c>false</c>.</returns>
+		/// <see cref="T:Chattel.Stratus.StratusAsset"/>; otherwise, <c>false</c>.</returns>
 		public override bool Equals(object? obj) {
 			return Equals(obj as StratusAsset);
 		}
 
 		/// <summary>
-		/// Determines whether the specified <see cref="InWorldz.Data.Assets.Stratus.StratusAsset"/> is equal to the current <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>.
+		/// Determines whether the specified <see cref="Chattel.Stratus.StratusAsset"/> is equal to the current <see cref="T:Chattel.Stratus.StratusAsset"/>.
 		/// </summary>
-		/// <param name="other">The <see cref="InWorldz.Data.Assets.Stratus.StratusAsset"/> to compare with the current <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>.</param>
-		/// <returns><c>true</c> if the specified <see cref="InWorldz.Data.Assets.Stratus.StratusAsset"/> is equal to the current
-		/// <see cref="T:InWorldz.Data.Assets.Stratus.StratusAsset"/>; otherwise, <c>false</c>.</returns>
+		/// <param name="other">The <see cref="Chattel.Stratus.StratusAsset"/> to compare with the current <see cref="T:Chattel.Stratus.StratusAsset"/>.</param>
+		/// <returns><c>true</c> if the specified <see cref="Chattel.Stratus.StratusAsset"/> is equal to the current
+		/// <see cref="T:Chattel.Stratus.StratusAsset"/>; otherwise, <c>false</c>.</returns>
 		public bool Equals(StratusAsset? other) {
 			return
 				other != null &&

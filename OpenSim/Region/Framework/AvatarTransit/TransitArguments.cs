@@ -33,11 +33,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.AvatarTransit
+namespace Halcyon.Region.Framework.AvatarTransit
 {
     /// <summary>
     /// The arguments required to begin a transit to a new region

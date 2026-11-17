@@ -32,7 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Physics.ConvexDecompositionDotNet;
+using Halcyon.Physics.ConvexDecompositionDotNet;
 using log4net;
 using System.Reflection;
 

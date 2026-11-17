@@ -33,9 +33,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     public class MockCapsModule : ICapabilitiesModule
     {
@@ -48,12 +48,12 @@ namespace InWorldz.Testing
         {
         }
 
-        public OpenSim.Framework.Communications.Capabilities.Caps GetCapsForUser(LibreMetaverse.UUID agentId)
+        public Halcyon.Framework.Communications.Capabilities.Caps GetCapsForUser(LibreMetaverse.UUID agentId)
         {
             return null;
         }
 
-        public void SetAgentCapsSeeds(OpenSim.Framework.AgentCircuitData agent)
+        public void SetAgentCapsSeeds(Halcyon.Framework.AgentCircuitData agent)
         {
         }
 

@@ -28,7 +28,7 @@
 using System.IO;
 using Halcyon.Physics.Vehicle;
 using NUnit.Framework;
-using OpenSim.Region.Physics.Manager.Vehicle;
+using Halcyon.Physics.Manager.Vehicle;
 
 namespace Halcyon.Physics.Tests
 {

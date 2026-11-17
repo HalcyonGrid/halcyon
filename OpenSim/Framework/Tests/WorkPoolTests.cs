@@ -4,9 +4,9 @@ using System.Linq;
 using System.Threading;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim.Framework.Tests.Health;
+using Halcyon.Framework.Tests.Health;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     [TestFixture]
     public class WorkPoolTests

@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
+namespace Halcyon.Region.CoreModules.World.Terrain.FileLoaders
 {
     internal class PNG : GenericImageLoader
     {

@@ -34,16 +34,16 @@ using System.Timers;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using log4net;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System.Diagnostics;
-using OpenSim.Framework.Geom;
+using Halcyon.Framework.Geom;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class ScenePermBits
     {

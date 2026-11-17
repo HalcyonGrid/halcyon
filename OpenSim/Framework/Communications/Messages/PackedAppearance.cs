@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace OpenSim.Framework.Communications.Messages
+namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
     /// Network-ready message to pack up an avatars appearance to send over the wire

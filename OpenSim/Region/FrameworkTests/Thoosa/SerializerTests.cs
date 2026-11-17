@@ -33,13 +33,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using LibreMetaverse;
 using KellermanSoftware.CompareNetObjects;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace InWorldz.Region.Data.Thoosa.Tests
+namespace Halcyon.Region.Data.Thoosa.Tests
 {
     [TestFixture]
     public class SerializerTests
@@ -58,7 +58,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
         [Test]
         public void TestPartSerialzationDeserialization()
         {
-            SceneObjectPart rootPart = new SceneObjectPart(UUID.Zero, new OpenSim.Framework.PrimitiveBaseShape(), new Vector3(1, 2, 3), Quaternion.Identity, Vector3.Zero, false);
+            SceneObjectPart rootPart = new SceneObjectPart(UUID.Zero, new Halcyon.Framework.PrimitiveBaseShape(), new Vector3(1, 2, 3), Quaternion.Identity, Vector3.Zero, false);
             rootPart.Name = "RootPart";
             SceneObjectPart part = Util.RandomSOP("ChildPart", 2);
 
@@ -69,9 +69,9 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             part.Rezzed = DateTime.Now;
             part.TextColor = System.Drawing.Color.FromArgb(1,2,3,4);
             
-            byte[] bytes = serEngine.SceneObjectSerializer.SerializePartToBytes(part, OpenSim.Region.Framework.Scenes.Serialization.SerializationFlags.None);
+            byte[] bytes = serEngine.SceneObjectSerializer.SerializePartToBytes(part, Halcyon.Region.Framework.Scenes.Serialization.SerializationFlags.None);
 
-            SceneObjectPart rootPart2 = new SceneObjectPart(UUID.Zero, new OpenSim.Framework.PrimitiveBaseShape(), new Vector3(1, 2, 3), Quaternion.Identity, Vector3.Zero, false);
+            SceneObjectPart rootPart2 = new SceneObjectPart(UUID.Zero, new Halcyon.Framework.PrimitiveBaseShape(), new Vector3(1, 2, 3), Quaternion.Identity, Vector3.Zero, false);
             rootPart2.Name = "RootPart2";
             SceneObjectPart deserPart = serEngine.SceneObjectSerializer.DeserializePartFromBytes(bytes);
             var pgrp2 = new SceneObjectGroup(rootPart2);
@@ -98,7 +98,7 @@ namespace InWorldz.Region.Data.Thoosa.Tests
             group.AddPart(sop2);
             group.AddPart(sop3);
 
-            var grpBytes = serEngine.SceneObjectSerializer.SerializeGroupToBytes(group, OpenSim.Region.Framework.Scenes.Serialization.SerializationFlags.SerializeScriptBytecode);
+            var grpBytes = serEngine.SceneObjectSerializer.SerializeGroupToBytes(group, Halcyon.Region.Framework.Scenes.Serialization.SerializationFlags.SerializeScriptBytecode);
 
             SceneObjectGroup deserGroup = serEngine.SceneObjectSerializer.DeserializeGroupFromBytes(grpBytes);
 

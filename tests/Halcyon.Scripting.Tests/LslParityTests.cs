@@ -7,14 +7,14 @@ using System.Text;
 using Halcyon.Configuration;
 using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// Replays Fixtures/lsl-parity.txt: small return values on which Halcyon differed from Second Life, found as

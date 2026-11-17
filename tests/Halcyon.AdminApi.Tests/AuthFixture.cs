@@ -12,7 +12,7 @@ using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Security;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.AdminApi.Tests
 {

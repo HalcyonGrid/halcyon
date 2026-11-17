@@ -28,7 +28,7 @@
 using System;
 using System.IO;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public abstract class BaseRequestHandler
     {

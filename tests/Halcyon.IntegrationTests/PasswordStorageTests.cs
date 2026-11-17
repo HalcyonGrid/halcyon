@@ -15,11 +15,11 @@ using log4net.Core;
 using log4net.Repository.Hierarchy;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Services;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Services;
 using XmlRpcCore;
 
 namespace Halcyon.IntegrationTests

@@ -28,7 +28,7 @@
 using System;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Information about a particular user known to the userserver

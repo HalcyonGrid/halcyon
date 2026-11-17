@@ -29,7 +29,7 @@ using System;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     [Serializable]
     public class Animation

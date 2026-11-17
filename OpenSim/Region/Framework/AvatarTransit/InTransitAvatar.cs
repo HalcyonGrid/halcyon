@@ -36,7 +36,7 @@ using System.Threading.Tasks;
 using LibreMetaverse;
 using System.Threading;
 
-namespace OpenSim.Region.Framework.AvatarTransit
+namespace Halcyon.Region.Framework.AvatarTransit
 {
     /// <summary>
     /// Avatar that is currently in transit to this region or another

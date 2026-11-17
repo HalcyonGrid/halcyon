@@ -34,15 +34,15 @@ using System.Xml;
 using System.Xml.Serialization;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Framework.Geom;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Physics.Manager;
+using Halcyon.Framework.Geom;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class SitTargetInfo
     {

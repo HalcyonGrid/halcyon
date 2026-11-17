@@ -26,7 +26,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using Halcyon.Whip.Client;
 
 namespace Chattel {

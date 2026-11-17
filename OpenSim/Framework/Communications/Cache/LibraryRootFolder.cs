@@ -34,7 +34,7 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Cache
+namespace Halcyon.Framework.Communications.Cache
 {
     /// <summary>
     /// Basically a hack to give us a Inventory library while we don't have a inventory server

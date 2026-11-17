@@ -35,7 +35,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class Crypto
     {

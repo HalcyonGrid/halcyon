@@ -29,12 +29,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Limit;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Limit;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Agent.TextureDownload
+namespace Halcyon.Region.CoreModules.Agent.TextureDownload
 {
     /// <summary>
     /// This module sets up texture senders in response to client texture requests, and places them on a
@@ -74,7 +74,7 @@ namespace OpenSim.Region.CoreModules.Agent.TextureDownload
         /// Texture Senders are placed in this queue once they have received their texture from the asset
         /// cache.  Another module actually invokes the send.
         /// </summary>
-        private readonly OpenSim.Framework.BlockingQueue<ITextureSender> m_sharedSendersQueue;
+        private readonly Halcyon.Framework.BlockingQueue<ITextureSender> m_sharedSendersQueue;
 
         /// <summary>
         /// Holds texture senders before they have received the appropriate texture from the asset cache.
@@ -90,7 +90,7 @@ namespace OpenSim.Region.CoreModules.Agent.TextureDownload
             = new RepeatLimitStrategy<UUID>(MAX_ALLOWED_TEXTURE_REQUESTS);
 
         public UserTextureDownloadService(
-            IClientAPI client, Scene scene, OpenSim.Framework.BlockingQueue<ITextureSender> sharedQueue)
+            IClientAPI client, Scene scene, Halcyon.Framework.BlockingQueue<ITextureSender> sharedQueue)
         {
             m_client = client;
             m_scene = scene;

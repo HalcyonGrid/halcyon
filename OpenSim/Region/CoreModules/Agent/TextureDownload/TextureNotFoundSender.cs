@@ -26,10 +26,10 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.Agent.TextureDownload
+namespace Halcyon.Region.CoreModules.Agent.TextureDownload
 {
     /// <summary>
     /// Sends a 'texture not found' packet back to the client

@@ -1,7 +1,7 @@
 using System;
 using System.Security.Cryptography;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// The old iwStringCodec "aes" format (ADR scripting/0002): plain AES-CBC with PKCS7 padding under the script's key

@@ -29,7 +29,7 @@ using System.IO;
 using System.Text;
 using System;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public delegate byte[] HttpServerHandle(string path, Stream request,
         OSHttpRequest httpRequest, OSHttpResponse httpResponse);

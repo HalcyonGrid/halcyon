@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class InventorySubFolderBase : InventoryNodeBase
     {

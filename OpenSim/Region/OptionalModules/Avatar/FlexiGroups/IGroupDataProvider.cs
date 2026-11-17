@@ -30,9 +30,9 @@ using System.Collections.Generic;
 
 using LibreMetaverse;
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     interface IGroupDataProvider
     {

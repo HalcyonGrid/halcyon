@@ -4,8 +4,8 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Halcyon.Configuration;
 using Halcyon.ServiceHost;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Services;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Services;
 
 namespace Halcyon.GridPages
 {

@@ -29,7 +29,7 @@ using System;
 using LibreMetaverse;
 using System.Collections.Generic;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public enum StopScriptReason { None, Crossing, Derez };
 

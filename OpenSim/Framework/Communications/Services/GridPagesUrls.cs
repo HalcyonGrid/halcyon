@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework.Communications.Services
+namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
     /// Where a viewer is told to find the grid's pages (handoff brief 39 decision 6). The pages are served by the grid pages process

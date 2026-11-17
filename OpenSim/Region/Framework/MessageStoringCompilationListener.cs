@@ -34,10 +34,10 @@ using System.Linq;
 using System.Text;
 
 using System.Threading;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 using System.Text.RegularExpressions;
 
-namespace OpenSim.Region.Framework
+namespace Halcyon.Region.Framework
 {
     /// <summary>
     /// Stores all messages from a compiler in a list

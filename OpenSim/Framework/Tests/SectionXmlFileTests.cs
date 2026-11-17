@@ -3,9 +3,9 @@ using System.IO;
 using System.Xml;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>The asset set and library lists in bin/assets and bin/inventory: data files that keep their XML format.</summary>
     [TestFixture]

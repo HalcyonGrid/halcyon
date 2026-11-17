@@ -35,7 +35,7 @@ using System.Xml;
 using log4net;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework.RegionLoader.Web
+namespace Halcyon.Framework.RegionLoader.Web
 {
     /// <summary>
     /// Loads region definitions from a web server (region_info_source = "webserver",

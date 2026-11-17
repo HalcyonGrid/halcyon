@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Runtime.InteropServices;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     public static class ConsoleMode
     {

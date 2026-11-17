@@ -25,15 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System;
 using System.Collections.Generic;
 
 using LibreMetaverse;
 
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.World.Wind.Plugins
+namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 {
     class SimpleRandomWind : IWindModelPlugin
     {
@@ -65,7 +65,7 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 
         #region IWindModelPlugin Members
 
-        public void WindConfig(OpenSim.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
+        public void WindConfig(Halcyon.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
         {
             if (windConfig != null)
             {

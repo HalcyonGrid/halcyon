@@ -28,9 +28,9 @@
 using System.Net;
 using System.Net.Sockets;
 using Halcyon.Configuration;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.ClientStack
+namespace Halcyon.Region.ClientStack
 {
     public interface IClientNetworkServer
     {

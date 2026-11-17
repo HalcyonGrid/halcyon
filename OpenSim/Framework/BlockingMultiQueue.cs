@@ -13,7 +13,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class BlockingMultiQueue<T>
     {

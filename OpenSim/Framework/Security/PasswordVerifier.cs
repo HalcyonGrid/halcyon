@@ -1,7 +1,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.Security
 {

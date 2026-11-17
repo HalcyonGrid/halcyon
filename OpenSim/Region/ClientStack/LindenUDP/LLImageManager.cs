@@ -32,11 +32,11 @@ using System.Collections.Generic;
 using System.Reflection;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using log4net;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     public class LLImageManager
     {

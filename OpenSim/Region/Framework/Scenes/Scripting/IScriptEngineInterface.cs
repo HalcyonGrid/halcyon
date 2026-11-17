@@ -27,7 +27,7 @@
 
 //TODO: WHERE TO PLACE THIS?
 
-namespace OpenSim.Region.Framework.Scenes.Scripting
+namespace Halcyon.Region.Framework.Scenes.Scripting
 {
     public interface IScriptEngineInterface
     {

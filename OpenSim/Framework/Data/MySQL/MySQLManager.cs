@@ -34,9 +34,9 @@ using System.Reflection;
 using log4net;
 using MySqlConnector;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// A MySQL Database manager

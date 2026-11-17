@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     public class UserSpecificNetworkRequestParams<T>
     {

@@ -26,12 +26,12 @@
  */
 
 using Halcyon.Configuration;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Services.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Services.Interfaces;
 using System;
 
-namespace OpenSim.Region.CoreModules.ServiceConnectors.User
+namespace Halcyon.Region.CoreModules.ServiceConnectors.User
 {
     public class RemoteUserServicesConnector : ISharedRegionModule
     {

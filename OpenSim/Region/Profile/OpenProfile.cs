@@ -21,13 +21,13 @@ using LibreMetaverse;
 using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSimProfile.Modules.OpenProfile
+namespace Halcyon.Region.CoreModules.Avatar.Profiles
 {
     public class OpenProfileModule : IRegionModule
     {

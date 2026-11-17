@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Services.Interfaces
+namespace Halcyon.Services.Interfaces
 {
     public interface IUserService
     {

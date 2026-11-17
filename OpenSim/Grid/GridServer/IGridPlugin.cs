@@ -28,9 +28,9 @@
 
 using System;
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Grid.GridServer
+namespace Halcyon.Grid.GridServer
 {
     public interface IGridPlugin : IDisposable
     {

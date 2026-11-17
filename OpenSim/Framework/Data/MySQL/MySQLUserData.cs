@@ -35,11 +35,11 @@ using System.Threading;
 using log4net;
 using LibreMetaverse;
 using Halcyon.Security;
-using OpenSim.Framework;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Data.SimpleDB;
 using System.Text;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// A database interface class to a user profile storage system
@@ -1065,7 +1065,7 @@ namespace OpenSim.Data.MySQL
             parameters["?username"] = username;
             parameters["?lastname"] = lastname;
             parameters["?email"] = email;
-            parameters["?deletedEmail"] = OpenSim.Framework.Communications.AccountRules.DeletedEmail(uuid.Guid);
+            parameters["?deletedEmail"] = Halcyon.Framework.Communications.AccountRules.DeletedEmail(uuid.Guid);
             parameters["?homeRegion"] = homeRegion;
             parameters["?homeRegionID"] = homeRegionID.ToString();
             parameters["?homeLocationX"] = homeLocX;

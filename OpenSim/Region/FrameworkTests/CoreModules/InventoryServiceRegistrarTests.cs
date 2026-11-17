@@ -35,9 +35,9 @@ using System.Threading.Tasks;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Region.CoreModules.Capabilities;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// The region's side of the inventory service's control protocol (ADR inventory/0002 point 4, ADR 0034): what is sent to

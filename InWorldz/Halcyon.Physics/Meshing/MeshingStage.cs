@@ -30,12 +30,12 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 using System.Threading;
 using log4net;
 using System.Reflection;
-using OpenSim.Region.Physics.ConvexDecompositionDotNet;
+using Halcyon.Physics.ConvexDecompositionDotNet;
 
 namespace Halcyon.Physics.Meshing
 {
@@ -74,7 +74,7 @@ namespace Halcyon.Physics.Meshing
             void Execute(MeshingStage meshingStage);
         }
 
-        private OpenSim.Region.Physics.Meshing.Meshmerizer _mesher;
+        private Halcyon.Physics.Meshing.Meshmerizer _mesher;
 
         private Queue<IMeshingQueueItem> _meshWaitingQueue = new Queue<IMeshingQueueItem>();
 
@@ -96,7 +96,7 @@ namespace Halcyon.Physics.Meshing
             get { return s_hullCache.Value; }
         }
 
-        public MeshingStage(OpenSim.Region.Physics.Meshing.Meshmerizer mesher)
+        public MeshingStage(Halcyon.Physics.Meshing.Meshmerizer mesher)
         {
             _mesher = mesher;
 
@@ -126,7 +126,7 @@ namespace Halcyon.Physics.Meshing
             }
         }
 
-        internal void QueueForMeshing(string primName, OpenSim.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 size, float lod,
+        internal void QueueForMeshing(string primName, Halcyon.Framework.PrimitiveBaseShape pbs, LibreMetaverse.Vector3 size, float lod,
             bool isDynamic, byte[] serializedShapes, bool fromCrossing, MeshingCompleteDelegate completedDelegate)
         {
             lock (_meshWaitingQueue)
@@ -430,7 +430,7 @@ namespace Halcyon.Physics.Meshing
             return null;
         }
 
-        internal bool TryGetCachedShape(ulong meshHash, OpenSim.Framework.PrimitiveBaseShape shape, bool isDynamic, out PhysicsShape phyShape)
+        internal bool TryGetCachedShape(ulong meshHash, Halcyon.Framework.PrimitiveBaseShape shape, bool isDynamic, out PhysicsShape phyShape)
         {
             ShapeCache cache = FindCorrespondingCache(ShapeDeterminer.FindBestShape(shape, isDynamic));
             if (cache != null)

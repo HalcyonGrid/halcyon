@@ -4,12 +4,12 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// The statistics packet the viewer's statistics bar reads is a contract with the viewer (ADR 0038; brief 45): 21 stat blocks, each

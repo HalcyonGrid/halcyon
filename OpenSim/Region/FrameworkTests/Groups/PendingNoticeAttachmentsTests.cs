@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
+using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.Region.Tests.Groups
 {

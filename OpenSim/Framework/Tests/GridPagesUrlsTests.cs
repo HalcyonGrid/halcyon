@@ -3,9 +3,9 @@ using System.Linq;
 using System.Xml;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework.Communications.Services;
+using Halcyon.Framework.Communications.Services;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The addresses of the grid's own pages that <c>get_grid_info</c> and <c>SimulatorFeatures</c> publish (brief 39 decision 6): filled from

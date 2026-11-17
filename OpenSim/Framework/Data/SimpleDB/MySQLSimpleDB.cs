@@ -10,7 +10,7 @@ using MySqlConnector;
 using System.Data;
 using System.Threading;
 
-namespace OpenSim.Data.SimpleDB
+namespace Halcyon.Data.SimpleDB
 {
     ///
     /// <summary>Reprensents a MySQL datasource</summary>

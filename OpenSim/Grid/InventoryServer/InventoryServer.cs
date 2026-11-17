@@ -39,9 +39,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Health;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Health;
 
 namespace Halcyon.InventoryServer
 {

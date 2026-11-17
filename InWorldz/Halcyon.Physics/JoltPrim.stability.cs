@@ -37,7 +37,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using JoltPhysicsSharp;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.Physics
 {

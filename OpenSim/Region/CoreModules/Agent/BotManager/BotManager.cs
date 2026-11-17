@@ -32,22 +32,22 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 using System.Net;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Configuration;
 using System.Xml;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework;
-using OpenSim.Data;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework;
+using Halcyon.Data;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Reflection;
 using log4net;
 
-namespace OpenSim.Region.CoreModules.Agent.BotManager
+namespace Halcyon.Region.CoreModules.Agent.BotManager
 {
     public class BotManager : IRegionModule, IBotManager
     {

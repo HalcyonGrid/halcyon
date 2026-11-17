@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace InWorldz.Region.Data.Thoosa.Serialization
+namespace Halcyon.Region.Data.Thoosa.Serialization
 {
     /// <summary>
     /// A protobuf serializable task inventory
@@ -49,7 +49,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         public TaskInventoryItemSnapshot[] Items;
 
 
-        internal static TaskInventorySnapshot FromTaskInventory(OpenSim.Region.Framework.Scenes.SceneObjectPart part)
+        internal static TaskInventorySnapshot FromTaskInventory(Halcyon.Region.Framework.Scenes.SceneObjectPart part)
         {
             TaskInventorySnapshot snapshot = new TaskInventorySnapshot
             {
@@ -60,7 +60,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             return snapshot; 
         }
 
-        private static TaskInventoryItemSnapshot[] ExtractInventoryItems(OpenSim.Region.Framework.Scenes.SceneObjectPart part)
+        private static TaskInventoryItemSnapshot[] ExtractInventoryItems(Halcyon.Region.Framework.Scenes.SceneObjectPart part)
         {
             var inventory = part.Inventory.CollectInventoryForBackup();
 
@@ -98,9 +98,9 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             return snapItems.ToArray();
         }
 
-        internal OpenSim.Framework.TaskInventoryDictionary ToTaskInventory()
+        internal Halcyon.Framework.TaskInventoryDictionary ToTaskInventory()
         {
-            OpenSim.Framework.TaskInventoryDictionary dict = new OpenSim.Framework.TaskInventoryDictionary();
+            Halcyon.Framework.TaskInventoryDictionary dict = new Halcyon.Framework.TaskInventoryDictionary();
 
             if (Items != null)
             {

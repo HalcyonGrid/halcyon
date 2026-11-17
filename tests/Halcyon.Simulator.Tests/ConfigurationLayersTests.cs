@@ -6,8 +6,8 @@ using log4net.Appender;
 using log4net.Config;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim;
-using OpenSim.Framework;
+using Halcyon;
+using Halcyon.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
@@ -48,12 +48,12 @@ namespace Halcyon.Simulator.Tests
             Directory.Delete(_directory, true);
         }
 
-        private static OpenSimConfigSource Load(params string[] args)
+        private static HalcyonConfigSource Load(params string[] args)
         {
             return new ConfigurationLoader().LoadConfigSettings(Application.CreateArgumentSource(args), out ConfigSettings _, out NetworkServersInfo _);
         }
 
-        private static string Key(OpenSimConfigSource config)
+        private static string Key(HalcyonConfigSource config)
         {
             return config.Source.Configs["Startup"].GetString("layer_test_key", "unset");
         }
@@ -69,7 +69,7 @@ namespace Halcyon.Simulator.Tests
         {
             File.WriteAllText("Halcyon.toml", "[Startup]\nlayer_test_key = \"main\"\n\n[Network]\nhttp_listener_port = 9123\n");
 
-            OpenSimConfigSource config = new ConfigurationLoader().LoadConfigSettings(Application.CreateArgumentSource(new string[0]), out ConfigSettings settings, out NetworkServersInfo network);
+            HalcyonConfigSource config = new ConfigurationLoader().LoadConfigSettings(Application.CreateArgumentSource(new string[0]), out ConfigSettings settings, out NetworkServersInfo network);
 
             Assert.That(Key(config), Is.EqualTo("main"));
             Assert.That(network.HttpListenerPort, Is.EqualTo(9123u));
@@ -85,7 +85,7 @@ namespace Halcyon.Simulator.Tests
             File.WriteAllText(Path.Combine("config", "b.toml"), "[Startup]\nlayer_test_key = \"dropin b\"\n");
 
             File.WriteAllText("Halcyon.toml", "[Startup]\nonly_in_main = \"x\"\n");
-            OpenSimConfigSource config = Load("--config_master=master.toml");
+            HalcyonConfigSource config = Load("--config_master=master.toml");
             Assert.That(Key(config), Is.EqualTo("dropin b"), "drop-ins in name order override the master");
             Assert.That(config.Source.Configs["Startup"].GetString("only_in_master"), Is.EqualTo("m"));
             Assert.That(config.Source.Configs["Startup"].GetString("only_in_dropin"), Is.EqualTo("d"));
@@ -122,7 +122,7 @@ namespace Halcyon.Simulator.Tests
             Environment.SetEnvironmentVariable("HALCYON__METRICS__OTLP_HEADERS", "authorization=Bearer from-the-environment");
             try
             {
-                OpenSimConfigSource config = Load();
+                HalcyonConfigSource config = Load();
 
                 Assert.That(config.Source.Configs["Metrics"].GetString("otlp_headers"), Is.EqualTo("authorization=Bearer from-the-environment"));
                 Assert.That(Messages(Level.Info), Has.None.Contain("from-the-environment"), "the log names a variable, never its value");
@@ -140,7 +140,7 @@ namespace Halcyon.Simulator.Tests
             Environment.SetEnvironmentVariable("HALCYON__STARTUP__PIDFILE", "from-the-environment");
             try
             {
-                OpenSimConfigSource config = Load("--pidfile=from-the-command-line");
+                HalcyonConfigSource config = Load("--pidfile=from-the-command-line");
                 Assert.That(config.Source.Configs["Startup"].GetString("pidfile"), Is.EqualTo("from-the-command-line"));
             }
             finally
@@ -178,7 +178,7 @@ namespace Halcyon.Simulator.Tests
         {
             File.WriteAllText("Halcyon.ini", "[Startup]\n    layer_test_key = \"old\"   ; a trailing comment\n");
 
-            OpenSimConfigSource config = Load();
+            HalcyonConfigSource config = Load();
 
             Assert.That(Key(config), Is.EqualTo("old"));
             Assert.That(Messages(Level.Warn), Has.Some.Contain("old INI format").And.Contain("--convert-config"));
@@ -205,7 +205,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(Key(Load()), Is.EqualTo("from ini"));
 
             File.WriteAllText(Path.Combine("config", "old.toml"), "[Startup]\nlayer_test_key = \"from toml\"\n");
-            OpenSimConfigSource config = Load();
+            HalcyonConfigSource config = Load();
             Assert.That(Key(config), Is.EqualTo("from toml"));
             Assert.That(config.Source.Configs["Startup"].GetString("other", "absent"), Is.EqualTo("absent"), "the .ini beside a .toml is not read");
         }

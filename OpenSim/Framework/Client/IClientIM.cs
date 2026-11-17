@@ -28,7 +28,7 @@
 using System;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Client
+namespace Halcyon.Framework.Client
 {
     public class ClientInstantMessageArgs : EventArgs
     {

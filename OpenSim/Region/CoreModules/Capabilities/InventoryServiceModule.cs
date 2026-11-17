@@ -31,11 +31,11 @@ using System.Reflection;
 using Halcyon.Configuration;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// Hands the viewer the inventory service's capability URLs and registers each with the service (ADR inventory/0002
@@ -149,7 +149,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             // The secure session is the one the agent's circuit carries; the service needs it for an item update that names
             // an upload (ADR inventory/0002 point 9).
             UUID secureSession = UUID.Zero;
-            OpenSim.Region.Framework.Connection.AvatarConnection connection = m_scene.ConnectionManager.GetConnection(agentID);
+            Halcyon.Region.Framework.Connection.AvatarConnection connection = m_scene.ConnectionManager.GetConnection(agentID);
             if (connection != null && connection.CircuitData != null)
                 secureSession = connection.CircuitData.SecureSessionID;
 

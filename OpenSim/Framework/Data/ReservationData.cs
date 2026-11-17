@@ -28,7 +28,7 @@
 using System;
 using LibreMetaverse;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     public class ReservationData
     {

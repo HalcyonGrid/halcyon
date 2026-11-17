@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     /// <summary>
     /// What changes should be applied from the given description

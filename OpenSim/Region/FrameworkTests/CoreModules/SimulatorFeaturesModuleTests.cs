@@ -3,7 +3,7 @@ using System.Linq;
 using Halcyon.Configuration;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Region.CoreModules.Capabilities;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

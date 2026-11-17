@@ -3,9 +3,9 @@ using System.Collections;
 using System.Linq;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework.Metrics;
+using Halcyon.Framework.Metrics;
 
-namespace OpenSim.Framework.Tests.Metrics
+namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>[Metrics] (docs/metrics.md): the four keys, their defaults, what is refused, and that a refusal never quotes a value.</summary>
     [TestFixture]

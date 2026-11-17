@@ -26,12 +26,12 @@
  */
 
 using System;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.CoreModules.World.Terrain.FloodBrushes;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.CoreModules.World.Terrain.FloodBrushes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.Modules.Terrain.Extensions.DefaultEffects.Effects
+namespace Halcyon.Region.Modules.Terrain.Extensions.DefaultEffects.Effects
 {
     public class ChannelDigger : ITerrainEffect
     {

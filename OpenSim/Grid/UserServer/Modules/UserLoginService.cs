@@ -34,17 +34,17 @@ using System.Net;
 using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Grid.UserServer.Modules
+namespace Halcyon.Grid.UserServer.Modules
 {
     public delegate void UserLoggedInAtLocation(UUID agentID, UUID sessionID, UUID RegionID,
                                                 ulong regionhandle, float positionX, float positionY, float positionZ,
@@ -113,7 +113,7 @@ namespace OpenSim.Grid.UserServer.Modules
         private Dictionary<string, RegionLoginFailure> _LastRegionFailure = new Dictionary<string, RegionLoginFailure>();
 
         public UserLoginService(
-            OpenSim.Framework.Communications.UserProfileManager userManager,
+            Halcyon.Framework.Communications.UserProfileManager userManager,
             LibraryRootFolder libraryRootFolder, string mapServerURI, string profileServerURI,
             UserConfig config, string welcomeMess, IRegionProfileRouter regionProfileService)
             : base(userManager, libraryRootFolder, welcomeMess, mapServerURI, profileServerURI)

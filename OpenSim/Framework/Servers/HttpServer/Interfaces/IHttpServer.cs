@@ -28,7 +28,7 @@
 using System.Security.Authentication;
 using System.Collections;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     /// <summary>
     /// Interface to Halcyon's built-in HTTP server.  Use this to register handlers (http, llsd, xmlrpc, etc.)

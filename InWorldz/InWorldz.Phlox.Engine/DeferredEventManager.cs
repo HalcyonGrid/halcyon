@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using LibreMetaverse;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// Holds events for scripts that are not yet loaded, until they are loaded up

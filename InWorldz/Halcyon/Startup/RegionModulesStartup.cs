@@ -30,11 +30,11 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.ApplicationPlugins.RegionModulesController
+namespace Halcyon.ApplicationPlugins.RegionModulesController
 {
     public class RegionModulesStartup : IRegionModulesController,
             IStartupStep, IDisposable
@@ -45,7 +45,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
                 MethodBase.GetCurrentMethod().DeclaringType);
 
         // Config access
-        private OpenSimBase m_openSim;
+        private HalcyonBase m_halcyon;
 
         // Internal lists to collect information about modules present
         private List<RegionModuleEntry> m_nonSharedModules =
@@ -59,17 +59,17 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
 
 #region IStartupStep implementation
         
-        public void Initialize (OpenSimBase openSim)
+        public void Initialize (HalcyonBase halcyon)
         {
-            m_openSim = openSim;
-            m_openSim.ApplicationRegistry.RegisterInterface<IRegionModulesController>(this);
+            m_halcyon = halcyon;
+            m_halcyon.ApplicationRegistry.RegisterInterface<IRegionModulesController>(this);
             m_log.DebugFormat("[REGIONMODULES]: Initializing...");
 
             // The [Modules] section in the ini file
             IConfig modulesConfig =
-                    m_openSim.ConfigSource.Source.Configs["Modules"];
+                    m_halcyon.ConfigSource.Source.Configs["Modules"];
             if (modulesConfig == null)
-                modulesConfig = m_openSim.ConfigSource.Source.AddConfig("Modules");
+                modulesConfig = m_halcyon.ConfigSource.Source.AddConfig("Modules");
 
             // Scan modules and load all that aren't disabled
             foreach (RegionModuleEntry node in RegionModuleCatalog.RegionModules)
@@ -138,7 +138,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
 
                 // OK, we're up and running
                 m_sharedInstances.Add(module);
-                module.Initialize(m_openSim.ConfigSource.Source);
+                module.Initialize(m_halcyon.ConfigSource.Source);
             }
         }
 
@@ -269,7 +269,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
             }
 
             IConfig modulesConfig =
-                    m_openSim.ConfigSource.Source.Configs["Modules"];
+                    m_halcyon.ConfigSource.Source.Configs["Modules"];
 
             // Scan for, and load, nonshared modules
             List<INonSharedRegionModule> list = new List<INonSharedRegionModule>();
@@ -324,7 +324,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
                                   scene.RegionInfo.RegionName, module.Name);
 
                 // Initialize the module
-                module.Initialize(m_openSim.ConfigSource.Source);
+                module.Initialize(m_halcyon.ConfigSource.Source);
 
                 list.Add(module);
             }
@@ -386,7 +386,7 @@ namespace OpenSim.ApplicationPlugins.RegionModulesController
                 m_log.DebugFormat("[REGIONMODULE]: Adding scene {0} to non-shared module {1} (deferred)",
                                   scene.RegionInfo.RegionName, module.Name);
 
-                module.Initialize(m_openSim.ConfigSource.Source);
+                module.Initialize(m_halcyon.ConfigSource.Source);
 
                 list.Add(module);
                 deferredlist.Add(module);

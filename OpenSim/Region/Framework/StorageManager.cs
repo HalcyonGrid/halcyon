@@ -28,9 +28,9 @@
 using System;
 using System.Reflection;
 using log4net;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.Framework
+namespace Halcyon.Region.Framework
 {
     public class StorageManager
     {
@@ -69,17 +69,17 @@ namespace OpenSim.Region.Framework
             {
                 // Nothing is persisted, and there is no estate store. For tests and throwaway regions.
                 m_log.Warn("[DATASTORE]: Using the null region store: nothing in this region will be saved");
-                m_dataStore = new OpenSim.Data.Null.NullDataStore();
+                m_dataStore = new Halcyon.Data.Null.NullDataStore();
                 m_dataStore.Initialize(connectionstring);
                 return;
             }
 
             m_log.Info("[DATASTORE]: Using the MySQL region and estate stores");
 
-            m_dataStore = new OpenSim.Data.MySQL.MySQLDataStore();
+            m_dataStore = new Halcyon.Data.MySQL.MySQLDataStore();
             m_dataStore.Initialize(connectionstring);
 
-            m_estateDataStore = new OpenSim.Data.MySQL.MySQLEstateStore();
+            m_estateDataStore = new Halcyon.Data.MySQL.MySQLEstateStore();
             m_estateDataStore.Initialize(estateconnectionstring);
         }
     }

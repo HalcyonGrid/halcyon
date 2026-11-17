@@ -44,7 +44,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using System.IO.Compression;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public class BaseHttpServer : IHttpServer
     {

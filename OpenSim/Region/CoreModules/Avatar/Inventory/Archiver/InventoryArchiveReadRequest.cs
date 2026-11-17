@@ -34,15 +34,15 @@ using System.Text;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Communications.Osp;
-using OpenSim.Framework.Serialization;
-using OpenSim.Framework.Serialization.External;
-using OpenSim.Region.CoreModules.World.Archiver;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Osp;
+using Halcyon.Framework.Serialization;
+using Halcyon.Framework.Serialization.External;
+using Halcyon.Region.CoreModules.World.Archiver;
 
-namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
+namespace Halcyon.Region.CoreModules.Avatar.Inventory.Archiver
 {
     public class InventoryArchiveReadRequest
     {
@@ -268,7 +268,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
                 UUID newFolderId = UUID.Random();
                 InventoryFolderBase createdFolder = null;
                 // A refusal gives a null folder; a failed write is logged by the guard and also stops the load.
-                if (!OpenSim.Region.Framework.InventoryWriteGuard.Run(null, "Creating archive folder " + newFolderId,
+                if (!Halcyon.Region.Framework.InventoryWriteGuard.Run(null, "Creating archive folder " + newFolderId,
                         () => createdFolder = m_userInfo.CreateFolder(folderName, newFolderId, (short)FolderType.None, foundFolder.ID))
                     || createdFolder == null)
                 {

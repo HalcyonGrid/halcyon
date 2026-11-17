@@ -30,9 +30,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Data;
+using Halcyon.Data;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// Base class for user management (create, read, etc)
@@ -72,7 +72,7 @@ namespace OpenSim.Framework.Communications
         /// </param>
         public void AddPlugin(string connect)
         {
-            OpenSim.Data.MySQL.MySQLUserData plugin = new OpenSim.Data.MySQL.MySQLUserData();
+            Halcyon.Data.MySQL.MySQLUserData plugin = new Halcyon.Data.MySQL.MySQLUserData();
             plugin.Initialize(connect);
             m_plugins.Add(plugin);
         }

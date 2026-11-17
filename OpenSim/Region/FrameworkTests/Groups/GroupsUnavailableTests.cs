@@ -3,18 +3,18 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using Logger = log4net.Repository.Hierarchy.Logger;
 using NUnit.Framework;
-using OpenSim.Data.SimpleDB;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
+using Halcyon.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.Region.Tests.Groups
 {

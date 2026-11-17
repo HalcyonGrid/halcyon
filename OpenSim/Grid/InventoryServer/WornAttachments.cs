@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using LibreMetaverse;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.InventoryServer
 {

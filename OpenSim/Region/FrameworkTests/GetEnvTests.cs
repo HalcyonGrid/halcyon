@@ -1,8 +1,8 @@
-using InWorldz.Testing;
+using Halcyon.Testing;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// <c>llGetEnv</c> keys that name a grid or a product (ADR 0039, brief 46 stage B). LSL behaviour is a contract (AGENTS.md rule 6):

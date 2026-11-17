@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Framework.Communications.Cache
+namespace Halcyon.Framework.Communications.Cache
 {
     public class UserProfileException : Exception
     {

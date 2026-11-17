@@ -26,12 +26,12 @@
  */
 
 using System;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.PaintBrushes
+namespace Halcyon.Region.CoreModules.World.Terrain.PaintBrushes
 {
     public class LowerSphere : ITerrainPaintableEffect
     {

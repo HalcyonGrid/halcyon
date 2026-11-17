@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Connection
+namespace Halcyon.Region.Framework.Connection
 {
     /// <summary>
     /// Enum describing why a connection was established

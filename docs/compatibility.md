@@ -291,7 +291,7 @@ Reading the toolkit's source to build them showed the following; none of it is a
 - **A viewer can clear an item's everyone permissions.** The region's UDP `UpdateInventoryItem` read an everyone mask
   of 0 as "no change", so the box could be unticked but stayed ticked; a mask of 0 now means none, as it already did
   for group and next owner. The region and the inventory service apply the same item rules
-  (`OpenSim.Data.InventoryItemRules`, ADR inventory/0002 point 3). Two consequences: a viewer's rename of a worn item
+  (`Halcyon.Data.InventoryItemRules`, ADR inventory/0002 point 3). Two consequences: a viewer's rename of a worn item
   that carries an everyone mask of 0 while the stored one is not 0 is now refused with the worn-item message (it used to
   go through, the 0 being read as "no change"); and a permission change on an object over UDP now stores the slam
   flag (`ObjectSlamPerm`) with the slam bit, where the viewer's own flags used to overwrite the flag. Both the UDP

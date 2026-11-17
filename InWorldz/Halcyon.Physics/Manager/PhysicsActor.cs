@@ -27,10 +27,10 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     public delegate void PositionUpdate();
 

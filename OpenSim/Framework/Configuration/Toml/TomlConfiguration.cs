@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework.Configuration.Toml
+namespace Halcyon.Framework.Configuration.Toml
 {
     /// <summary>
     /// A region definition file in TOML (ADR 0016): one section holding the settings that the XML form kept as the

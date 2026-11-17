@@ -4,9 +4,9 @@ using System.Globalization;
 using System.Linq;
 using Halcyon.Security;
 using MySqlConnector;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>One scope an account was granted (<c>adminapi_account_scopes</c>). <see cref="Via"/> names the template that granted it and is for people: nothing decides by it.</summary>
     public sealed record ScopeGrant(string Scope, DateTime GrantedUtc, Guid GrantedBy, string Via);

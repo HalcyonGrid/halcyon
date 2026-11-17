@@ -42,7 +42,7 @@ namespace Halcyon.IntegrationTests
     ///
     /// The grid servers read UserServer_Config.xml, GridServer_Config.xml and MessagingServer_Config.xml from
     /// the working directory and ask on the console for anything missing, so each is given a complete file
-    /// (ConfigurationMember in OpenSim.Framework).
+    /// (ConfigurationMember in Halcyon.Framework).
     /// </summary>
     public sealed class TestGrid : IDisposable
     {
@@ -202,7 +202,7 @@ namespace Halcyon.IntegrationTests
             while (DateTime.UtcNow < deadline)
             {
                 Guid? id = FindUser(first, last);
-                if (id.HasValue && InventoryFolderCount(id.Value) >= OpenSim.Data.InventorySkeleton.Create(LibreMetaverse.UUID.Zero).Count)
+                if (id.HasValue && InventoryFolderCount(id.Value) >= Halcyon.Data.InventorySkeleton.Create(LibreMetaverse.UUID.Zero).Count)
                     return id.Value;
 
                 await Task.Delay(200);

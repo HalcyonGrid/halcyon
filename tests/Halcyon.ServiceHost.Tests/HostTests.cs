@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Halcyon.AdminApi;
 using Halcyon.Configuration;
 using Halcyon.IntegrationTests;
-using OpenSim.Framework.Health;
+using Halcyon.Framework.Health;
 using Halcyon.ServiceHost.Tests.Contract;
 using log4net.Core;
 using NUnit.Framework;

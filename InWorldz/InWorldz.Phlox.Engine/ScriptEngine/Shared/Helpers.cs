@@ -32,11 +32,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.ScriptEngine.Shared
+namespace Halcyon.Scripting.Shared
 {
     public class DetectParams
     {

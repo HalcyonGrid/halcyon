@@ -37,7 +37,7 @@ using log4net;
 using System.Reflection;
 
 #pragma warning disable 420
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Creates a collection of byte buffers that can be leased for use on long running

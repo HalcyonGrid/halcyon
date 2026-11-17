@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.ScriptEngine.Shared
+namespace Halcyon.Scripting.Shared
 {
     /// <summary>
     /// Enhanced information about the current run state of a script

@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The framework moved off the obsolete .NET Framework crypto classes. What those classes wrote is still
@@ -77,7 +77,7 @@ namespace OpenSim.Framework.Tests
 
         private static string RemoteDigestChallenge()
         {
-            return (string)typeof(Crypto).Assembly.GetType("OpenSim.Framework.RemoteDigest")
+            return (string)typeof(Crypto).Assembly.GetType("Halcyon.Framework.RemoteDigest")
                 .GetMethod("GenerateChallenge")
                 .Invoke(null, null);
         }

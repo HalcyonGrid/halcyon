@@ -32,8 +32,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using JoltPhysicsSharp;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics
 {
@@ -120,7 +120,7 @@ namespace Halcyon.Physics
 
         private LibreMetaverse.Vector3 _position;
         private LibreMetaverse.Quaternion _rotation;
-        private OpenSim.Framework.Geom.Box _OBBobject;
+        private Halcyon.Framework.Geom.Box _OBBobject;
 
         private float _height;
         private float _radius;
@@ -549,7 +549,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public OpenSim.Framework.Geom.Box OBBobject
+        public Halcyon.Framework.Geom.Box OBBobject
         {
             get
             {

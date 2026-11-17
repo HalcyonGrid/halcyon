@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Halcyon.Configuration;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.SharedStore
 {

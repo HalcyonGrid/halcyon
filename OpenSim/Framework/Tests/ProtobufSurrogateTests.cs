@@ -30,7 +30,7 @@ using LibreMetaverse;
 using NUnit.Framework;
 using ProtoBuf;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// Stored scene objects (Thoosa) and inter-region messages are protobuf and contain vectors

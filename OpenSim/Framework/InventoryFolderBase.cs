@@ -28,7 +28,7 @@
 using LibreMetaverse;
 using System.Collections.Generic;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// A Class for folders which contain users inventory

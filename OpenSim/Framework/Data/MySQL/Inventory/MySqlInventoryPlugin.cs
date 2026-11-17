@@ -32,9 +32,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework;
-using OpenSim.Data;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework;
+using Halcyon.Data;
 using LibreMetaverse;
 
 namespace Halcyon.Data.Inventory.MySQL

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Halcyon.Security;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests.Security
+namespace Halcyon.Framework.Tests.Security
 {
     [TestFixture]
     public class Argon2idHasherTests

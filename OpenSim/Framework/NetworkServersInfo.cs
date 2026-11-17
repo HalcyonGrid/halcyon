@@ -29,7 +29,7 @@ using System;
 using System.Security.Authentication;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class NetworkServersInfo
     {

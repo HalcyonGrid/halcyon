@@ -6,10 +6,10 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.SharedStore;
 using log4net;
-using OpenSim.Framework.Servers;
+using Halcyon.Framework.Servers;
 using StackExchange.Redis;
 
-namespace OpenSim.Grid.UserServer.Modules
+namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
     /// The registry in this process's memory: one copy of the user server, no shared store. A registration has the same lease as in the shared store (a messaging server renews

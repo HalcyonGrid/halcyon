@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     /// <summary>
     /// Contains a pose for an object. A pose includes the object's position and rotation

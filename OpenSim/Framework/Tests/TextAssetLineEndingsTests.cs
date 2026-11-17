@@ -6,7 +6,7 @@ using Chattel;
 using LibreMetaverse;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// Scripts and notecards are stored with "\n" only, as in Second Life (HalcyonGrid/halcyon#3 and #5).
