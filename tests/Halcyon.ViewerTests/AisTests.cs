@@ -512,6 +512,85 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(status, Is.EqualTo(HttpStatusCode.NotFound), "the capability still works after logout\n" + World.Logs());
         }
 
+        // ---- sharing an item to a group (brief 38 stage 4: the service reads osgroupmembership) ----
+
+        private static async Task<UUID> MakeGroup(ViewerSession founder)
+        {
+            TaskCompletionSource<GroupCreatedReplyEventArgs> reply = new TaskCompletionSource<GroupCreatedReplyEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler<GroupCreatedReplyEventArgs> handler = (s, e) => reply.TrySetResult(e);
+            founder.Client.Groups.GroupCreatedReply += handler;
+            try
+            {
+                founder.Client.Groups.RequestCreateGroup(new Group { Name = "Ais group " + Guid.NewGuid().ToString("N").Substring(0, 12), Charter = "made by a viewer test", ShowInList = false });
+                GroupCreatedReplyEventArgs created = await reply.Task.WaitAsync(TimeSpan.FromSeconds(40));
+                Assert.That(created.Success, Is.True, "creating a group: " + created.Message + "\n" + World.Logs());
+                return created.GroupID;
+            }
+            finally
+            {
+                founder.Client.Groups.GroupCreatedReply -= handler;
+            }
+        }
+
+        private static string StoredGroupOf(UUID item)
+        {
+            return Convert.ToString(Scalar("SELECT groupID FROM inventoryitems WHERE inventoryID = @i", ("@i", item.ToString())));
+        }
+
+        private static OSDMap ShareTo(UUID group, bool owned = false)
+        {
+            return new OSDMap { ["permissions"] = new OSDMap { ["group_id"] = OSD.FromUUID(group), ["is_owner_group"] = OSD.FromBoolean(owned) } };
+        }
+
+        [Test]
+        public async Task AnItemIsSharedOnlyToAGroupTheAgentIsInWhicheverCopyAnswersAndARemovedMemberIsRefusedAtOnce()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            await using (ViewerSession aliceViewer = await ViewerSession.LogIn(World, alice))
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                UUID aliceGroup = await MakeGroup(aliceViewer);   // made through the groups module: Alice is in it
+                UUID bobGroup = await MakeGroup(bobViewer);       // Alice is not in this one
+                Assert.That(Convert.ToInt64(Scalar("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", ("@g", aliceGroup.ToString()), ("@a", alice.Id.ToString()))), Is.EqualTo(1));
+
+                Uri ais = await aliceViewer.Capability("InventoryAPIv3");
+                UUID clothing = FolderOfType(alice, FolderType.Clothing);
+                // The harness puts two copies of the service behind a round-robin proxy: four requests reach each of them at least once.
+                UUID[] items = Enumerable.Range(0, 4).Select(i => SeedItem(alice, clothing, "shared " + i)).ToArray();
+
+                // As a member: takes, on every copy.
+                foreach (UUID item in items)
+                {
+                    OSDMap shared = Ok(await Ais("PATCH", ais, "/item/" + item, ShareTo(aliceGroup, true)));
+                    Assert.That(((OSDMap)shared["permissions"])["group_id"].AsUUID(), Is.EqualTo(aliceGroup));
+                    Assert.That(StoredGroupOf(item), Is.EqualTo(aliceGroup.ToString()), "a member's change takes");
+                }
+
+                // As a non-member of another group (one a stranger made): kept as stored, on every copy.
+                UUID[] others = Enumerable.Range(0, 4).Select(i => SeedItem(alice, clothing, "not shared " + i)).ToArray();
+                foreach (UUID item in others)
+                {
+                    OSDMap refused = Ok(await Ais("PATCH", ais, "/item/" + item, ShareTo(bobGroup)));
+                    Assert.That(((OSDMap)refused["permissions"])["group_id"].AsUUID(), Is.EqualTo(UUID.Zero), "the answer shows the item as stored");
+                    Assert.That(StoredGroupOf(item), Is.EqualTo(UUID.Zero.ToString()), "a group the agent is not in is not set");
+                }
+
+                // Removed from the group in SQL: the next PATCH is refused, on every copy, with no wait (the bound is none).
+                Scalar("DELETE FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", ("@g", aliceGroup.ToString()), ("@a", alice.Id.ToString()));
+                UUID[] after = Enumerable.Range(0, 4).Select(i => SeedItem(alice, clothing, "after removal " + i)).ToArray();
+                foreach (UUID item in after)
+                {
+                    Ok(await Ais("PATCH", ais, "/item/" + item, ShareTo(aliceGroup)));
+                    Assert.That(StoredGroupOf(item), Is.EqualTo(UUID.Zero.ToString()), "a removed member's change is refused at once");
+                }
+
+                // And a clear is still allowed for an item shared earlier.
+                Ok(await Ais("PATCH", ais, "/item/" + items[0], ShareTo(UUID.Zero)));
+                Assert.That(StoredGroupOf(items[0]), Is.EqualTo(UUID.Zero.ToString()));
+            }
+        }
+
         [Test]
         public async Task AnotherAgentsFoldersAreNotReachableThroughOnesOwnCapability()
         {
