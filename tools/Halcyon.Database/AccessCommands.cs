@@ -199,8 +199,13 @@ namespace Halcyon.Database
             }
 
             // The warning of decision 4's last_holder: this tool goes ahead, but says what it leaves behind. Counted before the removal.
+            // A holder is an account that exists, is not blocked and holds auth:login (ADR 0036, second amendment), so removing auth:login also leaves the
+            // account's other scopes without it as a holder: those are checked as well.
             List<string> lastOf = new List<string>();
-            foreach (string scope in removing.Where(AdminScopes.CanBeHeld))
+            IEnumerable<string> affected = removing.Contains(AdminScopes.AuthLogin, StringComparer.Ordinal)
+                ? access.GrantsOf(userId).Select(g => g.Scope).Union(removing, StringComparer.Ordinal)
+                : removing;
+            foreach (string scope in affected.Where(AdminScopes.CanBeHeld).OrderBy(sc => sc, StringComparer.Ordinal))
             {
                 if (access.HoldersOf(scope, 0, int.MaxValue / 2).Any(h => h.UserId == userId && h.Counts) && access.CountHolders(scope) == 1)
                     lastOf.Add(scope);
@@ -222,7 +227,7 @@ namespace Halcyon.Database
                 Audit(output, "access.remove", userId, scope, null, "removed");
 
             foreach (string scope in lastOf)
-                output.WriteLine("Warning: account {0} was the last holder of {1}: no account holds it now, and the API cannot grant it again. Apply a template with this tool to restore it.", userId, scope);
+                output.WriteLine("Warning: account {0} was the last holder of {1} (the last account that can log in and hold it): none does now, and the API cannot grant it again. Apply a template with this tool to restore it.", userId, scope);
 
             output.WriteLine("Removed {0} scope(s) of account {1}. Recorded the revocation of its admin API tokens: processes serving the API apply it within about ten seconds, and at their next start.", removing.Count, userId);
             return 0;
@@ -278,7 +283,7 @@ namespace Halcyon.Database
             IReadOnlyList<ScopeHolder> holders = access.HoldersOf(scope, 0, 1000);
             output.WriteLine("{0} account(s) hold {1}{2}.", holders.Count, scope, holders.Count == 1000 ? " (the first 1000 are listed)" : string.Empty);
             foreach (ScopeHolder holder in holders)
-                output.WriteLine("  {0}{1}", holder.UserId, holder.Counts ? string.Empty : "  (blocked or no longer an account: does not count as a holder)");
+                output.WriteLine("  {0}{1}", holder.UserId, holder.Counts ? string.Empty : "  (blocked, no longer an account or without auth:login: does not count as a holder)");
             return 0;
         }
     }

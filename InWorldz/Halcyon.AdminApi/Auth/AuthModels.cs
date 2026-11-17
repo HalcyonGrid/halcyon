@@ -80,5 +80,6 @@ namespace Halcyon.AdminApi.Auth
         public const string UnknownScope = "unknown_scope";
         public const string LastHolder = "last_holder";
         public const string UserNotFound = "user_not_found";
+        public const string TooManyTemplates = "too_many_templates";
     }
 }

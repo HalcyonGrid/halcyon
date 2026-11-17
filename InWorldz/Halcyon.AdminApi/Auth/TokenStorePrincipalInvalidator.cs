@@ -118,17 +118,19 @@ namespace Halcyon.AdminApi.Auth
             }
         }
 
-        public void InvalidateUser(UUID userId, string reason)
+        public RevocationOutcome InvalidateUser(UUID userId, string reason)
         {
             DateTimeOffset at = TokenRules.Truncate(m_clock.GetUtcNow());
             try
             {
                 DateTimeOffset marker = BoundedWait.Run(m_store.RevokeAllAsync(userId.Guid), m_storeTimeout);
                 m_log.InfoFormat("[ADMIN API]: Revoked the tokens of {0} issued before {1:O}: {2}.", userId, marker, reason);
+                return RevocationOutcome.Applied;
             }
             catch (Exception e) when (e is TokenStoreUnavailableException || e is TimeoutException)
             {
                 Defer(userId.Guid, at, reason);
+                return RevocationOutcome.Recorded;
             }
         }
 

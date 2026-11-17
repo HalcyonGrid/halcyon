@@ -41,7 +41,23 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(AdminScopes.EscalationByApplying(new[] { Scopes.AccessWrite }, Scopes.BuiltInTemplates.Single(t => t.Name == "administrator")),
                 Is.EquivalentTo(Scopes.Administrator.Where(s => s != Scopes.AccessWrite)), "applying administrator to oneself needs everything it lists");
             RoleTemplate stale = new RoleTemplate("stale", "", new[] { "scopes:from-the-future" }, false);
-            Assert.That(AdminScopes.EscalationByApplying(s_callerHolds, stale), Is.EqualTo(new[] { "scopes:from-the-future" }), "a scope the template will skip still has to be held");
+            Assert.That(AdminScopes.EscalationByApplying(s_callerHolds, stale), Is.Empty, "a scope the template will skip is never granted, so it is not asked of the caller (second amendment)");
+            RoleTemplate mixed2 = new RoleTemplate("mixed2", "", new[] { "scopes:from-the-future", Scopes.TokensAdmin, "console:legacy" }, false);
+            Assert.That(AdminScopes.EscalationByApplying(new[] { Scopes.RegionsRead }, mixed2), Is.EqualTo(new[] { Scopes.TokensAdmin }), "the rest is still checked");
+        }
+
+        [Test]
+        public void EditingATemplateNeedsEveryScopeOfTheOldListAndTheNewOneAndDeletingNeedsTheOldList()
+        {
+            string[] oldList = { Scopes.RegionsRead, Scopes.TokensAdmin, "scopes:from-the-future" };
+            string[] newList = { Scopes.RegionsRead, Scopes.UsersWrite };
+
+            Assert.That(AdminScopes.EscalationByEditingTemplate(new[] { Scopes.RegionsRead }, oldList, newList), Is.EqualTo(new[] { Scopes.TokensAdmin, Scopes.UsersWrite }), "both lists, a name no account may hold left out");
+            Assert.That(AdminScopes.EscalationByEditingTemplate(new[] { Scopes.RegionsRead, Scopes.TokensAdmin }, oldList, newList), Is.EqualTo(new[] { Scopes.UsersWrite }), "holding the old list is not enough");
+            Assert.That(AdminScopes.EscalationByEditingTemplate(new[] { Scopes.RegionsRead, Scopes.UsersWrite }, oldList, newList), Is.EqualTo(new[] { Scopes.TokensAdmin }), "nor is holding the new one");
+            Assert.That(AdminScopes.EscalationByEditingTemplate(new[] { Scopes.RegionsRead, Scopes.UsersWrite }, null, newList), Is.Empty, "a new template needs only its own list");
+            Assert.That(AdminScopes.EscalationByDeletingTemplate(new[] { Scopes.RegionsRead }, oldList), Is.EqualTo(new[] { Scopes.TokensAdmin }));
+            Assert.That(AdminScopes.EscalationByDeletingTemplate(new[] { Scopes.RegionsRead, Scopes.TokensAdmin }, oldList), Is.Empty);
         }
 
         [Test]

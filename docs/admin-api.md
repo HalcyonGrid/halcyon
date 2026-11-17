@@ -171,21 +171,32 @@ does not have:
 
 - **No escalation: you give and take only what you hold.** Before anything is written, the route asks whether the caller holds every scope the request
   would grant or remove, and **refuses the whole request with `403 forbidden` (nothing changed, none of the scopes named in the answer)** when it does not.
-  **Applying** a template needs every scope on its list, not only the ones the account lacks; **granting** and **removing** one scope need that scope;
-  **removing all** of an account's scopes is refused whole if the account holds one you lack. (A stored name an account may not hold grants nothing and is
-  left alone by a removal of all; a template that lists one cannot be applied through the API until it is edited: `hc-database` applies it and skips the name.)
+  **Applying** a template needs every scope on its list that an account may hold, not only the ones the account lacks (a name no account may hold, such as a scope
+  a later release dropped, is never granted: apply skips it, says so in `skipped` and applies the rest); **granting** and **removing** one scope need that scope;
+  **removing all** of an account's scopes is refused whole if the account holds one you lack (a stored name an account may not hold grants nothing and is left alone).
+  **Creating or replacing a template needs every scope of the old list and of the new one, and deleting one needs its list**, because a template decides what its next
+  applier grants: a lower-privileged editor can neither steer a higher-privileged applier nor strip a template it could not use. The built-in templates cannot be changed.
   So `access:write` alone gives you nothing you do not already have: a caller cannot apply `administrator` to itself, or write a template with a scope it
   lacks and apply that. **A login holds `auth:login`** for this rule (its token cannot carry it, but only an account that held it could log in), **a service
   token does not**: a service token can neither grant `auth:login` nor apply a template that lists it (`observer` and `administrator` both do), and one can
   hold `access:read` or `access:write` only if its creator does.
 - **`console:execute` is equivalent to every scope** (the console resets a password, and that account then logs in with whatever it holds), so **granting
   it grants everything**; only an account that holds it can give it, and that is why `administrator` leaves it out.
-- **A scope never loses its last holder.** A removal that would leave a scope an account may hold with no account that holds it (a blocked account, or one that
-  no longer exists, does not count) is `409 last_holder` naming the scope, whoever asks; two removals at once cannot both pass. So the API can never make
+- **A scope never loses its last holder.** A holder is an account that exists, is not blocked and **holds `auth:login`** (an account that cannot log in cannot use
+  a scope). A removal that would leave a scope an account may hold with no such account is `409 last_holder` naming the scope, whoever asks; two removals at once
+  cannot both pass. Removing `auth:login` from an account makes it stop counting for every other scope it holds, so that is checked too (and `409` names the scope
+  that would be left unusable); a removal of several scopes is all or none. So the API can never make
   a scope ungrantable, and the last account that can log in cannot lose `auth:login` this way. `hc-database --access-*` can still fix anything.
 - **Removing revokes, adding does not.** A removal that takes something away revokes the account's tokens (service tokens it made included) in every process
-  at once (`"revoked": true`); the account logs in again and gets what it still holds. A grant revokes nothing: the answer says so, and the account logs in
+  at once (`"revoked": true`, `"revocation": "applied"`); the account logs in again and gets what it still holds. **The answer claims only what happened**: if the
+  token store was away the revocation is recorded and applied within seconds (`"revoked": false`, `"revocation": "recorded"`, and until then the old tokens still work),
+  if revoking failed it says `"failed"` and its note says to revoke by hand (`POST /v1/tokens/revoke-all`), and a process with no token store says `"no_store"`. A grant revokes nothing: the answer says so, and the account logs in
   again to use the new scope. Creating, replacing or deleting a template revokes nothing and changes no account, which is what "a role is a template" means.
+- **The order of the checks.** Malformed input (`400`) is first on every route. Then, for `PUT` and `DELETE /v1/users/{id}/scopes/{scope}`, **escalation (`403`) is
+  checked before the account's existence (`404`)**; for `scopes:apply` the template's existence (`404 template_not_found`) comes first (the check needs its list), then
+  escalation (`403`), then the account (`404`); for **remove all** the account's existence (`404`) is checked **before** escalation, and for **deleting a template** the
+  template's existence (`404`) is checked before escalation, because those checks are made against what the account or template holds. A caller without the scopes can
+  therefore learn from remove-all whether an account exists, and from a template delete whether a template exists.
 - **A scope is spelled exactly.** `Regions:Read` and `regions:read ` are `400 unknown_scope`, not the scope: the database would otherwise treat them as equal.
 - **Every change is one audit line** in the log of the process that served it, in the form the server-side tool writes
   (`[ADMIN API]: user <id> token <tokenId> kind <user|service> op access.grant target <id> scope <scope> via <template|-> outcome granted`), and a refusal
@@ -225,16 +236,16 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/tokens[?user=<id>]` | `tokens:admin` | A user's live tokens (the caller's own by default), oldest first: labels, scopes, expiry, last use (to within a minute). For display: best effort |
 | `DELETE /v1/tokens/{id}` | `tokens:admin` | Revokes one token by its identifier; `404` when no live token has it |
 | `POST /v1/tokens/revoke-all?user=<id>` | `tokens:admin` | Revokes every token of that user issued until now, service tokens they made included; logins afterwards work |
-| `GET /v1/role-templates` | `access:read` | Every template: `name`, `description`, `scopes`, `builtIn` (a built-in's scopes as the code has them now) |
+| `GET /v1/role-templates[?limit=50&offset=0]` | `access:read` | Templates a page at a time (`limit` 1 to 200; `next` is the next offset, or null): the built-ins first, then the custom ones by name. Each: `name`, `description`, `scopes`, `builtIn` (a built-in's scopes as the code has them now) |
 | `GET /v1/role-templates/{name}` | `access:read` | One template. `404 template_not_found`, `400 invalid_template_name` |
-| `PUT /v1/role-templates/{name}` `{"description": "...", "scopes": [...]}` | `access:write` | Creates (`201`) or replaces (`200`) a custom template: 2 to 32 lower-case letters, digits and dashes, not a built-in's; each scope one an account may hold, spelled exactly (`400 unknown_scope`). Grants nothing, changes no account, revokes nothing |
-| `DELETE /v1/role-templates/{name}` | `access:write` | Deletes a custom template (a built-in's name is `400 invalid_template_name`). Changes no account |
+| `PUT /v1/role-templates/{name}` `{"description": "...", "scopes": [...]}` | `access:write` | Creates (`201`) or replaces (`200`) a custom template: 2 to 32 lower-case letters, digits and dashes, not a built-in's; each scope one an account may hold, spelled exactly (`400 unknown_scope`). Changes no account and revokes nothing, but **the caller must hold every scope of the old list (if there was one) and of the new list** (`403`): the template decides what the next applier grants. At most 100 custom templates (`409 too_many_templates`) |
+| `DELETE /v1/role-templates/{name}` | `access:write` | Deletes a custom template (a built-in's name is `400 invalid_template_name`); the caller must hold every scope on its list (`403`). Changes no account |
 | `GET /v1/users/{id}/scopes` | `access:read` | The account's scopes, each with `granted`, `grantedBy` and `via` (the template it came from, for people: nothing decides by it). `404 user_not_found` |
-| `POST /v1/users/{id}/scopes:apply` `{"template": "observer"}` | `access:write` | Applies a template: answers `granted`, `alreadyHeld` and `skipped`. Refused whole (`403`) when the caller lacks any scope on the template's list. Safe to repeat |
+| `POST /v1/users/{id}/scopes:apply` `{"template": "observer"}` | `access:write` | Applies a template: answers `granted`, `alreadyHeld` and `skipped` (names no account may hold, which are never granted). Refused whole (`403`) when the caller lacks any scope of the template's list that an account may hold. Safe to repeat |
 | `PUT /v1/users/{id}/scopes/{scope}` | `access:write` | Grants one scope the caller holds; idempotent (`changed` says whether it was new). Revokes nothing |
-| `DELETE /v1/users/{id}/scopes/{scope}` | `access:write` | Removes one scope the caller holds and revokes the account's tokens. `409 last_holder` when no other account would hold it |
+| `DELETE /v1/users/{id}/scopes/{scope}` | `access:write` | Removes one scope the caller holds and revokes the account's tokens (`revoked`, and `revocation`: `applied`, `recorded`, `failed`, `no_store` or `not_needed`, [below](#giving-and-taking-access-through-the-api)). `409 last_holder` when no other account that can log in would hold it |
 | `DELETE /v1/users/{id}/scopes` | `access:write` | Removes every scope of the account and revokes its tokens; refused whole (`403`) when the account holds a scope the caller lacks, `409 last_holder` when that would leave a scope with no holder |
-| `GET /v1/scopes/{scope}/holders[?limit=50&offset=0]` | `access:read` | Who holds a scope, by account id, a page at a time (`limit` 1 to 200; `next` is the next offset, or null). `counts` is false for a blocked or missing account |
+| `GET /v1/scopes/{scope}/holders[?limit=50&offset=0]` | `access:read` | Who holds a scope, by account id, a page at a time (`limit` 1 to 200; `next` is the next offset, or null). `counts` is false for an account that is blocked, missing or **cannot log in** (does not hold `auth:login`) |
 | `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
 | `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 
@@ -249,7 +260,7 @@ Every error is `{"error": "code", "message": "..."}`. The codes: `invalid_reques
 empty command or an unknown scope), `invalid_template_name` and `unknown_scope` (`400`: a template name that is not 2 to 32 lower-case letters, digits and dashes or is a
 built-in's; a scope that is not exactly one an account may hold, `region:self` included), `bad_request` (`400`: a body that is not the JSON the route takes, an unknown field included),
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
-`forbidden_command` (`403`), `not_found` (`404`), `template_not_found` and `user_not_found` (`404`), `method_not_allowed` (`405`), `console_busy` and `last_holder` (`409`), `payload_too_large`
+`forbidden_command` (`403`), `not_found` (`404`), `template_not_found` and `user_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder` and `too_many_templates` (`409`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
 `internal_error` (`500`) and `unavailable` (`503`).
 
@@ -609,7 +620,8 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | **`401` on a token that worked** (it is **revoked**, or has lapsed) | Every refusal looks the same on purpose. Causes: the token was revoked (logout, `DELETE`, a revoke-all); a login passed its idle timeout (60 minutes) or its 12-hour cap; a service token reached its `expiresAt`; the **account lost access** (a scope removed, estate manager roles changed, an operator's password reset), which revokes every token it holds, service tokens it made included; the store lost the data (no persistence) or you changed to another store; the process uses `memory` and restarted; a proxy dropped the `Authorization` header. Make a new token. `401` is never retried by a program |
 | `401 invalid_credentials` on a login | The name or password is wrong, the account is blocked, or it does not hold `auth:login`: all the same answer, no sooner than a second after the request |
 | `403 forbidden` on `scopes:apply`, a grant or a removal, though the token has `access:write` | The request would grant or remove a scope the caller does not hold (the answer does not say which): the whole request is refused and nothing changed. Check `GET /v1/auth/whoami` against the template's list or the account's scopes. A service token never holds `auth:login`, so it cannot apply `observer` or `administrator` |
-| `409 last_holder` | The removal would leave that scope with no account that holds it. Grant it to another account first (a blocked account does not count), or use `hc-database --access-remove` on the server, which warns and goes ahead |
+| `409 last_holder` | The removal would leave that scope with no account that can use it: no other account holds it that exists, is not blocked and holds `auth:login`. Removing `auth:login` from the only usable holder of a scope is refused for the same reason. Grant it to another account that can log in first, or use `hc-database --access-remove` on the server, which warns and goes ahead |
+| `409 too_many_templates` | There are 100 custom templates already; delete one. Replacing one that exists is still allowed |
 | `400 token_in_query` | A token was in the URL, query or path. It is **revoked** if it was valid. Send it in the `Authorization` header only |
 | `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. `403 forbidden_command`: the command is for the terminal only |
 | **`429` with `Retry-After`** on a login: **throttled** | This address failed 10 times in 15 minutes to log in as one name (`throttle_admin_name_failures`), or 30 times whatever the name (`throttle_admin_address_failures`). The refusal ends with the window, whatever the password. Other addresses are not affected. **Slowing:** separately, after five failures against a name from anywhere, each further failed login is answered a quarter second later, up to three seconds (`throttle_slowing_max_seconds`); a correct password is never held back by it. Behind a reverse proxy everyone shares one address, so one attacker can lock the administrator out for the window: raise the two limits or reach the login directly ([Concepts](#concepts), [security.md](security.md#throttled-logins)) |

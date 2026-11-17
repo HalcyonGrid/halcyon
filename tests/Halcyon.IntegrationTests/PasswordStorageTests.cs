@@ -562,9 +562,10 @@ namespace Halcyon.IntegrationTests
         {
             public System.Collections.Generic.List<(UUID User, string Reason)> Calls { get; } = new System.Collections.Generic.List<(UUID, string)>();
 
-            public void InvalidateUser(UUID userId, string reason)
+            public RevocationOutcome InvalidateUser(UUID userId, string reason)
             {
                 Calls.Add((userId, reason));
+                return RevocationOutcome.Applied;
             }
         }
 

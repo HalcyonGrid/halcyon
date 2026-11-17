@@ -21,8 +21,8 @@ namespace Halcyon.AdminApi.Auth
         }
     }
 
-    /// <summary>The answer of <c>GET /v1/role-templates</c>: the built-in templates, then the custom ones, by name.</summary>
-    public sealed record TemplateListResult(IReadOnlyList<TemplateView> Templates);
+    /// <summary>The answer of <c>GET /v1/role-templates</c>, one page: the built-in templates, then the custom ones by name. <see cref="Next"/> is the next offset, or null at the end.</summary>
+    public sealed record TemplateListResult(IReadOnlyList<TemplateView> Templates, int Offset, int Limit, int? Next);
 
     /// <summary>The answer of <c>DELETE /v1/role-templates/{name}</c>. Deleting a template changes no account.</summary>
     public sealed record TemplateDeletedResult(string Name, bool Deleted);
@@ -47,14 +47,15 @@ namespace Halcyon.AdminApi.Auth
 
     /// <summary>
     /// The answer of a grant or removal of one scope: <see cref="Changed"/> is false when the account already held it (a grant) or did not hold it (a removal).
-    /// <see cref="Revoked"/> is true when the account's tokens were revoked (a removal that took something away), so it logs in again to read the new set.
+    /// <see cref="Revoked"/> is true only when the account's tokens were really revoked (the marker is in the token store); <see cref="Revocation"/> says what
+    /// happened: <c>applied</c>, <c>recorded</c> (the store was away; retried within seconds, the old tokens work until then), <c>failed</c>, <c>no_store</c> or <c>not_needed</c>.
     /// </summary>
-    public sealed record ScopeChangeResult(Guid UserId, string Scope, bool Changed, bool Revoked, string Note);
+    public sealed record ScopeChangeResult(Guid UserId, string Scope, bool Changed, bool Revoked, string Revocation, string Note);
 
     /// <summary>The answer of <c>DELETE /v1/users/{id}/scopes</c>: the scopes removed (none: nothing was held that could be removed).</summary>
-    public sealed record ScopesRemovedResult(Guid UserId, IReadOnlyList<string> Removed, bool Revoked, string Note);
+    public sealed record ScopesRemovedResult(Guid UserId, IReadOnlyList<string> Removed, bool Revoked, string Revocation, string Note);
 
-    /// <summary>One holder of a scope. <see cref="Counts"/> is false for a blocked account or one that no longer exists: it holds the row but is not a holder for <c>last_holder</c>.</summary>
+    /// <summary>One holder of a scope. <see cref="Counts"/> is false for an account that is blocked, no longer exists or cannot log in (does not hold <c>auth:login</c>): it holds the row but is not a holder for <c>last_holder</c>.</summary>
     public sealed record HolderView(Guid UserId, DateTimeOffset Granted, Guid GrantedBy, string Via, bool Counts)
     {
         public static HolderView Of(ScopeHolder holder)

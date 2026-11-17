@@ -37,6 +37,9 @@ namespace Halcyon.AdminApi.Auth
 
         private const string GrantNote = "A grant revokes nothing: tokens the account already has keep what they were issued with; it logs in again to use the new scopes.";
         private const string RemovalNote = "The account's tokens were revoked, service tokens it made included; it logs in again and gets what it still holds.";
+        private const string RecordedNote = "The token store could not take the revocation just now. It is recorded and applied as soon as the store answers (seconds); until then the account's old tokens still work.";
+        private const string FailedNote = "Revoking the account's tokens FAILED (this process's log says why): they are still valid. Revoke them by hand with POST /v1/tokens/revoke-all.";
+        private const string NoStoreNote = "This process has no token store, so no token was revoked here: revoke the account's tokens with POST /v1/tokens/revoke-all on a process that has one.";
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -73,11 +76,11 @@ namespace Halcyon.AdminApi.Auth
             {
                 group.WithTags(RoleTemplatesTag);
 
-                group.MapGet("", () => ListTemplates(access))
+                group.MapGet("", (int? offset, int? limit) => ListTemplates(access, offset, limit))
                     .RequireScope(Scopes.AccessRead)
                     .WithName("listRoleTemplates")
-                    .WithSummary("Every role template: the built-in ones (their scopes as the code has them now) and the custom ones. A template is copied onto an account when applied; it is not a group.")
-                    .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
+                    .WithSummary("Role templates, a page at a time (limit 1 to 200, default 50; offset from 0): the built-in ones (their scopes as the code has them now), then the custom ones by name. A template is copied onto an account when applied; it is not a group.")
+                    .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
 
                 group.MapGet("/{name}", (string name) => GetTemplate(access, name))
                     .RequireScope(Scopes.AccessRead)
@@ -89,24 +92,33 @@ namespace Halcyon.AdminApi.Auth
                 group.MapPut("/{name}", (string name, PutTemplateRequest body, HttpContext context) => PutTemplate(access, name, body, context))
                     .RequireScope(Scopes.AccessWrite)
                     .WithName("putRoleTemplate")
-                    .WithSummary("Creates a custom role template or replaces its description and scopes. Changes no account and revokes no token; the scopes need not be held by the caller (granting is applying).")
-                    .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
+                    .WithSummary("Creates a custom role template or replaces its description and scopes. Changes no account and revokes no token. The caller must hold every scope of the old list and of the new one (403 otherwise). At most 100 custom templates (409 too_many_templates).")
+                    .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
+                        StatusCodes.Status503ServiceUnavailable);
 
                 group.MapDelete("/{name}", (string name, HttpContext context) => DeleteTemplate(access, name, context))
                     .RequireScope(Scopes.AccessWrite)
                     .WithName("deleteRoleTemplate")
-                    .WithSummary("Deletes a custom role template. Changes no account and revokes no token. A built-in template cannot be deleted.")
+                    .WithSummary("Deletes a custom role template. Changes no account and revokes no token. The caller must hold every scope on its list (403 otherwise). A built-in template cannot be deleted.")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                         StatusCodes.Status503ServiceUnavailable);
             });
         }
 
-        private static async Task<Results<Ok<TemplateListResult>, JsonHttpResult<ApiError>>> ListTemplates(MySQLAdminAccess access)
+        private static async Task<Results<Ok<TemplateListResult>, JsonHttpResult<ApiError>>> ListTemplates(MySQLAdminAccess access, int? offset, int? limit)
         {
-            IReadOnlyList<StoredRoleTemplate> stored = await Task.Run(() => access.Templates());
-            List<TemplateView> views = AdminScopes.BuiltInTemplates.Select(TemplateView.Of)
-                .Concat(stored.Select(t => TemplateView.Of(new RoleTemplate(t.Name, t.Description, t.Scopes, false)))).ToList();
-            return TypedResults.Ok(new TemplateListResult(views));
+            int skip = offset ?? 0;
+            int take = limit ?? DefaultPage;
+            if (skip < 0 || take < 1 || take > MaxPage)
+                return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest, "offset must be 0 or more and limit from 1 to " + MaxPage + ".");
+
+            // The built-ins come first, then the custom templates by name: one list, paged.
+            IReadOnlyList<RoleTemplate> builtIns = AdminScopes.BuiltInTemplates;
+            List<TemplateView> views = builtIns.Skip(skip).Take(take).Select(TemplateView.Of).ToList();
+            int remaining = take - views.Count;
+            IReadOnlyList<StoredRoleTemplate> stored = await Task.Run(() => access.Templates(Math.Max(0, skip - builtIns.Count), Math.Max(remaining, 0) + 1));
+            views.AddRange(stored.Take(remaining).Select(t => TemplateView.Of(new RoleTemplate(t.Name, t.Description, t.Scopes, false))));
+            return TypedResults.Ok(new TemplateListResult(views, skip, take, stored.Count > Math.Max(remaining, 0) ? skip + take : null));
         }
 
         private static async Task<Results<Ok<TemplateView>, JsonHttpResult<ApiError>>> GetTemplate(MySQLAdminAccess access, string name)
@@ -141,10 +153,26 @@ namespace Halcyon.AdminApi.Auth
 
             PrincipalDocument caller = context.Principal();
             StoredRoleTemplate before = await Task.Run(() => access.Template(name));
-            await Task.Run(() => access.PutTemplate(name, description, scopes));
+            string op = before == null ? "access.template.create" : "access.template.replace";
+
+            // Editing a template changes what the next applier grants, so the editor must hold every scope of the old list and of the new one: a lower-privileged
+            // editor cannot steer a higher-privileged applier, nor strip a template it could not use (ADR 0036, second amendment).
+            IReadOnlyList<string> lacking = AdminScopes.EscalationByEditingTemplate(Held(caller), before?.Scopes, scopes);
+            if (lacking.Count > 0)
+                return Refused(caller, op, null, lacking, name, "the template lists scopes the caller does not hold");
+
+            try
+            {
+                await Task.Run(() => access.PutTemplate(name, description, scopes));
+            }
+            catch (TooManyTemplatesException)
+            {
+                return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.TooManyTemplates,
+                    "There are already " + MySQLAdminAccess.MaxCustomTemplates + " custom templates: delete one first.");
+            }
 
             // A template's description is not logged (free text); its name and scopes are made of safe characters.
-            Audit(caller, before == null ? "access.template.create" : "access.template.replace", null, String.Join(",", scopes), name, "stored");
+            Audit(caller, op, null, String.Join(",", scopes), name, "stored");
             TemplateView view = new TemplateView(name, description, scopes, false);
             return before == null
                 ? TypedResults.Created("/" + AdminApiServer.Version + "/role-templates/" + name, view)
@@ -158,11 +186,19 @@ namespace Halcyon.AdminApi.Auth
             if (!AdminScopes.HasTemplateNameShape(name))
                 return InvalidTemplateName();
 
-            bool existed = await Task.Run(() => access.DeleteTemplate(name));
-            if (!existed)
+            PrincipalDocument caller = context.Principal();
+            StoredRoleTemplate before = await Task.Run(() => access.Template(name));
+            if (before == null)
                 return TemplateNotFound();
 
-            Audit(context.Principal(), "access.template.delete", null, null, name, "deleted");
+            IReadOnlyList<string> lacking = AdminScopes.EscalationByDeletingTemplate(Held(caller), before.Scopes);
+            if (lacking.Count > 0)
+                return Refused(caller, "access.template.delete", null, lacking, name, "the template lists scopes the caller does not hold");
+
+            if (!await Task.Run(() => access.DeleteTemplate(name)))
+                return TemplateNotFound();
+
+            Audit(caller, "access.template.delete", null, null, name, "deleted");
             return TypedResults.Ok(new TemplateDeletedResult(name, true));
         }
 
@@ -280,6 +316,8 @@ namespace Halcyon.AdminApi.Auth
 
             foreach (string scope in result.granted)
                 Audit(caller, "access.grant", userId, scope, template.Name, "granted");
+            foreach (string scope in plan.Skipped)
+                Audit(caller, "access.grant", userId, scope, template.Name, "skipped: not a scope an account may hold");
             return TypedResults.Ok(new ApplyResult(userId, template.Name, result.granted, result.alreadyHeld.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList(),
                 plan.Skipped, GrantNote));
         }
@@ -317,7 +355,7 @@ namespace Halcyon.AdminApi.Auth
             bool changed = result.Granted.Count > 0;
             if (changed)
                 Audit(caller, "access.grant", userId, scope, null, "granted");
-            return TypedResults.Ok(new ScopeChangeResult(userId, scope, changed, false, GrantNote));
+            return TypedResults.Ok(new ScopeChangeResult(userId, scope, changed, false, "not_needed", GrantNote));
         }
 
         private static async Task<Results<Ok<ScopeChangeResult>, JsonHttpResult<ApiError>>> Remove(AdminAccounts accounts, MySQLAdminAccess access, string id, string scope,
@@ -345,8 +383,8 @@ namespace Halcyon.AdminApi.Auth
             bool changed = removal.Removed.Count > 0;
             if (changed)
                 Audit(caller, "access.remove", userId, scope, null, "removed");
-            bool revoked = Revoke(userId, removal, "access removed");
-            return TypedResults.Ok(new ScopeChangeResult(userId, scope, changed, revoked, revoked ? RemovalNote : null));
+            (bool revoked, string revocation, string note) = Revoke(userId, removal);
+            return TypedResults.Ok(new ScopeChangeResult(userId, scope, changed, revoked, revocation, note));
         }
 
         private static async Task<Results<Ok<ScopesRemovedResult>, JsonHttpResult<ApiError>>> RemoveAll(AdminAccounts accounts, MySQLAdminAccess access, string id, HttpContext context)
@@ -373,8 +411,8 @@ namespace Halcyon.AdminApi.Auth
 
             foreach (string scope in removal.Removed)
                 Audit(caller, "access.remove", userId, scope, null, "removed");
-            bool revoked = Revoke(userId, removal, "access removed");
-            return TypedResults.Ok(new ScopesRemovedResult(userId, removal.Removed, revoked, revoked ? RemovalNote : null));
+            (bool revoked, string revocation, string note) = Revoke(userId, removal);
+            return TypedResults.Ok(new ScopesRemovedResult(userId, removal.Removed, revoked, revocation, note));
         }
 
         /// <summary>The guarded removal, or null when a scope was refused for its spelling (never for these callers: they check <see cref="AdminScopes.CanBeHeld"/> first).</summary>
@@ -391,12 +429,23 @@ namespace Halcyon.AdminApi.Auth
         }
 
         /// <summary>Removing access ends the account's tokens (the service tokens it made included), in every process, through the permission-change hook; never by patching a token.</summary>
-        private static bool Revoke(Guid userId, GuardedRemoval removal, string reason)
+        /// <summary>
+        /// Revokes after a removal that took something away, and says only what is true: <c>revoked</c> is true when the marker is in the token store;
+        /// <c>recorded</c> when the store was away (applied by retry within seconds); <c>failed</c> when the invalidator itself failed (the log says why);
+        /// <c>no_store</c> when this process has none; <c>not_needed</c> when nothing was removed.
+        /// </summary>
+        private static (bool Revoked, string Revocation, string Note) Revoke(Guid userId, GuardedRemoval removal)
         {
             if (removal.Removed.Count == 0)
-                return false;
-            PrincipalInvalidation.User(new UUID(userId), reason);
-            return true;
+                return (false, "not_needed", null);
+
+            switch (PrincipalInvalidation.User(new UUID(userId), "access removed"))
+            {
+                case RevocationOutcome.Applied: return (true, "applied", RemovalNote);
+                case RevocationOutcome.Recorded: return (false, "recorded", RecordedNote);
+                case RevocationOutcome.NoStore: return (false, "no_store", NoStoreNote);
+                default: return (false, "failed", FailedNote);
+            }
         }
 
         // ---- who holds a scope ----
@@ -455,18 +504,19 @@ namespace Halcyon.AdminApi.Auth
         }
 
         /// <summary>The caller lacks a scope the request would grant or remove: <c>403 forbidden</c>, nothing changed, and none of the scopes named in the answer.</summary>
-        private static JsonHttpResult<ApiError> Refused(PrincipalDocument caller, string op, Guid target, IReadOnlyList<string> lacking, string via, string why)
+        private static JsonHttpResult<ApiError> Refused(PrincipalDocument caller, string op, Guid? target, IReadOnlyList<string> lacking, string via, string why)
         {
             // The scopes are the caller's own business and safe to log (a fixed character set); the answer does not repeat them.
             Audit(caller, op, target, String.Join(",", lacking), via, "refused: " + why);
-            return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "The token does not hold every scope this would grant or remove, so nothing was changed.");
+            return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden,
+                "The token does not hold every scope this would grant or remove (or, for a template, every scope it lists now or would list), so nothing was changed.");
         }
 
         private static JsonHttpResult<ApiError> LastHolder(PrincipalDocument caller, Guid target, string scope)
         {
             Audit(caller, "access.remove", target, scope, null, "refused: last holder");
             return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.LastHolder,
-                "No other account holds " + scope + ", and a scope must keep a holder, so nothing was removed. Grant it to another account first.");
+                "No other account that can log in holds " + scope + ", and a scope must keep a holder, so nothing was removed. Grant it to another account first.");
         }
 
         /// <summary>
@@ -476,9 +526,21 @@ namespace Halcyon.AdminApi.Auth
         /// </summary>
         private static void Audit(PrincipalDocument caller, string op, Guid? target, string scope, string via, string outcome)
         {
-            m_log.InfoFormat("[ADMIN API]: user {0} token {1} kind {2} op {3} target {4} scope {5} via {6} outcome {7}",
+            m_log.Info(AuditLine(caller, op, target, scope, via, outcome));
+        }
+
+        /// <summary>
+        /// The audit line. A scope or template name that came from stored data (a template row, a grant row) is written only if it has the shape of one
+        /// (<see cref="AdminScopes.LooksLikeAScope"/>, <see cref="AdminScopes.HasTemplateNameShape"/>), as the login does: a row can hold anything, a newline included,
+        /// and must not forge a line. <paramref name="scope"/> may be a comma-separated list.
+        /// </summary>
+        internal static string AuditLine(PrincipalDocument caller, string op, Guid? target, string scope, string via, string outcome)
+        {
+            string scopes = String.IsNullOrEmpty(scope) ? "-" : String.Join(",", scope.Split(',').Select(s => AdminScopes.LooksLikeAScope(s) ? s : "(not a scope name)"));
+            string template = String.IsNullOrEmpty(via) ? "-" : AdminScopes.HasTemplateNameShape(via) ? via : "(not a template name)";
+            return String.Format("[ADMIN API]: user {0} token {1} kind {2} op {3} target {4} scope {5} via {6} outcome {7}",
                 caller.UserId.ToString("D"), caller.TokenId, caller.Kind.ToString().ToLowerInvariant(), op,
-                target == null ? "-" : target.Value.ToString("D"), String.IsNullOrEmpty(scope) ? "-" : scope, String.IsNullOrEmpty(via) ? "-" : via, outcome);
+                target == null ? "-" : target.Value.ToString("D"), scopes, template, outcome);
         }
     }
 }

@@ -98,15 +98,15 @@ namespace Halcyon.IntegrationTests
             // A scope nobody else holds in this database: removing the last holder of it must be refused, naming it.
             string scope = AdminScopes.AccessWrite;
             Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
-            access.Grant(only, new[] { scope, "regions:read" }, Operator, null);
+            access.Grant(only, new[] { scope, "regions:read", AdminScopes.AuthLogin }, Operator, null);   // a holder is an account that can log in (second amendment)
 
             GuardedRemoval refused = access.RemoveGuarded(only, new[] { "regions:read", scope });
 
             Assert.That(refused.LastHolderOf, Is.EqualTo(scope));
             Assert.That(refused.Removed, Is.Empty);
-            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { scope, "regions:read" }), "whole request refused: nothing changed (by scope)");
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { scope, AdminScopes.AuthLogin, "regions:read" }), "whole request refused: nothing changed (by scope)");
 
-            access.Grant(other, new[] { scope }, Operator, null);
+            access.Grant(other, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
             GuardedRemoval allowed = access.RemoveGuarded(only, new[] { "regions:read", scope });
 
             Assert.That(allowed.LastHolderOf, Is.Null);
@@ -129,13 +129,13 @@ namespace Halcyon.IntegrationTests
             MySQLAdminAccess access = Open();
             string scope = AdminScopes.RegionsRead;
             Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
-            access.Grant(only, new[] { scope }, Operator, null);
+            access.Grant(only, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
 
             Assert.That(() => access.RemoveGuarded(only, new[] { spelled }), Throws.InstanceOf<ArgumentException>());
             Assert.That(() => access.Remove(only, spelled), Throws.InstanceOf<ArgumentException>());
             Assert.That(() => access.Grant(only, new[] { spelled }, Operator, null), Throws.InstanceOf<ArgumentException>());
 
-            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { scope }), "unchanged");
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { AdminScopes.AuthLogin, scope }), "unchanged");
             Assert.That(access.RemoveGuarded(only, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "the guard still fires for the exact name");
         }
 
@@ -179,7 +179,7 @@ namespace Halcyon.IntegrationTests
             string scope = AdminScopes.UsersWrite;
             Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
             foreach (Guid holder in new[] { blocked, hardBlocked, live })
-                access.Grant(holder, new[] { scope }, Operator, null);
+                access.Grant(holder, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
             Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, @scope, UTC_TIMESTAMP(), @by)",
                 ("@u", gone.ToString()), ("@scope", scope), ("@by", Operator.ToString()));   // an account that was deleted since: Grant would refuse it
 
@@ -196,6 +196,103 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnAccountThatCannotLogInIsNotAHolderBecauseItCannotUseTheScope()
+        {
+            // ADR 0036, second amendment: a holder exists, is not blocked and holds auth:login.
+            Guid withLogin = NewAccount();
+            Guid withoutLogin = NewAccount();
+            MySQLAdminAccess access = Open();
+            string scope = AdminScopes.RegionsWrite;
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            access.Grant(withLogin, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
+            access.Grant(withoutLogin, new[] { scope }, Operator, null);
+
+            Assert.That(access.CountHolders(scope), Is.EqualTo(1));
+            Assert.That(access.HoldersOf(scope, 0, 10).Single(h => h.UserId == withoutLogin).Counts, Is.False, "it holds the row, and cannot log in");
+            Assert.That(access.RemoveGuarded(withLogin, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "the one that can log in is the last holder");
+            Assert.That(access.RemoveGuarded(withoutLogin, new[] { scope }).Removed, Is.EqualTo(new[] { scope }), "one that counts for nothing can go");
+
+            access.Grant(withoutLogin, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
+            Assert.That(access.CountHolders(scope), Is.EqualTo(2));
+            Assert.That(access.RemoveGuarded(withLogin, new[] { scope }).LastHolderOf, Is.Null, "now there is another");
+        }
+
+        [Test]
+        public void RemovingAuthLoginOfTheOnlyAccountThatCanUseAScopeIsRefusedNamingThatScope()
+        {
+            Guid usable = NewAccount();
+            Guid cannotLogIn = NewAccount();
+            Guid reserve = NewAccount();
+            MySQLAdminAccess access = Open();
+            string scope = AdminScopes.UsersWrite;
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            access.Grant(reserve, new[] { AdminScopes.AuthLogin }, Operator, null);   // someone else can log in, so auth:login itself is not the last
+            access.Grant(usable, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
+            access.Grant(cannotLogIn, new[] { scope }, Operator, null);
+
+            GuardedRemoval refused = access.RemoveGuarded(usable, new[] { AdminScopes.AuthLogin });
+
+            Assert.That(refused.LastHolderOf, Is.EqualTo(scope), "without auth:login the account stops being a holder of everything else it holds");
+            Assert.That(access.GrantsOf(usable).Select(g => g.Scope), Is.EqualTo(new[] { AdminScopes.AuthLogin, scope }), "nothing was removed");
+        }
+
+        [Test]
+        public void ARemovalOfSeveralScopesWhereOnlyALaterOneIsLastHeldIsAllOrNone()
+        {
+            Guid target = NewAccount();
+            Guid reserve = NewAccount();
+            MySQLAdminAccess access = Open();
+            string[] scopes = { AdminScopes.AuthLogin, AdminScopes.RegionsRead, AdminScopes.TokensAdmin, AdminScopes.UsersRead };
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", AdminScopes.TokensAdmin));
+            access.Grant(reserve, new[] { AdminScopes.AuthLogin, AdminScopes.RegionsRead, AdminScopes.UsersRead }, Operator, null);   // everything but tokens:admin has another holder
+            access.Grant(target, scopes, Operator, null);
+
+            GuardedRemoval refused = access.RemoveGuarded(target, scopes);
+
+            Assert.That(refused.LastHolderOf, Is.EqualTo(AdminScopes.TokensAdmin));
+            Assert.That(refused.Removed, Is.Empty);
+            Assert.That(access.GrantsOf(target).Select(g => g.Scope), Is.EqualTo(scopes.OrderBy(sc => sc, StringComparer.Ordinal)), "the earlier scopes were not removed: the deletes are all or none");
+        }
+
+        [Test]
+        public void TheHolderQueriesUseTheScopeIndexAndStillMatchTheExactSpellingOnly()
+        {
+            // The plain comparison lets the index on scope serve the lookup; the binary one beside it keeps only the exact spelling.
+            Guid account = NewAccount();
+            Guid stray = NewAccount();
+            MySQLAdminAccess access = Open();
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", AdminScopes.UsersRead));
+            access.Grant(account, new[] { AdminScopes.UsersRead, AdminScopes.AuthLogin }, Operator, null);
+            Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, 'USERS:READ', UTC_TIMESTAMP(), @by)", ("@u", stray.ToString()), ("@by", Operator.ToString()));
+            try
+            {
+                Assert.That(access.HoldersOf(AdminScopes.UsersRead, 0, 10).Select(h => h.UserId), Is.EqualTo(new[] { account }), "the stray row in capitals is not a holder");
+                Assert.That(Explain("SELECT userId FROM adminapi_account_scopes WHERE scope = 'users:read' AND BINARY scope = BINARY 'users:read' ORDER BY userId"),
+                    Does.Contain("IDX_scope").Or.Contain("PRIMARY"), "the holder query is not a scan that ignores the index");
+            }
+            finally
+            {
+                Sql("DELETE FROM adminapi_account_scopes WHERE userId = @u", ("@u", stray.ToString()));
+            }
+        }
+
+        private static string Explain(string sql)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("EXPLAIN " + sql, connection))
+                using (MySqlDataReader reader = command.ExecuteReader())
+                {
+                    List<string> keys = new List<string>();
+                    while (reader.Read())
+                        keys.Add(Convert.ToString(reader["possible_keys"]) + "|" + Convert.ToString(reader["key"]));
+                    return string.Join(";", keys);
+                }
+            }
+        }
+
+        [Test]
         public async Task TwoRemovalsAtOnceCannotBothPassTheLastHolderCheck()
         {
             // The check is made with the holders' rows locked: two requests that each see the other holder still there cannot both remove.
@@ -206,8 +303,8 @@ namespace Halcyon.IntegrationTests
                 MySQLAdminAccess access = Open();
                 string scope = AdminScopes.RegionsWrite;
                 Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
-                access.Grant(a, new[] { scope }, Operator, null);
-                access.Grant(b, new[] { scope }, Operator, null);
+                access.Grant(a, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
+                access.Grant(b, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
 
                 using System.Threading.Barrier start = new System.Threading.Barrier(2);
                 Task<GuardedRemoval> first = Task.Run(() => { start.SignalAndWait(); return Open().RemoveGuarded(a, new[] { scope }); });

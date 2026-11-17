@@ -25,9 +25,10 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             public List<(UUID User, string Reason)> Calls { get; } = new List<(UUID, string)>();
 
-            public void InvalidateUser(UUID userId, string reason)
+            public RevocationOutcome InvalidateUser(UUID userId, string reason)
             {
                 Calls.Add((userId, reason));
+                return RevocationOutcome.Applied;
             }
         }
 
