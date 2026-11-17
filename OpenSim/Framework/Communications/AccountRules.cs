@@ -30,7 +30,7 @@ namespace OpenSim.Framework.Communications
         private static readonly Regex s_name = new Regex("^[A-Za-z0-9]{" + MinNameLength + "," + MaxNameLength + "}\\z", RegexOptions.CultureInvariant);
 
         // One @, a local part of 1 to 64 and a domain with a dot, in printable ASCII with no space.
-        private static readonly Regex s_email = new Regex("^[\\x21-\\x7E]{1,64}@[\\x21-\\x7E]{1,185}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_email = new Regex("^[\\x21-\\x7E]{1,64}@[\\x21-\\x7E]{1,248}\\z", RegexOptions.CultureInvariant);
 
         /// <summary>A first or last name: ASCII letters and digits, 2 to 32.</summary>
         public static bool IsValidName(string name)

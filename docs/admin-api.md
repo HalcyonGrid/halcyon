@@ -108,7 +108,7 @@ token's scopes do not depend on it, ADR 0036.)
 | `console:execute` | Running a console command (`POST /v1/console/commands`). **Arbitrary administration**: anything the console can do, destructive commands included; grant it rarely ([the console](#the-console)) |
 | `console:read` | Reading the console's output (`GET /v1/console/stream`) |
 | `regions:read`, `regions:write` | Region definitions (a later brief) |
-| `users:read`, `users:write` | Accounts (a later brief) |
+| `users:read`, `users:write` | Accounts ([below](#accounts-through-the-api)): reading and searching (read); creating, setting a password, blocking, unblocking and deleting (write). A write on an account that holds scopes also needs those scopes ([the takeover rule](#accounts-through-the-api)) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
 | `access:read`, `access:write` | The access routes ([below](#giving-and-taking-access-through-the-api)): who holds which scope and the role templates (read); creating and deleting templates, and granting, applying and removing scopes (write). A service token can hold them only if its creator does |
 | `region:self` | A region process reading its own definition (ADR 0020). Never from a login, never in a service token made here |
@@ -215,6 +215,43 @@ curl -sS -X DELETE $BASE/v1/users/$ID/scopes/auth:login -H "Authorization: Beare
 curl -sS "$BASE/v1/scopes/console:execute/holders?limit=50" -H "Authorization: Bearer $TOKEN"   # who holds console:execute
 ```
 
+### Accounts through the API
+
+The account routes ([routes](#routes)) are the Halcyon-side replacement for what a website writes into the `users` table by hand. Creating an account is the console's `create user`
+(`UserProfileManager.AddUser`), so the starting inventory and the Argon2id password come from the one implementation. What is different from the console, and why:
+
+- **No god level, no scope.** An account is made with neither; god level is an in-world power and is no part of this API (ADR 0036), and access is `/v1/users/{id}/scopes`.
+- **No takeover.** Setting the password of, blocking, unblocking or deleting an account lets the caller decide who can use it, so each needs `users:write` **and every scope the account
+  holds** (one an account may hold), or the request is `403 forbidden` with nothing changed and no scope named. The check is made in the same transaction as the write, against the grants
+  as they are stored, so a scope granted while it runs cannot slip in. It is the same rule as [giving access](#giving-and-taking-access-through-the-api): **a login holds `auth:login`, a service
+  token does not**, so a service token with `users:write` (the website's) manages players, who hold no scope, and cannot touch an account that can log in to the API. An account that
+  holds nothing is anyone's to manage with `users:write`. A caller that acts on itself needs its own scopes too (a token made before a later grant lacks that grant).
+- **Tokens end.** A password change, a block and a delete revoke the account's tokens (service tokens it made included) through the same hook as removing a scope, and the answer says only what is
+  true: `"revoked": true` with `"revocation": "applied"`, or `recorded` (the store was away: applied within seconds, the old tokens work until then), `failed` (revoke by hand) or `no_store`. The
+  change itself is made either way. Blocking an account that is blocked already changes nothing and revokes again (a block a website wrote does not end tokens). Unblocking revokes nothing.
+- **A block never leaves a scope with no holder.** A block or a delete that would leave a scope with no account that exists, is not blocked and holds `auth:login` is `409 last_holder`, naming the scope.
+  This closes the gap ADR 0036 documented: the check is made inside the block's own transaction, which takes the same locks as a removal of a scope (the `auth:login` rows, then each scope's
+  holders, in the same order), so a block and a removal, or two blocks, at once cannot both pass. Only the API's own writes are covered: a website that writes `users` directly, or
+  `hc-database --access-remove`, can still leave a scope with no holder (the tool warns).
+- **What a block writes.** An account that has an Argon2id hash is blocked with `passwordHash = 'NoPass'` (the placeholder in `passwordMarker` is kept, so unblocking copies it back and loses
+  nothing); an old account with an empty salt and an email of 32 characters or fewer is blocked the website's way, `passwordSalt = email`, which is just as lossless; any other old account can only
+  be blocked with `NoPass`, which overwrites its only hash, so unblocking it is `409 password_required` until `PUT .../password` gives it one. **A password set on a blocked account keeps it blocked**
+  (it is stored for when it is unblocked), so setting a password is never a way to unblock; the console's `reset user password` still does both.
+- **A soft delete** blocks the account for good (`NoPass`, no Argon2id hash, no salt), replaces the email with `deleted+<id>@deleted.invalid` (an address that cannot receive mail) and keeps every row and
+  the name (so the name stays taken: `409 name_taken` on a new account). An operator can undo it on purpose, with a password and an unblock.
+- **Names and emails are checked only for new accounts.** First and last names are 2 to 32 ASCII letters or digits; an email is optional, printable ASCII, one `@` and a dotted domain, at most
+  250 characters; two accounts may share an email. Accounts that exist already (the website's, the console's) are never checked against these rules. A start region is in regions, 0 to 1048575
+  (default 1000, as the console).
+- **Nothing is echoed or logged.** A `400` names the field and what it must be, never the value. An audit line (`op user.create|user.password|user.block|user.unblock|user.delete target <id>
+  outcome ...`, in the form of the access routes) names the caller and the account by id, never a name, an email or a password; a request holding a password prints as its type.
+- **Hashing is bounded.** Creating an account and setting a password cost one Argon2id hash each and take a slot of the login gate (`[Security] login_max_pending`, shared with the viewer
+  login): past it the request is `503` with `Retry-After: 1`.
+- **A caller with `users:write` can learn which account names and ids exist** (`409 name_taken` on create, `404` against `403` on the write routes); `users:read` lists them all, emails included.
+  Those are the scopes' purpose; grant them accordingly.
+- **Differences from an account the website made.** The same 18 starting folders, types and versions, the same Argon2id-or-legacy password handling. The website also writes an `agents` row and a
+  `userpreferences` row (receive IMs by email, **listed in the directory**); an API account gets neither (the simulator writes `agents` at the first login and reads the missing preferences as its
+  in-world defaults: email yes, **directory listing no**).
+
 ### What a service token gets
 
 The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
@@ -236,6 +273,13 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/tokens[?user=<id>]` | `tokens:admin` | A user's live tokens (the caller's own by default), oldest first: labels, scopes, expiry, last use (to within a minute). For display: best effort |
 | `DELETE /v1/tokens/{id}` | `tokens:admin` | Revokes one token by its identifier; `404` when no live token has it |
 | `POST /v1/tokens/revoke-all?user=<id>` | `tokens:admin` | Revokes every token of that user issued until now, service tokens they made included; logins afterwards work |
+| `POST /v1/users` `{"firstName": "Jane", "lastName": "Doe", "password": "...", "email": "...", "startRegionX": 1000, "startRegionY": 1000}` | `users:write` | Creates an account with its starting inventory, as the console's `create user` does (`201`, the account as `GET` shows it, `Location`). Names are 2 to 32 ASCII letters or digits, the password 8 to 128 characters, `email`, `startRegionX` and `startRegionY` are optional. The account holds **no scope and no god level** (there is no field for either). `409 name_taken` when the name is in use (whatever its case) |
+| `GET /v1/users[?name=&email=&limit=50&offset=0]` | `users:read` | Accounts a page at a time (`limit` 1 to 200, `offset` 0 to 100000, `next` is the next offset or null), by name. `name` is one word (a first or last name beginning with it) or two (a first and a last name beginning with them); `email` is the exact address; with both, both must match. Each: `id`, `firstName`, `lastName`, `name`, `email`, `created`, `lastLogin`, `state` (`active` or `blocked`). Never a password or a hash |
+| `GET /v1/users/{id}` | `users:read` | One account. `404 user_not_found` |
+| `PUT /v1/users/{id}/password` `{"password": "..."}` | `users:write` | Sets the password (Argon2id) and revokes the account's tokens. A blocked account stays blocked. The caller must hold every scope the account holds (`403`). Answers `changed`, `state`, `revoked`, `revocation` and `note`: nothing secret |
+| `POST /v1/users/{id}/block` | `users:write` | Blocks the account (it cannot log in, to the viewer or the API) and revokes its tokens. `403` as above; `409 last_holder` when the account is the only one that can log in and holds some scope. Safe to repeat (`changed: false`; the tokens are revoked again) |
+| `POST /v1/users/{id}/unblock` | `users:write` | Unblocks the account. `403` as above. `409 password_required` when the block cannot be undone because no Argon2id hash is stored (set a password first) |
+| `DELETE /v1/users/{id}` | `users:write` | Soft delete: blocked for good, password and email replaced, tokens revoked, every row and the name kept. `403` and `409 last_holder` as for a block |
 | `GET /v1/role-templates[?limit=50&offset=0]` | `access:read` | Templates a page at a time (`limit` 1 to 200; `next` is the next offset, or null): the built-ins first, then the custom ones by name. Each: `name`, `description`, `scopes`, `builtIn` (a built-in's scopes as the code has them now) |
 | `GET /v1/role-templates/{name}` | `access:read` | One template. `404 template_not_found`, `400 invalid_template_name` |
 | `PUT /v1/role-templates/{name}` `{"description": "...", "scopes": [...]}` | `access:write` | Creates (`201`) or replaces (`200`) a custom template: 2 to 32 lower-case letters, digits and dashes, not a built-in's; each scope one an account may hold, spelled exactly (`400 unknown_scope`). Changes no account and revokes nothing, but **the caller must hold every scope of the old list (if there was one) and of the new list** (`403`): the template decides what the next applier grants. At most 100 custom templates (`409 too_many_templates`) |
@@ -249,9 +293,9 @@ Neither needs a token, nor does `GET /v1/health`.
 | `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
 | `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 
-Which process serves what: the **user server** serves `auth`, the access routes (the groups `role-templates`, `users` and `scopes`), `tokens` and `console`
-(the accounts are there); the **grid server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, the access
-routes, `tokens` and `console`. A process with no core database connection serves no access routes.
+Which process serves what: the **user server** serves `auth`, the access routes and the account routes (the groups `role-templates`, `users` and `scopes`; the account
+routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts are there); the **grid server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, the access
+routes, the account routes, `tokens` and `console`. A process with no core database connection serves neither the access routes nor the account routes.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -260,7 +304,7 @@ Every error is `{"error": "code", "message": "..."}`. The codes: `invalid_reques
 empty command or an unknown scope), `invalid_template_name` and `unknown_scope` (`400`: a template name that is not 2 to 32 lower-case letters, digits and dashes or is a
 built-in's; a scope that is not exactly one an account may hold, `region:self` included), `bad_request` (`400`: a body that is not the JSON the route takes, an unknown field included),
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
-`forbidden_command` (`403`), `not_found` (`404`), `template_not_found` and `user_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder` and `too_many_templates` (`409`), `payload_too_large`
+`forbidden_command` (`403`), `not_found` (`404`), `template_not_found` and `user_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` and `password_required` (`409`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
 `internal_error` (`500`) and `unavailable` (`503`).
 
@@ -621,6 +665,9 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | `401 invalid_credentials` on a login | The name or password is wrong, the account is blocked, or it does not hold `auth:login`: all the same answer, no sooner than a second after the request |
 | `403 forbidden` on `scopes:apply`, a grant or a removal, though the token has `access:write` | The request would grant or remove a scope the caller does not hold (the answer does not say which): the whole request is refused and nothing changed. Check `GET /v1/auth/whoami` against the template's list or the account's scopes. A service token never holds `auth:login`, so it cannot apply `observer` or `administrator` |
 | `409 last_holder` | The removal would leave that scope with no account that can use it: no other account holds it that exists, is not blocked and holds `auth:login`. Removing `auth:login` from the only usable holder of a scope is refused for the same reason. Grant it to another account that can log in first, or use `hc-database --access-remove` on the server, which warns and goes ahead |
+| `409 name_taken` | An account with that first and last name exists (case does not matter), a soft-deleted one included: its name is kept |
+| `409 password_required` | The account is blocked in a way that cannot be undone (it has no Argon2id hash: an old account blocked with `NoPass`, or a deleted one). `PUT /v1/users/{id}/password` gives it a password and keeps it blocked; then unblock |
+| `403 forbidden` on a password, block, unblock or delete, though the token has `users:write` | The account holds a scope the token does not (the answer does not say which). A service token never holds `auth:login`, so it cannot manage an account that holds it; use a login that holds every scope the account holds |
 | `409 too_many_templates` | There are 100 custom templates already; delete one. Replacing one that exists is still allowed |
 | `400 token_in_query` | A token was in the URL, query or path. It is **revoked** if it was valid. Send it in the `Authorization` header only |
 | `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. `403 forbidden_command`: the command is for the terminal only |
@@ -653,8 +700,7 @@ Before the API is reachable from anywhere but the machine itself:
    Remember that **`console:execute` equals every scope**: grant it to one service that needs it, rarely, and to nothing else.
    Service tokens carry their creator's user id: a change to that account ends them.
 7. **Write down how to revoke**: `DELETE /v1/tokens/{id}` for one, `POST /v1/tokens/revoke-all?user=` for an account (the emergency
-   button). **Revoke by hand an account you block**: a website that blocks an account by writing the `users` table is not seen by
-   Halcyon.
+   button). A block through the API revokes the account's tokens itself; **revoke by hand an account that a website blocked** by writing the `users` table, which Halcyon does not see.
 8. **Rotate** tokens before they expire and when anyone who knew one leaves; test that `401` reaches the program that uses it.
 9. **Watch the log** for `[ADMIN API]` warnings (no TLS, eviction policy, no append-only file, clock, lost store connection) and
    for refused attempts.

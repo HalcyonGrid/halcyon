@@ -57,14 +57,14 @@ namespace Halcyon.AdminApi.Auth
             group.MapPost("", (CreateAccountRequest body, HttpContext context) => Create(users, accounts, body, context))
                 .RequireScope(Scopes.UsersWrite)
                 .WithName("createAccount")
-                .WithSummary("Creates an account (names of 2 to 32 letters or digits, a password of 8 to 128 characters, an optional email and start region) with its starting inventory, exactly as the console's create user does. It holds no scope and no god level. 409 name_taken when the name is in use.")
+                .WithSummary("Creates an account (names of 2 to 32 letters or digits, a password of 8 to 128 characters, an optional email and start region) with its starting inventory, exactly as the console's create user does. It holds no scope. 409 name_taken when the name is in use.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
                     StatusCodes.Status503ServiceUnavailable);
 
             group.MapGet("", (string name, string email, int? offset, int? limit) => Search(accounts, name, email, offset, limit))
                 .RequireScope(Scopes.UsersRead)
                 .WithName("searchAccounts")
-                .WithSummary("Accounts, a page at a time (limit 1 to 200, default 50; offset 0 to 100000), ordered by name. name is a first or last name's beginning, or a first and a last name's beginnings; email is the exact address; both narrow. Never a hash or a god level.")
+                .WithSummary("Accounts, a page at a time (limit 1 to 200, default 50; offset 0 to 100000), ordered by name. name is a first or last name's beginning, or a first and a last name's beginnings; email is the exact address; both narrow. Never a password or a hash.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
 
             group.MapGet("/{id}", (string id) => Get(accounts, id))
