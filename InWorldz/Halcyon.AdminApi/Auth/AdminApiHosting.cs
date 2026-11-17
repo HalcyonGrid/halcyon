@@ -6,6 +6,7 @@ using Halcyon.Configuration;
 using Halcyon.Security;
 using LibreMetaverse;
 using OpenSim.Data.MySQL;
+using MySqlConnector;
 
 namespace Halcyon.AdminApi.Auth
 {
@@ -46,10 +47,67 @@ namespace Halcyon.AdminApi.Auth
         public static Func<Guid, IReadOnlyList<string>> GrantsFrom(string coreConnection)
         {
             if (String.IsNullOrWhiteSpace(coreConnection))
+            {
+                // Said once, at start-up, so an operator who sees every login refused knows why: by design nothing can be granted here.
+                m_log.Warn("[ADMIN API]: This process has no core database connection, so no account holds any scope and every admin API login is refused "
+                    + "(401, the same answer as any other refusal). Configure the core connection for the accounts' grants (ADR 0036).");
                 return null;
+            }
 
             MySQLAdminAccess access = new MySQLAdminAccess(coreConnection);
-            return userId => access.GrantsOf(userId).Select(g => g.Scope).ToArray();
+            return GrantsFrom(userId => access.GrantsOf(userId), IsMissingTable);
+        }
+
+        private static bool IsMissingTable(Exception e)
+        {
+            return e is MySqlConnector.MySqlException mysql && mysql.ErrorCode == MySqlConnector.MySqlErrorCode.NoSuchTable;
+        }
+
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        private static long s_lastMissingTableLog;
+
+        /// <summary>For tests: forgets when the missing-table error was last logged.</summary>
+        internal static void ResetMissingTableLog()
+        {
+            System.Threading.Interlocked.Exchange(ref s_lastMissingTableLog, 0);
+        }
+
+        /// <summary>For tests in other assemblies (see <see cref="ResetMissingTableLog"/>).</summary>
+        public static void ResetMissingTableLogForTests()
+        {
+            ResetMissingTableLog();
+        }
+
+        /// <summary>The seconds between two logs of the same missing-table error, so a stream of logins does not fill the log.</summary>
+        internal const int MissingTableLogSeconds = 60;
+
+        /// <summary>
+        /// Grants read through <paramref name="read"/>. A database that has not had core upgrade 7 has no grants table: that is an operator's
+        /// mistake to be told about (an error in the log, at most once a minute), and every login is refused the ordinary way (nothing is granted: 401,
+        /// the one answer), not answered with a 500 whose body differs.
+        /// </summary>
+        internal static Func<Guid, IReadOnlyList<string>> GrantsFrom(Func<Guid, IReadOnlyList<ScopeGrant>> read, Func<Exception, bool> isMissingTable)
+        {
+            return userId =>
+            {
+                try
+                {
+                    return read(userId).Select(g => g.Scope).ToArray();
+                }
+                catch (Exception e) when (isMissingTable(e))
+                {
+                    long now = Environment.TickCount64;
+                    long last = System.Threading.Interlocked.Read(ref s_lastMissingTableLog);
+                    if ((last == 0 || now - last >= MissingTableLogSeconds * 1000L) && System.Threading.Interlocked.CompareExchange(ref s_lastMissingTableLog, now == 0 ? 1 : now, last) == last)
+                    {
+                        m_log.Error("[ADMIN API]: The core database has no admin API access tables (adminapi_account_scopes): core upgrade 7 has not been run. "
+                            + "Every login is refused until it is: run hc-database --upgrade --type core, and then give an account access with hc-database --access-apply.");
+                    }
+
+                    return Array.Empty<string>();
+                }
+            };
         }
 
         /// <summary>The estate roles of an account, read from the core database.</summary>

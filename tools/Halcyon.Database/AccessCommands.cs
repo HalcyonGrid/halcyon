@@ -97,6 +97,14 @@ namespace Halcyon.Database
                 return false;
             }
 
+            // A name with a four-byte character cannot be stored in the name columns (utf8mb3): it can only find nothing, and the server
+            // would refuse the comparison (error 1267) if asked. The same rule as the user lookup (IdentifierText).
+            if (IdentifierText.CannotMatchAnIdentifier(parts[0]) || IdentifierText.CannotMatchAnIdentifier(parts[1]))
+            {
+                error.WriteLine("There is no account with that name.");
+                return false;
+            }
+
             using (ISimpleDB conn = new ConnectionFactory("MySQL", connect).GetConnection())
             {
                 List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT UUID FROM users WHERE username = ?first AND lastname = ?last",
@@ -172,13 +180,15 @@ namespace Halcyon.Database
             {
                 removing = access.GrantsOf(userId).Select(g => g.Scope).ToList();
             }
-            else if (AdminScopes.LooksLikeAScope(what))
+            else if (AdminScopes.CanBeHeld(what))
             {
                 removing = access.GrantsOf(userId).Select(g => g.Scope).Where(s => string.Equals(s, what, StringComparison.Ordinal)).ToList();
             }
             else
             {
-                error.WriteLine("That is not the name of a scope. Give a scope, or all.");
+                // Exactly a scope an account may hold: the stored column ignores case and trailing spaces, so a loose spelling would match the real name.
+                // (A stray row of a name this version does not know goes with "all".)
+                error.WriteLine("That is not a scope an account may hold, spelled exactly. They are: {0}. Or give all.", string.Join(", ", AdminScopes.AccountGrantable));
                 return 1;
             }
 
@@ -196,19 +206,50 @@ namespace Halcyon.Database
                     lastOf.Add(scope);
             }
 
-            foreach (string scope in removing)
-                access.Remove(userId, scope);
+            // Removing access revokes the account's tokens (service tokens it made included). This tool has no token store connection, so it
+            // records the revocation: every process that hosts the API collects it within about ten seconds (and at its next start).
+            RemoveAndRevoke(
+                () =>
+                {
+                    if (string.Equals(what, "all", StringComparison.Ordinal))
+                        access.RemoveAll(userId);
+                    else
+                        access.Remove(userId, what);
+                },
+                () => new MySQLPendingRevocations(connect).Record(userId, DateTimeOffset.UtcNow + RevocationMargin));
+
             foreach (string scope in removing)
                 Audit(output, "access.remove", userId, scope, null, "removed");
 
             foreach (string scope in lastOf)
                 output.WriteLine("Warning: account {0} was the last holder of {1}: no account holds it now, and the API cannot grant it again. Apply a template with this tool to restore it.", userId, scope);
 
-            // Removing access revokes the account's tokens (service tokens it made included). This tool has no token store connection, so it
-            // records the revocation: every process that hosts the API collects it within about ten seconds (and at its next start).
-            new MySQLPendingRevocations(connect).Record(userId, DateTimeOffset.UtcNow);
             output.WriteLine("Removed {0} scope(s) of account {1}. Recorded the revocation of its admin API tokens: processes serving the API apply it within about ten seconds, and at their next start.", removing.Count, userId);
             return 0;
+        }
+
+        /// <summary>
+        /// How far ahead of this machine's clock the recorded revocation time is set, so a token store whose clock is a little ahead of this
+        /// one still refuses a token issued just before the removal (the store refuses what it issued before the marker). The store accepts a
+        /// recorded time up to a minute ahead of its own clock; a login made in these seconds after the removal is refused too, which is harmless.
+        /// </summary>
+        public static readonly TimeSpan RevocationMargin = TimeSpan.FromSeconds(2);
+
+        /// <summary>
+        /// Runs a removal and then records the revocation <b>whatever the removal did</b>: a removal that fails part way may have deleted
+        /// some rows, and revoking tokens that did not need it is harmless where leaving revocable ones alive is not. The record is
+        /// made after the removal (<paramref name="record"/> reads the clock then), in a <c>finally</c>.
+        /// </summary>
+        public static void RemoveAndRevoke(Action removal, Action record)
+        {
+            try
+            {
+                removal();
+            }
+            finally
+            {
+                record();
+            }
         }
 
         private static int Show(MySQLAdminAccess access, string connect, Guid userId, TextWriter output)

@@ -4,9 +4,9 @@ using LibreMetaverse;
 namespace Halcyon.Security
 {
     /// <summary>
-    /// Revokes every admin API token of a user whose permissions changed (ADR 0019 point 3): blocking, a god-level change, an
-    /// estate-role change, a password reset. The admin API's token store implements it by writing the user's not-valid-before
-    /// marker, so the next login hydrates the new permissions. It lives here, not in the admin API, because the code that
+    /// Revokes every admin API token of a user whose access changed (ADR 0019 point 3, ADR 0036 point 5): a scope removed
+    /// (a god-level change is not one: god level plays no part in the admin API), an estate-role change, a password reset. The admin API's
+    /// token store implements it by writing the user's not-valid-before marker, so the next login reads the new access. It lives here, not in the admin API, because the code that
     /// changes permissions (the user server, the region) does not reference the API.
     /// </summary>
     public interface IPrincipalInvalidator

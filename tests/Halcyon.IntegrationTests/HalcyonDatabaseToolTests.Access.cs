@@ -119,6 +119,38 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnAccountNameWithAFourByteCharacterIsJustNotFoundAndNeverReachesTheServer()
+        {
+            string schema = "tool_access_emoji";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+
+            var result = RunTool(AccessArguments(schema, "--access-show", "--account", "Smile \U0001F600"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(result.Output, Does.Contain("There is no account with that name").And.Not.Contain("refused").And.Not.Contain("collation").And.Not.Contain("1267"));
+        }
+
+        [Test]
+        public void ALooselySpelledScopeIsRefusedByTheToolAndNothingIsRemovedOrRevoked()
+        {
+            string schema = "tool_access_loose";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000006";
+            AddUser(schema, id, "Loose", "Typist", 0);
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer", "--account", "Loose Typist")).ExitCode, Is.EqualTo(0));
+
+            foreach (string spelled in new[] { "AUTH:LOGIN", "auth:login ", "regions:rea" })
+            {
+                var result = RunTool(AccessArguments(schema, "--access-remove", spelled, "--account", "Loose Typist"));
+                Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
+                Assert.That(result.Output, Does.Contain("not a scope an account may hold, spelled exactly"));
+            }
+
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "access:read", "auth:login", "regions:read", "users:read" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_pending_revocations"), Is.EqualTo(new[] { "0" }), "nothing was removed, so nothing was revoked");
+        }
+
+        [Test]
         public void ACustomTemplateIsAppliedFromItsRows()
         {
             string schema = "tool_access_custom";

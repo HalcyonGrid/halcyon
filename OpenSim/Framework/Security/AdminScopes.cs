@@ -77,10 +77,10 @@ namespace Halcyon.Security
             new RoleTemplate(ObserverName, "Logging in and looking: regions, users and access, changing nothing.", Observer, true),
         };
 
-        private static readonly Regex s_templateName = new Regex("^[a-z0-9-]{" + MinTemplateNameLength + "," + MaxTemplateNameLength + "}$", RegexOptions.CultureInvariant);
+        private static readonly Regex s_templateName = new Regex("^[a-z0-9-]{" + MinTemplateNameLength + "," + MaxTemplateNameLength + "}\\z", RegexOptions.CultureInvariant);
 
         // What a scope name is made of: lower-case letters, digits, a colon between two words, a dash or an underscore. Safe to log.
-        private static readonly Regex s_scopeShape = new Regex("^[a-z0-9_:-]{1," + MaxScopeLength + "}$", RegexOptions.CultureInvariant);
+        private static readonly Regex s_scopeShape = new Regex("^[a-z0-9_:-]{1," + MaxScopeLength + "}\\z", RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Applying a template grants each scope on its list that the account does not hold, and nothing else: it never removes one
@@ -103,6 +103,47 @@ namespace Halcyon.Security
             }
 
             return new ApplyPlan(toGrant, alreadyHeld, skipped);
+        }
+
+        // ---- the no-escalation rule (ADR 0036 point 4), here so that no route can forget it ----
+
+        /// <summary>
+        /// The scopes among <paramref name="wanted"/> that the caller does not hold, in scope order (empty: nothing escalates). Exact, ordinal
+        /// comparison: "Regions:Read" is not "regions:read". Every write route asks this first and refuses the whole request (<c>403 forbidden</c>,
+        /// nothing changed) when the answer is not empty; the four rules below are this call with the right list.
+        /// </summary>
+        public static IReadOnlyList<string> Escalates(IEnumerable<string> callerScopes, IEnumerable<string> wanted)
+        {
+            HashSet<string> held = new HashSet<string>(callerScopes ?? Array.Empty<string>(), StringComparer.Ordinal);
+            return (wanted ?? Array.Empty<string>()).Where(s => !held.Contains(s)).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>
+        /// Applying a template: the caller must hold <b>every scope on its list</b> (not only the ones the account lacks: what the account
+        /// already holds is no business of the caller's), or the whole request is refused. Scopes an account may not hold are the template's to
+        /// skip, but they are in the list here too: a caller who does not hold one is refused all the same.
+        /// </summary>
+        public static IReadOnlyList<string> EscalationByApplying(IEnumerable<string> callerScopes, RoleTemplate template)
+        {
+            return Escalates(callerScopes, template.Scopes);
+        }
+
+        /// <summary>Granting one scope: the caller must hold it.</summary>
+        public static IReadOnlyList<string> EscalationByGranting(IEnumerable<string> callerScopes, string scope)
+        {
+            return Escalates(callerScopes, new[] { scope });
+        }
+
+        /// <summary>Removing one scope: the caller must hold it (nobody takes away what they could not give).</summary>
+        public static IReadOnlyList<string> EscalationByRemoving(IEnumerable<string> callerScopes, string scope)
+        {
+            return Escalates(callerScopes, new[] { scope });
+        }
+
+        /// <summary>Removing every scope of an account: refused whole if the account holds any scope the caller lacks.</summary>
+        public static IReadOnlyList<string> EscalationByRemovingAll(IEnumerable<string> callerScopes, IEnumerable<string> targetHolds)
+        {
+            return Escalates(callerScopes, targetHolds);
         }
 
         public static bool IsKnown(string scope)
