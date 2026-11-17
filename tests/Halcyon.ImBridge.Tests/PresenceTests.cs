@@ -275,6 +275,35 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
+        public async Task ABlockedAvatarsPhoneIsNotAnsweredAndIsNotToldWhoIsOnlineAndSeesItsContactsGoOffline()
+        {
+            await Poll();
+            m_store.Accounts[m_alice.Id] = new AccountInfo(m_alice.Id, "Alice", "Liddell", true);
+            m_clock.Advance(TimeSpan.FromSeconds(61));   // past the 60-second account cache
+
+            Assert.That(await Handle(Presence(Bob + "@" + Component, "subscribe")), Is.Empty, "a blocked account's phone is not answered");
+            Assert.That(await Handle(Presence(Bob + "@" + Component, "probe")), Is.Empty);
+
+            string[] sent = await Poll();
+            Assert.That(sent.All(s => s.StartsWith("unavailable ")), Is.True, "its contacts are shown offline once: " + string.Join(", ", sent));
+            m_store.SetFriendOnline(m_alice.Id, m_carol.Id, true);
+            Assert.That(await Poll(), Is.Empty, "and nothing more reaches it");
+        }
+
+        [Test]
+        public async Task ARevokedLinksPhoneIsNotAnsweredAndNotToldWhoIsOnline()
+        {
+            await Poll();
+            m_store.LinksByAccount[PhoneAccount] = new ImLink(m_alice.Id, PhoneAccount, LinkState.Revoked, 1, null, null, 0);
+
+            Assert.That(await Handle(Presence(Bob + "@" + Component, "subscribe")), Is.Empty);
+            string[] sent = await Poll();
+            Assert.That(sent.All(s => s.StartsWith("unavailable ")), Is.True);
+            m_store.SetFriendOnline(m_alice.Id, m_carol.Id, true);
+            Assert.That(await Poll(), Is.Empty);
+        }
+
+        [Test]
         public async Task AnAnswerAndThePollDoNotRepeatEachOtherForTheSameFriend()
         {
             await Handle(Presence(Bob + "@" + Component, "subscribe"));

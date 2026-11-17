@@ -364,7 +364,7 @@ namespace Halcyon.ImBridge.Tests
                 IEnumerable<OnlineFriend> rows = FriendRows
                     .Where(r => r.Online)
                     .Select(r => (Row: r, Link: LinkOf(r.Owner)))
-                    .Where(x => x.Link != null && x.Link.State == LinkState.Active)
+                    .Where(x => x.Link != null && x.Link.State == LinkState.Active && !(Accounts.TryGetValue(x.Row.Owner, out AccountInfo info) && info.Blocked))
                     .Select(x => new OnlineFriend(x.Row.Owner, x.Link.Account, x.Row.Friend, x.Row.First, x.Row.Last))
                     .OrderBy(f => f.Avatar.ToString("D"), StringComparer.Ordinal).ThenBy(f => f.Friend.ToString("D"), StringComparer.Ordinal);
                 if (afterAvatar != null)
