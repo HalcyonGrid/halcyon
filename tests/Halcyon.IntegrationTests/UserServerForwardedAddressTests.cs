@@ -327,7 +327,7 @@ namespace Halcyon.IntegrationTests
         {
             await LogIn(m_behind, Password, "2001:db8:1:2:3:4:5:6");
 
-            Assert.That(StoredAgentIp(m_user), Is.EqualTo("2001:db8:1:2:3:4:5:6"), "20 characters: the column held 16 before core upgrade 10");
+            Assert.That(StoredAgentIp(m_user), Is.EqualTo("2001:db8:1:2:3:4:5:6"), "20 characters: the column held 16 before core upgrade 11");
         }
 
         [Test]

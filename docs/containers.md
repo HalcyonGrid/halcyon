@@ -217,7 +217,7 @@ private API with an account that may call only that command. The server's databa
 shows the administrator's and the two API accounts' passwords once, when it first creates its database (`CTL_ON_CREATE` echoes its commands): on a real grid register those accounts by hand
 (`ejabberdctl register`) and keep that log out of any shared place. `imbridge` writes nothing (AGENTS.md rule 11), its log is standard output and carries no message body, name, handle, address or
 secret, and its health endpoints never look at the XMPP server: stopping `ejabberd` turns nothing unhealthy and restarts nothing (`ImBridgeComposeTests` stops it and checks). Scaling position:
-`shared-state` (the table `im_links`; the rate counters in the grid's shared store, which the overlay points the bridge at with `HALCYON__SHAREDSTORE__CONNECTION` (the `valkey` service, its throwaway password), so one bound holds for every copy; with none set they are in each copy's memory); several copies may run, every one connecting to the server as the same component.
+`shared-state` (the table `im_links`; the rate counters in the grid's shared store, which the overlay points the bridge at with `HALCYON__SHAREDSTORE__CONNECTION` (the `valkey` service) **as its own Valkey user `imbridge`**, created by the overlay and limited to the keys `halcyon:imrate:*` and the few commands the counters use, so a compromised bridge cannot read or mint the admin API's tokens; so one bound holds for every copy; with none set they are in each copy's memory); several copies may run, every one connecting to the server as the same component.
 
 ## Configuration in containers
 

@@ -200,7 +200,7 @@ involved and they do different jobs: **`trustednetworks.txt` still decides who i
    throttle and stored address see the unknown address, not the proxy's, so every such login shares one throttle bucket (as every login
    behind a proxy did before) and a ban on the proxy's own address no longer applies to it.
 
-The effective address has port 0 when it came from the header; the stored `agents.agentIP` is its text (core upgrade 10 widened the
+The effective address has port 0 when it came from the header; the stored `agents.agentIP` is its text (core upgrade 11 widened the
 column to 45 characters for IPv6).
 
 **The 31 handlers** that decide by the address (every one reads it from the request the dispatcher resolved; `ClientAddressGuardTests`

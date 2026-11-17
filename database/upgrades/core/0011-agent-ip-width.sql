@@ -1,4 +1,4 @@
--- Core upgrade 10: agents.agentIP becomes varchar(45) (handoff brief 35 stage 2, ADR 0032).
+-- Core upgrade 11: agents.agentIP becomes varchar(45) (handoff brief 35 stage 2, ADR 0032).
 --
 -- The column was varchar(16), which holds an IPv4 address and nothing longer. Behind a load balancer the user server stores the client's address, read from
 -- X-Forwarded-For ([UserServer] trusted_proxies), and a viewer on IPv6 has an address of up to 39 characters (45 with the dotted form of an IPv4-mapped one). On a

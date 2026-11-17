@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 10 (handoff brief 35 stage 2): <c>agents.agentIP</c> holds an IPv6 address, from the dump and from the script.</summary>
+    /// <summary>Core upgrade 11 (handoff brief 35 stage 2): <c>agents.agentIP</c> holds an IPv6 address, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private const string AgentRow =
@@ -18,12 +18,12 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AFreshDatabaseHasAWideAgentIpAndRecordsCoreUpgradeTen()
+        public void AFreshDatabaseHasAWideAgentIpAndRecordsCoreUpgradeEleven()
         {
             Assert.That(RunTool(InitArguments("core", "tool_fresh_agentip")).ExitCode, Is.EqualTo(0));
 
             AssertAgentIpIs45("tool_fresh_agentip");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_fresh_agentip.schema_version WHERE version = 10"), Is.EqualTo(new[] { "core 10 agent-ip-width" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_fresh_agentip.schema_version WHERE version = 11"), Is.EqualTo(new[] { "core 11 agent-ip-width" }));
             Assert.That(RunTool(UpgradeArguments("core", "tool_fresh_agentip")).Output, Does.Contain("up to date"));
         }
 
@@ -38,7 +38,7 @@ namespace Halcyon.IntegrationTests
             var result = RunTool(UpgradeArguments("core", schema));
 
             Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
-            Assert.That(result.Output, Does.Contain("Applied core upgrade 10: agent-ip-width"));
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 11: agent-ip-width"));
             AssertAgentIpIs45(schema);
             Assert.That(Query("SELECT agentIP FROM " + schema + ".agents"), Is.EqualTo(new[] { "203.0.113.7" }), "the row is as it was");
 
@@ -49,7 +49,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT agentIP FROM " + schema + ".agents"), Is.EqualTo(new[] { longest }));
 
             // By hand again (the tool records a script, so remove its record): nothing to do, and no data lost.
-            Execute("DELETE FROM schema_version WHERE version = 10", schema);
+            Execute("DELETE FROM schema_version WHERE version = 11", schema);
             var again = RunTool(UpgradeArguments("core", schema));
             Assert.That(again.ExitCode, Is.EqualTo(0), again.Output);
             AssertAgentIpIs45(schema);

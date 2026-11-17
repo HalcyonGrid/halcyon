@@ -61,6 +61,10 @@ namespace Halcyon.ImBridge
             Log.Info("[IM BRIDGE] The bridge answers for its component domain on the XMPP server, offline upstream: " + settings.OfflineUpstream
                 + ". This process's address must be one the user server trusts (trustednetworks.txt there).");
 
+            string adminWarning = AdminApiWarning(settings, EnvironmentOf());
+            if (adminWarning != null)
+                Log.Warn(adminWarning);
+
             builder.MaxRequestBodyBytes = GridImXml.MaxBodyBytes;
 
             // The region's offline module cannot send a header: its two routes check a secret in the path themselves. Declared in code, as a fixed prefix, for POST only.
@@ -81,6 +85,36 @@ namespace Halcyon.ImBridge
                 MapRoutes(app, runtime);
                 OfflineHook.Map(app, settings, runtime.Messenger, runtime.Upstream);
             });
+        }
+
+        private static System.Collections.Generic.IDictionary<string, string> EnvironmentOf()
+        {
+            System.Collections.Generic.Dictionary<string, string> environment = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string name in new[] { "HALCYON__ADMINAPI__ENABLED", "HALCYON__ADMINAPI__TOKEN_STORE" })
+            {
+                string value = Environment.GetEnvironmentVariable(name);
+                if (value != null)
+                    environment[name] = value;
+            }
+
+            return environment;
+        }
+
+        /// <summary>The warning for an admin API that is on while the shared store is not: null when there is nothing to say.</summary>
+        internal static string AdminApiWarning(ImBridgeSettings settings, System.Collections.Generic.IDictionary<string, string> environment)
+        {
+            environment.TryGetValue("HALCYON__ADMINAPI__ENABLED", out string enabled);
+            if (!String.Equals(enabled?.Trim(), "true", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            environment.TryGetValue("HALCYON__ADMINAPI__TOKEN_STORE", out string tokenStore);
+            bool memory = String.Equals(tokenStore?.Trim(), "memory", StringComparison.OrdinalIgnoreCase);
+            if (settings.SharedStore.IsConfigured && !memory)
+                return null;
+
+            return "[IM BRIDGE] The admin API is enabled but the bridge's tokens are kept in this process, not in the grid's shared store ("
+                + (memory ? "[AdminApi] token_store is memory" : "[SharedStore] connection is not set") + "): a token made on the user server is not known here, so every call to /v1/im answers 401. "
+                + "Set [SharedStore] for the bridge (the same store the user server uses) and leave token_store at auto; docs/in-world-messaging.md section 12.3.";
         }
 
         internal static void MapRoutes(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder app, ImBridgeRuntime runtime)

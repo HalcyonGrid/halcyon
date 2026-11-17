@@ -259,6 +259,14 @@ namespace Halcyon.ContainerTests
                 Assert.That((string)chat.Attribute("type"), Is.EqualTo("chat"));
             }
 
+            // The bridge counted that IM in the grid's shared store, as its own Valkey user, which can touch nothing but its own keys (the overlay's ACL; review of session B, finding 1a).
+            ProcessResult counted = Compose(TimeSpan.FromMinutes(1), "exec", "-T", "valkey", "valkey-cli", "-a", "halcyon-test-valkey", "--no-auth-warning", "--scan", "--pattern", "halcyon:imrate:*");
+            Assert.That(counted.Output, Does.Contain("halcyon:imrate:"), "the rate counters are in the store\n" + Logs("imbridge"));
+            ProcessResult denied = Compose(TimeSpan.FromMinutes(1), "exec", "-T", "valkey", "valkey-cli", "--user", "imbridge", "--pass", "halcyon-test-valkey-imbridge", "--no-auth-warning", "GET", "halcyon:token:anything");
+            Assert.That(denied.Output, Does.Contain("NOPERM"), "the bridge's user cannot read the admin API's tokens");
+            ProcessResult minted = Compose(TimeSpan.FromMinutes(1), "exec", "-T", "valkey", "valkey-cli", "--user", "imbridge", "--pass", "halcyon-test-valkey-imbridge", "--no-auth-warning", "SET", "halcyon:token:minted", "x");
+            Assert.That(minted.Output, Does.Contain("NOPERM"), "and cannot mint one");
+
             // A stranger with the wrong secret is the host's 401, and nothing reaches any phone.
             ProcessResult wrong = CurlInServer("-o", "/dev/null", "-w", "%{http_code}", "-X", "POST", "-H", "Content-Type: text/xml", "-d", SaveMessageBody(TestUser, "Test User", Sender, "x"),
                 "http://net:8011/offline-hook/not-the-secret-at-all-0123456789abcdef/SaveMessage/");

@@ -1174,6 +1174,22 @@ CREATE TABLE `im_links` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- View `im_account_state` (core upgrade 10, handoff brief 41, ADR messaging/0001)
+--
+-- The instant-message bridge's view of an account: its id, its two name words and whether the grid's own rule (PasswordVerifier.IsBlocked) calls it blocked, so the bridge's
+-- database account needs no grant on `users`. See database/upgrades/core/0010; ImAccountStateViewTests holds it to the verifier.
+--
+
+CREATE OR REPLACE SQL SECURITY DEFINER VIEW `im_account_state` AS
+SELECT
+  `UUID`,
+  `username`,
+  `lastname`,
+  IF(CAST(`passwordHash` AS BINARY) = CAST('NoPass' AS BINARY)
+     OR (LENGTH(`passwordSalt`) > 0 AND CAST(`passwordSalt` AS BINARY) = CAST(`email` AS BINARY)), 1, 0) AS `blocked`
+FROM `users`;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1197,7 +1213,8 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 7, 'adminapi-access-by-granted-scopes', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 8, 'region-definitions', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 9, 'im-links', UTC_TIMESTAMP());
-INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 10, 'agent-ip-width', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 10, 'im-account-state', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 11, 'agent-ip-width', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

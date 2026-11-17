@@ -35,6 +35,54 @@ x-ejabberd-image: &ejabberd-image
 x-offline-hook-secret: &offline-hook-secret ${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
 
 services:
+  # The grid's own valkey service (compose.yaml) with one more user, for the bridge. Everything else about it, including the default user's password, is as it is there; this
+  # repeats the base command because a command is replaced, not merged. The rules after `--user imbridge` are the whole of what the bridge may do (a test holds this list to
+  # ImBridgeValkeyAclTests, which tries the user against a real server): the keys halcyon:imrate:* and halcyon:probe:*, and GET SET SETEX PSETEX DEL UNLINK INCR EXPIRE PEXPIRE PEXPIREAT PTTL MGET, the
+  # transaction commands MULTI EXEC DISCARD, PING, TIME and the connection set-up the client library does (HELLO, ECHO, INFO, CLIENT ID, CLIENT SETNAME, CLIENT SETINFO). No KEYS, no CONFIG,
+  # no ACL, no scripting, no other namespace. The library's other set-up probes (CONFIG GET, CLUSTER, SUBSCRIBE, its tie-break key) are refused: they show in the server's ACL LOG and never stop start-up.
+  valkey:
+    command:
+      - "valkey-server"
+      - "--requirepass"
+      - "${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}"
+      - "--protected-mode"
+      - "yes"
+      - "--maxmemory-policy"
+      - "noeviction"
+      - "--appendonly"
+      - "yes"
+      - "--user"
+      - "imbridge"
+      - ">${HALCYON_VALKEY_IMBRIDGE_PASSWORD:-halcyon-test-valkey-imbridge}"
+      - "on"
+      - "resetkeys"
+      - "~halcyon:imrate:*"
+      - "~halcyon:probe:*"
+      - "-@all"
+      - "+get"
+      - "+set"
+      - "+setex"
+      - "+psetex"
+      - "+del"
+      - "+unlink"
+      - "+incr"
+      - "+expire"
+      - "+pexpire"
+      - "+pexpireat"
+      - "+pttl"
+      - "+mget"
+      - "+multi"
+      - "+exec"
+      - "+discard"
+      - "+ping"
+      - "+time"
+      - "+client|setname"
+      - "+client|setinfo"
+      - "+client|id"
+      - "+hello"
+      - "+echo"
+      - "+info"
+
   ejabberd:
     <<: *ejabberd-image
     hostname: ejabberd
@@ -124,9 +172,12 @@ services:
       # server trusts (trustednetworks.txt).
       # How often the stream pings the server's domain (seconds; 0 is off): it notices a connection whose peer went silent without a reset.
       HALCYON__IMBRIDGE__PING_INTERVAL_SECONDS: ${HALCYON_IMBRIDGE_PING_SECONDS:-15}
-      # The rate counters are kept in the grid's shared store (the valkey service; the password is its test grid throwaway), so one bound holds however many copies of the bridge
-      # run. Left out, they are kept in each copy's memory and the bound is the limit times the number of copies (docs/in-world-messaging.md).
-      HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
+      # The rate counters are kept in the grid's shared store (the valkey service), so one bound holds however many copies of the bridge run. Left out, they are kept in each
+      # copy's memory and the bound is the limit times the number of copies (docs/in-world-messaging.md). THE BRIDGE CONNECTS AS ITS OWN VALKEY USER, `imbridge`, which the
+      # valkey service below creates: it can touch only the keys halcyon:imrate:* and the library's start-up probe keys, and only the few commands the counters use. It must
+      # NEVER use the default user's password: that user can read and write the admin API's tokens (halcyon:token*), and a bridge that holds it can mint one. A real grid gives
+      # the user its own password (a secret) and a connection_file.
+      HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,user=imbridge,password=${HALCYON_VALKEY_IMBRIDGE_PASSWORD:-halcyon-test-valkey-imbridge}
       HALCYON__IMBRIDGE__USER_SERVER_URL: http://127.0.0.1:8002
       HALCYON__IMBRIDGE__GRID_SERVER_URL: http://127.0.0.1:8001
     volumes:

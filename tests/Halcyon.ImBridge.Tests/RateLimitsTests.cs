@@ -236,6 +236,22 @@ namespace Halcyon.ImBridge.Tests
                     throw new InvalidOperationException("the store is down (a test's)");
                 return Task.CompletedTask;
             }
+
+            public Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken)
+            {
+                Keys.Add(key);
+                if (Fail)
+                    throw new InvalidOperationException("the store is down (a test's)");
+                return Task.FromResult(false);
+            }
+
+            public Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
+            {
+                Keys.Add(key);
+                if (Fail)
+                    throw new InvalidOperationException("the store is down (a test's)");
+                return Task.CompletedTask;
+            }
         }
     }
 }

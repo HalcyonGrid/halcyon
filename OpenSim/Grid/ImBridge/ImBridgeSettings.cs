@@ -105,6 +105,15 @@ namespace Halcyon.ImBridge
         /// </summary>
         public int PairingFloodPerHour { get; set; } = 60;
 
+        /// <summary><c>status</c>, <c>unlink</c> and <c>help</c> (and any other word) to the service avatar an avatar may send a minute (<c>command_rate_per_minute</c>, 20); the rest are dropped without a reply.</summary>
+        public int CommandRatePerMinute { get; set; } = 20;
+
+        /// <summary>IMs one avatar may send one linked phone a minute (<c>inbound_rate_per_pair_per_minute</c>, 30); the rest are dropped silently.</summary>
+        public int InboundRatePerPairPerMinute { get; set; } = 30;
+
+        /// <summary>IMs one linked phone may be sent a minute by all avatars together (<c>inbound_rate_per_recipient_per_minute</c>, 120); the rest are dropped silently.</summary>
+        public int InboundRatePerRecipientPerMinute { get; set; } = 120;
+
         /// <summary>How often each copy sweeps expired pending links and revokes links of blocked accounts (<c>sweep_interval_seconds</c>, 60).</summary>
         public int SweepIntervalSeconds { get; set; } = 60;
 
@@ -176,6 +185,9 @@ namespace Halcyon.ImBridge
             PhoneCommandsPerHour = ReadInt(config, "phone_commands_per_hour", PhoneCommandsPerHour);
             PairingFloodPerHour = ReadInt(config, "pairing_flood_per_hour", PairingFloodPerHour);
             SweepIntervalSeconds = ReadInt(config, "sweep_interval_seconds", SweepIntervalSeconds);
+            CommandRatePerMinute = ReadInt(config, "command_rate_per_minute", CommandRatePerMinute);
+            InboundRatePerPairPerMinute = ReadInt(config, "inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute);
+            InboundRatePerRecipientPerMinute = ReadInt(config, "inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute);
             AccountStateCacheSeconds = ReadInt(config, "account_state_cache_seconds", AccountStateCacheSeconds);
             ReconnectMinSeconds = ReadInt(config, "reconnect_min_seconds", ReconnectMinSeconds);
             ReconnectMaxSeconds = ReadInt(config, "reconnect_max_seconds", ReconnectMaxSeconds);
@@ -253,6 +265,12 @@ namespace Halcyon.ImBridge
             foreach (string problem in Range("pairing_flood_per_hour", PairingFloodPerHour, 1, 100000))
                 yield return problem;
             foreach (string problem in Range("sweep_interval_seconds", SweepIntervalSeconds, 5, 86400))
+                yield return problem;
+            foreach (string problem in Range("command_rate_per_minute", CommandRatePerMinute, 1, 10000))
+                yield return problem;
+            foreach (string problem in Range("inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute, 1, 10000))
+                yield return problem;
+            foreach (string problem in Range("inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute, 1, 100000))
                 yield return problem;
             foreach (string problem in SharedStore.Problems())
                 yield return problem;

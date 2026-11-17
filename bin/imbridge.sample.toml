@@ -79,6 +79,11 @@
     # every copy); otherwise in memory, per copy, and with several copies the bound is the limit times the number of copies.
     # pairing_flood_per_hour: the most `phone` commands that make an invite an hour from one source address.
     #pairing_flood_per_hour = 60
+    # Words to the service avatar an avatar may send a minute (the rest get no reply), and IMs for one linked phone a minute from one sender and from all senders
+    # (the excess is dropped silently).
+    #command_rate_per_minute = 20
+    #inbound_rate_per_pair_per_minute = 30
+    #inbound_rate_per_recipient_per_minute = 120
     # How often each copy sweeps expired pending links and links of blocked accounts.
     #sweep_interval_seconds = 60
     #rate_per_minute = 20
