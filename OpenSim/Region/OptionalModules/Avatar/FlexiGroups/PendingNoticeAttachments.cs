@@ -19,6 +19,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
     {
         public const int DefaultCapacity = 1000;
         public const int DefaultPerAgent = 20;
+        public const int DefaultTakenCapacity = 10000;
         public static readonly TimeSpan DefaultLifetime = TimeSpan.FromHours(24);
 
         private sealed class Entry
@@ -36,6 +37,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         private readonly TimeSpan m_lifetime;
         private readonly Func<DateTime> m_clock;
         private readonly Dictionary<Guid, Entry> m_entries = new Dictionary<Guid, Entry>();
+        private readonly Dictionary<(UUID Notice, UUID Agent), DateTime> m_taken = new Dictionary<(UUID, UUID), DateTime>();
+        private readonly Queue<(UUID Notice, UUID Agent)> m_takenOrder = new Queue<(UUID, UUID)>();   // oldest first
         private readonly LinkedList<Guid> m_order = new LinkedList<Guid>();   // oldest first: entries are added with a clock that does not go back
 
         public PendingNoticeAttachments(int capacity, TimeSpan lifetime, Func<DateTime> clock, int perAgent = DefaultPerAgent)
@@ -118,6 +121,47 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
 
             return false;
+        }
+
+        /// <summary>How many taken attachments are remembered (for a test).</summary>
+        public int TakenCount
+        {
+            get { lock (m_entries) { DropExpiredTaken(); return m_taken.Count; } }
+        }
+
+        /// <summary>
+        /// Whether this member has taken this notice's attachment (here, in this process, in the last day). An attachment is taken once per member
+        /// however many times the notice is opened and answered; across processes it is once per process, the memory being each process's own.
+        /// </summary>
+        public bool HasTaken(UUID notice, UUID agent)
+        {
+            lock (m_entries)
+            {
+                DropExpiredTaken();
+                return m_taken.ContainsKey((notice, agent));
+            }
+        }
+
+        /// <summary>Remembers that the member took the attachment, in a set bounded by <see cref="DefaultTakenCapacity"/> and a day.</summary>
+        public void MarkTaken(UUID notice, UUID agent)
+        {
+            lock (m_entries)
+            {
+                DropExpiredTaken();
+                if (m_taken.ContainsKey((notice, agent)))
+                    return;
+                while (m_taken.Count >= DefaultTakenCapacity && m_takenOrder.Count > 0)
+                    m_taken.Remove(m_takenOrder.Dequeue());
+                m_taken[(notice, agent)] = m_clock();
+                m_takenOrder.Enqueue((notice, agent));
+            }
+        }
+
+        private void DropExpiredTaken()
+        {
+            DateTime cutoff = m_clock() - m_lifetime;
+            while (m_takenOrder.Count > 0 && m_taken.TryGetValue(m_takenOrder.Peek(), out DateTime when) && when < cutoff)
+                m_taken.Remove(m_takenOrder.Dequeue());
         }
 
         private void Forget(Guid session)

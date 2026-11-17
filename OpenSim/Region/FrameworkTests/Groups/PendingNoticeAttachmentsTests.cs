@@ -192,6 +192,34 @@ namespace Halcyon.Region.Tests.Groups
         }
 
         [Test]
+        public void AnAttachmentTakenIsRememberedForADayPerMemberAndNotice()
+        {
+            UUID notice = UUID.Random();
+            Assert.That(m_cache.HasTaken(notice, m_bob), Is.False);
+
+            m_cache.MarkTaken(notice, m_bob);
+
+            Assert.That(m_cache.HasTaken(notice, m_bob), Is.True, "Bob has had it");
+            Assert.That(m_cache.HasTaken(notice, m_carol), Is.False, "Carol has not");
+            Assert.That(m_cache.HasTaken(UUID.Random(), m_bob), Is.False, "another notice is another thing");
+
+            m_now += PendingNoticeAttachments.DefaultLifetime + TimeSpan.FromSeconds(1);
+            Assert.That(m_cache.HasTaken(notice, m_bob), Is.False, "and forgotten after 24 hours");
+        }
+
+        [Test]
+        public void TheSetOfTakenAttachmentsIsBounded()
+        {
+            UUID first = UUID.Random();
+            m_cache.MarkTaken(first, m_bob);
+            for (int i = 0; i < PendingNoticeAttachments.DefaultTakenCapacity; i++)
+                m_cache.MarkTaken(UUID.Random(), m_bob);
+
+            Assert.That(m_cache.TakenCount, Is.EqualTo(PendingNoticeAttachments.DefaultTakenCapacity));
+            Assert.That(m_cache.HasTaken(first, m_bob), Is.False, "the oldest was dropped to keep the bound");
+        }
+
+        [Test]
         public void AddingTheSameSessionAgainReplacesItAndCountsOnce()
         {
             Guid session = Guid.NewGuid();

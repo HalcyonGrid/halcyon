@@ -222,6 +222,13 @@ Reading the toolkit's source to build them showed the following; none of it is a
   bound for what a viewer displays. The group module's own actions (notices, role edits, invitations, ejection, the notice list and detail) read the
   database at each call and do not have this lag. A push across processes is a later design (the shared store of ADR 0032 or the optional broker of
   ADR 0029).
+- **A notice's attachment is taken once, by a member who is still allowed to (behaviour change, brief 38 review item 8).** Accepting an
+  attachment checks again, at the time of the accept, that the member is still in the group and their roles still have "Receive Notices and View
+  Notice History"; a member who left, or lost the power, after the notice was sent is told "You can no longer take this notice's attachment." A
+  member takes a given notice's attachment once: opening the notice again and accepting again says "You have already taken this attachment."
+  The record of what was taken is kept by the region process (the last 24 hours, at most 10,000), so across processes the rule is **once per
+  process** (a member who takes it, moves to a region on another process within the day, and opens the notice again can take a second copy).
+  The pending offers are also limited to the newest twenty a member holds and a thousand in all in a process.
 - **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for
   ever. It is good for `[Groups] InviteTtlDays` (90) now; an older one cannot be accepted or used to join and is deleted. `[Groups]
   NoticeTtlDays` (default 0, keep) can give notices a life as well. No column changes; the toolkit reads neither limit.

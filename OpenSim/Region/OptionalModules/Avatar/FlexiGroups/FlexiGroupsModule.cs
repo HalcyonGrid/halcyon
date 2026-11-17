@@ -886,6 +886,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 UUID groupId = notice.GroupID;
                 UUID itemId = notice.noticeData.ItemID;
 
+                // The notice was sent to them, perhaps a while ago: they must still be in the group and still hold the power to receive its notices, and they
+                // take an attachment once (an accept of a notice opened again is the same attachment), per process and per day.
+                if (!MayReadNotices(remoteClient, groupId))
+                {
+                    remoteClient.SendAgentAlertMessage(AttachmentNotAllowed, false);
+                    return;
+                }
+                if (PendingAttachments.HasTaken(NoticeID, remoteClient.AgentId))
+                {
+                    remoteClient.SendAgentAlertMessage(AttachmentAlreadyTaken, false);
+                    return;
+                }
+
                 // we need a userInfo structure to get the sessionID to use in case the inventory service needs a secure service connection
                 CachedUserInfo userInfo = m_sceneList[0].CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
                 if (userInfo == null)
@@ -903,6 +916,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     InventoryItemBase deliveredItem = DeliverGroupInventory(remoteClient, groupId, groupItem);
                     if (deliveredItem != null)
                     {
+                        PendingAttachments.MarkTaken(NoticeID, remoteClient.AgentId);
                         remoteClient.SendInventoryItemCreateUpdate(deliveredItem, 0);
                         remoteClient.SendAgentAlertMessage("Group notice attachment '"+groupItem.Name+"' saved to inventory.", false);
                     }
@@ -1701,6 +1715,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         private const string GroupsUnavailable = "Groups are temporarily unavailable. Please try again later.";
         private const string InvitationExpired = "This invitation has expired.";
+        private const string AttachmentNotAllowed = "You can no longer take this notice's attachment.";
+        private const string AttachmentAlreadyTaken = "You have already taken this attachment.";
         private const string InvitationNoLongerValid = "This invitation is no longer valid.";
         private const string JoinFailed = "You could not join the group. You may already be in as many groups as there can be.";
         private const string NoticeNotPending = "The notice is no longer pending; open it again from the group's notice list.";

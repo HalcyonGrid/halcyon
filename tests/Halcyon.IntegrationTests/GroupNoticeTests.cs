@@ -64,6 +64,7 @@ namespace Halcyon.IntegrationTests
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
             m_transfer = new RecordingTransfer();
             m_scene.RegisterModuleInterface<IMessageTransferModule>(m_transfer);
+            m_scene.Permissions.OnIsGod += (user, scene) => false;   // a scene with no permissions module says every agent is a god
 
             var config = new global::Halcyon.Configuration.ConfigSource();
             var groups = config.AddConfig("Groups");
@@ -279,6 +280,65 @@ namespace Halcyon.IntegrationTests
             // And the member's own accept still works.
             HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session });
             Assert.That(m_member.Alerts.Single(), Does.Contain("saved to inventory"));
+        }
+
+        private GridInstantMessage AcceptFor(MockClientAPI who, Guid session)
+        {
+            return new GridInstantMessage { fromAgentID = who.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session };
+        }
+
+        private GroupNoticeData NoticeWithAnAttachment(string name)
+        {
+            InventoryItemBase notecard = SendersNotecard(name);
+            SendNotice(NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
+            return Notices().Single();
+        }
+
+        [Test]
+        public void AMemberWhoLeftTheGroupAfterTheNoticeWasSentCannotTakeItsAttachment()
+        {
+            GroupNoticeData notice = NoticeWithAnAttachment("Members only");
+            Guid session = Guid.NewGuid();
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
+            Assert.That(m_groups.RemoveAgentFromGroup(new GroupRequestID { AgentID = m_member.AgentId, SessionID = m_member.SessionId }, m_member.AgentId, m_member.AgentId, m_group), Is.EqualTo((int)Constants.GenericReturnCodes.SUCCESS));
+
+            HandleAsRecipient(m_member, AcceptFor(m_member, session));
+
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "You can no longer take this notice's attachment." }));
+            Assert.That(m_member.InventoryItemUpdates, Is.Empty);
+        }
+
+        [Test]
+        public void AMemberWhoseRolesLoseReceiveNoticesCannotTakeTheAttachmentEither()
+        {
+            GroupNoticeData notice = NoticeWithAnAttachment("Needs the power");
+            Guid session = Guid.NewGuid();
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                new MySqlCommand("UPDATE osrole SET Powers = Powers & ~" + (ulong)GroupPowers.ReceiveNotices + " WHERE GroupID = '" + m_group + "' AND RoleID = '" + UUID.Zero + "'", connection).ExecuteNonQuery();
+            }
+
+            HandleAsRecipient(m_member, AcceptFor(m_member, session));
+
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "You can no longer take this notice's attachment." }));
+            Assert.That(m_member.InventoryItemUpdates, Is.Empty);
+        }
+
+        [Test]
+        public void AMemberTakesANoticesAttachmentOnceEvenWhenTheyOpenTheNoticeAgain()
+        {
+            GroupNoticeData notice = NoticeWithAnAttachment("Once");
+            Guid first = Guid.NewGuid(), again = Guid.NewGuid();
+            m_module.PendingAttachments.Add(first, notice.NoticeID, m_member.AgentId);
+            m_module.PendingAttachments.Add(again, notice.NoticeID, m_member.AgentId);   // the notice opened a second time: a new IM, a new session id
+
+            HandleAsRecipient(m_member, AcceptFor(m_member, first));
+            HandleAsRecipient(m_member, AcceptFor(m_member, again));
+
+            Assert.That(m_member.InventoryItemUpdates, Has.Count.EqualTo(1), "one copy");
+            Assert.That(m_member.Alerts.Last(), Is.EqualTo("You have already taken this attachment."));
         }
 
         [Test]
