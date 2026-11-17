@@ -59,7 +59,7 @@ namespace OpenSim
         public static string m_crashDir = "crashes";
 
         /// <summary>
-        /// Instance of the OpenSim class.  This could be OpenSim or OpenSimBackground depending on the configuration
+        /// The simulator.  This could be a HalcyonSimulator or an OpenSimBackground depending on the configuration
         /// </summary>
         private static OpenSimBase m_sim = null;
 

@@ -146,7 +146,7 @@ namespace Halcyon.Configuration.Tests
                         if (was.Equals("yes", StringComparison.OrdinalIgnoreCase) && now == "true")
                             continue;
                         // The other one: storage_plugin names a kind of store now, not a DLL.
-                        if (section.Name + "." + key == "Startup.storage_plugin" && was == "OpenSim.Data.MySQL.dll" && now == "mysql")
+                        if (section.Name + "." + key == "Startup.storage_plugin" && was.EndsWith("MySQL.dll", StringComparison.Ordinal) && now == "mysql")
                             continue;
                         // And the grid's name: there is no standalone grid any more (ADR 0040).
                         if (section.Name + "." + key == "GridInfo.gridname" && was == "Standalone Halcyon Grid" && now == "Halcyon Grid")

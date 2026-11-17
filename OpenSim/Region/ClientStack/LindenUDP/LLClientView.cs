@@ -3052,7 +3052,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
         /// <summary>
         /// How many of <paramref name="actual"/> wearables a viewer of this version is sent. Imprudence (a 1.x viewer) does not support the
-        /// physics layers, so it gets 15 of 16; anything else is assumed to handle everything. (The dead InWorldz viewer's 1.x release was
+        /// physics layers, so it gets 15 of 16; anything else is assumed to handle everything. (A 1.x release of another grid's viewer was
         /// treated the same until ADR 0039.)
         /// </summary>
         public static int MaxWearables(string clientVersion, int actual)

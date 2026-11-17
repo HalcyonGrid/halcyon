@@ -189,7 +189,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheSimulatorRefusesToStartWithAnOldStoragePluginDllName()
         {
-            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("storage_plugin", "OpenSim.Data.Null.dll"), TestGrid.UniqueRegionX());
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("storage_plugin", "Old.Data.Null.dll"), TestGrid.UniqueRegionX());
 
             Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
             Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());

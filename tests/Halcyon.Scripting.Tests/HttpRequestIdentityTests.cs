@@ -47,7 +47,9 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TheDeadInWorldzViewersAgentIsNotTheEmbeddedBrowserAnyMore()
         {
-            Assert.That(InWorldz.Phlox.Engine.LSLSystemAPI.IsEmbeddedBrowser("InWorldz Viewer/1.0"), Is.False);
+            string deadViewersAgent = "InWorldz Viewer/1.0";
+
+            Assert.That(InWorldz.Phlox.Engine.LSLSystemAPI.IsEmbeddedBrowser(deadViewersAgent), Is.False);
         }
     }
 }

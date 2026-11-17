@@ -14100,7 +14100,7 @@ namespace InWorldz.Phlox.Engine
         /// <summary>
         /// Whether a request's user agent is the viewer's own embedded browser, the only caller llSetContentType serves. Firestorm and the
         /// Cool VL Viewer both send <c>SecondLife/&lt;version&gt; (&lt;channel&gt;; &lt;skin&gt; skin)</c> (<c>LLViewerMedia::getCurrentUserAgent</c>
-        /// in each source), so that is the one test; the dead InWorldz viewer's agent is no longer special (ADR 0039).
+        /// in each source), so that is the one test; another grid's viewer agent is no longer special (ADR 0039).
         /// </summary>
         internal static bool IsEmbeddedBrowser(string userAgent)
         {

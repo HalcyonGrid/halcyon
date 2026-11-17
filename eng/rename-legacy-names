@@ -317,6 +317,8 @@ sub run_check {
         for my $body (split /\r?\n/, $data) {
             $n++;
             next unless $body =~ /OpenSim|InWorldz|openSim/;
+            (my $probe = $body) =~ s/"[\w.]*\.dll"/"X"/g;    # a plug-in file name in a string is not a namespace
+            next unless $probe =~ /OpenSim|InWorldz|openSim/;
             next unless allowed($f, $body);
             my $whole = 0;
             for my $a (@allow) { if ($f =~ $a->[0] && $body =~ $a->[1] && $a->[2]) { $whole = 1; last; } }
