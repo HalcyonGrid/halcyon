@@ -64,6 +64,9 @@ namespace OpenSim.Region.Framework.Scenes
         public static readonly ObservableGauge<long> UdpUnacked = Meter.CreateObservableGauge<long>(
             "halcyon.region.udp.unacked", () => Observe("halcyon.region.udp.unacked", m => Math.Max(0, m.UnackedBytes)), "By", "Bytes sent to viewers and not yet acknowledged");
 
+        public static readonly Counter<long> BlockedTextureRequests = Meter.CreateCounter<long>(
+            "halcyon.region.texture.blocked_requests", "{request}", "Viewers' persistent requests for a missing texture that the region stopped answering");
+
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
 
@@ -253,6 +256,9 @@ namespace OpenSim.Region.Framework.Scenes
 
         // The network threads. A cumulative total updated with one Interlocked add, where the per-client counters already are: never a
         // Counter.Add per packet (brief 45 decision 7).
+
+        /// <summary>A viewer's persistent requests for one missing texture started being refused (once per texture and viewer: not a hot path).</summary>
+        public void TextureRequestBlocked() { RegionMetrics.BlockedTextureRequests.Add(1, Tags); }
 
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }

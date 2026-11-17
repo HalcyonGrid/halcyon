@@ -213,6 +213,23 @@ namespace OpenSim.Region.FrameworkTests.Metrics
         }
 
         [Test]
+        public void ABlockedMissingTextureRequestIsCountedForItsRegionOnly()
+        {
+            UUID id = UUID.Random();
+            RegionMeasurements region = new RegionMeasurements(id, "Blocked");
+            using MetricCollector<long> blocked = Collect<long>("halcyon.region.texture.blocked_requests");
+
+            region.TextureRequestBlocked();
+            region.TextureRequestBlocked();
+
+            var recorded = Of(blocked, id).ToList();
+            Assert.That(recorded.Sum(m => m.Value), Is.EqualTo(2));
+            Assert.That(recorded.SelectMany(m => m.Tags.Keys).Distinct(), Is.EquivalentTo(new[] { "halcyon.region.id", "halcyon.region.name" }));
+            Assert.That(MetricsCatalog.UnlistedAttributeKeys(MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument()),
+                "halcyon.region.texture.blocked_requests", recorded.SelectMany(m => m.Tags.Keys)), Is.Empty);
+        }
+
+        [Test]
         public void ARegionRestartedUnderTheSameIdIsNotRemovedByTheOldOnesClose()
         {
             UUID id = UUID.Random();
