@@ -66,12 +66,13 @@ namespace Halcyon.ImBridge.Data
             return command;
         }
 
+        // The driver reads a char(36) column as a Guid by default, so the id is read as an object and parsed, whichever way the connection string says.
         private static ImLink ReadLink(MySqlDataReader reader)
         {
             return new ImLink(
-                Guid.Parse(reader.GetString("avatarId")),
+                Guid.Parse(Convert.ToString(reader.GetValue(reader.GetOrdinal("avatarId")), CultureInfo.InvariantCulture)),
                 reader.GetString("account"),
-                (LinkState)reader.GetByte("state"),
+                (LinkState)Convert.ToByte(reader.GetValue(reader.GetOrdinal("state")), CultureInfo.InvariantCulture),
                 reader.GetUInt32("createdAt"),
                 reader.IsDBNull(reader.GetOrdinal("activatedAt")) ? null : reader.GetUInt32("activatedAt"),
                 reader.IsDBNull(reader.GetOrdinal("lastUsedAt")) ? null : reader.GetUInt32("lastUsedAt"),

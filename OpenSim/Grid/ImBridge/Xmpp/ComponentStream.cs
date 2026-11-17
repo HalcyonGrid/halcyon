@@ -82,6 +82,11 @@ namespace Halcyon.ImBridge.Xmpp
                 {
                     break;
                 }
+                catch (InvalidDataException e)
+                {
+                    // Our own sentences (the server refused the handshake, sent a stream error, a stanza too deep): the only peer text in them is a condition name, checked in Condition().
+                    Log.Warn("[IM BRIDGE] The XMPP stream ended: " + e.Message);
+                }
                 catch (Exception e)
                 {
                     Log.Warn("[IM BRIDGE] The XMPP stream ended: " + e.GetType().Name);
@@ -247,7 +252,7 @@ namespace Halcyon.ImBridge.Xmpp
                     }
                 }
 
-                throw new InvalidDataException("the server refused the handshake (" + condition + ")");
+                throw new InvalidDataException("the server refused the handshake (" + Condition(condition) + ")");
             }
 
             throw new IOException("the stream ended during the handshake");
@@ -273,7 +278,7 @@ namespace Halcyon.ImBridge.Xmpp
                     if (stanza.Name.LocalName == "error" && stanza.Name.Namespace == XNamespace.Get(StreamsNamespace))
                     {
                         XElement condition = stanza.Elements().FirstOrDefault();
-                        throw new InvalidDataException("the server sent a stream error (" + (condition == null ? "error" : condition.Name.LocalName) + ")");
+                        throw new InvalidDataException("the server sent a stream error (" + Condition(condition?.Name.LocalName) + ")");
                     }
 
                     // A stream error is the server refusing, not something delivered: only a real stanza makes the connection one that worked.
@@ -298,6 +303,12 @@ namespace Halcyon.ImBridge.Xmpp
                 if (!stopping.IsCancellationRequested)
                     throw new IOException("the connection ended (" + e.GetType().Name + ")", e);
             }
+        }
+
+        /// <summary>A stream error's condition name for the log: a short lowercase word with hyphens (<c>not-authorized</c>, <c>conflict</c>), and nothing else the peer might have put there.</summary>
+        private static string Condition(string name)
+        {
+            return name != null && System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-z-]{1,40}$") ? name : "other";
         }
 
         /// <summary>All of these are "this connection is over" (a dropped connection reads as an XmlException, "unexpected end of file").</summary>

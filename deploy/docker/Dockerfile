@@ -6,7 +6,7 @@
 #   docker buildx bake -f deploy/docker/docker-bake.hcl
 #
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
-# halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-tools. Grid mode only; standalone has no image.
+# halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-imbridge, halcyon-tools. Grid mode only; standalone has no image.
 
 # The SDK matches mise.toml (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
@@ -34,6 +34,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         inventoryserver:OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj \
         offlinemessages:OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj \
         gridpages:OpenSim/Grid/GridPages/Halcyon.GridPages.csproj \
+        imbridge:OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj \
         tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
     do \
         dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \
@@ -192,6 +193,24 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
     CMD ["dotnet", "/app/Halcyon.GridPages.dll", "--health-check"]
 ENTRYPOINT ["dotnet", "/app/Halcyon.GridPages.dll"]
 # It reads /config/gridpages.toml, and HALCYON__GRIDPAGES__* variables over it; the page files are read from /config/pages unless content_dir says otherwise.
+
+
+# ---- the instant-message bridge: in-world IMs on a resident's phone, ADR messaging/0001, brief 41 --------------------
+# Built on Halcyon.ServiceHost (docs/service-host.md). Shared-state (ADR 0032): run as many copies as you like; every copy connects to the XMPP
+# server as the same component. Internal: one port, which the regions call (the offline URLs, behind a secret in the path) and which is never
+# published. The XMPP server is a stock server this image does not contain (docs/in-world-messaging.md).
+
+FROM runtime AS halcyon-imbridge
+COPY --from=build --chown=1654:1654 /out/imbridge/ /app/
+COPY --chown=1654:1654 bin/imbridge.sample.toml /app/imbridge.sample.toml
+COPY --chown=1654:1654 deploy/docker/log4net.imbridge.config /app/Halcyon.ImBridge.dll.config
+# 8011: the regions' offline URLs, the operator routes and the health endpoints (never publish it).
+EXPOSE 8011/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8011/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/Halcyon.ImBridge.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.ImBridge.dll"]
+# It reads /config/imbridge.toml, and HALCYON__IMBRIDGE__* variables over it.
 
 
 # ---- the tools: hc-database (brief 12 adds halcyon-admin) -----------------------------------------------
