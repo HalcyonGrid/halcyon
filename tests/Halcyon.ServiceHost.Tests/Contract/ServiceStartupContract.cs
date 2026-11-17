@@ -135,6 +135,37 @@ namespace Halcyon.ServiceHost.Tests.Contract
             }
         }
 
+        /// <summary>The service's definition whose <c>ReadSettings</c> throws: a bad value in <c>new Uri(...)</c>, an enum, a connection-string builder.</summary>
+        private ServiceDefinition<TSettings> WithReadSettingsThatThrows(Func<Exception> exception)
+        {
+            ServiceDefinition<TSettings> original = Definition;
+            return new ServiceDefinition<TSettings>(original.Section, original.LogTag, original.ConfigFileName,
+                source => throw exception(), original.Configure)
+            {
+                CommandLineKeys = original.CommandLineKeys,
+                SecretKeys = original.SecretKeys,
+            };
+        }
+
+        [TestCase(typeof(FormatException))]
+        [TestCase(typeof(ArgumentException))]
+        [TestCase(typeof(InvalidOperationException))]
+        [TestCase(typeof(UriFormatException))]
+        public void AnExceptionFromReadingTheSettingsIsExitCodeOneAndALineThatNamesTheTypeAndNeverTheMessage(Type type)
+        {
+            const string secret = "Password=hunter2 is not valid";
+            using (LogCapture log = new LogCapture())
+            {
+                int exit = Run(WithReadSettingsThatThrows(() => (Exception)Activator.CreateInstance(type, secret)), Environment());
+
+                Assert.That(exit, Is.EqualTo(ServiceExitCodes.BadConfiguration), "an exception there is not a runtime abort (134): " + log.Text());
+                Assert.That(log.Lines(log4net.Core.Level.Fatal), Has.Count.EqualTo(1), log.Text());
+                Assert.That(log.Text(), Does.Contain("settings could not be read").And.Contain(type.Name));
+                Assert.That(log.Text(), Does.Not.Contain("hunter2"), "an exception's message is never written: it holds the value that was wrong");
+                Assert.That(log.Text(), Does.Not.Contain(Token));
+            }
+        }
+
         [Test]
         public void AListenAddressThatCannotBeResolvedIsExitCodeTwo()
         {

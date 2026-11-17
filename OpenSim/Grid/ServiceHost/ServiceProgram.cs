@@ -51,13 +51,49 @@ namespace Halcyon.ServiceHost
                 XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
             m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Assembly.GetEntryAssembly()?.GetName().Version);
 
-            ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment, definition.SecretKeys);
+            // Nothing before the service is built may throw out of Main: the runtime would abort (134) and its dump holds the exception's message,
+            // and the message of a bad setting holds the setting (new Uri(...), a connection-string builder and Enum.Parse all quote the value).
+            // So each call that runs a service's own or the configuration's code is guarded, and what is logged is the type and no more.
+            ConfigSource config;
+            try
+            {
+                config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment, definition.SecretKeys);
+            }
+            catch (Exception e)
+            {
+                m_log.FatalFormat("[{0}]: The configuration could not be read: {1}. Check the settings file, the HALCYON__{2}__ variables and the command line.", tag, e.GetType().Name, definition.Section.ToUpperInvariant());
+                return ServiceExitCodes.BadConfiguration;
+            }
+
             if (config == null)
                 return ServiceExitCodes.BadConfiguration;
 
-            TSettings settings = definition.ReadSettings(config);
-            string[] problems = settings.Problems().ToArray();
-            if (problems.Length > 0)
+            TSettings settings;
+            try
+            {
+                settings = definition.ReadSettings(config);
+            }
+            catch (Exception e)
+            {
+                m_log.FatalFormat("[{0}]: The settings could not be read: {1}. A value is not valid; the message is not logged because it quotes the value. "
+                    + "Check the settings file, the HALCYON__{2}__ variables and the command line.", tag, e.GetType().Name, definition.Section.ToUpperInvariant());
+                return ServiceExitCodes.BadConfiguration;
+            }
+
+            System.Collections.Generic.List<string> problems = new System.Collections.Generic.List<string>();
+            bool checkFailed = false;
+            try
+            {
+                foreach (string problem in settings.Problems())
+                    problems.Add(problem);
+            }
+            catch (Exception e)
+            {
+                checkFailed = true;
+                m_log.FatalFormat("[{0}]: The settings could not be checked: {1}. A value is not valid; the message is not logged because it quotes the value.", tag, e.GetType().Name);
+            }
+
+            if (problems.Count > 0 || checkFailed)
             {
                 foreach (string problem in problems)
                     m_log.Fatal("[" + tag + "]: " + problem);

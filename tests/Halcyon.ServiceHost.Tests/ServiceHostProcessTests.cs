@@ -87,6 +87,15 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void AnExceptionFromReadingTheSettingsIsExitCodeOneAndNotARuntimeAbortWithTheMessageInTheDump()
+        {
+            ChildProcess process = Start("read-throws", ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 1);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("FormatException"), process.OutputTail());
+        }
+
+        [Test]
         public void ABackgroundServiceThatThrowsAfterStartUpIsLoggedByTypeAndTheProcessEndsWithExitCodeFour()
         {
             ChildProcess process = Start("background-throws", ChildProcess.FreeTcpPort());

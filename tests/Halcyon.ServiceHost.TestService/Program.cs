@@ -23,6 +23,10 @@ namespace Halcyon.ServiceHost.TestProcess
     /// <item><c>background-throws</c>: a <see cref="BackgroundService"/> whose <c>ExecuteAsync</c> throws half a second after the service is up
     /// (a store's reconnect loop that dies): a faulted task, not a thread that throws.</item>
     /// <item><c>background-ok</c>: a <see cref="BackgroundService"/> that runs until it is told to stop and then ends by cancellation: no fault.</item>
+    /// <item><c>read-throws</c>: reading the settings throws (a bad value in <c>new Uri(...)</c>): before anything is built.</item>
+    /// <item><c>start-hangs</c>, <c>start-hangs-token</c>: a hosted service whose <c>StartAsync</c> never returns, ignoring or honouring its token.</item>
+    /// <item><c>lifecycle</c>, <c>starting-throws</c>, <c>started-throws</c>: a service written to <c>IHostedLifecycleService</c>.</item>
+    /// <item><c>store-after-hung-request</c>, <c>store-slow-stop</c>, <c>store-never-stops</c>: a store whose <c>StopAsync</c> says what token it got and how long it takes.</item>
     /// <item><c>hung-request</c>: <c>GET /test/hang</c> never answers (a request in flight when the process is told to stop).</item>
     /// </list>
     /// </summary>
@@ -39,6 +43,8 @@ namespace Halcyon.ServiceHost.TestProcess
             ServiceDefinition<TestSettings> definition = new ServiceDefinition<TestSettings>(TestSettings.SectionName, "TEST SERVICE", "testservice.toml",
                 source =>
                 {
+                    if (fault == "read-throws")
+                        throw new FormatException(Secret);
                     TestSettings settings = new TestSettings { Token = String.Empty };
                     settings.ReadFrom(source);
                     return settings;
@@ -90,6 +96,8 @@ namespace Halcyon.ServiceHost.TestProcess
                     break;
                 case "started-throws":
                     builder.ConfigureServices(services => services.AddHostedService(_ => new Lifecycle("StartedAsync")));
+                    break;
+                case "read-throws":
                     break;
                 case "start-hangs":
                     builder.ConfigureServices(services => services.AddHostedService(_ => new Hung(false)));
