@@ -54,7 +54,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0037 | [Typed operations in the admin API: a route for every operator task, no remote console](0037-typed-operations-in-the-admin-api.md) | Proposed | 2026-11-17 |
 | 0038 | [Metrics are recorded with System.Diagnostics.Metrics and exported over OTLP; the old statistics are removed](0038-metrics-through-system-diagnostics-metrics-and-otlp.md) | Implemented (brief 45, 2026-11-17) | 2026-11-16 |
 | 0039 | [Halcyon names its own code](0039-halcyon-names-its-own-code.md) | Accepted (brief 46; stage A done 2026-11-17) | 2026-11-17 |
-| 0040 | [Standalone mode is removed; the simulator runs only as a grid region](0040-standalone-mode-is-removed.md) | Accepted (the owner's decision of 2026-11-13, issue #35; brief 47 implements it) | 2026-11-13 |
+| 0040 | [Standalone mode is removed; the simulator runs only as a grid region](0040-standalone-mode-is-removed.md) | Implemented (the owner's decision of 2026-11-13, issue #35; brief 47, 2026-11-17) | 2026-11-13 |
 
 Records from 0008 onward document the 2026 modernization.
 
