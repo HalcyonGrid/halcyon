@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -80,7 +79,7 @@ namespace Halcyon.ServiceHost
             catch (Exception e)
             {
                 // The exception's type and where it came from, never its message: a database error carries the SQL and the values.
-                m_log.ErrorFormat("[{0}]: Unhandled {1} {2} in {3} {4} from {5}", m_tag, e.GetType().Name, WhereFrom(e), context.Request.Method,
+                m_log.ErrorFormat("[{0}]: Unhandled {1} {2} in {3} {4} from {5}", m_tag, ExceptionText.TypeOf(e), ExceptionText.WhereFrom(e), context.Request.Method,
                     RouteOf(context), context.Connection.RemoteIpAddress);
                 if (!context.Response.HasStarted)
                     await Write(context, StatusCodes.Status500InternalServerError, ServiceResponses.InternalError);
@@ -140,13 +139,6 @@ namespace Halcyon.ServiceHost
         private static string RouteOf(HttpContext context)
         {
             return (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(no route)";
-        }
-
-        /// <summary>"at Type.Method": the top frame of the stack, which names code and no data.</summary>
-        private static string WhereFrom(Exception e)
-        {
-            System.Reflection.MethodBase method = new StackTrace(e, false).GetFrame(0)?.GetMethod();
-            return method == null ? String.Empty : "at " + method.DeclaringType?.Name + "." + method.Name;
         }
     }
 }

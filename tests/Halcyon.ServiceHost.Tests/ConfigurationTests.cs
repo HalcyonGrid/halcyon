@@ -140,7 +140,7 @@ namespace Halcyon.ServiceHost.Tests
         private static ServiceRunContext NoLoggingSetup(IDictionary environment = null)
         {
             // The test process's own log4net setup (LogCapture) must not be replaced.
-            return new ServiceRunContext { Environment = environment ?? TestService.NoEnvironment(), ConfigureLogging = false };
+            return new ServiceRunContext { Environment = environment ?? TestService.NoEnvironment(), ConfigureLogging = false, HandleCrashes = false };
         }
 
         [Test]

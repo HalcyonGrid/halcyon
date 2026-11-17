@@ -161,6 +161,75 @@ namespace Halcyon.ServiceHost.Tests
             Assert.That(output, Does.Not.Contain("process-test-db-password"), "nor is the connection string");
         }
 
+        // Start-up and stop failures (docs/service-host.md, "Exit codes"): each is logged without the exception's message and ends the
+        // process with its documented code, never a runtime abort (134) and a stack trace.
+
+        private const string FaultSecret = "the-secret-in-the-exception-message";
+
+        private ChildProcess StartTestService(string fault, int port, params string[] arguments)
+        {
+            string[] all = new string[arguments.Length + 2];
+            all[0] = "-config=" + Path.Combine(m_directory, "not-there.toml");
+            all[1] = "-port=" + port;
+            Array.Copy(arguments, 0, all, 2, arguments.Length);
+
+            ChildProcess process = new ChildProcess("Halcyon.ServiceHost.TestService", "Halcyon.ServiceHost.TestService", m_directory, all,
+                new Dictionary<string, string> { { "HALCYON_TESTSERVICE_FAULT", fault } });
+            m_processes.Add(process);
+            return process;
+        }
+
+        private static void AssertEndedCleanly(ChildProcess process, int expectedCode)
+        {
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(30)), Is.True, process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(expectedCode), process.OutputTail());
+            Assert.That(process.Output(), Does.Not.Contain(FaultSecret), "an exception's message is never written");
+            Assert.That(process.Output(), Does.Not.Contain("Unhandled exception."), "no runtime crash dump");
+        }
+
+        [Test]
+        public void AListenAddressThatCannotBeResolvedIsExitCodeTwoAndNotAnAbort()
+        {
+            ChildProcess process = Start(Toml(ChildProcess.FreeTcpPort()).Replace("127.0.0.1", "nohost.invalid"));
+
+            AssertEndedCleanly(process, 2);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("nohost.invalid"));
+        }
+
+        [TestCase("start-throws")]
+        [TestCase("start-throws-io")]
+        public void AHostedServiceThatThrowsWhenItStartsIsExitCodeThreeWhateverTheExceptionType(string fault)
+        {
+            ChildProcess process = StartTestService(fault, ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 3);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("failed to start"), "the exception's type is logged, so an operator can look it up");
+            Assert.That(process.Output(), Does.Not.Contain("Could not listen"), "a hosted service's failure is not a listen failure");
+        }
+
+        [Test]
+        public async Task AHostedServiceThatThrowsWhenItStopsIsExitCodeOne()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = StartTestService("stop-throws", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 1);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("could not stop"));
+        }
+
+        [Test]
+        public void AThreadThatIsNotServingARequestCrashingIsLoggedAndExitCodeFour()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = StartTestService("thread-crash", port);
+
+            AssertEndedCleanly(process, 4);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("InvalidOperationException"));
+        }
+
         [Test]
         public void EveryProblemIsAFatalLineAndTheExitCodeIsOne()
         {

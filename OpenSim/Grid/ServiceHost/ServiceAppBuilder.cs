@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 using Halcyon.AdminApi;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
@@ -9,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenSim.Framework.Health;
 
@@ -90,6 +94,7 @@ namespace Halcyon.ServiceHost
         }
 
         /// <exception cref="ConfigException">The admin API is enabled and cannot start.</exception>
+        /// <exception cref="CannotListenException">The listen address is a name that does not resolve.</exception>
         public ServiceApp Build()
         {
             if (m_built)
@@ -112,20 +117,26 @@ namespace Halcyon.ServiceHost
                 // The service logs through log4net and only what it chooses to: the framework's logging could write a path or a header.
                 builder.Logging.ClearProviders();
 
-                string address = Settings.ListenAddress;
+                // Resolved here and not in Kestrel's options callback, which runs lazily and would throw from the middle of the host.
+                IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
                 long maxBody = MaxRequestBodyBytes;
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
                     kestrel.AddServerHeader = false;
                     kestrel.Limits.MaxRequestBodySize = maxBody;
-                    ListenOn(kestrel, address, port);
+                    if (address == null)
+                        kestrel.ListenAnyIP(port);
+                    else
+                        kestrel.Listen(address, port);
                 });
 
                 builder.Services.AddSingleton(Health);
                 builder.Services.AddSingleton(Settings.GetType(), Settings);
+                int framework = builder.Services.Count;
                 foreach (Action<IServiceCollection> configure in m_services)
                     configure(builder.Services);
+                GuardHostedServices(builder.Services, framework);
 
                 WebApplication app = builder.Build();
                 new HostPipeline(m_logTag, Settings.Token).Use(app, Health);
@@ -141,22 +152,93 @@ namespace Halcyon.ServiceHost
             }
         }
 
-        private static void ListenOn(KestrelServerOptions kestrel, string address, int port)
+        /// <summary>The address to listen on, or null for every address.</summary>
+        /// <exception cref="CannotListenException">The name does not resolve.</exception>
+        private static IPAddress ResolveListenAddress(string address)
         {
             if (String.IsNullOrWhiteSpace(address) || address == "*")
-            {
-                kestrel.ListenAnyIP(port);
-                return;
-            }
+                return null;
 
             IPAddress ip;
-            if (!IPAddress.TryParse(address, out ip))
-            {
-                ip = Dns.GetHostAddresses(address).FirstOrDefault()
-                    ?? throw new ArgumentException("Cannot resolve the listen address '" + address + "'.", nameof(address));
-            }
+            if (IPAddress.TryParse(address, out ip))
+                return ip;
 
-            kestrel.Listen(ip, port);
+            try
+            {
+                return Dns.GetHostAddresses(address).FirstOrDefault()
+                    ?? throw new CannotListenException("Cannot resolve the listen address '" + address + "': the name has no address.");
+            }
+            catch (SocketException)
+            {
+                throw new CannotListenException("Cannot resolve the listen address '" + address + "': the name is not known.");
+            }
+            catch (ArgumentException)
+            {
+                throw new CannotListenException("Cannot resolve the listen address '" + address + "': it is not a host name.");
+            }
+        }
+
+        /// <summary>
+        /// Wraps each hosted service the service added so that whatever it throws from <c>StartAsync</c> is a
+        /// <see cref="HostedServiceStartException"/>: the process cannot otherwise tell a store that would not connect (any exception type,
+        /// a message full of SQL or a host name) from Kestrel failing to listen, and the exit code differs.
+        /// </summary>
+        private static void GuardHostedServices(IServiceCollection services, int from)
+        {
+            for (int i = from; i < services.Count; i++)
+            {
+                ServiceDescriptor descriptor = services[i];
+                if (descriptor.ServiceType == typeof(IHostedService) && !descriptor.IsKeyedService)
+                    services[i] = ServiceDescriptor.Singleton<IHostedService>(provider => new StartGuardedHostedService(provider, descriptor));
+            }
+        }
+    }
+
+    /// <summary>A service's own hosted service, created when the host starts it, whose start failure is reported by type and never by message.</summary>
+    internal sealed class StartGuardedHostedService : IHostedService, IAsyncDisposable
+    {
+        private readonly IServiceProvider m_provider;
+        private readonly ServiceDescriptor m_descriptor;
+        private IHostedService m_inner;
+
+        public StartGuardedHostedService(IServiceProvider provider, ServiceDescriptor descriptor)
+        {
+            m_provider = provider;
+            m_descriptor = descriptor;
+        }
+
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            string name = m_descriptor.ImplementationType?.Name ?? m_descriptor.ImplementationInstance?.GetType().Name ?? "a hosted service";
+            try
+            {
+                m_inner = m_descriptor.ImplementationInstance as IHostedService
+                    ?? m_descriptor.ImplementationFactory?.Invoke(m_provider) as IHostedService
+                    ?? (IHostedService)ActivatorUtilities.CreateInstance(m_provider, m_descriptor.ImplementationType);
+                name = m_inner.GetType().Name;
+                await m_inner.StartAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                throw new HostedServiceStartException("The hosted service " + name + " failed to start: " + ExceptionText.Describe(e) + ".");
+            }
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            return m_inner == null ? Task.CompletedTask : m_inner.StopAsync(cancellationToken);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (m_inner is IAsyncDisposable asyncDisposable)
+                await asyncDisposable.DisposeAsync();
+            else if (m_inner is IDisposable disposable)
+                disposable.Dispose();
         }
     }
 }

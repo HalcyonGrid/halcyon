@@ -18,10 +18,14 @@ namespace Halcyon.ServiceHost
     /// <item><c>--health-check</c> first, before anything is loaded: the executable is its own container probe.</item>
     /// <item>log4net, then the configuration layers (<see cref="ServiceConfiguration"/>), then the service's settings.</item>
     /// <item>Each <see cref="ServiceSettings.Problems"/> sentence is logged as fatal and the exit code is <b>1</b>. So is a file that cannot be read.</item>
-    /// <item>The service builds its routes, the host listens; if it cannot, the exit code is <b>2</b>.</item>
+    /// <item>The service builds its routes, the host listens; if it cannot, the exit code is <b>2</b>; if anything else fails while starting
+    /// (a hosted service the service added throws, the container cannot be built) it is <b>3</b>.</item>
     /// <item>SIGTERM or SIGINT: readiness turns 503 first, the service keeps answering for <c>shutdown_drain_seconds</c> (ADR 0032 point 6), the
-    /// listeners stop, the exit code is <b>0</b>.</item>
+    /// listeners stop, the exit code is <b>0</b>; <b>1</b> when the stop itself fails (ADR 0028 point 5).</item>
+    /// <item>A thread that is not serving a request and throws is logged (the type, never the message) and the exit code is <b>4</b>.</item>
     /// </list>
+    /// Every failure is a fatal log line and one of those codes, never a runtime abort (134) with the exception's message in a dump:
+    /// <see cref="ServiceExitCodes"/> and docs/service-host.md.
     /// </summary>
     public static class ServiceProgram
     {
@@ -47,7 +51,7 @@ namespace Halcyon.ServiceHost
 
             ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment);
             if (config == null)
-                return 1;
+                return ServiceExitCodes.BadConfiguration;
 
             TSettings settings = definition.ReadSettings(config);
             string[] problems = settings.Problems().ToArray();
@@ -55,9 +59,17 @@ namespace Halcyon.ServiceHost
             {
                 foreach (string problem in problems)
                     m_log.Fatal("[" + tag + "]: " + problem);
-                return 1;
+                return ServiceExitCodes.BadConfiguration;
             }
 
+            using (context.HandleCrashes ? new CrashHandler(tag) : null)
+            {
+                return Serve(definition, settings, tag);
+            }
+        }
+
+        private static int Serve<TSettings>(ServiceDefinition<TSettings> definition, TSettings settings, string tag) where TSettings : ServiceSettings
+        {
             ServiceApp app;
             try
             {
@@ -66,10 +78,39 @@ namespace Halcyon.ServiceHost
             catch (ConfigException e)
             {
                 m_log.FatalFormat("[{0}]: {1}", tag, e.Message);
-                return 1;
+                return ServiceExitCodes.BadConfiguration;
+            }
+            catch (CannotListenException e)
+            {
+                m_log.FatalFormat("[{0}]: Could not listen on {1}:{2}. {3}", tag, settings.ListenAddress, settings.Port, e.Message);
+                return ServiceExitCodes.CannotListen;
+            }
+            catch (Exception e)
+            {
+                // Not the message: the service's own set-up may have put a connection string or a value into it.
+                m_log.FatalFormat("[{0}]: The service could not be built: {1}.", tag, ExceptionText.Describe(e));
+                return ServiceExitCodes.StartFailed;
             }
 
-            using (app)
+            try
+            {
+                return Serve(app, settings, tag);
+            }
+            finally
+            {
+                try
+                {
+                    app.Dispose();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[{0}]: Releasing the service failed: {1}.", tag, ExceptionText.Describe(e));
+                }
+            }
+        }
+
+        private static int Serve(ServiceApp app, ServiceSettings settings, string tag)
+        {
             using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
             using (new ShutdownSignals(signal =>
             {
@@ -82,10 +123,26 @@ namespace Halcyon.ServiceHost
                 {
                     app.Start();
                 }
-                catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException || e is ConfigException)
+                catch (HostedServiceStartException e)
                 {
+                    m_log.FatalFormat("[{0}]: {1}", tag, e.Message);
+                    return ServiceExitCodes.StartFailed;
+                }
+                catch (CannotListenException e)
+                {
+                    m_log.FatalFormat("[{0}]: Could not listen. {1}", tag, e.Message);
+                    return ServiceExitCodes.CannotListen;
+                }
+                catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException || e is UnauthorizedAccessException)
+                {
+                    // Kestrel's own: its message names the address and the reason, which is what the operator needs.
                     m_log.Fatal("[" + tag + "]: Could not listen on " + settings.ListenAddress + ":" + settings.Port, e);
-                    return 2;
+                    return ServiceExitCodes.CannotListen;
+                }
+                catch (Exception e)
+                {
+                    m_log.FatalFormat("[{0}]: The service failed to start: {1}.", tag, ExceptionText.Describe(e));
+                    return ServiceExitCodes.StartFailed;
                 }
 
                 m_log.InfoFormat("[{0}]: Listening on {1}", tag, String.Join(", ", app.Addresses));
@@ -100,10 +157,18 @@ namespace Halcyon.ServiceHost
                     Thread.Sleep(settings.ShutdownDrain);
                 }
 
-                app.Stop();
+                try
+                {
+                    app.Stop();
+                }
+                catch (Exception e)
+                {
+                    m_log.FatalFormat("[{0}]: The service could not stop cleanly: {1}.", tag, ExceptionText.Describe(e));
+                    return ServiceExitCodes.StopFailed;
+                }
             }
 
-            return 0;
+            return ServiceExitCodes.Stopped;
         }
 
         /// <summary>
@@ -111,11 +176,43 @@ namespace Halcyon.ServiceHost
         /// test that hosts the service in process on a free port (<c>settings.Port = 0</c>).
         /// </summary>
         /// <exception cref="ConfigException">The admin API is enabled and cannot start.</exception>
+        /// <exception cref="CannotListenException">The listen address is a name that does not resolve.</exception>
         public static ServiceApp CreateApp<TSettings>(ServiceDefinition<TSettings> definition, TSettings settings) where TSettings : ServiceSettings
         {
             ServiceAppBuilder builder = new ServiceAppBuilder(settings, definition.LogTag);
             definition.Configure(builder, settings);
             return builder.Build();
+        }
+    }
+
+    /// <summary>
+    /// A thread that is not serving a request (a timer, a store's reconnect loop, a hosted service's own thread) that throws would abort the
+    /// runtime with exit code 134 and a dump that carries the exception's message. This logs the type and where it came from, and exits
+    /// with <see cref="ServiceExitCodes.Crashed"/>, so a supervisor restarts the process and the log has no secret in it.
+    /// </summary>
+    internal sealed class CrashHandler : IDisposable
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private readonly string m_tag;
+
+        public CrashHandler(string tag)
+        {
+            m_tag = tag;
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
+        }
+
+        private void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
+        {
+            Exception e = args.ExceptionObject as Exception;
+            m_log.FatalFormat("[{0}]: Unhandled {1} on a thread that was not serving a request; the process cannot continue (exit code {2}).",
+                m_tag, e == null ? "exception" : ExceptionText.Describe(e), ServiceExitCodes.Crashed);
+            Environment.Exit(ServiceExitCodes.Crashed);
+        }
+
+        public void Dispose()
+        {
+            AppDomain.CurrentDomain.UnhandledException -= OnUnhandled;
         }
     }
 
@@ -127,5 +224,8 @@ namespace Halcyon.ServiceHost
 
         /// <summary>Whether to apply the executable's log4net configuration. A test that captures the log must not have it replaced.</summary>
         public bool ConfigureLogging { get; init; } = true;
+
+        /// <summary>Whether to turn an unhandled exception on another thread into a logged exit. A test process must not.</summary>
+        public bool HandleCrashes { get; init; } = true;
     }
 }
