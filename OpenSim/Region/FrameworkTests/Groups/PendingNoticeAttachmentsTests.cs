@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using LibreMetaverse;
 using NUnit.Framework;
 using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
@@ -75,18 +77,19 @@ namespace Halcyon.Region.Tests.Groups
             Guid first = Guid.NewGuid();
             m_cache.Add(first, UUID.Random(), m_bob);
             Guid second = Guid.NewGuid();
-            m_cache.Add(second, UUID.Random(), m_bob);
+            m_cache.Add(second, UUID.Random(), m_carol);
             for (int i = 0; i < 998; i++)
-                m_cache.Add(Guid.NewGuid(), UUID.Random(), m_bob);
+                m_cache.Add(Guid.NewGuid(), UUID.Random(), UUID.Random());
             Assert.That(m_cache.Count, Is.EqualTo(1000));
 
             Guid last = Guid.NewGuid();
-            m_cache.Add(last, UUID.Random(), m_bob);   // the 1,001st
+            UUID lastAgent = UUID.Random();
+            m_cache.Add(last, UUID.Random(), lastAgent);   // the 1,001st
 
             Assert.That(m_cache.Count, Is.EqualTo(1000), "never more than the bound");
             Assert.That(m_cache.TryTake(first, m_bob, out _), Is.False, "the oldest was dropped");
-            Assert.That(m_cache.TryTake(second, m_bob, out _), Is.True, "the next oldest is still there");
-            Assert.That(m_cache.TryTake(last, m_bob, out _), Is.True, "so is the newest");
+            Assert.That(m_cache.TryTake(second, m_carol, out _), Is.True, "the next oldest is still there");
+            Assert.That(m_cache.TryTake(last, lastAgent, out _), Is.True, "so is the newest");
         }
 
         [Test]
@@ -113,6 +116,79 @@ namespace Halcyon.Region.Tests.Groups
             m_cache.Add(Guid.NewGuid(), UUID.Random(), m_bob);
 
             Assert.That(m_cache.Count, Is.EqualTo(1), "the ten that nobody answered are not kept for ever");
+        }
+
+        [Test]
+        public void OneMemberKeepsTheirNewestTwentyAndTheirFloodDoesNotTouchAnyoneElsesEntries()
+        {
+            Guid carolsEntry = Guid.NewGuid();
+            m_cache.Add(carolsEntry, UUID.Random(), m_carol);
+            List<Guid> bobs = new List<Guid>();
+            for (int i = 0; i < 25; i++)
+            {
+                bobs.Add(Guid.NewGuid());
+                m_cache.Add(bobs[i], UUID.Random(), m_bob);
+            }
+
+            Assert.That(PendingNoticeAttachments.DefaultPerAgent, Is.EqualTo(20));
+            Assert.That(m_cache.Count, Is.EqualTo(21), "twenty of Bob's and Carol's one");
+            for (int i = 0; i < 5; i++)
+                Assert.That(m_cache.TryTake(bobs[i], m_bob, out _), Is.False, "Bob's oldest five went");
+            for (int i = 5; i < 25; i++)
+                Assert.That(m_cache.TryTake(bobs[i], m_bob, out _), Is.True, "the newest twenty are there");
+            Assert.That(m_cache.TryTake(carolsEntry, m_carol, out _), Is.True, "Carol's is untouched");
+        }
+
+        [Test]
+        public void ANoticeToMoreMembersThanTheBoundKeepsTheNewestRecipientsAndNeverMoreThanTheBound()
+        {
+            PendingNoticeAttachments small = new PendingNoticeAttachments(50, PendingNoticeAttachments.DefaultLifetime, () => m_now);
+            List<(Guid Session, UUID Agent)> sent = new List<(Guid, UUID)>();
+            UUID notice = UUID.Random();
+            for (int i = 0; i < 80; i++)
+            {
+                sent.Add((Guid.NewGuid(), UUID.Random()));
+                small.Add(sent[i].Session, notice, sent[i].Agent);
+            }
+
+            Assert.That(small.Count, Is.EqualTo(50), "the documented bound");
+            Assert.That(small.TryTake(sent[0].Session, sent[0].Agent, out _), Is.False, "the earliest recipients' entries are the ones dropped");
+            Assert.That(small.TryTake(sent[79].Session, sent[79].Agent, out _), Is.True);
+        }
+
+        [Test]
+        public void ManyThreadsAddingAndTakingKeepEveryBoundAndLoseNothingThatWasNotEvicted()
+        {
+            PendingNoticeAttachments cache = new PendingNoticeAttachments();
+            UUID[] agents = Enumerable.Range(0, 40).Select(_ => UUID.Random()).ToArray();
+            List<Exception> failures = new List<Exception>();
+
+            System.Threading.Tasks.Parallel.For(0, 16, worker =>
+            {
+                try
+                {
+                    Random random = new Random(worker);
+                    for (int i = 0; i < 4000; i++)
+                    {
+                        UUID agent = agents[random.Next(agents.Length)];
+                        Guid session = Guid.NewGuid();
+                        UUID notice = UUID.Random();
+                        cache.Add(session, notice, agent);
+                        if (i % 3 == 0 && cache.TryTake(session, agent, out UUID found))
+                            Assert.That(found, Is.EqualTo(notice), "an entry answers with its own notice");
+                        if (cache.Count > PendingNoticeAttachments.DefaultCapacity)
+                            throw new InvalidOperationException("over the global bound: " + cache.Count);
+                    }
+                }
+                catch (Exception e)
+                {
+                    lock (failures) failures.Add(e);
+                }
+            });
+
+            Assert.That(failures, Is.Empty, string.Join("\n", failures));
+            Assert.That(cache.Count, Is.LessThanOrEqualTo(PendingNoticeAttachments.DefaultCapacity));
+            Assert.That(cache.Count, Is.LessThanOrEqualTo(agents.Length * PendingNoticeAttachments.DefaultPerAgent), "and no member holds more than twenty");
         }
 
         [Test]
