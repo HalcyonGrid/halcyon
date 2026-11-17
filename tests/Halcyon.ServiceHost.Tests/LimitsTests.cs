@@ -225,22 +225,18 @@ namespace Halcyon.ServiceHost.Tests
                     }
 
                     first.Dispose();
-                    // The server notices the close, and the next connection is served.
-                    for (int attempt = 0; ; attempt++)
+                    // The server notices the close, and the next connection is served. (No assertion inside the retry: NUnit records a failed
+                    // Assert.That even when the exception is caught, and the first attempt may come before the server has noticed.)
+                    bool served = false;
+                    for (int attempt = 0; attempt < 40 && !served; attempt++)
                     {
                         using (TcpClient fourth = await Connect(app))
-                        {
-                            try
-                            {
-                                await AssertAnswers(fourth, TimeSpan.FromSeconds(3));
-                                break;
-                            }
-                            catch (Exception) when (attempt < 20)
-                            {
-                                await Task.Delay(250);
-                            }
-                        }
+                            served = (await Answer(fourth, TimeSpan.FromSeconds(3), alreadySent: false)).StartsWith("HTTP/1.1 200");
+                        if (!served)
+                            await Task.Delay(250);
                     }
+
+                    Assert.That(served, Is.True, "a slot is free again once a connection has closed");
                 }
             }
         }
@@ -255,14 +251,27 @@ namespace Halcyon.ServiceHost.Tests
 
         private static async Task AssertAnswers(TcpClient tcp, TimeSpan timeout, bool alreadySent = false)
         {
+            Assert.That(await Answer(tcp, timeout, alreadySent), Does.StartWith("HTTP/1.1 200"));
+        }
+
+        /// <summary>What the server answers to a health request on this connection: the start of the reply, or an empty string when it closed it.</summary>
+        private static async Task<string> Answer(TcpClient tcp, TimeSpan timeout, bool alreadySent)
+        {
             NetworkStream stream = tcp.GetStream();
-            if (!alreadySent)
-                await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /health/live HTTP/1.1\r\nHost: x\r\n\r\n"));
-            using (CancellationTokenSource wait = new CancellationTokenSource(timeout))
+            try
             {
-                byte[] buffer = new byte[4096];
-                int read = await stream.ReadAsync(buffer, wait.Token);
-                Assert.That(Encoding.ASCII.GetString(buffer, 0, read), Does.StartWith("HTTP/1.1 200"));
+                if (!alreadySent)
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /health/live HTTP/1.1\r\nHost: x\r\n\r\n"));
+                using (CancellationTokenSource wait = new CancellationTokenSource(timeout))
+                {
+                    byte[] buffer = new byte[4096];
+                    int read = await stream.ReadAsync(buffer, wait.Token);
+                    return Encoding.ASCII.GetString(buffer, 0, read);
+                }
+            }
+            catch (Exception e) when (e is IOException || e is OperationCanceledException || e is SocketException)
+            {
+                return String.Empty;
             }
         }
 
