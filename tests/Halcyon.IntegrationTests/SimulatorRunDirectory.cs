@@ -81,7 +81,6 @@ namespace Halcyon.IntegrationTests
             Secret(config, "Startup", "estate_connection_string", HalcyonDatabase.CoreConnectionString, environment);
             Secret(config, "Startup", "core_connection_string", HalcyonDatabase.CoreConnectionString, environment);
             Secret(config, "Startup", "rdb_connection_template", HalcyonDatabase.RegionConnectionString, environment);
-            Secret(config, "StandAlone", "user_source", HalcyonDatabase.CoreConnectionString, environment);
             config.Configs["Network"].Set("http_listener_port", httpPort);
 
             if (assetServerUrl != null)

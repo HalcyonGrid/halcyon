@@ -6,7 +6,7 @@
 #   docker buildx bake -f deploy/docker/docker-bake.hcl
 #
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
-# halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-imbridge, halcyon-tools. Grid mode only; standalone has no image.
+# halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-imbridge, halcyon-tools. The simulator runs only as a grid region.
 
 # The SDK matches mise.toml (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;

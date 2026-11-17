@@ -89,7 +89,20 @@ namespace Halcyon.Configuration.Tests
         {
             "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin", "Startup.use_aperture_server",
             "Groups.Provider", "Groups.NativeProviderDBType", "Groups.NativeProviderConnString",
+            "Network.default_location_x", "Network.default_location_y",
         };
+
+        /// <summary>
+        /// Standalone mode is removed (ADR 0040, brief 47): the sample's <c>[StandAlone]</c> section and its <c>[Modules]</c> section (which only chose the
+        /// standalone user connector) are gone, and the library's three keys moved from <c>[StandAlone]</c> to <c>[Library]</c> with their values. The
+        /// frozen ini sample is not edited.
+        /// </summary>
+        private static readonly HashSet<string> SectionsRemovedFromTheHalcyonSample = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "StandAlone", "Modules",
+        };
+
+        private static readonly string[] LibraryKeysMovedToTheLibrarySection = { "LibraryName", "LibrariesXMLFile", "AssetSetsXMLFile" };
 
         /// <summary>Settings the shipped samples set that the ini samples never had: the packaged grid's offline message service address (brief 37 stage 3, ADR 0033 point 6).</summary>
         private static readonly HashSet<string> AddedToTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -106,8 +119,21 @@ namespace Halcyon.Configuration.Tests
                 ConfigSource ini = LegacyIniConfigSource.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tests/Halcyon.Configuration.Tests/Fixtures", name + ".sample.ini")), name);
                 ConfigSource toml = new TomlConfigSource(Path.Combine(RepositoryRoot(), "bin", name + ".sample.toml"));
 
+                int removedSections = 0;
                 foreach (IConfig section in ini.Configs)
                 {
+                    if (name == "Halcyon" && SectionsRemovedFromTheHalcyonSample.Contains(section.Name))
+                    {
+                        removedSections++;
+                        Assert.That(toml.Configs[section.Name], Is.Null, name + ": section [" + section.Name + "] is removed with standalone mode");
+                        if (section.Name == "StandAlone")
+                        {
+                            foreach (string key in LibraryKeysMovedToTheLibrarySection)
+                                Assert.That(toml.Configs["Library"].GetString(key), Is.EqualTo(section.GetString(key)), name + ": [Library] " + key + " moved with its value");
+                        }
+                        continue;
+                    }
+
                     IConfig other = toml.Configs[section.Name];
                     Assert.That(other, Is.Not.Null, name + ": section [" + section.Name + "]");
                     string[] expected = section.GetKeys().Where(k => !RemovedFromTheSamples.Contains(section.Name + "." + k)).ToArray();
@@ -122,10 +148,16 @@ namespace Halcyon.Configuration.Tests
                         // The other one: storage_plugin names a kind of store now, not a DLL.
                         if (section.Name + "." + key == "Startup.storage_plugin" && was == "OpenSim.Data.MySQL.dll" && now == "mysql")
                             continue;
+                        // And the grid's name: there is no standalone grid any more (ADR 0040).
+                        if (section.Name + "." + key == "GridInfo.gridname" && was == "Standalone Halcyon Grid" && now == "Halcyon Grid")
+                            continue;
                         Assert.That(now, Is.EqualTo(was), name + ": [" + section.Name + "] " + key);
                     }
                 }
-                Assert.That(toml.Configs.Count, Is.EqualTo(ini.Configs.Count), name + ": no section added");
+                int addedSections = name == "Halcyon" ? 1 : 0;   // [Library]
+                Assert.That(toml.Configs.Count, Is.EqualTo(ini.Configs.Count - removedSections + addedSections), name + ": no section added but [Library], none lost but the standalone ones");
+                if (name == "Halcyon")
+                    Assert.That(toml.Configs["Library"].GetKeys(), Is.EqualTo(LibraryKeysMovedToTheLibrarySection), name + ": the keys of [Library]");
             }
         }
 

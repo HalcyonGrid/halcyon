@@ -1,4 +1,4 @@
-# The simulator in the test grid, in grid mode (docs/configuration.md). The sample that ships in the image
+# The simulator in the test grid (docs/configuration.md). The sample that ships in the image
 # (Halcyon.sample.toml) is the master file under this one, so everything not named here has its documented
 # default. The things that differ between the regions, and every secret, are HALCYON__SECTION__KEY variables
 # set in compose.yaml. The region itself is the file in /config/Regions.
@@ -6,7 +6,6 @@
 # The user server reads this file too, for [Inventory] and [GridInfo].
 
 [Startup]
-gridmode = true
 storage_plugin = "mysql"
 # Aperture is mandatory: its token comes from HALCYON__STARTUP__APERTURE_SERVER_CAPS_TOKEN (compose.yaml),
 # and it listens on aperture_server_port, 8000 by default.
