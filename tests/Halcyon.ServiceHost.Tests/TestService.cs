@@ -57,6 +57,12 @@ namespace Halcyon.ServiceHost.Tests
                 using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
                     return "got " + (await reader.ReadToEndAsync()).Length;
             });
+            // A request that honours its cancellation token and would otherwise take half a minute: for the request timeout.
+            app.MapGet("/test/slow", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);
+                return "late";
+            });
             app.MapGet("/test/items/{id}", (string id) =>
             {
                 throw new FakeDatabaseException(SecretSql + " -- for " + id);

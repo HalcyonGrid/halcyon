@@ -9,6 +9,7 @@ using Halcyon.AdminApi;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
@@ -129,15 +130,26 @@ namespace Halcyon.ServiceHost
                         + "region sends the new token.", m_logTag);
                 }
                 long maxBody = MaxRequestBodyBytes;
+                ServiceSettings settings = Settings;
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
                     kestrel.AddServerHeader = false;
                     kestrel.Limits.MaxRequestBodySize = maxBody;
+                    kestrel.Limits.MaxRequestHeadersTotalSize = settings.MaxRequestHeaderBytes;
+                    kestrel.Limits.RequestHeadersTimeout = settings.RequestHeaderTimeout;
+                    kestrel.Limits.KeepAliveTimeout = settings.KeepAliveTimeout;
+                    kestrel.Limits.MaxConcurrentConnections = settings.MaxConcurrentConnections == 0 ? null : settings.MaxConcurrentConnections;
                     if (address == null)
                         kestrel.ListenAnyIP(port);
                     else
                         kestrel.Listen(address, port);
                 });
+
+                if (Settings.RequestTimeout > TimeSpan.Zero)
+                {
+                    TimeSpan requestTimeout = Settings.RequestTimeout;
+                    builder.Services.AddRequestTimeouts(options => options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = requestTimeout });
+                }
 
                 builder.Services.AddSingleton(Health);
                 builder.Services.AddSingleton(Settings.GetType(), Settings);
@@ -147,7 +159,7 @@ namespace Halcyon.ServiceHost
                 GuardHostedServices(builder.Services, framework);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 

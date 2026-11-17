@@ -103,6 +103,11 @@ namespace Halcyon.OfflineMessages.Tests
                 Assert.That(shown.Port, Is.EqualTo(defaults.Port));
                 Assert.That(shown.ListenAddress, Is.EqualTo(defaults.ListenAddress));
                 Assert.That(shown.ShutdownDrain, Is.EqualTo(defaults.ShutdownDrain));
+                Assert.That(shown.MaxRequestHeaderBytes, Is.EqualTo(defaults.MaxRequestHeaderBytes));
+                Assert.That(shown.RequestHeaderTimeout, Is.EqualTo(defaults.RequestHeaderTimeout));
+                Assert.That(shown.RequestTimeout, Is.EqualTo(defaults.RequestTimeout));
+                Assert.That(shown.KeepAliveTimeout, Is.EqualTo(defaults.KeepAliveTimeout));
+                Assert.That(shown.MaxConcurrentConnections, Is.EqualTo(defaults.MaxConcurrentConnections));
             }
             finally
             {

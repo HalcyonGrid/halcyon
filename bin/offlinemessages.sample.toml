@@ -40,3 +40,15 @@
     # before it stops its listeners: the time a load balancer needs to notice and stop sending it requests. Leave 0 with one
     # copy; with several, a few seconds more than the balancer's poll interval.
     #shutdown_drain_seconds = 0
+
+    # Limits (docs/service-host.md, "Limits"). The defaults suit an internal service behind a token; raise them only for a reason.
+    # The most bytes of request headers (1024 to 1048576).
+    #max_request_header_bytes = 32768
+    # Seconds a caller has to send the headers (1 to 3600).
+    #request_header_timeout_seconds = 30
+    # Seconds a request may take before it is cancelled and answered 504 (0 is off, to 3600).
+    #request_timeout_seconds = 60
+    # Seconds an idle connection is kept; keep it under the balancer's idle timeout (1 to 3600).
+    #keep_alive_timeout_seconds = 120
+    # The most connections open at once; one over is closed at once (0 is no limit, to 100000).
+    #max_concurrent_connections = 1000

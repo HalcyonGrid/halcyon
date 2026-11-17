@@ -21,6 +21,11 @@ namespace Halcyon.ServiceHost.Tests
         {
             "port",
             "shutdown_drain_seconds",
+            "max_request_header_bytes",
+            "request_header_timeout_seconds",
+            "request_timeout_seconds",
+            "keep_alive_timeout_seconds",
+            "max_concurrent_connections",
         };
 
         private static TestSettings Read(string key, string value)

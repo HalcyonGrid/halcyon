@@ -61,6 +61,24 @@ namespace Halcyon.ServiceHost
         /// </summary>
         public TimeSpan ShutdownDrain { get; set; } = TimeSpan.Zero;
 
+        /// <summary>The most bytes of request headers Kestrel reads (<c>max_request_header_bytes</c>); more is a <c>431</c> from Kestrel itself. Kestrel's own default, 32 KiB.</summary>
+        public int MaxRequestHeaderBytes { get; set; } = 32768;
+
+        /// <summary>How long a client has to send the whole header block (<c>request_header_timeout_seconds</c>); a slow-loris holds a connection no longer. 30 s.</summary>
+        public TimeSpan RequestHeaderTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// How long a request may take before its <c>HttpContext.RequestAborted</c> is cancelled and a <c>504</c> is written if nothing was
+        /// (<c>request_timeout_seconds</c>); a route must honour the token for this to end it. Zero is off. 60 s.
+        /// </summary>
+        public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
+        /// <summary>How long an idle keep-alive connection is kept open (<c>keep_alive_timeout_seconds</c>). 120 s, a little under a balancer's usual 130 to 350.</summary>
+        public TimeSpan KeepAliveTimeout { get; set; } = TimeSpan.FromSeconds(120);
+
+        /// <summary>The most connections open at once (<c>max_concurrent_connections</c>); Kestrel closes a connection over the limit at once. Zero is no limit. 1000.</summary>
+        public int MaxConcurrentConnections { get; set; } = 1000;
+
         /// <summary>The environment variable that sets a key of the section: <c>HALCYON__OFFLINEMESSAGES__TOKEN</c> for <c>token</c>.</summary>
         public string EnvironmentName(string key)
         {
@@ -80,6 +98,11 @@ namespace Halcyon.ServiceHost
             Token = ReadSecret(config, "token", Token);
             PreviousToken = ReadSecret(config, "token_previous", PreviousToken);
             ShutdownDrain = TimeSpan.FromSeconds(ReadInt(config, "shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));
+            MaxRequestHeaderBytes = ReadInt(config, "max_request_header_bytes", MaxRequestHeaderBytes);
+            RequestHeaderTimeout = TimeSpan.FromSeconds(ReadInt(config, "request_header_timeout_seconds", (int)RequestHeaderTimeout.TotalSeconds));
+            RequestTimeout = TimeSpan.FromSeconds(ReadInt(config, "request_timeout_seconds", (int)RequestTimeout.TotalSeconds));
+            KeepAliveTimeout = TimeSpan.FromSeconds(ReadInt(config, "keep_alive_timeout_seconds", (int)KeepAliveTimeout.TotalSeconds));
+            MaxConcurrentConnections = ReadInt(config, "max_concurrent_connections", MaxConcurrentConnections);
         }
 
         /// <summary>
@@ -160,6 +183,21 @@ namespace Halcyon.ServiceHost
 
             if (ShutdownDrain < TimeSpan.Zero)
                 yield return "[" + Section + "] shutdown_drain_seconds must not be negative.";
+
+            if (MaxRequestHeaderBytes < 1024 || MaxRequestHeaderBytes > 1048576)
+                yield return "[" + Section + "] max_request_header_bytes must be from 1024 to 1048576.";
+
+            if (RequestHeaderTimeout < TimeSpan.FromSeconds(1) || RequestHeaderTimeout > TimeSpan.FromHours(1))
+                yield return "[" + Section + "] request_header_timeout_seconds must be from 1 to 3600.";
+
+            if (RequestTimeout < TimeSpan.Zero || RequestTimeout > TimeSpan.FromHours(1))
+                yield return "[" + Section + "] request_timeout_seconds must be from 0 (off) to 3600.";
+
+            if (KeepAliveTimeout < TimeSpan.FromSeconds(1) || KeepAliveTimeout > TimeSpan.FromHours(1))
+                yield return "[" + Section + "] keep_alive_timeout_seconds must be from 1 to 3600.";
+
+            if (MaxConcurrentConnections < 0 || MaxConcurrentConnections > 100000)
+                yield return "[" + Section + "] max_concurrent_connections must be from 0 (no limit) to 100000.";
         }
 
         private IEnumerable<string> TokenProblems(string key, string value, bool required)

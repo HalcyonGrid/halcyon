@@ -37,11 +37,15 @@ namespace Halcyon.ServiceHost
         }
 
         /// <summary>Adds the catch-all, routing and the token guard, and maps the health endpoints. The service maps its routes after this.</summary>
-        public void Use(WebApplication app, HealthState health)
+        /// <param name="requestTimeouts">Whether the request timeout is on: the timeout middleware runs after the token guard, so a stranger's
+        /// request is refused at once and only a request that is let in has a clock.</param>
+        public void Use(WebApplication app, HealthState health, bool requestTimeouts = false)
         {
             app.Use(CatchAll);
             app.UseRouting();
             app.Use(GuardToken);
+            if (requestTimeouts)
+                app.UseRequestTimeouts();
             MapHealth(app, HealthResponse.LivePath, HealthCheckKind.Live, health);
             MapHealth(app, HealthResponse.StartupPath, HealthCheckKind.Startup, health);
             MapHealth(app, HealthResponse.ReadyPath, HealthCheckKind.Ready, health);
