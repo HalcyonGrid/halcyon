@@ -203,34 +203,86 @@ namespace Halcyon.IntegrationTests
         {
             // Enough rows for the optimizer to have a reason to choose: 3000 friendships among 3000 users, one linked resident with a few friends.
             string marker = "plan" + Guid.NewGuid().ToString("N").Substring(0, 6);
-            Sql("SET SESSION cte_max_recursion_depth = 100000; INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) SELECT UUID(), CONCAT('" + marker + "', i), 'X', 'h', '', 1, 1 FROM n");
-            Sql("SET SESSION cte_max_recursion_depth = 100000; INSERT INTO userfriends (ownerID, friendID, friendPerms, datetimestamp) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) SELECT UUID(), UUID(), 1, 7777 FROM n");
-            Sql("ANALYZE TABLE users, userfriends, agents, im_links");
-            Guid resident = NewUser("Resident");
-            Link(resident, 1);
-
-            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            try
             {
-                connection.Open();
-                using (MySqlConnector.MySqlCommand command = connection.CreateCommand())
-                {
-                    command.CommandText = "EXPLAIN SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1 AND p.online = 1 ORDER BY l.avatarId, p.friendId LIMIT 1000";
-                    List<string> rows = new List<string>();
-                    using (MySqlConnector.MySqlDataReader reader = command.ExecuteReader())
-                    {
-                        while (reader.Read())
-                            rows.Add(Convert.ToString(reader["table"]) + ":" + Convert.ToString(reader["type"]) + ":" + Convert.ToString(reader["key"]));
-                    }
+                Sql("SET SESSION cte_max_recursion_depth = 100000; INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) SELECT UUID(), CONCAT('" + marker + "', i), 'X', 'h', '', 1, 1 FROM n");
+                Sql("SET SESSION cte_max_recursion_depth = 100000; INSERT INTO userfriends (ownerID, friendID, friendPerms, datetimestamp) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) SELECT UUID(), UUID(), 1, 7777 FROM n");
+                Sql("ANALYZE TABLE users, userfriends, agents, im_links");
+                Guid resident = NewUser("Resident");
+                Link(resident, 1);
 
-                    string text = string.Join(" | ", rows);
-                    TestContext.Out.WriteLine("PLAN " + text);
-                    Assert.That(rows.Where(r => r.StartsWith("a:")).Single(), Does.Not.Contain(":ALL:"), "the first friendship row is found by the owner id, not by scanning userfriends: " + text);
-                    Assert.That(rows.Where(r => r.StartsWith("b:")).Single(), Does.Not.Contain(":ALL:"), "and so is the opposite row: " + text);
+                using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+                {
+                    connection.Open();
+                    using (MySqlConnector.MySqlCommand command = connection.CreateCommand())
+                    {
+                        command.CommandText = "EXPLAIN SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_account_state AS a ON a.UUID = CONVERT(l.avatarId USING utf8mb3) AND a.blocked = 0 JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1 AND p.online = 1 ORDER BY l.avatarId, p.friendId LIMIT 1000";
+                        List<string> rows = new List<string>();
+                        using (MySqlConnector.MySqlDataReader reader = command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                                rows.Add(Convert.ToString(reader["table"]) + ":" + Convert.ToString(reader["type"]) + ":" + Convert.ToString(reader["key"]));
+                        }
+
+                        string text = string.Join(" | ", rows);
+                        TestContext.Out.WriteLine("PLAN " + text);
+                        Assert.That(rows.Where(r => r.StartsWith("a:")).Single(), Does.Not.Contain(":ALL:"), "the first friendship row is found by the owner id, not by scanning userfriends: " + text);
+                        Assert.That(rows.Where(r => r.StartsWith("b:")).Single(), Does.Not.Contain(":ALL:"), "and so is the opposite row: " + text);
+                    }
                 }
+
+            }
+            finally
+            {
+                Sql("DELETE FROM userfriends WHERE datetimestamp = 7777");
+                Sql("DELETE FROM users WHERE username LIKE '" + marker + "%'");
+            }
+        }
+
+        [Test]
+        public async Task TheLinkOfABlockedAccountIsNotPolledSoItsPhoneIsNotToldWhoIsOnline()
+        {
+            ImStore store = new ImStore(HalcyonDatabase.CoreConnectionString);
+            Guid blocked = NewUser("Blocked"), fine = NewUser("Fine"), friend = NewUser("Friend");
+            Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = '" + blocked + "'");
+            foreach (Guid resident in new[] { blocked, fine })
+            {
+                Friends(resident, friend, 1);
+                Link(resident, 1);
             }
 
-            Sql("DELETE FROM userfriends WHERE datetimestamp = 7777");
-            Sql("DELETE FROM users WHERE username LIKE '" + marker + "%'");
+            Friends(friend, blocked, 1);
+            Friends(friend, fine, 1);
+            Online(friend, true);
+
+            IReadOnlyList<OnlineFriend> rows = await store.GetOnlineFriendsOfLinkedAsync(null, null, 5000, None);
+
+            Assert.That(rows.Where(r => r.Friend == friend).Select(r => r.Avatar), Is.EqualTo(new[] { fine }), "the blocked account's link is skipped, as it is in the message path");
+        }
+
+        [Test]
+        public async Task AFullReadAlsoReturnsTheFriendsWhoAreOfflineOrHidTheirStatusWithTheirStateSoTheFirstPassAfterAStartCanSayWhatIsTrue()
+        {
+            ImStore store = new ImStore(HalcyonDatabase.CoreConnectionString);
+            Guid resident = NewUser("Resident"), online = NewUser("On"), away = NewUser("Away"), hides = NewUser("Hides");
+            foreach (Guid friend in new[] { online, away, hides })
+                Friends(resident, friend, 1);
+            Friends(online, resident, 1);
+            Online(online, true);
+            Friends(away, resident, 1);
+            Online(away, false);
+            Friends(hides, resident, 0);
+            Online(hides, true);
+            Link(resident, 1);
+
+            var onlyOnline = (await store.GetOnlineFriendsOfLinkedAsync(null, null, 5000, None)).Where(r => r.Avatar == resident).ToArray();
+            var everyone = (await store.GetOnlineFriendsOfLinkedAsync(null, null, 5000, None, onlineOnly: false)).Where(r => r.Avatar == resident).ToDictionary(r => r.Friend);
+
+            Assert.That(onlyOnline.Select(r => r.Friend), Is.EqualTo(new[] { online }));
+            Assert.That(everyone.Keys, Is.EquivalentTo(new[] { online, away, hides }));
+            Assert.That(everyone[online].Online, Is.True);
+            Assert.That(everyone[away].Online, Is.False);
+            Assert.That(everyone[hides].Online, Is.False, "logged in but did not grant the right: offline here");
         }
 
         [Test]

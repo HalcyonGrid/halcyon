@@ -45,6 +45,9 @@ namespace Halcyon.ImBridge.Xmpp
         private readonly Func<XElement, Task> m_handler;
         private readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> m_pings = new ConcurrentDictionary<string, TaskCompletionSource<bool>>();
         private volatile Connection m_current;
+
+        /// <summary>The socket of the connection this copy holds now, or null (the test that reads the keep-alive options back).</summary>
+        internal System.Net.Sockets.Socket CurrentSocket { get { return m_current?.Client.Client; } }
         private long m_pingCounter;
         private volatile bool m_worked;
 
@@ -148,6 +151,7 @@ namespace Halcyon.ImBridge.Xmpp
         {
             using (Connection connection = new Connection())
             {
+                TcpKeepAlive.Apply(connection.Client.Client, m_options.TcpKeepAlive);
                 using (CancellationTokenSource connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(stopping))
                 {
                     connectTimeout.CancelAfter(m_options.ConnectTimeout);

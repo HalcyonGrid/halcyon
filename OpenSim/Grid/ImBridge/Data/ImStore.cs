@@ -33,7 +33,7 @@ namespace Halcyon.ImBridge.Data
     internal sealed record PendingResult(PendingOutcome Outcome, ImLink Existing);
 
     /// <summary>A friend of a linked resident who is online and visible to that resident (<c>im_friend_presence</c>): the resident's avatar and phone account, the friend and its two name words.</summary>
-    internal sealed record OnlineFriend(Guid Avatar, string Account, Guid Friend, string First, string Last);
+    internal sealed record OnlineFriend(Guid Avatar, string Account, Guid Friend, string First, string Last, bool Online = true);
 
     /// <summary>A friendship as <c>im_friend_presence</c> shows it: the friend's name words and whether the resident may see the friend online right now.</summary>
     internal sealed record FriendState(Guid Friend, string First, string Last, bool Online);
@@ -333,12 +333,12 @@ namespace Halcyon.ImBridge.Data
         /// (the view <c>im_friend_presence</c> computes both the friendship and the right). Only online rows are read, so a pass costs what the online friends of linked residents cost, not
         /// the friend lists. The link's id is converted to the view's character set so the join can use the friends table's index.
         /// </summary>
-        public virtual async Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
+        public virtual async Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken, bool onlineOnly = true)
         {
             string cursor = afterAvatar == null ? String.Empty : " AND (l.avatarId > @avatar OR (l.avatarId = @avatar AND p.friendId > @friend))";
             await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
-            await using (MySqlCommand command = Command(connection, "SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) "
-                + "WHERE l.state = 1 AND p.online = 1" + cursor + " ORDER BY l.avatarId, p.friendId LIMIT @take"))
+            await using (MySqlCommand command = Command(connection, "SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname, p.online FROM im_links AS l JOIN im_account_state AS a ON a.UUID = CONVERT(l.avatarId USING utf8mb3) AND a.blocked = 0 "
+                + "JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1" + (onlineOnly ? " AND p.online = 1" : String.Empty) + cursor + " ORDER BY l.avatarId, p.friendId LIMIT @take"))
             {
                 if (afterAvatar != null)
                 {
@@ -357,7 +357,8 @@ namespace Halcyon.ImBridge.Data
                             reader.GetString(1),
                             Guid.Parse(Convert.ToString(reader.GetValue(2), CultureInfo.InvariantCulture)),
                             reader.GetString(3),
-                            reader.GetString(4)));
+                            reader.GetString(4),
+                            Convert.ToInt64(reader.GetValue(5), CultureInfo.InvariantCulture) != 0));
                     }
                 }
 

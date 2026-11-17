@@ -14,8 +14,9 @@
 #   * `imbridge`, the instant-message bridge: it holds the component stream, serves the regions' two offline URLs on 8011 (never published) and reaches the
 #     user server and the grid server on the shared network namespace like a region does (this namespace's 127.0.0.1 is trusted by the user server).
 #   * The regions' offline module is pointed at the bridge: `OfflineMessageService` is emptied (a region cannot use both it and `OfflineMessageURL`) and
-#     `OfflineMessageURL` is the bridge's address with the secret path segment. THE BUILT-IN OFFLINE SERVICE IS NOT USED while this overlay runs: the bridge
-#     answers for itself (offline_upstream = "none"): an IM for an avatar who is not logged in is sent to a linked phone and is otherwise not stored.
+#     `OfflineMessageURL` is the bridge's address with the secret path segment. The regions no longer reach the built-in offline service themselves: the bridge does,
+#     as its upstream (offline_upstream = "service", the service's address and token in the environment below). An IM for an avatar who is not logged in is stored
+#     there (and also sent to a linked phone, if there is one), so an avatar with no phone loses nothing; a region claims its messages at login through the bridge.
 #
 # It does not combine with compose.dev.yaml (the developer grid has no `net` container) and is not part of the default grid: a grid that does not want the
 # phone feature runs nothing new.
@@ -26,7 +27,10 @@
 #   HALCYON_XMPP_PUSH_TEST_PORT  TEST GRID ONLY: the stand-in push service's component listener, default 5276
 #
 # EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml, and is in the repository. A real grid sets its own (secrets, not this file)
-# and gives the phone-facing listener a certificate.
+# and gives the phone-facing listener a certificate. TEST GRID ONLY, also: HALCYON_BIND must stay 127.0.0.1 (set to 0.0.0.0 it publishes the PLAIN phone
+# listener and the invite page with these passwords); the bridge's database user is the grid's `halcyon` account with full DML (a real grid gives it the narrow grants of
+# docs/in-world-messaging.md 12.5: SELECT on mutelist and the two views, SELECT/INSERT/UPDATE/DELETE on im_links, nothing on users, agents or userfriends); and the server's
+# log carries the accounts' passwords once (CTL_ON_CREATE).
 
 x-ejabberd-image: &ejabberd-image
   # ghcr.io/processone/ejabberd:26.09, image created 2026-09-29, release 2026-09-30 (GPL-2.0 with the OpenSSL exception); the newest release when this
@@ -164,6 +168,9 @@ services:
       HALCYON__IMBRIDGE__BEHIND_TLS_PROXY: "true"
       HALCYON__IMBRIDGE__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
       HALCYON__IMBRIDGE__OFFLINE_SECRET: *offline-hook-secret
+      # The offline message service behind the bridge (the base grid's own service, on the shared network namespace) and the token the regions use for it.
+      HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_URL: http://127.0.0.1:8008
+      HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
       HALCYON__IMBRIDGE__SERVICE_AVATAR_ID: ${HALCYON_SERVICE_AVATAR_ID:-6f0d3b1c-3a52-4e0e-9a41-0b8c3f1d2e77}
       HALCYON__IMBRIDGE__XMPP_DOMAIN: im.test
       HALCYON__IMBRIDGE__XMPP_SERVER_HOST: ejabberd
@@ -197,6 +204,8 @@ services:
       db-init-core:
         condition: service_completed_successfully
       valkey:
+        condition: service_healthy
+      offlinemessages:
         condition: service_healthy
 
   # The regions send their offline IMs to the bridge, not to the offline message service (a region cannot use both). Nothing waits for the bridge: a
