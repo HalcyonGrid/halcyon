@@ -30,6 +30,7 @@ Where each process reads them:
 | Messaging server | `halcyon-messagingserver` | the environment only |
 | Inventory service | `halcyon-inventory` | `inventoryserver.toml`, then the environment and the command line |
 | Offline message service | `halcyon-offlinemessages` | `offlinemessages.toml`, then the environment and the command line; every service built on `Halcyon.ServiceHost` is `halcyon-` and its section in lower case unless its definition says otherwise |
+| Grid pages | `halcyon-gridpages` | `gridpages.toml`, then the environment and the command line (the built-in request metrics only; the pages add no instrument and no route) |
 | Aperture | `halcyon-aperture` | `aperture.toml`, then the environment |
 
 The admin API listener runs inside the simulator, the user server and the grid server and shares their export: its HTTP metrics are in

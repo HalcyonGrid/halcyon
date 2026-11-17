@@ -1,0 +1,21 @@
+# The grid pages process of the test grid (bin/gridpages.sample.toml lists every key; docs/grid-pages.md says what they do).
+# The token, the connection string, public_url and login_url come from the environment (HALCYON__GRIDPAGES__KEY, compose.yaml), so
+# none is in this file. The Halcyon processes of the grid share one network namespace, so the services are on 127.0.0.1.
+
+[GridPages]
+listen_address = "*"
+port = 8009
+grid_name = "Halcyon Test Grid"
+# The page files are read from /config/pages, a read-only mount of deploy/compose/config/gridpages/pages: edit a file there and
+# the next request after cache_seconds shows it. A page with no file there is the built-in one.
+content_dir = "/config/pages"
+status_services = [
+    "user=http://127.0.0.1:8002/health/ready",
+    "grid=http://127.0.0.1:8001/health/ready",
+    "messaging=http://127.0.0.1:8006/health/ready",
+    "inventory=http://127.0.0.1:8005/health/ready",
+    "aperture=http://127.0.0.1:8000/health/ready",
+    "offline-messages=http://127.0.0.1:8008/health/ready",
+    "region-a=http://127.0.0.1:9000/health/ready",
+    "region-b=http://127.0.0.1:9001/health/ready",
+]

@@ -35,7 +35,7 @@ namespace Halcyon.ContainerTests
         private const string CurlImage = "curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93";
 
         private static readonly string[] HalcyonServices =
-            { "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "region-a", "region-b" };
+            { "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b" };
 
         private string m_project;
         private int m_portShift;
@@ -61,7 +61,7 @@ namespace Halcyon.ContainerTests
             foreach (string output in new[]
             {
                 "Halcyon/debug/Halcyon.dll", "Halcyon.UserServer/debug/Halcyon.UserServer.dll", "Halcyon.GridServer/debug/Halcyon.GridServer.dll",
-                "Halcyon.MessagingServer/debug/Halcyon.MessagingServer.dll", "Halcyon.InventoryServer/debug/Halcyon.InventoryServer.dll", "Halcyon.OfflineMessages/debug/Halcyon.OfflineMessages.dll",
+                "Halcyon.MessagingServer/debug/Halcyon.MessagingServer.dll", "Halcyon.InventoryServer/debug/Halcyon.InventoryServer.dll", "Halcyon.OfflineMessages/debug/Halcyon.OfflineMessages.dll", "Halcyon.GridPages/debug/Halcyon.GridPages.dll",
                 "Halcyon.Aperture/debug/aperture.dll", "Halcyon.Database/debug/hc-database.dll",
             })
             {

@@ -22,3 +22,4 @@ bin/*
 !bin/aperture.sample.toml
 !bin/inventoryserver.sample.toml
 !bin/offlinemessages.sample.toml
+!bin/gridpages.sample.toml

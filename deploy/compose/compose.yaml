@@ -70,6 +70,9 @@ x-simulator-environment: &simulator-environment
   # was started with. No region waits for it: a region starts without it, and its module copes with it being away.
   HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: http://127.0.0.1:8008
   HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+  # The grid pages (brief 39): each region offers this address's /destinations as the viewer's destination guide; the user server
+  # publishes the page addresses in get_grid_info from the same setting (an explicit [GridInfo] key always wins).
+  HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
 
 services:
   # ---- the network the Halcyon processes share --------------------------------------------------
@@ -93,6 +96,9 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_APERTURE_PORT:-8000}:8000"
       # The inventory capabilities (the inventory service's viewer port; its internal port 8005 is not published).
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_INVENTORY_PORT:-8004}:8004"
+      # The grid pages (splash, terms, about, help, destinations, status): public, no token. Put a TLS-terminating proxy in front
+      # of this port on a grid anyone can reach (docs/grid-pages.md).
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_PAGES_PORT:-8009}:8009"
       # Region A and region B: HTTP, and the UDP port viewers connect to.
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000/udp"
@@ -211,6 +217,8 @@ services:
       # when no account has that name, so a restart changes nothing (docs/containers.md).
       HALCYON_TEST_PASSWORD: ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}
       HALCYON__USERSERVER__STARTUP_CONSOLE_COMMANDS_FILE: /config/startup_commands.txt
+      # get_grid_info carries welcome, about, help, tos and gridstatus from this (the grid pages service below).
+      HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ./config/grid/UserServer_Config.xml:/config/UserServer_Config.xml:ro
@@ -323,6 +331,35 @@ services:
       HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ./config/offlinemessages/offlinemessages.toml:/config/offlinemessages.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+
+  # ---- the grid pages: splash, terms, about, help, destinations and the grid status -----------------
+  # Stateless, so any number of copies may run behind a balancer (ADR 0032, docs/grid-pages.md). Its one port, 8009, is
+  # PUBLISHED (viewers' browsers fetch the pages with no token): on a grid anyone can reach, a TLS-terminating proxy that rate limits
+  # goes in front. Nothing waits for it and it waits only for the schema (the destination list and the counts read two tables, and
+  # leave themselves out when the database cannot be read). The content folder is a read-only mount: edit a file there and the next
+  # request after cache_seconds (10) shows it. The token is the host's (24 characters or more, from the environment or token_file) and
+  # guards only /gridpages/v1/service; the default below is a published throwaway like the other services'.
+  gridpages:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-gridpages:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+      HALCYON__GRIDPAGES__TOKEN: ${HALCYON_PAGES_TOKEN:-halcyon-test-pages-token}
+      HALCYON__GRIDPAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The Compose network is private and the published port is the operator's to put a proxy in front of: the plain-HTTP warning is answered.
+      HALCYON__GRIDPAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
+      HALCYON__GRIDPAGES__LOGIN_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8002
+      HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/gridpages/gridpages.toml:/config/gridpages.toml:ro
+      - ./config/gridpages/pages:/config/pages:ro
     healthcheck:
       interval: 5s
     stop_grace_period: 30s
