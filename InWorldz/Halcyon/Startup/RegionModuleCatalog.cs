@@ -121,7 +121,6 @@ namespace OpenSim
             typeof(OpenSim.Region.CoreModules.Avatar.Friends.FriendsModule),
             typeof(OpenSim.Region.CoreModules.Avatar.Gestures.GesturesModule),
             typeof(OpenSim.Region.CoreModules.Avatar.Gods.GodsModule),
-            typeof(OpenSim.Region.CoreModules.Avatar.Groups.GroupsModule),
             typeof(OpenSim.Region.CoreModules.Avatar.InstantMessage.InstantMessageModule),
             typeof(OpenSim.Region.CoreModules.Avatar.InstantMessage.MessageTransferModule),
             typeof(OpenSim.Region.CoreModules.Avatar.InstantMessage.OfflineMessageModule),

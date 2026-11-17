@@ -3,14 +3,13 @@ using Halcyon.Configuration;
 namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
-    /// What the [Groups] section says, read in one place for the groups module, group chat and the stub groups module, so
-    /// the three agree on which of them runs (brief 38, decision 2). Groups are on unless <c>Enabled = false</c>, and the
+    /// What the [Groups] section says, read in one place for the groups module and group chat, so
+    /// the two agree on whether groups run (brief 38, decision 2). Groups are on unless <c>Enabled = false</c>, and the
     /// store is the core database, the one string the region needs anyway: nothing has to be configured for groups to work.
     /// </summary>
     internal static class GroupsSettings
     {
         public const string FlexiGroups = "FlexiGroups";
-        public const string StubModule = "Default";
         public const string NativeProvider = "Native";
         public const string XmlRpcProvider = "XmlRpc";
         public const string MySqlType = "MySQL";
@@ -61,12 +60,6 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public static bool RunsFlexiGroups(IConfigSource source)
         {
             return Enabled(source) && Module(source) == FlexiGroups;
-        }
-
-        /// <summary>The stub with its one fake group, kept for tests: it never runs unless asked for by name.</summary>
-        public static bool RunsStub(IConfigSource source)
-        {
-            return Enabled(source) && Module(source) == StubModule;
         }
 
         private static string Get(IConfigSource source, string key, string fallback)

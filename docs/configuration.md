@@ -543,7 +543,7 @@ Groups, by the FlexiGroups module. **No setting is needed**: with no `[Groups]` 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `Enabled` | `true` | `false` turns groups off. |
-| `Module` | `FlexiGroups` | `FlexiGroups` runs the groups module; `Default` runs a stub with one fake group ("Halcyon Testing"), kept for tests and never the default. Any other value logs an error and turns groups off. |
+| `Module` | `FlexiGroups` | `FlexiGroups` is the only groups module. Any other value (the old stub module's `Default` included, which was removed) logs an error and turns groups off. |
 | `Provider` | `Native` | Where group data lives: `Native` (MySQL) or `XmlRpc`. Any other value stops the region. |
 | `XmlRpcServiceURL` | none | The XML-RPC groups service (provider `XmlRpc`). |
 | `XmlRpcDisableKeepAlive` | `false` | Do not reuse connections to that service. |

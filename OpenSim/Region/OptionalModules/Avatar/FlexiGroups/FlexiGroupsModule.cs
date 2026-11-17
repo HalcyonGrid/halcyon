@@ -100,9 +100,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             m_groupsEnabled = GroupsSettings.RunsFlexiGroups(config);
             if (!m_groupsEnabled)
             {
-                if (GroupsSettings.Enabled(config) && !GroupsSettings.RunsStub(config))
-                    m_log.ErrorFormat("[GROUPS]: [Groups] Module = \"{0}\" is not known; groups are off. The valid values are {1} and {2}.",
-                        GroupsSettings.Module(config), GroupsSettings.FlexiGroups, GroupsSettings.StubModule);
+                if (GroupsSettings.Enabled(config))
+                    m_log.ErrorFormat("[GROUPS]: [Groups] Module = \"{0}\" is not known; groups are off. The only valid value is {1}.",
+                        GroupsSettings.Module(config), GroupsSettings.FlexiGroups);
                 return;
             }
 
@@ -1736,7 +1736,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             // Need to send a group membership update to the client
             // UDP version doesn't seem to behave nicely.  But we're going to send it out here
             // with an empty group membership to hopefully remove groups being displayed due
-            // to the core Groups Stub
+            // to an earlier core groups module
             remoteClient.SendGroupMembership( new GroupMembershipData[0] );
 
             GroupMembershipData[] membershipData = m_groupData.GetAgentGroupMemberships(GetClientGroupRequestID(remoteClient), dataForAgentID).ToArray();
