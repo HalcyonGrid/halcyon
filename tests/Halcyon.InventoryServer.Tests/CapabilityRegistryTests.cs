@@ -490,6 +490,21 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public async Task ALifetimeTheStoreReportsAboveTheLeaseIsClampedToTheLease()
+        {
+            // A store that answers with more than a lease (a planted key, a changed lease) must not make the stale-serving window longer.
+            UUID cap = UUID.Random();
+            await m_store.SetAsync(cap, UUID.Random(), UUID.Random(), TimeSpan.FromDays(300));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null);
+
+            m_store.Down = true;
+            m_time.Advance(TimeSpan.FromSeconds(179));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null, "within the lease");
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.FindAsync(cap), "past the lease, whatever the store said");
+        }
+
+        [Test]
         public async Task ACapabilityTheCopyNeverHadIsUnavailableNotUnknownWhileTheStoreIsDown()
         {
             m_store.Down = true;

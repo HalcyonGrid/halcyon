@@ -271,6 +271,9 @@
     # "auto" (the default: the grid's shared store when [SharedStore] names one, this process's memory when it does not), "memory"
     #  (force this process only; development) or "resp" (require the shared store: without a [SharedStore] the API does not start).
     #token_store = "auto"
+    # Note: a [SharedStore] connection set for the whole grid (HALCYON__SHAREDSTORE__CONNECTION in every service's environment) also moves
+    #  the admin API's tokens and login throttle into the store for every process that hosts the API, and an unreachable store then stops
+    #  each of them at start-up. Set token_store = "memory" on a process that must not depend on it.
     # resp_connection and resp_connection_file are removed: the connection is [SharedStore] connection (below).
     #session_idle_minutes = 60
     #session_absolute_hours = 12

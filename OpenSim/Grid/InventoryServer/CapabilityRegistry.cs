@@ -420,6 +420,12 @@ namespace Halcyon.InventoryServer
 
         private CapabilityGrant Install(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan remaining, long now)
         {
+            // Never longer than a lease: a store that reports more (a planted key, a lease changed since) does not lengthen how long this
+            // copy serves from the cache while the store is away.
+            if (remaining > m_lease)
+                remaining = m_lease;
+            if (remaining < TimeSpan.Zero)
+                remaining = TimeSpan.Zero;
             long leaseEnds = now + ToTicks(remaining);
             return m_entries.Update(capabilityId, existing =>
             {

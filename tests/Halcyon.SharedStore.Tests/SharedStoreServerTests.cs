@@ -193,6 +193,50 @@ namespace Halcyon.SharedStore.Tests
         }
 
         [Test]
+        public async Task AnOutageIsOneWarningAndItsEndOneLineWhateverHappensInBetween()
+        {
+            // The real server going away and coming back on the same port: the client's own events and every failing operation feed one
+            // state, so there is one warning per outage (not one per ten seconds, not one per reconnect attempt) and one line when it ends.
+            int port = Servers.ClosedPort();
+            IContainer own = Servers.BuildOnPort(m_image, port);
+            await own.StartAsync();
+            using LogCapture log = new LogCapture();
+            using SharedStoreConnection connection = SharedStoreConnection.Open("127.0.0.1:" + port + Servers.Timeouts, SharedStoreFeatures.None, TimeProvider.System);
+            RedisKey key = SharedKeys.Registration.Key(Guid.NewGuid());
+            await connection.SetAsync(key, "x", TimeSpan.FromMinutes(5));
+            Assert.That(log.Warnings, Is.Empty);
+
+            await own.DisposeAsync();
+            DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(25);
+            while (DateTime.UtcNow < until)
+            {
+                try { await connection.GetAsync(key); } catch (SharedStoreUnavailableException) { }
+                await Task.Delay(500);                       // 25 s: the old limiter would have warned two or three times
+            }
+            Assert.That(log.Warnings, Has.Count.EqualTo(1), "one warning for the whole outage: " + String.Join(" | ", log.Warnings));
+            Assert.That(log.All, Does.Not.Contain(key.ToString()));
+
+            IContainer back = Servers.BuildOnPort(m_image, port);
+            await back.StartAsync();
+            try
+            {
+                for (int i = 0; i < 60; i++)
+                {
+                    try { await connection.GetAsync(key); break; } catch (SharedStoreUnavailableException) { await Task.Delay(500); }
+                }
+                await connection.GetAsync(key);
+                await connection.GetAsync(key);
+
+                Assert.That(log.Lines.Where(l => l.Contains("reachable again") || l.Contains("answers again")).ToList(), Has.Count.EqualTo(1), "one line when it ends: " + String.Join(" | ", log.Lines.Where(l => l.Contains("SHARED STORE"))));
+                Assert.That(log.Warnings, Has.Count.EqualTo(1), "and still only the one warning");
+            }
+            finally
+            {
+                await back.DisposeAsync();
+            }
+        }
+
+        [Test]
         public async Task AnOperationOnADisposedConnectionIsTheOneException()
         {
             SharedStoreConnection connection = Open();
