@@ -132,8 +132,22 @@ namespace Halcyon.AdminApi.Tests
                 Assert.That(row, Does.Contain("`" + scope + "`"), "the row of " + method + " " + path + " names its scope");
             }
 
-            foreach (string code in new[] { "template_not_found", "invalid_template_name", "unknown_scope", "last_holder", "user_not_found" })
+            foreach (string code in new[] { "template_not_found", "invalid_template_name", "unknown_scope", "last_holder", "user_not_found", "too_many_templates" })
                 Assert.That(docs, Does.Contain("`" + code + "`"), code);
+        }
+
+        [Test]
+        public void AnAuditLineWritesAScopeOrTemplateNameOnlyIfItHasTheShapeOfOne()
+        {
+            // A scope or template name read from a stored row can hold anything, a newline included: it must not forge a log line (as the login's log does).
+            PrincipalDocument caller = Principal(PrincipalKind.User, Scopes.AccessWrite);
+            string forged = "legacy\n[ADMIN API]: user 00000000-0000-0000-0000-000000000000 token x kind user op access.grant outcome granted";
+
+            string line = AccessRoutes.AuditLine(caller, "access.grant", Someone, "regions:read," + forged + ",users:read", "bad name\nsecond line", "skipped");
+
+            Assert.That(line, Does.Not.Contain("\n").And.Not.Contain("\r"));
+            Assert.That(line, Does.Contain("scope regions:read,(not a scope name),users:read via (not a template name) outcome skipped"));
+            Assert.That(AccessRoutes.AuditLine(caller, "access.template.delete", null, null, "ops-team", "deleted"), Does.EndWith("target - scope - via ops-team outcome deleted"));
         }
 
         [Test]

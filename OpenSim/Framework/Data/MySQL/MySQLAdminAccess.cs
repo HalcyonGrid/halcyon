@@ -11,7 +11,10 @@ namespace OpenSim.Data.MySQL
     /// <summary>One scope an account was granted (<c>adminapi_account_scopes</c>). <see cref="Via"/> names the template that granted it and is for people: nothing decides by it.</summary>
     public sealed record ScopeGrant(string Scope, DateTime GrantedUtc, Guid GrantedBy, string Via);
 
-    /// <summary>A holder of a scope. <see cref="Counts"/> is false for a blocked account or one that no longer exists, which does not count as a holder for <c>last_holder</c> (ADR 0036 point 4).</summary>
+    /// <summary>
+    /// A holder of a scope. <see cref="Counts"/> is true only for an account that exists, is not blocked <b>and holds <c>auth:login</c></b>: an account that cannot log in
+    /// cannot use a scope, so it is not a holder for <c>last_holder</c> (ADR 0036 point 4 and its second amendment, which overrules the first definition).
+    /// </summary>
     public sealed record ScopeHolder(Guid UserId, DateTime GrantedUtc, Guid GrantedBy, string Via, bool Counts);
 
     /// <summary>A custom role template as stored (<c>adminapi_role_templates</c> and its scopes).</summary>
@@ -27,6 +30,14 @@ namespace OpenSim.Data.MySQL
 
     /// <summary>What <see cref="MySQLAdminAccess.RemoveGuarded"/> did.</summary>
     public sealed record GuardedRemoval(IReadOnlyList<string> Removed, string LastHolderOf);
+
+    /// <summary><see cref="MySQLAdminAccess.PutTemplate"/> was asked to create a template when <see cref="MySQLAdminAccess.MaxCustomTemplates"/> exist already.</summary>
+    public sealed class TooManyTemplatesException : InvalidOperationException
+    {
+        public TooManyTemplatesException() : base("There are as many custom templates as there may be.")
+        {
+        }
+    }
 
     /// <summary>
     /// The admin API's grants and custom role templates in the core database (core upgrade 7, ADR 0036 point 3). It is in the
@@ -51,13 +62,32 @@ namespace OpenSim.Data.MySQL
 
         private const int MaxDeadlockRetries = 3;
 
-        // Scope names are compared as bytes in SQL: the columns are utf8mb4_unicode_520_ci, which ignores case and trailing spaces.
-        private const string ScopeIs = "scope = ?scope COLLATE utf8mb4_bin";
+        /// <summary>The most custom role templates there may be (a template is a few rows; a hundred is more than a grid has ever needed).</summary>
+        public const int MaxCustomTemplates = 100;
+
+        // Scope names are compared as bytes: the columns are utf8mb4_unicode_520_ci, which ignores case and trailing spaces. The plain comparison comes first so
+        // that the index on scope serves the lookup (a collation conversion alone would defeat it); the BINARY comparison then keeps only the exact spelling. (It is a function of the column on purpose: two equalities on one column are merged by the optimizer, and the stricter one would be dropped.)
+        private const string ScopeIs = "scope = ?scope AND BINARY scope = BINARY ?scope";
 
         private static void RequireScope(string scope)
         {
             if (!AdminScopes.CanBeHeld(scope))
                 throw new ArgumentException("That is not a scope an account may hold (it must be spelled exactly).", nameof(scope));
+        }
+
+        /// <summary>Runs a whole transaction again when a deadlock rolled it back (MySQLSimpleDB says to), a few times.</summary>
+        private static T Retrying<T>(Func<T> transaction)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    return transaction();
+                }
+                catch (MySqlException e) when (e.Number == 1213 && attempt < MaxDeadlockRetries)
+                {
+                }
+            }
         }
 
         private readonly ConnectionFactory m_connections;
@@ -107,6 +137,11 @@ namespace OpenSim.Data.MySQL
             if (via != null && (via.Length > AdminScopes.MaxTemplateNameLength || !AdminScopes.HasTemplateNameShape(via)))
                 throw new ArgumentException("The template name a grant records is a template's name: lower-case letters, digits and dashes, 2 to 32 characters.", nameof(via));
 
+            return Retrying(() => TryGrant(userId, wanted, grantedBy, via));
+        }
+
+        private (IReadOnlyList<string> Granted, IReadOnlyList<string> AlreadyHeld) TryGrant(Guid userId, string[] wanted, Guid grantedBy, string via)
+        {
             List<string> granted = new List<string>();
             List<string> held = new List<string>();
 
@@ -171,26 +206,31 @@ namespace OpenSim.Data.MySQL
             foreach (string scope in wanted)
                 RequireScope(scope);
 
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    return TryRemoveGuarded(userId, wanted);
-                }
-                catch (MySqlException e) when (e.Number == 1213 && attempt < MaxDeadlockRetries)
-                {
-                    // A deadlock rolled the whole transaction back: run all of it again (MySQLSimpleDB says so).
-                }
-            }
+            return Retrying(() => TryRemoveGuarded(userId, wanted));
         }
 
+        /// <summary>
+        /// Every guarded removal takes its locks in the same order: first the <c>auth:login</c> rows (who can log in decides who counts), then the holders of
+        /// each scope to check in scope order, each by user id. Two removals at once therefore wait for each other instead of both passing.
+        /// </summary>
         private GuardedRemoval TryRemoveGuarded(Guid userId, string[] wanted)
         {
             using (ISimpleDB conn = m_connections.GetConnection())
             using (ITransaction transaction = conn.BeginTransaction())
             {
-                List<string> removed = new List<string>();
-                foreach (string scope in wanted)
+                HashSet<Guid> loginHolders = LockLoginHolders(conn);
+
+                HashSet<string> held = new HashSet<string>(ReadGrants(conn, userId, false).Select(g => g.Scope).Where(AdminScopes.CanBeHeld), StringComparer.Ordinal);
+                string[] removing = wanted.Where(held.Contains).ToArray();
+                if (removing.Length == 0)
+                    return new GuardedRemoval(Array.Empty<string>(), null);
+
+                // Removing auth:login stops the account counting as a holder of everything else it holds as well, so each of those is checked too.
+                string[] toCheck = (removing.Contains(AdminScopes.AuthLogin, StringComparer.Ordinal) ? held.Union(removing) : removing)
+                    .OrderBy(s => s, StringComparer.Ordinal).ToArray();
+
+                // All the checks first, against the state as it is now, then the deletes: a refusal removes nothing, and the order of the scopes does not matter.
+                foreach (string scope in toCheck)
                 {
                     List<Guid> holders = new List<Guid>();
                     foreach (Dictionary<string, string> row in conn.QueryWithResults(
@@ -200,21 +240,34 @@ namespace OpenSim.Data.MySQL
                             holders.Add(holder);
                     }
 
-                    if (!holders.Contains(userId))
-                        continue;
-
-                    HashSet<Guid> counting = Counting(conn, holders);
+                    HashSet<Guid> counting = Counting(conn, holders, loginHolders);
                     if (counting.Contains(userId) && !counting.Any(h => h != userId) && IsAccountScope(scope))
                         return new GuardedRemoval(Array.Empty<string>(), scope);   // dispose rolls the transaction back
+                }
 
+                foreach (string scope in removing)
+                {
                     conn.QueryNoResults("DELETE FROM adminapi_account_scopes WHERE userId = ?user AND " + ScopeIs,
                         new Dictionary<string, object> { ["?user"] = Text(userId), ["?scope"] = scope });
-                    removed.Add(scope);
                 }
 
                 transaction.Commit();
-                return new GuardedRemoval(removed, null);
+                return new GuardedRemoval(removing, null);
             }
+        }
+
+        /// <summary>Locks the <c>auth:login</c> rows (all of them: a few) and returns who holds it.</summary>
+        private static HashSet<Guid> LockLoginHolders(ISimpleDB conn)
+        {
+            HashSet<Guid> holders = new HashSet<Guid>();
+            foreach (Dictionary<string, string> row in conn.QueryWithResults(
+                "SELECT userId FROM adminapi_account_scopes WHERE " + ScopeIs + " ORDER BY userId FOR UPDATE", new Dictionary<string, object> { ["?scope"] = AdminScopes.AuthLogin }))
+            {
+                if (Guid.TryParse(row["userId"], out Guid holder))
+                    holders.Add(holder);
+            }
+
+            return holders;
         }
 
         // Only a scope an account may hold can be "left with no holder": a stray row of a scope the code does not know has no one to grant it.
@@ -261,8 +314,11 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        /// <summary>The ids among <paramref name="holders"/> that still exist and are not blocked (the website's two markers).</summary>
-        private static HashSet<Guid> Counting(ISimpleDB conn, IReadOnlyList<Guid> holders)
+        /// <summary>
+        /// The ids among <paramref name="holders"/> that count as holders: they still exist, are not blocked (the website's two markers) and hold <c>auth:login</c>
+        /// (an account that cannot log in cannot use a scope). <paramref name="loginHolders"/> is who holds it when the caller has that already (and has locked it).
+        /// </summary>
+        private static HashSet<Guid> Counting(ISimpleDB conn, IReadOnlyList<Guid> holders, HashSet<Guid> loginHolders = null)
         {
             HashSet<Guid> counting = new HashSet<Guid>();
             const int batch = 200;
@@ -279,30 +335,60 @@ namespace OpenSim.Data.MySQL
                     if (Guid.TryParse(row["UUID"], out Guid id) && !PasswordVerifier.IsBlocked(row["passwordHash"], row["passwordSalt"], row["email"]))
                         counting.Add(id);
                 }
+
+                if (loginHolders == null)
+                {
+                    Dictionary<string, object> loginParms = new Dictionary<string, object>(parms) { ["?scope"] = AdminScopes.AuthLogin };
+                    HashSet<Guid> canLogIn = new HashSet<Guid>();
+                    foreach (Dictionary<string, string> row in conn.QueryWithResults(
+                        "SELECT userId FROM adminapi_account_scopes WHERE userId IN (" + String.Join(", ", parms.Keys) + ") AND " + ScopeIs, loginParms))
+                    {
+                        if (Guid.TryParse(row["userId"], out Guid id))
+                            canLogIn.Add(id);
+                    }
+
+                    counting.RemoveWhere(id => chunk.Contains(id) && !canLogIn.Contains(id));
+                }
             }
 
+            if (loginHolders != null)
+                counting.IntersectWith(loginHolders);
             return counting;
         }
 
         // ---- custom role templates ----
 
-        /// <summary>Every custom template, by name.</summary>
+        /// <summary>Every custom template, by name (there are at most <see cref="MaxCustomTemplates"/>).</summary>
         public IReadOnlyList<StoredRoleTemplate> Templates()
+        {
+            return Templates(0, MaxCustomTemplates + 1);
+        }
+
+        /// <summary>The custom templates by name, <paramref name="take"/> from <paramref name="skip"/>.</summary>
+        public IReadOnlyList<StoredRoleTemplate> Templates(int skip, int take)
         {
             using (ISimpleDB conn = m_connections.GetConnection())
             {
+                List<Dictionary<string, string>> headers = conn.QueryWithResults(
+                    "SELECT name, description, created, updated FROM adminapi_role_templates ORDER BY name LIMIT " + Math.Max(0, skip) + ", " + Math.Max(0, take));
                 Dictionary<string, List<string>> scopes = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-                foreach (Dictionary<string, string> row in conn.QueryWithResults("SELECT template, scope FROM adminapi_role_template_scopes ORDER BY template, scope"))
+                foreach (Dictionary<string, string> header in headers)
+                    scopes[header["name"]] = new List<string>();
+                if (headers.Count > 0)
                 {
-                    if (!scopes.TryGetValue(row["template"], out List<string> list))
-                        scopes[row["template"]] = list = new List<string>();
-                    list.Add(row["scope"]);
+                    Dictionary<string, object> parms = new Dictionary<string, object>();
+                    for (int i = 0; i < headers.Count; i++)
+                        parms["?n" + i] = headers[i]["name"];
+                    foreach (Dictionary<string, string> row in conn.QueryWithResults(
+                        "SELECT template, scope FROM adminapi_role_template_scopes WHERE template IN (" + String.Join(", ", parms.Keys) + ") ORDER BY template, scope", parms))
+                    {
+                        if (scopes.TryGetValue(row["template"], out List<string> list))
+                            list.Add(row["scope"]);
+                    }
                 }
 
-                return conn.QueryWithResults("SELECT name, description, created, updated FROM adminapi_role_templates ORDER BY name")
-                    .Select(row => new StoredRoleTemplate(row["name"], row["description"] ?? String.Empty,
-                        scopes.TryGetValue(row["name"], out List<string> list) ? list : new List<string>(), ParseTime(row["created"]), ParseTime(row["updated"])))
-                    .ToList();
+                return headers.Select(row => new StoredRoleTemplate(row["name"], row["description"] ?? String.Empty, scopes[row["name"]],
+                    ParseTime(row["created"]), ParseTime(row["updated"]))).ToList();
             }
         }
 
@@ -327,18 +413,35 @@ namespace OpenSim.Data.MySQL
             return new StoredRoleTemplate(header[0]["name"], header[0]["description"] ?? String.Empty, scopes, ParseTime(header[0]["created"]), ParseTime(header[0]["updated"]));
         }
 
-        /// <summary>Creates a custom template or replaces its description and scopes (the name and creation time stay). Changes no account.</summary>
+        /// <summary>
+        /// Creates a custom template or replaces its description and scopes (the name and creation time stay). Changes no account.
+        /// <exception cref="TooManyTemplatesException">A new template when <see cref="MaxCustomTemplates"/> exist already (two creations at once may overshoot by one each).</exception>
+        /// </summary>
         public void PutTemplate(string name, string description, IEnumerable<string> scopes)
+        {
+            string[] list = scopes.Distinct(StringComparer.Ordinal).ToArray();
+            Retrying(() =>
+            {
+                TryPutTemplate(name, description, list);
+                return 0;
+            });
+        }
+
+        private void TryPutTemplate(string name, string description, string[] scopes)
         {
             using (ISimpleDB conn = m_connections.GetConnection())
             using (ITransaction transaction = conn.BeginTransaction())
             {
+                if (conn.QueryWithResults("SELECT name FROM adminapi_role_templates WHERE name = ?name FOR UPDATE", new Dictionary<string, object> { ["?name"] = name }).Count == 0
+                    && Convert.ToInt32(conn.QueryWithResults("SELECT COUNT(*) AS n FROM adminapi_role_templates")[0]["n"], CultureInfo.InvariantCulture) >= MaxCustomTemplates)
+                    throw new TooManyTemplatesException();
+
                 conn.QueryNoResults(
                     "INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES (?name, ?description, UTC_TIMESTAMP(), UTC_TIMESTAMP()) "
                     + "ON DUPLICATE KEY UPDATE description = ?description, updated = UTC_TIMESTAMP()",
                     new Dictionary<string, object> { ["?name"] = name, ["?description"] = description ?? String.Empty });
                 conn.QueryNoResults("DELETE FROM adminapi_role_template_scopes WHERE template = ?name", new Dictionary<string, object> { ["?name"] = name });
-                foreach (string scope in scopes.Distinct(StringComparer.Ordinal))
+                foreach (string scope in scopes)
                 {
                     conn.QueryNoResults("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES (?name, ?scope)",
                         new Dictionary<string, object> { ["?name"] = name, ["?scope"] = scope });
@@ -359,6 +462,15 @@ namespace OpenSim.Data.MySQL
                 bool existed = conn.QueryNoResults("DELETE FROM adminapi_role_templates WHERE name = ?name", parms) > 0;
                 transaction.Commit();
                 return existed;
+            }
+        }
+
+        /// <summary>How many custom templates there are.</summary>
+        public int CountTemplates()
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return Convert.ToInt32(conn.QueryWithResults("SELECT COUNT(*) AS n FROM adminapi_role_templates")[0]["n"], CultureInfo.InvariantCulture);
             }
         }
 

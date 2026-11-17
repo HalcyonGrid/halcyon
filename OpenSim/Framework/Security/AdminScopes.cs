@@ -119,13 +119,29 @@ namespace Halcyon.Security
         }
 
         /// <summary>
-        /// Applying a template: the caller must hold <b>every scope on its list</b> (not only the ones the account lacks: what the account
-        /// already holds is no business of the caller's), or the whole request is refused. Scopes an account may not hold are the template's to
-        /// skip, but they are in the list here too: a caller who does not hold one is refused all the same.
+        /// Applying a template: the caller must hold <b>every scope on its list that an account may hold</b> (not only the ones the account lacks: what the
+        /// account already holds is no business of the caller's), or the whole request is refused. A name no account may hold (a stale entry, a scope a
+        /// later release dropped) is never granted, only skipped and reported, so it is left out of the check: nobody could hold it, and it would
+        /// make the template unusable through the API (ADR 0036, second amendment).
         /// </summary>
         public static IReadOnlyList<string> EscalationByApplying(IEnumerable<string> callerScopes, RoleTemplate template)
         {
-            return Escalates(callerScopes, template.Scopes);
+            return Escalates(callerScopes, template.Scopes.Where(CanBeHeld));
+        }
+
+        /// <summary>
+        /// Creating or replacing a custom template: the caller must hold every scope of <b>both</b> the old list (if there was a template) and the new one, so that
+        /// someone who could not apply a template cannot change what a better-placed applier will grant, and cannot strip a scope from one. Names no account may hold are left out.
+        /// </summary>
+        public static IReadOnlyList<string> EscalationByEditingTemplate(IEnumerable<string> callerScopes, IEnumerable<string> oldScopes, IEnumerable<string> newScopes)
+        {
+            return Escalates(callerScopes, (oldScopes ?? Array.Empty<string>()).Concat(newScopes ?? Array.Empty<string>()).Where(CanBeHeld));
+        }
+
+        /// <summary>Deleting a custom template: the caller must hold every scope of its list (names no account may hold are left out).</summary>
+        public static IReadOnlyList<string> EscalationByDeletingTemplate(IEnumerable<string> callerScopes, IEnumerable<string> oldScopes)
+        {
+            return Escalates(callerScopes, (oldScopes ?? Array.Empty<string>()).Where(CanBeHeld));
         }
 
         /// <summary>Granting one scope: the caller must hold it.</summary>

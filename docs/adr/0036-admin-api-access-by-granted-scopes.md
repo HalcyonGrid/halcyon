@@ -48,10 +48,11 @@ login, logoff and agent commit) only to tell a god-level change from any other a
    no join to `users` (the columns differ in character set: two statements, and a literal list, instead).
 4. **No escalation: the service-token rule, applied to grants.** A caller may grant a scope (alone or by applying a template) only if they hold it, and may remove
    one only if they hold it. Applying a template grants what the caller holds and **refuses the whole request** (`403 forbidden`, nothing granted) if the template
-   lists one they do not. Editing or creating a template grants nothing and needs only `access:write`. **No scope may be left with no holder**: a removal (of one
+   lists one they do not. Editing or creating a template grants nothing itself, but it decides what the next applier grants, so it needs `access:write` **and every scope of the old and the new list** (the second amendment of stage B reverses "needs only `access:write`"). **No scope may be left with no holder**: a removal (of one
    scope, or of every scope of an account) that would leave a scope an account may hold held by no account is refused, `409 last_holder`, whoever asks, and the
    check is made with the holders' rows locked, so two removals at once cannot both pass. A blocked account (the website's two markers, `PasswordVerifier.IsBlocked`)
-   and an account that no longer exists are not holders. Whether a holder can log in is not part of it: a holder without `auth:login` is a holder, and
+   and an account that no longer exists are not holders. ~~Whether a holder can log in is not part of it: a holder without `auth:login` is a holder~~ (overruled by the
+   second amendment of stage B: **a holder is an account that exists, is not blocked and holds `auth:login`**), and
    `auth:login` is a scope like the others, so the last account that holds it cannot lose it. The API can therefore never make a scope ungrantable.
 5. **Removing access revokes tokens; adding does not.** Removing a scope of an account revokes its tokens through `PrincipalInvalidation.User` (with the
    pending-revocation path for a token store that is away), never by patching a token; the next login reads the new set. That ends the service tokens the account
@@ -111,21 +112,57 @@ brief was silent, for the owner to accept:
   (decision 1). So a service token can neither grant `auth:login` nor apply a template that lists it, and that includes both built-in templates: the website's
   service token cannot hand out access; a person with a login does (or `hc-database`). A service token can hold `access:read` and `access:write` only if its creator
   does (the existing service-token rule, now with these two scopes in `Scopes.Grantable`).
-- **Order of checks.** A malformed id, template name or scope is `400`; then the no-escalation check, which needs no database (`403 forbidden`, nothing
-  changed, the answer names no scope, the audit line does); then the account (`404 user_not_found`); then the write. A scope that is not exactly spelled, or that no
-  account may hold, is `400 unknown_scope` and nothing is stored; an account that disappears between the check and the write is `404`.
+- **Order of checks** (made exact by the second amendment, below). A scope that is not exactly spelled, or that no account may hold, is `400 unknown_scope` and
+  nothing is stored; an account that disappears between the check and the write is `404`.
 - **The check and the grant use one read.** Applying reads the template once and uses that list for the check and for the grant, so a template replaced in
   between cannot give more than was checked; removing all removes exactly the scopes it checked (a scope granted in between stays).
 - **A stored name an account may not hold** (a stray row, or a template naming a scope the code later dropped) grants nothing and is not a scope the caller could
-  hold: removing all leaves such a row alone (`hc-database --access-remove all` takes it), and **a template that lists one cannot be applied through the API** (the
-  framework's rule asks for the template's full list) until it is edited. `hc-database` applies it and skips the name, saying so. Brief 43 removes the two
-  console scopes, which will make this visible for any custom template that lists them.
+  hold: removing all leaves such a row alone (`hc-database --access-remove all` takes it). ~~A template that lists one cannot be applied through the API~~
+  (reversed by the second amendment: apply skips the name, reports it and applies the rest).
 - **Idempotence.** Granting what is held, or removing what is not, is `200` with `changed: false` and revokes nothing. Applying is safe to repeat.
-- **Replacing a template** needs `access:write` only and reads no scope of the caller's: it grants nothing. The answer is `201` on create and `200` on replace.
+- **Replacing a template** ~~needs `access:write` only and reads no scope of the caller's~~ (reversed by the second amendment: it needs every scope of the old and the new
+  list). The answer is `201` on create and `200` on replace.
 - **The holders list** is by account id (no name lookup: the account routes of brief 11 give names), paged by `limit` (1 to 200, default 50) and `offset`, and says
   per holder whether it counts for `last_holder`.
 - **Brief 11 shares the `users` group name.** The group is one path segment and a server refuses a group given twice, so when brief 11 adds `/v1/users` it adds its
   routes to this group (or the access routes move into its group); nothing else changes.
+
+## Second amendment (stage B, after its fresh-context review)
+
+The review found no direct escalation; these are the decisions it led to (the owner's coordinator, 2026-11-17), and where one overrules an earlier line the line is
+struck through above.
+
+- **Editing and deleting a custom template need the scopes it lists.** A caller must hold every scope (that an account may hold) of the **old** list and of the **new**
+  list to create-or-replace, and of the old list to delete: a lower-privileged editor must not steer what a higher-privileged applier grants, nor strip a template it
+  could not use. (`AdminScopes.EscalationByEditingTemplate`, `EscalationByDeletingTemplate`.) The built-ins stay immutable. The old list is read before the write; two
+  editors racing can still change a list between that read and the write, which only a person holding both lists can do.
+- **A name no account may hold is never part of the escalation check of an apply.** Apply grants only what an account may hold and reports the rest in `skipped`, so
+  nothing is asked of the caller for a name that cannot be granted (`console:*` after brief 43 removes them, a stale entry). A template that lists one is applied
+  without it. (This reverses the stage B choice that such a template could not be applied through the API.)
+- **A holder is an account that exists, is not blocked and holds `auth:login`** (it cannot use a scope it cannot log in to use). This overrules session A's definition
+  (point 4 above, and decision 5 of its report). The consequence for the guard: removing `auth:login` from an account also makes it stop counting as a holder of every
+  other scope it holds, so `RemoveGuarded` checks each of those too (`409 last_holder` names the scope that would be left without a usable holder). All the checks are
+  made first, against the state as it is, and then the deletes: a refusal removes nothing. Every guarded removal takes its locks in one order (the `auth:login` rows,
+  then each scope's holders, by user id), so two of them at once wait for each other. `HoldersOf`'s `counts`, `CountHolders` and `hc-database`'s last-holder warning use
+  the same rule.
+- **What the answer says about revocation is true.** `PrincipalInvalidation.User` now says what happened (`RevocationOutcome`): `applied` (the marker is in the token
+  store: `revoked: true`), `recorded` (the store was away: recorded and retried within seconds, the old tokens work until then), `failed` (the invalidator threw: logged,
+  and the answer's note says the tokens are still valid and how to revoke them), `no_store` (this process has none). `revoked` is true only for `applied`; the new
+  `revocation` field carries the rest, and `not_needed` when nothing was removed.
+- **The audit line is safe for stored data.** A scope or template name that came from a stored row is written only if it has the shape of one
+  (`AdminScopes.LooksLikeAScope`, `HasTemplateNameShape`), else as a placeholder: a newline in a row cannot forge a line. A skipped name is audited as a placeholder too.
+- **The order of the checks, exactly.** Malformed ids, names and scopes are `400` first, everywhere. Then, per route:
+  - `PUT` and `DELETE /v1/users/{id}/scopes/{scope}`: **escalation (`403`) before the account's existence (`404 user_not_found`)**; nothing is read before the check.
+  - `POST /v1/users/{id}/scopes:apply`: the template's existence (`404 template_not_found`) comes first, because the check needs its list; then **escalation (`403`), then the
+    account's existence (`404 user_not_found`)**.
+  - `DELETE /v1/users/{id}/scopes` (remove all): **the account's existence (`404`) before escalation (`403`)**, because the check is made against what the account holds.
+  - `DELETE /v1/role-templates/{name}`: **the template's existence (`404`) before escalation (`403`)**, for the same reason.
+  - `PUT /v1/role-templates/{name}`: escalation (`403`) needs the old list if there is one, so it reads it; a template that does not exist is created (`201`), never `404`.
+  So a caller can learn whether an account exists from remove-all, and whether a template exists from delete, without holding the scopes; the other routes say `403` first.
+- **Storage hardening.** `Grant` and `PutTemplate` run again on a deadlock (as `RemoveGuarded` does). The template list is paged (`limit` 1 to 200, default 50, built-ins
+  first) and there are at most 100 custom templates (`409 too_many_templates`; two creations at once may overshoot by one each). The exact-spelling comparison of a scope
+  keeps the index on `scope` (`scope = ? AND BINARY scope = BINARY ?`: the plain equality seeks, the binary one filters), a test checks the plan, and a stray row
+  spelled differently is still not a holder.
 
 ## Consequences
 
