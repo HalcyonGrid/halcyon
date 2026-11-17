@@ -33,7 +33,6 @@ using Halcyon.Physics.Meshing;
 using JoltPhysicsSharp;
 using NUnit.Framework;
 using Halcyon.Framework;
-using Halcyon.Physics.Meshing;
 using ShapeType = Halcyon.Physics.Manager.ShapeType;
 
 namespace Halcyon.Physics.Tests
