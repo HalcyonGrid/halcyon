@@ -27,7 +27,7 @@ a region's HTTP listener 9000; Aperture's own default is 8000, the inventory ser
 Every process can export metrics over OTLP, to a receiver of the operator's choosing (`[Metrics] otlp_endpoint`, off by default; ADR 0038,
 [metrics.md](metrics.md)); nothing is scraped and no process serves a metrics page. The simulator exports, per region, frame time, time
 dilation, agents, objects, active scripts, UDP packets and unacknowledged bytes, plus script compile time and runtime errors, asset read
-and write time (Chattel) and HTTP request time; the user server (and a standalone simulator) exports logins by outcome, their duration and
+and write time (Chattel) and HTTP request time; the user server exports logins by outcome, their duration and
 logouts; Aperture exports its requests and the bytes it sent; every process exports the runtime's meters, and the ASP.NET Core ones
 (Aperture, the inventory service, the services on the service host, the admin API listener) the hosting and Kestrel meters, whose
 `http.server.request.duration` is the same instrument the older HTTP server of the simulator and the grid servers records. Every series
@@ -38,8 +38,8 @@ The admin API (ADR 0019), when a process enables it, has a listener of its own, 
 [configuration.md](configuration.md#adminapi), usage in [admin-api.md](admin-api.md)). It is the only way to administer a
 process from elsewhere: the remote console, the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) and the user server's JWTs are
 removed (ADR 0019 point 8). The simulator, the user server and the grid server host it; the messaging server does not, and is
-administered at its console. Each process serves the route groups for what it owns (`GET /v1/capabilities`): the user server and a
-standalone simulator `auth`, `tokens` and `console`; the grid server and a grid region `tokens` and `console`, and the
+administered at its console. Each process serves the route groups for what it owns (`GET /v1/capabilities`): the user server
+`auth`, `tokens` and `console` (and the account, access and region-definition routes); the grid server and a region `tokens` and `console`, and the
 `console` routes act on the console of the process that answers. The bearer tokens are kept in a store (`token_store`): in the
 process, or, for a grid, in a Valkey or Garnet server that every hosting process shares, so a login on the user server works on every
 region and a revoke is seen by all at once. The console routes are a transition bridge (ADR 0019 amendment): typed routes
@@ -50,7 +50,7 @@ follow in brief 43. The website toolkit's grid manager reaches a region through 
 
 | From → to | Protocol | What for |
 | --- | --- | --- |
-| Viewer → user server | XML-RPC over HTTP (`login_to_simulator`) | Login. In standalone mode the simulator answers this itself (`LLStandaloneLoginModule`). |
+| Viewer → user server | XML-RPC over HTTP (`login_to_simulator`) | Login, answered by the user server (a region only receives the viewer afterwards, through `expect_user`). |
 | User server → simulator | XML-RPC (`expect_user`, `logoff_user`), registered by `LLProxyLoginModule` on the region's HTTP server | Tells the region a viewer is coming and with which circuit code; later logs it off. |
 | Viewer ↔ simulator | The Linden UDP protocol, one socket per region (`LLUDPServer`); HTTP capabilities under `/CAPS/` on the region's HTTP server | The world: movement, objects, chat, inventory, uploads. |
 | Viewer → Aperture | HTTP, with a per-avatar capability URL (on a load balancer's address when `aperture_server_url` is set) | Texture and mesh download. |
@@ -67,10 +67,9 @@ follow in brief 43. The website toolkit's grid manager reaches a region through 
 | Simulator, user server, grid server, inventory service → shared store | RESP (StackExchange.Redis) to Valkey or Garnet, when `[SharedStore]` names one (ADR 0034); each consumer keeps its state in the process when it does not | The admin API's tokens, revocation markers and login-throttle counters, shared by every hosting process, which fail closed when the store is away (viewers and regions are unaffected); the inventory service's capability registrations, which a copy serves from a short cache and answers `503` for when the store is away and it has nothing cached. A grid that runs more than one copy of any service needs one. |
 | Simulator, Aperture → WHIP | The WHIP protocol over TCP, through Chattel and `Halcyon.Whip.Client` | Assets. Or local disk, through the same Chattel interface. |
 
-In standalone mode (`gridmode = false`, the default) there are no grid servers: `CommunicationsStartup` builds
-`CommunicationsLocal`, which keeps the user and grid services inside the simulator. In grid mode it builds
-`CommunicationsOGS1`, which is the XML-RPC client side of the rows above. Both implementations exist today (AGENTS.md,
-rule 2).
+The simulator always runs as a region of a grid: `CommunicationsStartup` builds `CommunicationsOGS1`, the XML-RPC client side of the
+rows above, and there is no other mode (standalone mode, with its `CommunicationsLocal`, was removed by ADR 0040). `CommunicationsManager`
+stays as the base class of the region's communications, the user server's and the test harness's.
 
 ## Scaling
 
@@ -131,7 +130,7 @@ Namespaces are still `OpenSim.*` and `InWorldz.*` (ADR 0012 merged only the asse
    | Step | `Initialize` | `PostInitialize` |
    | --- | --- | --- |
    | `RegionModulesStartup` | Registers `IRegionModulesController`; reads `[Modules]`; creates every shared module in the catalog that is not disabled and calls its `Initialize`. | Calls `PostInitialize` on the shared modules. |
-   | `CommunicationsStartup` | Builds the library folder and the communications manager (standalone or grid, above) and registers `IUserService`. | Subscribes to region creation. |
+   | `CommunicationsStartup` | Builds the library folder and the communications manager (`CommunicationsOGS1`, above) and registers `IUserService`. | Subscribes to region creation. |
    | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, the web server, or `adminapi`: the process's enabled definitions from the admin API, [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. A process with no enabled definition starts with no region and does none of this. |
    | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up), opens the token store (an unreachable RESP server stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |

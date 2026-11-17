@@ -15,7 +15,7 @@ give the answers one copy would, within those two bounds.
 
 A viewer learns the grid's pages from two places, and **nothing in either was built in** before this process:
 
-- **`get_grid_info`**, answered by the user server (and by every simulator in standalone mode) from `[GridInfo]`. The keys a viewer reads are `welcome` (the
+- **`get_grid_info`**, answered by the user server from `[GridInfo]` (it reports `mode: grid`; a region's own port does not answer it). The keys a viewer reads are `welcome` (the
   login-screen splash), `about`, `help`, `tos` and `gridstatus`. With `[GridPages] public_url` set each of those the grid did not set itself is filled in with
   the process's page; **a key the operator set always wins** ("a URL setting hosts it elsewhere", ADR 0033 point 6), even an empty one. `register` and
   `password` are not published: there are no such pages.

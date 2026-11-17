@@ -167,7 +167,7 @@ Not counted: the toolkit's web store of its own (gambling, banking policy pages)
 
 ## What a grid without the toolkit experiences, and the minimum that closes each gap
 
-Only the rows that are not Complete. "Experience" is what a standalone grid shows today; where it depends on what a viewer does
+Only the rows that are not Complete. "Experience" is what a grid with no website toolkit shows today; where it depends on what a viewer does
 with a missing URL, the row says "not tried in a viewer". The minimum is the basic version the owner described, not the toolkit's.
 
 | # | Experience today | Minimum viable | Size | Depends on |

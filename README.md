@@ -19,7 +19,7 @@ about what it is before depending on it.
 | --- | --- |
 | Build | .NET 11, SDK-style projects, eight assemblies. `mise run build` is clean on Linux. |
 | Tests | 91 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
-| Simulator | Starts standalone on Linux against MySQL, with assets on local disk and Jolt physics, creates its region and serves HTTP; this is checked by an integration test. Not yet run against a WHIP asset server, in grid mode, or with a viewer. |
+| Simulator | Starts as a region of a grid (the user, grid and messaging servers beside it; standalone mode is removed, ADR 0040) on Linux against MySQL, with assets on local disk or a WHIP server and Jolt physics, creates its region and serves HTTP; this is checked by integration tests and by headless viewer tests. |
 | Grid servers | Compile. Not yet started on .NET 11. |
 | Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `InWorldz/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the only engine ([ADR physics/0003](docs/physics/adr/0003-jolt-is-the-only-physics-engine.md)), used by the region directly ([ADR physics/0004](docs/physics/adr/0004-physics-abstractions-collapsed.md)); the old `physics` setting is ignored. What to check in a viewer is in [docs/physics-validation.md](docs/physics-validation.md). |
 | Windows | Not built or tested on this branch yet. |
@@ -74,8 +74,9 @@ description of a minimal setup.
 1. Create a working directory and copy `bin/Halcyon.sample.toml` into it as
    `Halcyon.toml`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
 2. Edit the connection strings (`storage_connection_string` for the region
-   database; `estate_connection_string`, `core_connection_string` and
-   `user_source` for the core database), and configure assets.
+   database; `estate_connection_string` and `core_connection_string` for the
+   core database), and configure assets. The simulator is a region of a grid: it also needs the user, grid and
+   messaging servers (see docs/developing.md).
 3. Put a region definition in `Regions/` (a `.toml` with a `[Region]` section, or the older `.xml`; see `share/RegionLoading`).
 4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
 
@@ -89,7 +90,7 @@ and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the sa
 The remote console and the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) are removed, and so are the JWTs. A running process is
 administered through the **admin API**: HTTP and JSON under `/v1`, on a listener of its own that is **off by default**
 (`[AdminApi] enabled = true`; `127.0.0.1:9701` unless `listen` says otherwise), with bearer tokens that can be revoked at once.
-A grid needs a Valkey or Garnet server for the tokens and the other shared state (`[SharedStore] connection`); a single standalone simulator can use the
+A grid needs a Valkey or Garnet server for the tokens and the other shared state (`[SharedStore] connection`); a single user server can use the
 default in-process store. [docs/admin-api.md](docs/admin-api.md) has the setup, `curl` and PowerShell examples,
 troubleshooting and an operator's checklist. A grid whose website toolkit used the old remote admin must change its grid
 manager: [docs/website-toolkit/admin-api.md](docs/website-toolkit/admin-api.md) says how.

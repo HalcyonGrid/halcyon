@@ -267,7 +267,7 @@ A **region definition** is a row of `region_definitions` (core upgrade 8, [datab
 serves (`sim_name`, `internal_ip_port`, ...). The routes ([routes](#routes), the `regions` group) create, read, search, update and delete definitions; `GET /v1/regions/by-port/{port}` is how a region
 process reads its own. They are **definitions, not running regions**: a region process reads its definition when it starts, so changing or deleting a row changes nothing in a region that is already
 running, and nothing here touches a region's content, the grid server's own record of it or an estate. (Taking a running region offline and bringing a defined one online is brief 43's `/v1/running-regions`,
-a process's own, never a row.) Served where `auth` is: the user server and a standalone simulator. `scaling: shared-state` (rows in the core database, tokens in the shared store): any number of copies serve the same definitions.
+a process's own, never a row.) Served where `auth` is: the user server alone (ADR 0040: a region serves no accounts). `scaling: shared-state` (rows in the core database, tokens in the shared store): any number of copies serve the same definitions.
 
 - **The fields.** `name` (2 to 32 characters, the width of the grid server's `regions.regionName`: letters, digits, spaces and punctuation of the Basic Multilingual Plane; **no** control, line-separator, format (zero-width,
   bidirectional), private-use, unassigned or non-character code point, no white space at either end, and **not starting with `$`**, which the simulator's configuration reader would replace by the environment variable of
@@ -330,7 +330,7 @@ definition this version cannot read, an answer for another port, an enabled defi
 builds with anything but what the definition says, and definitions on more than one external host with no `adminapi_host` stop the start, with the reason in the log and the token never in it (a region's name is logged only
 when the API would accept it). At most 1 MiB of an answer is read. An `http` address that is not this machine's gets one warning that the token crosses the network in the clear. **An API that is away is asked again** (a connection error, a timeout, `5xx`,
 `429`): waits of 1, 2, 4, 8 and 15 seconds, up to `adminapi_attempts` requests, which also covers a grid whose user server is still starting. A disabled definition is skipped with an `Info` line. In a grid the API is the user
-server's (the region and the user server share a RESP token store, so a token made on one works on the other); the standalone simulator serves the same routes, but reads its own regions from files.
+server's (the region and the user server share a RESP token store, so a token made on one works on the other).
 
 ```sh
 # on the administrator's side: define the region, then make the token its process holds
@@ -406,8 +406,7 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 
 Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users`, `scopes` and `regions`; the account
-routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, the access
-routes, the account routes, the region definitions, `tokens` and `console`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
+routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** and a **grid region** serve `tokens` and `console`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -554,7 +553,7 @@ is not a flood of log lines. A failed login is not part of this: it has its own 
 - **`auto`** (the default): the shared store when the process has one (`[SharedStore]` names it), this process's memory when it
   does not. The log says which at start-up.
 - **`memory`**: inside the process, whatever `[SharedStore]` says. Tokens vanish when it stops, and no other process sees them. It is
-  for **one standalone simulator** (or a single user server) while you try the API. **It is not for a grid, and not for several
+  for **a single user server** while you try the API. **It is not for a grid, and not for several
   copies of a service**: a token made by one process is unknown to the next, so an operator who logs in on one copy is refused on
   another, a revoke reaches one copy only, and a service token made on a region is gone at that region's first restart. With no
   `[SharedStore]`, `auto` is this, and the process logs "Token store: in this process" as a reminder.
@@ -690,7 +689,7 @@ one address (each process's console is its own). Behind a proxy every login come
 
 ## Examples
 
-Run these against a process whose API is on: a standalone simulator (`[AdminApi] enabled = true`), or the user server of a grid
+Run these against a process whose API is on: the user server of a grid (`[AdminApi] enabled = true`), or a region for the `tokens` and `console` routes
 (for the Compose grid the address is `http://net:9701` from inside the network, or a published port). The account must hold
 `auth:login` ([what a login gets](#what-a-login-gets)).
 
@@ -775,7 +774,7 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | What you see | Why, and what to do |
 | --- | --- |
 | Nothing listens on the address | `enabled` is false (the log says "Off"), or a start-up problem stopped the whole process (a `[ADMIN API]` fatal line names the setting: the address, a missing certificate, `token_store = "resp"` with no connection, a connection that carries a password in a settings file), or the RESP server could not be reached at start-up. Two processes cannot share an address: each needs its own `listen` |
-| `GET /v1/capabilities` does not list `console`, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve only `tokens` and `console`, so `POST /v1/auth/login` goes to the user server (or a standalone simulator) |
+| `GET /v1/capabilities` does not list `console`, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve only `tokens` and `console`, so `POST /v1/auth/login` goes to the user server |
 | **`503` on everything but `/v1/health`, and `/v1/health` says `down`**: the **store is down** | The API fails closed. Check the Valkey or Garnet server and the network to it; the log says "Lost the connection to the RESP token store" and, when it is back, "reachable again". Viewers and regions are not affected. A store that is full under `noeviction` also refuses writes (`503`): raise `maxmemory` or find what filled it |
 | `503` with `Retry-After: 1` on a login | This process is already checking its limit of logins (`login_max_pending`), or the account's permissions changed while the token was being issued: try again |
 | `503` on `GET /v1/console/stream` | Sixteen streams are already open on that process; close one |

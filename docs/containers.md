@@ -2,8 +2,8 @@
 
 Halcyon publishes one container image per service, so a grid can be run with Docker Compose (or, from the next
 stage of the work, Kubernetes) instead of from an archive or a package. The decisions are in
-[ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md). **Grid mode only**: there is no image for a
-standalone simulator, and no `.deb`, PPA or installer.
+[ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md). **Grid mode only**: the simulator runs only as a region of a grid
+(standalone mode is removed, ADR 0040), so there is no all-in-one image, and no `.deb`, PPA or installer.
 
 To try them, start with the Compose test grid: [deploy/compose/README.md](../deploy/compose/README.md). To work on the
 code with a grid running, the developer grid runs the same grid from your build output:
