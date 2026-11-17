@@ -268,7 +268,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
-                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text", "core 6 offline-messages", "core 7 adminapi-access-by-granted-scopes", "core 8 region-definitions", "core 9 im-links" }));
+                Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text", "core 6 offline-messages", "core 7 adminapi-access-by-granted-scopes", "core 8 region-definitions", "core 9 im-links", "core 10 im-account-state" }));
         }
 
         [Test]

@@ -83,6 +83,12 @@ namespace Halcyon.ImBridge
             });
         }
 
+        /// <summary>The warning for an admin API that is on while the shared store is not: null when there is nothing to say.</summary>
+        internal static string AdminApiWarning(ImBridgeSettings settings, System.Collections.Generic.IDictionary<string, string> environment)
+        {
+            return null;
+        }
+
         internal static void MapRoutes(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder app, ImBridgeRuntime runtime)
         {
             // Behind the token like everything but the health endpoints and the two offline routes. Neither looks at the XMPP server or the database.

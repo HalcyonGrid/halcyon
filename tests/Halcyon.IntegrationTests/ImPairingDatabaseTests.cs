@@ -373,7 +373,7 @@ namespace Halcyon.IntegrationTests
                 await world.FromPhone("are you there?", contact);
 
                 Assert.That(world.Delivered, Is.Empty);
-                Assert.That(world.LastNotice, Is.EqualTo("Not delivered."), "nothing that says it is a mute");
+                Assert.That(world.LastNotice, Is.Null, "no reply at all, as the region does for a muted sender");
 
                 Sql("DELETE FROM mutelist WHERE AgentID = '" + world.Recipient + "' AND MuteID = '" + world.Sender + "'");
                 await world.FromPhone("hello", contact);

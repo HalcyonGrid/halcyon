@@ -73,6 +73,18 @@ namespace Halcyon.ImBridge.Messaging
             return Safe(() => m_counters.TryCountAsync("f-" + Hash(source ?? String.Empty), Hour, m_settings.PairingFloodPerHour, cancellationToken));
         }
 
+        /// <summary>Counts one <c>status</c>, <c>unlink</c>, <c>help</c> (or any other word) to the service avatar against <c>command_rate_per_minute</c>.</summary>
+        public Task<bool> TryCommandAsync(Guid avatar, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Counts one IM for a phone from this sender (per sender and recipient, and per recipient).</summary>
+        public Task<bool> TryInboundAsync(Guid sender, Guid recipient, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
         private static async Task<bool> Safe(Func<Task<bool>> count)
         {
             try
@@ -122,6 +134,12 @@ namespace Halcyon.ImBridge.Messaging
 
         /// <summary>Forgets a remembered key.</summary>
         Task ForgetAsync(string key, CancellationToken cancellationToken);
+
+        /// <summary>Whether <paramref name="key"/> is remembered (read only).</summary>
+        Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken);
+
+        /// <summary>Remembers <paramref name="key"/> for <paramref name="lifetime"/>, whether or not it was.</summary>
+        Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken);
     }
 
     /// <summary>Counters in this copy's memory, on the injected clock. Expired entries are dropped (at most once a minute), so the table is bounded by what was counted within the longest window.</summary>
@@ -183,6 +201,19 @@ namespace Halcyon.ImBridge.Messaging
             return Task.CompletedTask;
         }
 
+        public Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken)
+        {
+            lock (m_lock)
+                return Task.FromResult(m_entries.TryGetValue(key, out var entry) && entry.Expires > Now);
+        }
+
+        public Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
+        {
+            lock (m_lock)
+                m_entries[key] = (Now + (long)lifetime.TotalSeconds, 1);
+            return Task.CompletedTask;
+        }
+
         private void Prune(long now)
         {
             if (now - m_lastPrune < 60)
@@ -224,6 +255,16 @@ namespace Halcyon.ImBridge.Messaging
         public async Task ForgetAsync(string key, CancellationToken cancellationToken)
         {
             await m_connection.DeleteAsync(SharedKeys.ImRate.Key(key), cancellationToken).ConfigureAwait(false);
+        }
+
+        public Task<bool> IsMarkedAsync(string key, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task MarkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
         }
     }
 

@@ -105,6 +105,15 @@ namespace Halcyon.ImBridge
         /// </summary>
         public int PairingFloodPerHour { get; set; } = 60;
 
+        /// <summary><c>status</c>, <c>unlink</c> and <c>help</c> (and any other word) to the service avatar an avatar may send a minute (<c>command_rate_per_minute</c>, 20); the rest are dropped without a reply.</summary>
+        public int CommandRatePerMinute { get; set; } = 20;
+
+        /// <summary>IMs one avatar may send one linked phone a minute (<c>inbound_rate_per_pair_per_minute</c>, 30); the rest are dropped silently.</summary>
+        public int InboundRatePerPairPerMinute { get; set; } = 30;
+
+        /// <summary>IMs one linked phone may be sent a minute by all avatars together (<c>inbound_rate_per_recipient_per_minute</c>, 120); the rest are dropped silently.</summary>
+        public int InboundRatePerRecipientPerMinute { get; set; } = 120;
+
         /// <summary>How often each copy sweeps expired pending links and revokes links of blocked accounts (<c>sweep_interval_seconds</c>, 60).</summary>
         public int SweepIntervalSeconds { get; set; } = 60;
 

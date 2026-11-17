@@ -339,12 +339,12 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public async Task ARecipientWhoMutedTheSenderGetsNothingAndThePhoneIsToldOnlyThatItWasNotDelivered()
+        public async Task ARecipientWhoMutedTheSenderGetsNothingAndThePhoneIsToldNothingAtAllAsTheRegionDoes()
         {
             await FromPhone(Phone("dave.muter@" + Component, "please?"));
 
             Assert.That(m_region.Messages, Is.Empty);
-            Assert.That(Text(Sent.Single()), Is.EqualTo("Not delivered."), "nothing that says the sender was muted");
+            Assert.That(Sent, Is.Empty, "a muted sender is dropped silently: no reply that says it was a mute, and none that says it was not");
         }
 
         [Test]

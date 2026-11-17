@@ -19,12 +19,12 @@ namespace Halcyon.ImBridge.Messaging
         private readonly Dictionary<string, Task> m_chains = new Dictionary<string, Task>();
         private readonly string m_failure;
 
-        public SerialQueue(string failureLine)
+        public SerialQueue(string failureLine, int maxPending = int.MaxValue)
         {
             m_failure = failureLine;
         }
 
-        public void Enqueue(string key, Func<Task> work)
+        public void Enqueue(string key, Func<Task> work, string label = null)
         {
             lock (m_lock)
             {
