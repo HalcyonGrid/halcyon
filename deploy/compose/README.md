@@ -102,6 +102,17 @@ secrets: `HALCYON_VALKEY_PASSWORD`, default `halcyon-test-valkey`, set in the en
 reads it in `HALCYON__ADMINAPI__RESP_CONNECTION` (`valkey:6379,password=...`, which is accepted only from the environment).
 A real deployment sets its own password, from a secret, keeps `noeviction`, and keeps the server on a private network.
 
+## Metrics (the `metrics` profile)
+
+Off unless asked. `mise run grid:up:metrics` (or `docker compose -f deploy/compose/compose.yaml --profile metrics up --wait`) also starts
+Prometheus 3 with its OTLP receiver and Grafana with Prometheus as its data source and one starter dashboard (`Halcyon overview`):
+Prometheus on **9090** (`HALCYON_PROMETHEUS_PORT`) and Grafana on **3000** (`HALCYON_GRAFANA_PORT`; user `admin`, a throwaway password,
+`HALCYON_GRAFANA_PASSWORD`, default `halcyon-test-grafana`), on `127.0.0.1` unless `HALCYON_BIND`. Every Halcyon service pushes its
+metrics to the receiver (`HALCYON__METRICS__OTLP_ENDPOINT`; `HALCYON_METRICS_ENDPOINT=` turns it off); without the profile the push
+fails quietly and costs nothing. `mise run grid:down` stops the profile's services too. The catalog, the settings and what each series
+means are in [docs/metrics.md](../../docs/metrics.md); the images are pinned to a tag and a digest, and Grafana's first start can take
+a couple of minutes on a busy machine (it migrates its database).
+
 ## Two copies of the inventory service behind a balancer
 
 An optional overlay runs the inventory service as two copies behind HAProxy, the way a grid that wants it scaled would
