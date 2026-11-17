@@ -615,6 +615,66 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(third.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
         }
 
+        private static async Task<HttpStatusCode> LoginFrom(AuthFixture auth, string name, string password, params string[] forwardedFor)
+        {
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/login") { Content = System.Net.Http.Json.JsonContent.Create(new { name, password }) };
+            if (forwardedFor.Length > 0)
+                request.Headers.TryAddWithoutValidation("X-Forwarded-For", forwardedFor);
+            using HttpResponseMessage response = await auth.Http.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        [Test]
+        public async Task Login_BehindATrustedProxyTheThrottleCountsTheClientNotTheProxy()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 2));
+            auth.Login.TrustedProxies = TrustedProxies.Parse("127.0.0.1");
+
+            Assert.That(await LoginFrom(auth, "A One", "x", "203.0.113.7"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await LoginFrom(auth, "B Two", "x", "203.0.113.7"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.7"), Is.EqualTo(HttpStatusCode.TooManyRequests), "that client has used its two failures");
+            Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.8"), Is.EqualTo(HttpStatusCode.OK), "another client behind the same proxy is untouched");
+        }
+
+        [Test]
+        public async Task Login_AClientCannotPickItsAddressThroughAProxyThatAppends()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 2));
+            auth.Login.TrustedProxies = TrustedProxies.Parse("127.0.0.1");
+
+            // The client writes a fresh address each time; the proxy appends the real one (203.0.113.7), which is the rightmost and counts.
+            Assert.That(await LoginFrom(auth, "A One", "x", "198.51.100.1, 203.0.113.7"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await LoginFrom(auth, "B Two", "x", "198.51.100.2, 203.0.113.7"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "198.51.100.3, 203.0.113.7"), Is.EqualTo(HttpStatusCode.TooManyRequests));
+        }
+
+        [Test]
+        public async Task Login_AHeaderFromAPeerThatIsNotAProxyIsIgnored()
+        {
+            foreach (string proxies in new[] { "192.0.2.1", "" })
+            {
+                using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 2));
+                auth.Login.TrustedProxies = TrustedProxies.Parse(proxies);
+
+                Assert.That(await LoginFrom(auth, "A One", "x", "203.0.113.7"), Is.EqualTo(HttpStatusCode.Unauthorized));
+                Assert.That(await LoginFrom(auth, "B Two", "x", "203.0.113.8"), Is.EqualTo(HttpStatusCode.Unauthorized));
+                Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.9"), Is.EqualTo(HttpStatusCode.TooManyRequests),
+                    "the connection's own address counts, whatever the header says (trusted_proxies [" + proxies + "])");
+            }
+        }
+
+        [Test]
+        public async Task Login_ATrustedProxyThatSendsNoUsableHeaderIsOneUnknownAddress()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 2));
+            auth.Login.TrustedProxies = TrustedProxies.Parse("127.0.0.1");
+
+            Assert.That(await LoginFrom(auth, "A One", "x"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await LoginFrom(auth, "B Two", "x", "unknown"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "not an address"), Is.EqualTo(HttpStatusCode.TooManyRequests), "all of them count together, as one address");
+            Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.8"), Is.EqualTo(HttpStatusCode.OK), "a call that does name its client is not in that bucket");
+        }
+
         [Test]
         public async Task Login_ASuccessForgetsThePairsFailures()
         {

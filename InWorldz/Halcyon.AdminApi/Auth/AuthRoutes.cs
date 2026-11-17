@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Tokens;
+using OpenSim.Framework;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -74,7 +76,7 @@ namespace Halcyon.AdminApi.Auth
             AdminLogin.Outcome outcome;
             try
             {
-                outcome = await login.LoginAsync(body.Name, body.Password, context.Connection.RemoteIpAddress, store);
+                outcome = await login.LoginAsync(body.Name, body.Password, ClientAddress(context, login.TrustedProxies), store);
             }
             catch (TokenStoreUnavailableException)
             {
@@ -97,6 +99,20 @@ namespace Halcyon.AdminApi.Auth
                 return Error(StatusCodes.Status401Unauthorized, ApiErrors.InvalidCredentials, "The name or password is wrong, or the account may not use the admin API.");
 
             return TypedResults.Ok(NewTokenResult.Of(outcome.Issued));
+        }
+
+        /// <summary>
+        /// The address the login's throttle counts: the connection's, or, from a peer in <paramref name="proxies"/>, the client its
+        /// forwarded-for header names (<see cref="ForwardedAddress.Resolve"/>, the same rule as the user server's handlers; a trusted proxy that
+        /// names no client gives the unknown address, one bucket for all of them).
+        /// </summary>
+        internal static IPAddress ClientAddress(HttpContext context, TrustedProxies proxies)
+        {
+            IPAddress peer = context.Connection.RemoteIpAddress;
+            if (peer == null || proxies == null || proxies.Count == 0)
+                return peer;
+
+            return ForwardedAddress.Resolve(new IPEndPoint(peer, context.Connection.RemotePort), context.Request.Headers[ForwardedAddress.HeaderName].ToArray(), proxies).Endpoint.Address;
         }
 
         private static async Task<Results<Ok<RevokeResult>, JsonHttpResult<ApiError>>> Logout(HttpContext context, ITokenStore store)

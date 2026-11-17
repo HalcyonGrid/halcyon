@@ -75,7 +75,7 @@ that serves the login. **If the API is behind a reverse proxy or a load balancer
 for everyone, and it does not read forwarded headers (so a client cannot choose the address it is counted under): everyone
 then shares one address and one (name, address) pair, so anyone who can reach the login can lock the administrator's
 name out for the window. (`[UserServer] trusted_proxies`, handoff brief 35 stage 2, gives the **viewer** login and the user
-server's trust-guarded calls the real client address; **this login is not changed** and still counts the connection's own address.)
+server's trust-guarded calls the real client address; the admin API login served by the user server counts it too, through the same list.)
 Put the login behind a proxy that rate-limits per client and raise the two limits, or reach the login directly (from the
 administrators' network). A service token is not affected by any of this.
 

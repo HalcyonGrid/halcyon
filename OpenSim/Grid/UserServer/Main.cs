@@ -195,7 +195,7 @@ namespace OpenSim.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
             System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup> adminApiGroups = new System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup>
             {
-                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
+                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies }),
                 Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
             };

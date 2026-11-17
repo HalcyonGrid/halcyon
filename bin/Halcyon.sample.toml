@@ -244,7 +244,7 @@
     #throttle_viewer_logins = true
     # The throttle's limits (docs/security.md "Throttled logins"). Failures of one name from one address, and of one address
     #  whatever the name, in the window; behind a reverse proxy every login comes from the proxy's address unless the user server lists
-    #  the proxy in [UserServer] trusted_proxies (the viewer login then counts the client's address, from X-Forwarded-For); the admin API's login still counts the proxy's,
+    #  the proxy in [UserServer] trusted_proxies (the viewer login then counts the client's address, from X-Forwarded-For); the user server's admin API login counts it too (other processes' admin API logins still count the proxy's),
     #  so raise those limits (or turn the throttle off) there. Each key is checked at start-up.
     #throttle_viewer_name_failures = 20
     #throttle_viewer_address_failures = 120

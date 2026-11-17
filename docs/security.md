@@ -148,8 +148,10 @@ anyone would let an attacker pick the address it is counted under), all your use
 counts everyone's failures together, and the pair (name, address) is the same for everyone, which means **someone behind the same
 proxy can lock any name out for the window**: then either list the proxy, or raise `throttle_viewer_address_failures` and
 `throttle_viewer_name_failures` to what a whole grid's typos can reach and rate-limit per client at the proxy, or set
-`throttle_viewer_logins = false`. **The admin API's login is not changed**: it is its own listener, reads its own connection's
-address (`HttpContext.Connection.RemoteIpAddress`) and still counts a proxy in front of it as one address; its limits are the two
+`throttle_viewer_logins = false`. **The admin API's login served by the user server uses the same list**: its throttle counts the client's address through the same
+rule (`AuthRoutes.ClientAddress`, `ForwardedAddress.Resolve`), so a proxy in front of the user server's admin API listener must be in
+`trusted_proxies` too. (The simulator's and the grid server's admin API listeners have no such setting and count the connection's
+own address.) Its limits are the two
 `throttle_admin_*` keys.
 
 **What this does not stop.** Guessing a password from many addresses at once (a botnet) is *slowed*, by the delay and by
@@ -165,7 +167,7 @@ as well as for one that is gone. The admin API's login awaits the store and fail
 The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
 every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
 never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy that is **not** listed in
-`trusted_proxies`, and behind any proxy for the admin API's login, every login comes from the proxy's address, so the failures of
+`trusted_proxies`, and behind any proxy for the admin API's login on a process other than the user server, every login comes from the proxy's address, so the failures of
 everyone count together: someone guessing passwords through the proxy can make others wait for the window, and, because the pair
 (name, address) is then the same for everyone, *an attacker behind the same proxy can lock the owner out of that name*. That is the
 residual of the design behind an unlisted proxy; rate-limit at the proxy as well.
@@ -238,7 +240,7 @@ balancer or a layer-4 one that preserves the address.
 `10.0.100.1`, and an IPv6 peer matches only a line that is a prefix of its text (`::1`, `fe80:`). A list of ranges would be a separate
 decision. `trusted_proxies` itself is matched on bits (`10.1.0.0/16` does not match `10.2.0.1`).
 
-**Not changed.** The admin API's own login reads its Kestrel connection's address, not this header. Per-call keys in place of IP trust
+**Also changed:** the admin API's login on the user server throttles by this address (the log's refusal lines of the API still print the connection's address). **The unknown address is kept on purpose** (owner decision): a login from a trusted proxy that sent no usable header is not refused, but its ban check, throttle bucket and stored address are the unknown address `255.255.255.255`, never the proxy's, so nothing can reach a trust-guarded handler through it. **Not changed.** Per-call keys in place of IP trust
 (the audit's other option: each of the 31 handlers would check the grid keys, and every caller, the regions' `OGS1*` classes and the
 messaging server, would send them) were **not done**: they change every caller and the XML-RPC contract.
 
