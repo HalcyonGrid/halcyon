@@ -217,7 +217,15 @@ namespace Halcyon.IntegrationTests.Viewer
             IConfig messaging = config.Configs["Messaging"] ?? config.AddConfig("Messaging");
             messaging.Set("OfflineMessageService", OfflineServiceUrl);
             messaging.Set("OfflineMessageToken", OfflineToken);
+
+            // Where the grid pages would be reached (brief 39): the region offers <public_url>/destinations as the destination guide. No process listens here;
+            // what the harness checks is what the capability says, not what a viewer does with it.
+            IConfig pages = config.Configs["GridPages"] ?? config.AddConfig("GridPages");
+            pages.Set("public_url", GridPagesPublicUrl);
         }
+
+        /// <summary>The <c>[GridPages] public_url</c> every simulator of this world is given.</summary>
+        public const string GridPagesPublicUrl = "http://pages.viewer-tests.invalid:8009";
 
         /// <summary>
         /// Starts a second (or third) simulator in this world, with a region of its own, for a test that needs a setting the
