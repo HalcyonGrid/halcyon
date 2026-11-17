@@ -71,8 +71,6 @@ namespace OpenSim
         protected string proxyUrl;
         protected int proxyOffset = 0;
         
-        public string userStatsURI = String.Empty;
-
         protected bool m_autoCreateClientStack = true;
 
         /// <summary>
@@ -268,9 +266,6 @@ namespace OpenSim
                 string pidFile = startupConfig.GetString("PIDFile", String.Empty);
                 if (!String.IsNullOrEmpty(pidFile))
                     CreatePIDFile(pidFile);
-                
-                userStatsURI = startupConfig.GetString("Stats_URI", String.Empty);
-
             }
 
             base.StartupSpecific();
@@ -731,91 +726,6 @@ namespace OpenSim
             public string Path
             {
                 get { return "/simstatus/"; }
-            }
-        }
-
-        /// <summary>
-        /// Handler to supply the current extended status of this sim
-        /// Sends the statistical data in a json serialization 
-        /// </summary>
-        public class XSimStatusHandler : IStreamedRequestHandler
-        {
-            public string Name { get { return "XSimStatusHandler"; } }
-            public string Description { get { return String.Empty; } }
-
-            OpenSimBase m_opensim;
-            string osXStatsURI = String.Empty;
-        
-            public XSimStatusHandler(OpenSimBase sim)
-            {
-                m_opensim = sim;
-                osXStatsURI = Util.SHA1Hash(sim.osSecret);
-            }
-            
-            public byte[] Handle(string path, Stream request,
-                                 OSHttpRequest httpRequest, OSHttpResponse httpResponse)
-            {
-                return Encoding.UTF8.GetBytes(m_opensim.StatReport(httpRequest));
-            }
-
-            public string ContentType
-            {
-                get { return "text/plain"; }
-            }
-
-            public string HttpMethod
-            {
-                get { return "GET"; }
-            }
-
-            public string Path
-            {   
-                // This is for the OpenSim instance and is the osSecret hashed
-                get { return "/" + osXStatsURI + "/"; }
-            }
-        }
-
-        /// <summary>
-        /// Handler to supply the current extended status of this sim to a user configured URI
-        /// Sends the statistical data in a json serialization 
-        /// If the request contains a key, "callback" the response will be wrappend in the 
-        /// associated value for jsonp used with ajax/javascript
-        /// </summary>
-        public class UXSimStatusHandler : IStreamedRequestHandler
-        {
-            public string Name { get { return "UXSimStatusHandler"; } }
-            public string Description { get { return String.Empty; } }
-
-            OpenSimBase m_opensim;
-            string osUXStatsURI = String.Empty;
-        
-            public UXSimStatusHandler(OpenSimBase sim)
-            {
-                m_opensim = sim;
-                osUXStatsURI = sim.userStatsURI;
-                
-            }
-            
-            public byte[] Handle(string path, Stream request,
-                                 OSHttpRequest httpRequest, OSHttpResponse httpResponse)
-            {
-                return Encoding.UTF8.GetBytes(m_opensim.StatReport(httpRequest));
-            }
-
-            public string ContentType
-            {
-                get { return "text/plain"; }
-            }
-
-            public string HttpMethod
-            {
-                get { return "GET"; }
-            }
-
-            public string Path
-            {   
-                // This is for the OpenSim instance and is the user provided URI 
-                get { return "/" + osUXStatsURI + "/"; }
             }
         }
 

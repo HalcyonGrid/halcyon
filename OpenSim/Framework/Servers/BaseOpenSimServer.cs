@@ -621,19 +621,6 @@ namespace OpenSim.Framework.Servers
             
         }
 
-        public string StatReport(OSHttpRequest httpRequest)
-        {
-            // If we catch a request for "callback", wrap the response in the value for jsonp
-            if( httpRequest.QueryString["callback"] != null)
-            {
-                return httpRequest.QueryString["callback"] + "(" + m_stats.XReport((DateTime.Now - m_startuptime).ToString() , VersionInfo.FullVersion ) + ");";
-            } 
-            else 
-            {
-                return m_stats.XReport((DateTime.Now - m_startuptime).ToString() , VersionInfo.FullVersion );
-            }
-        }
-           
         protected void RemovePIDFile()
         {
             if (!String.IsNullOrEmpty(m_pidFile))
