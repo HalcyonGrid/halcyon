@@ -74,6 +74,12 @@ namespace Halcyon.ImBridge.Messaging
             return Safe(() => m_counters.TryCountAsync("f-" + Hash(source ?? String.Empty), Hour, m_settings.PairingFloodPerHour, cancellationToken));
         }
 
+        /// <summary>Counts one presence request (a <c>subscribe</c> or a <c>probe</c>) of an account against <c>presence_requests_per_minute</c>.</summary>
+        public Task<bool> TryPresenceAsync(string account, CancellationToken cancellationToken)
+        {
+            return Safe(() => m_counters.TryCountAsync("pr-" + Part(account), Minute, m_settings.PresenceRequestsPerMinute, cancellationToken));
+        }
+
         /// <summary>Counts one <c>status</c>, <c>unlink</c>, <c>help</c> (or any other word) to the service avatar against <c>command_rate_per_minute</c>.</summary>
         public Task<bool> TryCommandAsync(Guid avatar, CancellationToken cancellationToken)
         {

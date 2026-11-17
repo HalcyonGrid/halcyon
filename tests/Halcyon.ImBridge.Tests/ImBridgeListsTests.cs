@@ -86,10 +86,11 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(overlay, Does.Contain("/offline-hook/"));
             Assert.That(overlay, Does.Contain("delete_old_messages"), "the scheduled queue cleanup");
 
-            // What is published: the phone's client port and the invite page, and nothing else of the server's.
+            // What is published: the phone's client port and the invite page, and (TEST GRID ONLY, marked as such) the stand-in push service's listener; nothing else of the server's.
             string[] published = Regex.Matches(overlay, "(?m)^\\s*-\\s*\"\\$\\{HALCYON_BIND:-127\\.0\\.0\\.1\\}:[^\"]+\"").Select(m => m.Value).ToArray();
-            Assert.That(published, Has.Length.EqualTo(2));
-            Assert.That(String.Concat(published), Does.Contain(":5222\"").And.Contain(":5280\""));
+            Assert.That(published, Has.Length.EqualTo(3));
+            Assert.That(String.Concat(published), Does.Contain(":5222\"").And.Contain(":5280\"").And.Contain(":5276\""));
+            Assert.That(overlay, Does.Contain("TEST GRID ONLY: the listener of the stand-in push service"), "the third one is a test's and says so");
             Assert.That(String.Concat(published), Does.Not.Contain("5275").And.Not.Contain("5281").And.Not.Contain("8011"));
         }
 
@@ -107,6 +108,11 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(yml, Does.Contain("token_expire_seconds: 600"));
             Assert.That(yml, Does.Contain("allow_modules:").And.Contain("mod_invites"));
             Assert.That(yml, Does.Contain("module: ejabberd_service"));
+
+            // Push (XEP-0357) leaves the sender and the text out of the notification, and its keep-alive module has the stream management it needs.
+            Assert.That(Regex.IsMatch(yml, "(?m)^  mod_push:\\s*\\n    include_sender: false\\s*\\n    include_body: false"), Is.True, "a push says only that something arrived");
+            Assert.That(Regex.IsMatch(yml, "(?m)^  mod_push_keepalive:"), Is.True);
+            Assert.That(Regex.IsMatch(yml, "(?m)^  mod_stream_mgmt:"), Is.True, "mod_push_keepalive needs it");
 
             // Each api_permissions entry for the two dedicated accounts lists one command, and nothing allows an ip range.
             Assert.That(yml, Does.Contain("- generate_invite_with_username").And.Contain("- delete_old_messages"));

@@ -199,6 +199,41 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ThePollQueryReadsTheFriendsTableByItsIndexNotByAScanOfItEveryPass()
+        {
+            // Enough rows for the optimizer to have a reason to choose: 3000 friendships among 3000 users, one linked resident with a few friends.
+            string marker = "plan" + Guid.NewGuid().ToString("N").Substring(0, 6);
+            Sql("SET SESSION cte_max_recursion_depth = 100000; INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) SELECT UUID(), CONCAT('" + marker + "', i), 'X', 'h', '', 1, 1 FROM n");
+            Sql("SET SESSION cte_max_recursion_depth = 100000; INSERT INTO userfriends (ownerID, friendID, friendPerms, datetimestamp) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) SELECT UUID(), UUID(), 1, 7777 FROM n");
+            Sql("ANALYZE TABLE users, userfriends, agents, im_links");
+            Guid resident = NewUser("Resident");
+            Link(resident, 1);
+
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlConnector.MySqlCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "EXPLAIN SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1 AND p.online = 1 ORDER BY l.avatarId, p.friendId LIMIT 1000";
+                    List<string> rows = new List<string>();
+                    using (MySqlConnector.MySqlDataReader reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                            rows.Add(Convert.ToString(reader["table"]) + ":" + Convert.ToString(reader["type"]) + ":" + Convert.ToString(reader["key"]));
+                    }
+
+                    string text = string.Join(" | ", rows);
+                    TestContext.Out.WriteLine("PLAN " + text);
+                    Assert.That(rows.Where(r => r.StartsWith("a:")).Single(), Does.Not.Contain(":ALL:"), "the first friendship row is found by the owner id, not by scanning userfriends: " + text);
+                    Assert.That(rows.Where(r => r.StartsWith("b:")).Single(), Does.Not.Contain(":ALL:"), "and so is the opposite row: " + text);
+                }
+            }
+
+            Sql("DELETE FROM userfriends WHERE datetimestamp = 7777");
+            Sql("DELETE FROM users WHERE username LIKE '" + marker + "%'");
+        }
+
+        [Test]
         public async Task OneFriendshipIsReadByTheTwoAvatarsAsTheViewShowsItAndANonFriendIsNull()
         {
             ImStore store = new ImStore(HalcyonDatabase.CoreConnectionString);

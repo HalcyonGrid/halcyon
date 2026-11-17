@@ -102,6 +102,9 @@ namespace Halcyon.IntegrationTests.Viewer
         public int SimulatorPort { get; private set; }
         public Guid RegionId { get; private set; }
 
+        /// <summary>The grid server's address, for a process that calls it as a region does (the instant-message bridge).</summary>
+        public string GridServerUrl { get { return "http://127.0.0.1:" + m_grid.Endpoints.GridServerPort + "/"; } }
+
         /// <summary>The login URI to give a viewer: the user server's.</summary>
         public string LoginUri { get { return m_grid.LoginUri; } }
 

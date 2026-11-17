@@ -328,16 +328,58 @@ namespace Halcyon.ImBridge.Data
 
         // ---- presence (brief 41 stage 2 item 2) --------------------------------------------------------------------------------------------------------
 
-        /// <summary>One friend of a linked resident who is online and may be seen online by that resident, from the view <c>im_friend_presence</c>.</summary>
-        public virtual Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
+        /// <summary>
+        /// The online friends of the residents whose link is active, a page at a time in (avatar id, friend id) order after the cursor: each is a friend the resident may see online right now
+        /// (the view <c>im_friend_presence</c> computes both the friendship and the right). Only online rows are read, so a pass costs what the online friends of linked residents cost, not
+        /// the friend lists. The link's id is converted to the view's character set so the join can use the friends table's index.
+        /// </summary>
+        public virtual async Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            string cursor = afterAvatar == null ? String.Empty : " AND (l.avatarId > @avatar OR (l.avatarId = @avatar AND p.friendId > @friend))";
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, "SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) "
+                + "WHERE l.state = 1 AND p.online = 1" + cursor + " ORDER BY l.avatarId, p.friendId LIMIT @take"))
+            {
+                if (afterAvatar != null)
+                {
+                    command.Parameters.AddWithValue("@avatar", afterAvatar.Value.ToString());
+                    command.Parameters.AddWithValue("@friend", (afterFriend ?? Guid.Empty).ToString());
+                }
+
+                command.Parameters.AddWithValue("@take", take);
+                List<OnlineFriend> rows = new List<OnlineFriend>();
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        rows.Add(new OnlineFriend(
+                            Guid.Parse(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture)),
+                            reader.GetString(1),
+                            Guid.Parse(Convert.ToString(reader.GetValue(2), CultureInfo.InvariantCulture)),
+                            reader.GetString(3),
+                            reader.GetString(4)));
+                    }
+                }
+
+                return rows;
+            }
         }
 
         /// <summary>The friendship of <paramref name="owner"/> with <paramref name="friend"/> as the view <c>im_friend_presence</c> shows it, or null when the two are not friends.</summary>
-        public virtual Task<FriendState> GetFriendAsync(Guid owner, Guid friend, CancellationToken cancellationToken)
+        public virtual async Task<FriendState> GetFriendAsync(Guid owner, Guid friend, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
+            await using (MySqlCommand command = Command(connection, "SELECT username, lastname, online FROM im_friend_presence WHERE ownerId = @owner AND friendId = @friend"))
+            {
+                command.Parameters.AddWithValue("@owner", owner.ToString());
+                command.Parameters.AddWithValue("@friend", friend.ToString());
+                await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                        return null;
+                    return new FriendState(friend, reader.GetString(0), reader.GetString(1), Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture) != 0);
+                }
+            }
         }
 
         /// <summary>Records that an IM crossed the bridge for this avatar's link, with the database's clock.</summary>

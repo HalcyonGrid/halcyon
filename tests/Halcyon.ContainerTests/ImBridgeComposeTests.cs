@@ -28,6 +28,7 @@ namespace Halcyon.ContainerTests
 
         private const int XmppPort = 25222;
         private const int InvitePort = 25280;
+        private const int PushTestPort = 25276;
         private const string Domain = "im.test";
         private const string Component = "avatars.im.test";
         private const string OfflineSecret = "halcyon-test-offline-hook-secret-0123456789";
@@ -62,6 +63,8 @@ namespace Halcyon.ContainerTests
             env.AppendLine("HALCYON_XMPP_PORT=" + XmppPort);
             env.AppendLine("HALCYON_XMPP_INVITE_PORT=" + InvitePort);
             env.AppendLine("HALCYON_IMBRIDGE_PING_SECONDS=3");
+            env.AppendLine("HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS=5");
+            env.AppendLine("HALCYON_XMPP_PUSH_TEST_PORT=" + PushTestPort);
             string tag = Environment.GetEnvironmentVariable("HALCYON_TAG");
             if (!string.IsNullOrEmpty(tag))
                 env.AppendLine("HALCYON_TAG=" + tag);
@@ -315,6 +318,75 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(8)]
+        public void PushIsEnabledByAPhoneAndTheServerHandsAFakePushServiceANotificationWithNoSenderAndNoText()
+        {
+            MakeAccounts();
+            using (TestComponent push = new TestComponent("127.0.0.1", PushTestPort, "push.im.test", "halcyon-test-fake-push-secret"))
+            {
+                using (TestPhone phone = NewPhone())
+                {
+                    phone.LogIn(SharedAccounts[0], "phone-password-0");
+                    phone.EnableStreamManagement();
+                    Assert.That(phone.EnablePush("push.im.test", "test-node-0001"), Is.EqualTo("result"), "XEP-0357 enable is accepted\n" + Logs("ejabberd"));
+                }   // the phone goes away without a goodbye: the app is closed, the server keeps its session for resumption
+
+                // A message for the phone's avatar reaches the bridge; the bridge sends it to the phone's account, which is not connected.
+                ProcessResult saved = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", SaveMessageBody(TestUser, "Test User", Sender, "private text secret-body-text-push"),
+                    "http://net:8011/offline-hook/" + OfflineSecret + "/SaveMessage/");
+                Assert.That(saved.Output, Does.Contain("<boolean>true</boolean>"), saved.Output + Logs("imbridge"));
+
+                XElement notification = push.WaitFor(e => e.Name.LocalName == "iq" && e.Descendants().Any(d => d.Name.LocalName == "notification"), TimeSpan.FromSeconds(20));
+                Assert.That(notification, Is.Not.Null, "the fake push service was told nothing\n" + string.Join("\n", push.Received) + Logs("ejabberd"));
+
+                string text = notification.ToString(SaveOptions.DisableFormatting);
+                TestContext.Out.WriteLine("PUSH " + text);
+                Assert.That(text, Does.Contain("test-node-0001"), "the node the app named");
+                string[] fields = notification.Descendants().Where(d => d.Name.LocalName == "field").Select(d => (string)d.Attribute("var")).ToArray();
+                Assert.That(fields, Does.Contain("message-count"));
+                Assert.That(fields, Does.Not.Contain("last-message-sender"), "include_sender: false");
+                Assert.That(fields, Does.Not.Contain("last-message-body"), "include_body: false");
+                Assert.That(text, Does.Not.Contain("secret-body-text-push"), "the text is not in the push");
+                Assert.That(text, Does.Not.Contain("test.user"), "nor is the sender's contact address");
+                Assert.That(text, Does.Not.Contain("Test User"));
+            }
+        }
+
+        [Test, Order(9)]
+        public void AFriendIsShownToAPhoneThatSubscribesAndTheBridgeTellsItWhenTheFriendLogsOut()
+        {
+            MakeAccounts();
+            // The linked avatar (Phone Sender) and Test User are friends both ways, each granting the other the right to see them online; Test User is logged in according to the agents table.
+            Mysql("INSERT IGNORE INTO userfriends (ownerID, friendID, friendPerms, datetimestamp) VALUES ('" + Sender + "', '" + TestUser + "', 1, 1), ('" + TestUser + "', '" + Sender + "', 1, 1)");
+            Mysql("DELETE FROM agents WHERE UUID = '" + TestUser + "'");
+            Mysql("INSERT INTO agents (UUID, sessionID, secureSessionID, agentIP, agentPort, agentOnline, loginTime, logoutTime, currentRegion, currentHandle, currentPos) VALUES ('" + TestUser + "', UUID(), UUID(), '127.0.0.1', 9000, 1, 1, 0, '00000000-0000-0000-0000-000000000000', 0, '<1,1,1>')");
+
+            using (TestPhone phone = NewPhone())
+            {
+                phone.LogIn(SharedAccounts[0], "phone-password-0");
+
+                // A friend of a linked avatar who is online: the poll may tell this phone before it asked. Whether the server delivers presence from a contact the phone never subscribed to is a fact to
+                // record, not to assert: it is written to the test output and in docs/in-world-messaging.md.
+                XElement unsolicited = phone.ReadUntil(e => e.Name.LocalName == "presence" && ((string)e.Attribute("from") ?? "").StartsWith("test.user@"), TimeSpan.FromSeconds(12));
+                TestContext.Out.WriteLine("UNSOLICITED-PRESENCE-DELIVERED " + (unsolicited != null));
+
+                phone.SendPresence("test.user@" + Component, "subscribe");
+                XElement subscribed = phone.ReadUntil(e => e.Name.LocalName == "presence" && (string)e.Attribute("type") == "subscribed" && ((string)e.Attribute("from") ?? "").StartsWith("test.user@"), TimeSpan.FromSeconds(20));
+                Assert.That(subscribed, Is.Not.Null, "the bridge answered the subscribe\n" + Logs("imbridge") + Logs("ejabberd"));
+                XElement available = phone.ReadUntil(e => e.Name.LocalName == "presence" && (string)e.Attribute("type") == null && ((string)e.Attribute("from") ?? "").StartsWith("test.user@"), TimeSpan.FromSeconds(20));
+                Assert.That(available, Is.Not.Null, "and the friend's presence: online\n" + Logs("imbridge"));
+
+                // A contact that is not a friend gets no answer at all.
+                phone.SendPresence("no.suchperson@" + Component, "subscribe");
+
+                // The friend logs out: the poll (5 seconds here) tells the phone.
+                Mysql("UPDATE agents SET agentOnline = 0 WHERE UUID = '" + TestUser + "'");
+                XElement gone = phone.ReadUntil(e => e.Name.LocalName == "presence" && (string)e.Attribute("type") == "unavailable" && ((string)e.Attribute("from") ?? "").StartsWith("test.user@"), TimeSpan.FromSeconds(30));
+                Assert.That(gone, Is.Not.Null, "the phone was told the friend is offline\n" + Logs("imbridge"));
+                Assert.That(phone.Unclaimed.Where(e => ((string)e.Attribute("from") ?? "").StartsWith("no.suchperson@")), Is.Empty, "a contact that is not a friend gets no presence and no error");
+            }
+        }
+
+        [Test, Order(10)]
         public void TheBridgeLogHoldsNoBodyNoNameNoSecretAndNoInviteAndAStopIsClean()
         {
             string log = Logs("imbridge");

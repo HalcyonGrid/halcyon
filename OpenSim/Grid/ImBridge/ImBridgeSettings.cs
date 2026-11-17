@@ -194,6 +194,8 @@ namespace Halcyon.ImBridge
             CommandRatePerMinute = ReadInt(config, "command_rate_per_minute", CommandRatePerMinute);
             InboundRatePerPairPerMinute = ReadInt(config, "inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute);
             InboundRatePerRecipientPerMinute = ReadInt(config, "inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute);
+            PresencePollSeconds = ReadInt(config, "presence_poll_seconds", PresencePollSeconds);
+            PresenceRequestsPerMinute = ReadInt(config, "presence_requests_per_minute", PresenceRequestsPerMinute);
             AccountStateCacheSeconds = ReadInt(config, "account_state_cache_seconds", AccountStateCacheSeconds);
             ReconnectMinSeconds = ReadInt(config, "reconnect_min_seconds", ReconnectMinSeconds);
             ReconnectMaxSeconds = ReadInt(config, "reconnect_max_seconds", ReconnectMaxSeconds);
@@ -280,6 +282,13 @@ namespace Halcyon.ImBridge
             foreach (string problem in Range("inbound_rate_per_pair_per_minute", InboundRatePerPairPerMinute, 1, 10000))
                 yield return problem;
             foreach (string problem in Range("inbound_rate_per_recipient_per_minute", InboundRatePerRecipientPerMinute, 1, 100000))
+                yield return problem;
+            if (PresencePollSeconds != 0)
+            {
+                foreach (string problem in Range("presence_poll_seconds", PresencePollSeconds, 5, 3600))
+                    yield return problem + " (0 turns presence off.)";
+            }
+            foreach (string problem in Range("presence_requests_per_minute", PresenceRequestsPerMinute, 1, 10000))
                 yield return problem;
             foreach (string problem in SharedStore.Problems())
                 yield return problem;

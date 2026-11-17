@@ -23,6 +23,7 @@
 # Ports (HALCYON_BIND changes the address for all of them, as in compose.yaml):
 #   HALCYON_XMPP_PORT         the phone-facing client port, default 5222
 #   HALCYON_XMPP_INVITE_PORT  the invite landing page, default 5280
+#   HALCYON_XMPP_PUSH_TEST_PORT  TEST GRID ONLY: the stand-in push service's component listener, default 5276
 #
 # EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml, and is in the repository. A real grid sets its own (secrets, not this file)
 # and gives the phone-facing listener a certificate.
@@ -107,6 +108,8 @@ services:
       # The phone's client port and the invite landing page, on the loopback address. TEST GRID ONLY (see the first lines of ejabberd.yml).
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_XMPP_PORT:-5222}:5222"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_XMPP_INVITE_PORT:-5280}:5280"
+      # TEST GRID ONLY: the listener of the stand-in push service (see ejabberd.yml), so the container test can connect one. A real grid publishes nothing of the kind.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_XMPP_PUSH_TEST_PORT:-5276}:5276"
     healthcheck:
       test: ["CMD", "/opt/ejabberd/bin/ejabberdctl", "status"]
       interval: 5s
@@ -172,6 +175,8 @@ services:
       # server trusts (trustednetworks.txt).
       # How often the stream pings the server's domain (seconds; 0 is off): it notices a connection whose peer went silent without a reset.
       HALCYON__IMBRIDGE__PING_INTERVAL_SECONDS: ${HALCYON_IMBRIDGE_PING_SECONDS:-15}
+      # How often this copy asks which friends of linked residents are online and tells the phones what changed (seconds; 0 is off).
+      HALCYON__IMBRIDGE__PRESENCE_POLL_SECONDS: ${HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS:-30}
       # The rate counters are kept in the grid's shared store (the valkey service), so one bound holds however many copies of the bridge run. Left out, they are kept in each
       # copy's memory and the bound is the limit times the number of copies (docs/in-world-messaging.md). THE BRIDGE CONNECTS AS ITS OWN VALKEY USER, `imbridge`, which the
       # valkey service below creates: it can touch only the keys halcyon:imrate:* and the library's start-up probe keys, and only the few commands the counters use. It must

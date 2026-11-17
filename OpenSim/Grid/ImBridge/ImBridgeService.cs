@@ -75,6 +75,7 @@ namespace Halcyon.ImBridge
                 services.AddSingleton(runtime);
                 services.AddHostedService<XmppStreamService>();
                 services.AddHostedService<LinkSweepService>();
+                services.AddHostedService<PresenceService>();
             });
 
             // The operator routes (list, read, revoke): on the bridge's own [AdminApi] listener, which the environment turns on (docs/admin-api.md). No route creates a link.
@@ -267,6 +268,44 @@ namespace Halcyon.ImBridge
                         {
                             Log.Warn("[IM BRIDGE] A sweep of the phone links failed (" + e.GetType().Name + "); it will be tried again.");
                         }
+                    }
+                    while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Runs this copy's presence poll (<see cref="PresenceRelay.RunOnceAsync"/>) every <c>presence_poll_seconds</c>, after a random first wait so several copies do not start together; 0 turns it off.
+    /// Every copy polls and tells only what changed against its own last known state, so a stanza may be sent twice and never needs to be coordinated (AGENTS.md rule 13). A failed pass is
+    /// the relay's own log line; this loop never stops for it.
+    /// </summary>
+    internal sealed class PresenceService : BackgroundService
+    {
+        private readonly ImBridgeRuntime m_runtime;
+
+        public PresenceService(ImBridgeRuntime runtime)
+        {
+            m_runtime = runtime;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            if (m_runtime.Settings.PresencePollSeconds <= 0)
+                return;
+
+            TimeSpan interval = TimeSpan.FromSeconds(m_runtime.Settings.PresencePollSeconds);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(Random.Shared.NextDouble() * Math.Min(interval.TotalSeconds, 30)), stoppingToken).ConfigureAwait(false);
+                using (PeriodicTimer timer = new PeriodicTimer(interval))
+                {
+                    do
+                    {
+                        await m_runtime.Messenger.Presence.RunOnceAsync(stoppingToken).ConfigureAwait(false);
                     }
                     while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
                 }
