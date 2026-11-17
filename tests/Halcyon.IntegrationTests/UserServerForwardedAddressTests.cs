@@ -164,11 +164,52 @@ namespace Halcyon.IntegrationTests
             Assert.That(Denied(await GetUser(m_behind, "203.0.113.9, 10.0.0.7")), Is.False, "the right one is trusted; what is to its left is never read");
         }
 
-        [Test]
-        public async Task TwoLinesOfTheHeaderAreOne()
+        /// <summary>A request written by hand, so that the header goes out as separate lines (HttpClient joins the values of one header into one line).</summary>
+        private async Task<string> RawPostXmlRpc(TestGrid grid, string method, Hashtable data, params string[] headerLines)
         {
-            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7", "203.0.113.9")), Is.True);
-            Assert.That(Denied(await GetUser(m_behind, "203.0.113.9", "10.0.0.7")), Is.False);
+            string body = XmlRpcWire.Serialize(new XmlRpcRequest(method, new ArrayList { data }));
+            byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
+            StringBuilder head = new StringBuilder();
+            head.Append("POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/xml\r\nConnection: close\r\n");
+            foreach (string line in headerLines)
+                head.Append(line).Append("\r\n");
+            head.Append("Content-Length: ").Append(bodyBytes.Length).Append("\r\n\r\n");
+
+            using (System.Net.Sockets.TcpClient client = new System.Net.Sockets.TcpClient())
+            {
+                await client.ConnectAsync("127.0.0.1", int.Parse(new Uri(Url(grid)).Port.ToString()));
+                System.Net.Sockets.NetworkStream stream = client.GetStream();
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(head.ToString()));
+                await stream.WriteAsync(bodyBytes);
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                    return await reader.ReadToEndAsync();
+            }
+        }
+
+        [Test]
+        public async Task OnTheUserServerOnlyTheLastOfTwoHeaderLinesIsSeen()
+        {
+            // Review F2: the managed HttpListener keeps the last X-Forwarded-For line (verified here, against the real listener). A proxy that puts its own
+            // line last, or merges into one, is read correctly; the line before it is not seen at all.
+            Hashtable data = new Hashtable { { "avatar_uuid", m_user.ToString() } };
+
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 10.0.0.7", "X-Forwarded-For: 203.0.113.9")), Is.True, "last line 203.0.113.9: refused");
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 203.0.113.9", "X-Forwarded-For: 10.0.0.7")), Is.False, "last line 10.0.0.7: answered");
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 10.0.0.7")), Is.False, "one raw line works the same as through the client");
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 10.0.0.7", "X-Forwarded-For: unknown")), Is.True, "a last line that is junk is unknown, whatever came before");
+        }
+
+        [Test]
+        public async Task TheClientsOwnLeftSideOfAnAppendedHeaderCannotHideItFromTheBanList()
+        {
+            // Review F1: 40 junk entries and 1,100 characters of padding written by the client, then the address the proxy appended.
+            string junk = string.Join(", ", Enumerable.Repeat("unknown", 40));
+            string padded = "10.0.0.7" + new string(' ', 1100);
+
+            Assert.That(await LogIn(m_behind, Password, junk + ", " + Banned), Does.Contain("not permitted to log in"), "17 or more junk entries then the banned address the proxy saw");
+            Assert.That(await LogIn(m_behind, Password, padded + ", " + Banned), Does.Contain("not permitted to log in"), "padding then the banned address");
+            Assert.That(Denied(await GetUser(m_behind, junk + ", 10.0.0.7")), Is.False, "a trusted client the proxy saw is trusted whatever the client wrote before");
+            Assert.That(Denied(await GetUser(m_behind, junk + ", 203.0.113.9")), Is.True, "and an untrusted one is not, whatever the client wrote before");
         }
 
         [Test]
@@ -190,11 +231,11 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task SeventeenEntriesAndAnOverLongHeaderAreRefusedEvenWhenTheClientIsTrusted()
+        public async Task AHeaderWhoseRightmostWindowIsJunkIsRefusedEvenWhenAnEntryBeforeItIsTrusted()
         {
-            string seventeen = string.Join(", ", Enumerable.Repeat("10.0.0.7", 17));
-            Assert.That(Denied(await GetUser(m_behind, seventeen)), Is.True, "17 entries");
-            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7" + new string(' ', 1100) + ", 10.0.0.7")), Is.True, "over 1,024 characters (white space inside the line stays; at the ends a client trims it)");
+            string junk16 = string.Join(", ", Enumerable.Repeat("unknown", 16));
+            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7, " + junk16)), Is.True, "16 junk entries at the right");
+            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7, " + new string('x', 2000))), Is.True, "one huge junk entry at the right");
             Assert.That(Denied(await GetUser(m_behind, string.Join(", ", Enumerable.Repeat("10.0.0.7", 16)))), Is.False, "16 entries are fine");
         }
 
