@@ -327,9 +327,16 @@ namespace Halcyon.InventoryServer.Tests
 
             using (LogCapture log = new LogCapture())
             {
-                AisResult change = Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(other, true));
+                OSDMap body = GroupPatch(other, true);
+                body["name"] = OSD.FromString("renamed while sharing");
+                body["desc"] = OSD.FromString("a new description");
+                ((OSDMap)body["permissions"])["everyone_mask"] = OSD.FromInteger((int)PermissionMask.Copy);
+                AisResult change = Ais("PATCH", "item/" + m_shirt.ID, body);
 
                 Assert.That(change.Status, Is.EqualTo(200), "the other fields are applied; the answer shows the item as stored");
+                Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo("renamed while sharing"), "the name is stored");
+                Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo("a new description"), "the description is stored");
+                Assert.That(m_store.Item(m_shirt.ID).EveryOnePermissions, Is.EqualTo((uint)PermissionMask.Copy), "a permission mask is stored");
                 Assert.That(log.All, Does.Contain(m_agent.ToString()).And.Contain(m_shirt.ID.ToString()), "ids only");
             }
             Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(stored), "a group the agent is not in is not set");

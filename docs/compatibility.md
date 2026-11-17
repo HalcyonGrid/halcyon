@@ -194,7 +194,9 @@ Reading the toolkit's source to build them showed the following; none of it is a
   with a fixed body, the log line has ids and the exception's type only, and nothing is stored; the viewer retries. A grid whose
   inventory service has a `core_connection_string` that does not reach `osgroupmembership` (a separate inventory database with no
   core string set) answers `503` to every such update: see [inventory/scaling.md](inventory/scaling.md). The groups' tables are the
-  website toolkit's too, and it writes `osgroupmembership`: a member the toolkit adds counts at once.
+  website toolkit's too, and it writes `osgroupmembership`: a member the toolkit adds counts at once. **Leaving a group does not unshare:** an item already
+  shared to a group stays shared with it after its owner leaves or is ejected (the check is on setting a group; the owner can still clear it, and cannot set
+  it again); the milliseconds between the check and the write are negligible beside that.
 - **The same rule applies to an object's group and to a task-inventory item's group (behaviour change).** The region's
   `ObjectGroup` handler (the object's group, owner only as before) and `UpdateTaskInventory` (the group of an item in a
   prim) used to set whatever group the packet named, so a modified client could set any group, one the agent is not in.
@@ -261,14 +263,16 @@ Reading the toolkit's source to build them showed the following; none of it is a
   message of dialog 210 ("drop this group") is ignored. (6) A notice is stored under the sender's authenticated name, not the name in the message.
   (7) Group names, role names, titles and descriptions, notice subjects and the sender's name are written as one line without control, format
   (bidi override, zero width), unpaired surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines and lose
-  the rest. The one format character kept is the zero width joiner (U+200D), and only between two ordinary characters, so an emoji sequence
-  (a family, a heart on fire) survives whole; a joiner at an end, doubled, or beside another format or control character is dropped. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
+  the rest. The one format character kept is the zero width joiner (U+200D), and only between two ordinary characters of which at least one is a
+  pictograph (emoji, regional indicator, emoji modifier), a variation selector or a combining mark, so an emoji sequence (a family, a heart on fire)
+  or an Indic conjunct survives whole; **between two letters or digits it is dropped** (it is invisible, so "Adm" + joiner + "ins" would read as "Admins"),
+  as it is at an end, doubled, beside another format or control character, and past the tenth in one string. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
   refused role or invitation says why). **Making a group is not limited** by number or by rate (the owner's choice); a resident can found up to the
   100 groups anyone can be in.
 - **An instant message to an avatar who is logging out is stored offline, not dropped (bug fix, brief 38 review).** The region marks an agent
   offline in the grid before it takes the presence out of its scene, and a message sent in that moment was handed to the closing client, which
   dropped it, and reported delivered. The message transfer module's two local lookups and the groups module skip a client whose `IsActive` is false,
-  so the message goes on to the grid and, there being nobody, to the offline store. The same holds for a message that arrives from another region (`grid_instant_message`): for a root presence whose client is closing the handler now answers `FALSE` and hands nothing on, so the sending region looks the agent up again and the message ends in the offline store. A group notice's time stamp is the database's clock too
+  so the message goes on to the grid and, there being nobody, to the offline store. A bot's client (`BotClient`) is active while the bot is open and not once it is closed, so an IM to a bot is handed to it (and dropped, as a bot has no inbox) and not stored offline. The same holds for a message that arrives from another region (`grid_instant_message`): for a root presence whose client is closing the handler now answers `FALSE` and hands nothing on, so the sending region looks the agent up again and the message ends in the offline store. A group notice's time stamp is the database's clock too
   (`UNIX_TIMESTAMP()` in the insert), the expiry settings are limited to 0 to 3650 days (anything else is the default), and the purge deletes 500 rows
   a statement so that it does not hold locks against the inserts.
 - **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for

@@ -78,7 +78,8 @@ rule. Each has a test (`GroupLifecycleTests`, `GroupNoticeTests`, `GroupTests` i
 
 The text a resident types (names, role names, titles, descriptions, notice subjects, the sender's name) is stored as one line without
 control, format, unpaired-surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines. **The one format
-character kept is the zero width joiner, between two ordinary characters**, so an emoji sequence survives. Limits: 50 roles and 500 pending
+character kept is the zero width joiner**, only between two ordinary characters of which one is a pictograph, a variation selector or a combining mark
+(so an emoji sequence or an Indic conjunct survives, and "Adm" + joiner + "ins" is just "Admins"), and at most ten in a string. Limits: 50 roles and 500 pending
 invitations for a group and 200 notices (the oldest is deleted when the 201st is added); a refused role or invitation says why.
 
 ### The powers
@@ -128,7 +129,9 @@ inventory service (AISv3) asks the database**: `GroupMembership` reads `osgroupm
 the agent of the capability, only when an update sets a group other than the stored one or sets the flag. `EXPLAIN` says `type=const,
 key=PRIMARY, rows=1`, so no index was added; it is **never cached** (the staleness bound is none: a member who leaves is refused by the next
 call on every copy), it does not use the shared store (the database is the truth), and a lookup that cannot be made answers `503` and sets
-nothing (fail safe: never a yes on a guess). The service's `core_connection_string` must reach `osgroupmembership`; see
+nothing (fail safe: never a yes on a guess). **Leaving a group does not unshare**: an item already shared to a group stays shared with it after the owner
+leaves (or is ejected); the check is on setting a group, so the owner can still clear it, and cannot re-set it. That is the real exposure of this check; the gap
+between the check and the write is negligible beside it. The service's `core_connection_string` must reach `osgroupmembership`; see
 [inventory/scaling.md](inventory/scaling.md) and [compatibility.md](compatibility.md).
 
 ## Not done, and the owner's questions

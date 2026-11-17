@@ -430,10 +430,11 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             get { return FirstName + " " + LastName; }
         }
 
+        /// <summary>A bot's client is active from its creation until it is closed (the message transfer module hands nothing to a client that is not).</summary>
         public bool IsActive
         {
-            get;
-            set;
+            get { return !m_closing; }
+            set { }
         }
 
         public bool SendLogoutPacketWhenClosing

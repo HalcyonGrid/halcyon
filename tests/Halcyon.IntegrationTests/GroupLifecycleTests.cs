@@ -771,6 +771,30 @@ namespace Halcyon.IntegrationTests
         // ---- what may be written, and how much of it ----
 
         [Test]
+        public void AGroupNamedWithAnInvisibleJoinerInsideAWordIsTheSameNameAsWithoutAndIsRefused()
+        {
+            // Review F1: "Adm" + zero width joiner + "ins" looks like "Admins"; it must not be a second group with that look.
+            string tag = Guid.NewGuid().ToString("N").Substring(0, 8);
+            string plain = "Admins" + tag;
+            string joined = "Adm\u200Dins" + tag;
+
+            // This scene has no money module, so the first group is made through the provider; the module's own check for the second comes before the money module is asked.
+            UUID first = m_groups.CreateGroup(Request(m_alice), plain, "charter", true, UUID.Zero, 0, false, false, false, m_alice.AgentId);
+            Assert.That(first, Is.Not.EqualTo(UUID.Zero), "the first group is made");
+
+            UUID second = m_module.CreateGroup(m_bob, joined, "charter", true, UUID.Zero, 0, false, false, false);
+
+            Assert.That(second, Is.EqualTo(UUID.Zero), "the second name is the first one once the joiner is stripped: refused by the uniqueness check");
+            Assert.That(m_bob.Alerts, Is.Empty, "refused as a duplicate name (which answers by reply), not for want of a money module or a database");
+            Assert.That(Scalar("SELECT COUNT(*) FROM osgroup WHERE Name = @n", ("@n", plain)), Is.EqualTo(1L));
+            Assert.That(Scalar("SELECT COUNT(*) FROM osgroup WHERE Name = @n", ("@n", joined)), Is.EqualTo(1L), "the collation also takes the joiner as invisible, so this finds the one group");
+
+            // The provider alone (it has no uniqueness check) stores the stripped name, whatever the caller passed.
+            UUID viaProvider = m_groups.CreateGroup(Request(m_carol), "Adm\u200Dins" + tag + "x", "charter", true, UUID.Zero, 0, false, false, false, m_carol.AgentId);
+            Assert.That(m_groups.GetGroupRecord(Request(m_carol), viaProvider, null).GroupName, Is.EqualTo("Admins" + tag + "x"), "no joiner inside the stored word");
+        }
+
+        [Test]
         public void GroupRoleAndTitleNamesAndCharactersAreWrittenWithoutControlOrBidiCharacters()
         {
             string name = "Clean" + Guid.NewGuid().ToString("N").Substring(0, 8);
