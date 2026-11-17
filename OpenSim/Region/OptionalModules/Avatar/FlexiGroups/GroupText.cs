@@ -7,7 +7,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
     /// <summary>
     /// The text a resident types, as it is stored: no control (Cc), format (Cf: bidi overrides, zero width), surrogate (Cs, the unpaired ones: a pair is one
     /// character and is kept), private-use (Co) or unassigned (Cn) characters, and no line or paragraph separator. A notice's body and a charter keep their
-    /// newlines. Names, role titles and descriptions, notice subjects and group names are one line.
+    /// newlines. Names, role titles and descriptions, notice subjects and group names are one line. The one format character kept is U+200D, the zero
+    /// width joiner, and only between two ordinary characters (not control, format, unpaired surrogate, private-use, unassigned or a separator): that is what
+    /// holds an emoji sequence (a family, a heart on fire) together, and a joiner with a format character beside it, or at an end, is dropped like the rest.
     /// </summary>
     internal static class GroupText
     {
@@ -39,6 +41,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     continue;
                 }
 
+                if (c == ZeroWidthJoiner && JoinsTwoOrdinaryCharacters(text, i))
+                {
+                    kept.Append(c);
+                    continue;
+                }
+
                 if (keepNewlines && (c == '\n' || c == '\r'))
                 {
                     kept.Append(c);
@@ -53,6 +61,22 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
 
             return kept.ToString();
+        }
+
+        private const char ZeroWidthJoiner = '\u200D';
+
+        /// <summary>Whether the code point before and the one after the joiner at <paramref name="at"/> are both characters the text would keep.</summary>
+        private static bool JoinsTwoOrdinaryCharacters(string text, int at)
+        {
+            if (at == 0 || at + 1 >= text.Length)
+                return false;
+
+            int before = at - 1;
+            if (char.IsLowSurrogate(text[before]) && before > 0 && char.IsHighSurrogate(text[before - 1]))
+                before--;
+            int after = at + 1;
+
+            return Allowed(CharUnicodeInfo.GetUnicodeCategory(text, before)) && Allowed(CharUnicodeInfo.GetUnicodeCategory(text, after));
         }
 
         private static bool Allowed(UnicodeCategory category)

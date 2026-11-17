@@ -253,7 +253,8 @@ Reading the toolkit's source to build them showed the following; none of it is a
   message of dialog 210 ("drop this group") is ignored. (6) A notice is stored under the sender's authenticated name, not the name in the message.
   (7) Group names, role names, titles and descriptions, notice subjects and the sender's name are written as one line without control, format
   (bidi override, zero width), unpaired surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines and lose
-  the rest. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
+  the rest. The one format character kept is the zero width joiner (U+200D), and only between two ordinary characters, so an emoji sequence
+  (a family, a heart on fire) survives whole; a joiner at an end, doubled, or beside another format or control character is dropped. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
   refused role or invitation says why). **Making a group is not limited** by number or by rate (the owner's choice); a resident can found up to the
   100 groups anyone can be in.
 - **An instant message to an avatar who is logging out is stored offline, not dropped (bug fix, brief 38 review).** The region marks an agent
