@@ -124,6 +124,18 @@ A grid that set one of these keeps what it set.
 | A 1.x viewer called `InWorldz Release 1.` was sent 15 wearables | sent all 16 | Imprudence still gets 15 |
 | The account types `inworldz co-founder`, `inworldz grid monkey` and `inworldz employee` counted as Plus users | they do not | `plus`, `cornerstone`, `cornerstone plus`, `founding member` and `retired founding member` still do |
 
+### Log lines, names and texts
+
+| Old | New | Where you might notice |
+| --- | --- | --- |
+| The log tags `[MySQLUserData.InWorldz]` and `[MySQLGridData.InWorldz]` | `[MySQLUserData]` and `[MySQLGridData]` | A log search or alert that matches the tag |
+| The log tags `[InWorldz.Phlox]`, `[InWorldz.Thoosa]` and `[InWorldz.PhysxPhysics]` | `[Phlox]`, `[Thoosa]` and `[Halcyon.Physics]` | The same |
+| The log line `[CURRENCY] InWorldz Currency Module is activated` | `[CURRENCY] Currency module is activated` | The same |
+| The grid server's logger name `OpenSim.Grid.GridServer` | `Halcyon.Grid.GridServer` | A log4net `<logger name="...">` filter (the other loggers follow their namespaces in stage C) |
+| The currency module's name `InWorldzCurrencyModule` | `AvatarCurrency` | A module list; nothing looks it up |
+| The Plus-parcel abandon alert "...please do so from the website at http://inworldz.com/plus/abandon" | "...please do so from the grid's website." | A viewer's alert; the web address was a dead domain |
+| The welcome notecard's text `Hello and thank you for using OpenSim. For more infomation visit ...` (`bin/assets/NotecardsAssetSet/welcomeNote.txt`) | `Hello and thank you for using Halcyon.` | **The asset id is unchanged.** A grid that already loaded the asset set keeps its stored copy (the `AssetSets.xml.loaded` marker says it was loaded); only a new grid, or one that removes the marker, gets the new text |
+
 **The library and asset set folders** are renamed (`HalcyonLibrary` and `HalcyonAssetSet`, with the files in them, and the section name
 in `Libraries.xml`); the folder and item ids are unchanged, so nothing stored changes. A configuration that names the old files
 (`LibrariesXMLFile`, `AssetSetsXMLFile`) is edited to the new paths. The shipped `bin/inventory/Libraries.xml` and `bin/assets/AssetSets.xml` are
