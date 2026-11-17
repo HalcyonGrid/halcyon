@@ -214,7 +214,7 @@ namespace Halcyon.IntegrationTests
                 connection.Open();
                 using (MySqlConnector.MySqlCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = "EXPLAIN SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1 AND p.online = 1 ORDER BY l.avatarId, p.friendId LIMIT 1000";
+                    command.CommandText = "EXPLAIN SELECT l.avatarId, l.account, p.friendId, p.username, p.lastname FROM im_links AS l JOIN im_account_state AS a ON a.UUID = CONVERT(l.avatarId USING utf8mb3) AND a.blocked = 0 JOIN im_friend_presence AS p ON p.ownerId = CONVERT(l.avatarId USING utf8mb3) WHERE l.state = 1 AND p.online = 1 ORDER BY l.avatarId, p.friendId LIMIT 1000";
                     List<string> rows = new List<string>();
                     using (MySqlConnector.MySqlDataReader reader = command.ExecuteReader())
                     {
@@ -231,6 +231,27 @@ namespace Halcyon.IntegrationTests
 
             Sql("DELETE FROM userfriends WHERE datetimestamp = 7777");
             Sql("DELETE FROM users WHERE username LIKE '" + marker + "%'");
+        }
+
+        [Test]
+        public async Task TheLinkOfABlockedAccountIsNotPolledSoItsPhoneIsNotToldWhoIsOnline()
+        {
+            ImStore store = new ImStore(HalcyonDatabase.CoreConnectionString);
+            Guid blocked = NewUser("Blocked"), fine = NewUser("Fine"), friend = NewUser("Friend");
+            Sql("UPDATE users SET passwordHash = 'NoPass' WHERE UUID = '" + blocked + "'");
+            foreach (Guid resident in new[] { blocked, fine })
+            {
+                Friends(resident, friend, 1);
+                Link(resident, 1);
+            }
+
+            Friends(friend, blocked, 1);
+            Friends(friend, fine, 1);
+            Online(friend, true);
+
+            IReadOnlyList<OnlineFriend> rows = await store.GetOnlineFriendsOfLinkedAsync(null, null, 5000, None);
+
+            Assert.That(rows.Where(r => r.Friend == friend).Select(r => r.Avatar), Is.EqualTo(new[] { fine }), "the blocked account's link is skipped, as it is in the message path");
         }
 
         [Test]

@@ -352,6 +352,11 @@ namespace Halcyon.ImBridge.Messaging
                 if ((!subscribe && !probe) || link == null || link.State != LinkState.Active || contactLocal.Length == 0 || contactLocal == m_pairing.ServiceContactLocal)
                     return;
 
+                // The same rule as the message path: a blocked or missing account gets nothing (the 60-second cache bound).
+                AccountInfo state = await m_accounts.GetAsync(link.AvatarId, id => m_store.GetAccountAsync(id, token)).ConfigureAwait(false);
+                if (state == null || state.Blocked)
+                    return;
+
                 // Each request asks the grid who the contact is and the database whether they are friends: a phone that asks without end is ignored (counted per account).
                 if (!await m_rates.TryPresenceAsync(account, token).ConfigureAwait(false))
                     return;
