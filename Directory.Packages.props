@@ -44,6 +44,16 @@
     <PackageVersion Include="StackExchange.Redis" Version="3.4.35" />
   </ItemGroup>
 
+  <ItemGroup Label="Metrics">
+    <!-- Metrics are recorded with System.Diagnostics.Metrics (the base class library) and exported over OTLP (ADR 0038). All stable, released 2026-11-11, Apache-2.0; open-telemetry/opentelemetry-dotnet is active. -->
+    <PackageVersion Include="OpenTelemetry" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <!-- Tests only: the export test reads what the SDK would send. -->
+    <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.21.0" />
+    <!-- Tests only: MetricCollector<T>. Released 2026-11-10, with the shared framework it matches. -->
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Physics">
     <!-- Brings JoltPhysics.Native, which carries the native library for each platform. -->
     <PackageVersion Include="JoltPhysicsSharp" Version="2.23.0" />

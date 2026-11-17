@@ -27,6 +27,8 @@
     <PackageReference Include="LibreMetaverse.Types" />
     <PackageReference Include="log4net" />
     <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="OpenTelemetry" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="Tomlyn" />
     <PackageReference Include="protobuf-net" />
     <PackageReference Include="SkiaSharp" />
