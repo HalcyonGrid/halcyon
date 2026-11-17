@@ -133,7 +133,7 @@ services:
   # FOR A TEST GRID ONLY: the password is the throwaway ${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}, which is in the
   # repository. A real deployment sets its own password (a secret, not this file), keeps `--maxmemory-policy noeviction` (a
   # server that evicts keys forgets tokens and revocations) and keeps the server off every network but the grid's
-  # (docs/configuration.md, "The RESP server").
+  # (docs/configuration.md, "[SharedStore]").
   valkey:
     image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
     restart: unless-stopped

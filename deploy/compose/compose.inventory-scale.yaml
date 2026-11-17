@@ -40,6 +40,9 @@ x-inventory-copy: &inventory-copy
     HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
     HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     HALCYON__INVENTORYSERVER__SHUTDOWN_DRAIN_SECONDS: "5"
+    # Both copies keep the registrations in the one shared store (ADR 0034), so any copy answers any viewer. Without it each copy
+    # would keep its own and the regions' fan-out would have to reach both. The password is the throwaway of the valkey service.
+    HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
   volumes:
     - ./config/inventory/inventoryserver.toml:/config/inventoryserver.toml:ro
   healthcheck:
@@ -49,6 +52,8 @@ x-inventory-copy: &inventory-copy
   depends_on:
     db-init-core:
       condition: service_completed_successfully
+    valkey:
+      condition: service_healthy
 
 x-inventory-regions: &inventory-regions
   environment:
