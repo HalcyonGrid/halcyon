@@ -240,6 +240,17 @@ namespace Halcyon.Region.Tests.Groups
         }
 
         [Test]
+        public void ALifeAboveTenYearsIsNotAUsableValueAndMeansTheDefault()
+        {
+            // DATE_SUB with an interval past the range of a date gives NULL, and a comparison with NULL deletes and hides nothing.
+            Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 3650\n")), Is.EqualTo(3650));
+            Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 3651\n")), Is.EqualTo(90));
+            Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 2147483647\n")), Is.EqualTo(90));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 3650\n")), Is.EqualTo(3650));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 3651\n")), Is.Zero);
+        }
+
+        [Test]
         public void AnInvitationLifeOfZeroMeansForEverAndANegativeOrUnreadableValueMeansTheDefault()
         {
             Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 0\n")), Is.Zero);

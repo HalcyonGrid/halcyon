@@ -526,6 +526,21 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ThePurgeRemovesAHugeBacklogInBatchesAndKeepsWhatIsStillGood()
+        {
+            // 1,200 expired invitations (more than two batches of 500) and one that is good (made first: a group holds at most 500 pending ones).
+            UUID good = Invite(m_carol);
+            Sql("INSERT INTO osgroupinvite (InviteID, GroupID, RoleID, AgentID, TMStamp) " +
+                "SELECT UUID(), @g, @r, UUID(), NOW() - INTERVAL 200 DAY FROM (SELECT 1 FROM information_schema.COLUMNS LIMIT 1200) AS many", ("@g", m_group.ToString()), ("@r", UUID.Zero.ToString()));
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupinvite WHERE GroupID = @g"), Is.EqualTo(1201));
+
+            Assert.That(m_module.PurgeExpired(), Is.GreaterThanOrEqualTo(1200));
+
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupinvite WHERE GroupID = @g"), Is.EqualTo(1), "only the good one is left");
+            Assert.That(InviteRows(good), Is.EqualTo(1));
+        }
+
+        [Test]
         public void ThePurgeDoesNothingToInvitationsWhenTheLifeIsZero()
         {
             m_groups.InviteTtlDays = 0;

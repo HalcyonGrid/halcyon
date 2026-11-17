@@ -149,6 +149,26 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         /// regions may run them at once and a row that is still good is never touched (ADR 0032, point 3). Ages are the database's own
         /// clock (an invitation's TMStamp is set by MySQL itself).
         /// </summary>
+        private const int PurgeBatch = 500;
+
+        /// <summary>
+        /// A statement of the form DELETE ... WHERE &lt;age&gt;, run <c>LIMIT 500</c> at a time until a batch is short, so a backlog is not one long statement
+        /// holding locks that block (or deadlock with) the inserts of invitations and notices. Each batch is the same safe age test.
+        /// </summary>
+        private static int DeleteInBatches(ISimpleDB db, string statement, Dictionary<string, object> parms)
+        {
+            int total = 0;
+            int batch;
+            int rounds = 0;
+            do
+            {
+                batch = db.QueryNoResults(statement + " LIMIT " + PurgeBatch, parms);
+                total += batch;
+            }
+            while (batch >= PurgeBatch && ++rounds < 100000);
+            return total;
+        }
+
         public int DeleteExpired()
         {
             int removed = 0;
@@ -159,13 +179,13 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 if (InviteTtlDays > 0)
                 {
-                    removed += db.QueryNoResults("DELETE FROM osgroupinvite WHERE TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)",
+                    removed += DeleteInBatches(db, "DELETE FROM osgroupinvite WHERE TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)",
                         new Dictionary<string, object> { { "?days", InviteTtlDays } });
                 }
 
                 if (NoticeTtlDays > 0)
                 {
-                    removed += db.QueryNoResults("DELETE FROM osgroupnotice WHERE " + NoticeIsPastItsLife,
+                    removed += DeleteInBatches(db, "DELETE FROM osgroupnotice WHERE " + NoticeIsPastItsLife,
                         new Dictionary<string, object> { { "?noticeDays", NoticeTtlDays } });
                 }
             }
@@ -1838,12 +1858,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 string query = " INSERT INTO osgroupnotice" +
                                 " (GroupID, NoticeID, Timestamp, FromName, Subject, Message, BinaryBucket)" +
                                 " VALUES " +
-                                " (?groupID, ?noticeID, ?timeStamp, ?fromName, ?subject, ?message, ?binaryBucket)";
+                                " (?groupID, ?noticeID, CAST(UNIX_TIMESTAMP() AS UNSIGNED), ?fromName, ?subject, ?message, ?binaryBucket)";
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?groupID", groupID);
                 parms.Add("?noticeID", noticeID);
-                parms.Add("?timeStamp", ((uint)Util.UnixTimeSinceEpoch()).ToString());
                 parms.Add("?fromName", fromName);
                 parms.Add("?subject", subject);
                 parms.Add("?message", message);
