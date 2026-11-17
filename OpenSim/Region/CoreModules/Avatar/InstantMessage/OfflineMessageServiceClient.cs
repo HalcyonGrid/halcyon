@@ -31,6 +31,14 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
     {
         public string ClaimId;
         public List<ClaimedIm> Messages = new List<ClaimedIm>();
+
+        /// <summary>
+        /// Set when the reply was not what the contract says (a missing or wrong-typed field, not JSON, over the size limit): the whole claim is dropped, handled. The rows are leased and an
+        /// attempt was counted, so the caller treats it like a claim whose answer was lost. The name of the exception type, never its text, which may hold part of the reply.
+        /// </summary>
+        public string BadReplyType;
+
+        public bool IsBad { get { return BadReplyType != null; } }
     }
 
     /// <summary>
@@ -41,16 +49,20 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
     /// </summary>
     internal sealed class OfflineMessageServiceClient : IDisposable
     {
+        /// <summary>The most bytes of a reply that are read (4 MiB): a claim's reply is at most 100 messages of a few kilobytes each, so a larger body is not the service's.</summary>
+        internal const int MaxReplyBytes = 4 * 1024 * 1024;
+
         private readonly HttpClient m_http;
         private readonly string m_base;
 
-        public OfflineMessageServiceClient(string baseUrl, string token, HttpMessageHandler handler, TimeSpan timeout)
+        public OfflineMessageServiceClient(string baseUrl, string token, HttpMessageHandler handler)
         {
             m_base = baseUrl.TrimEnd('/');
             m_http = handler == null
                 ? new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
                 : new HttpClient(handler, false);
-            m_http.Timeout = timeout;
+            // Each call has its own timeout, which the caller sets with a cancellation token (a store 5 s, a claim and an acknowledgement longer than the service's own statement timeout).
+            m_http.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
             m_http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
@@ -109,12 +121,29 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
-        private async Task<JsonDocument> PostAsync(string path, ByteArrayContent content, CancellationToken cancellationToken)
+        /// <summary>Posts a body and returns the reply's bytes, read with a limit of <see cref="MaxReplyBytes"/> (an <see cref="InvalidDataException"/> over it; the rest is not read).</summary>
+        private async Task<byte[]> PostAsync(string path, ByteArrayContent content, CancellationToken cancellationToken)
         {
-            using (HttpResponseMessage response = await m_http.PostAsync(m_base + path, content, cancellationToken).ConfigureAwait(false))
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_base + path) { Content = content })
+            using (HttpResponseMessage response = await m_http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
-                return JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+                if (response.Content.Headers.ContentLength > MaxReplyBytes)
+                    throw new InvalidDataException("reply too large");
+
+                using (Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+                using (MemoryStream buffer = new MemoryStream())
+                {
+                    byte[] chunk = new byte[16384];
+                    int read;
+                    while ((read = await stream.ReadAsync(chunk, 0, chunk.Length, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        if (buffer.Length + read > MaxReplyBytes)
+                            throw new InvalidDataException("reply too large");
+                        buffer.Write(chunk, 0, read);
+                    }
+                    return buffer.ToArray();
+                }
             }
         }
 
@@ -144,11 +173,11 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 w.WriteEndObject();
             });
 
-            using (JsonDocument reply = await PostAsync("/offline/v1/store", body, cancellationToken).ConfigureAwait(false))
+            using (JsonDocument reply = JsonDocument.Parse(await PostAsync("/offline/v1/store", body, cancellationToken).ConfigureAwait(false)))
             {
                 JsonElement root = reply.RootElement;
-                bool stored = root.TryGetProperty("stored", out JsonElement s) && s.ValueKind == JsonValueKind.True;
-                string reason = !stored && root.TryGetProperty("reason", out JsonElement r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+                bool stored = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("stored", out JsonElement s) && s.ValueKind == JsonValueKind.True;
+                string reason = !stored && root.ValueKind == JsonValueKind.Object && root.TryGetProperty("reason", out JsonElement r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
                 return new StoreAnswer { Stored = stored, Reason = reason };
             }
         }
@@ -162,18 +191,46 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 w.WriteEndObject();
             });
 
-            using (JsonDocument reply = await PostAsync("/offline/v1/claim", body, cancellationToken).ConfigureAwait(false))
+            // A transport failure, a status that is not a success and a timeout throw: the caller has lost the claim. A reply that arrived and is not what the contract says is a
+            // handled "bad reply", never an exception out of the parser.
+            byte[] bytes;
+            try
             {
-                JsonElement root = reply.RootElement;
-                ClaimAnswer answer = new ClaimAnswer { ClaimId = root.GetProperty("claimId").GetString() };
-                foreach (JsonElement element in root.GetProperty("messages").EnumerateArray())
-                {
-                    long id = element.GetProperty("id").GetInt64();
-                    answer.Messages.Add(new ClaimedIm { Id = id, Im = TryRead(element) });
-                }
-
-                return answer;
+                bytes = await PostAsync("/offline/v1/claim", body, cancellationToken).ConfigureAwait(false);
             }
+            catch (InvalidDataException e)
+            {
+                return new ClaimAnswer { BadReplyType = e.GetType().Name };
+            }
+
+            try
+            {
+                using (JsonDocument reply = JsonDocument.Parse(bytes))
+                {
+                    JsonElement root = reply.RootElement;
+                    ClaimAnswer answer = new ClaimAnswer { ClaimId = RequiredString(root, "claimId") };
+                    foreach (JsonElement element in root.GetProperty("messages").EnumerateArray())
+                    {
+                        // An element that is not an object, or has no id, makes the whole reply bad: there is nothing to acknowledge it by.
+                        long id = element.GetProperty("id").GetInt64();
+                        answer.Messages.Add(new ClaimedIm { Id = id, Im = TryRead(element) });
+                    }
+
+                    return answer;
+                }
+            }
+            catch (Exception e) when (e is JsonException || e is InvalidOperationException || e is KeyNotFoundException || e is FormatException || e is OverflowException || e is InvalidDataException)
+            {
+                return new ClaimAnswer { BadReplyType = e.GetType().Name };
+            }
+        }
+
+        private static string RequiredString(JsonElement element, string name)
+        {
+            string value = element.GetProperty(name).GetString();
+            if (String.IsNullOrEmpty(value))
+                throw new InvalidDataException(name);
+            return value;
         }
 
         /// <summary>A message as the service sent it, or null when it is not one this region can build (the service has no such rows by design; a row the toolkit wrote could be).</summary>
@@ -183,16 +240,16 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
             {
                 GridInstantMessage im = new GridInstantMessage
                 {
-                    fromAgentID = Guid.Parse(e.GetProperty("fromAgentId").GetString()),
+                    fromAgentID = Guid.Parse(RequiredString(e, "fromAgentId")),
                     fromAgentName = e.GetProperty("fromAgentName").GetString() ?? String.Empty,
-                    toAgentID = Guid.Parse(e.GetProperty("toAgentId").GetString()),
-                    dialog = (byte)e.GetProperty("dialog").GetInt32(),
+                    toAgentID = Guid.Parse(RequiredString(e, "toAgentId")),
+                    dialog = checked((byte)e.GetProperty("dialog").GetInt32()),
                     fromGroup = e.GetProperty("fromGroup").GetBoolean(),
                     message = e.GetProperty("message").GetString() ?? String.Empty,
-                    imSessionID = Guid.Parse(e.GetProperty("imSessionId").GetString()),
-                    offline = (byte)e.GetProperty("offline").GetInt32(),
+                    imSessionID = Guid.Parse(RequiredString(e, "imSessionId")),
+                    offline = checked((byte)e.GetProperty("offline").GetInt32()),
                     ParentEstateID = e.GetProperty("parentEstateId").GetUInt32(),
-                    RegionID = Guid.Parse(e.GetProperty("regionId").GetString()),
+                    RegionID = Guid.Parse(RequiredString(e, "regionId")),
                     timestamp = e.GetProperty("timestamp").GetUInt32(),
                 };
                 JsonElement position = e.GetProperty("position");
@@ -201,7 +258,7 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 im.binaryBucket = String.IsNullOrEmpty(bucket) ? new byte[0] : Convert.FromBase64String(bucket);
                 return im;
             }
-            catch (Exception ex) when (ex is FormatException || ex is KeyNotFoundException || ex is InvalidOperationException || ex is OverflowException)
+            catch (Exception ex) when (ex is FormatException || ex is KeyNotFoundException || ex is InvalidOperationException || ex is OverflowException || ex is ArgumentException || ex is InvalidDataException)
             {
                 return null;
             }
@@ -225,7 +282,7 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 w.WriteEndObject();
             });
 
-            (await PostAsync("/offline/v1/ack", body, cancellationToken).ConfigureAwait(false)).Dispose();
+            await PostAsync("/offline/v1/ack", body, cancellationToken).ConfigureAwait(false);
         }
     }
 }

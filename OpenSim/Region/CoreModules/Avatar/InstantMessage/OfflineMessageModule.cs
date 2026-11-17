@@ -73,13 +73,24 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         private bool m_ampersandAsEntity;
         private IMessageTransferModule m_transfer;
         private readonly ConcurrentDictionary<Task, byte> m_running = new ConcurrentDictionary<Task, byte>();
-        private readonly ConcurrentDictionary<UUID, List<TaskCompletionSource<bool>>> m_rootWaiters = new ConcurrentDictionary<UUID, List<TaskCompletionSource<bool>>>();
+        private readonly RootWaiters m_rootWaiters = new RootWaiters();
+        // One retrieval at a time for a client: a repeated packet while one is in flight does nothing. The value is the client, so a new login of the same agent (another client) is served.
+        private readonly ConcurrentDictionary<UUID, IClientAPI> m_retrieving = new ConcurrentDictionary<UUID, IClientAPI>();
+        // The last store of each (sender, recipient) pair that has one in flight: the next store of the pair starts when it has finished, so one sender's messages are stored in the order sent.
+        private readonly Dictionary<(Guid From, Guid To), Task> m_storeChains = new Dictionary<(Guid, Guid), Task>();
+        // The agent the calling thread is handing a message to, so the undelivered hook can tell "the scene found nobody" from a message for an agent who is not here.
+        [ThreadStatic] private static Guid t_delivering;
+        [ThreadStatic] private static bool t_undelivered;
 
         // Test seams (InternalsVisibleTo Halcyon.Region.Tests): the network, the clocks, and who is a root agent.
         internal HttpMessageHandler HttpHandler { get; set; }
         internal TimeSpan SecondClaimDelay { get; set; } = TimeSpan.FromSeconds(30);
         internal TimeSpan RootWait { get; set; } = TimeSpan.FromSeconds(60);
         internal TimeSpan ServiceTimeout { get; private set; } = TimeSpan.FromSeconds(5);
+        /// <summary>How long a claim or an acknowledgement may take: longer than the service's statement timeout (10 s), so the answer to a claim the service did make is not thrown away.</summary>
+        internal TimeSpan ClaimTimeout { get; set; } = TimeSpan.FromSeconds(20);
+        /// <summary>How long after a lost claim the rows stay leased (the service's lease is 120 s): the one re-claim waits this long.</summary>
+        internal TimeSpan LeaseWait { get; set; } = TimeSpan.FromSeconds(125);
         internal TimeSpan LegacyTimeout { get; } = TimeSpan.FromSeconds(15);
         internal Func<UUID, Scene> RootSceneFinder { get; set; }
         internal Func<UUID, IClientAPI> RootClientFinder { get; set; }
@@ -157,7 +168,7 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                     return false;
                 }
 
-                m_service = new OfflineMessageServiceClient(service.Trim(), token.Trim(), HttpHandler, ServiceTimeout);
+                m_service = new OfflineMessageServiceClient(service.Trim(), token.Trim(), HttpHandler);
                 m_kind = Kind.Service;
                 return true;
             }
@@ -283,13 +294,75 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         /// <summary>An agent became a root agent in one of this module's scenes: whoever waits to claim for it may now.</summary>
         internal void RootAgentArrived(UUID agent)
         {
-            if (m_rootWaiters.TryGetValue(agent, out List<TaskCompletionSource<bool>> waiters))
+            m_rootWaiters.Arrive(agent);
+        }
+
+        /// <summary>
+        /// The agents whose delivery waits for them to become root agents. One lock guards the table and the lists in it, so a login that registers while another for the same agent is leaving
+        /// is never left with a list the table has dropped, and a wake-up never walks a list that is changing.
+        /// </summary>
+        internal sealed class RootWaiters
+        {
+            internal sealed class Registration : IDisposable
             {
-                lock (waiters)
+                private readonly RootWaiters m_owner;
+                private readonly UUID m_agent;
+                private readonly TaskCompletionSource<bool> m_arrived;
+
+                internal Registration(RootWaiters owner, UUID agent, TaskCompletionSource<bool> arrived)
                 {
-                    foreach (TaskCompletionSource<bool> waiter in waiters)
-                        waiter.TrySetResult(true);
+                    m_owner = owner;
+                    m_agent = agent;
+                    m_arrived = arrived;
                 }
+
+                /// <summary>Completes when the agent has become a root agent after this registration.</summary>
+                public Task Arrived { get { return m_arrived.Task; } }
+
+                public void Dispose()
+                {
+                    m_owner.Remove(m_agent, m_arrived);
+                }
+            }
+
+            private readonly object m_lock = new object();
+            private readonly Dictionary<UUID, List<TaskCompletionSource<bool>>> m_waiters = new Dictionary<UUID, List<TaskCompletionSource<bool>>>();
+
+            /// <summary>How many agents have a waiter (for tests: none may be left behind).</summary>
+            public int Count { get { lock (m_lock) return m_waiters.Count; } }
+
+            public Registration Register(UUID agent)
+            {
+                TaskCompletionSource<bool> arrived = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                lock (m_lock)
+                {
+                    if (!m_waiters.TryGetValue(agent, out List<TaskCompletionSource<bool>> list))
+                        m_waiters[agent] = list = new List<TaskCompletionSource<bool>>();
+                    list.Add(arrived);
+                }
+                return new Registration(this, agent, arrived);
+            }
+
+            private void Remove(UUID agent, TaskCompletionSource<bool> arrived)
+            {
+                lock (m_lock)
+                {
+                    if (!m_waiters.TryGetValue(agent, out List<TaskCompletionSource<bool>> list))
+                        return;
+                    list.Remove(arrived);
+                    if (list.Count == 0)
+                        m_waiters.Remove(agent);
+                }
+            }
+
+            public void Arrive(UUID agent)
+            {
+                TaskCompletionSource<bool>[] waiting;
+                lock (m_lock)
+                    waiting = m_waiters.TryGetValue(agent, out List<TaskCompletionSource<bool>> list) ? list.ToArray() : Array.Empty<TaskCompletionSource<bool>>();
+
+                foreach (TaskCompletionSource<bool> waiter in waiting)
+                    waiter.TrySetResult(true);
             }
         }
 
@@ -302,43 +375,37 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         private async Task<(RootOutcome Outcome, Scene Scene)> WaitForRootAsync(IClientAPI client)
         {
             UUID agent = client.AgentId;
-            TaskCompletionSource<bool> arrived = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             TaskCompletionSource<bool> closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             Action<IClientAPI> onClosed = c => closed.TrySetResult(true);
-            List<TaskCompletionSource<bool>> waiters = m_rootWaiters.GetOrAdd(agent, _ => new List<TaskCompletionSource<bool>>());
-            lock (waiters)
-                waiters.Add(arrived);
-            client.OnConnectionClosed += onClosed;
-
-            try
+            using (RootWaiters.Registration arrived = m_rootWaiters.Register(agent))
             {
-                Scene scene = FindScene(agent);
-                if (scene != null)
-                    return (RootOutcome.Root, scene);
-
-                using (CancellationTokenSource timeout = new CancellationTokenSource())
+                client.OnConnectionClosed += onClosed;
+                try
                 {
-                    Task wait = Task.Delay(RootWait, timeout.Token);
-                    Task first = await Task.WhenAny(arrived.Task, closed.Task, wait).ConfigureAwait(false);
-                    timeout.Cancel();
+                    Scene scene = FindScene(agent);
+                    if (scene != null)
+                        return (RootOutcome.Root, scene);
 
-                    if (first == closed.Task)
-                        return (RootOutcome.Closed, null);
-                    if (first == arrived.Task)
+                    using (CancellationTokenSource timeout = new CancellationTokenSource())
                     {
-                        scene = FindScene(agent);
-                        return scene == null ? (RootOutcome.TimedOut, null) : (RootOutcome.Root, scene);
+                        Task wait = Task.Delay(RootWait, timeout.Token);
+                        Task first = await Task.WhenAny(arrived.Arrived, closed.Task, wait).ConfigureAwait(false);
+                        timeout.Cancel();
+
+                        if (first == closed.Task)
+                            return (RootOutcome.Closed, null);
+                        if (first == arrived.Arrived)
+                        {
+                            scene = FindScene(agent);
+                            return scene == null ? (RootOutcome.TimedOut, null) : (RootOutcome.Root, scene);
+                        }
+                        return (RootOutcome.TimedOut, null);
                     }
-                    return (RootOutcome.TimedOut, null);
                 }
-            }
-            finally
-            {
-                client.OnConnectionClosed -= onClosed;
-                lock (waiters)
-                    waiters.Remove(arrived);
-                if (waiters.Count == 0)
-                    m_rootWaiters.TryRemove(new KeyValuePair<UUID, List<TaskCompletionSource<bool>>>(agent, waiters));
+                finally
+                {
+                    client.OnConnectionClosed -= onClosed;
+                }
             }
         }
 
@@ -347,7 +414,13 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         private void Track(Task task)
         {
             m_running[task] = 0;
-            task.ContinueWith(t => m_running.TryRemove(t, out _), TaskScheduler.Default);
+            task.ContinueWith(t =>
+            {
+                // Nothing awaits a tracked task, so its failure is observed here: once, by the type of the exception, never its text. (Logged before it counts as finished.)
+                if (t.IsFaulted)
+                    m_log.WarnFormat("{0} A background offline message task failed: {1}", Tag, t.Exception.GetBaseException().GetType().Name);
+                m_running.TryRemove(t, out _);
+            }, TaskScheduler.Default);
         }
 
         /// <summary>Completes when every call and delivery this module has started has finished.</summary>
@@ -373,12 +446,20 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
 
         private void RetrieveInstantMessages(IClientAPI client)
         {
+            // A packet repeated by the same client while its retrieval is in flight does nothing (a viewer, or something pretending to be one, could otherwise start any number).
+            if (m_kind == Kind.Off || !m_retrieving.TryAdd(client.AgentId, client))
+                return;
+
             m_log.DebugFormat("{0} Retrieving stored messages for {1}", Tag, client.AgentId);
+            Task work;
             switch (m_kind)
             {
-                case Kind.Service: Track(DeliverFromServiceAsync(client)); break;
-                case Kind.Legacy: Track(DeliverFromLegacyAsync(client)); break;
+                case Kind.Service: work = DeliverFromServiceAsync(client); break;
+                default: work = DeliverFromLegacyAsync(client); break;
             }
+
+            Track(work.ContinueWith(_ => m_retrieving.TryRemove(new KeyValuePair<UUID, IClientAPI>(client.AgentId, client)), TaskScheduler.Default));
+            Track(work);
         }
 
         private static string Describe(Exception e)
@@ -404,92 +485,217 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
+        /// <summary>What one login has done so far: the messages it handed over, the ones that failed, and the failures it has not yet released at the service.</summary>
+        private sealed class Login
+        {
+            public UUID Agent;
+            public readonly HashSet<long> Delivered = new HashSet<long>();
+            public readonly HashSet<long> Failed = new HashSet<long>();
+            public readonly List<(string ClaimId, List<long> Ids)> Unreleased = new List<(string, List<long>)>();
+        }
+
+        private enum PassEnd { Done, ClaimLost, AckLost, Gone }
+
         private async Task DeliverFromServiceAsync(IClientAPI client)
         {
             UUID agent = client.AgentId;
+            Login login = new Login { Agent = agent };
             try
             {
                 Scene scene = await RootOrLogAsync(client).ConfigureAwait(false);
                 if (scene == null)
                     return;
 
-                HashSet<long> handedOver = new HashSet<long>();
-                for (int pass = 0; pass < 2; pass++)
+                // A message that fails costs one attempt per login: its failure is kept and acknowledged as `failed` when the login ends, so it stays leased (and is not claimed again)
+                // while the passes run. It is released at the end, in `finally`, whatever happened.
+                PassEnd first = await ClaimPassAsync(login, scene).ConfigureAwait(false);
+                if (first == PassEnd.Gone || first == PassEnd.AckLost)
+                    return;   // an acknowledgement that cannot be made: the rows keep their lease and come back at the next login
+
+                // A message stored while the first pass ran (a sender who was told "saved" a moment after the claim): look once more. After a claim whose answer was lost the rows stay
+                // leased until the lease lapses, so the look is then the one re-claim, once the lease has lapsed.
+                await Task.Delay(first == PassEnd.ClaimLost ? LeaseWait : SecondClaimDelay).ConfigureAwait(false);
+                scene = FindScene(agent);
+                if (scene == null)
+                    return;
+
+                PassEnd second = await ClaimPassAsync(login, scene).ConfigureAwait(false);
+                if (second == PassEnd.ClaimLost && first == PassEnd.Done)
                 {
-                    if (pass == 1)
-                    {
-                        // A message stored while the first pass ran (a sender who was told "saved" a moment after the claim): look once more.
-                        await Task.Delay(SecondClaimDelay).ConfigureAwait(false);
-                        scene = FindScene(agent);
-                        if (scene == null)
-                            return;
-                    }
-
-                    for (int round = 0; round < MaxClaimsPerPass; round++)
-                    {
-                        // No claim for an agent who has gone: the rows would be leased to nobody.
-                        if (round > 0 && FindScene(agent) == null)
-                            return;
-
-                        ClaimAnswer claim;
-                        try
-                        {
-                            claim = await m_service.ClaimAsync(agent, CancellationToken.None).ConfigureAwait(false);
-                        }
-                        catch (Exception e)
-                        {
-                            m_log.WarnFormat("{0} Claiming offline messages for {1} failed: {2}", Tag, agent, Describe(e));
-                            return;
-                        }
-
-                        if (claim.Messages.Count == 0)
-                            break;
-
-                        List<long> delivered = new List<long>();
-                        List<long> failed = new List<long>();
-                        bool anyNew = false;
-                        foreach (ClaimedIm message in claim.Messages)
-                        {
-                            // One already handed over at this login and claimed again (its first attempt failed): released, not handed over twice.
-                            if (message.Im == null || !handedOver.Add(message.Id))
-                            {
-                                failed.Add(message.Id);
-                                continue;
-                            }
-
-                            anyNew = true;
-                            try
-                            {
-                                // Through the scene's event manager so every module sees it first (stored group invitations need the state).
-                                scene.EventManager.TriggerIncomingInstantMessage(message.Im);
-                                delivered.Add(message.Id);
-                            }
-                            catch (Exception e)
-                            {
-                                m_log.ErrorFormat("{0} Exception sending offline IM {1} for {2}: {3}", Tag, message.Id, agent, e.GetType().Name);
-                                failed.Add(message.Id);
-                            }
-                        }
-
-                        try
-                        {
-                            await m_service.AckAsync(agent, claim.ClaimId, delivered, failed, CancellationToken.None).ConfigureAwait(false);
-                        }
-                        catch (Exception e)
-                        {
-                            // The rows keep their lease and come back at the next login: the honest repeat. Nothing more is claimed for this agent now.
-                            m_log.WarnFormat("{0} Acknowledging {1} offline message(s) for {2} failed: {3}; they are delivered again at the next login", Tag, delivered.Count, agent, Describe(e));
-                            return;
-                        }
-
-                        if (!anyNew)
-                            break;
-                    }
+                    await Task.Delay(LeaseWait).ConfigureAwait(false);
+                    scene = FindScene(agent);
+                    if (scene != null)
+                        await ClaimPassAsync(login, scene).ConfigureAwait(false);
                 }
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat("{0} Delivering offline messages to {1} failed: {2}", Tag, agent, e.GetType().Name);
+            }
+            finally
+            {
+                await ReleaseFailedAsync(login).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Claims, hands over and acknowledges until a claim has nothing new (at most <see cref="MaxClaimsPerPass"/>).</summary>
+        private async Task<PassEnd> ClaimPassAsync(Login login, Scene scene)
+        {
+            UUID agent = login.Agent;
+            for (int round = 0; round < MaxClaimsPerPass; round++)
+            {
+                // No claim for an agent who has gone: the rows would be leased to nobody.
+                if (round > 0 && FindScene(agent) == null)
+                    return PassEnd.Gone;
+
+                ClaimAnswer claim;
+                try
+                {
+                    using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                        claim = await m_service.ClaimAsync(agent, timeout.Token).ConfigureAwait(false);
+                }
+                catch (Exception e)
+                {
+                    // The service may have leased the rows and counted an attempt although the answer never came: nothing is claimed again until the lease has lapsed.
+                    m_log.WarnFormat("{0} Claiming offline messages for {1} failed: {2}", Tag, agent, Describe(e));
+                    return PassEnd.ClaimLost;
+                }
+
+                if (claim.IsBad)
+                {
+                    m_log.WarnFormat("{0} The reply to the claim for {1} was not what the service's contract says ({2}) and was dropped", Tag, agent, claim.BadReplyType);
+                    return PassEnd.ClaimLost;
+                }
+
+                if (claim.Messages.Count == 0)
+                    return PassEnd.Done;
+
+                List<long> delivered = new List<long>();
+                List<long> failed = new List<long>();
+                bool anyNew = false;
+                int notHandedOver = 0;
+                bool gone = false;   // the agent is no longer here: the rest of the claim is released
+                foreach (ClaimedIm message in claim.Messages)
+                {
+                    // Seen at this login and claimed again (a lease that lapsed): what was handed over is acknowledged, not handed over twice; what failed stays failed.
+                    if (login.Delivered.Contains(message.Id))
+                    {
+                        delivered.Add(message.Id);
+                        continue;
+                    }
+                    if (login.Failed.Contains(message.Id))
+                    {
+                        failed.Add(message.Id);
+                        continue;
+                    }
+
+                    anyNew = true;
+
+                    if (message.Im == null)
+                    {
+                        failed.Add(message.Id);
+                        continue;
+                    }
+
+                    // What the service hands over is checked again here: the service is trusted with the token, not with what a toolkit's row may say. Anything it would never have been given to
+                    // store, and anything for another agent, is reported delivered so the service deletes it (it would otherwise be claimed at every login), by its id and never its text.
+                    if (!IsStoredByTheService(message.Im) || new UUID(message.Im.toAgentID) != agent)
+                    {
+                        m_log.WarnFormat("{0} A claimed offline message for {1} was rejected and is deleted, id {2} dialog {3}: it is not one the service stores or is not for this agent", Tag, agent, message.Id, message.Im.dialog);
+                        delivered.Add(message.Id);
+                        login.Delivered.Add(message.Id);
+                        continue;
+                    }
+
+                    if (gone || (scene = FindScene(agent)) == null)
+                    {
+                        gone = true;
+                        notHandedOver++;
+                        failed.Add(message.Id);
+                        continue;
+                    }
+
+                    switch (HandOver(scene, message))
+                    {
+                        case true: delivered.Add(message.Id); login.Delivered.Add(message.Id); break;
+                        case false: failed.Add(message.Id); break;
+                        default: notHandedOver++; failed.Add(message.Id); break;   // the scene found nobody to give it to
+                    }
+                }
+
+                login.Failed.UnionWith(failed);
+                if (failed.Count > 0)
+                    login.Unreleased.Add((claim.ClaimId, failed));
+
+                if (notHandedOver > 0)
+                    m_log.InfoFormat("{0} {1} left while offline messages were being delivered: {2} message(s) were not handed over and are released (not stored again)", Tag, agent, notHandedOver);
+
+                try
+                {
+                    if (delivered.Count > 0)
+                    {
+                        using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                            await m_service.AckAsync(agent, claim.ClaimId, delivered, Array.Empty<long>(), timeout.Token).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception e)
+                {
+                    // The rows keep their lease and come back at the next login: the honest repeat. Nothing more is claimed for this agent now.
+                    m_log.WarnFormat("{0} Acknowledging {1} offline message(s) for {2} failed: {3}; they are delivered again at the next login", Tag, delivered.Count, agent, Describe(e));
+                    return PassEnd.AckLost;
+                }
+
+                if (gone)
+                    return PassEnd.Gone;
+                if (!anyNew)
+                    return PassEnd.Done;
+            }
+
+            return PassEnd.Done;
+        }
+
+        /// <summary>
+        /// Hands one message to the scene's event manager (so every module sees it first: stored group invitations need the state). True when the scene took it, false when its handler
+        /// threw, null when the agent was not there to be given it: the message transfer module then offers the message to the undelivered hook, which would store it again as a
+        /// duplicate, so the hook is told (on this thread, which it runs on) to leave it alone.
+        /// </summary>
+        private bool? HandOver(Scene scene, ClaimedIm message)
+        {
+            t_delivering = message.Im.toAgentID;
+            t_undelivered = false;
+            try
+            {
+                scene.EventManager.TriggerIncomingInstantMessage(message.Im);
+                return t_undelivered ? (bool?)null : true;
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("{0} Exception sending offline IM {1} for {2}: {3}", Tag, message.Id, message.Im.toAgentID, e.GetType().Name);
+                return false;
+            }
+            finally
+            {
+                t_delivering = Guid.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Releases what failed at this login, one acknowledgement per claim, now that the login is over: each row loses its lease at once and keeps the one attempt its claim counted. A
+        /// failure here is one warning; the rows' leases lapse by themselves.
+        /// </summary>
+        private async Task ReleaseFailedAsync(Login login)
+        {
+            foreach ((string claimId, List<long> ids) in login.Unreleased)
+            {
+                try
+                {
+                    using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                        await m_service.AckAsync(login.Agent, claimId, Array.Empty<long>(), ids, timeout.Token).ConfigureAwait(false);
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("{0} Releasing {1} offline message(s) for {2} failed: {3}; their leases lapse by themselves", Tag, ids.Count, login.Agent, Describe(e));
+                }
             }
         }
 
@@ -572,10 +778,43 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         private void UndeliveredMessage(GridInstantMessage im)
         {
             // The handler runs on the sender's thread (the message transfer module calls it synchronously): nothing here waits for the network.
+            if (t_delivering != Guid.Empty && im.toAgentID == t_delivering)
+            {
+                // The scene found nobody to give a claimed offline message to: it is released at the service, not stored again.
+                t_undelivered = true;
+                return;
+            }
+
             if (m_kind == Kind.Service && IsStoredByTheService(im))
-                Track(StoreInServiceAsync(im));
+                Track(ChainStore(im));
             else if (m_kind == Kind.Legacy && IsStoredByThePage(im))
                 Track(StoreInPageAsync(im));
+        }
+
+        /// <summary>
+        /// Starts a store when the previous store of the same sender and recipient has finished, so that one sender's messages reach the service, and its ids, in the order they were sent (two
+        /// stores that race, or two copies of the service behind a balancer, would otherwise store them out of order). Different pairs do not wait for each other.
+        /// </summary>
+        private Task ChainStore(GridInstantMessage im)
+        {
+            (Guid, Guid) pair = (im.fromAgentID, im.toAgentID);
+            Task chained;
+            lock (m_storeChains)
+            {
+                m_storeChains.TryGetValue(pair, out Task previous);
+                chained = previous == null ? Task.Run(() => StoreInServiceAsync(im)) : previous.ContinueWith(_ => StoreInServiceAsync(im), TaskScheduler.Default).Unwrap();
+                m_storeChains[pair] = chained;
+            }
+
+            chained.ContinueWith(t =>
+            {
+                lock (m_storeChains)
+                {
+                    if (m_storeChains.TryGetValue(pair, out Task last) && ReferenceEquals(last, t))
+                        m_storeChains.Remove(pair);
+                }
+            }, TaskScheduler.Default);
+            return chained;
         }
 
         private async Task StoreInServiceAsync(GridInstantMessage im)
@@ -593,10 +832,23 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
             catch (Exception e)
             {
                 m_log.WarnFormat("{0} Storing an offline message from {1} for {2} failed: {3}", Tag, im.fromAgentID, im.toAgentID, Describe(e));
-                notice = "Message not saved";
+                // An answer from the service (a status) means it did not store the message. A timeout, a connection that broke, or a gateway that gave up has not said: the service may have
+                // stored it, and the sender must not be told it was not (nor resend it, which would be a duplicate).
+                notice = AnsweredNo(e) ? "Message not saved" : "Message may not have been saved";
             }
 
             TellTheSender(im, notice);
+        }
+
+        /// <summary>
+        /// The service itself refused (it answered with an error status of its own: 502 and 504 are a balancer's, who may have passed the message on before it gave up) or the
+        /// connection was never made, so the message cannot have been stored.
+        /// </summary>
+        private static bool AnsweredNo(Exception e)
+        {
+            return e is HttpRequestException http
+                && ((http.StatusCode.HasValue && http.StatusCode != System.Net.HttpStatusCode.BadGateway && http.StatusCode != System.Net.HttpStatusCode.GatewayTimeout)
+                    || http.HttpRequestError == HttpRequestError.ConnectionError);
         }
 
         private async Task StoreInPageAsync(GridInstantMessage im)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -52,6 +53,8 @@ namespace Halcyon.Region.Tests.CoreModules
 
             public List<Seen> Requests { get; } = new List<Seen>();
             public Func<Seen, (HttpStatusCode Status, string Body)> Respond = _ => (HttpStatusCode.OK, "{}");
+            /// <summary>When set it answers instead of <see cref="Respond"/>, and may take its time (it is given the request's cancellation).</summary>
+            public Func<Seen, System.Threading.CancellationToken, Task<(HttpStatusCode Status, string Body)>> RespondAsync;
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
             {
@@ -66,7 +69,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 lock (Requests)
                     Requests.Add(seen);
 
-                var answer = Respond(seen);
+                var answer = RespondAsync != null ? await RespondAsync(seen, cancellationToken) : Respond(seen);
                 return new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") };
             }
 
@@ -81,6 +84,7 @@ namespace Halcyon.Region.Tests.CoreModules
         private HashSet<UUID> m_root;
         private List<GridInstantMessage> m_delivered;
         private Func<GridInstantMessage, bool> m_deliveryThrows;
+        private Func<GridInstantMessage, bool> m_incomingHook;   // true: the hook took the message (nobody got it)
 
         [OneTimeSetUp]
         public void OneTimeSetUp()
@@ -93,6 +97,8 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 if (m_deliveryThrows != null && m_deliveryThrows(im))
                     throw new InvalidOperationException("the handler failed");
+                if (m_incomingHook != null && m_incomingHook(im))
+                    return;
                 lock (m_delivered)
                     m_delivered.Add(im);
             };
@@ -119,6 +125,7 @@ namespace Halcyon.Region.Tests.CoreModules
             m_root = new HashSet<UUID>();
             m_delivered.Clear();
             m_deliveryThrows = null;
+            m_incomingHook = null;
         }
 
         private static ConfigSource Config(params (string Key, string Value)[] messaging)
@@ -138,6 +145,7 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 HttpHandler = m_http,
                 SecondClaimDelay = TimeSpan.FromMilliseconds(50),
+                LeaseWait = TimeSpan.FromMilliseconds(150),
                 RootWait = TimeSpan.FromMilliseconds(300),
                 RootSceneFinder = agent => m_root.Contains(agent) ? m_scene : null,
                 RootClientFinder = agent => agent == m_client.AgentId ? m_client : null,
@@ -318,7 +326,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 string warning = log.Lines(Level.Warn).Single();
                 Assert.That(warning, Does.Contain(m_client.AgentId.ToString()).And.Contain("HttpRequestException"));
                 Assert.That(log.Text(), Does.Not.Contain(Token).And.Not.Contain("offline.example.test"));
-                Assert.That(m_client.InstantMessages.Single().message, Is.EqualTo("User is not logged in. Message not saved"));
+                Assert.That(m_client.InstantMessages.Single().message, Is.EqualTo("User is not logged in. Message may not have been saved"), "no answer from the service: it may have stored it");
                 Assert.That(m_http.Calls, Has.Length.EqualTo(1), "a store is not retried: it is not idempotent");
             }
         }
@@ -358,18 +366,125 @@ namespace Halcyon.Region.Tests.CoreModules
 
         // ---- delivery: claim after the root agent, acknowledge what was handed over ----
 
-        private static string Claim(string claimId, params (long Id, string Text)[] messages)
+        /// <summary>A message of a claim's reply as a test wants it: for the agent who logs in unless <see cref="To"/> says otherwise, or broken (no sender id: the region cannot build it).</summary>
+        private sealed class Row
         {
-            return JsonSerializer.Serialize(new
+            public long Id;
+            public string Text;
+            public int Dialog;
+            public bool FromGroup;
+            public Guid? To;
+            public bool Broken;
+            public string Name = "Sender";
+        }
+
+        private static string ClaimReply(string claimId, Guid agent, IEnumerable<Row> rows)
+        {
+            return JsonSerializer.Serialize(new Dictionary<string, object>
             {
-                claimId,
-                messages = messages.Select(m => new
+                ["claimId"] = claimId,
+                ["messages"] = rows.Select(r =>
                 {
-                    id = m.Id, fromAgentId = Guid.NewGuid().ToString(), fromAgentName = "Sender", toAgentId = Guid.NewGuid().ToString(), dialog = 0, fromGroup = false,
-                    message = m.Text, imSessionId = Guid.NewGuid().ToString(), offline = 1, position = new { x = 1.5, y = 2.5, z = 3.5 }, binaryBucket = "AQID",
-                    parentEstateId = 1, regionId = Guid.NewGuid().ToString(), timestamp = 1700000000,
+                    Dictionary<string, object> m = new Dictionary<string, object>
+                    {
+                        ["id"] = r.Id, ["fromAgentId"] = Guid.NewGuid().ToString(), ["fromAgentName"] = r.Name, ["toAgentId"] = (r.To ?? agent).ToString(), ["dialog"] = r.Dialog,
+                        ["fromGroup"] = r.FromGroup, ["message"] = r.Text, ["imSessionId"] = Guid.NewGuid().ToString(), ["offline"] = 1,
+                        ["position"] = new { x = 1.5, y = 2.5, z = 3.5 }, ["binaryBucket"] = "AQID", ["parentEstateId"] = 1, ["regionId"] = Guid.NewGuid().ToString(), ["timestamp"] = 1700000000,
+                    };
+                    if (r.Broken)
+                        m.Remove("fromAgentId");
+                    return m;
                 }).ToArray(),
             });
+        }
+
+        private string Claim(string claimId, params (long Id, string Text)[] messages)
+        {
+            return ClaimReply(claimId, m_client.AgentId.Guid, messages.Select(m => new Row { Id = m.Id, Text = m.Text }));
+        }
+
+        /// <summary>
+        /// The service's contract in a few lines, so a test can count attempts and see what a login leaves behind: a claim leases the unleased rows with an attempt left, in id order, up
+        /// to the batch, and counts an attempt on each; an acknowledgement deletes the delivered ones and releases the failed ones that still carry its claim. Leases never lapse here.
+        /// </summary>
+        private sealed class FakeService
+        {
+            public sealed class Stored
+            {
+                public Row Row;
+                public string ClaimId;
+                public int Attempts;
+                public bool Deleted;
+            }
+
+            private readonly object m_lock = new object();
+            private readonly Guid m_agent;
+            public readonly List<Stored> Rows = new List<Stored>();
+            public readonly List<(string ClaimId, long[] Delivered, long[] Failed)> Acks = new List<(string, long[], long[])>();
+            public int Claims;
+            public int MaxAttempts = 3;
+            public int Batch = 100;
+
+            public FakeService(Guid agent) { m_agent = agent; }
+
+            public void Add(long id, string text, bool broken = false, int dialog = 0, bool fromGroup = false, Guid? to = null)
+            {
+                Rows.Add(new Stored { Row = new Row { Id = id, Text = text, Broken = broken, Dialog = dialog, FromGroup = fromGroup, To = to } });
+            }
+
+            public Stored this[long id] { get { return Rows.Single(r => r.Row.Id == id); } }
+
+            public (HttpStatusCode, string) Handle(StubHandler.Seen call)
+            {
+                lock (m_lock)
+                {
+                    if (call.Uri.AbsolutePath.EndsWith("/claim"))
+                    {
+                        Claims++;
+                        string claimId = Guid.NewGuid().ToString();
+                        List<Stored> leased = Rows.Where(r => !r.Deleted && r.ClaimId == null && r.Attempts < MaxAttempts).OrderBy(r => r.Row.Id).Take(Batch).ToList();
+                        foreach (Stored r in leased)
+                        {
+                            r.ClaimId = claimId;
+                            r.Attempts++;
+                        }
+                        return (HttpStatusCode.OK, ClaimReply(claimId, m_agent, leased.Select(r => r.Row)));
+                    }
+
+                    if (call.Uri.AbsolutePath.EndsWith("/ack"))
+                    {
+                        using (JsonDocument body = JsonDocument.Parse(call.Body))
+                        {
+                            string claimId = body.RootElement.GetProperty("claimId").GetString();
+                            long[] delivered = body.RootElement.GetProperty("delivered").EnumerateArray().Select(e => e.GetInt64()).ToArray();
+                            long[] failed = body.RootElement.GetProperty("failed").EnumerateArray().Select(e => e.GetInt64()).ToArray();
+                            Acks.Add((claimId, delivered, failed));
+                            int deleted = 0, released = 0;
+                            foreach (Stored r in Rows.Where(r => r.ClaimId == claimId && !r.Deleted))
+                            {
+                                if (delivered.Contains(r.Row.Id)) { r.Deleted = true; deleted++; }
+                                else if (failed.Contains(r.Row.Id)) { r.ClaimId = null; released++; }
+                            }
+                            return (HttpStatusCode.OK, "{\"deleted\":" + deleted + ",\"released\":" + released + "}");
+                        }
+                    }
+                }
+                return (HttpStatusCode.NotFound, "{}");
+            }
+        }
+
+        private FakeService ServiceWithRows(Action<FakeService> fill)
+        {
+            FakeService service = new FakeService(m_client.AgentId.Guid);
+            fill(service);
+            m_http.Respond = service.Handle;
+            return service;
+        }
+
+        private async Task OneLogin()
+        {
+            m_client.RaiseRetrieveInstantMessages();
+            await Quiet();
         }
 
         [Test]
@@ -460,41 +575,96 @@ namespace Halcyon.Region.Tests.CoreModules
             await Quiet();
 
             Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "one", "three" }));
-            using (JsonDocument body = JsonDocument.Parse(m_http.Calls.First(c => c.Uri.AbsolutePath.EndsWith("/ack")).Body))
+            StubHandler.Seen[] acks = m_http.Calls.Where(c => c.Uri.AbsolutePath.EndsWith("/ack")).ToArray();
+            using (JsonDocument body = JsonDocument.Parse(acks.First().Body))
             {
                 Assert.That(body.RootElement.GetProperty("delivered").EnumerateArray().Select(e => e.GetInt64()), Is.EqualTo(new long[] { 1, 3 }));
+                Assert.That(body.RootElement.GetProperty("failed").GetArrayLength(), Is.EqualTo(0), "the failed id is not released while the login is still running: it would be claimed again");
+            }
+            using (JsonDocument body = JsonDocument.Parse(acks.Last().Body))
+            {
+                Assert.That(body.RootElement.GetProperty("claimId").GetString(), Is.EqualTo("44444444-4444-4444-4444-444444444444"), "released by the claim that leased it");
+                Assert.That(body.RootElement.GetProperty("delivered").GetArrayLength(), Is.EqualTo(0));
                 Assert.That(body.RootElement.GetProperty("failed").EnumerateArray().Select(e => e.GetInt64()), Is.EqualTo(new long[] { 2 }));
             }
         }
 
         [Test]
-        public async Task ClaimsContinueUntilOneComesBackEmptyAndAMessageThatCameBackAfterAFailureIsReleasedNotDeliveredTwice()
+        public async Task ClaimsContinueUntilOneComesBackEmptyAndAMessageThatFailedIsNotClaimedAgainAtThisLoginBecauseItIsNotReleasedUntilTheLoginEnds()
         {
             StartService();
             m_root.Add(m_client.AgentId);
             m_deliveryThrows = im => im.message == "boom";
-            int claims = 0;
-            m_http.Respond = call =>
+            FakeService service = ServiceWithRows(f => { f.Add(1, "boom"); f.Add(2, "two"); f.Batch = 1; });
+
+            await OneLogin();
+
+            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "two" }));
+            Assert.That(service[1].Attempts, Is.EqualTo(1), "the failed message was handed out once in this login, not once per round and again in the second pass");
+            Assert.That(service[2].Deleted, Is.True);
+            Assert.That(service[1].ClaimId, Is.Null, "released when the login ended, its attempt already counted");
+            Assert.That(service.Acks.Where(a => a.Failed.Length > 0).Count(), Is.EqualTo(1), "one acknowledgement that releases, at the end");
+        }
+
+        [Test]
+        public async Task AMessageThatFailsToBeDeliveredCostsOneAttemptPerLoginAndIsHandedOutMaxAttemptsTimesInAllAndNoMore()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            m_deliveryThrows = im => im.message == "boom";
+            FakeService service = ServiceWithRows(f => { f.Add(1, "one"); f.Add(2, "boom"); f.Add(3, "three"); });
+
+            await OneLogin();
+            Assert.That(service[2].Attempts, Is.EqualTo(1), "one attempt, though the login claims in rounds and once more after the delay");
+            await OneLogin();
+            await OneLogin();
+            Assert.That(service[2].Attempts, Is.EqualTo(3));
+            int handedOut = m_delivered.Count;
+            await OneLogin();
+
+            Assert.That(service[2].Attempts, Is.EqualTo(3), "exhausted: not claimed a fourth time");
+            Assert.That(service[2].Deleted, Is.False, "it stays at the service until it expires");
+            Assert.That(m_delivered, Has.Count.EqualTo(handedOut));
+            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "one", "three" }), "the others arrived once, at the first login");
+        }
+
+        [Test]
+        public async Task APoisonRowNeverBlocksTheRowsBehindItEvenWhenMoreThanABatchOfThemComeFirst()
+        {
+            // 130 rows the region cannot build (no sender id) at the lowest ids: more than one claim's batch. The good rows behind them still arrive, in this login,
+            // and every bad row costs one attempt.
+            using (LogCapture log = new LogCapture())
             {
-                if (!call.Uri.AbsolutePath.EndsWith("/claim"))
-                    return (HttpStatusCode.OK, "{\"deleted\":1,\"released\":1}");
-                switch (claims++)
+                StartService();
+                m_root.Add(m_client.AgentId);
+                FakeService service = ServiceWithRows(f =>
                 {
-                    case 0: return (HttpStatusCode.OK, Claim("66666666-6666-6666-6666-666666666666", (1, "boom"), (2, "two")));
-                    case 1: return (HttpStatusCode.OK, Claim("77777777-7777-7777-7777-777777777777", (1, "boom"), (3, "three")));   // the failed one is claimed again with a new one
-                    case 2: return (HttpStatusCode.OK, Claim("88888888-8888-8888-8888-888888888888", (1, "boom")));                  // and again: nothing new, so the loop ends
-                    default: return (HttpStatusCode.OK, Claim("99999999-9999-9999-9999-999999999999"));
-                }
-            };
+                    for (int i = 1; i <= 130; i++)
+                        f.Add(i, "secret text of a bad row", broken: true);
+                    f.Add(131, "good one");
+                    f.Add(132, "good two");
+                });
 
-            m_client.RaiseRetrieveInstantMessages();
-            await Quiet();
+                await OneLogin();
 
-            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "two", "three" }), "the poison message is tried once in this login, the rest all arrive");
-            StubHandler.Seen[] acks = m_http.Calls.Where(c => c.Uri.AbsolutePath.EndsWith("/ack")).ToArray();
-            Assert.That(acks, Has.Length.GreaterThanOrEqualTo(3));
-            using (JsonDocument last = JsonDocument.Parse(acks.First(a => a.Body.Contains("88888888")).Body))
-                Assert.That(last.RootElement.GetProperty("failed").EnumerateArray().Select(e => e.GetInt64()), Is.EqualTo(new long[] { 1 }), "released, not delivered again");
+                Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "good one", "good two" }));
+                Assert.That(service.Rows.Where(r => r.Row.Broken).Select(r => r.Attempts), Is.All.EqualTo(1));
+                Assert.That(service.Rows.Where(r => r.Row.Broken).Select(r => r.ClaimId), Is.All.Null, "all released at the end");
+                Assert.That(log.Text(), Does.Not.Contain("secret text"));
+            }
+        }
+
+        [Test]
+        public async Task AMessageWithNoImAtAllIsAFailureNotAnExceptionAndSoIsOneForSomeoneElse()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            FakeService service = ServiceWithRows(f => { f.Add(1, "x", broken: true); f.Add(2, "fine"); });
+
+            await OneLogin();
+
+            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "fine" }));
+            Assert.That(service[1].Attempts, Is.EqualTo(1));
         }
 
         [Test]
@@ -560,6 +730,552 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(m_delivered, Is.Empty);
                 Assert.That(log.Lines(Level.Warn), Has.Count.GreaterThanOrEqualTo(1));
                 Assert.That(log.Text(), Does.Not.Contain(Token).And.Not.Contain("offline.example.test"));
+            }
+        }
+
+        // ---- what the service hands over is checked again, on the region (review of stage 3, item 3) ----
+
+        [TestCase(InstantMessageDialog.GroupInvitationAccept, false, false)]
+        [TestCase(InstantMessageDialog.SessionSend, false, false)]
+        [TestCase(InstantMessageDialog.GroupVote, false, false)]
+        [TestCase(InstantMessageDialog.RequestTeleport, false, false)]
+        [TestCase(InstantMessageDialog.FriendshipAccepted, true, false)]    // a "friendship accepted" that claims to be from a group: forged
+        [TestCase(InstantMessageDialog.FriendshipAccepted, false, true)]    // a "friendship accepted" addressed to someone else: forged
+        [TestCase(InstantMessageDialog.MessageFromAgent, true, false)]      // group chat is not stored
+        public async Task AClaimedMessageThePolicyNeverStoresOrThatIsForSomeoneElseIsNeverDeliveredAndIsDeletedByTheAcknowledgement(InstantMessageDialog dialog, bool fromGroup, bool toSomeoneElse)
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_root.Add(m_client.AgentId);
+                FakeService service = ServiceWithRows(f =>
+                {
+                    f.Add(1, "forged words", dialog: (int)dialog, fromGroup: fromGroup, to: toSomeoneElse ? Guid.NewGuid() : (Guid?)null);
+                    f.Add(2, "a real message");
+                });
+
+                await OneLogin();
+
+                Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "a real message" }), "the forged row never reaches the scene");
+                Assert.That(service[1].Deleted, Is.True, "reported delivered so the service deletes it: it would otherwise be claimed at every login");
+                Assert.That(service.Acks.SelectMany(a => a.Failed), Is.Empty);
+                string line = log.Lines(Level.Warn).Concat(log.Lines(Level.Info)).Single(l => l.Contains("rejected"));
+                Assert.That(line, Does.Contain("id 1 "), "by the row's id");
+                Assert.That(log.Text(), Does.Not.Contain("forged words").And.Not.Contain("Sender"));
+            }
+        }
+
+        [Test]
+        public async Task EveryDialogTheServiceStoresIsDeliveredWhenItIsForTheAgent()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            FakeService service = ServiceWithRows(f =>
+            {
+                int id = 1;
+                foreach (InstantMessageDialog dialog in new[] { InstantMessageDialog.MessageFromAgent, InstantMessageDialog.MessageFromObject, InstantMessageDialog.FriendshipOffered,
+                    InstantMessageDialog.FriendshipAccepted, InstantMessageDialog.FriendshipDeclined, InstantMessageDialog.InventoryOffered, InstantMessageDialog.InventoryAccepted,
+                    InstantMessageDialog.InventoryDeclined, InstantMessageDialog.TaskInventoryOffered })
+                    f.Add(id++, dialog.ToString(), dialog: (int)dialog);
+                f.Add(id++, "notice", dialog: (int)InstantMessageDialog.GroupNotice, fromGroup: true);
+                f.Add(id++, "invitation", dialog: (int)InstantMessageDialog.GroupInvitation, fromGroup: true);
+            });
+
+            await OneLogin();
+
+            Assert.That(m_delivered, Has.Count.EqualTo(11));
+            Assert.That(service.Rows.All(r => r.Deleted), Is.True);
+        }
+
+        // ---- the order of one sender's messages (item 2) ----
+
+        [Test]
+        public async Task StoresForOneSenderAndRecipientRunOneAfterTheOtherInTheOrderSentWhateverTheFirstOnesAnswerTakes()
+        {
+            StartService();
+            List<string> started = new List<string>();
+            int inFlight = 0, mostInFlight = 0;
+            m_http.RespondAsync = async (call, cancel) =>
+            {
+                string text = JsonDocument.Parse(call.Body).RootElement.GetProperty("message").GetString();
+                int now = System.Threading.Interlocked.Increment(ref inFlight);
+                lock (started)
+                {
+                    started.Add(text);
+                    mostInFlight = Math.Max(mostInFlight, now);
+                }
+                await Task.Delay(text == "m0" ? 150 : 5, cancel);   // the first one is the slow one: unchained, it would finish last
+                System.Threading.Interlocked.Decrement(ref inFlight);
+                return (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+            };
+            UUID from = UUID.Random(), to = UUID.Random();
+
+            for (int i = 0; i < 6; i++)
+                m_transfer.Undelivered(Im(from, to, "m" + i));
+            await Quiet();
+
+            Assert.That(started, Is.EqualTo(new[] { "m0", "m1", "m2", "m3", "m4", "m5" }));
+            Assert.That(mostInFlight, Is.EqualTo(1), "the next store starts after the previous one has finished");
+        }
+
+        [Test]
+        public async Task StoresForDifferentSendersOrRecipientsAreNotHeldBackByOneAnother()
+        {
+            StartService();
+            int inFlight = 0, mostInFlight = 0;
+            m_http.RespondAsync = async (call, cancel) =>
+            {
+                int now = System.Threading.Interlocked.Increment(ref inFlight);
+                lock (m_http)
+                    mostInFlight = Math.Max(mostInFlight, now);
+                await Task.Delay(100, cancel);
+                System.Threading.Interlocked.Decrement(ref inFlight);
+                return (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+            };
+
+            for (int i = 0; i < 5; i++)
+                m_transfer.Undelivered(Im(UUID.Random(), UUID.Random(), "x"));
+            await Quiet();
+
+            Assert.That(mostInFlight, Is.GreaterThan(1));
+        }
+
+        [Test]
+        public async Task ManyStoresAtOnceFromManyThreadsKeepEachPairsOrder()
+        {
+            StartService();
+            ConcurrentDictionary<string, List<int>> seen = new ConcurrentDictionary<string, List<int>>();
+            m_http.RespondAsync = async (call, cancel) =>
+            {
+                using (JsonDocument body = JsonDocument.Parse(call.Body))
+                {
+                    string pair = body.RootElement.GetProperty("fromAgentId").GetString() + ">" + body.RootElement.GetProperty("toAgentId").GetString();
+                    int n = int.Parse(body.RootElement.GetProperty("message").GetString());
+                    List<int> list = seen.GetOrAdd(pair, _ => new List<int>());
+                    lock (list)
+                        list.Add(n);
+                }
+                await Task.Yield();
+                return (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+            };
+            UUID[] senders = Enumerable.Range(0, 4).Select(_ => UUID.Random()).ToArray();
+            UUID to = UUID.Random();
+
+            await Task.WhenAll(senders.Select(sender => Task.Run(() =>
+            {
+                for (int i = 0; i < 25; i++)
+                    m_transfer.Undelivered(Im(sender, to, i.ToString()));
+            })));
+            await Quiet();
+
+            Assert.That(seen, Has.Count.EqualTo(4));
+            foreach (List<int> list in seen.Values)
+                Assert.That(list, Is.EqualTo(Enumerable.Range(0, 25).ToArray()));
+        }
+
+        // ---- a claim whose answer is lost (item 4) ----
+
+        [Test]
+        public void TheClaimsTimeoutIsLongerThanTheServicesStatementTimeoutOfTenSeconds()
+        {
+            Assert.That(new OfflineMessageModule().ClaimTimeout, Is.GreaterThan(TimeSpan.FromSeconds(10)));
+            Assert.That(new OfflineMessageModule().ServiceTimeout, Is.LessThan(new OfflineMessageModule().ClaimTimeout));
+        }
+
+        [Test]
+        public async Task AClaimMayTakeLongerThanTheStoreTimeoutAndStillBeDelivered()
+        {
+            StartService(("OfflineMessageTimeoutSeconds", "1"));
+            m_module.ClaimTimeout = TimeSpan.FromSeconds(10);
+            m_root.Add(m_client.AgentId);
+            int claims = 0;
+            m_http.RespondAsync = async (call, cancel) =>
+            {
+                if (!call.Uri.AbsolutePath.EndsWith("/claim"))
+                    return (HttpStatusCode.OK, "{}");
+                if (System.Threading.Interlocked.Increment(ref claims) == 1)
+                {
+                    await Task.Delay(1500, cancel);   // slower than the store's 1 s, as a busy database is
+                    return (HttpStatusCode.OK, Claim("11111111-1111-1111-1111-111111111111", (1, "slow but here")));
+                }
+                return (HttpStatusCode.OK, Claim("22222222-2222-2222-2222-222222222222"));
+            };
+
+            await OneLogin();
+
+            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "slow but here" }));
+        }
+
+        [Test]
+        public async Task AClaimThatFailsIsClaimedOnceMoreAfterTheLeaseHasLapsedWhileTheAgentIsStillARootAgent()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_root.Add(m_client.AgentId);
+                int claims = 0;
+                DateTime failedAt = default, retriedAt = default;
+                m_http.Respond = call =>
+                {
+                    if (!call.Uri.AbsolutePath.EndsWith("/claim"))
+                        return (HttpStatusCode.OK, "{}");
+                    switch (System.Threading.Interlocked.Increment(ref claims))
+                    {
+                        case 1: failedAt = DateTime.UtcNow; return (HttpStatusCode.ServiceUnavailable, "{\"error\":\"store_unavailable\"}");   // the reply was lost: its rows are leased
+                        case 2: retriedAt = DateTime.UtcNow; return (HttpStatusCode.OK, Claim("33333333-3333-3333-3333-333333333333", (1, "after the lease")));
+                        default: return (HttpStatusCode.OK, Claim("44444444-4444-4444-4444-444444444444"));
+                    }
+                };
+
+                await OneLogin();
+
+                Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "after the lease" }));
+                Assert.That(retriedAt - failedAt, Is.GreaterThanOrEqualTo(m_module.LeaseWait - TimeSpan.FromMilliseconds(20)), "not before the lease lapses: the rows are still leased");
+                Assert.That(log.Lines(Level.Warn).Count(l => l.Contains("Claiming")), Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public async Task AClaimThatTimesOutIsClaimedOnceMoreAfterTheLeaseToo()
+        {
+            StartService();
+            m_module.ClaimTimeout = TimeSpan.FromMilliseconds(100);
+            m_root.Add(m_client.AgentId);
+            int claims = 0;
+            m_http.RespondAsync = async (call, cancel) =>
+            {
+                if (!call.Uri.AbsolutePath.EndsWith("/claim"))
+                    return (HttpStatusCode.OK, "{}");
+                if (System.Threading.Interlocked.Increment(ref claims) == 1)
+                {
+                    await Task.Delay(5000, cancel);   // never answers in time
+                    return (HttpStatusCode.OK, "{}");
+                }
+                return (HttpStatusCode.OK, claims == 2 ? Claim("55555555-5555-5555-5555-555555555555", (1, "late")) : Claim("66666666-6666-6666-6666-666666666666"));
+            };
+
+            await OneLogin();
+
+            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "late" }));
+        }
+
+        [Test]
+        public async Task AFailedClaimIsNotClaimedAgainWhenTheAgentHasGoneByThenAndTheClaimIsOnlyRetriedOnce()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            int claims = 0;
+            m_http.Respond = call =>
+            {
+                if (call.Uri.AbsolutePath.EndsWith("/claim") && System.Threading.Interlocked.Increment(ref claims) == 1)
+                {
+                    m_root.Remove(m_client.AgentId);   // the agent leaves while the first claim fails
+                    return (HttpStatusCode.ServiceUnavailable, "{}");
+                }
+                return (HttpStatusCode.OK, Claim("77777777-7777-7777-7777-777777777777", (1, "never")));
+            };
+
+            await OneLogin();
+
+            Assert.That(claims, Is.EqualTo(1), "no claim for an agent who has gone: the rows would be leased to nobody");
+            Assert.That(m_delivered, Is.Empty);
+
+            // and when every claim fails there is exactly one more after the first, not a loop
+            m_root.Add(m_client.AgentId);
+            claims = 0;
+            m_http.Respond = call => { if (call.Uri.AbsolutePath.EndsWith("/claim")) System.Threading.Interlocked.Increment(ref claims); return (HttpStatusCode.ServiceUnavailable, "{}"); };
+
+            await OneLogin();
+
+            Assert.That(claims, Is.EqualTo(2));
+        }
+
+        // ---- a reply that is not what the contract says (item 9) ----
+
+        [TestCase("{\"claimId\":null,\"messages\":[]}")]
+        [TestCase("{\"messages\":[]}")]
+        [TestCase("{\"claimId\":\"c\"}")]
+        [TestCase("{\"claimId\":\"c\",\"messages\":{}}")]
+        [TestCase("{\"claimId\":\"c\",\"messages\":[{\"id\":\"seven\"}]}")]
+        [TestCase("{\"claimId\":\"c\",\"messages\":[{\"fromAgentId\":\"x\"}]}")]
+        [TestCase("{\"claimId\":5,\"messages\":[]}")]
+        [TestCase("{\"claimId\":\"c\",\"messages\":[null]}")]
+        [TestCase("[1,2,3]")]
+        [TestCase("not json at all")]
+        [TestCase("")]
+        public async Task AClaimReplyThatIsNotWhatTheContractSaysIsDroppedAsAWholeHandledAndLoggedOnceByTheExceptionsTypeOnly(string reply)
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_root.Add(m_client.AgentId);
+                m_http.Respond = call => (HttpStatusCode.OK, call.Uri.AbsolutePath.EndsWith("/claim") ? reply : "{}");
+
+                await OneLogin();
+
+                Assert.That(m_delivered, Is.Empty);
+                Assert.That(m_http.Calls.Any(c => c.Uri.AbsolutePath.EndsWith("/ack")), Is.False, "nothing to acknowledge: the whole reply was dropped");
+                string[] warnings = log.Lines(Level.Warn).Where(l => l.Contains("reply")).ToArray();
+                Assert.That(warnings, Has.Length.GreaterThanOrEqualTo(1));
+                Assert.That(log.Lines(Level.Error), Is.Empty, "handled: not an error from the outer catch");
+                Assert.That(log.Text(), Does.Not.Contain("seven").And.Not.Contain("not json"), "the type of the exception, never its text");
+            }
+        }
+
+        [Test]
+        public async Task AClaimReplyOverFourMebibytesIsRefusedWhileItIsReadAndIsTheSameHandledBadReply()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_root.Add(m_client.AgentId);
+                string huge = "{\"claimId\":\"c\",\"messages\":[],\"padding\":\"" + new string('x', 5 * 1024 * 1024) + "\"}";
+                m_http.Respond = call => (HttpStatusCode.OK, call.Uri.AbsolutePath.EndsWith("/claim") ? huge : "{}");
+
+                await OneLogin();
+
+                Assert.That(m_delivered, Is.Empty);
+                Assert.That(log.Lines(Level.Warn).Any(l => l.Contains("reply")), Is.True);
+                Assert.That(log.Text(), Does.Not.Contain("xxxxxxxxxx"));
+            }
+        }
+
+        [Test]
+        public async Task OneMessageWithAMissingOrNullFieldIsAFailureOfThatMessageAloneAndTheOthersAreDelivered()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            string good = Claim("88888888-8888-8888-8888-888888888888", (2, "good"));
+            string bad = "{\"id\":1,\"fromAgentId\":null,\"fromAgentName\":null,\"toAgentId\":null,\"dialog\":0,\"fromGroup\":false,\"message\":null,\"imSessionId\":null,\"offline\":1,\"position\":{\"x\":0,\"y\":0,\"z\":0},\"binaryBucket\":\"\",\"parentEstateId\":1,\"regionId\":null,\"timestamp\":1}";
+            string reply = good.Replace("\"messages\":[", "\"messages\":[" + bad + ",");
+            int claims = 0;
+            m_http.Respond = call => call.Uri.AbsolutePath.EndsWith("/claim") ? (HttpStatusCode.OK, claims++ == 0 ? reply : Claim("99999999-9999-9999-9999-999999999999")) : (HttpStatusCode.OK, "{}");
+
+            await OneLogin();
+
+            Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "good" }));
+        }
+
+        // ---- one retrieval at a time (item 6) ----
+
+        [Test]
+        public async Task ARepeatedRetrieveRequestWhileOneIsInFlightDoesNothing()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            int claims = 0;
+            System.Threading.ManualResetEventSlim release = new System.Threading.ManualResetEventSlim();
+            m_http.RespondAsync = async (call, cancel) =>
+            {
+                if (!call.Uri.AbsolutePath.EndsWith("/claim"))
+                    return (HttpStatusCode.OK, "{}");
+                System.Threading.Interlocked.Increment(ref claims);
+                while (!release.IsSet)
+                    await Task.Delay(10, cancel);
+                return (HttpStatusCode.OK, Claim("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+            };
+
+            for (int i = 0; i < 10; i++)
+                m_client.RaiseRetrieveInstantMessages();
+            await Task.Delay(200);
+            Assert.That(claims, Is.EqualTo(1), "nine packets did nothing");
+            release.Set();
+            await Quiet();
+
+            // and once it has finished, a new request is served again
+            claims = 0;
+            await OneLogin();
+            Assert.That(claims, Is.GreaterThanOrEqualTo(1));
+        }
+
+        [Test]
+        public async Task AFailedRetrievalClearsTheFlagSoTheNextRequestIsServed()
+        {
+            StartService();
+            m_root.Add(m_client.AgentId);
+            int claims = 0;
+            m_http.Respond = call => { if (call.Uri.AbsolutePath.EndsWith("/claim")) claims++; return (HttpStatusCode.OK, "not json"); };
+            m_module.LeaseWait = TimeSpan.FromMilliseconds(10);
+
+            await OneLogin();
+            int first = claims;
+            await OneLogin();
+
+            Assert.That(claims, Is.GreaterThan(first));
+        }
+
+        // ---- the agent leaves between the claim and the delivery (item 7) ----
+
+        [Test]
+        public async Task AnAgentWhoLeftBetweenTheClaimAndTheDeliveryIsNotRestoredThroughTheUndeliveredHookAndTheMessagesAreReleased()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_root.Add(m_client.AgentId);
+                FakeService service = ServiceWithRows(f => { f.Add(1, "one"); f.Add(2, "two"); f.Add(3, "three"); });
+                m_incomingHook = im =>
+                {
+                    if (im.message == "one")
+                        m_root.Remove(m_client.AgentId);   // gone after the first
+                    return false;
+                };
+
+                await OneLogin();
+
+                Assert.That(m_delivered.Select(m => m.message), Is.EqualTo(new[] { "one" }));
+                Assert.That(m_http.Calls.Any(c => c.Uri.AbsolutePath.EndsWith("/store")), Is.False, "never re-stored through the undelivered hook: that is a duplicate in the box");
+                Assert.That(service[1].Deleted, Is.True);
+                Assert.That(service.Rows.Where(r => r.Row.Id > 1).Select(r => (r.Deleted, r.ClaimId, r.Attempts)), Is.All.EqualTo((false, (string)null, 1)), "released, each with its one attempt");
+                Assert.That(log.Lines(Level.Info).Concat(log.Lines(Level.Warn)).Count(l => l.Contains("left")), Is.EqualTo(1), "one line");
+            }
+        }
+
+        [Test]
+        public async Task AMessageTheSceneCouldNotDeliverBecauseTheAgentWentIsNotRestoredAndIsReleasedAsFailedWithOneLogLine()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_root.Add(m_client.AgentId);
+                FakeService service = ServiceWithRows(f => { f.Add(1, "one"); f.Add(2, "gone"); f.Add(3, "three"); });
+                // the scene's handler finds nobody to give message 2 to and offers it to the undelivered hook, as the message transfer module does, on the same thread
+                m_incomingHook = im =>
+                {
+                    if (im.message != "gone")
+                        return false;
+                    m_transfer.Undelivered(im);
+                    return true;   // nobody got it
+                };
+
+                await OneLogin();
+
+                Assert.That(m_http.Calls.Any(c => c.Uri.AbsolutePath.EndsWith("/store")), Is.False, "not re-stored");
+                Assert.That(service[1].Deleted, Is.True);
+                Assert.That(service[3].Deleted, Is.True);
+                Assert.That(service[2].Deleted, Is.False, "not acknowledged as delivered");
+                Assert.That(service[2].ClaimId, Is.Null, "released, its attempt already counted");
+                Assert.That(service[2].Attempts, Is.EqualTo(1));
+                Assert.That(log.Lines(Level.Info).Concat(log.Lines(Level.Warn)).Count(l => l.Contains("left") || l.Contains("not handed over")), Is.EqualTo(1));
+                Assert.That(log.Text(), Does.Not.Contain("gone"), "by id, never the text");
+            }
+        }
+
+        [Test]
+        public async Task AnOrdinaryUndeliveredMessageToTheSameAgentStillGoesToTheServiceWhenNothingIsBeingDeliveredToThem()
+        {
+            StartService();
+            m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+
+            m_transfer.Undelivered(Im(UUID.Random(), m_client.AgentId, "for an offline agent"));
+            await Quiet();
+
+            Assert.That(m_http.Calls.Single().Uri.AbsolutePath, Is.EqualTo("/offline/v1/store"));
+        }
+
+        // ---- the sender's answer when the store's reply is lost (item 8) ----
+
+        [Test]
+        public async Task AStoreWhoseReplyWasLostTellsTheSenderThatTheMessageMayNotHaveBeenSavedBecauseItMayHaveBeen()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService(("OfflineMessageTimeoutSeconds", "1"));
+                m_http.RespondAsync = async (call, cancel) =>
+                {
+                    await Task.Delay(5000, cancel);   // the service stored it and the answer never came
+                    return (HttpStatusCode.OK, "{}");
+                };
+
+                m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "hello"));
+                await Quiet();
+
+                Assert.That(m_client.InstantMessages.Single().message, Is.EqualTo("User is not logged in. Message may not have been saved"));
+                Assert.That(m_http.Calls, Has.Length.EqualTo(1), "never retried");
+                Assert.That(log.Lines(Level.Warn).Single(), Does.Contain("TaskCanceledException").Or.Contain("OperationCanceledException"));
+            }
+        }
+
+        [Test]
+        public async Task AConnectionFailureMayHaveStoredItTooButAnAnswerFromTheServiceWithAStatusSaysNo()
+        {
+            StartService();
+            m_http.Respond = _ => throw new HttpRequestException("reset");
+            m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "hello"));
+            await Quiet();
+            Assert.That(m_client.InstantMessages.Last().message, Is.EqualTo("User is not logged in. Message may not have been saved"));
+
+            m_http.Respond = _ => (HttpStatusCode.ServiceUnavailable, "{\"error\":\"store_unavailable\"}");
+            m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "hello"));
+            await Quiet();
+            Assert.That(m_client.InstantMessages.Last().message, Is.EqualTo("User is not logged in. Message not saved"), "the service answered: it did not store it");
+
+            m_http.Respond = _ => (HttpStatusCode.BadGateway, "bad gateway");   // a balancer in the middle may have forwarded it before it gave up
+            m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "hello"));
+            await Quiet();
+            Assert.That(m_client.InstantMessages.Last().message, Is.EqualTo("User is not logged in. Message may not have been saved"));
+        }
+
+        [Test]
+        public async Task AFailureOfATrackedTaskThatNothingAwaitsIsLoggedOnceByTypeAndNeverByMessage()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+                m_module.RootClientFinder = _ => throw new InvalidOperationException("a secret that must not be logged");
+
+                m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "hello"));
+                await Quiet();
+
+                string[] lines = log.Lines(Level.Warn).Concat(log.Lines(Level.Error)).Where(l => l.Contains("InvalidOperationException")).ToArray();
+                Assert.That(lines, Has.Length.EqualTo(1));
+                Assert.That(log.Text(), Does.Not.Contain("a secret"));
+            }
+        }
+
+        // ---- two logins of one agent, and the waiters (item 10) ----
+
+        [Test]
+        public async Task TwoLoginsOfOneAgentAtOnceAreBothWokenWhenTheAgentArrivesAndNeitherIsStranded()
+        {
+            StartService();
+            m_module.RootWait = TimeSpan.FromSeconds(20);
+            MockClientAPI second = new MockClientAPI { AgentId = m_client.AgentId };
+            m_scene.EventManager.TriggerOnNewClient(second);
+            int claims = 0;
+            m_http.Respond = call => { if (call.Uri.AbsolutePath.EndsWith("/claim")) System.Threading.Interlocked.Increment(ref claims); return (HttpStatusCode.OK, call.Uri.AbsolutePath.EndsWith("/claim") ? Claim("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb") : "{}"); };
+
+            m_client.RaiseRetrieveInstantMessages();
+            second.RaiseRetrieveInstantMessages();
+            await Task.Delay(100);
+            m_root.Add(m_client.AgentId);
+            m_module.RootAgentArrived(m_client.AgentId);
+
+            Task idle = Quiet();
+            Assert.That(await Task.WhenAny(idle, Task.Delay(TimeSpan.FromSeconds(10))), Is.SameAs(idle), "neither login waits out its twenty seconds");
+            Assert.That(claims, Is.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
+        public async Task AWaiterThatRegistersWhileAnotherForTheSameAgentIsLeavingIsNeverLostFromTheList()
+        {
+            // The old list was removed from the table after a read of its count outside the lock, so a second login that had just taken the same list could be left with a list
+            // nobody would ever wake. Hammer the two operations against each other.
+            OfflineMessageModule.RootWaiters waiters = new OfflineMessageModule.RootWaiters();
+            for (int round = 0; round < 3000; round++)
+            {
+                UUID agent = UUID.Random();
+                OfflineMessageModule.RootWaiters.Registration staying = null;
+                Task leaving = Task.Run(() => { using (waiters.Register(agent)) { } });
+                Task arriving = Task.Run(() => staying = waiters.Register(agent));
+                await Task.WhenAll(leaving, arriving);
+
+                waiters.Arrive(agent);
+
+                Assert.That(staying.Arrived.IsCompleted, Is.True, "round " + round);
+                staying.Dispose();
+                Assert.That(waiters.Count, Is.EqualTo(0), "no entry left behind");
             }
         }
 
