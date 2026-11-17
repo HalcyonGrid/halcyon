@@ -37,7 +37,7 @@ my @stages = $stage_arg eq 'all' ? qw(namespaces identifiers files directories) 
 for my $s (@stages) { die "unknown stage '$s'\n" unless $known{$s}; }
 
 # ---------- the map ----------
-my (@ns_rules, @ident_rules, @file_rules, @dir_rules);
+my (@ns_rules, @ident_rules, @file_rules, @dir_rules, @seg_rules);
 open my $mf, '<', 'eng/legacy-names.map' or die "eng/legacy-names.map: $!\n";
 while (my $l = <$mf>) {
     $l =~ s/\r?\n$//;
@@ -50,6 +50,11 @@ while (my $l = <$mf>) {
     elsif ($kind eq 'ident')     { push @ident_rules, [$old, $new, qr/(?<![\w])\Q$old\E(?![\w])/]; }
     elsif ($kind eq 'file')      { push @file_rules, [$old, $new]; }
     elsif ($kind eq 'dir')       { push @dir_rules, [$old, $new]; }
+    elsif ($kind eq 'segments')  {
+        # any space after a comma, and around a slash (pathlib), is accepted
+        my $re = join '', map { $_ eq ',' ? ',\s*' : $_ eq '/' ? '\s*/\s*' : $_ eq ' ' ? '\s*' : quotemeta($_) } split //, $old;
+        push @seg_rules, [$old, $new, qr/$re/];
+    }
     else { die "unknown rule kind '$kind' at map line $.\n"; }
 }
 close $mf;
@@ -230,10 +235,22 @@ sub markdown_line {    # relative links
     return $new;
 }
 
-my $path_boundary_before = qr/(?<![\w.\/\\-])/;
+sub directive_line {    # file-based apps: "#:project ../../Dir/X.csproj"
+    my ($body, $from, $to, $counts) = @_;
+    my $new = $body;
+    $new =~ s{^(\s*#:project\s+)(\S+)}{ $1 . fix_relative($2, $from, $to) }e;
+    $counts->{'#:project path'}++ if $new ne $body;
+    return $new;
+}
+
+my $path_boundary_before =qr/(?<![\w.\/\\-])/;
 sub path_line {    # root-relative references to a moved directory
     my ($body, $counts) = @_;
     my $new = $body;
+    for my $r (@seg_rules) {
+        my $c = ($new =~ s/$r->[2]/$r->[1]/g);
+        $counts->{"path segments $r->[0]"} += $c if $c;
+    }
     for my $r (@dir_rules) {
         my ($o, $n) = @$r;
         (my $ob = $o) =~ s{/}{[/\\\\]}g;
@@ -392,6 +409,7 @@ for my $stage (@stages) {
                 my $new = $body;
                 $new = project_line($new, $old_path, $to, \%line_counts) if $is_proj;
                 $new = markdown_line($new, $old_path, $to, \%line_counts) if $is_md;
+                $new = directive_line($new, $old_path, $to, \%line_counts) if $new =~ /^\s*#:project/;
                 $new = path_line($new, \%line_counts) if $new =~ /OpenSim|InWorldz/;
                 if ($new ne $body && !allowed($apply ? $new_path : $old_path, $body)) {
                     $counts{$_} += $line_counts{$_} for keys %line_counts;

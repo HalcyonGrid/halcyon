@@ -12,6 +12,9 @@
 #       A whole word (code identifiers, module names, prose that quotes them) renamed everywhere.
 #   file | old file name | new file name
 #       A tracked file with this base name, in any directory, is renamed with git mv.
+#   segments | old text | new text
+#       A path written as separate string arguments, such as "InWorldz", "Halcyon.AdminApi"; any
+#       space after a comma or around a slash is accepted. Applied with the directories.
 #   dir | old directory | new directory
 #       Repo-relative, applied in the order written (so a nested directory goes before its parent).
 #       The directory is moved with git mv; every reference to it in a text file is rewritten:
@@ -72,6 +75,16 @@ file | OpenSimUDPBase.cs | UdpServerBase.cs
 file | OpenSimAssetSet.xml | HalcyonAssetSet.xml
 file | OpenSimLibrary.xml | HalcyonLibrary.xml
 file | OpenSimLibraryFolders.xml | HalcyonLibraryFolders.xml
+
+# ---- path segments written as separate strings (Path.Combine and friends) --------------------
+# Only where the new path is one-to-one; a call that scans a whole old tree (all of OpenSim/Grid,
+# or the roots OpenSim and InWorldz) is a hand edit in stage D.
+segments | "InWorldz", "Halcyon.AdminApi" | "src", "Halcyon.AdminApi"
+segments | "InWorldz", "Halcyon" | "src", "Halcyon"
+segments | "OpenSim", "Grid", "UserServer" | "src", "Halcyon.UserServer"
+segments | 'InWorldz' / 'Halcyon.Phlox' | 'src' / 'Halcyon.Phlox'
+segments | { "OpenSim", "InWorldz" } | { "src" }
+segments | new[] { "OpenSim", "InWorldz", "tools" } | new[] { "src", "tools" }
 
 # ---- directories (D1) -----------------------------------------------------------------------
 # Inner renames and nested projects first.
