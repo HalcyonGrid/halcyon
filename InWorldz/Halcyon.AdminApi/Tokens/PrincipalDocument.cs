@@ -90,6 +90,9 @@ namespace Halcyon.AdminApi.Tokens
         /// </summary>
         public int? RegionPort { get; init; }
 
+        /// <summary>For a <see cref="PrincipalKind.Region"/> token: the external host of the definition it was made for. With <see cref="RegionPort"/> it is the process the token speaks for: it reads the definitions of that host and port and no others.</summary>
+        public string RegionHost { get; init; }
+
         /// <summary>A name for people, such as the service a token was made for.</summary>
         public string Label { get; init; }
 
@@ -137,6 +140,9 @@ namespace Halcyon.AdminApi.Tokens
 
         /// <summary>For a <see cref="PrincipalKind.Region"/> token: the HTTP listener port of the region process it is for (<see cref="PrincipalDocument.RegionPort"/>).</summary>
         public int? RegionPort { get; init; }
+
+        /// <summary>For a <see cref="PrincipalKind.Region"/> token: the external host of the definition it is made for (<see cref="PrincipalDocument.RegionHost"/>).</summary>
+        public string RegionHost { get; init; }
 
         /// <summary>The sliding lifetime (<c>session_idle_minutes</c> for a login). Null: no idle expiry. Needs <see cref="Lifetime"/>.</summary>
         public TimeSpan? IdleTimeout { get; init; }

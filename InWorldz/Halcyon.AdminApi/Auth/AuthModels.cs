@@ -44,6 +44,35 @@ namespace Halcyon.AdminApi.Auth
         }
     }
 
+    /// <summary>
+    /// What <c>GET /v1/auth/whoami</c> shows: for a login or a service token everything <see cref="TokenView"/> shows (a member that is null is left out); for a <b>region token</b> only what it is and
+    /// what it may read, <b>and nothing of the administrator who made it</b> (no user id, no name, no label, no origin, no estate roles): its identifier (not a credential), kind, scope, port, and times.
+    /// </summary>
+    public sealed record WhoAmIView(
+        string TokenId,
+        string Kind,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? UserId,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string UserName,
+        IReadOnlyList<string> Scopes,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<EstateRole> EstateRoles,
+        DateTimeOffset IssuedAt,
+        DateTimeOffset? ExpiresAt,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? IdleTimeoutSeconds,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Label,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Origin,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? RegionPort)
+    {
+        public static WhoAmIView Of(PrincipalDocument principal)
+        {
+            string kind = principal.Kind.ToString().ToLowerInvariant();
+            if (principal.Kind == PrincipalKind.Region)
+                return new WhoAmIView(principal.TokenId, kind, null, null, principal.Scopes, null, principal.IssuedAt, principal.ExpiresAt, null, null, null, principal.RegionPort);
+
+            return new WhoAmIView(principal.TokenId, kind, principal.UserId, principal.UserName, principal.Scopes, principal.EstateRoles, principal.IssuedAt, principal.ExpiresAt,
+                principal.IdleTimeout == null ? null : (int)principal.IdleTimeout.Value.TotalSeconds, principal.Label, principal.Origin, null);
+        }
+    }
+
     /// <summary>A token just issued (login, or a new service token): the token itself, shown this once, and what it holds.</summary>
     public sealed record NewTokenResult(string Token, string TokenType, TokenView Details)
     {
@@ -91,5 +120,7 @@ namespace Halcyon.AdminApi.Auth
         public const string RegionExists = "region_exists";
         public const string LocationTaken = "location_taken";
         public const string PortTaken = "port_taken";
+        public const string OwnerRequired = "owner_required";
+        public const string DefinitionInvalid = "definition_invalid";
     }
 }

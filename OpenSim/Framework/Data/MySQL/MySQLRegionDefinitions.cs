@@ -174,16 +174,24 @@ namespace OpenSim.Data.MySQL
 
             using (ISimpleDB conn = m_connections.GetConnection())
             {
-                try
+                for (int attempt = 1; ; attempt++)
                 {
-                    conn.QueryNoResults(
-                        "INSERT INTO region_definitions (id, name, locX, locY, internalAddress, internalPort, externalHost, httpPort, allowAlternatePorts, ownerId, nonphysicalPrimMax, "
-                        + "physicalPrimMax, clampPrimSize, objectCapacity, product, access, outsideIp, enabled, created, updated) VALUES (?id, ?name, ?locX, ?locY, ?addr, ?iport, ?host, ?hport, "
-                        + "?alt, ?owner, ?nonphys, ?phys, ?clamp, ?cap, ?product, ?access, ?outside, ?enabled, UTC_TIMESTAMP(), UTC_TIMESTAMP())", parms);
-                }
-                catch (MySqlException e) when (Taken(e.Number, e.Message) is RegionOutcome taken)
-                {
-                    return new RegionWrite(taken, null);
+                    try
+                    {
+                        conn.QueryNoResults(
+                            "INSERT INTO region_definitions (id, name, locX, locY, internalAddress, internalPort, externalHost, httpPort, allowAlternatePorts, ownerId, nonphysicalPrimMax, "
+                            + "physicalPrimMax, clampPrimSize, objectCapacity, product, access, outsideIp, enabled, created, updated) VALUES (?id, ?name, ?locX, ?locY, ?addr, ?iport, ?host, ?hport, "
+                            + "?alt, ?owner, ?nonphys, ?phys, ?clamp, ?cap, ?product, ?access, ?outside, ?enabled, UTC_TIMESTAMP(), UTC_TIMESTAMP())", parms);
+                        break;
+                    }
+                    catch (MySqlException e) when (e.Number == DuplicateKeyError)
+                    {
+                        RegionOutcome? taken = WhichKey(conn, e, region, null);
+                        if (taken != null)
+                            return new RegionWrite(taken.Value, null);
+                        if (attempt >= 2)
+                            throw;   // a duplicate-key error that names no key we know and finds no row: not ours to guess
+                    }
                 }
             }
 
@@ -225,13 +233,25 @@ namespace OpenSim.Data.MySQL
             using (ISimpleDB conn = m_connections.GetConnection())
             {
                 int matched;
-                try
+                for (int attempt = 1; ; attempt++)
                 {
-                    matched = conn.QueryNoResults("UPDATE region_definitions SET " + String.Join(", ", set) + " WHERE id = ?id", parms);
-                }
-                catch (MySqlException e) when (Taken(e.Number, e.Message) is RegionOutcome taken)
-                {
-                    return new RegionWrite(taken, null);
+                    try
+                    {
+                        matched = conn.QueryNoResults("UPDATE region_definitions SET " + String.Join(", ", set) + " WHERE id = ?id", parms);
+                        break;
+                    }
+                    catch (MySqlException e) when (e.Number == DuplicateKeyError)
+                    {
+                        RegionDefinition current = Find(id);
+                        if (current == null)
+                            return new RegionWrite(RegionOutcome.NotFound, null);
+
+                        RegionOutcome? taken = WhichKey(conn, e, Apply(current, patch), id);
+                        if (taken != null)
+                            return new RegionWrite(taken.Value, null);
+                        if (attempt >= 2)
+                            throw;
+                    }
                 }
 
                 if (matched == 0)
@@ -253,10 +273,73 @@ namespace OpenSim.Data.MySQL
 
         // ---- helpers ----
 
-        /// <summary>Which unique key a duplicate-key error (1062) names, or null for any other error. The key is read from the part of the message after the value, which may itself hold any text.</summary>
+        /// <summary>MySQL's error number for a duplicate entry in a unique key.</summary>
+        public const int DuplicateKeyError = 1062;
+
+        /// <summary>
+        /// Reads which unique key a duplicate-key error names from its message. The default is <see cref="Taken"/>; a message in another language, or from a server that words it
+        /// otherwise, is not understood by it, and <see cref="Diagnose"/> then asks the table. A test sets this to a parser that understands nothing, to run that path.
+        /// </summary>
+        public Func<int, string, RegionOutcome?> DuplicateKeyParser { get; set; } = Taken;
+
+        private RegionOutcome? WhichKey(ISimpleDB conn, MySqlException e, RegionDefinition effective, Guid? excluding)
+        {
+            return DuplicateKeyParser(e.Number, e.Message) ?? Diagnose(conn, effective, excluding);
+        }
+
+        /// <summary>
+        /// Which unique key a definition with these values would hit, found by asking the table: the id (when <paramref name="excluding"/> is null: a create), then the name, the
+        /// location pair and the pair of external host and UDP port, each ignoring <paramref name="excluding"/>'s own row. Null when none is held now (the other row went away between the
+        /// write and this question). Used when the error's message cannot be read; it names the same outcomes as <see cref="Taken"/>.
+        /// </summary>
+        public static RegionOutcome? Diagnose(ISimpleDB conn, RegionDefinition values, Guid? excluding)
+        {
+            string other = excluding == null ? String.Empty : " AND id <> ?self";
+            Dictionary<string, object> Parms()
+            {
+                Dictionary<string, object> parms = new Dictionary<string, object>
+                {
+                    ["?id"] = Text(values.Id), ["?name"] = values.Name, ["?locX"] = (long)values.LocationX, ["?locY"] = (long)values.LocationY,
+                    ["?host"] = values.ExternalHost, ["?iport"] = (long)values.InternalPort,
+                };
+                if (excluding != null)
+                    parms["?self"] = Text(excluding.Value);
+                return parms;
+            }
+
+            bool Exists(string where)
+            {
+                return conn.QueryWithResults("SELECT id FROM region_definitions WHERE " + where + other + " LIMIT 1", Parms()).Count > 0;
+            }
+
+            if (excluding == null && Exists("id = ?id"))
+                return RegionOutcome.IdTaken;
+            if (Exists("name = ?name"))
+                return RegionOutcome.NameTaken;
+            if (Exists("locX = ?locX AND locY = ?locY"))
+                return RegionOutcome.LocationTaken;
+            if (Exists("externalHost = ?host AND internalPort = ?iport"))
+                return RegionOutcome.EndpointTaken;
+            return null;
+        }
+
+        /// <summary>The definition as it would be after the patch (for <see cref="Diagnose"/>).</summary>
+        private static RegionDefinition Apply(RegionDefinition current, RegionPatch patch)
+        {
+            return current with
+            {
+                Name = patch.Name ?? current.Name,
+                LocationX = patch.LocationX ?? current.LocationX,
+                LocationY = patch.LocationY ?? current.LocationY,
+                InternalPort = patch.InternalPort ?? current.InternalPort,
+                ExternalHost = patch.ExternalHost ?? current.ExternalHost,
+            };
+        }
+
+        /// <summary>Which unique key a duplicate-key error (1062) names, or null for any other error or a message this cannot read. The key is read from the part of the message after the value, which may itself hold any text.</summary>
         public static RegionOutcome? Taken(int errorNumber, string message)
         {
-            if (errorNumber != 1062)
+            if (errorNumber != DuplicateKeyError)
                 return null;
 
             const string marker = " for key '";

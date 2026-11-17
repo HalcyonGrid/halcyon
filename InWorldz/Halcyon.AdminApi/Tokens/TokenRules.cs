@@ -180,6 +180,25 @@ namespace Halcyon.AdminApi.Tokens
                 throw new ArgumentException("A token needs a user id.", nameof(principal));
             if (!Enum.IsDefined(principal.Kind))
                 throw new ArgumentException("Unknown principal kind.", nameof(principal));
+
+            // A region token is the one thing that holds region:self, holds nothing else, and says which process it speaks for (ADR 0020): a token of any other kind never holds it,
+            // and one without a port and a host could be read as a token for every region.
+            IReadOnlyCollection<string> held = principal.Scopes ?? Array.Empty<string>();
+            if (principal.Kind == PrincipalKind.Region)
+            {
+                if (held.Count != 1 || !held.Contains("region:self", StringComparer.Ordinal))
+                    throw new ArgumentException("A region token holds exactly the scope region:self.", nameof(principal));
+                if (principal.RegionPort == null || principal.RegionPort < 1 || principal.RegionPort > 65535 || String.IsNullOrEmpty(principal.RegionHost))
+                    throw new ArgumentException("A region token is made for a port and an external host.", nameof(principal));
+            }
+            else
+            {
+                if (held.Contains("region:self", StringComparer.Ordinal))
+                    throw new ArgumentException("Only a region token holds region:self.", nameof(principal));
+                if (principal.RegionPort != null || principal.RegionHost != null)
+                    throw new ArgumentException("Only a region token has a port and a host.", nameof(principal));
+            }
+
             if (principal.IdleTimeout != null && principal.IdleTimeout.Value <= TimeSpan.Zero)
                 throw new ArgumentException("The idle timeout must be positive.", nameof(principal));
             if (principal.Lifetime != null && principal.Lifetime.Value <= TimeSpan.Zero)
@@ -245,6 +264,7 @@ namespace Halcyon.AdminApi.Tokens
                 Scopes = (principal.Scopes ?? Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray(),
                 EstateRoles = (principal.EstateRoles ?? Array.Empty<EstateRole>()).ToArray(),
                 RegionPort = principal.RegionPort,
+                RegionHost = principal.RegionHost,
                 IssuedAt = issuedAt,
                 ExpiresAt = principal.Lifetime == null ? null : issuedAt + principal.Lifetime.Value,
                 IdleTimeout = principal.IdleTimeout,

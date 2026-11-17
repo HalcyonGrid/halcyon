@@ -59,6 +59,9 @@ namespace Halcyon.IntegrationTests
         private string m_url;
 
         private static readonly Guid Maker = Guid.NewGuid();
+
+        /// <summary>An owner the routes accept: they do not look the account up (a region whose owner is not an account fails when its simulator starts, not here).</summary>
+        private static readonly Guid Owner = Guid.Parse("0a0a0a0a-0000-4000-8000-0000000000aa");
         private readonly List<Guid> m_created = new List<Guid>();
         private string m_admin;
         private string m_reader;
@@ -162,6 +165,7 @@ namespace Halcyon.IntegrationTests
                 ["internalPort"] = port ?? v.UdpPort,
                 ["externalHost"] = host ?? v.Host,
                 ["httpPort"] = httpPort ?? v.HttpPort,
+                ["ownerId"] = Owner,
             };
             if (id != null)
                 body["id"] = id.Value;
@@ -218,7 +222,7 @@ namespace Halcyon.IntegrationTests
             Fresh v = NewValues();
             (HttpStatusCode status, JsonElement created, HttpResponseMessage response) = await Call(HttpMethod.Post, "/v1/regions", m_admin, new
             {
-                name = v.Name, locationX = v.X, locationY = v.Y, internalPort = v.UdpPort, externalHost = v.Host,
+                name = v.Name, locationX = v.X, locationY = v.Y, internalPort = v.UdpPort, externalHost = v.Host, ownerId = Owner,
             });
             Assert.That(status, Is.EqualTo(HttpStatusCode.Created), created.ToString());
             Guid id = created.GetProperty("id").GetGuid();
@@ -231,7 +235,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(created.GetProperty("httpPort").GetInt32(), Is.EqualTo(v.UdpPort));
             Assert.That(created.GetProperty("internalAddress").GetString(), Is.EqualTo("0.0.0.0"));
             Assert.That(created.GetProperty("enabled").GetBoolean(), Is.True);
-            Assert.That(created.GetProperty("ownerId").GetGuid(), Is.EqualTo(Guid.Empty));
+            Assert.That(created.GetProperty("ownerId").GetGuid(), Is.EqualTo(Owner));
             Assert.That(created.GetProperty("nonphysicalPrimMax").GetInt32(), Is.Zero);
             Assert.That(created.GetProperty("allowAlternatePorts").GetBoolean(), Is.False);
             Assert.That(created.GetProperty("outsideIp").GetString(), Is.Empty);
@@ -501,30 +505,6 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task ADefinitionWithNoOwnerLoadsThroughBothLoadersWithoutTheSimulatorAskingForAMasterAvatar()
-        {
-            // The owner is optional, so a definition often has none; RegionInfo asks for the master avatar's names then, and a process with no terminal exits.
-            Fresh v = NewValues();
-            Guid id = await Create(v);
-            string token = await RegionToken(id);
-
-            RegionInfo[] fromJson = await Task.Run(() => AdminApiLoader(v.HttpPort, token).LoadRegions());
-            Assert.That(fromJson, Has.Length.EqualTo(1));
-            Assert.That(fromJson[0].MasterAvatarAssignedUUID, Is.EqualTo(UUID.Zero));
-
-            ConfigSource source = new ConfigSource();
-            IConfig startup = source.AddConfig("Startup");
-            startup.Set("regionload_webserver_url", m_url + "/v1/regions/by-port/" + v.HttpPort + "?format=regionxml");
-            startup.Set("regionload_webserver_header", "Authorization: Bearer " + token);
-            RegionLoaderWebServer web = new RegionLoaderWebServer();
-            web.SetIniConfigSource(source);
-            RegionInfo[] fromXml = await Task.Run(() => web.LoadRegions());
-
-            Assert.That(fromXml, Has.Length.EqualTo(1));
-            Assert.That(fromXml[0].RegionID, Is.EqualTo(new UUID(id)));
-        }
-
-        [Test]
         public async Task TheJsonLoaderAndTheXmlLoaderBuildTheSameRegionFromTheSameDefinition()
         {
             Fresh v = NewValues();
@@ -713,6 +693,276 @@ namespace Halcyon.IntegrationTests
             Assert.That(await Task.Run(() => AdminApiLoader(w.HttpPort, "A".PadRight(64, 'A')).LoadRegions()), Is.Null, "a token the store does not know");
             Assert.That(await Task.Run(() => AdminApiLoader(w.HttpPort, token).LoadRegions()), Is.Null, "a token made for another port");
             _ = mine;
+        }
+
+
+        // ---- an owner, names, and what a stored definition may hold ----
+
+        private static void Sql(string sql, params (string Name, object Value)[] parameters)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand(sql, connection))
+                {
+                    foreach ((string name, object value) in parameters)
+                        command.Parameters.AddWithValue(name, value);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        [Test]
+        public async Task ADefinitionNeedsAnOwnerToBeCreatedNeverLosesItAndAStoredOneWithoutIsNotServedOrStarted()
+        {
+            Fresh v = NewValues();
+            Dictionary<string, object> noOwner = (Dictionary<string, object>)Body(v);
+            noOwner.Remove("ownerId");
+            (HttpStatusCode status, _, HttpResponseMessage missing) = await Call(HttpMethod.Post, "/v1/regions", m_admin, noOwner);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await Error(missing), Is.EqualTo("owner_required"));
+            noOwner["ownerId"] = Guid.Empty;
+            (status, _, HttpResponseMessage nil) = await Call(HttpMethod.Post, "/v1/regions", m_admin, noOwner);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await Error(nil), Is.EqualTo("owner_required"));
+            Assert.That(Rows("SELECT id FROM region_definitions WHERE name = @n", ("@n", v.Name)), Is.Empty, "nothing was written");
+
+            Guid id = await Create(v);
+            (status, _, HttpResponseMessage takeAway) = await Call(HttpMethod.Put, "/v1/regions/" + id, m_admin, new { ownerId = Guid.Empty });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await Error(takeAway), Is.EqualTo("owner_required"));
+            Assert.That(Rows("SELECT ownerId FROM region_definitions WHERE id = @id", ("@id", id.ToString())).Single()["ownerId"], Is.EqualTo(Owner.ToString()), "the owner is still there");
+
+            // A row that has none anyway (written by SQL, or before this rule): read as it is, never served as region XML and never started.
+            Sql("UPDATE region_definitions SET ownerId = '00000000-0000-0000-0000-000000000000' WHERE id = @id", ("@id", id.ToString()));
+            string token = await RegionToken(id);
+
+            (status, JsonElement json, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + v.HttpPort + "?host=" + v.Host, m_reader);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "the JSON read shows what is stored");
+            Assert.That(json.GetProperty("regions")[0].GetProperty("ownerId").GetGuid(), Is.EqualTo(Guid.Empty));
+
+            (status, JsonElement refused, HttpResponseMessage response) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + v.HttpPort + "?format=regionxml&host=" + v.Host, m_reader);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), "a handled refusal, not a 500");
+            Assert.That(await Error(response), Is.EqualTo("definition_invalid"));
+            Assert.That(refused.GetProperty("message").GetString(), Does.Contain(id.ToString("D")).And.Contain("no owner").And.Not.Contain(v.Name));
+
+            Assert.That(await Task.Run(() => AdminApiLoader(v.HttpPort, token).LoadRegions()), Is.Null, "the loader refuses it: no account is made for it");
+
+            ConfigSource source = new ConfigSource();
+            IConfig startup = source.AddConfig("Startup");
+            startup.Set("regionload_webserver_url", m_url + "/v1/regions/by-port/" + v.HttpPort + "?format=regionxml");
+            startup.Set("regionload_webserver_header", "Authorization: Bearer " + token);
+            RegionLoaderWebServer web = new RegionLoaderWebServer();
+            web.SetIniConfigSource(source);
+            Assert.That(await Task.Run(() => web.LoadRegions()), Is.Null, "the toolkit's loader gets the refusal too");
+        }
+
+        [Test]
+        public async Task AStoredNameTheXmlWriterCannotHoldSpoilsItsOwnPortOnlyAndIsAHandledAnswerNotA500()
+        {
+            Fresh bad = NewValues();
+            Fresh good = NewValues();
+            Guid badId = await Create(bad);
+            Guid goodId = await Create(good);
+
+            // Names the API refuses but SQL, an older release or the toolkit's own table could hold: U+FFFF stops the XML writer; a leading $ would be replaced by an environment variable.
+            foreach (string stored in new[] { "Bad\uFFFFName", "Bad\u202EName", "$HOME", "Bad\u200BName" })
+            {
+                Sql("UPDATE region_definitions SET name = @n WHERE id = @id", ("@n", stored), ("@id", badId.ToString()));
+
+                (HttpStatusCode status, JsonElement body, HttpResponseMessage response) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + bad.HttpPort + "?format=regionxml&host=" + bad.Host, m_reader);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), stored);
+                Assert.That(await Error(response), Is.EqualTo("definition_invalid"));
+                Assert.That(body.GetProperty("message").GetString(), Does.Contain(badId.ToString("D")));
+
+                (status, _, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + good.HttpPort + "?format=regionxml&host=" + good.Host, m_reader);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "the other port is not spoiled");
+                (status, _, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + bad.HttpPort + "?host=" + bad.Host, m_reader);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "the JSON read of the same port still works");
+                (status, _, _) = await Call(HttpMethod.Get, "/v1/regions/" + badId, m_reader);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+                (status, _, _) = await Call(HttpMethod.Get, "/v1/regions?name=Bad", m_reader);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "search lists it");
+                string badToken = await RegionToken(badId);
+                Assert.That(await Task.Run(() => AdminApiLoader(bad.HttpPort, badToken, bad.Host).LoadRegions()), Is.Null, "the loader refuses it too");
+            }
+
+            // It is the caller's to fix: a PUT with a good name makes it servable again.
+            (HttpStatusCode fixedStatus, _, _) = await Call(HttpMethod.Put, "/v1/regions/" + badId, m_admin, new { name = "Fixed " + bad.Name.Substring(2) });
+            Assert.That(fixedStatus, Is.EqualTo(HttpStatusCode.OK));
+            (HttpStatusCode served, _, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + bad.HttpPort + "?format=regionxml&host=" + bad.Host, m_reader);
+            Assert.That(served, Is.EqualTo(HttpStatusCode.OK));
+            _ = goodId;
+        }
+
+        [Test]
+        public async Task NamesWithNonCharactersBidirectionalOrZeroWidthCharactersOrALeadingDollarAreRefusedAtCreateAndUpdate()
+        {
+            Fresh v = NewValues();
+            Guid id = await Create(v);
+            foreach (string name in new[] { "Bad\uFFFFName", "Bad\uFFFEName", "Bad\uFDD0Name", "Bad\u202EName", "Bad\u2066Name", "Bad\u200BName", "Bad\uFEFFName", "$HOME", "\u00A0Lead" })
+            {
+                (HttpStatusCode status, _, _) = await Call(HttpMethod.Post, "/v1/regions", m_admin, Body(NewValues(), name: name));
+                Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), "create " + name.Length + " chars");
+                (status, _, _) = await Call(HttpMethod.Put, "/v1/regions/" + id, m_admin, new { name });
+                Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), "update " + name.Length + " chars");
+            }
+
+            Assert.That(Rows("SELECT name FROM region_definitions WHERE id = @id", ("@id", id.ToString())).Single()["name"], Is.EqualTo(v.Name), "nothing changed");
+        }
+
+        [Test]
+        public async Task NamesThatDifferOnlyByAccentsCaseOrACombiningMarkAreTheSameNameAndAPlainOneOfAnotherScriptIsNot()
+        {
+            string stem = Guid.NewGuid().ToString("N").Substring(0, 8);
+            Guid first = await Create(NewValues(), name: "Cafe " + stem);
+
+            foreach (string variant in new[] { "Caf\u00E9 " + stem, "CAF\u00C9 " + stem, "Cafe\u0301 " + stem, "cafe " + stem.ToUpperInvariant() })
+            {
+                (HttpStatusCode status, _, HttpResponseMessage response) = await Call(HttpMethod.Post, "/v1/regions", m_admin, Body(NewValues(), name: variant));
+                Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), variant);
+                Assert.That(await Error(response), Is.EqualTo("name_taken"), variant);
+            }
+
+            Guid other = await Create(NewValues(), name: "Caf\u00E9 other " + stem);
+            Assert.That(other, Is.Not.EqualTo(first));
+
+            // The same on update: a rename to another's name in other letters is refused.
+            (HttpStatusCode renamed, _, HttpResponseMessage clash) = await Call(HttpMethod.Put, "/v1/regions/" + other, m_admin, new { name = "CAFE " + stem });
+            Assert.That(renamed, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await Error(clash), Is.EqualTo("name_taken"));
+        }
+
+        [Test]
+        public async Task AnUpdateAndACreateAtOnceCannotBothTakeTheSameLocationNameOrEndpoint()
+        {
+            for (int round = 0; round < 8; round++)
+            {
+                Fresh mine = NewValues();
+                Guid existing = await Create(mine);
+                Fresh wanted = NewValues();
+                (string Key, object Patch, Func<Fresh, object> Create)[] pairs =
+                {
+                    ("location_taken", new { locationX = wanted.X, locationY = wanted.Y }, f => Body(f, x: wanted.X, y: wanted.Y)),
+                    ("name_taken", new { name = wanted.Name }, f => Body(f, name: wanted.Name)),
+                    ("port_taken", new { externalHost = wanted.Host, internalPort = wanted.UdpPort }, f => Body(f, host: wanted.Host, port: wanted.UdpPort)),
+                };
+
+                foreach ((string key, object patch, Func<Fresh, object> create) in pairs)
+                {
+                    Guid movable = await Create(NewValues());
+                    var update = Call(HttpMethod.Put, "/v1/regions/" + movable, m_admin, patch);
+                    var made = Call(HttpMethod.Post, "/v1/regions", m_admin, create(NewValues()));
+                    var results = await Task.WhenAll(update, made);
+                    if (results[1].Status == HttpStatusCode.Created)
+                        m_created.Add(results[1].Body.GetProperty("id").GetGuid());
+
+                    Assert.That(results.Select(r => (int)r.Status).Count(c => c is 200 or 201), Is.EqualTo(1), key + " in round " + round + ": one wins");
+                    HttpResponseMessage loser = results.Single(r => (int)r.Status == 409).Response;
+                    Assert.That(await Error(loser), Is.EqualTo(key));
+
+                    // Put the winner's place back for the next pair.
+                    await Call(HttpMethod.Delete, "/v1/regions/" + movable, m_admin);
+                    if (results[1].Status == HttpStatusCode.Created)
+                        await Call(HttpMethod.Delete, "/v1/regions/" + results[1].Body.GetProperty("id").GetGuid(), m_admin);
+                }
+
+                _ = existing;
+            }
+        }
+
+        [Test]
+        public async Task AMessageThatCannotBeReadStillGivesTheRightConflictBecauseTheTableIsAskedWhichKeyIsHeld()
+        {
+            // The server's wording of a duplicate-key error is not a contract (another language, another server): when it cannot be parsed the unique fields are asked for.
+            MySQLRegionDefinitions blind = new MySQLRegionDefinitions(HalcyonDatabase.CoreConnectionString) { DuplicateKeyParser = (number, message) => null };
+            Fresh v = NewValues();
+            Guid held = await Create(v);
+
+            RegionDefinition Make(Fresh f, Guid? id = null, string name = null, uint? x = null, uint? y = null, string host = null, int? port = null) =>
+                new RegionDefinition(id ?? Guid.NewGuid(), name ?? f.Name, x ?? f.X, y ?? f.Y, "0.0.0.0", port ?? f.UdpPort, host ?? f.Host, f.HttpPort, false, Owner, 0, 0, false, 0, 0, 0, "", true, default, default);
+
+            Assert.That(blind.Create(Make(NewValues(), id: held)).Outcome, Is.EqualTo(RegionOutcome.IdTaken));
+            Assert.That(blind.Create(Make(NewValues(), name: v.Name)).Outcome, Is.EqualTo(RegionOutcome.NameTaken));
+            Assert.That(blind.Create(Make(NewValues(), name: v.Name.ToUpperInvariant())).Outcome, Is.EqualTo(RegionOutcome.NameTaken), "the table's collation decides, as it did");
+            Assert.That(blind.Create(Make(NewValues(), x: v.X, y: v.Y)).Outcome, Is.EqualTo(RegionOutcome.LocationTaken));
+            Assert.That(blind.Create(Make(NewValues(), host: v.Host, port: v.UdpPort)).Outcome, Is.EqualTo(RegionOutcome.EndpointTaken));
+
+            Fresh other = NewValues();
+            Guid mine = await Create(other);
+            Assert.That(blind.Update(mine, new RegionPatch(Name: v.Name)).Outcome, Is.EqualTo(RegionOutcome.NameTaken));
+            Assert.That(blind.Update(mine, new RegionPatch(LocationX: v.X, LocationY: v.Y)).Outcome, Is.EqualTo(RegionOutcome.LocationTaken));
+            Assert.That(blind.Update(mine, new RegionPatch(ExternalHost: v.Host, InternalPort: v.UdpPort)).Outcome, Is.EqualTo(RegionOutcome.EndpointTaken));
+            Assert.That(blind.Update(mine, new RegionPatch(Name: other.Name)).Outcome, Is.EqualTo(RegionOutcome.Done), "a definition does not collide with itself");
+            Assert.That(blind.Update(Guid.NewGuid(), new RegionPatch(Name: "No Such Region")).Outcome, Is.EqualTo(RegionOutcome.NotFound));
+
+            // And through the routes, whose store parses the message: the same codes (the default parser still reads this server's wording).
+            (HttpStatusCode status, _, HttpResponseMessage response) = await Call(HttpMethod.Post, "/v1/regions", m_admin, Body(NewValues(), name: v.Name));
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await Error(response), Is.EqualTo("name_taken"));
+        }
+
+        [Test]
+        public async Task ARegionTokenReadsTheDefinitionsOfItsOwnPortAndHostAndNotAnotherHostsOnTheSamePortNumber()
+        {
+            Fresh a = NewValues();
+            Guid idA = await Create(a);
+            Guid idB = await Create(NewValues(), httpPort: a.HttpPort);                              // another host, the same port number
+            Guid idSame = await Create(NewValues(), httpPort: a.HttpPort, host: a.Host);              // a second region of the same process, made later
+            string token = await RegionToken(idA);
+
+            (HttpStatusCode status, JsonElement own, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + a.HttpPort, token);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(own.GetProperty("regions").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()), Is.EquivalentTo(new[] { idA, idSame }),
+                "its host and port: the second region of its own process, and not the other host's");
+
+            (status, _, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + a.HttpPort + "?host=" + a.Host, token);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "repeating its own host is fine");
+            (status, _, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + a.HttpPort + "?host=" + Rows("SELECT externalHost FROM region_definitions WHERE id = @id", ("@id", idB.ToString())).Single()["externalHost"], token);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "another host's definition is not its to read, however it asks");
+
+            using HttpRequestMessage xml = new HttpRequestMessage(HttpMethod.Get, "/v1/regions/by-port/" + a.HttpPort + "?format=regionxml");
+            xml.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage response = await m_http.SendAsync(xml);
+            string text = await response.Content.ReadAsStringAsync();
+            Assert.That(text, Does.Contain(idA.ToString("D")).And.Contain(idSame.ToString("D")).And.Not.Contain(idB.ToString("D")));
+
+            (_, JsonElement everyone, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + a.HttpPort, m_reader);
+            Assert.That(everyone.GetProperty("regions").GetArrayLength(), Is.EqualTo(3), "regions:read reads every host's");
+        }
+
+        [Test]
+        public async Task ARegionTokenMayHaveAnExpiryInDaysAndDeletingItsDefinitionDoesNotRevokeIt()
+        {
+            Fresh v = NewValues();
+            Guid id = await Create(v);
+
+            (HttpStatusCode status, JsonElement bad, _) = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens", m_admin, new { expiresInDays = 0 });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), bad.ToString());
+            (status, _, _) = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens", m_admin, new { expiresInDays = 3651 });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            (status, _, _) = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens", m_admin, new { expiresInDays = 5, expiresAt = DateTimeOffset.UtcNow.AddDays(5) });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), "one of the two, not both");
+
+            (status, JsonElement dated, _) = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens", m_admin, new { expiresInDays = 30 });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Created), dated.ToString());
+            Assert.That(dated.GetProperty("details").GetProperty("expiresAt").GetDateTimeOffset(), Is.EqualTo(DateTimeOffset.UtcNow.AddDays(30)).Within(TimeSpan.FromMinutes(2)));
+
+            (status, JsonElement forever, _) = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens", m_admin);
+            Assert.That(forever.GetProperty("details").GetProperty("expiresAt").ValueKind, Is.EqualTo(JsonValueKind.Null), "no expiry by default");
+            string token = forever.GetProperty("token").GetString();
+
+            // Deleting the definition revokes nothing: the token is still a valid token, and finds nothing for its port. Revoke it with its identifier or revoke-all of its maker.
+            (status, _, _) = await Call(HttpMethod.Delete, "/v1/regions/" + id, m_admin);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            (status, _, _) = await Call(HttpMethod.Get, "/v1/auth/whoami", token);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "still valid");
+            (status, _, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + v.HttpPort, token);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.NotFound));
+
+            // ... and a definition created again with the same id re-attaches what is filed under it: nothing here knows of stored content, which belongs to the id.
+            Guid again = await Create(NewValues(), id: id);
+            Assert.That(again, Is.EqualTo(id));
         }
 
         // ---- the hosting, the audit and the secrets ----

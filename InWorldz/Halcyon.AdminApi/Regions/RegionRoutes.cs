@@ -111,12 +111,14 @@ namespace Halcyon.AdminApi.Regions
                 problem = "id must not be the nil UUID.";
             if (problem != null)
                 return Invalid(problem);
+            if (body.OwnerId == null || body.OwnerId == Guid.Empty)
+                return OwnerRequired();
 
             PrincipalDocument caller = context.Principal();
             Guid id = body.Id ?? Guid.NewGuid();
             RegionDefinition region = new RegionDefinition(
                 id, body.Name, body.LocationX.Value, body.LocationY.Value, body.InternalAddress ?? RegionDefinitionRules.DefaultInternalAddress, body.InternalPort.Value, body.ExternalHost,
-                body.HttpPort ?? body.InternalPort.Value, body.AllowAlternatePorts ?? false, body.OwnerId ?? Guid.Empty, body.NonphysicalPrimMax ?? 0, body.PhysicalPrimMax ?? 0,
+                body.HttpPort ?? body.InternalPort.Value, body.AllowAlternatePorts ?? false, body.OwnerId.Value, body.NonphysicalPrimMax ?? 0, body.PhysicalPrimMax ?? 0,
                 body.ClampPrimSize ?? false, body.ObjectCapacity ?? 0, body.Product ?? 0, body.Access ?? 0, body.OutsideIp ?? String.Empty, body.Enabled ?? true, default, default);
 
             RegionWrite written = await Task.Run(() => definitions.Create(region));
@@ -139,6 +141,8 @@ namespace Halcyon.AdminApi.Regions
             string problem = Check(body, creating: false);
             if (problem != null)
                 return Invalid(problem);
+            if (body.OwnerId == Guid.Empty)
+                return OwnerRequired();
 
             RegionPatch patch = new RegionPatch(body.Name, body.LocationX, body.LocationY, body.InternalAddress, body.InternalPort, body.ExternalHost, body.HttpPort, body.AllowAlternatePorts,
                 body.OwnerId, body.NonphysicalPrimMax, body.PhysicalPrimMax, body.ClampPrimSize, body.ObjectCapacity, body.Product, body.Access, body.OutsideIp, body.Enabled);
@@ -208,10 +212,19 @@ namespace Halcyon.AdminApi.Regions
             // A region:self token reads its own port and no other (decided before anything is read, so it learns nothing about the others). A token that holds
             // regions:read may read any: the route admits either scope, and regions:read is the wider.
             PrincipalDocument caller = context.Principal();
-            if (!caller.HasScope(Scopes.RegionsRead) && caller.RegionPort != httpPort)
+            if (!caller.HasScope(Scopes.RegionsRead))
             {
-                m_log.Info(AccessRoutes.AuditLine(caller, "region.read", null, null, null, "refused: a region token reads only its own port"));
-                return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "The token does not allow this.");
+                // A region token speaks for one process: its port and the external host of the definition it was made for, so a definition of another host on the same port number (or one
+                // made later for another host) is not its to read; ?host= can only repeat its own.
+                bool own = caller.RegionPort == httpPort && !String.IsNullOrEmpty(caller.RegionHost)
+                    && (host == null || String.Equals(host, caller.RegionHost, StringComparison.OrdinalIgnoreCase));
+                if (!own)
+                {
+                    m_log.Info(AccessRoutes.AuditLine(caller, "region.read", null, null, null, "refused: a region token reads only its own port and host"));
+                    return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "The token does not allow this.");
+                }
+
+                host = caller.RegionHost;
             }
 
             IReadOnlyList<RegionDefinition> rows = await Task.Run(() => definitions.ByHttpPort(httpPort, host));
@@ -219,7 +232,32 @@ namespace Halcyon.AdminApi.Regions
                 return AuthRoutes.Error(StatusCodes.Status404NotFound, ApiErrors.RegionNotFound, "No region definition is for that port.");
 
             if (format == RegionXmlFormat)
-                return TypedResults.Text(RegionXml.Build(rows.Where(r => r.Enabled)), RegionXml.ContentType + "; charset=utf-8");
+            {
+                // A definition that is stored but cannot be served (no owner, a name the writer cannot hold: written by SQL or an older release) is the caller's to fix: the port's
+                // answer is a handled refusal naming its id, never a 500 and never a document with a region missing (a process would start with the wrong set).
+                List<RegionDefinition> enabled = rows.Where(r => r.Enabled).ToList();
+                foreach (RegionDefinition region in enabled)
+                {
+                    string why = RegionXml.Problem(region);
+                    if (why != null)
+                    {
+                        m_log.Warn("[ADMIN API]: Region XML for port " + httpPort + " refused: definition " + region.Id.ToString("D") + " cannot be served (" + why + ").");
+                        return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.DefinitionInvalid,
+                            "The definition " + region.Id.ToString("D") + " of this port cannot be served as region XML: " + why + ". Nothing was served. Fix it with PUT /v1/regions/{id}.");
+                    }
+                }
+
+                try
+                {
+                    return TypedResults.Text(RegionXml.Build(enabled), RegionXml.ContentType + "; charset=utf-8");
+                }
+                catch (Exception e) when (e is ArgumentException || e is System.Xml.XmlException || e is InvalidOperationException)
+                {
+                    m_log.Warn("[ADMIN API]: Region XML for port " + httpPort + " could not be written (" + e.GetType().Name + "); a stored definition holds a value the XML cannot.");
+                    return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.DefinitionInvalid,
+                        "A definition of this port holds a value that cannot be written as region XML. Nothing was served. List them with GET /v1/regions/by-port/" + httpPort + " and fix the one that is wrong.");
+                }
+            }
 
             return TypedResults.Ok(new RegionsOfPortResult(httpPort, rows.Select(RegionView.Of).ToList()));
         }
@@ -245,7 +283,15 @@ namespace Halcyon.AdminApi.Regions
             try
             {
                 TimeSpan? lifetime = null;
-                if (body?.ExpiresAt != null)
+                if (body?.ExpiresAt != null && body.ExpiresInDays != null)
+                    return Invalid("Give expiresAt or expiresInDays, not both.");
+                if (body?.ExpiresInDays != null)
+                {
+                    if (body.ExpiresInDays < 1 || body.ExpiresInDays > (int)NewPrincipal.MaxLifetime.TotalDays)
+                        return Invalid("expiresInDays must be 1 to " + (int)NewPrincipal.MaxLifetime.TotalDays + ", or left out for none.");
+                    lifetime = TimeSpan.FromDays(body.ExpiresInDays.Value);
+                }
+                else if (body?.ExpiresAt != null)
                 {
                     lifetime = body.ExpiresAt.Value - await store.NowAsync();
                     if (lifetime < TokenRoutes.MinServiceLifetime || lifetime > NewPrincipal.MaxLifetime)
@@ -265,6 +311,7 @@ namespace Halcyon.AdminApi.Regions
                     Label = "region " + regionId.ToString("D"),
                     Origin = "made by " + caller.UserName + " with token " + caller.TokenId + " for region " + regionId.ToString("D"),
                     RegionPort = region.HttpPort,
+                    RegionHost = region.ExternalHost,
                     Lifetime = lifetime,
                 });
 
@@ -352,6 +399,12 @@ namespace Halcyon.AdminApi.Regions
                 default:
                     return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.PortTaken, "Another region definition on that external host uses that internalPort.");
             }
+        }
+
+        private static JsonHttpResult<ApiError> OwnerRequired()
+        {
+            return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.OwnerRequired,
+                "ownerId must be the id of the account that owns the region, and not the nil UUID: a region with no owner would make the simulator look for, or make, an account called Test User.");
         }
 
         private static bool TryId(string id, out Guid regionId)

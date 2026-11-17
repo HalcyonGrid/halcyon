@@ -113,9 +113,10 @@ namespace Halcyon.AdminApi.Auth
             }
         }
 
-        private static Ok<TokenView> WhoAmI(HttpContext context)
+        private static Ok<WhoAmIView> WhoAmI(HttpContext context)
         {
-            return TypedResults.Ok(TokenView.Of(context.Principal()));
+            // A region process's token is not its maker: its answer names neither the administrator nor how the token was made (WhoAmIView).
+            return TypedResults.Ok(WhoAmIView.Of(context.Principal()));
         }
 
         internal static JsonHttpResult<ApiError> Error(int status, string code, string message)

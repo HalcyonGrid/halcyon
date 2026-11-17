@@ -65,7 +65,7 @@ namespace Halcyon.AdminApi.Tests
             return (auth, await auth.TokenFor("Rdr Only"), await auth.TokenFor("Wtr Only"), await auth.TokenFor("Mkr Only"), await auth.TokenFor("Non Only"));
         }
 
-        private static async Task<string> RegionToken(AuthFixture auth, int port)
+        private static async Task<string> RegionToken(AuthFixture auth, int port, string host = "region-a.example.org")
         {
             IssuedToken issued = await auth.Store.CreateAsync(new NewPrincipal
             {
@@ -75,6 +75,7 @@ namespace Halcyon.AdminApi.Tests
                 Scopes = new[] { Scopes.RegionSelf },
                 Label = "region",
                 RegionPort = port,
+                RegionHost = host,
             });
             return issued.Token;
         }
@@ -143,10 +144,93 @@ namespace Halcyon.AdminApi.Tests
                     Assert.That(response.StatusCode, Is.AnyOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound), path);
                 }
 
-                // A region token with no port is no region token at all.
-                string portless = (await auth.Store.CreateAsync(new NewPrincipal { Kind = PrincipalKind.Region, UserId = Guid.NewGuid(), Scopes = new[] { Scopes.RegionSelf }, Label = "x" })).Token;
-                using (HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/regions/by-port/9100", portless))
-                    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                // Its own port on another host: refused (the token is for one process, a port and a host), before anything is read; its own host in other letters is the same host
+                // as far as the check goes (it only repeats what the token says), and is not refused here.
+                using (HttpResponseMessage otherHost = await auth.Send(HttpMethod.Get, "/v1/regions/by-port/9100?host=elsewhere.example.org", token))
+                    Assert.That(otherHost.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), "?host= cannot widen a region token to another host's definition");
+            }
+        }
+
+        [Test]
+        public async Task OnlyARegionTokenHoldsRegionSelfAndItHoldsNothingElseAndNamesItsPortAndHost()
+        {
+            using AuthFixture auth = new AuthFixture();
+            NewPrincipal Make(PrincipalKind kind = PrincipalKind.Region, int? port = 9100, string host = "h", string[] scopes = null) => new NewPrincipal
+            {
+                Kind = kind, UserId = Guid.NewGuid(), Scopes = scopes ?? new[] { Scopes.RegionSelf }, Label = "r", RegionPort = port, RegionHost = host,
+            };
+
+            Assert.That((await auth.Store.CreateAsync(Make())).Token, Is.Not.Null, "the one valid shape");
+
+            (string Reason, NewPrincipal Principal)[] refused =
+            {
+                ("a region token with no port", Make(port: null)),
+                ("a region token with port 0", Make(port: 0)),
+                ("a region token with port 65536", Make(port: 65536)),
+                ("a region token with no host", Make(host: null)),
+                ("a region token with an empty host", Make(host: "")),
+                ("a region token with no scope", Make(scopes: Array.Empty<string>())),
+                ("a region token with another scope as well", Make(scopes: new[] { Scopes.RegionSelf, Scopes.RegionsRead })),
+                ("a region token with another scope instead", Make(scopes: new[] { Scopes.RegionsRead })),
+                ("a service token holding region:self", Make(PrincipalKind.Service, port: null, host: null)),
+                ("a user token holding region:self", Make(PrincipalKind.User, port: null, host: null, scopes: new[] { Scopes.RegionsRead, Scopes.RegionSelf })),
+                ("a service token with a port", Make(PrincipalKind.Service, host: null, scopes: new[] { Scopes.RegionsRead })),
+                ("a user token with a host", Make(PrincipalKind.User, port: null, scopes: new[] { Scopes.RegionsRead })),
+            };
+
+            foreach ((string reason, NewPrincipal principal) in refused)
+            {
+                Assert.Throws<ArgumentException>(() => auth.Store.CreateAsync(principal).GetAwaiter().GetResult(), reason);
+            }
+        }
+
+        [Test]
+        public async Task WhoamiOfARegionTokenShowsWhatItIsAndNothingOfWhoMadeIt()
+        {
+            using AuthFixture auth = new AuthFixture();
+            string token = await RegionToken(auth, 9100);
+
+            using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", token);
+            string text = await response.Content.ReadAsStringAsync();
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), text);
+            using JsonDocument body = JsonDocument.Parse(text);
+            Assert.That(body.RootElement.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "tokenId", "kind", "scopes", "regionPort", "issuedAt", "expiresAt" }));
+            Assert.That(body.RootElement.GetProperty("kind").GetString(), Is.EqualTo("region"));
+            Assert.That(body.RootElement.GetProperty("regionPort").GetInt32(), Is.EqualTo(9100));
+            Assert.That(body.RootElement.GetProperty("scopes").EnumerateArray().Select(e => e.GetString()), Is.EqualTo(new[] { Scopes.RegionSelf }));
+            Assert.That(text, Does.Not.Contain("maker").And.Not.Contain("userId").And.Not.Contain("userName").And.Not.Contain("origin").And.Not.Contain("label"), "the administrator who made the token is not shown");
+
+            // A login's whoami is as it was.
+            using HttpResponseMessage login = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", await auth.TokenFor("Grid Owner"));
+            Assert.That(await login.Content.ReadAsStringAsync(), Does.Contain("userName").And.Contain("origin"));
+        }
+
+        [Test]
+        public async Task ARegionDefinitionNeedsAnOwnerToCreateAndNeverLosesItOnUpdate()
+        {
+            (AuthFixture auth, _, _, _, _) = await Fixture();
+            using (auth)
+            {
+                auth.Accounts.Grant(auth.Accounts.Add("Own", "Both", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.RegionsWrite, Scopes.RegionsRead);
+                string token = await auth.TokenFor("Own Both");
+                object[] noOwner =
+                {
+                    new { name = "Valid Name", locationX = 1000, locationY = 1000, internalPort = 9000, externalHost = "sim.example.org" },
+                    new { name = "Valid Name", locationX = 1000, locationY = 1000, internalPort = 9000, externalHost = "sim.example.org", ownerId = Guid.Empty },
+                    new { name = "Valid Name", locationX = 1000, locationY = 1000, internalPort = 9000, externalHost = "sim.example.org", ownerId = (Guid?)null },
+                };
+
+                foreach (object body in noOwner)
+                {
+                    using HttpResponseMessage response = await auth.Send(HttpMethod.Post, "/v1/regions", token, body);
+                    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), JsonSerializer.Serialize(body));
+                    Assert.That((await ApiServerFixture.ReadError(response)).Error, Is.EqualTo("owner_required"), JsonSerializer.Serialize(body));
+                }
+
+                using HttpResponseMessage update = await auth.Send(HttpMethod.Put, "/v1/regions/" + Someone, token, new { ownerId = Guid.Empty });
+                Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                Assert.That((await ApiServerFixture.ReadError(update)).Error, Is.EqualTo("owner_required"), "an update cannot take the owner away");
             }
         }
 
@@ -278,7 +362,7 @@ namespace Halcyon.AdminApi.Tests
                 Assert.That(row, Does.Contain("`" + scope + "`"), "the row of " + method + " " + path + " names its scope");
             }
 
-            foreach (string code in new[] { "region_not_found", "region_exists", "location_taken", "port_taken" })
+            foreach (string code in new[] { "region_not_found", "region_exists", "location_taken", "port_taken", "owner_required", "definition_invalid" })
                 Assert.That(docs, Does.Contain("`" + code + "`"), code);
         }
 
@@ -293,31 +377,12 @@ namespace Halcyon.AdminApi.Tests
 
         // ---- the region XML ----
 
-        // The website toolkit's document as RegionLoaderWebServerTests pins it (its attributes, in its order, with its formats), without the made-up future attribute.
+        // The website toolkit's document, tests/Fixtures/website-toolkit-region.xml, which RegionLoaderWebServerTests loads too: one file, no inline copy. The fixture is SYNTHETIC (its
+        // attributes, their order and formats are what the toolkit's documented format and the simulator's loader read, with made-up ids and names), not a capture of a real toolkit's answer.
         private const string RegionId = "11111111-2222-3333-4444-555555555555";
         private const string OwnerId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-        private static readonly string s_websiteDocument =
-            "<Regions><Root><Config " +
-            "sim_UUID=\"" + RegionId + "\" " +
-            "sim_name=\"Welcome Island\" " +
-            "sim_location_x=\"1000\" " +
-            "sim_location_y=\"1001\" " +
-            "internal_ip_address=\"0.0.0.0\" " +
-            "internal_ip_port=\"9002\" " +
-            "allow_alternate_ports=\"false\" " +
-            "external_host_name=\"sim.example.org\" " +
-            "master_avatar_uuid=\"" + OwnerId + "\" " +
-            "lastmap_uuid=\"00000000-0000-0000-0000-000000000000\" " +
-            "lastmap_refresh=\"0\" " +
-            "nonphysical_prim_max=\"15000\" " +
-            "physical_prim_max=\"0\" " +
-            "clamp_prim_size=\"false\" " +
-            "object_capacity=\"0\" " +
-            "region_product=\"0\" " +
-            "region_access=\"0\" " +
-            "outside_ip=\"\" " +
-            "/></Root></Regions>";
+        private static readonly string s_websiteDocument = File.ReadAllText(Path.Combine(RepositoryRoot().FullName, "tests", "Fixtures", "website-toolkit-region.xml")).TrimEnd('\r', '\n');
 
         private static RegionDefinition Welcome(string name = "Welcome Island")
         {
@@ -355,17 +420,31 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void ADefinitionWithNoOwnerCarriesTheMasterAvatarNamesTheSimulatorWouldOtherwiseAskFor()
+        public void TheRegionXmlNeverCarriesAMasterAvatarsNamesOrAPassword()
         {
-            XmlDocument document = new XmlDocument();
-            document.LoadXml(RegionXml.Build(new[] { Welcome() with { OwnerId = Guid.Empty } }));
-            XmlElement config = (XmlElement)document.DocumentElement.FirstChild.FirstChild;
+            string xml = RegionXml.Build(new[] { Welcome() });
 
-            Assert.That(config.GetAttribute("master_avatar_uuid"), Is.EqualTo("00000000-0000-0000-0000-000000000000"));
-            Assert.That(config.HasAttribute("master_avatar_first") && config.HasAttribute("master_avatar_last") && config.HasAttribute("master_avatar_pass"), Is.True);
+            Assert.That(xml, Does.Not.Contain("master_avatar_first").And.Not.Contain("master_avatar_last").And.Not.Contain("master_avatar_pass").And.Not.Contain("password").And.Not.Contain("\"test\""));
+        }
 
-            document.LoadXml(RegionXml.Build(new[] { Welcome() }));
-            Assert.That(((XmlElement)document.DocumentElement.FirstChild.FirstChild).HasAttribute("master_avatar_first"), Is.False, "the toolkit's document, which has an owner, is not changed");
+        [Test]
+        public void ADefinitionThatCannotBeServedIsNamedByItsProblemAndNeverByItsValue()
+        {
+            Assert.That(RegionXml.Problem(Welcome()), Is.Null);
+            Assert.That(RegionXml.Problem(Welcome() with { OwnerId = Guid.Empty }), Does.Contain("no owner"));
+            foreach (string bad in new[] { "Bad\uFFFFName", "Bad\uFFFEName", "Bad\u202EName", "Bad\u200BName", "$HOME", "A", "Bell\u0007Name", "Pri\uE000vate" })
+            {
+                string problem = RegionXml.Problem(Welcome(bad));
+                Assert.That(problem, Is.Not.Null, bad);
+                Assert.That(bad.Length < 3 || problem.Contains(bad, StringComparison.Ordinal), Is.EqualTo(bad.Length < 3), "the sentence repeats no value");
+            }
+        }
+
+        [Test]
+        public void TheXmlWriterWouldThrowOnANonCharacterWhichIsWhyTheRoutesCheckFirst()
+        {
+            // The reason for RegionXml.Problem: a stored name with U+FFFF makes the writer throw, which an unguarded route turned into a 500 for the whole port.
+            Assert.Throws<ArgumentException>(() => RegionXml.Build(new[] { Welcome("Bad\uFFFFName") }));
         }
 
         [Test]
@@ -400,6 +479,29 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("Tab\there", false)]
         [TestCase("New\nline", false)]
         [TestCase("Emoji \U0001F600", false)]
+        [TestCase("Bad\uFFFFName", false, TestName = "a non-character U+FFFF")]
+        [TestCase("Bad\uFFFENName", false, TestName = "a non-character U+FFFE")]
+        [TestCase("Bad\uFDD0Name", false, TestName = "a non-character U+FDD0")]
+        [TestCase("Bad\uFDEFName", false, TestName = "a non-character U+FDEF")]
+        [TestCase("Bad\u202EName", false, TestName = "a right-to-left override")]
+        [TestCase("Bad\u202AName", false, TestName = "a left-to-right embedding")]
+        [TestCase("Bad\u2066Name", false, TestName = "a bidirectional isolate")]
+        [TestCase("Bad\u200BName", false, TestName = "a zero-width space")]
+        [TestCase("Bad\u200DName", false, TestName = "a zero-width joiner")]
+        [TestCase("Bad\u2060Name", false, TestName = "a word joiner")]
+        [TestCase("Bad\uFEFFName", false, TestName = "a byte order mark")]
+        [TestCase("Bad\u00ADName", false, TestName = "a soft hyphen")]
+        [TestCase("Pri\uE000vate", false, TestName = "a private-use character")]
+        [TestCase("Bad\u2028Name", false, TestName = "a line separator")]
+        [TestCase("Bad\u2029Name", false, TestName = "a paragraph separator")]
+        [TestCase("Bad\u0085Name", false, TestName = "a next-line control")]
+        [TestCase("$HOME", false, TestName = "a leading dollar sign, which the configuration reader replaces by an environment variable")]
+        [TestCase("Cost $5 Island", true, TestName = "a dollar sign that does not start the name")]
+        [TestCase("\u00A0Lead", false, TestName = "a no-break space at the start")]
+        [TestCase("Trail\u3000", false, TestName = "an ideographic space at the end")]
+        [TestCase("Caf\u00E9 d\u2019Or", true, TestName = "accents and a typographic apostrophe")]
+        [TestCase("\u6771\u4EAC Island", true, TestName = "letters of another script")]
+        [TestCase("North-West (1) & Co.", true, TestName = "punctuation")]
         [TestCase("Café d'Or - (north)", true)]
         [TestCase("12345678901234567890123456789012", true)]
         [TestCase("123456789012345678901234567890123", false)]
