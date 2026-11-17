@@ -82,6 +82,36 @@ namespace Halcyon.InventoryServer
 
         public int Count { get { return m_grants.Count; } }
 
+        // ----- the registry over a store (ADR 0034): stubs until the change that makes it the registry ----------------------
+
+        public CapabilityRegistry(IRegistrationStore store, TimeSpan lease, TimeSpan cacheFor, TimeProvider time = null)
+        {
+            throw new NotImplementedException();
+        }
+
+        public System.Threading.Tasks.Task AddAsync(UUID capabilityId, UUID agentId, UUID secureSessionId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public System.Threading.Tasks.Task RemoveAsync(UUID capabilityId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public System.Threading.Tasks.Task<CapabilityGrant> FindAsync(UUID capabilityId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public const int MaxCached = 20000;
+
+        public const int MaxUnknown = 2000;
+
+        public int CachedCount { get { throw new NotImplementedException(); } }
+
+        public int UnknownCount { get { throw new NotImplementedException(); } }
+
         /// <summary>
         /// Registers a capability for an agent, or renews it. A renewal for the same agent and session keeps the
         /// capability's state; one that names another agent or session replaces it.

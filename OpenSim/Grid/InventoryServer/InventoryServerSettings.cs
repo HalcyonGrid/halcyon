@@ -69,6 +69,12 @@ namespace Halcyon.InventoryServer
         /// </summary>
         public TimeSpan ShutdownDrain { get; set; } = TimeSpan.FromSeconds(DefaultShutdownDrainSeconds);
 
+        /// <summary>
+        /// How long a copy keeps a registration it read from the shared store before it reads it again (local monotonic time): the
+        /// bound on how long a removal made through another copy is not seen. Zero turns the cache off.
+        /// </summary>
+        public TimeSpan RegistrationCache { get; set; } = TimeSpan.Zero;
+
         /// <summary>The MySQL connection string of the inventory database (the core database, unless inventory has its own).</summary>
         public string InventoryConnectionString { get; set; } = String.Empty;
 

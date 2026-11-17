@@ -76,6 +76,12 @@ namespace Halcyon.InventoryServer
         /// <summary>The header that carries <see cref="InstanceId"/> on the internal port.</summary>
         public const string InstanceHeader = "X-Halcyon-Instance";
 
+        public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, TimeProvider clock,
+            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems, IRegistrationStore registrations)
+        {
+            throw new NotImplementedException();
+        }
+
         /// <param name="storage">The inventory storage, checked: every read and write is as the capability's agent.</param>
         /// <param name="library">The library inventory, or null for none.</param>
         /// <param name="wornItems">The item IDs an agent's stored attachment list names (<see cref="WornAttachments"/>), or null for none.</param>

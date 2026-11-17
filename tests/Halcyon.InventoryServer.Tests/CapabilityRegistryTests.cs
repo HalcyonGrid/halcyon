@@ -1,0 +1,405 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.SharedStore;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.InventoryServer.Tests
+{
+    /// <summary>
+    /// A store several copies share, in memory, on the test's clock, that can be made to fail: the shared store as far as the
+    /// registry can tell. Counts its reads, so a test can say what the store was asked.
+    /// </summary>
+    public sealed class SharedFakeStore : IRegistrationStore
+    {
+        private readonly ManualTimeProvider m_time;
+        private readonly Dictionary<UUID, (UUID Agent, UUID Session, DateTimeOffset Expires)> m_rows = new Dictionary<UUID, (UUID, UUID, DateTimeOffset)>();
+
+        public SharedFakeStore(ManualTimeProvider time)
+        {
+            m_time = time;
+        }
+
+        /// <summary>While true, every method throws <see cref="SharedStoreUnavailableException"/>.</summary>
+        public bool Down { get; set; }
+
+        public int Reads { get; private set; }
+
+        public int Writes { get; private set; }
+
+        private void Check()
+        {
+            if (Down)
+                throw new SharedStoreUnavailableException();
+        }
+
+        public Task SetAsync(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan lease)
+        {
+            Check();
+            Writes++;
+            m_rows[capabilityId] = (agentId, secureSessionId, m_time.GetUtcNow() + lease);
+            return Task.CompletedTask;
+        }
+
+        public Task<StoredRegistration> GetAsync(UUID capabilityId)
+        {
+            Check();
+            Reads++;
+            if (m_rows.TryGetValue(capabilityId, out var row) && row.Expires > m_time.GetUtcNow())
+                return Task.FromResult(new StoredRegistration(row.Agent, row.Session, row.Expires - m_time.GetUtcNow()));
+            return Task.FromResult<StoredRegistration>(null);
+        }
+
+        public Task RemoveAsync(UUID capabilityId)
+        {
+            Check();
+            m_rows.Remove(capabilityId);
+            return Task.CompletedTask;
+        }
+
+        public void Forget()
+        {
+            m_rows.Clear();
+        }
+    }
+
+    /// <summary>
+    /// The registry over a store (ADR 0034, inventory/0003 as amended): the three bounds a copy's cache gives, the soft state it
+    /// keeps, and what it does while the store cannot be reached. Two copies are two registries over one <see cref="SharedFakeStore"/>.
+    /// </summary>
+    [TestFixture]
+    public sealed class CapabilityRegistryTests
+    {
+        private static readonly TimeSpan Lease = TimeSpan.FromSeconds(180);
+        private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(5);
+
+        private ManualTimeProvider m_time;
+        private SharedFakeStore m_store;
+        private CapabilityRegistry m_a;
+        private CapabilityRegistry m_b;
+
+        [SetUp]
+        public void TwoCopies()
+        {
+            m_time = new ManualTimeProvider();
+            m_store = new SharedFakeStore(m_time);
+            m_a = new CapabilityRegistry(m_store, Lease, CacheFor, m_time);
+            m_b = new CapabilityRegistry(m_store, Lease, CacheFor, m_time);
+        }
+
+        [Test]
+        public async Task ARegisteredCapabilityMapsToItsAgentAndSession()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+
+            CapabilityGrant grant = await m_a.FindAsync(cap);
+
+            Assert.That(grant.AgentId, Is.EqualTo(agent));
+            Assert.That(grant.SecureSessionId, Is.EqualTo(session));
+            Assert.That(await m_a.FindAsync(UUID.Random()), Is.Null, "an unknown capability");
+        }
+
+        [Test]
+        public async Task ACapabilityEndsWithItsLeaseAndARenewalExtendsItAndKeepsItsState()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+
+            m_time.Advance(TimeSpan.FromSeconds(179));
+            CapabilityGrant grant = await m_a.FindAsync(cap);
+            Assert.That(grant, Is.Not.Null);
+            FetchFailures failures = grant.Failures;
+
+            await m_a.AddAsync(cap, agent, session);    // the region's renewal
+            m_time.Advance(TimeSpan.FromSeconds(179));
+            grant = await m_a.FindAsync(cap);
+            Assert.That(grant, Is.Not.Null, "renewed 179 s ago");
+            Assert.That(grant.Failures, Is.SameAs(failures), "a renewal keeps the capability's state");
+
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            Assert.That(await m_a.FindAsync(cap), Is.Null, "180 s after the last ADDCAP");
+        }
+
+        [Test]
+        public async Task ARegistrationForAnotherAgentOrSessionReplacesTheOldOneAndItsState()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+            CapabilityGrant before = await m_a.FindAsync(cap);
+
+            await m_a.AddAsync(cap, UUID.Random(), session);
+            CapabilityGrant other = await m_a.FindAsync(cap);
+            Assert.That(other.AgentId, Is.Not.EqualTo(agent));
+            Assert.That(other.Failures, Is.Not.SameAs(before.Failures));
+            Assert.That(other.FetchSlots, Is.Not.SameAs(before.FetchSlots));
+
+            await m_a.AddAsync(cap, other.AgentId, UUID.Random());
+            Assert.That((await m_a.FindAsync(cap)).Failures, Is.Not.SameAs(other.Failures), "another session replaces it too");
+        }
+
+        [Test]
+        public async Task ARefreshFromTheStoreForTheSameAgentAndSessionKeepsTheSoftStateAndAnotherDropsIt()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+            CapabilityGrant first = await m_b.FindAsync(cap);
+
+            m_time.Advance(CacheFor);                       // B's entry is due a refresh
+            CapabilityGrant refreshed = await m_b.FindAsync(cap);
+            Assert.That(refreshed.Failures, Is.SameAs(first.Failures));
+            Assert.That(refreshed.FetchSlots, Is.SameAs(first.FetchSlots));
+
+            await m_a.AddAsync(cap, UUID.Random(), session); // the region re-registers it for another agent
+            m_time.Advance(CacheFor);
+            CapabilityGrant replaced = await m_b.FindAsync(cap);
+            Assert.That(replaced.AgentId, Is.Not.EqualTo(agent));
+            Assert.That(replaced.Failures, Is.Not.SameAs(first.Failures));
+        }
+
+        [Test]
+        public async Task TheSoftStateIsDroppedWhenTheEntryIsRemoved()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+            CapabilityGrant before = await m_a.FindAsync(cap);
+
+            await m_a.RemoveAsync(cap);
+            await m_a.AddAsync(cap, agent, session);
+
+            Assert.That((await m_a.FindAsync(cap)).Failures, Is.Not.SameAs(before.Failures));
+        }
+
+        [Test]
+        public async Task ARemovalThroughOneCopyIsHonouredByAnotherForAtMostTheCacheLifeAndNotASecondLonger()
+        {
+            UUID cap = UUID.Random();
+            await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null, "B has read it");
+
+            await m_a.RemoveAsync(cap);
+
+            m_time.Advance(CacheFor - TimeSpan.FromMilliseconds(1));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null, "within the bound B may still honour it");
+            m_time.Advance(TimeSpan.FromMilliseconds(1));
+            Assert.That(await m_b.FindAsync(cap), Is.Null, "registration_cache_seconds after B read it, not a moment longer");
+        }
+
+        [Test]
+        public async Task ARegistrationThroughOneCopyIsHonouredByAnotherAtOnceWhenItNeverSawTheCapabilityAndWithinASecondWhenItDid()
+        {
+            UUID fresh = UUID.Random();
+            await m_a.AddAsync(fresh, UUID.Random(), UUID.Random());
+            Assert.That(await m_b.FindAsync(fresh), Is.Not.Null, "no wait at all on a copy that never saw it");
+
+            UUID asked = UUID.Random();
+            Assert.That(await m_b.FindAsync(asked), Is.Null, "B asks first: unknown, and remembered as unknown");
+            await m_a.AddAsync(asked, UUID.Random(), UUID.Random());
+
+            m_time.Advance(TimeSpan.FromMilliseconds(999));
+            Assert.That(await m_b.FindAsync(asked), Is.Null, "the negative cache holds for a second");
+            m_time.Advance(TimeSpan.FromMilliseconds(1));
+            Assert.That(await m_b.FindAsync(asked), Is.Not.Null, "and not a moment longer");
+        }
+
+        [Test]
+        public async Task AnUnknownCapabilityAskedAgainWithinASecondCostsTheStoreNothing()
+        {
+            UUID cap = UUID.Random();
+            await m_b.FindAsync(cap);
+            int reads = m_store.Reads;
+
+            for (int i = 0; i < 100; i++)
+                await m_b.FindAsync(cap);
+
+            Assert.That(m_store.Reads, Is.EqualTo(reads));
+        }
+
+        [Test]
+        public async Task ACachedCapabilityCostsOneReadPerCacheLife()
+        {
+            UUID cap = UUID.Random();
+            await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
+            await m_b.FindAsync(cap);
+            int reads = m_store.Reads;
+
+            for (int i = 0; i < 100; i++)
+                await m_b.FindAsync(cap);
+            Assert.That(m_store.Reads, Is.EqualTo(reads), "a busy fetch within the bound reads nothing");
+
+            m_time.Advance(CacheFor);
+            await m_b.FindAsync(cap);
+            Assert.That(m_store.Reads, Is.EqualTo(reads + 1));
+        }
+
+        [Test]
+        public async Task TheCopyThatTakesARemoveDropsItsOwnEntryAtOnce()
+        {
+            UUID cap = UUID.Random();
+            await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
+            Assert.That(await m_a.FindAsync(cap), Is.Not.Null);
+
+            await m_a.RemoveAsync(cap);
+
+            Assert.That(await m_a.FindAsync(cap), Is.Null);
+        }
+
+        [Test]
+        public async Task TheCacheAndTheNegativeCacheNeverExceedTheirSizes()
+        {
+            Assert.That(CapabilityRegistry.MaxCached, Is.EqualTo(20000));
+            Assert.That(CapabilityRegistry.MaxUnknown, Is.EqualTo(2000));
+
+            for (int i = 0; i < CapabilityRegistry.MaxCached + 50; i++)
+            {
+                UUID cap = UUID.Random();
+                await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
+                await m_b.FindAsync(cap);
+            }
+            Assert.That(m_b.CachedCount, Is.EqualTo(CapabilityRegistry.MaxCached), "a new entry replaces the oldest when full");
+
+            for (int i = 0; i < CapabilityRegistry.MaxUnknown + 50; i++)
+                await m_b.FindAsync(UUID.Random());
+            Assert.That(m_b.UnknownCount, Is.EqualTo(CapabilityRegistry.MaxUnknown));
+        }
+
+        [Test]
+        public async Task WithTheCacheOffEveryLookupReadsTheStore()
+        {
+            CapabilityRegistry uncached = new CapabilityRegistry(m_store, Lease, TimeSpan.Zero, m_time);
+            UUID cap = UUID.Random();
+            await uncached.AddAsync(cap, UUID.Random(), UUID.Random());
+            int reads = m_store.Reads;
+
+            await uncached.FindAsync(cap);
+            await uncached.FindAsync(cap);
+            await uncached.FindAsync(UUID.Random());
+            await uncached.FindAsync(UUID.Random());
+
+            Assert.That(m_store.Reads, Is.EqualTo(reads + 4));
+            await m_a.RemoveAsync(cap);
+            Assert.That(await uncached.FindAsync(cap), Is.Null, "a removal is seen at once");
+        }
+
+        // ----- while the store cannot be reached (decision 6.5) ------------------------------------------------------------
+
+        [Test]
+        public async Task ACachedCapabilityIsServedUntilItsRememberedLeaseWouldHaveEndedAndNotAfter()
+        {
+            UUID cap = UUID.Random();
+            await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
+            m_time.Advance(TimeSpan.FromSeconds(60));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null, "B reads it with 120 s of lease left");
+
+            m_store.Down = true;
+            m_time.Advance(TimeSpan.FromSeconds(119));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null, "served stale: the store cannot say, and the lease has a second left");
+
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.FindAsync(cap), "the lease would have ended: 503, not 404");
+        }
+
+        [Test]
+        public async Task ACapabilityTheCopyNeverHadIsUnavailableNotUnknownWhileTheStoreIsDown()
+        {
+            m_store.Down = true;
+
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.FindAsync(UUID.Random()));
+        }
+
+        [Test]
+        public async Task AddAndRemoveAreUnavailableWhileTheStoreIsDownAndWriteNothingElsewhere()
+        {
+            UUID cap = UUID.Random();
+            m_store.Down = true;
+
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_a.AddAsync(cap, UUID.Random(), UUID.Random()));
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_a.RemoveAsync(cap));
+
+            // Nothing is kept by this copy alone: the old defect was a registration only one copy held.
+            m_store.Down = false;
+            Assert.That(await m_a.FindAsync(cap), Is.Null);
+            Assert.That(await m_b.FindAsync(cap), Is.Null);
+        }
+
+        [Test]
+        public async Task ARegistrationThatAddedWhileTheStoreWasDownIsNotKeptByTheCopy()
+        {
+            UUID cap = UUID.Random();
+            m_store.Down = true;
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_a.AddAsync(cap, UUID.Random(), UUID.Random()));
+
+            // Still down: the copy has no entry to serve, so the answer is 503 and not a registration it invented.
+            await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_a.FindAsync(cap));
+        }
+
+        [Test]
+        public async Task AFreshOutageIsOneWarningAndItsEndOneLineAndNeitherNamesAnAgentASessionOrACapability()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+            await m_b.FindAsync(cap);
+            using LogCapture log = new LogCapture();
+
+            m_store.Down = true;
+            m_time.Advance(TimeSpan.FromSeconds(6));
+            for (int i = 0; i < 20; i++)
+            {
+                await m_b.FindAsync(cap);                                                           // stale, served
+                await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.FindAsync(UUID.Random()));
+                await Assert.ThrowsAsync<SharedStoreUnavailableException>(() => m_b.AddAsync(UUID.Random(), agent, session));
+            }
+            Assert.That(log.Warnings, Has.Count.EqualTo(1), "one warning per outage, not one per request");
+
+            m_store.Down = false;
+            await m_b.FindAsync(cap);
+            await m_b.FindAsync(cap);
+            Assert.That(log.Lines.Where(l => l.Contains("answers again")), Has.Count.EqualTo(1), "one line when it ends");
+
+            string everything = log.All;
+            Assert.That(everything, Does.Not.Contain(cap.ToString()));
+            Assert.That(everything, Does.Not.Contain(agent.ToString()));
+            Assert.That(everything, Does.Not.Contain(session.ToString()));
+        }
+
+        [Test]
+        public async Task AStoreThatComesBackEmptyIsHealedByTheNextRenewal()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await m_a.AddAsync(cap, agent, session);
+            await m_b.FindAsync(cap);
+
+            m_store.Forget();                       // the store was restarted with no data
+            m_time.Advance(CacheFor);
+            Assert.That(await m_b.FindAsync(cap), Is.Null, "until the region renews, a copy whose cache has expired says 404 and the viewer retries");
+
+            await m_a.AddAsync(cap, agent, session);    // the region's renewal, within 60 s
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            Assert.That(await m_b.FindAsync(cap), Is.Not.Null);
+        }
+
+        [Test]
+        public async Task SweepForgetsOnlyEntriesWhoseLeaseHasEnded()
+        {
+            UUID old = UUID.Random(), young = UUID.Random();
+            await m_a.AddAsync(old, UUID.Random(), UUID.Random());
+            m_time.Advance(TimeSpan.FromSeconds(100));
+            await m_a.AddAsync(young, UUID.Random(), UUID.Random());
+            m_time.Advance(TimeSpan.FromSeconds(100));
+
+            m_a.Sweep();
+
+            Assert.That(m_a.CachedCount, Is.EqualTo(1));
+            Assert.That(await m_a.FindAsync(young), Is.Not.Null);
+        }
+
+        [Test]
+        public void AnUnreadableLeaseOrCacheLifeIsRefused()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CapabilityRegistry(m_store, TimeSpan.Zero, CacheFor, m_time));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CapabilityRegistry(m_store, Lease, TimeSpan.FromSeconds(-1), m_time));
+        }
+    }
+}
