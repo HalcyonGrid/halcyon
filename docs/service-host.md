@@ -314,7 +314,7 @@ code `1`.
 second listener on one address), it is off unless `HALCYON__ADMINAPI__ENABLED=true`, it starts with the host, reports `503` on
 `/v1/health` while the host drains (`isUp = () => !health.IsShuttingDown`) and stops when the host does. The group names are the fixed list
 of `AdminApiRouteGroup.Names`; a service with none passes none (the listener still serves `/v1/health` and `/v1/capabilities`). The offline
-service hosts none: its operator route would need a group and scopes, which are brief 10's.
+service hosts none: its operator route would need a group and scopes, which are brief 10's. The instant-message bridge hosts one, `im` (`builder.AdminApi(new[] { ImRoutes.Group(store) })`, with `im:read` and `im:write`: [admin-api.md](admin-api.md)); its route group lives in the bridge, not in the shared `AdminApiHosting` access groups.
 
 ## Testing a service
 

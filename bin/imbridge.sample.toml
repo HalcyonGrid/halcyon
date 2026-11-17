@@ -63,8 +63,8 @@
     #xmpp_component_port = 5275
     # The component listener's secret: a SECRET (HALCYON__IMBRIDGE__XMPP_COMPONENT_SECRET or xmpp_component_secret_file).
 
-    # The XMPP server's HTTP API, and the dedicated account whose permission list holds only the invite command (pairing, a later
-    # stage). The password is a SECRET (xmpp_admin_password_file). The API listener is private: it answers with
+    # The XMPP server's HTTP API, and the dedicated account whose permission list holds only the invite command (the `phone`
+    # command; set all three or none). The password is a SECRET (xmpp_admin_password_file). The API listener is private: it answers with
     # Access-Control-Allow-Origin: * and must never be on a public address.
     #xmpp_admin_api_url = "http://ejabberd:5281"
     #xmpp_admin_user = "invites@grid.example"
@@ -75,8 +75,12 @@
     #user_server_url = "http://userserver:8002"
     #grid_server_url = "http://gridserver:8001"
 
-    # Limits (docs/in-world-messaging.md section 9). Counters are in memory, per copy, in this version: with several copies the bound is
-    # the limit times the number of copies.
+    # Limits (docs/in-world-messaging.md section 9). The counters are in the grid's shared store when [SharedStore] names one (one bound for
+    # every copy); otherwise in memory, per copy, and with several copies the bound is the limit times the number of copies.
+    # pairing_flood_per_hour: the most `phone` commands that make an invite an hour from one source address.
+    #pairing_flood_per_hour = 60
+    # How often each copy sweeps expired pending links and links of blocked accounts.
+    #sweep_interval_seconds = 60
     #rate_per_minute = 20
     #rate_per_day = 300
     #new_recipients_per_hour = 5
