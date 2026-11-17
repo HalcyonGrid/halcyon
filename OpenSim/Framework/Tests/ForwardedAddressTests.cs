@@ -170,38 +170,71 @@ namespace OpenSim.Framework.Tests
             Assert.That(Answer(result), Is.EqualTo("203.0.113.9"));
         }
 
+        // Brief 35 stage 2 review F1: the limits apply to the tail the proxy wrote (the rightmost 1,024 characters and 16 entries), never to
+        // the whole header, so a client cannot write its way to the unknown address (and out of bans.txt and its own throttle bucket).
+
         [Test]
-        public void AnOverLongHeaderIsUnusable()
+        public void PaddingTheClientWroteToTheLeftOfTheProxysEntryDoesNotHideTheClient()
         {
-            string padding = new string(' ', ForwardedAddress.MaxHeaderLength);
-            ForwardedResult result = Resolve("192.0.2.10", new[] { "203.0.113.9" + padding }, "192.0.2.10");
+            string padding = new string(' ', ForwardedAddress.MaxHeaderLength + 100);
+            ForwardedResult result = Resolve("192.0.2.10", new[] { "198.51.100.1" + padding + ", 203.0.113.9" }, "192.0.2.10");
 
-            Assert.That(result.Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader));
+            Assert.That(result.Outcome, Is.EqualTo(ForwardedOutcome.FromHeader));
+            Assert.That(Answer(result), Is.EqualTo("203.0.113.9"), "the entry the proxy appended");
 
-            string atLimit = "203.0.113.9" + new string(' ', ForwardedAddress.MaxHeaderLength - "203.0.113.9".Length);
-            Assert.That(Resolve("192.0.2.10", new[] { atLimit }, "192.0.2.10").Outcome, Is.EqualTo(ForwardedOutcome.FromHeader), "1,024 characters exactly is allowed");
+            string longJunk = new string('x', 5000);
+            Assert.That(Answer(Resolve("192.0.2.10", new[] { longJunk + ", 203.0.113.9" }, "192.0.2.10")), Is.EqualTo("203.0.113.9"), "one huge junk entry to the left");
         }
 
         [Test]
-        public void SeventeenEntriesAreUnusableAndSixteenAreNot()
+        public void SeventeenOrMoreEntriesWrittenByTheClientDoNotHideTheClient()
         {
+            string junk = string.Join(", ", Enumerable.Repeat("unknown", 40));
+            ForwardedResult result = Resolve("192.0.2.10", new[] { junk + ", 203.0.113.9" }, "192.0.2.10");
+
+            Assert.That(Answer(result), Is.EqualTo("203.0.113.9"));
+            Assert.That(Answer(Resolve("192.0.2.10", new[] { string.Join(", ", Enumerable.Range(1, 40).Select(i => "10.0.0." + i)) + ", 203.0.113.9" }, "192.0.2.10")), Is.EqualTo("203.0.113.9"));
+        }
+
+        [Test]
+        public void OnlyTheRightmostSixteenEntriesAreConsidered_AChainLongerThanThatIsUnknown()
+        {
+            // 20 trusted proxies in a row at the right: the 16 the walk may look at are all proxies, so there is no client in the window.
+            string proxies = string.Join(", ", Enumerable.Range(1, 20).Select(i => "192.0.2." + i));
+            ForwardedResult result = Resolve("192.0.2.200", new[] { "203.0.113.9, " + proxies }, "192.0.2.0/24");
+
+            Assert.That(result.Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader), "the client is beyond the window");
+            Assert.That(Answer(Resolve("192.0.2.200", new[] { "203.0.113.9, " + string.Join(", ", Enumerable.Range(1, 15).Select(i => "192.0.2." + i)) }, "192.0.2.0/24")), Is.EqualTo("203.0.113.9"),
+                "15 proxies and the client are 16 entries");
+        }
+
+        [Test]
+        public void AWindowThatItselfIsJunkIsStillUnknown()
+        {
+            Assert.That(Resolve("192.0.2.10", new[] { "203.0.113.9, " + string.Join(", ", Enumerable.Repeat("unknown", 16)) }, "192.0.2.10").Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader), "16 junk entries at the right");
+            Assert.That(Resolve("192.0.2.10", new[] { "203.0.113.9" + new string(' ', ForwardedAddress.MaxHeaderLength) }, "192.0.2.10").Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader),
+                "padding at the right (the proxy appended nothing): the tail is white space");
+            Assert.That(Resolve("192.0.2.10", new[] { "203.0.113.9, " + new string('x', 2000) }, "192.0.2.10").Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader), "one huge entry at the right");
+        }
+
+        [Test]
+        public void ARightmostWindowOfExactlyTheLimitsIsAllowed()
+        {
+            string atLimit = new string(' ', ForwardedAddress.MaxHeaderLength - "203.0.113.9".Length) + "203.0.113.9";
+            Assert.That(atLimit.Length, Is.EqualTo(ForwardedAddress.MaxHeaderLength));
+            Assert.That(Answer(Resolve("192.0.2.10", new[] { atLimit }, "192.0.2.10")), Is.EqualTo("203.0.113.9"));
+
             string Entries(int n) => string.Join(", ", Enumerable.Range(1, n).Select(i => "203.0.113." + i));
-
-            Assert.That(Resolve("192.0.2.10", new[] { Entries(17) }, "192.0.2.10").Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader));
-            ForwardedResult sixteen = Resolve("192.0.2.10", new[] { Entries(16) }, "192.0.2.10");
-            Assert.That(sixteen.Outcome, Is.EqualTo(ForwardedOutcome.FromHeader));
-            Assert.That(Answer(sixteen), Is.EqualTo("203.0.113.16"));
+            Assert.That(Answer(Resolve("192.0.2.10", new[] { Entries(16) }, "192.0.2.10")), Is.EqualTo("203.0.113.16"));
+            Assert.That(Answer(Resolve("192.0.2.10", new[] { Entries(17) }, "192.0.2.10")), Is.EqualTo("203.0.113.17"));
         }
 
         [Test]
-        public void AHeaderOnTwoLinesIsOneHeaderJoined_AndTheLimitsCountTheWhole()
+        public void AHeaderOnTwoLinesIsJoinedInOrder()
         {
-            // Two lines are two occurrences of the header, as one proxy appends a line of its own.
+            // The function is given every line the server saw (the user server's listener gives it the last one only, the admin API's joins them: docs/security.md).
             Assert.That(Answer(Resolve("192.0.2.10", new[] { "10.0.0.9", "203.0.113.7" }, "192.0.2.10")), Is.EqualTo("203.0.113.7"));
             Assert.That(Answer(Resolve("192.0.2.10", new[] { "203.0.113.7, 192.0.2.20", "192.0.2.21" }, "192.0.2.0/24")), Is.EqualTo("203.0.113.7"));
-
-            string nine = string.Join(", ", Enumerable.Range(1, 9).Select(i => "203.0.113." + i));
-            Assert.That(Resolve("192.0.2.10", new[] { nine, nine }, "192.0.2.10").Outcome, Is.EqualTo(ForwardedOutcome.NoUsableHeader), "9 + 9 entries are 18");
         }
 
         [Test]
