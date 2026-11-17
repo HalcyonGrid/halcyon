@@ -13,6 +13,8 @@
 #   --root DIR     work in this repository (default: the current directory). Run it on a copy
 #                  to try it; a branch made before stage C is brought across by running it there.
 #   --check        read-only consistency check of the map and the allow-list; exits 1 on a finding.
+#   --uncovered    print how many lines still name an old product without an allow-list entry (the
+#                  number the guard test reports; the two must agree).
 #   --verbose      print every changed line (dry run) or file name.
 #
 # Running it twice changes nothing: a renamed name no longer matches an old-name rule. A line that
@@ -25,10 +27,10 @@ use File::Basename qw(dirname basename);
 use File::Path qw(make_path);
 use Getopt::Long;
 
-my ($apply, $root, $stage_arg, $verbose, $check) = (0, '.', 'all', 0, 0);
+my ($apply, $root, $stage_arg, $verbose, $check, $uncovered) = (0, '.', 'all', 0, 0, 0);
 my @only;
 GetOptions('apply' => \$apply, 'root=s' => \$root, 'stage=s' => \$stage_arg, 'only=s' => \@only,
-           'verbose' => \$verbose, 'check' => \$check) or die "usage: see the top of $0\n";
+           'verbose' => \$verbose, 'check' => \$check, 'uncovered' => \$uncovered) or die "usage: see the top of $0\n";
 chdir $root or die "cannot enter $root: $!\n";
 $root = getcwd();
 
@@ -330,6 +332,19 @@ sub run_check {
     }
     print $bad ? "$bad finding(s)\n" : "ok\n";
     exit($bad ? 1 : 0);
+}
+
+if ($uncovered) {    # the same count the guard test reports (a cross-check of the two regex engines)
+    my $n = 0;
+    for my $f (tracked()) {
+        my $data = read_text($f);
+        next unless defined $data;
+        for my $body (split /\r?\n/, $data) {
+            $n++ if $body =~ /inworldz|opensim/i && !allowed($f, $body);
+        }
+    }
+    print "$n uncovered lines\n";
+    exit 0;
 }
 
 run_check() if $check;
