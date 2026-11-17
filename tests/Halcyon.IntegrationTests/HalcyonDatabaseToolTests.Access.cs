@@ -84,7 +84,7 @@ namespace Halcyon.IntegrationTests
                 { "auth:login", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write", "im:read", "im:write" }), "administrator: no console scope");
 
             var again = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
-            Assert.That(again.Output, Does.Contain("0 granted, 8 already held"));
+            Assert.That(again.Output, Does.Contain("0 granted, 10 already held"));
 
             var grant = RunTool(AccessArguments(schema, "--access-grant", "console:execute", "--account", "Site Operator"));
             Assert.That(grant.ExitCode, Is.EqualTo(0), grant.Output);
@@ -93,7 +93,7 @@ namespace Halcyon.IntegrationTests
 
             var show = RunTool(AccessArguments(schema, "--access-show", "--account", "Site Operator"));
             Assert.That(show.ExitCode, Is.EqualTo(0), show.Output);
-            Assert.That(show.Output, Does.Contain("holds 9 scope(s) and can log in").And.Contain("console:execute").And.Contain("via administrator"));
+            Assert.That(show.Output, Does.Contain("holds 11 scope(s) and can log in").And.Contain("console:execute").And.Contain("via administrator"));
 
             var holders = RunTool(AccessArguments(schema, "--access-holders", "console:execute"));
             Assert.That(holders.Output, Does.Contain("1 account(s) hold console:execute").And.Contain(id));
