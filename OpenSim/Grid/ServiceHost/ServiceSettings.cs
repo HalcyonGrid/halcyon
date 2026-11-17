@@ -22,6 +22,9 @@ namespace Halcyon.ServiceHost
         /// <summary>The longest: a header is not the place for more, and a file that was pointed at by mistake (a certificate, a log) is caught.</summary>
         public const int MaximumTokenLength = 512;
 
+        /// <summary>The most a secret file may hold, in bytes (4 KB, far more than a token and its newline): a longer one is a problem, and is never read past this.</summary>
+        public const int MaximumSecretFileBytes = 4096;
+
         /// <summary>The keys <see cref="ReadFrom"/> reads that the command line may also set (<c>-port=8008</c>). The token is not one: a command line is visible to every user of the machine.</summary>
         internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds", "shutdown_timeout_seconds", "hosted_service_stop_timeout_seconds" };
 
@@ -199,13 +202,53 @@ namespace Halcyon.ServiceHost
             string path = Path.IsPathRooted(file) ? file : Path.GetFullPath(Path.Combine(Util.configDir(), file));
             try
             {
-                return File.ReadAllText(path).TrimEnd('\r', '\n');
+                string content = ReadAtMost(path, MaximumSecretFileBytes, out bool tooLong).TrimEnd('\r', '\n');
+                if (tooLong)
+                {
+                    m_readProblems.Add("[" + Section + "] " + fileKey + " " + path + " is larger than " + MaximumSecretFileBytes + " bytes. Is it the right file? "
+                        + "A secret file holds only the secret.");
+                    return String.Empty;
+                }
+
+                if (content.Length == 0)
+                {
+                    // Not "no secret": the operator named a file, so a secret is expected. An empty optional one would otherwise be read as
+                    // "no rotation" and the regions that still send the old token would be refused with nothing to say why.
+                    m_readProblems.Add("[" + Section + "] " + fileKey + " " + path + " is empty. Put the secret in it, or remove " + fileKey + ".");
+                    return String.Empty;
+                }
+
+                return content;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException || e is ArgumentException)
             {
                 m_readProblems.Add("[" + Section + "] " + fileKey + " " + path + " cannot be read (" + e.GetType().Name + ").");
                 return String.Empty;
             }
+        }
+
+        /// <summary>
+        /// The text of a file, reading at most <paramref name="limit"/> bytes: <paramref name="tooLong"/> says there was more. A device that
+        /// never ends (<c>/dev/zero</c>) or a file that was pointed at by mistake is stopped at the bound, not read into memory whole.
+        /// A byte order mark is honoured (UTF-8, UTF-16), as <c>File.ReadAllText</c> does.
+        /// </summary>
+        private static string ReadAtMost(string path, int limit, out bool tooLong)
+        {
+            byte[] buffer = new byte[limit + 1];
+            int length = 0;
+            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.None))
+            {
+                int read;
+                while (length < buffer.Length && (read = stream.Read(buffer, length, buffer.Length - length)) > 0)
+                    length += read;
+            }
+
+            tooLong = length > limit;
+            if (tooLong)
+                return String.Empty;
+
+            using (StreamReader reader = new StreamReader(new MemoryStream(buffer, 0, length), System.Text.Encoding.UTF8, true))
+                return reader.ReadToEnd();
         }
 
         /// <summary>

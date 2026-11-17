@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -164,6 +165,64 @@ namespace Halcyon.ServiceHost.Tests
 
             Assert.That(problems, Has.Length.EqualTo(1));
             Assert.That(problems[0], Does.Contain("token_previous_file").And.Contain(missing));
+        }
+
+        [TestCase("")]
+        [TestCase("\n")]
+        [TestCase("\r\n\r\n")]
+        public void AnEmptyPreviousTokenFileIsAProblemAndNotSilentlyNoRotation(string content)
+        {
+            string file = WriteSecret("previous-empty", content);
+
+            string[] problems = Read(("token", NewToken), ("token_previous_file", file)).Problems().ToArray();
+
+            Assert.That(problems, Has.Length.EqualTo(1), "the operator believes a rotation is open; regions on the old token would get 401");
+            Assert.That(problems[0], Does.Contain("token_previous_file").And.Contain(file).And.Contain("empty"));
+        }
+
+        [TestCase("")]
+        [TestCase("\n")]
+        public void AnEmptyTokenFileIsAProblemThatSaysTheFileIsEmpty(string content)
+        {
+            string file = WriteSecret("token-empty", content);
+
+            string text = String.Join("\n", Read(("token_file", file)).Problems());
+
+            Assert.That(text, Does.Contain("token_file").And.Contain(file).And.Contain("empty"));
+        }
+
+        [Test]
+        public void AFileOverTheSizeBoundIsAProblemAndIsNotReadWhole()
+        {
+            // Ten megabytes: far more than a token, read in full by ReadAllText before anything said it was too long.
+            string file = Path.Combine(m_directory, "big-secret");
+            File.WriteAllBytes(file, new byte[10 * 1024 * 1024]);
+
+            string[] problems = Read(("token", NewToken), ("token_previous_file", file)).Problems().ToArray();
+
+            Assert.That(problems, Has.Length.EqualTo(1));
+            Assert.That(problems[0], Does.Contain("token_previous_file").And.Contain(file).And.Contain(ServiceSettings.MaximumSecretFileBytes + " bytes"));
+        }
+
+        [Test]
+        public void ADeviceThatNeverEndsCannotExhaustMemory()
+        {
+            if (!OperatingSystem.IsLinux() || !File.Exists("/dev/zero"))
+                Assert.Ignore("needs /dev/zero");
+
+            Stopwatch took = Stopwatch.StartNew();
+            string[] problems = Read(("token_file", "/dev/zero")).Problems().ToArray();
+
+            Assert.That(String.Join("\n", problems), Does.Contain("token_file").And.Contain(ServiceSettings.MaximumSecretFileBytes + " bytes"));
+            Assert.That(took.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+        }
+
+        [Test]
+        public void ATokenFileJustUnderTheBoundIsStillRead()
+        {
+            string file = WriteSecret("token-at-bound", String.Concat(Enumerable.Range(0, ServiceSettings.MaximumTokenLength).Select(i => (char)('a' + i % 26))) + "\n");
+
+            Assert.That(Read(("token_file", file)).Problems(), Is.Empty);
         }
 
         [Test]
