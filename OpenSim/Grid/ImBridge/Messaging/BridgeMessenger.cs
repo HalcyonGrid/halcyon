@@ -501,9 +501,14 @@ namespace Halcyon.ImBridge.Messaging
                 OfflineIm im = new OfflineIm(sender, senderName, recipient.Id, DialogMessageFromAgent, false, parts[i], session, 1, Array.Empty<byte>(), 0, Guid.Empty, now, 0, 0, 0);
                 if (await m_upstream.StoreAsync(im, token).ConfigureAwait(false) != StoreOutcome.Stored)
                 {
-                    await Notice(phone, contact, "Not delivered.").ConfigureAwait(false);
+                    // A part stored before this one stays stored (the avatar will see it at login): the phone is told how much went, so it does not send it again.
+                    int stored = i - from;
+                    await Notice(phone, contact, stored == 0 ? "Not delivered." : "Only the first " + (stored == 1 ? "part" : stored + " parts") + " of your message was stored; the rest was not delivered.").ConfigureAwait(false);
                     return;
                 }
+
+                // The recipient's own phone, if they have one, gets it as it would an IM from any avatar who found them offline (the same checks: link, block, mute, rate).
+                await AvatarToPhoneAsync(new SavedIm(sender, senderName, recipient.Id, DialogMessageFromAgent, false, parts[i], session), token).ConfigureAwait(false);
             }
 
             await TouchAsync(sender, token).ConfigureAwait(false);

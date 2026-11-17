@@ -205,7 +205,7 @@ namespace Halcyon.ImBridge.Tests
             XElement copy = m_sent.Single(s => (string)s.Attribute("to") == "a-carol0001@example.test" && s.Element("body") != null);
             Assert.That(copy.Element("body").Value, Is.EqualTo("for you and your phone"));
             Assert.That((string)copy.Attribute("from"), Is.EqualTo("alice.liddell@" + Component), "from the sender's contact, as any IM to that phone");
-            Assert.That(told[0], Does.StartWith("Stored for Carol Offline"));
+            Assert.That(told.Last(), Does.StartWith("Stored for Carol Offline"));
         }
 
         [Test]
