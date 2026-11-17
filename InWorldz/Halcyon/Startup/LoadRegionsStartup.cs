@@ -31,6 +31,7 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using OpenSim.Framework;
+using OpenSim.Framework.RegionLoader.AdminApi;
 using OpenSim.Framework.RegionLoader.Filesystem;
 using OpenSim.Framework.RegionLoader.Web;
 using OpenSim.Region.CoreModules.Agent.AssetTransaction;
@@ -63,13 +64,22 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
             //m_log.Info("[LOADREGIONS]: Load Regions addin being initialized");
 
             IRegionLoader regionLoader;
-            if (m_openSim.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem") == "filesystem")
+            string source = m_openSim.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem");
+            if (source == "filesystem")
             {
                 m_log.Info("[LOADREGIONS]: Loading region configurations from filesystem");
                 regionLoader = new RegionLoaderFileSystem();
             }
+            else if (String.Equals(source, "adminapi", StringComparison.OrdinalIgnoreCase))
+            {
+                m_log.Info("[LOADREGIONS]: Loading region definitions from the admin API");
+                regionLoader = new RegionLoaderAdminApi();
+            }
             else
             {
+                // Anything else has always meant the web server, whatever it was spelled as; "webserver" is the documented value.
+                if (!String.Equals(source, "webserver", StringComparison.Ordinal))
+                    m_log.WarnFormat("[LOADREGIONS]: [Startup] region_info_source is \"{0}\", which is not filesystem, webserver or adminapi: reading the region configuration from the web server, as an unknown value always did.", source);
                 m_log.Info("[LOADREGIONSPLUGIN]: Loading region configurations from web");
                 regionLoader = new RegionLoaderWebServer();
             }

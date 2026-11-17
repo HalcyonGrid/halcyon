@@ -82,6 +82,7 @@ namespace OpenSim.Framework.Tests
 
             public string Url { get; }
             public string LastPathAndQuery { get; private set; }
+            public System.Collections.Specialized.NameValueCollection LastHeaders { get; private set; }
 
             public WebServer(Func<HttpListenerResponse, Task> answer)
             {
@@ -103,6 +104,7 @@ namespace OpenSim.Framework.Tests
                         catch { return; }
 
                         LastPathAndQuery = context.Request.Url.PathAndQuery;
+                        LastHeaders = context.Request.Headers;
                         try { await answer(context.Response); }
                         catch { }
                     }
@@ -126,13 +128,15 @@ namespace OpenSim.Framework.Tests
             response.Close();
         }
 
-        private static RegionLoaderWebServer LoaderFor(string url)
+        private static RegionLoaderWebServer LoaderFor(string url, string header = null)
         {
             var source = new ConfigSource();
             IConfig startup = source.AddConfig("Startup");
             startup.Set("region_info_source", "webserver");
             if (url != null)
                 startup.Set("regionload_webserver_url", url);
+            if (header != null)
+                startup.Set("regionload_webserver_header", header);
 
             var loader = new RegionLoaderWebServer();
             loader.SetIniConfigSource(source);
@@ -186,6 +190,52 @@ namespace OpenSim.Framework.Tests
 
                 Assert.That(regions, Is.Not.Null);
                 Assert.That(regions, Has.Length.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void TheConfiguredHeaderIsSentWithTheRequest()
+        {
+            // Handoff brief 11 stage 2: the admin API's region XML wants a bearer token, and the loader could not send one.
+            using (var server = new WebServer(r => Write(r, 200, s_websiteDocument)))
+            {
+                RegionInfo[] regions = LoaderFor(server.Url, "Authorization: Bearer a-token-value").LoadRegions();
+
+                Assert.That(regions, Has.Length.EqualTo(1));
+                Assert.That(server.LastHeaders["Authorization"], Is.EqualTo("Bearer a-token-value"));
+            }
+        }
+
+        [Test]
+        public void NoHeaderSettingSendsNoAuthorizationHeader()
+        {
+            using (var server = new WebServer(r => Write(r, 200, s_websiteDocument)))
+            {
+                Assert.That(LoaderFor(server.Url).LoadRegions(), Has.Length.EqualTo(1));
+                Assert.That(server.LastHeaders["Authorization"], Is.Null, "the loader sent nothing extra before, and still does not");
+            }
+        }
+
+        [TestCase("not a header line")]
+        [TestCase(": value-with-no-name")]
+        [TestCase("Authorization:")]
+        [TestCase("Authorization:    ")]
+        [TestCase("Bad Name: value")]
+        public void AHeaderSettingThatIsNotOneHeaderLineStopsTheLoadBeforeAnyRequest(string header)
+        {
+            using (var server = new WebServer(r => Write(r, 200, s_websiteDocument)))
+            {
+                Assert.That(LoaderFor(server.Url, header).LoadRegions(), Is.Null);
+                Assert.That(server.LastPathAndQuery, Is.Null, "no request is made with a header nobody meant");
+            }
+        }
+
+        [Test]
+        public void ARefusedHeaderReturnsNoRegions()
+        {
+            using (var server = new WebServer(r => Write(r, 401, "")))
+            {
+                Assert.That(LoaderFor(server.Url, "Authorization: Bearer wrong-token").LoadRegions(), Is.Null);
             }
         }
 
