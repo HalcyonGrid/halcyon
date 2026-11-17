@@ -287,7 +287,7 @@ namespace Halcyon.ContainerTests
                 phone.SendChat("test.user@" + Component, "hello Test User? secret-body-text-two");
                 XElement notice = phone.WaitForChat(TimeSpan.FromSeconds(20));
                 Assert.That(notice, Is.Not.Null, "no answer: the user server did not trust the bridge, or the lookup failed\n" + Logs("imbridge") + Logs("userserver"));
-                Assert.That(TestPhone.BodyOf(notice), Is.EqualTo("Test User is not online."), "found by name through the real user server (H8: its trust check lets the bridge in), and not logged in");
+                Assert.That(TestPhone.BodyOf(notice), Does.StartWith("Stored for Test User"), "found by name through the real user server (H8: its trust check lets the bridge in), not logged in, and stored through the offline service behind the bridge (it is also copied to Test User's own phone, which the next test finds waiting)");
                 Assert.That((string)notice.Attribute("from"), Does.StartWith("test.user@" + Component));
 
                 phone.SendChat("no.suchperson@" + Component, "hello?");
@@ -308,12 +308,12 @@ namespace Halcyon.ContainerTests
                 first.SendChat(SharedAccounts[1] + "@" + Domain, "this must not arrive: secret-body-text-three");
                 XElement bounce = first.ReadUntil(e => e.Name.LocalName == "message" && (string)e.Attribute("type") == "error", TimeSpan.FromSeconds(10));
                 Assert.That(bounce, Is.Not.Null, "the sender is told it was refused (policy-violation)\n" + Logs("ejabberd"));
-                Assert.That(second.WaitForChat(TimeSpan.FromSeconds(3)), Is.Null, "the other phone received nothing");
+                Assert.That(second.ReadUntil(e => e.Name.LocalName == "message" && (TestPhone.BodyOf(e) ?? "").Contains("this must not arrive"), TimeSpan.FromSeconds(3)), Is.Null, "the other phone received nothing of it");
 
                 // The bridge's own message to the same phone is delivered: the access rule allows the component's domain (without it, mod_block_strangers refuses this too).
                 ProcessResult saved = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", SaveMessageBody(Sender, "Phone Sender", TestUser, "from the bridge"), "http://net:8011/offline-hook/" + OfflineSecret + "/SaveMessage/");
                 Assert.That(saved.Output, Does.Contain("<boolean>true</boolean>"));
-                Assert.That(TestPhone.BodyOf(second.WaitForChat()), Is.EqualTo("from the bridge"));
+                Assert.That(TestPhone.BodyOf(second.ReadUntil(e => e.Name.LocalName == "message" && TestPhone.BodyOf(e) == "from the bridge")), Is.EqualTo("from the bridge"), "after the earlier copy of the phone's message to Test User, which waited for this phone");
             }
         }
 
