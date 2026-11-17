@@ -384,6 +384,16 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void AnAnswerPastAMegabyteIsNotReadAndTheLoadStops()
+        {
+            string huge = Answer(9100, Definition(name: new string('x', 2 * 1024 * 1024)));
+            using (Api api = new Api(n => (200, huge)))
+            {
+                Assert.That(LoaderFor(api.Url, attempts: 1).LoadRegions(), Is.Null);
+            }
+        }
+
+        [Test]
         public void NoConfigurationSourceReturnsNoRegions()
         {
             Assert.That(new RegionLoaderAdminApi().LoadRegions(), Is.Null);

@@ -64,6 +64,9 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
         public const int DefaultAttempts = 6;
         public const int MaxAttempts = 20;
 
+        /// <summary>The most of an answer that is read: 1 MiB.</summary>
+        public const int MaxAnswerBytes = 1024 * 1024;
+
         private IConfigSource m_configSource;
 
         /// <summary>How long one request may take.</summary>
@@ -158,7 +161,8 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
         {
             try
             {
-                using (HttpClient client = new HttpClient { Timeout = Timeout })
+                // A process's definitions are a few kilobytes; an answer past a megabyte is not one (a confused or hostile server) and is not read.
+                using (HttpClient client = new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxAnswerBytes })
                 using (HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Get, request))
                 {
                     message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

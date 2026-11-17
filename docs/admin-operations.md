@@ -94,7 +94,7 @@ Verdicts used below:
 | Verdict | Meaning |
 | --- | --- |
 | **route** | A typed route of this brief (named in the last column, with its scope) |
-| **brief 11** / **brief 12** | Covered by the accounts and region-definition routes (brief 11, being built; this page does not duplicate its routes) or by `halcyon-admin` / `grid init` (brief 12) |
+| **brief 11** / **brief 12** | Covered by the accounts and region-definition routes (brief 11, built; this page does not duplicate its routes) or by `halcyon-admin` / `grid init` (brief 12) |
 | **metrics** | Read from the metrics backend (ADR 0038, brief 45); there is no route |
 | **in-world only** | The operation is an in-world estate or god tool and needs no API (no row needed it) |
 | **console-only** | A developer's tool or the console's mechanics, with the reason; stays at the local terminal |
