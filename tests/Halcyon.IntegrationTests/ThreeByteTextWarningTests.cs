@@ -65,6 +65,47 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnUnconvertedRegionDatabaseGetsOneWarningOnTheStoresFirstUseAndStillWorks()
+        {
+            // Final review of brief 42, finding 3: only the core database warned. The region store opens no connection at Initialize
+            // (a region must start on a database that is not up yet), so it says so on the connection it already opens for its first use.
+            string frozen = FrozenSchemas.Create(SchemaKind.Region);
+            try
+            {
+                using (LogCapture log = new LogCapture())
+                {
+                    MySQLDataStore store = new MySQLDataStore();
+                    store.Initialize(FrozenSchemas.ConnectionString(frozen));
+                    Assert.That(log.Events.Where(e => e.RenderedMessage.Contains("three bytes")), Is.Empty, "nothing at Initialize");
+
+                    Assert.DoesNotThrow(() => store.LoadLandObjects(LibreMetaverse.UUID.Random()));
+                    Assert.DoesNotThrow(() => store.LoadLandObjects(LibreMetaverse.UUID.Random()));
+
+                    var warnings = log.Events.Where(e => e.Level == Level.Warn && e.RenderedMessage.Contains("three bytes")).ToList();
+                    Assert.That(warnings, Has.Count.EqualTo(1), "once, not at every use");
+                    Assert.That(warnings[0].RenderedMessage, Does.Contain("--type rdb").And.Contain("docs/database.md"));
+                }
+            }
+            finally
+            {
+                FrozenSchemas.Drop(frozen);
+            }
+        }
+
+        [Test]
+        public void AConvertedRegionDatabaseGetsNoWarning()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                MySQLDataStore store = new MySQLDataStore();
+                store.Initialize(HalcyonDatabase.RegionConnectionString);
+                store.LoadLandObjects(LibreMetaverse.UUID.Random());
+
+                Assert.That(log.Events.Where(e => e.RenderedMessage.Contains("three bytes")), Is.Empty);
+            }
+        }
+
+        [Test]
         public void AConvertedDatabaseGetsNoWarning()
         {
             using (LogCapture log = new LogCapture())

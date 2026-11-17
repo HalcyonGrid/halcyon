@@ -4,6 +4,7 @@
 - Date: 2026-11-16
 - Decided by: the owner (stored-data changes accepted on this branch; the choices below are the worker's, for the owner to accept)
 - Refines: 0017, 0018 (the compatibility contract and the schema canary: a deliberate schema change is allowed, with its upgrade path)
+- Numbering: the root series has planned numbers 0030 (handoff brief 31) and 0034 (handoff brief 34, the shared-store record) that are not written yet; they are filled when those records land, which is why this one is 0035.
 
 ## Context
 
@@ -25,7 +26,7 @@ was cut at the first emoji. Found by the first run of the headless viewer tests 
 3. **Types are preserved by construction.** Two idempotent scripts (core 5 and region 1), one `ALTER TABLE` per table, read each column's own type, nullability, default and comment from `information_schema` and change only the character set and collation. A missing table or listed column fails the upgrade and is not recorded;
    a duplicate under the new collation fails it with MySQL's own message and leaves that table unchanged (the tool prints the queries that find the rows). **MySQL 8.4 only: the scripts and `hc-database --upgrade` refuse MariaDB**, whose `information_schema` returns defaults as SQL text.
 4. **The connection.** `MySQLSimpleDB` runs `SET NAMES utf8mb4 COLLATE utf8mb4_unicode_520_ci` in one place. MySqlConnector always connects as `utf8mb4` (its `CharSet` setting is ignored), so no connection string changes. `hc-database --init` creates a new database as `utf8mb4` with that collation.
-5. **Convert the database first, with the grid stopped, then start the new software; run no older region afterwards.** A new region against an unconverted database stores `?` for each emoji in a loose `sql_mode` and is refused with error 1366 in a strict one; an old region against a converted one reads an emoji as `?`, writes the `?` back over it
+5. **Convert the database first, with the grid stopped, then start the new software; run no older region afterwards.** A new region against an unconverted database stores `?` for each emoji in a loose `sql_mode` and is refused with error 1366 in a strict one (the user server and a region each log one warning at start-up or first use when they see an unconverted database); an old process (a region, or the user, inventory, messaging or grid server: all share the data layer) against a converted database reads an emoji as `?`, writes the `?` back over it
     if it saves that row, and stores an emoji it is sent as four question marks (loose) or fails (strict). The cost is a table copy for the columns whose storage changes (a `varchar` of 64 to 85 characters, an indexed column, and every column of a database that is `latin1`, as the website toolkit's own schema makes most of them, whose text is re-encoded).
 
 ## Consequences

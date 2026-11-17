@@ -102,7 +102,7 @@ at the first emoji (the session said `utf8`) or stored a question mark in its pl
 
 **Which servers.** MySQL 8.4 is the database Halcyon and these scripts are tested on. **MariaDB is not supported**: its `information_schema` returns a column's
 default as SQL text (`'None'` with its quotes, the string `NULL` for no default), so the upgrade would restate every default wrong. `hc-database --upgrade` refuses a
-server that says it is MariaDB before it changes anything, and the two scripts, if run by hand, stop on the first statements with an error that names the reason.
+server that says it is MariaDB before it changes anything, **and so does `hc-database --init`** (a grid started on MariaDB could never be upgraded); the two scripts, if run by hand, stop on the first statements with an error that names the reason. A by-hand run on MariaDB is unsupported, and a client that carries on after an error (`mariadb --force`, a tool set to ignore errors) is **not** a supported way around that guard: it would convert the columns and write wrong defaults. The scripts also stop in a session whose `sql_mode` has `NO_BACKSLASH_ESCAPES` (the tool clears `sql_mode` itself).
 
 - **Identifiers stay three-byte** (`utf8` with `utf8_general_ci`): UUIDs, hashes, salts, URLs, enum words, and the account and region names
   (`users.username`, `users.lastname`, `regions.regionName` and their copies). The login lookup, the unique key on the two name columns and the
@@ -130,14 +130,14 @@ server that says it is MariaDB before it changes anything, and the two scripts, 
 
 ### Upgrading, and what happens when software and database do not match
 
-**Back the databases up first, stop the grid, convert the database, then start the new software; run no older region afterwards.**
+**Back the databases up first, stop the grid, convert the database, then start the new software; run no older software afterwards.** "Software" is every process that reaches the database through the shared data layer, which said `utf8` until this change: **the regions (the simulator), the user server, the inventory server (which renames items for viewers), the messaging server, the grid server, and the offline message service when it exists** (all in one release; none may stay behind). The website toolkit has its own connection and is the last row.
 
 | Software | Database | Result |
 | --- | --- | --- |
 | new | converted | An emoji is stored and read whole. |
-| new | **not yet converted** | Loose `sql_mode` (what the Compose grid and the test grid run): each emoji is stored as a question mark, `x<emoji>y` becomes `x?y`. Strict `sql_mode`: the write is refused with error 1366. Both are visible at once; the start-up log has a warning naming the upgrade. |
-| **old** | **converted** | **Silent in a loose `sql_mode`.** The old region's connection says `utf8`: it reads an emoji as `?`, and **if it then saves that row (a rename, a description edit) it writes the `?` back over the emoji**; an emoji it is sent itself is stored as four question marks (`x????y`), not cut. In a strict `sql_mode` such a write fails with error 1366. Only rows that already hold an emoji, or text typed into an old region, are affected: run no old region after the first emoji is stored. |
-| the website toolkit | converted | Its connection reads an emoji as `?` and is otherwise unaffected; whatever it writes stays correct. |
+| new | **not yet converted** | Loose `sql_mode` (what the Compose grid and the test grid run): each emoji is stored as a question mark, `x<emoji>y` becomes `x?y`. Strict `sql_mode`: the write is refused with error 1366. Both are visible at once. A warning naming the upgrade is logged once at start-up by the user server (core database, on `users.profileAboutText` or `inventoryitems.inventoryName`) and once by a region on its database's first use (region database, on `prims.Name`); a database that is only reached by another process is not checked. |
+| **old** (any process listed above) | **converted** | **Silent in a loose `sql_mode`.** The old process's connection says `utf8`: it reads an emoji as `?`, and **if it then saves that row (a region saving a renamed prim, a user server saving a profile, the inventory server renaming an item) it writes the `?` back over the emoji**; an emoji it is sent itself is stored as four question marks (`x????y`), not cut. In a strict `sql_mode` such a write fails with error 1366. Only rows that already hold an emoji, or text typed into an old process, are affected: run no old process after the first emoji is stored. |
+| the website toolkit | converted | Its connection says nothing about a character set (it follows what its provider and the server offer). A session that says `utf8` reads an emoji as `?` and **stores an emoji it sends as four question marks (`x????y`)**, the same mechanism as an old process; text that fits three bytes is read and written as before, whatever the session (`utf8`, `latin1`, `utf8mb4`). |
 
 ```sh
 ./hc-database --upgrade --type core --host localhost --user root --password secret
@@ -146,7 +146,16 @@ server that says it is MariaDB before it changes anything, and the two scripts, 
 
 (`--type both` when the core and the region tables share one schema.) If two stored names differ only by a character the new collation treats as equal, the `ALTER` of that table stops with
 `Duplicate entry` and the table is unchanged (the tables before it are converted); the tool then prints the queries that list the colliding rows (`botappearance` per owner, and
-`osgroup`, which can only collide in a hand-made database), rename one of each pair and run the tool again.
+`osgroup`, which can only collide in a hand-made database). **Rename one outfit of each pair in both `botappearance` and `botattachments`, in one transaction, before you run the tool again** (an outfit's attachments are found by owner and outfit name: renaming only `botappearance` leaves the renamed outfit without its attachments and gives them to the other one, and once the column is converted the two names can no longer be told apart). The tool prints the queries, including how many attachments each colliding name has, and the statements:
+
+```sql
+START TRANSACTION;
+UPDATE botattachments SET outfitName = 'a new name' WHERE UUID = 'the owner' AND outfitName = 'the old name';
+UPDATE botappearance SET OutfitName = 'a new name' WHERE Owner = 'the owner' AND OutfitName = 'the old name';
+COMMIT;
+```
+
+Other stops carry a hint too. **`Specified key was too long; max key length is 767 bytes`** means a table kept the legacy `COMPACT` (or `REDUNDANT`) row format of a database made by MySQL 5.5 or 5.6 and carried forward in place: run `ALTER TABLE botappearance ROW_FORMAT=DYNAMIC;`, the same for `botattachments` and `osgroup`, and run the tool again (a fresh database is `DYNAMIC`, which `TextColumnTests` pins). **`Table ... doesn't exist`** or **`Unknown column`** means the database was not made from the dump or from an upgrade of it; the message names what is missing and nothing is recorded for that script.
 
 **Cost.** MySQL changes a column's character set in place, without copying the table, only when the storage format stays the same. In a database made by Halcyon (the utf8 columns of the dump)
 a table is **copied** for six columns: `inventoryitems.inventoryName`, `inventoryfolders.folderName` and `estate_settings.EstateName` (a `varchar` of 64 to 85 characters: its length prefix

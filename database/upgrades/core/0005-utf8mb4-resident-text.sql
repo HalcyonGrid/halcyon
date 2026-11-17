@@ -10,7 +10,10 @@
 --
 -- MySQL 8.4 is the database this is tested on. MariaDB is not supported: its information_schema returns a column's default as SQL
 -- text ('None' with its quotes, the string NULL for no default), which the statements below would restate wrong. The first
--- statements stop the script, with an error that names the reason, on a server that says it is MariaDB.
+-- statements stop the script, with an error that names the reason, on a server that says it is MariaDB, and on a session whose
+-- sql_mode has NO_BACKSLASH_ESCAPES (QUOTE() would double a backslash in a default). A by-hand run on MariaDB is unsupported, and a
+-- client that carries on after an error (mysql --force, a tool set to ignore errors) is not a way around the guard: run this with
+-- hc-database --upgrade, which stops at the first error.
 --
 -- What it does to existing data: no value changes. The script reads and writes none; and each column keeps its type, length,
 -- nullability, default and comment: the statement for a column restates its own from information_schema. A utf8mb3 value is valid
@@ -38,7 +41,8 @@
 
 SET SESSION group_concat_max_len = 65536;
 
-SET @halcyon_guard := IF(@@version LIKE '%MariaDB%' OR @@version_comment LIKE '%MariaDB%', 'SELECT 1 FROM `halcyon_upgrade_supports_only_MySQL_not_MariaDB`', 'DO 0');
+SET @halcyon_guard := IF(@@version LIKE '%MariaDB%' OR @@version_comment LIKE '%MariaDB%', 'SELECT 1 FROM `halcyon_upgrade_supports_only_MySQL_not_MariaDB`',
+    IF(@@sql_mode LIKE '%NO_BACKSLASH_ESCAPES%', 'SELECT 1 FROM `halcyon_upgrade_needs_backslash_escapes_not_NO_BACKSLASH_ESCAPES`', 'DO 0'));
 PREPARE halcyon_stmt FROM @halcyon_guard;
 EXECUTE halcyon_stmt;
 DEALLOCATE PREPARE halcyon_stmt;

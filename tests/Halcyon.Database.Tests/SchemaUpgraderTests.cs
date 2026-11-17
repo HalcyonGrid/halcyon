@@ -182,6 +182,9 @@ namespace Halcyon.Database.Tests
             Assert.That(statements[1], Does.StartWith("SET @halcyon_guard").And.Contain("MariaDB").And.Contain("`halcyon_upgrade_supports_only_MySQL_not_MariaDB`"));
             Assert.That(statements.Count(s => s.StartsWith("PREPARE ")), Is.EqualTo(audit.Count + 1));
             Assert.That(statements.Count(s => s.StartsWith("EXECUTE ")), Is.EqualTo(audit.Count + 1));
+            Assert.That(statements[1], Does.Contain("NO_BACKSLASH_ESCAPES").And.Contain("`halcyon_upgrade_needs_backslash_escapes_not_NO_BACKSLASH_ESCAPES`"),
+                "QUOTE() doubles a backslash under NO_BACKSLASH_ESCAPES, so a hand run must stop");
+            Assert.That(text, Does.Contain("mariadb --force").Or.Contain("--force"), "the header says a client that ignores errors is not a way around the guard");
             Assert.That(text, Does.Not.Contain("exists in MariaDB"));
             Assert.That(text, Does.Contain("MySQL 8.4 is the database this is tested on").And.Contain("MariaDB is not supported"));
             Assert.That(text, Does.Not.Contain("DROP ").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE ")

@@ -50,17 +50,62 @@ namespace Halcyon.Database.Tests
             Assert.That(ServerSupport.UnsupportedReason(null, null), Is.Null);
         }
 
-        [Test]
-        public void ADuplicateEntryTellsTheOperatorWhichNamesCollideAndHowToFindThem()
+        private static string DuplicateHint(string key)
         {
-            Exception failure = new InvalidOperationException("Upgrade core 5 failed",
-                ServerError(MySqlErrorCode.DuplicateKeyEntry, "Duplicate entry 'o1-Strasse' for key 'botappearance.PRIMARY'"));
+            return Program.UpgradeHint(new InvalidOperationException("Upgrade core 5 failed",
+                ServerError(MySqlErrorCode.DuplicateKeyEntry, "Duplicate entry 'o1-Strasse' for key '" + key + "'")));
+        }
 
-            string hint = Program.UpgradeHint(failure);
+        [Test]
+        public void ADuplicateOutfitNameTellsTheOperatorHowToFindTheRowsAndToRenameThemInBothTables()
+        {
+            string hint = DuplicateHint("botappearance.PRIMARY");
 
-            Assert.That(hint, Does.Contain("Duplicate entry").Or.Contain("equal under the new collation"));
-            Assert.That(hint, Does.Contain("SELECT").And.Contain("utf8mb4_unicode_520_ci").And.Contain("botappearance").And.Contain("osgroup"));
-            Assert.That(hint, Does.Contain("rename").And.Contain("run").And.Contain("again"));
+            Assert.That(hint, Does.Contain("equal under the new collation"));
+            Assert.That(hint, Does.Contain("SELECT").And.Contain("utf8mb4_unicode_520_ci").And.Contain("botappearance").And.Contain("botattachments"));
+            Assert.That(hint, Does.Contain("attachments"), "the query shows how many attachments each name has");
+            // An outfit's attachments are found by (UUID, outfitName), so a rename has to change both tables, together.
+            Assert.That(hint, Does.Contain("START TRANSACTION").And.Contain("UPDATE botattachments SET outfitName").And.Contain("UPDATE botappearance SET OutfitName").And.Contain("COMMIT"));
+            Assert.That(hint, Does.Contain("before").And.Contain("again"), "rename before the upgrade runs again: afterwards the two names cannot be told apart");
+            Assert.That(hint, Does.Not.Contain("osgroup"), "only the table that failed");
+        }
+
+        [Test]
+        public void ADuplicateGroupNameTellsTheOperatorToRenameTheGroupRow()
+        {
+            string hint = DuplicateHint("osgroup.PRIMARY");
+
+            Assert.That(hint, Does.Contain("UPDATE osgroup SET Name").And.Contain("SELECT").And.Contain("utf8mb4_unicode_520_ci").And.Contain("again"));
+            Assert.That(hint, Does.Not.Contain("botattachments"));
+        }
+
+        [TestCase("users.usernames")]
+        [TestCase("offlines.PRIMARY")]
+        [TestCase("botappearance.IDX_OTHER")]
+        public void ADuplicateEntryOfAnotherKeyGetsNoCollationAdvice(string key)
+        {
+            // Later scripts (other briefs) have their own duplicates; this advice is for the two keys over converted columns.
+            Assert.That(DuplicateHint(key), Is.Empty);
+        }
+
+        [Test]
+        public void AKeyTooLongNamesTheLegacyRowFormatAndTheThreeTables()
+        {
+            string hint = Program.UpgradeHint(new InvalidOperationException("Upgrade core 5 failed",
+                ServerError((MySqlErrorCode)1071, "Specified key was too long; max key length is 767 bytes")));
+
+            Assert.That(hint, Does.Contain("ROW_FORMAT=DYNAMIC"));
+            Assert.That(hint, Does.Contain("ALTER TABLE botappearance ROW_FORMAT=DYNAMIC").And.Contain("ALTER TABLE botattachments ROW_FORMAT=DYNAMIC").And.Contain("ALTER TABLE osgroup ROW_FORMAT=DYNAMIC"));
+            Assert.That(hint, Does.Contain("again"));
+        }
+
+        [TestCase(1146, "Table 'x.usernotes' doesn't exist")]
+        [TestCase(1054, "Unknown column 'notes' in 'usernotes'")]
+        public void AMissingTableOrColumnSaysTheDatabaseIsNotMadeFromTheDump(int number, string message)
+        {
+            string hint = Program.UpgradeHint(new InvalidOperationException("Upgrade core 5 failed", ServerError((MySqlErrorCode)number, message)));
+
+            Assert.That(hint, Does.Contain("not made from").And.Contain("hc-database --init").And.Contain("message names it"));
         }
 
         [Test]

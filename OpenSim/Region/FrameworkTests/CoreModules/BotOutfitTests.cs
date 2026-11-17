@@ -720,6 +720,32 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         [Test]
+        public void TheNameShownInARefusalIsCutOnACharacterBoundaryNeverInTheMiddleOfAnEmoji()
+        {
+            // 'a' then 300 emoji: the 40th UTF-16 unit is the first half of a pair, so cutting at 40 units would leave a lone surrogate in the
+            // text said on the debug channel.
+            SaveOutfit("Guard");
+            string name = "a" + String.Concat(Enumerable.Repeat("\U0001F600", 300));
+
+            var result = Add("Guard", name, ObjectAsset("Wings"), 6, out string reason);
+
+            Assert.That(result, Is.EqualTo(BotOutfitResult.Error));
+            Assert.That(reason, Does.Contain("cannot be stored"));
+            for (int i = 0; i < reason.Length; i++)
+            {
+                if (Char.IsHighSurrogate(reason[i]))
+                {
+                    Assert.That(i + 1 < reason.Length && Char.IsLowSurrogate(reason[i + 1]), Is.True, "a high surrogate at " + i + " has no low half");
+                    i++;
+                }
+                else
+                {
+                    Assert.That(Char.IsLowSurrogate(reason[i]), Is.False, "a lone low surrogate at " + i);
+                }
+            }
+        }
+
+        [Test]
         public void TheLimitOf255IsCountedInCharactersAsMySqlDoesAndNotInUtf16Units()
         {
             // 255 emoji are 510 UTF-16 units and 255 characters: stored; 256 are refused.

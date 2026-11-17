@@ -195,7 +195,7 @@ namespace Halcyon.IntegrationTests
                 try
                 {
                     string stored = Scalar(toolkit, "SELECT notes FROM usernotes WHERE useruuid = @u", ("@u", id));
-                    Assert.That(stored, Does.StartWith("x"));
+                    Assert.That(stored, Is.EqualTo("x????y"), "an emoji a utf8-labelled session sends is stored as four question marks (the same mechanism as an old region)");
                 }
                 finally
                 {
