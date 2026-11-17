@@ -220,7 +220,7 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
-        public async Task AnIndexEntryWhoseKeyHasGoneIsNotListedAndIsPrunedByTheNextWrite()
+        public async Task AnIndexEntryWhoseKeyHasGoneIsNotListed()
         {
             await Inspect.SortedSetAddAsync("halcyon:msgsrvidx:0", Id("http://ghost.example:1"), double.MaxValue / 4);
 

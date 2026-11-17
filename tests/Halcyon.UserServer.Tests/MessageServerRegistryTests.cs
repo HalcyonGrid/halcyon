@@ -413,8 +413,8 @@ namespace Halcyon.UserServer.Tests
             m_b.Register(Server("two"));
             m_b.Deregister(Server("two").URI);
 
-            Assert.That(log.Warnings.Where(w => w.Contains("message server")), Has.Count.EqualTo(1), "one warning for the whole outage: " + string.Join("\n", log.Warnings));
-            Assert.That(log.Infos.Where(l => l.Contains("message server") && l.Contains("again")), Has.Count.EqualTo(1));
+            Assert.That(log.Warnings.Where(w => w.Contains("message server")).ToList(), Has.Count.EqualTo(1), "one warning for the whole outage: " + string.Join("\n", log.Warnings));
+            Assert.That(log.Infos.Where(l => l.Contains("message server") && l.Contains("again")).ToList(), Has.Count.EqualTo(1));
             Assert.That(log.All, Does.Not.Contain("msg-one").And.Not.Contain("msg-two").And.Not.Contain("secret"), "no address and no key in any line");
         }
 
@@ -441,8 +441,8 @@ namespace Halcyon.UserServer.Tests
             alone.Register(Server("one"));
             m_time.Advance(TimeSpan.FromSeconds(179));
             Assert.That(alone.Current(), Has.Count.EqualTo(1));
-            m_time.Advance(TimeSpan.FromSeconds(1));
-            Assert.That(alone.Current(), Is.Empty);
+            m_time.Advance(TimeSpan.FromSeconds(1) + Cache);
+            Assert.That(alone.Current(), Is.Empty, "the lease ended at 180 s and the copy's own 5 second cache is the last of it");
         }
     }
 }
