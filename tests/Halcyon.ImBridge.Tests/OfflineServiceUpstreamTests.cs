@@ -358,6 +358,35 @@ namespace Halcyon.ImBridge.Tests
             }
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        public async Task ARegionThatDisconnectsMidRetrievalReleasesTheEarlierRoundsInsteadOfLeavingThemLeased(int slowRound)
+        {
+            m_service.Batch = 2;
+            for (int i = 1; i <= 6; i++)
+                m_service.Add(Alice, "message " + i);
+            for (int r = 0; r < slowRound; r++)
+                m_service.ClaimDelays.Add(TimeSpan.Zero);
+            m_service.ClaimDelays.Add(TimeSpan.FromSeconds(4));
+
+            using (HttpClient client = new HttpClient())
+            using (CancellationTokenSource abort = new CancellationTokenSource(TimeSpan.FromMilliseconds(800)))
+            using (ByteArrayContent content = new ByteArrayContent(Encoding.UTF8.GetBytes("<UUID><Guid>" + Alice + "</Guid></UUID>")))
+            {
+                await Assert.CatchAsync<OperationCanceledException>(async () => await client.PostAsync(Url(ImBridgeSettings.HookPrefix + Secret + "/RetrieveMessages/"), content, abort.Token));
+            }
+
+            Assert.That(await Eventually(() => m_service.Calls("/offline/v1/ack").Length == slowRound), Is.True, "one acknowledgement for each round that had leased something");
+            foreach (FakeOfflineService.Seen ack in m_service.Calls("/offline/v1/ack"))
+            {
+                Assert.That(ack.Body["delivered"].AsArray(), Is.Empty, "nothing was delivered: the region went away");
+                Assert.That(ack.Body["failed"].AsArray(), Has.Count.EqualTo(2), "released");
+            }
+
+            Assert.That(m_service.Rows(Alice).Count(r => r.ClaimId == null), Is.GreaterThanOrEqualTo(slowRound * 2), "the earlier rounds' rows are released, not left leased");
+            Assert.That(m_service.Rows(Alice), Has.Length.EqualTo(6), "and nothing was deleted");
+        }
+
         [Test]
         public async Task ABodyThatNamesNoAgentIsAFourHundredAndNothingIsClaimed()
         {
