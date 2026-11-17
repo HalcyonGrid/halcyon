@@ -40,8 +40,8 @@ after a copy that was never made, a payment followed an item that was never crea
    fails the recipient's copy is purged and the give fails; if that purge fails too, one error line names both items and
    both agents ("possible duplicate of a no-copy item"). Rez or take from inventory, then delete the no-copy original: the
    object exists already; a failed delete logs the same line and the rez carries on. A take into inventory that cannot
-   store the item leaves the object in the scene (the exception goes up to `AsyncSceneObjectGroupDeleter`, which does not
-   delete). The multi-call loops in `MySqlInventoryStorage` (`PurgeFolders`, `PurgeItems`, the gestures) stop at the first
+   store the item leaves the object in the scene and visible: `AsyncSceneObjectGroupDeleter` deletes only the objects whose copy was stored
+   and restores the others (T1). The multi-call loops in `MySqlInventoryStorage` (`PurgeFolders`, `PurgeItems`, the gestures) stop at the first
    failure and let it propagate: the calls already made stand (each is a whole, idempotent change) and the caller's retry
    completes the rest.
 7. **The login fails rather than guesses.** An `InventoryStorageException` from `PrepareForLogin` is caught by
@@ -101,7 +101,7 @@ another project is named.
 
 | # | Where | Call | Before | Policy / now |
 | --- | --- | --- | --- | --- |
-| T1 | `CopyItemsToFolder` (take, return, delete to inventory, god take copy), 2 `AddItem` | `inventoryOwner.AddItem` | silent: the object was deleted from the scene after a write that did not happen | policy 6: the viewer is alerted and the exception goes up to `AsyncSceneObjectGroupDeleter`, which does not delete the object (the same contract as an asset write failure) |
+| T1 | `CopyItemsToFolder` (take, return, delete to inventory, god take copy), 2 `AddItem`; the loops `PerformInventoryDelete`, `PerformInventoryReturn`, `PerformTake` | `inventoryOwner.AddItem` | silent: the object was deleted from the scene after a write that did not happen | **per object**: `Scene.StoreToInventory` stores unit by unit (one item for an owner's objects, one per returned object, one item for a take) and reports which groups were stored; `AsyncSceneObjectGroupDeleter` deletes **only those** from the scene and calls `SceneObjectGroup.RestoreAfterFailedDerez` on the rest (not deleted, not being derezzed, back on the backup list, sent to every viewer again, because `DeleteToInventory` had already told the viewers the objects were gone), then alerts once for the request. A stored copy is deleted-from-scene and an unstored one is restored, so a no-copy object is never in two places. **Limit: a script that serializing the object stopped (derez serialization stops scripts) stays stopped on a restored object; the script engine has no restart for it. Reset the object.** Tests: `ATakeTheStoreFails...`, `AReturnOfTwoObjects...` |
 | T2 | `PerformSaveToExistingUserInventoryItem` | `uInfo.UpdateItem` | silent | as T1 |
 | T3 | `DoStoreKnownAsset` (attachment save, also at logout) | `userInfo.UpdateItem`, then `DeleteSceneObject` when `forDeletion` | silent | the asset-failure pattern: log, alert, return (the attachment stays) |
 | T4 | `AttachObjectAssetStore` (stores an item for a new attachment) | `userInfo.AddItem` | silent | policy 4, returns `UUID.Zero` |

@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Timers;
 using log4net;
@@ -146,11 +147,27 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     try
                     {
-                        m_scene.DeleteToInventory(x.action, x.folderID, x.objectGroups, x.remoteClient);
+                        Scene.DerezOutcome outcome = m_scene.StoreToInventory(x.action, x.folderID, x.objectGroups, x.remoteClient);
+
+                        if (outcome.FirstFailure != null)
+                        {
+                            // One alert for the request. The text of a failure of the asset service was sent where it happened.
+                            if (InventoryWriteGuard.IsFailure(outcome.FirstFailure))
+                                InventoryWriteGuard.Failed(x.remoteClient, "Taking " + x.objectGroups.Count + " objects (" + (x.objectGroups.Count - outcome.Stored.Count) + " not stored)");
+                            else
+                                m_log.ErrorFormat("[SCENE] Objects were not taken: {0} of {1} were not stored", x.objectGroups.Count - outcome.Stored.Count, x.objectGroups.Count);
+                        }
 
                         if (x.permissionToDelete)
                         {
-                            m_scene.DeleteSceneObjects(x.objectGroups, false);
+                            // Only an object whose copy was stored leaves the scene; DeleteToInventory told the viewers that all of
+                            // them had gone, so the others are put back (review of brief 36, A4). No object is hidden that is not
+                            // stored, and none is stored and kept: a no-copy object is never in two places.
+                            List<SceneObjectGroup> notStored = x.objectGroups.Where(g => !outcome.Stored.Contains(g)).ToList();
+                            foreach (SceneObjectGroup group in notStored)
+                                group.RestoreAfterFailedDerez();
+                            if (outcome.Stored.Count > 0)
+                                m_scene.DeleteSceneObjects(outcome.Stored, false);
                         }
                     }
                     catch (Exception e)

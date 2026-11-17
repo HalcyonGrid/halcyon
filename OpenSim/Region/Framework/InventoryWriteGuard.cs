@@ -51,10 +51,11 @@ namespace OpenSim.Region.Framework
         /// The log line and the alert of a failed write, for a caller that catches the exception itself (it must put the
         /// failure back in its own way, such as a take that leaves the object in the scene).
         /// </summary>
-        public static void Failed(IClientAPI client, string what)
+        /// <param name="alert">False for a caller that alerts once for a whole request (several objects, several items).</param>
+        public static void Failed(IClientAPI client, string what, bool alert = true)
         {
             m_log.ErrorFormat("[AGENT INVENTORY]: {0} failed for {1}", what, client != null ? client.AgentId.ToString() : "no viewer");
-            if (client != null)
+            if (alert && client != null)
                 client.SendAgentAlertMessage(AlertText, false);
         }
     }
