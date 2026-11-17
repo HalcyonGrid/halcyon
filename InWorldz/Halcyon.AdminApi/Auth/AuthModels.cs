@@ -81,5 +81,9 @@ namespace Halcyon.AdminApi.Auth
         public const string LastHolder = "last_holder";
         public const string UserNotFound = "user_not_found";
         public const string TooManyTemplates = "too_many_templates";
+
+        // Account routes (handoff brief 11 stage 1).
+        public const string NameTaken = "name_taken";
+        public const string PasswordRequired = "password_required";
     }
 }

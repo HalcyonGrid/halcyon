@@ -69,7 +69,7 @@ namespace OpenSim
                 AdminAccounts accounts = AdminAccounts.From(users, AdminApiHosting.EstateRolesFrom(openSim.ConfigurationSettings.StandaloneUserSource),
                     AdminApiHosting.GrantsFrom(openSim.ConfigurationSettings.StandaloneUserSource));
                 groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings, security)));
-                groups.AddRange(AdminApiHosting.AccessGroups(accounts, openSim.ConfigurationSettings.StandaloneUserSource));
+                groups.AddRange(AdminApiHosting.AccessGroups(accounts, openSim.ConfigurationSettings.StandaloneUserSource, users));
             }
             groups.Add(TokenRoutes.Group());
             if (MainConsole.Instance != null)
