@@ -32,6 +32,7 @@ using log4net;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.Framework;
 
 namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
 {
@@ -325,7 +326,9 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
 
                 item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                userInfo.AddItem(item);
+                // The charge below follows the add: an item the store did not complete is not charged for, and the viewer is told.
+                if (!InventoryWriteGuard.Run(ourClient, "Storing the uploaded item " + item.ID, () => userInfo.AddItem(item)))
+                    return;
                 ourClient.SendInventoryItemCreateUpdate(item, callbackID);
 
                 // Charge for the upload if appropriate.

@@ -46,6 +46,7 @@ using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Framework.Communications.Capabilities;
+using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework.Scenes.Serialization;
@@ -612,10 +613,14 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 item.EveryOnePermissions = (uint)everyonePerm;
                 item.NextPermissions = (uint)nextOwnerPerm;
 
-                m_Scene.AddInventoryItem(m_Caps.AgentID, item);
-
                 IClientAPI client = null;
-                m_Scene.TryGetClient(m_Caps.AgentID, out client); 
+                m_Scene.TryGetClient(m_Caps.AgentID, out client);
+
+                // The upload was charged for above (that order is not changed here); an item the store did not complete is
+                // logged and the viewer told, and nothing is sent as created.
+                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                    return;
+
                 if (client != null)
                     client.SendInventoryItemCreateUpdate(item,0);
             }
@@ -677,7 +682,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
                             NextPermissions =  (uint)PermissionMask.All
                         };
 
-                    m_Scene.AddInventoryItem(m_Caps.AgentID, item);
+                    // A texture of a mesh upload that the store did not complete is logged and the viewer told; the rest go on.
+                    if (!InventoryWriteGuard.Run(remoteClient, "Storing the uploaded texture item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                        continue;
 
                     if (remoteClient != null)
                         remoteClient.SendBulkUpdateInventory(item);
@@ -933,7 +940,11 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
                             if (item != null)
                             {
-                                m_Scene.AddInventoryItem(m_Caps.AgentID, item);
+                                if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
+                                {
+                                    // The guard has logged it and alerted the viewer; the reply is the one of the failure case below.
+                                    return LLSDHelpers.SerializeLLSDReply(response);
+                                }
                                 // m_log.InfoFormat("[CAPS]: SendInventoryItemCreateUpdate ItemID:{0}, AssetID:{1}", item.ID, item.AssetID);
                                 client.SendInventoryItemCreateUpdate(item,0);
                                 response["int_response_code"] = 200;

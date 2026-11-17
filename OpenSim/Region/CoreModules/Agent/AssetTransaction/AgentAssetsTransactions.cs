@@ -34,6 +34,7 @@ using log4net;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Scenes;
 
 namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
@@ -244,9 +245,16 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
 
                 remoteClient.HandleWithInventoryWriteThread(() =>
                     {
-                        // Update the asset ID
-                        userInfo.UpdateItem(item);
-                        waitEvent.Set();
+                        try
+                        {
+                            // Update the asset ID. A write the store did not complete alerts the viewer; the thread waiting below is
+                            // released whatever happens here, or it would wait for ever (it has no timeout).
+                            InventoryWriteGuard.Run(remoteClient, "Updating item " + item.ID, () => userInfo.UpdateItem(item));
+                        }
+                        finally
+                        {
+                            waitEvent.Set();
+                        }
                     });
 
                 waitEvent.Wait();
