@@ -91,6 +91,12 @@ namespace Halcyon.ServiceHost.TestProcess
                 case "started-throws":
                     builder.ConfigureServices(services => services.AddHostedService(_ => new Lifecycle("StartedAsync")));
                     break;
+                case "start-hangs":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Hung(false)));
+                    break;
+                case "start-hangs-token":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Hung(true)));
+                    break;
                 case "store-after-hung-request":
                     MapHang(builder);
                     builder.ConfigureServices(services => services.AddHostedService(_ => new Stopper(TimeSpan.Zero, true)));
@@ -118,6 +124,29 @@ namespace Halcyon.ServiceHost.TestProcess
                 await Task.Delay(TimeSpan.FromMinutes(5), context.RequestAborted);
                 return "late";
             }));
+        }
+
+        /// <summary>A store that cannot connect and retries for ever in <c>StartAsync</c>, with or without looking at the token it was given.</summary>
+        private sealed class Hung : IHostedService
+        {
+            private readonly bool m_honoursTheToken;
+
+            public Hung(bool honoursTheToken)
+            {
+                m_honoursTheToken = honoursTheToken;
+            }
+
+            public async Task StartAsync(CancellationToken cancellationToken)
+            {
+                Console.Out.WriteLine("START-HUNG");
+                Console.Out.Flush();
+                await Task.Delay(Timeout.Infinite, m_honoursTheToken ? cancellationToken : CancellationToken.None);
+            }
+
+            public Task StopAsync(CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
         }
 
         /// <summary>

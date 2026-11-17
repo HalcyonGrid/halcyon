@@ -164,6 +164,25 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [TestCase("start-hangs", 12)]
+        [TestCase("start-hangs-token", 8)]
+        public async Task SigtermWhileAHostedServiceIsStillStartingStopsTheStartWithoutADrainAndExitsZeroWithinABoundedTime(string fault, int maximumSeconds)
+        {
+            ChildProcess process = Start(fault, ChildProcess.FreeTcpPort(), "-shutdown_drain_seconds=60", "-shutdown_timeout_seconds=2");
+            await process.WaitForOutput("START-HUNG", TimeSpan.FromSeconds(60));
+
+            Stopwatch sinceSignal = Stopwatch.StartNew();
+            process.Signal(ChildProcess.SigTerm);
+
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(maximumSeconds + 20)), Is.True, "a start that hangs does not hold the process until SIGKILL\n" + process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(0), process.OutputTail());
+            Assert.That(sinceSignal.Elapsed.TotalSeconds, Is.LessThan(maximumSeconds), "bounded by shutdown_timeout_seconds, not by the 60 s drain\n" + process.OutputTail());
+            Assert.That(process.Output(), Does.Contain("SIGTERM received").And.Contain("before it was listening"), process.OutputTail());
+            Assert.That(process.Output(), Does.Not.Contain("Draining"), "nothing was listening, so there is nothing to drain");
+            Assert.That(process.Output(), Does.Not.Contain("Listening on"));
+            Assert.That(process.Output(), Does.Not.Contain("FATAL"));
+        }
+
         [Test]
         public async Task AStoreStoppedAfterARequestThatNeverEndsIsNotHandedACancelledToken()
         {
