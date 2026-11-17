@@ -92,7 +92,9 @@ namespace OpenSim.Framework
         /// </summary>
         void Prompt();
 
-        void RunCommand(string cmd);
+        /// <summary>Runs a command line.</summary>
+        /// <returns>True when the line named a command, which ran; false when it named none, or more than one (an ambiguous abbreviation).</returns>
+        bool RunCommand(string cmd);
 
         new string ReadLine(string p, bool isCommand, bool e);
     }

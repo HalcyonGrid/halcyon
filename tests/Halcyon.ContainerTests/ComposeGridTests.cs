@@ -65,7 +65,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "region-a", "region-b" })
+            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "region-a", "region-b" })
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));

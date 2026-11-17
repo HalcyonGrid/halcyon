@@ -159,11 +159,79 @@ namespace OpenSim.Framework.Console
         {
             WritePrefixLine(senderColor, sender);
             WriteConsoleLine(color, format, args);
+            LineWritten("[" + (sender ?? String.Empty).ToUpper() + "] " + Render(format, args));
         }
 
         protected virtual void WriteNewLine(ConsoleColor color, string format, params object[] args)
         {
             WriteConsoleLine(color, format, args);
+            LineWritten(Render(format, args));
+        }
+
+        /// <summary>
+        /// A line written by <see cref="Notice(string, object[])"/>, <see cref="Warn(string, object[])"/> and the like, which bypass
+        /// <see cref="Output(string)"/>: a console that reports its output (<see cref="CommandConsole"/>'s output event) reports these too.
+        /// </summary>
+        protected virtual void LineWritten(string text)
+        {
+        }
+
+        private static string Render(string format, object[] args)
+        {
+            if (format == null)
+                return String.Empty;
+            if (args == null)
+                return format;
+            try
+            {
+                return String.Format(format, args);
+            }
+            catch (FormatException)
+            {
+                return format;
+            }
+        }
+
+        private static readonly AsyncLocal<bool> s_inputUnavailable = new AsyncLocal<bool>();
+
+        /// <summary>
+        /// While the returned scope is open, on this thread and the work it starts, a command that prompts for input
+        /// (<see cref="CmdPrompt(string)"/>, <see cref="PasswdPrompt"/>) gets <see cref="ConsoleInputUnavailableException"/> instead of
+        /// reading the terminal: a command run on behalf of someone who is not at the terminal (the admin API) must not wait for, or
+        /// take, what the operator types.
+        /// </summary>
+        public static IDisposable WithoutInput()
+        {
+            bool previous = s_inputUnavailable.Value;
+            s_inputUnavailable.Value = true;
+            return new InputScope(previous);
+        }
+
+        /// <summary>Whether input is unavailable here (<see cref="WithoutInput"/>).</summary>
+        public static bool InputUnavailable
+        {
+            get { return s_inputUnavailable.Value; }
+        }
+
+        private sealed class InputScope : IDisposable
+        {
+            private readonly bool m_previous;
+
+            public InputScope(bool previous)
+            {
+                m_previous = previous;
+            }
+
+            public void Dispose()
+            {
+                s_inputUnavailable.Value = m_previous;
+            }
+        }
+
+        private static void ThrowIfInputUnavailable(string prompt)
+        {
+            if (s_inputUnavailable.Value)
+                throw new ConsoleInputUnavailableException(prompt);
         }
 
         protected virtual void WriteConsoleLine(ConsoleColor color, string format, params object[] args)
@@ -221,11 +289,13 @@ namespace OpenSim.Framework.Console
 
         public string CmdPrompt(string p)
         {
+            ThrowIfInputUnavailable(p);
             return ReadLine(String.Format("{0}: ", p), false, true);
         }
 
         public string CmdPrompt(string p, string def)
         {
+            ThrowIfInputUnavailable(p);
             string ret = ReadLine(String.Format("{0} [{1}]: ", p, def), false, true);
             if (String.IsNullOrEmpty(ret))
                 ret = def;
@@ -312,6 +382,7 @@ namespace OpenSim.Framework.Console
         // (Done with no echo and suitable for passwords)
         public string PasswdPrompt(string p)
         {
+            ThrowIfInputUnavailable(p);
             return ReadLine(String.Format("{0}: ", p), false, false);
         }
 
@@ -322,5 +393,21 @@ namespace OpenSim.Framework.Console
 
             return cmdinput;
         }
+    }
+
+    /// <summary>
+    /// A command asked for input where none can be given (<see cref="ConsoleBase.WithoutInput"/>): it must be given every
+    /// argument on its command line.
+    /// </summary>
+    public sealed class ConsoleInputUnavailableException : InvalidOperationException
+    {
+        public ConsoleInputUnavailableException(string prompt)
+            : base("The command asked for input (\"" + prompt + "\"), which cannot be given here; give every argument on the command line.")
+        {
+            Prompt = prompt;
+        }
+
+        /// <summary>What the command asked for (the prompt's text, written by the command's code).</summary>
+        public string Prompt { get; }
     }
 }

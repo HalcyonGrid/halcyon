@@ -733,6 +733,18 @@ namespace OpenSim.Framework.Console
                 onOutput(text);
         }
 
+        /// <summary>The plain console's output, reported by <see cref="OnOutput"/> as the other consoles report theirs.</summary>
+        public override void Output(string text)
+        {
+            FireOnOutput(text);
+            base.Output(text);
+        }
+
+        protected override void LineWritten(string text)
+        {
+            FireOnOutput(text);
+        }
+
         /// <summary>
         /// Display a command prompt on the console and wait for user input
         /// </summary>
@@ -744,10 +756,10 @@ namespace OpenSim.Framework.Console
                 Output("Invalid command");
         }
 
-        public void RunCommand(string cmd)
+        public bool RunCommand(string cmd)
         {
             string[] parts = Parser.Parse(cmd);
-            Commands.Resolve(parts);
+            return Commands.Resolve(parts).Length != 0;
         }
 
         public override string ReadLine(string p, bool isCommand, bool e)

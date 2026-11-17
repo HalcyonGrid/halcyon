@@ -29,6 +29,8 @@ using System;
 using System.Collections.Generic;
 using Halcyon.AdminApi;
 using Halcyon.AdminApi.Auth;
+using Halcyon.AdminApi.Consoles;
+using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 
 namespace OpenSim
@@ -53,9 +55,9 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// The route groups the simulator serves: <c>tokens</c> always; <c>auth</c> in standalone mode, where the accounts are
-        /// this process's (in a grid they are the user server's, which serves <c>auth</c>, and a token from it works here when
-        /// both share a RESP store).
+        /// The route groups the simulator serves: <c>tokens</c> and <c>console</c> (this process's console) always; <c>auth</c> in
+        /// standalone mode, where the accounts are this process's (in a grid they are the user server's, which serves
+        /// <c>auth</c>, and a token from it works here when both share a RESP store).
         /// </summary>
         private static IEnumerable<AdminApiRouteGroup> RouteGroups(OpenSimBase openSim, Halcyon.Configuration.IConfig security)
         {
@@ -67,6 +69,8 @@ namespace OpenSim
                 groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings, security)));
             }
             groups.Add(TokenRoutes.Group());
+            if (MainConsole.Instance != null)
+                groups.Add(ConsoleRoutes.Group(MainConsole.Instance));
             return groups;
         }
 
