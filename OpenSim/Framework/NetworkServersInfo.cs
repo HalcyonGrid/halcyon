@@ -42,9 +42,6 @@ namespace OpenSim.Framework
         public uint HttpListenerPort = ConfigSettings.DefaultRegionHttpPort;
         public string InventoryURL = String.Empty;
         public bool secureInventoryServer = false;
-        public bool isSandbox;
-        private uint? m_defaultHomeLocX;
-        private uint? m_defaultHomeLocY;
         public string UserRecvKey = String.Empty;
         public string UserSendKey = String.Empty;
         public string UserURL = String.Empty;
@@ -63,27 +60,8 @@ namespace OpenSim.Framework
         {
         }
 
-        public NetworkServersInfo(uint defaultHomeLocX, uint defaultHomeLocY)
-        {
-            m_defaultHomeLocX = defaultHomeLocX;
-            m_defaultHomeLocY = defaultHomeLocY;
-        }
-
-        public uint DefaultHomeLocX
-        {
-            get { return m_defaultHomeLocX.Value; }
-        }
-
-        public uint DefaultHomeLocY
-        {
-            get { return m_defaultHomeLocY.Value; }
-        }
-
         public void loadFromConfiguration(IConfigSource config)
         {
-            m_defaultHomeLocX = (uint) config.Configs["StandAlone"].GetInt("default_location_x", 1000);
-            m_defaultHomeLocY = (uint) config.Configs["StandAlone"].GetInt("default_location_y", 1000);
-
             var networkConfigSection = config.Configs["Network"];
 
             HostName = networkConfigSection.GetString("hostname", Util.RetrieveListenAddress());

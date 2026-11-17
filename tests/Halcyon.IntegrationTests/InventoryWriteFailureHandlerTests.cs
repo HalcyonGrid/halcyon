@@ -879,7 +879,7 @@ namespace Halcyon.IntegrationTests
             ThreadedWriteClient client = new ThreadedWriteClient { AgentId = m_agent };
             AssetTransactionModule module = new AssetTransactionModule();
             typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
-            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module, false);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module);
             UUID transactionId = UUID.Random();
             AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
             uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);
@@ -901,7 +901,7 @@ namespace Halcyon.IntegrationTests
             MockClientAPI client = new MockClientAPI { AgentId = m_agent };
             AssetTransactionModule module = new AssetTransactionModule();
             typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
-            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module, false);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module);
             UUID transactionId = UUID.Random();
             AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
             uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);

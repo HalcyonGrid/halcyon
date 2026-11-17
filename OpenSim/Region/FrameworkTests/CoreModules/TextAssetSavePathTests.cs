@@ -60,7 +60,7 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID agent = UUID.Random();
             UUID assetId = UUID.Random();
             UUID transaction = UUID.Random();
-            AgentAssetTransactions transactions = new AgentAssetTransactions(agent, m_module, false);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(agent, m_module);
             AssetXferUploader uploader = transactions.RequestXferUploader(transaction);
 
             // Data in the upload request itself: no Xfer packets follow.
@@ -75,7 +75,7 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID agent = UUID.Random();
             UUID assetId = UUID.Random();
             UUID transaction = UUID.Random();
-            AgentAssetTransactions transactions = new AgentAssetTransactions(agent, m_module, false);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(agent, m_module);
             AssetXferUploader uploader = transactions.RequestXferUploader(transaction);
             MockClientAPI client = new MockClientAPI { AgentId = agent };
 

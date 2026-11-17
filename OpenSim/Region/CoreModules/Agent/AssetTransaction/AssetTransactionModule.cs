@@ -41,7 +41,6 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private readonly Dictionary<UUID, Scene> RegisteredScenes = new Dictionary<UUID, Scene>();
-        private bool m_dumpAssetsToFile = false;
         private Scene m_scene = null;
 
         public Scene MyScene
@@ -77,19 +76,6 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
             if (m_scene == null)
             {
                 m_scene = scene;
-                if (config.Configs["StandAlone"] != null)
-                {
-                    try
-                    {
-                        m_dumpAssetsToFile = config.Configs["StandAlone"].GetBoolean("dump_assets_to_file", false);
-                    }
-                    catch (Exception)
-                    {
-                    }
-                }
-                else
-                {
-                }
             }
         }
 
@@ -132,7 +118,7 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
             {
                 if (!AgentTransactions.ContainsKey(userID))
                 {
-                    AgentAssetTransactions transactions  = new AgentAssetTransactions(userID, this, m_dumpAssetsToFile);
+                    AgentAssetTransactions transactions  = new AgentAssetTransactions(userID, this);
                     AgentTransactions.Add(userID, transactions);
                 }
 

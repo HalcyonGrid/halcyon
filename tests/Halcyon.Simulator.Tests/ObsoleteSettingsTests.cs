@@ -93,6 +93,16 @@ namespace Halcyon.Simulator.Tests
         [TestCase("StandAlone", "userDatabase_plugin", "OpenSim.Data.MySQL.dll")]
         [TestCase("StandAlone", "asset_plugin", "OpenSim.Data.SQLite.dll")]
         [TestCase("Inventory", "inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll")]
+        [TestCase("StandAlone", "accounts_authenticate", "false")]
+        [TestCase("StandAlone", "welcome_message", "Welcome to Halcyon")]
+        [TestCase("StandAlone", "inventory_connection_string", "Data Source=x")]
+        [TestCase("StandAlone", "user_source", "Data Source=x")]
+        [TestCase("StandAlone", "asset_source", "whip://password@localhost:32700")]
+        [TestCase("StandAlone", "map_server_uri", "http://map.example/")]
+        [TestCase("StandAlone", "profile_server_uri", "http://profile.example/")]
+        [TestCase("StandAlone", "dump_assets_to_file", "true")]
+        [TestCase("Network", "default_location_x", "1000")]
+        [TestCase("Network", "default_location_y", "1000")]
         [TestCase("Startup", "use_aperture_server", "false")]
         [TestCase("Startup", "use_aperture_server", "true")]
         [TestCase("Network", "console_port", "9100")]
@@ -107,6 +117,43 @@ namespace Halcyon.Simulator.Tests
             string[] warnings = Warnings(" is ignored: ");
             Assert.That(warnings, Has.Length.EqualTo(1));
             Assert.That(warnings[0], Does.Contain("[" + section + "] " + key + " is ignored"));
+        }
+
+        /// <summary>The standalone user connector was chosen by name (ADR 0040): only that value of <c>[Modules] UserServices</c> is obsolete.</summary>
+        [Test]
+        public void TheLocalUserServicesConnectorIsIgnoredWithOneWarningAndTheRemoteOneIsNot()
+        {
+            Load("[Modules]\nUserServices = \"LocalUserServicesConnector\"\n");
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Modules] UserServices = \"LocalUserServicesConnector\" is ignored"));
+            Assert.That(warnings[0], Does.Contain("standalone mode is removed (ADR 0040)"));
+
+            _log.Clear();
+            Load("[Modules]\nUserServices = \"RemoteUserServicesConnector\"\n");
+            Assert.That(Warnings(" is ignored: "), Is.Empty);
+        }
+
+        /// <summary>Every standalone-only key at once: one warning each, every one saying why (ADR 0040).</summary>
+        [Test]
+        public void EveryStandaloneOnlyKeyGetsItsOwnWarningThatNamesTheRemovalOfStandaloneMode()
+        {
+            Load("[StandAlone]\naccounts_authenticate = false\nwelcome_message = \"x\"\ninventory_connection_string = \"x\"\nuser_source = \"x\"\n"
+                + "asset_source = \"x\"\nmap_server_uri = \"x\"\nprofile_server_uri = \"x\"\ndump_assets_to_file = true\n"
+                + "[Network]\ndefault_location_x = 1000\ndefault_location_y = 1000\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(10));
+            Assert.That(warnings, Has.All.Contain("standalone mode is removed (ADR 0040)"));
+        }
+
+        /// <summary>The library's keys are read, not obsolete: <c>LibrarySettingsTests</c> says what is said about them.</summary>
+        [Test]
+        public void TheLibraryKeysInTheOldPlaceAreNotObsolete()
+        {
+            Load("[StandAlone]\nLibraryName = \"Library\"\nLibrariesXMLFile = \"./inventory/Libraries.xml\"\nAssetSetsXMLFile = \"./assets/AssetSets.xml\"\n");
+
+            Assert.That(Warnings(" is ignored: "), Is.Empty);
         }
 
         /// <summary><c>gridmode = true</c> is warned about once and the reason says it is what the simulator always does (ADR 0040); the value <c>false</c> stops start-up instead (<c>GridModeSettingTests</c>).</summary>
@@ -179,7 +226,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void NothingIsSaidWhenNoObsoleteKeyIsSet()
         {
-            Load("[Startup]\nstorage_plugin = \"mysql\"\n[StandAlone]\nuser_source = \"x\"\n");
+            Load("[Startup]\nstorage_plugin = \"mysql\"\n[Library]\nLibraryName = \"Library\"\n");
 
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the built-in defaults must not set any obsolete key");
         }

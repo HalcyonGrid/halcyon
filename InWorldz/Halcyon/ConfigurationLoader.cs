@@ -234,30 +234,11 @@ namespace OpenSim
             }
 
             {
-                IConfig config = defaultConfig.Configs["StandAlone"];
-
-                if (null == config)
-                    config = defaultConfig.AddConfig("StandAlone");
-
-                config.Set("accounts_authenticate", true);
-                config.Set("welcome_message", "Welcome to Halcyon");
-                config.Set("inventory_connection_string", String.Empty);
-                config.Set("user_source", String.Empty);
-                config.Set("asset_source", "URI=file:Asset.db,version=3");
-                config.Set("LibraryName", "Library");
-                config.Set("LibrariesXMLFile", string.Format(".{0}inventory{0}Libraries.xml", Path.DirectorySeparatorChar));
-                config.Set("AssetSetsXMLFile", string.Format(".{0}assets{0}AssetSets.xml", Path.DirectorySeparatorChar));
-                config.Set("dump_assets_to_file", false);
-            }
-
-            {
                 IConfig config = defaultConfig.Configs["Network"];
 
                 if (null == config)
                     config = defaultConfig.AddConfig("Network");
 
-                config.Set("default_location_x", 1000);
-                config.Set("default_location_y", 1000);
                 config.Set("http_listener_port", ConfigSettings.DefaultRegionHttpPort);
                 config.Set("remoting_listener_port", ConfigSettings.DefaultRegionRemotingPort);
                 config.Set("grid_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort.ToString());
@@ -271,6 +252,27 @@ namespace OpenSim
             }
 
             return defaultConfig;
+        }
+
+        /// <summary>
+        /// A key of <c>[Library]</c> (the name and files of the library every region shows, ADR 0040), the same section and names the inventory
+        /// service reads. The key's old place, <c>[StandAlone]</c>, is read when <c>[Library]</c> lacks it, with one warning that names the
+        /// new place; then the default.
+        /// </summary>
+        private string LibrarySetting(string key, string defaultValue)
+        {
+            IConfig library = m_config.Source.Configs["Library"];
+            if (library != null && library.Contains(key))
+                return library.GetString(key);
+
+            IConfig old = m_config.Source.Configs["StandAlone"];
+            if (old != null && old.Contains(key))
+            {
+                m_log.WarnFormat("[CONFIG]: [StandAlone] {0} is read for now: move it to [Library] {0} (standalone mode is removed, ADR 0040).", key);
+                return old.GetString(key);
+            }
+
+            return defaultValue;
         }
 
         protected virtual void ReadConfigSettings()
@@ -307,20 +309,9 @@ namespace OpenSim
                     = startupConfig.GetString("estate_connection_string", m_configSettings.StorageConnectionString);
             }
 
-            IConfig standaloneConfig = m_config.Source.Configs["StandAlone"];
-            if (standaloneConfig != null)
-            {
-                m_configSettings.StandaloneAuthenticate = standaloneConfig.GetBoolean("accounts_authenticate", true);
-                m_configSettings.StandaloneWelcomeMessage = standaloneConfig.GetString("welcome_message");
-
-                m_configSettings.StandaloneInventorySource = standaloneConfig.GetString("inventory_connection_string");
-                m_configSettings.StandaloneUserSource = standaloneConfig.GetString("user_source");
-                m_configSettings.StandaloneAssetSource = standaloneConfig.GetString("asset_source");
-
-                m_configSettings.LibraryName = standaloneConfig.GetString("LibraryName");
-                m_configSettings.LibrariesXMLFile = standaloneConfig.GetString("LibrariesXMLFile");
-                m_configSettings.AssetSetsXMLFile = standaloneConfig.GetString("AssetSetsXMLFile");
-            }
+            m_configSettings.LibraryName = LibrarySetting("LibraryName", "Library");
+            m_configSettings.LibrariesXMLFile = LibrarySetting("LibrariesXMLFile", string.Format(".{0}inventory{0}Libraries.xml", Path.DirectorySeparatorChar));
+            m_configSettings.AssetSetsXMLFile = LibrarySetting("AssetSetsXMLFile", string.Format(".{0}assets{0}AssetSets.xml", Path.DirectorySeparatorChar));
 
             m_networkServersInfo.loadFromConfiguration(m_config.Source);
 

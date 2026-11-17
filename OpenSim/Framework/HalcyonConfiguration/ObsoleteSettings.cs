@@ -22,6 +22,8 @@ namespace Halcyon.Configuration
         private const string JwtGone =
             "JWTs and the XML-RPC remote admin are removed (ADR 0019); the admin API's login and service tokens replace them (docs/admin-api.md)";
 
+        private const string StandaloneGone = "standalone mode is removed (ADR 0040)";
+
         /// <summary>The obsolete settings. A <c>Value</c> of null means any value of the key; otherwise only that value is obsolete.</summary>
         private static readonly (string Section, string Key, string Value, string Reason)[] Settings =
         {
@@ -31,6 +33,17 @@ namespace Halcyon.Configuration
             ("StandAlone", "inventory_plugin", null, "inventory is always stored in MySQL"),
             ("StandAlone", "userDatabase_plugin", null, "user data is always stored in MySQL"),
             ("StandAlone", "asset_plugin", null, "assets are always read and written through Chattel"),
+            ("StandAlone", "accounts_authenticate", null, StandaloneGone + "; the user server checks every login"),
+            ("StandAlone", "welcome_message", null, StandaloneGone + "; the login message is the user server's (default_startup_message in UserServer_Config.xml)"),
+            ("StandAlone", "inventory_connection_string", null, StandaloneGone + "; the inventory service has its own database settings"),
+            ("StandAlone", "user_source", null, StandaloneGone + "; a region reads the friend permissions from [Startup] core_connection_string"),
+            ("StandAlone", "asset_source", null, StandaloneGone + "; assets are read and written through Chattel (see [Assets])"),
+            ("StandAlone", "map_server_uri", null, StandaloneGone + "; the user server's own configuration (UserServer_Config.xml) has map_server_uri"),
+            ("StandAlone", "profile_server_uri", null, StandaloneGone + "; the user server's own configuration (UserServer_Config.xml) has profile_server_uri"),
+            ("StandAlone", "dump_assets_to_file", null, StandaloneGone + "; the debugging dump of uploaded assets is removed"),
+            ("Network", "default_location_x", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
+            ("Network", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
+            ("Modules", "UserServices", "LocalUserServicesConnector", StandaloneGone + "; the user server holds the accounts"),
             ("Inventory", "inventory_plugin", null, "inventory is always stored in MySQL"),
             ("Startup", "gridmode", "true", "the simulator always runs as a grid region (ADR 0040)"),
             ("Startup", "use_aperture_server", null, "Aperture is always used (ADR 0027); set aperture_server_caps_token, and aperture_server_port if it is not 8000"),
