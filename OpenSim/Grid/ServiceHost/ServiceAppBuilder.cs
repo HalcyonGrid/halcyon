@@ -34,6 +34,7 @@ namespace Halcyon.ServiceHost
         private readonly string m_logTag;
         private readonly List<Action<IServiceCollection>> m_services = new List<Action<IServiceCollection>>();
         private readonly List<Action<IEndpointRouteBuilder>> m_routes = new List<Action<IEndpointRouteBuilder>>();
+        private readonly List<TokenExemptRoute> m_exempt = new List<TokenExemptRoute>();
         private IEnumerable<AdminApiRouteGroup> m_adminGroups;
         private IConfigSource m_adminEnvironment;
         private bool m_adminApi;
@@ -81,6 +82,23 @@ namespace Halcyon.ServiceHost
         }
 
         /// <summary>
+        /// Declares the routes that the token guard lets through without <c>Authorization: Bearer</c>: <b>none unless this is called</b>, and only from the service's
+        /// own code (never configuration or a request). A <see cref="TokenExemptionMode.Public"/> route is a page anyone may fetch; a
+        /// <see cref="TokenExemptionMode.SelfAuthenticated"/> one checks a credential of its own (the endpoint must answer a missing or wrong one with the host's
+        /// <c>401</c> bytes, <see cref="ServiceResponses.Unauthorized"/>). Everything else the host does still applies to them: the limits, the timeouts, the connection
+        /// limiter, the catch-all and the logging rules. The routes are mapped with <see cref="MapRoutes"/> as usual, and a request is let through only when one of them
+        /// matches an endpoint. docs/service-host.md, "Routes that need no token", has the rules and what a public route must do for itself.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">A route is null.</exception>
+        public ServiceAppBuilder ExemptFromToken(params TokenExemptRoute[] routes)
+        {
+            if (routes == null || routes.Any(route => route == null))
+                throw new ArgumentNullException(nameof(routes));
+            m_exempt.AddRange(routes);
+            return this;
+        }
+
+        /// <summary>
         /// Hosts the admin API of ADR 0019 beside the service, as the grid servers do: its <c>[AdminApi]</c> settings are read from the
         /// <b>environment only</b> (where one installation shares a file between processes, one process's section must not start a second
         /// listener on the same address), it is off unless <c>HALCYON__ADMINAPI__ENABLED=true</c>, it reports down while the host drains,
@@ -123,7 +141,14 @@ namespace Halcyon.ServiceHost
                 // Resolved here and not in Kestrel's options callback, which runs lazily and would throw from the middle of the host.
                 IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
+                TokenExemptions.Validate(m_exempt);
                 WarnIfPlainHttp(address, port);
+                if (m_exempt.Count > 0)
+                {
+                    // What is public, by template: an operator reads this to see what answers without the token. Never a request's path.
+                    m_log.InfoFormat("[{0}]: {1} route(s) are exempt from the token, by the service's own declaration: {2}. Every other path needs it.", m_logTag, m_exempt.Count,
+                        TokenExemptions.Describe(m_exempt));
+                }
                 if (Settings.AllowTestToken)
                 {
                     m_log.WarnFormat("[{0}]: allow_test_token is set: the token is accepted although it may be a published throwaway (a test grid's: shorter than {1} "
@@ -173,11 +198,11 @@ namespace Halcyon.ServiceHost
                 GuardHostedServices(builder.Services, framework, m_logTag, Settings.HostedServiceStopTimeout);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter, m_exempt).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 
-                return new ServiceApp(app, Health, Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup), admin);
+                return new ServiceApp(app, Health, Health.AddFlag("listening with its configuration loaded", HealthCheckKind.Startup), admin, m_exempt.ToArray());
             }
             catch
             {

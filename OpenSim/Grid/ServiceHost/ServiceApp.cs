@@ -23,8 +23,9 @@ namespace Halcyon.ServiceHost
         private readonly HealthFlag m_listening;
         private bool m_disposed;
 
-        internal ServiceApp(WebApplication app, HealthState health, HealthFlag listening, AdminApiServer adminApi)
+        internal ServiceApp(WebApplication app, HealthState health, HealthFlag listening, AdminApiServer adminApi, IReadOnlyList<TokenExemptRoute> tokenExemptions)
         {
+            TokenExemptions = tokenExemptions;
             m_app = app;
             Health = health;
             m_listening = listening;
@@ -33,6 +34,9 @@ namespace Halcyon.ServiceHost
 
         /// <summary>What the health endpoints report. <see cref="Start"/> completes start-up; <c>Health.BeginShutdown()</c> turns readiness to 503.</summary>
         public HealthState Health { get; }
+
+        /// <summary>The routes the service declared as exempt from the token (<see cref="ServiceAppBuilder.ExemptFromToken"/>): empty for a service that declared none, which is the default.</summary>
+        public IReadOnlyList<TokenExemptRoute> TokenExemptions { get; }
 
         /// <summary>The admin API listener the service hosts, or null when it hosts none or <c>[AdminApi] enabled</c> is not set in the environment.</summary>
         public AdminApiServer AdminApiServer { get; }

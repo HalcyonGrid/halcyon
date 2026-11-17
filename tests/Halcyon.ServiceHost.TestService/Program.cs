@@ -28,6 +28,8 @@ namespace Halcyon.ServiceHost.TestProcess
     /// <item><c>lifecycle</c>, <c>starting-throws</c>, <c>started-throws</c>: a service written to <c>IHostedLifecycleService</c>.</item>
     /// <item><c>store-after-hung-request</c>, <c>store-slow-stop</c>, <c>store-never-stops</c>: a store whose <c>StopAsync</c> says what token it got and how long it takes.</item>
     /// <item><c>hung-request</c>: <c>GET /test/hang</c> never answers (a request in flight when the process is told to stop).</item>
+    /// <item><c>exempt</c>: the service declares the routes of <c>TestService.Exemptions</c> (public pages, a self-authenticated hook) as a service that needs no token for them would.</item>
+    /// <item><c>exempt-health</c>, <c>exempt-admin</c>: it declares a route that collides with a health path, or with the admin API's namespace: the start-up is refused.</item>
     /// </list>
     /// </summary>
     public static class Program
@@ -117,6 +119,15 @@ namespace Halcyon.ServiceHost.TestProcess
                     break;
                 case "hung-request":
                     MapHang(builder);
+                    break;
+                case "exempt":
+                    TestService.DeclareExemptions(builder);
+                    break;
+                case "exempt-health":
+                    builder.ExemptFromToken(TokenExemptRoute.Exact("/health/live", TokenExemptionMode.Public, "GET"));
+                    break;
+                case "exempt-admin":
+                    builder.ExemptFromToken(TokenExemptRoute.Prefix("/v1/", TokenExemptionMode.SelfAuthenticated, "POST"));
                     break;
                 case "":
                     break;

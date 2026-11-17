@@ -1,5 +1,7 @@
 using System;
 using System.Text;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 
 namespace Halcyon.ServiceHost
 {
@@ -14,6 +16,21 @@ namespace Halcyon.ServiceHost
 
         /// <summary>401: no token, a wrong token, another scheme, or the header twice. One body for all of them.</summary>
         public static readonly byte[] Unauthorized = Encoding.ASCII.GetBytes("{\"error\":\"unauthorized\"}");
+
+        /// <summary>
+        /// Writes the host's <c>401</c>: the status, the <c>WWW-Authenticate: Bearer</c> challenge, the content type, the length and <see cref="Unauthorized"/>, exactly
+        /// as the token guard does (a <c>HEAD</c> gets no body). A self-authenticated route (<see cref="TokenExemptionMode.SelfAuthenticated"/>) refuses a missing or wrong
+        /// credential with this, so that a stranger cannot tell its refusal from the host's.
+        /// </summary>
+        public static Task WriteUnauthorizedAsync(HttpContext context)
+        {
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.Headers.WWWAuthenticate = "Bearer";
+            context.Response.ContentType = ContentType;
+            context.Response.ContentLength = Unauthorized.Length;
+            return HttpMethods.IsHead(context.Request.Method) ? Task.CompletedTask : context.Response.Body.WriteAsync(Unauthorized).AsTask();
+        }
 
         /// <summary>500: the service failed. Its cause is in the log (the exception's type, never its text).</summary>
         public static readonly byte[] InternalError = Encoding.ASCII.GetBytes("{\"error\":\"internal_error\"}");

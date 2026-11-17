@@ -123,6 +123,12 @@ namespace Halcyon.ServiceHost
                 m_log.FatalFormat("[{0}]: Could not listen on {1}:{2}. {3}", tag, settings.ListenAddress, settings.Port, e.Message);
                 return ServiceExitCodes.CannotListen;
             }
+            catch (TokenExemptionException e)
+            {
+                // A mistake in the service's code, and its message names only the routes it declared (templates), never a request's path or a setting.
+                m_log.FatalFormat("[{0}]: The service could not be built: {1}", tag, e.Message);
+                return ServiceExitCodes.StartFailed;
+            }
             catch (Exception e)
             {
                 // Not the message: the service's own set-up may have put a connection string or a value into it.

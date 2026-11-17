@@ -51,6 +51,28 @@ namespace Halcyon.OfflineMessages.Tests
         }
 
         [Test]
+        public async Task TheOfflineServiceExemptsNothingFromTheTokenAndEveryOneOfItsRoutesAndTheLegacyOnesRefuseEveryMethodWithTheOne401()
+        {
+            Assert.That(App.TokenExemptions, Is.Empty, "the offline service declares no route that needs no token: the region sends the token (a legacy OfflineMessageURL is the bridge's, not this service's)");
+            Assert.That(ExemptProbes(), Is.Empty);
+
+            // The contract proves a list of tempting paths; these are this service's own and the legacy offline module's.
+            Uri uri = new Uri(BaseUrl);
+            RawAnswer unknown = await RawHttp.Send(uri, "GET", "/nothing/here");
+            Assert.That(unknown.Status, Is.EqualTo(401));
+            foreach (string path in new[] { "/offline/v1/store", "/offline/v1/claim", "/offline/v1/ack", "/offline/v1/stats", "/offline/v1/status", "/offline/v1/", "/offline/", "/SaveMessage/", "/RetrieveMessages/", "/offline/secret/SaveMessage/" })
+            {
+                foreach (string method in new[] { "GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS" })
+                {
+                    RawAnswer answer = await RawHttp.Send(uri, method, path, method == "POST" || method == "PUT" ? "{}" : null);
+                    Assert.That(answer.Status, Is.EqualTo(401), method + " " + path);
+                    if (method != "HEAD")
+                        Assert.That(answer.Body, Is.EqualTo(unknown.Body), method + " " + path);
+                }
+            }
+        }
+
+        [Test]
         public async Task TheStatusRouteTouchesNoDatabaseSoTheContractRunsWithoutOneAndTheCallsOfStageTwoExist()
         {
             // The calls themselves are tested in the integration tests, over a real MySQL. Here: a claim with an empty body is refused as malformed before
