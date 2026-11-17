@@ -1,11 +1,11 @@
 <Nini>
-  <Section Name="OpenSim Standard Library">
-    <Key Name="foldersFile" Value="OpenSimLibrary/OpenSimLibraryFolders.xml"/>
-    <Key Name="itemsFile" Value="OpenSimLibrary/OpenSimLibrary.xml"/>
+  <Section Name="Halcyon Standard Library">
+    <Key Name="foldersFile" Value="HalcyonLibrary/HalcyonLibraryFolders.xml"/>
+    <Key Name="itemsFile" Value="HalcyonLibrary/HalcyonLibrary.xml"/>
   </Section>
   
 <!-- Additional libraries can be added as shown below.  These folders and items can appear underneath
-       the hardcoded root library folder ("OpenSim Library") 
+       the hardcoded root library folder (named by [Library] LibraryName) 
 
        You can also add folders and items to the folders of libraries defined in this file --> 
 <!--    
