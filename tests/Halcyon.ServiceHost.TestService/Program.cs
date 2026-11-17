@@ -82,6 +82,15 @@ namespace Halcyon.ServiceHost.TestProcess
                 case "background-ok":
                     builder.ConfigureServices(services => services.AddHostedService(_ => new BackgroundThatWaits()));
                     break;
+                case "lifecycle":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Lifecycle(null)));
+                    break;
+                case "starting-throws":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Lifecycle("StartingAsync")));
+                    break;
+                case "started-throws":
+                    builder.ConfigureServices(services => services.AddHostedService(_ => new Lifecycle("StartedAsync")));
+                    break;
                 case "hung-request":
                     builder.MapRoutes(app => app.MapGet("/test/hang", async (HttpContext context) =>
                     {
@@ -94,6 +103,38 @@ namespace Halcyon.ServiceHost.TestProcess
                 default:
                     throw new ArgumentException("Unknown fault " + fault);
             }
+        }
+
+        /// <summary>A hosted service written to <see cref="IHostedLifecycleService"/> (the .NET 8 way to connect before anything listens): each hook prints a line.</summary>
+        private sealed class Lifecycle : IHostedLifecycleService
+        {
+            private readonly string m_throwsIn;
+
+            public Lifecycle(string throwsIn)
+            {
+                m_throwsIn = throwsIn;
+            }
+
+            private Task Step(string name)
+            {
+                Console.Out.WriteLine("LIFECYCLE " + name);
+                Console.Out.Flush();
+                if (name == m_throwsIn)
+                    throw new InvalidOperationException(Secret);
+                return Task.CompletedTask;
+            }
+
+            public Task StartingAsync(CancellationToken cancellationToken) { return Step("StartingAsync"); }
+
+            public Task StartAsync(CancellationToken cancellationToken) { return Step("StartAsync"); }
+
+            public Task StartedAsync(CancellationToken cancellationToken) { return Step("StartedAsync"); }
+
+            public Task StoppingAsync(CancellationToken cancellationToken) { return Step("StoppingAsync"); }
+
+            public Task StopAsync(CancellationToken cancellationToken) { return Step("StopAsync"); }
+
+            public Task StoppedAsync(CancellationToken cancellationToken) { return Step("StoppedAsync"); }
         }
 
         private sealed class BackgroundThatThrows : BackgroundService

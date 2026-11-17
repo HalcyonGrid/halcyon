@@ -111,6 +111,35 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public async Task AHostedServiceThatImplementsTheLifecycleInterfaceGetsEveryHookInTheOrderTheHostCallsThem()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("lifecycle", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            string output = process.Output();
+            int last = -1;
+            foreach (string hook in new[] { "StartingAsync", "StartAsync", "StartedAsync", "StoppingAsync", "StopAsync", "StoppedAsync" })
+            {
+                int at = output.IndexOf("LIFECYCLE " + hook, StringComparison.Ordinal);
+                Assert.That(at, Is.GreaterThan(last), hook + " ran, after the one before it\n" + process.OutputTail());
+                last = at;
+            }
+        }
+
+        [TestCase("starting-throws", "StartingAsync")]
+        [TestCase("started-throws", "StartedAsync")]
+        public void AHookThatThrowsIsExitCodeThreeLikeStartAsyncAndItsMessageIsNeverLogged(string fault, string hook)
+        {
+            ChildProcess process = Start(fault, ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 3);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("failed to start").And.Contain("Lifecycle").And.Contain("InvalidOperationException"), process.OutputTail());
+        }
+
+        [Test]
         public async Task ARequestThatNeverEndsIsCutOffWhenTheStopTimeoutEndsAndTheStopIsStillClean()
         {
             int port = ChildProcess.FreeTcpPort();

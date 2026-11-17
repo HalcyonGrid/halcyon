@@ -10,19 +10,23 @@ namespace Halcyon.ServiceHost
     /// A service's own hosted service, created when the host starts it, as the host sees it. Two things are guarded, both so that nothing a
     /// hosted service throws reaches a log as a message (a database error carries SQL and values) or ends the process as a runtime abort:
     /// <list type="bullet">
-    /// <item>a failure of <c>StartAsync</c> is a <see cref="HostedServiceStartException"/> (the type and the top frame), and exit code 3;</item>
+    /// <item>a failure of <c>StartingAsync</c>, <c>StartAsync</c> or <c>StartedAsync</c> is a <see cref="HostedServiceStartException"/> (the
+    /// type and the top frame), and exit code 3;</item>
     /// <item>a <see cref="BackgroundService"/> whose <c>ExecuteAsync</c> faults after start-up (a store's reconnect loop that died) is logged
     /// the same way and ends the process with <see cref="ServiceExitCodes.Crashed"/>. The generic host watches that task only for a
     /// <c>BackgroundService</c> it holds itself, and this wrapper is not one, so without this a dead background service is silent: the process
     /// keeps answering readiness 200 with nothing behind it.</item>
     /// </list>
+    /// The wrapper is an <see cref="IHostedLifecycleService"/> whatever the inner service is, and forwards the four hooks to it when it is one
+    /// too (the .NET 8 way to connect before anything listens); a service written to that interface would otherwise never be initialised.
     /// </summary>
-    internal sealed class GuardedHostedService : IHostedService, IAsyncDisposable
+    internal sealed class GuardedHostedService : IHostedLifecycleService, IAsyncDisposable
     {
         private readonly IServiceProvider m_provider;
         private readonly ServiceDescriptor m_descriptor;
         private readonly string m_tag;
         private IHostedService m_inner;
+        private string m_name;
         private volatile bool m_stopping;
 
         public GuardedHostedService(IServiceProvider provider, ServiceDescriptor descriptor, string tag)
@@ -30,18 +34,31 @@ namespace Halcyon.ServiceHost
             m_provider = provider;
             m_descriptor = descriptor;
             m_tag = tag;
+            m_name = descriptor.ImplementationType?.Name ?? descriptor.ImplementationInstance?.GetType().Name ?? "a hosted service";
         }
 
-        public async Task StartAsync(CancellationToken cancellationToken)
+        /// <summary>The inner service, made the first time anything needs it (the host calls <c>StartingAsync</c> before <c>StartAsync</c>).</summary>
+        private IHostedService Inner()
         {
-            string name = m_descriptor.ImplementationType?.Name ?? m_descriptor.ImplementationInstance?.GetType().Name ?? "a hosted service";
-            try
+            if (m_inner == null)
             {
                 m_inner = m_descriptor.ImplementationInstance as IHostedService
                     ?? m_descriptor.ImplementationFactory?.Invoke(m_provider) as IHostedService
                     ?? (IHostedService)ActivatorUtilities.CreateInstance(m_provider, m_descriptor.ImplementationType);
-                name = m_inner.GetType().Name;
-                await m_inner.StartAsync(cancellationToken);
+                m_name = m_inner.GetType().Name;
+            }
+
+            return m_inner;
+        }
+
+        /// <summary>One start-up step of the inner service, with its failure mapped to <see cref="HostedServiceStartException"/>.</summary>
+        private async Task Starting(Func<IHostedService, Task> step)
+        {
+            try
+            {
+                Task task = step(Inner());
+                if (task != null)
+                    await task;
             }
             catch (OperationCanceledException)
             {
@@ -49,15 +66,30 @@ namespace Halcyon.ServiceHost
             }
             catch (Exception e)
             {
-                throw new HostedServiceStartException("The hosted service " + name + " failed to start: " + ExceptionText.Describe(e) + ".");
+                throw new HostedServiceStartException("The hosted service " + m_name + " failed to start: " + ExceptionText.Describe(e) + ".");
             }
+        }
+
+        public Task StartingAsync(CancellationToken cancellationToken)
+        {
+            return Starting(inner => (inner as IHostedLifecycleService)?.StartingAsync(cancellationToken));
+        }
+
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            await Starting(inner => inner.StartAsync(cancellationToken));
 
             if (m_inner is BackgroundService background && background.ExecuteTask != null)
             {
-                string service = name;
+                string service = m_name;
                 _ = background.ExecuteTask.ContinueWith(task => OnBackgroundServiceFaulted(service, task.Exception),
                     CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
+        }
+
+        public Task StartedAsync(CancellationToken cancellationToken)
+        {
+            return Starting(inner => (inner as IHostedLifecycleService)?.StartedAsync(cancellationToken));
         }
 
         private void OnBackgroundServiceFaulted(string service, Exception exception)
@@ -72,10 +104,21 @@ namespace Halcyon.ServiceHost
             CrashHandler.Crash(m_tag, "The hosted service " + service + " failed after it had started: " + ExceptionText.Describe(exception));
         }
 
+        public Task StoppingAsync(CancellationToken cancellationToken)
+        {
+            m_stopping = true;
+            return (m_inner as IHostedLifecycleService)?.StoppingAsync(cancellationToken) ?? Task.CompletedTask;
+        }
+
         public Task StopAsync(CancellationToken cancellationToken)
         {
             m_stopping = true;
             return m_inner == null ? Task.CompletedTask : m_inner.StopAsync(cancellationToken);
+        }
+
+        public Task StoppedAsync(CancellationToken cancellationToken)
+        {
+            return (m_inner as IHostedLifecycleService)?.StoppedAsync(cancellationToken) ?? Task.CompletedTask;
         }
 
         public async ValueTask DisposeAsync()

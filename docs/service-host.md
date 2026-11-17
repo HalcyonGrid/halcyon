@@ -153,7 +153,10 @@ itself.
 `IHostedService` added in that same seam (`services.AddHostedService<...>()`), not a second start-up path. If its `StartAsync` throws, **whatever
 the type** (a `RedisConnectionException`, a `SocketException`, an `IOException`), the host logs one `Fatal` line with the hosted service's name and
 the exception's type and where it came from, never its message, and exits with **3**; it is never mistaken for "cannot listen" (2) because the host
-wraps each hosted service the service added, and it is never an abort. A store that is optional and may be away at start-up connects in the
+wraps each hosted service the service added, and it is never an abort. **A service written to `IHostedLifecycleService` is supported**: the wrapper forwards `StartingAsync`, `StartAsync`,
+`StartedAsync`, `StoppingAsync`, `StopAsync` and `StoppedAsync` to it (a failure of `StartingAsync` or `StartedAsync` is the same exit 3, type and place only), so a
+store library that connects in `StartingAsync` initialises. Only plain registrations are wrapped: a keyed hosted service (`AddKeyedSingleton<IHostedService>`) is
+left as it is and gets none of this. A store that is optional and may be away at start-up connects in the
 background after `StartAsync` returns (and sets its `AddStartupCheck` flag when it has), so an outage restarts nothing (rule 10).
 
 **Stop order.** On a stop the host runs, in this order: readiness `503`; the drain (`shutdown_drain_seconds`); the admin API's listener; the
