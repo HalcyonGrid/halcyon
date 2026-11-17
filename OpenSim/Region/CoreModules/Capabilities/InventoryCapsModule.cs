@@ -530,6 +530,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             {
                 sbyte assType = (sbyte)AssetType.Texture;
                 sbyte inType = (sbyte)InventoryType.Texture;
+                int meshCount = 0, textureCount = 0;   // of a mesh upload: billed after the item is stored, below
 
                 if (inventoryType == "sound")
                 {
@@ -563,7 +564,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 {   
                     inType = (sbyte)InventoryType.Object;
                     assType = (sbyte)AssetType.Object;
-                    data = ObjectUploadComplete(assetName, data);
+                    data = ObjectUploadComplete(assetName, data, out meshCount, out textureCount);
                 }
 
                 AssetBase asset;
@@ -615,11 +616,15 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 // Bill for upload (mesh is separately billed). The charge cannot say it failed; an exception from it is the
                 // asset-write failure path: logged (the type only), the viewer told, and the upload stands.
                 IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
-                if (mm != null && mm.UploadChargeApplies((AssetType)assType))
+                bool meshUpload = meshCount > 0 || textureCount > 0;
+                if (mm != null && (meshUpload || mm.UploadChargeApplies((AssetType)assType)))
                 {
                     try
                     {
-                        mm.ApplyUploadCharge(m_Caps.AgentID);
+                        if (meshUpload)
+                            ApplyMeshCharges(m_Caps.AgentID, meshCount, textureCount);   // also notifies the user
+                        else
+                            mm.ApplyUploadCharge(m_Caps.AgentID);
                     }
                     catch (Exception e)
                     {
@@ -632,8 +637,10 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     client.SendInventoryItemCreateUpdate(item,0);
             }
 
-            private byte[] ObjectUploadComplete(string assetName, byte[] data)
+            private byte[] ObjectUploadComplete(string assetName, byte[] data, out int meshCountOut, out int textureCountOut)
             {
+                meshCountOut = 0;
+                textureCountOut = 0;
                 List<Vector3> positions = new List<Vector3>();
                 List<Quaternion> rotations = new List<Quaternion>();
                 OSDMap request = (OSDMap)OSDParser.DeserializeLLSDXml(data); 
@@ -840,8 +847,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     grp.UpdateGroupRotation(rotations[0], false);
                 }
 
-                // This also notifies the user.
-                ApplyMeshCharges(m_Caps.AgentID, mesh_list.Count, texture_list.Count);
+                // The counts are billed by the caller after the asset and the item are stored (final review of brief 36, item 1).
+                meshCountOut = mesh_list.Count;
+                textureCountOut = texture_list.Count;
 
                 ISerializationEngine engine;
                 if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine))
