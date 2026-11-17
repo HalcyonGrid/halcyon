@@ -31,6 +31,7 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using OpenSim.Framework;
+using OpenSim.Framework.RegionLoader.AdminApi;
 using OpenSim.Framework.RegionLoader.Filesystem;
 using OpenSim.Framework.RegionLoader.Web;
 using OpenSim.Region.CoreModules.Agent.AssetTransaction;
@@ -63,13 +64,22 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
             //m_log.Info("[LOADREGIONS]: Load Regions addin being initialized");
 
             IRegionLoader regionLoader;
-            if (m_openSim.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem") == "filesystem")
+            string source = m_openSim.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem");
+            if (source == "filesystem")
             {
                 m_log.Info("[LOADREGIONS]: Loading region configurations from filesystem");
                 regionLoader = new RegionLoaderFileSystem();
             }
+            else if (String.Equals(source, "adminapi", StringComparison.OrdinalIgnoreCase))
+            {
+                m_log.Info("[LOADREGIONS]: Loading region definitions from the admin API");
+                regionLoader = new RegionLoaderAdminApi();
+            }
             else
             {
+                // Anything else has always meant the web server, whatever it was spelled as; "webserver" is the documented value.
+                if (!String.Equals(source, "webserver", StringComparison.Ordinal))
+                    m_log.WarnFormat("[LOADREGIONS]: [Startup] region_info_source is \"{0}\", which is not filesystem, webserver or adminapi: reading the region configuration from the web server, as an unknown value always did.", source);
                 m_log.Info("[LOADREGIONSPLUGIN]: Loading region configurations from web");
                 regionLoader = new RegionLoaderWebServer();
             }
@@ -81,6 +91,15 @@ namespace OpenSim.ApplicationPlugins.LoadRegions
                 // The loader has already said why.
                 m_log.Error("[LOADREGIONS]: Halting startup: no region configuration could be loaded");
                 Environment.Exit(1);
+            }
+
+            if (regionsToLoad.Length == 0)
+            {
+                // A process whose definitions are all disabled (a region taken offline stays offline across a restart: region_info_source = "adminapi", brief 11) has nothing
+                // to start. The region modules' PostInitialize assumes a scene (LoadImageURLModule throws a NullReferenceException without one), so they are not set up.
+                m_log.Warn("[LOADREGIONS]: No region is enabled for this process, so it starts with none. Enable a definition (PUT /v1/regions/{id}) and restart it to start a region.");
+                m_openSim.ExpectRegions(0);
+                return;
             }
 
             m_openSim.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());

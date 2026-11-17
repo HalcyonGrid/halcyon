@@ -130,7 +130,7 @@ Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged (
    | --- | --- | --- |
    | `RegionModulesStartup` | Registers `IRegionModulesController`; reads `[Modules]`; creates every shared module in the catalog that is not disabled and calls its `Initialize`. | Calls `PostInitialize` on the shared modules. |
    | `CommunicationsStartup` | Builds the library folder and the communications manager (standalone or grid, above) and registers `IUserService`. | Subscribes to region creation. |
-   | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, or the web server), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. |
+   | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, the web server, or `adminapi`: the process's enabled definitions from the admin API, [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. A process with no enabled definition starts with no region and does none of this. |
    | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up), opens the token store (an unreachable RESP server stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |
 

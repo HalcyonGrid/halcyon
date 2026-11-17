@@ -137,6 +137,28 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheEighthCoreUpgradeAddsTheRegionDefinitionsTableAndChangesNothingElse()
+        {
+            // Handoff brief 11 stage 2 (ADR 0020 point 2): one new table, in utf8mb4 from the start, no data, nothing existing touched.
+            UpgradeScript eighth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 8);
+            string text = eighth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(eighth.Name, Is.EqualTo("region-definitions"));
+            Assert.That(statements, Has.Length.EqualTo(1));
+            Assert.That(statements[0], Does.StartWith("CREATE TABLE IF NOT EXISTS `region_definitions`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"), "safe twice, utf8mb4 from the start");
+            Assert.That(text, Does.Contain("UNIQUE KEY `UQ_name` (`name`)").And.Contain("UNIQUE KEY `UQ_location` (`locX`,`locY`)").And.Contain("UNIQUE KEY `UQ_endpoint` (`externalHost`,`internalPort`)"));
+            Assert.That(text, Does.Contain("`enabled` tinyint(1) NOT NULL DEFAULT 1"));
+            Assert.That(text, Does.Not.Contain("`status`"), "enabled is what status was for");
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE").And.Not.Contain("INSERT").And.Not.Contain("ALTER"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("CREATE TABLE `region_definitions`"), "in the base dump too");
+            Assert.That(dump, Does.Contain("UNIQUE KEY `UQ_endpoint` (`externalHost`,`internalPort`)"));
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -279,9 +301,10 @@ namespace Halcyon.Database.Tests
                 string dump = Schemas.Read(kind);
                 int converted = Regex.Matches(dump, @"CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").Count;
 
-                // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start, and the eight
-                // columns of the admin API's three access tables (core 7: user and grantor ids, scope and template names, a label, a description).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 : 0;
+                // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start, the eight
+                // columns of the admin API's three access tables (core 7: user and grantor ids, scope and template names, a label, a description)
+                // and the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 : 0;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

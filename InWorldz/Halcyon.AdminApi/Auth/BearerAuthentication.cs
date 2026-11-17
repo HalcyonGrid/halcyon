@@ -22,14 +22,18 @@ namespace Halcyon.AdminApi.Auth
     /// </summary>
     public sealed class AccessRule
     {
-        private AccessRule(string scope, bool anonymous)
+        private AccessRule(string scope, bool anonymous, IReadOnlyList<string> anyOf = null)
         {
             Scope = scope;
             Anonymous = anonymous;
+            AnyOf = anyOf ?? (scope == null ? Array.Empty<string>() : new[] { scope });
         }
 
-        /// <summary>The scope the route needs; null for any valid token or for none.</summary>
+        /// <summary>The scope the route needs; null for any valid token, for none, or when any of several will do (<see cref="AnyOf"/>).</summary>
         public string Scope { get; }
+
+        /// <summary>The scopes of which a token needs one: just <see cref="Scope"/> for most routes, empty for a route that takes any token or none.</summary>
+        public IReadOnlyList<string> AnyOf { get; }
 
         /// <summary>No token needed (logging in).</summary>
         public bool Anonymous { get; }
@@ -39,13 +43,18 @@ namespace Halcyon.AdminApi.Auth
             return new AccessRule(scope, false);
         }
 
+        internal static AccessRule ForAnyScope(IReadOnlyList<string> scopes)
+        {
+            return new AccessRule(null, false, scopes);
+        }
+
         internal static readonly AccessRule AnyToken = new AccessRule(null, false);
 
         internal static readonly AccessRule NoToken = new AccessRule(null, true);
 
         public override string ToString()
         {
-            return Anonymous ? "no token" : Scope == null ? "any token" : "scope " + Scope;
+            return Anonymous ? "no token" : AnyOf.Count > 1 ? "scope " + String.Join(" or ", AnyOf) : Scope == null ? "any token" : "scope " + Scope;
         }
     }
 
@@ -66,6 +75,28 @@ namespace Halcyon.AdminApi.Auth
             if (!Scopes.IsKnown(scope))
                 throw new ArgumentException("\"" + scope + "\" is not a scope of ADR 0019.", nameof(scope));
             return route.RequireAuthorization(PolicyFor(scope)).WithMetadata(AccessRule.ForScope(scope));
+        }
+
+        /// <summary>
+        /// The route needs a valid token that holds <b>at least one</b> of <paramref name="scopes"/> (two or more): a reader of every region's definition, and a region process
+        /// reading its own. The route itself must then decide what each of them may see (the one scope a route names is not enough here).
+        /// </summary>
+        public static TBuilder RequireAnyScope<TBuilder>(this TBuilder route, params string[] scopes) where TBuilder : IEndpointConventionBuilder
+        {
+            if (scopes == null || scopes.Length < 2)
+                throw new ArgumentException("Name two or more scopes; for one, use RequireScope.", nameof(scopes));
+            foreach (string scope in scopes)
+            {
+                if (!Scopes.IsKnown(scope))
+                    throw new ArgumentException("\"" + scope + "\" is not a scope of ADR 0019.", nameof(scopes));
+            }
+
+            string[] copy = (string[])scopes.Clone();
+            AuthorizationPolicy policy = new AuthorizationPolicyBuilder(BearerHandler.SchemeName)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.Claims.Any(c => c.Type == BearerHandler.ScopeClaim && copy.Contains(c.Value, StringComparer.Ordinal)))
+                .Build();
+            return route.RequireAuthorization(policy).WithMetadata(AccessRule.ForAnyScope(copy));
         }
 
         /// <summary>The route needs a valid token of any scope (who am I, log out).</summary>

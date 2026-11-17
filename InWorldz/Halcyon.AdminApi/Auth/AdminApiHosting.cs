@@ -113,8 +113,10 @@ namespace Halcyon.AdminApi.Auth
         }
 
         /// <summary>
-        /// The access routes (role templates, an account's scopes, the holders of a scope: <see cref="AccessRoutes"/>), served wherever <c>auth</c> is. No core
-        /// database (null or empty connection): none, as there is nothing to read or write (<see cref="GrantsFrom(string)"/> says so at start-up).
+        /// The routes that live in the core database and are served wherever <c>auth</c> is (the user server, a standalone simulator): the access routes (role templates, an
+        /// account's scopes, the holders of a scope: <see cref="AccessRoutes"/>), the account routes in the <c>users</c> group beside them, and the region definitions
+        /// (<see cref="Regions.RegionRoutes"/>, the <c>regions</c> group). No core database (null or empty connection): none, as there is nothing to read or write
+        /// (<see cref="GrantsFrom(string)"/> says so at start-up).
         /// </summary>
         /// <param name="users">The process's user data layer: when given, the account routes (<see cref="AccountRoutes"/>: create, read, search, password, block, unblock, delete) are served in the <c>users</c> group beside the access routes, which share its path segment.</param>
         public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null)
@@ -123,7 +125,9 @@ namespace Halcyon.AdminApi.Auth
                 return Array.Empty<AdminApiRouteGroup>();
 
             Action<RouteGroupBuilder> accountRoutes = users == null ? null : group => AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
-            return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes);
+            return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
+                .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection)) })
+                .ToList();
         }
 
         /// <summary>The estate roles of an account, read from the core database.</summary>

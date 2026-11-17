@@ -26,6 +26,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Reflection;
@@ -40,6 +41,10 @@ namespace OpenSim.Framework.RegionLoader.Web
     /// regionload_webserver_url). The server answers with
     /// &lt;Regions&gt;&lt;Root&gt;&lt;Config sim_UUID="..." .../&gt;&lt;/Root&gt;&lt;/Regions&gt;, as the common website toolkit's
     /// RegXML page does. Attributes this code does not know are ignored.
+    ///
+    /// <para>The optional <c>regionload_webserver_header</c> (a whole header line, <c>Name: value</c>) is sent with the request, so the loader can read from a server that
+    /// wants a credential: the admin API's <c>GET /v1/regions/by-port/{port}?format=regionxml</c> takes <c>Authorization: Bearer &lt;a region:self token&gt;</c>. The value is a
+    /// secret and comes from the environment (<c>HALCYON__STARTUP__REGIONLOAD_WEBSERVER_HEADER</c>), never a file; it is never logged.</para>
     /// </summary>
     public class RegionLoaderWebServer : IRegionLoader
     {
@@ -77,9 +82,22 @@ namespace OpenSim.Framework.RegionLoader.Web
                 return null;
             }
 
+            string headerLine = startupConfig.GetString("regionload_webserver_header", String.Empty).Trim();
+            KeyValuePair<string, string>? header = null;
+            if (headerLine.Length > 0)
+            {
+                header = ParseHeader(headerLine);
+                if (header == null)
+                {
+                    // Not the value: it is a credential.
+                    m_log.Error("[WEBLOADER]: [Startup] regionload_webserver_header must be one header line, Name: value (for example Authorization: Bearer <token>). Check the setting.");
+                    return null;
+                }
+            }
+
             try
             {
-                string xmlSource = Download(url);
+                string xmlSource = Download(url, header);
                 m_log.Debug("[WEBLOADER]: Done downloading region information from server. Total Bytes: " +
                             xmlSource.Length);
 
@@ -109,7 +127,10 @@ namespace OpenSim.Framework.RegionLoader.Web
             }
             catch (HttpRequestException e)
             {
-                m_log.ErrorFormat("[WEBLOADER]: Could not get the region information from {0}: {1}", url, e.Message);
+                if (header != null && (e.StatusCode == System.Net.HttpStatusCode.Unauthorized || e.StatusCode == System.Net.HttpStatusCode.Forbidden))
+                    m_log.ErrorFormat("[WEBLOADER]: {0} refused the header sent with regionload_webserver_header ({1}); check the credential.", url, (int)e.StatusCode);
+                else
+                    m_log.ErrorFormat("[WEBLOADER]: Could not get the region information from {0}: {1}", url, e.Message);
                 return null;
             }
             catch (XmlException e)
@@ -119,12 +140,37 @@ namespace OpenSim.Framework.RegionLoader.Web
             }
         }
 
-        private string Download(string url)
+        /// <summary>A header line, <c>Name: value</c>: the name a valid header name, the value not empty and with no line break. Null when it is not one.</summary>
+        internal static KeyValuePair<string, string>? ParseHeader(string line)
+        {
+            int colon = line.IndexOf(':');
+            if (colon <= 0)
+                return null;
+
+            string name = line.Substring(0, colon).Trim();
+            string value = line.Substring(colon + 1).Trim();
+            if (name.Length == 0 || value.Length == 0 || value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+                return null;
+            // The framework is the judge of what a header name may hold.
+            using (HttpRequestMessage probe = new HttpRequestMessage())
+            {
+                if (!probe.Headers.TryAddWithoutValidation(name, value))
+                    return null;
+            }
+
+            return new KeyValuePair<string, string>(name, value);
+        }
+
+        private string Download(string url, KeyValuePair<string, string>? header)
         {
             using (HttpClient client = new HttpClient { Timeout = Timeout })
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 m_log.Debug("[WEBLOADER]: Sending Download Request...");
-                using (HttpResponseMessage response = client.GetAsync(url).GetAwaiter().GetResult())
+                if (header != null)
+                    request.Headers.TryAddWithoutValidation(header.Value.Key, header.Value.Value);
+
+                using (HttpResponseMessage response = client.SendAsync(request).GetAwaiter().GetResult())
                 {
                     response.EnsureSuccessStatusCode();
                     m_log.Debug("[WEBLOADER]: Downloading Region Information From Remote Server...");

@@ -92,6 +92,47 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task TheUserServerServesTheRegionDefinitionRoutesAndAMadeRegionTokenReadsItsOwnPortThroughTheSharedStore()
+        {
+            // Handoff brief 11 stage 2: the regions group is served by the same hosting callback as the account and access routes.
+            (string adminName, UUID admin) = NewAccount("Regions");
+            AdminAccessSupport.GrantEverything(admin);
+            string adminToken = await Login(adminName);
+
+            using (HttpResponseMessage capabilities = await m_http.GetAsync("/v1/capabilities"))
+                Assert.That(await capabilities.Content.ReadAsStringAsync(), Does.Contain("\"regions\""));
+
+            int port = 30000 + new Random().Next(0, 20000);
+            string name = "Usr" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            (HttpStatusCode status, JsonElement created) = await Call(HttpMethod.Post, "/v1/regions", adminToken,
+                new { name, locationX = 900000 + port, locationY = 900001, internalPort = port, externalHost = "user-server-test.example.org" });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Created), created.GetRawText() + m_grid.UserServer.OutputTail());
+            Guid id = created.GetProperty("id").GetGuid();
+
+            try
+            {
+                (status, JsonElement made) = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens", adminToken);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.Created), made.GetRawText());
+                string regionToken = made.GetProperty("token").GetString();
+
+                (status, JsonElement own) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + port, regionToken);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), own.GetRawText());
+                Assert.That(own.GetProperty("regions")[0].GetProperty("name").GetString(), Is.EqualTo(name));
+                (status, _) = await Call(HttpMethod.Get, "/v1/regions/by-port/" + (port + 1), regionToken);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden));
+
+                string log = m_grid.UserServer.Output();
+                Assert.That(log, Does.Contain("op region.create target " + id.ToString("D")));
+                Assert.That(log, Does.Not.Contain(regionToken).And.Not.Contain(adminToken).And.Not.Contain(name));
+            }
+            finally
+            {
+                (status, _) = await Call(HttpMethod.Delete, "/v1/regions/" + id, adminToken);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            }
+        }
+
+        [Test]
         public async Task TheUserServerServesTheAccessRoutesAndARemovalRevokesTheOtherAccountsTokenAtOnce()
         {
             (string adminName, UUID admin) = NewAccount("Admin");

@@ -20,7 +20,7 @@ its identifier and the request's method, never its path. A token is shown once, 
 (the store keys a hash of it) and no answer, log line or listing ever shows it again. A token's **identifier** (32 hex
 characters) is what listings show and what `DELETE /v1/tokens/{id}` takes; it is not a credential.
 
-Two kinds of token come from this API:
+Three kinds of token come from this API (the third, for a region process, is [below](#region-definitions-through-the-api)):
 
 - **A login** (`POST /v1/auth/login`): an avatar's name and password, checked as the viewer login checks them
   ([security.md](security.md)). It lapses after `session_idle_minutes` (60) unused, and in any case `session_absolute_hours` (12)
@@ -107,11 +107,11 @@ token's scopes do not depend on it, ADR 0036.)
 | `auth:login` | Logging in with a password (`POST /v1/auth/login`). Checked at login and **not carried in the token**, so `whoami` does not list it and no service token can hold it |
 | `console:execute` | Running a console command (`POST /v1/console/commands`). **Arbitrary administration**: anything the console can do, destructive commands included; grant it rarely ([the console](#the-console)) |
 | `console:read` | Reading the console's output (`GET /v1/console/stream`) |
-| `regions:read`, `regions:write` | Region definitions (a later brief) |
+| `regions:read`, `regions:write` | Region definitions ([below](#region-definitions-through-the-api)): reading and searching (read); creating, changing (`enabled` too) and deleting (write). Neither reads nor writes a running region (brief 43) |
 | `users:read`, `users:write` | Accounts ([below](#accounts-through-the-api)): reading and searching (read); creating, setting a password, blocking, unblocking and deleting (write). A write on an account that holds scopes also needs those scopes ([the takeover rule](#accounts-through-the-api)) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
 | `access:read`, `access:write` | The access routes ([below](#giving-and-taking-access-through-the-api)): who holds which scope and the role templates (read); creating and deleting templates, and granting, applying and removing scopes (write). A service token can hold them only if its creator does |
-| `region:self` | A region process reading its own definition (ADR 0020). Never from a login, never in a service token made here |
+| `region:self` | A region process reading the definitions of its own port (`GET /v1/regions/by-port/{port}`, nothing else; ADR 0020). It is the scope of a **region token** made with `POST /v1/regions/{id}/tokens`; never from a login, never in a service token made through `POST /v1/tokens` |
 
 Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
 `whoami` need only a valid token.
@@ -259,6 +259,71 @@ The account routes ([routes](#routes)) are the Halcyon-side replacement for what
   `userpreferences` row (receive IMs by email, **listed in the directory**); an API account gets neither (the simulator writes `agents` at the first login and reads the missing preferences as its
   in-world defaults: email yes, **directory listing no**).
 
+### Region definitions through the API
+
+A **region definition** is a row of `region_definitions` (core upgrade 8, [database.md](database.md)): what a region process needs to start a region, the attributes of the region XML the website toolkit
+serves (`sim_name`, `internal_ip_port`, ...). The routes ([routes](#routes), the `regions` group) create, read, search, update and delete definitions; `GET /v1/regions/by-port/{port}` is how a region
+process reads its own. They are **definitions, not running regions**: a region process reads its definition when it starts, so changing or deleting a row changes nothing in a region that is already
+running, and nothing here touches a region's content, the grid server's own record of it or an estate. (Taking a running region offline and bringing a defined one online is brief 43's `/v1/running-regions`,
+a process's own, never a row.) Served where `auth` is: the user server and a standalone simulator. `scaling: shared-state` (rows in the core database, tokens in the shared store): any number of copies serve the same definitions.
+
+- **The fields.** `name` (2 to 32 characters, the width of the grid server's `regions.regionName`; no control character, nothing outside the Basic Multilingual Plane, no space at either end), `locationX` and `locationY`
+  (0 to 1048575), `internalAddress` (the address the UDP socket binds; default `0.0.0.0`), `internalPort` (UDP, 1 to 65535), `externalHost` (a name or address viewers and neighbours reach it at; letters, digits and `. - _ :`),
+  `httpPort` (the process's `http_listener_port`; default `internalPort`: the one number most grids use for both), `ownerId` (the nil UUID when left out), `nonphysicalPrimMax`, `physicalPrimMax`, `objectCapacity` (0 to 1000000),
+  `clampPrimSize`, `allowAlternatePorts`, `product` (0 to 4), `access` (0 or 1), `outsideIp` (an address, or empty) and `enabled` (default true). `name`, `locationX`, `locationY`, `internalPort` and `externalHost`
+  are required to create; `id` may be given to create (an **existing region keeps the id its stored objects are filed under**) and never changes. There is **no estate and no status**: estates are the region
+  database's, and `enabled` is what a status would have been. Unknown fields are `400 bad_request`.
+- **Collisions are refused, `409`, and nothing is written.** The database's unique keys decide, so two requests at once cannot both pass: `name_taken` (the name; the collation ignores case and accents), `location_taken`
+  (the pair `locationX`, `locationY`), `port_taken` (the pair `externalHost`, `internalPort`: two regions of one host cannot share a UDP port) and `region_exists` (the id). The same `httpPort` is **not** a collision: it
+  names the *process*, so a second region of one process is a second row.
+- **A process finds its definitions by its HTTP port.** `GET /v1/regions/by-port/{port}` answers `{ "port", "regions": [...] }`, every definition whose `httpPort` is that (`?host=` narrows to one external host, for a grid
+  where two hosts use the same port number), **disabled ones included** (each says `enabled`); `404 region_not_found` when nothing is defined. With `?format=regionxml` it answers the website toolkit's document
+  (`<Regions><Root><Config sim_UUID="..." .../></Root></Regions>`, `text/xml`, the attributes in the toolkit's order and formats) **for the enabled definitions only**, so a region that still uses the web loader
+  (`region_info_source = "webserver"`) can point `regionload_webserver_url` at it and send the token in `regionload_webserver_header` ([below](#how-a-region-process-reads-its-definition)). A definition made with no owner carries
+  `master_avatar_first`, `_last` and `_pass` in the XML as well (the simulator asks for them when the owner is missing, and a process with no terminal stops); a document with an owner is exactly the toolkit's.
+- **`enabled` keeps a region offline across a restart.** A process starts only its enabled definitions (`PUT /v1/regions/{id}` `{"enabled": false}` is the whole of "stop this region until I say"; brief 43's offline
+  route takes a running one down and this keeps it down). A process whose definitions are all disabled starts with no region.
+- **`region:self` is one port.** `GET /v1/regions/by-port/{port}` takes `regions:read` (any port) or `region:self`, which reads **only the port its token was made for** (`403 forbidden` for another, before anything is
+  read, naming nothing) and no other route. A region token is made with `POST /v1/regions/{id}/tokens` (optional `{"expiresAt": ...}`; none: until revoked): it needs `tokens:admin` **and** that the caller holds
+  `regions:read` (`403 scope_not_held`), since the token reads what `regions:read` already reads. It is a token of kind `region` with the single scope `region:self` and the port of the definition **as it was when the token was
+  made** (a definition moved to another port later leaves the token for the old one: make a new one), shown once; like a service token it carries its maker's id, so revoking everything of the maker, or a change of the
+  maker's permissions, ends it, and `DELETE /v1/tokens/{id}` ends one. A service token made through `POST /v1/tokens` still cannot hold `region:self`.
+- **Names and values are never logged.** An audit line (`op region.create|region.update|region.delete|region.token target <id> ...`, the form of the account and access routes) names the caller and the definition
+  by id, and never a name, an address, a limit or a token; a refusal is a line too.
+- **What a `regions:write` holder can do.** Define a region at any location with any owner id and any limits: that is the scope's purpose. Starting a region is a process's own decision, so a definition does nothing until a
+  region process whose `http_listener_port` and token match it starts.
+
+#### How a region process reads its definition
+
+`[Startup] region_info_source = "adminapi"` in the region's configuration; the settings, in `[Startup]` (the token from the environment, never a file: `HALCYON__STARTUP__ADMINAPI_TOKEN`):
+
+```toml
+[Startup]
+region_info_source = "adminapi"
+adminapi_url = "http://userserver:9701"     # the admin API that serves /v1/regions (the user server's); no credentials in it
+# adminapi_token comes from HALCYON__STARTUP__ADMINAPI_TOKEN: the region:self token made for this region
+# adminapi_host = "region-a.example.org"      # only when another host uses the same http_listener_port
+# adminapi_attempts = 6                       # 1 to 20 requests before giving up
+
+[Network]
+http_listener_port = 9000                       # the key the definition is found by (its httpPort)
+```
+
+The loader asks `GET {adminapi_url}/v1/regions/by-port/{http_listener_port}` and builds **one region for each enabled definition in the answer** (today a process runs one; the start-up step still refuses more than one).
+**The process does not start with a wrong region**: a refused token (`401`), a token made for another port (`403`), a port nothing is defined for (`404`), a definition this version cannot read, an answer for another port and
+definitions on more than one external host with no `adminapi_host` stop the start, with the reason in the log and the token never in it. **An API that is away is asked again** (a connection error, a timeout, `5xx`,
+`429`): waits of 1, 2, 4, 8 and 15 seconds, up to `adminapi_attempts` requests, which also covers a grid whose user server is still starting. A disabled definition is skipped with an `Info` line. In a grid the API is the user
+server's (the region and the user server share a RESP token store, so a token made on one works on the other); the standalone simulator serves the same routes, but reads its own regions from files.
+
+```sh
+# on the administrator's side: define the region, then make the token its process holds
+curl -sS -X POST $BASE/v1/regions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     --data '{"name": "Welcome Island", "locationX": 1000, "locationY": 1000, "internalPort": 9000, "externalHost": "sim.example.org", "ownerId": "<an account id>"}'
+curl -sS -X POST $BASE/v1/regions/<the id>/tokens -H "Authorization: Bearer $TOKEN"      # the token is in the answer, once
+curl -sS "$BASE/v1/regions/by-port/9000?format=regionxml" -H "Authorization: Bearer $REGION_TOKEN"   # what the toolkit's loader would get
+curl -sS -X PUT $BASE/v1/regions/<the id> -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data '{"enabled": false}'   # offline across restarts
+```
+
 ### What a service token gets
 
 The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
@@ -287,6 +352,13 @@ Neither needs a token, nor does `GET /v1/health`.
 | `POST /v1/users/{id}/block` | `users:write` | Blocks the account (it cannot log in, to the viewer or the API) and revokes its tokens. `403` as above; `409 last_holder` when the account is the only one that can log in and holds some scope. Safe to repeat (`changed: false`; the tokens are revoked again) |
 | `POST /v1/users/{id}/unblock` | `users:write` | Unblocks the account. `403` as above. `409 password_required` when the block cannot be undone because no Argon2id hash is stored (set a password first) |
 | `DELETE /v1/users/{id}` | `users:write` | Soft delete: blocked for good, password and email replaced, tokens revoked, every row and the name kept. `403` and `409 last_holder` as for a block |
+| `POST /v1/regions` `{"name": "Welcome Island", "locationX": 1000, "locationY": 1000, "internalPort": 9000, "externalHost": "sim.example.org"}` | `regions:write` | Creates a region definition ([below](#region-definitions-through-the-api); `201`, the definition, `Location`). Optional: `id`, `internalAddress`, `httpPort` (default `internalPort`), `ownerId`, the prim limits, `product`, `access`, `outsideIp`, `allowAlternatePorts`, `enabled`. `409` with `name_taken`, `location_taken`, `port_taken` or `region_exists` |
+| `GET /v1/regions[?name=&limit=50&offset=0]` | `regions:read` | Definitions a page at a time (`limit` 1 to 200, `offset` 0 to 100000, `next` is the next offset or null) by name; `name` is the beginning of a name. Answer `{regions, offset, limit, next}` |
+| `GET /v1/regions/by-port/{port}[?host=&format=regionxml]` | `regions:read` or `region:self` | The definitions of the process whose HTTP listener is on the port, disabled ones included (`{port, regions}`); with `format=regionxml` the enabled ones as the website toolkit's region XML. A `region:self` token reads only its own port (`403`). `404 region_not_found` when none |
+| `GET /v1/regions/{id}` | `regions:read` | One definition. `404 region_not_found` |
+| `PUT /v1/regions/{id}` `{"enabled": false}` | `regions:write` | Changes the fields given and no others (the id never changes); `enabled: false` keeps the region offline across a restart. A running region keeps what it loaded. `404`, and `409` as for create |
+| `DELETE /v1/regions/{id}` | `regions:write` | Deletes the definition, the row only (`{id, deleted, note}`). `404 region_not_found` |
+| `POST /v1/regions/{id}/tokens` `{"expiresAt": "2027-01-01T00:00:00Z"}` (optional) | `tokens:admin` | Makes the `region:self` token of the definition's process (`201`, shown once; kind `region`, for the definition's `httpPort`). The caller must also hold `regions:read` (`403 scope_not_held`). `expiresAt` as for a service token |
 | `GET /v1/role-templates[?limit=50&offset=0]` | `access:read` | Templates a page at a time (`limit` 1 to 200; `next` is the next offset, or null): the built-ins first, then the custom ones by name. Each: `name`, `description`, `scopes`, `builtIn` (a built-in's scopes as the code has them now) |
 | `GET /v1/role-templates/{name}` | `access:read` | One template. `404 template_not_found`, `400 invalid_template_name` |
 | `PUT /v1/role-templates/{name}` `{"description": "...", "scopes": [...]}` | `access:write` | Creates (`201`) or replaces (`200`) a custom template: 2 to 32 lower-case letters, digits and dashes, not a built-in's; each scope one an account may hold, spelled exactly (`400 unknown_scope`). Changes no account and revokes nothing, but **the caller must hold every scope of the old list (if there was one) and of the new list** (`403`): the template decides what the next applier grants. At most 100 custom templates (`409 too_many_templates`) |
@@ -300,9 +372,9 @@ Neither needs a token, nor does `GET /v1/health`.
 | `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
 | `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 
-Which process serves what: the **user server** serves `auth`, the access routes and the account routes (the groups `role-templates`, `users` and `scopes`; the account
-routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts are there); the **grid server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, the access
-routes, the account routes, `tokens` and `console`. A process with no core database connection serves neither the access routes nor the account routes.
+Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users`, `scopes` and `regions`; the account
+routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** and a **grid region** serve `tokens` and `console`; a **standalone simulator** serves `auth`, the access
+routes, the account routes, the region definitions, `tokens` and `console`. A process with no core database connection serves none of the access, account and region routes.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -311,7 +383,7 @@ Every error is `{"error": "code", "message": "..."}`. The codes: `invalid_reques
 empty command or an unknown scope), `invalid_template_name` and `unknown_scope` (`400`: a template name that is not 2 to 32 lower-case letters, digits and dashes or is a
 built-in's; a scope that is not exactly one an account may hold, `region:self` included), `bad_request` (`400`: a body that is not the JSON the route takes, an unknown field included),
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
-`forbidden_command` (`403`), `not_found` (`404`), `template_not_found` and `user_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` and `password_required` (`409`), `payload_too_large`
+`forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken` and `port_taken` (`409`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
 `internal_error` (`500`) and `unavailable` (`503`).
 
@@ -675,6 +747,9 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | `409 name_taken` | An account with that first and last name exists (case does not matter), a soft-deleted one included: its name is kept |
 | `409 password_required` | The account is blocked in a way that cannot be undone (it has no Argon2id hash: an old account blocked with `NoPass`, or a deleted one). `PUT /v1/users/{id}/password` gives it a password and keeps it blocked; then unblock |
 | `403 forbidden` on a password, block, unblock or delete, though the token has `users:write` | The account holds a scope the token does not (the answer does not say which). A service token never holds `auth:login`, so it cannot manage an account that holds it; use a login that holds every scope the account holds |
+| `409 location_taken`, `port_taken`, `name_taken` or `region_exists` on a region definition | Another definition has that location, that external host and UDP port, that name (case and accents do not matter) or that id. Nothing was written; `GET /v1/regions?name=` finds the other one. The same `httpPort` is not a collision |
+| A region process stops at start with "the admin API refused the token" or "No region definition is for port N" | `region_info_source = "adminapi"`: the `region:self` token ([how a region process reads its definition](#how-a-region-process-reads-its-definition)) is wrong, revoked or for another port (make one with `POST /v1/regions/{id}/tokens`), or no definition has `httpPort` N (`[Network] http_listener_port`). The log says which; the token is never in it. A definition changed to another `httpPort` after the token was made needs a new token |
+| A region process does not start a region though a definition exists | The definition is `enabled: false` (the log has an `Info` line naming it): `PUT /v1/regions/{id}` `{"enabled": true}` and restart the process |
 | `409 too_many_templates` | There are 100 custom templates already; delete one. Replacing one that exists is still allowed |
 | `400 token_in_query` | A token was in the URL, query or path. It is **revoked** if it was valid. Send it in the `Authorization` header only |
 | `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. `403 forbidden_command`: the command is for the terminal only |

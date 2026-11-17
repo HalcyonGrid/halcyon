@@ -85,5 +85,11 @@ namespace Halcyon.AdminApi.Auth
         // Account routes (handoff brief 11 stage 1).
         public const string NameTaken = "name_taken";
         public const string PasswordRequired = "password_required";
+
+        // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.
+        public const string RegionNotFound = "region_not_found";
+        public const string RegionExists = "region_exists";
+        public const string LocationTaken = "location_taken";
+        public const string PortTaken = "port_taken";
     }
 }
