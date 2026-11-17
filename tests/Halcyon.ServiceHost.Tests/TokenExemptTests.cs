@@ -310,6 +310,32 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public async Task APathUnderAPrefixThatNoEndpointServesAndAMethodTheEndpointDoesNotTakeAreTheSame401NotA404Or405()
+        {
+            using (ServiceApp app = TestService.Start(TestService.DeclareExemptions))
+            {
+                Uri uri = new Uri(TestService.BaseUrl(app));
+                RawAnswer unknown = await RawHttp.Send(uri, "GET", "/nothing/here");
+                Assert.That(unknown.Status, Is.EqualTo(401));
+
+                // Clean, under the declared prefix, and no endpoint answers it: routing has no route for it, and the guard says nothing of what is there.
+                foreach ((string method, string target) in new[] { ("GET", "/pages/a/b"), ("GET", "/pages/a/b/c"), ("POST", "/hook/x/other"), ("POST", "/hook/"), ("GET", "/pages/") })
+                {
+                    RawAnswer answer = await RawHttp.Send(uri, method, target, method == "POST" ? "{}" : null);
+                    Assert.That(answer.Status, Is.EqualTo(401), method + " " + target);
+                    Assert.That(answer.Body, Is.EqualTo(unknown.Body));
+                    Assert.That(answer.Headers, Is.EqualTo(unknown.Headers));
+                }
+
+                // The route's own refusal is the host's 401, byte for byte: a wrong secret cannot be told from a path that is not there.
+                RawAnswer wrongSecret = await RawHttp.Send(uri, "POST", "/hook/not-the-secret/save/", "{}");
+                Assert.That(wrongSecret.Status, Is.EqualTo(401));
+                Assert.That(wrongSecret.Body, Is.EqualTo(unknown.Body));
+                Assert.That(wrongSecret.Headers, Is.EqualTo(unknown.Headers));
+            }
+        }
+
+        [Test]
         public async Task TheLimitsStillApplyToAnExemptRouteABodyOverTheLimitIsRefusedAndASlowPageIsCutOffByTheRequestTimeout()
         {
             using (ServiceApp app = TestService.Start(TestService.DeclareExemptions, settings => settings.RequestTimeout = TimeSpan.FromSeconds(1)))
