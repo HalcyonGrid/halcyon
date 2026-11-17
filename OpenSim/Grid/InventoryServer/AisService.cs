@@ -118,7 +118,8 @@ namespace Halcyon.InventoryServer
         /// <param name="library">The library, or null for none.</param>
         /// <param name="wornItems">The item IDs an agent's stored attachment list names (<c>avatarattachments</c>). Throws when it cannot be read.</param>
         /// <param name="maxObjects">The most folders, items and links one fetch answers; more is 403, and the viewer asks again with less depth.</param>
-        public AisService(ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<UUID, ICollection<UUID>> wornItems, int maxObjects)
+        public AisService(ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<UUID, ICollection<UUID>> wornItems, int maxObjects,
+            Func<UUID, UUID, bool> isGroupMember = null)
         {
             m_storage = storage ?? throw new ArgumentNullException(nameof(storage));
             m_library = library;

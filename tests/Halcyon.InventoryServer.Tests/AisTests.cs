@@ -47,6 +47,11 @@ namespace Halcyon.InventoryServer.Tests
         private MemoryInventoryStorage m_store;
         private AisService m_ais;
         private HashSet<UUID> m_worn;
+
+        // The membership source (brief 38 decision 9): (agent, group) pairs that are members, how often it was asked, and what it throws.
+        private HashSet<(UUID Agent, UUID Group)> m_members;
+        private int m_memberLookups;
+        private Exception m_memberFailure;
         private InventoryFolderImpl m_library;
 
         private readonly UUID m_agent = UUID.Random();
@@ -116,7 +121,17 @@ namespace Halcyon.InventoryServer.Tests
             m_libSub.Items.Add(m_libSubItem);
 
             m_worn = new HashSet<UUID>();
-            m_ais = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => agent == m_agent ? m_worn : new HashSet<UUID>(), 1000);
+            m_members = new HashSet<(UUID, UUID)>();
+            m_memberLookups = 0;
+            m_memberFailure = null;
+            m_ais = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => agent == m_agent ? m_worn : new HashSet<UUID>(), 1000,
+                (agent, group) =>
+                {
+                    m_memberLookups++;
+                    if (m_memberFailure != null)
+                        throw m_memberFailure;
+                    return m_members.Contains((agent, group));
+                });
         }
 
         private AisResult Ais(string method, string path, OSD body = null, string query = null, bool library = false, UUID? agent = null, string destination = null)
@@ -274,26 +289,177 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(fetchedBox["flags"].AsInteger() & (int)slamFlag, Is.Not.EqualTo(0));
         }
 
-        [Test]
-        public void ThePatchOfAnItemsGroupIsKeptAsStoredBecauseTheServiceCannotVerifyMembershipButAClearIsAllowed()
+        private static OSDMap GroupPatch(UUID group, bool? owned = null)
         {
-            // The service has no group service, so the shared rules get no membership test and keep a group they cannot verify.
-            UUID group = UUID.Random();
-            UUID other = UUID.Random();
-            InventoryItemBase stored = m_store.Item(m_shirt.ID);
+            OSDMap permissions = new OSDMap { ["group_id"] = OSD.FromUUID(group) };
+            if (owned.HasValue)
+                permissions["is_owner_group"] = OSD.FromBoolean(owned.Value);
+            return new OSDMap { ["permissions"] = permissions };
+        }
+
+        private void InGroup(InventoryItemBase item, UUID group, bool owned = false)
+        {
+            InventoryItemBase stored = m_store.Item(item.ID);
             stored.GroupID = group;
+            stored.GroupOwned = owned;
             m_store.Seed(stored);
+        }
 
-            AisResult change = Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["permissions"] = new OSDMap { ["group_id"] = OSD.FromUUID(other), ["is_owner_group"] = OSD.FromBoolean(true) } });
-            Assert.That(change.Status, Is.EqualTo(200));
-            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group), "a group that cannot be verified is not set");
+        [Test]
+        public void AMembersPatchOfAnItemsGroupAndGroupOwnedFlagTakes()
+        {
+            UUID group = UUID.Random();
+            m_members.Add((m_agent, group));
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(group, true)));
+
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group));
+            Assert.That(m_store.Item(m_shirt.ID).GroupOwned, Is.True, "the flag is set for a group the agent is in");
+        }
+
+        [Test]
+        public void ANonMembersPatchOfAnItemsGroupIsKeptAsStoredAndLogged()
+        {
+            UUID stored = UUID.Random();
+            UUID other = UUID.Random();
+            InGroup(m_shirt, stored);
+            m_members.Add((m_agent, stored));   // a member of the group it already has, not of the one asked for
+
+            using (LogCapture log = new LogCapture())
+            {
+                AisResult change = Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(other, true));
+
+                Assert.That(change.Status, Is.EqualTo(200), "the other fields are applied; the answer shows the item as stored");
+                Assert.That(log.All, Does.Contain(m_agent.ToString()).And.Contain(m_shirt.ID.ToString()), "ids only");
+            }
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(stored), "a group the agent is not in is not set");
             Assert.That(m_store.Item(m_shirt.ID).GroupOwned, Is.False);
+            Assert.That(m_memberLookups, Is.GreaterThan(0), "the membership source was asked, not assumed");
+        }
 
-            Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("renamed") });
-            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group), "a rename does not touch it");
+        [Test]
+        public void AnotherAgentsMembershipDoesNotCount()
+        {
+            UUID group = UUID.Random();
+            m_members.Add((UUID.Random(), group));   // someone else is in the group
 
-            Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["permissions"] = new OSDMap { ["group_id"] = OSD.FromUUID(UUID.Zero) } });
-            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(UUID.Zero), "clearing is always allowed");
+            Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(group));
+
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(UUID.Zero));
+        }
+
+        [Test]
+        public void TheGroupOwnedFlagOfAnItemInAGroupTheAgentLeftCannotBeSet()
+        {
+            UUID group = UUID.Random();
+            InGroup(m_shirt, group);   // shared while a member; the agent is not a member now
+
+            Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(group, true));
+
+            Assert.That(m_store.Item(m_shirt.ID).GroupOwned, Is.False, "the flag needs a group the agent is in now");
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group), "and changes nothing else");
+        }
+
+        [Test]
+        public void AClearIsAlwaysAllowedAndAsksNothing()
+        {
+            UUID group = UUID.Random();
+            InGroup(m_shirt, group, owned: true);
+            m_memberFailure = new InvalidOperationException("the database is away");
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(UUID.Zero)));
+
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(UUID.Zero));
+            Assert.That(m_store.Item(m_shirt.ID).GroupOwned, Is.False);
+            Assert.That(m_memberLookups, Is.EqualTo(0), "no lookup to clear");
+        }
+
+        [Test]
+        public void AnUpdateThatDoesNotChangeTheGroupAsksNothing()
+        {
+            UUID group = UUID.Random();
+            InGroup(m_shirt, group, owned: true);
+            m_memberFailure = new InvalidOperationException("the database is away");
+
+            // A rename, and the whole item as a viewer sends it: the stored group and flag echoed back.
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("renamed") }));
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(group, true)));
+            AssertOk(Ais("PATCH", "item/" + m_box.ID, new OSDMap { ["name"] = OSD.FromString("renamed box") }));
+
+            Assert.That(m_memberLookups, Is.EqualTo(0), "the common update costs no query");
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo("renamed"));
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(group));
+        }
+
+        [Test]
+        public void AWornItemsGroupChangeUsesTheSameTestAndItsPermissionChangeIsStillRefused()
+        {
+            UUID member = UUID.Random();
+            UUID outsider = UUID.Random();
+            m_members.Add((m_agent, member));
+            m_worn.Add(m_box.ID);
+
+            AssertOk(Ais("PATCH", "item/" + m_box.ID, GroupPatch(member)));
+            Assert.That(m_store.Item(m_box.ID).GroupID, Is.EqualTo(member), "a worn item may be shared to a group the agent is in");
+
+            Ais("PATCH", "item/" + m_box.ID, GroupPatch(outsider));
+            Assert.That(m_store.Item(m_box.ID).GroupID, Is.EqualTo(member), "and not to one it is not in");
+
+            // A permission change on a worn item is refused; the two rule calls of one update ask the source at most once.
+            m_memberLookups = 0;
+            OSDMap both = GroupPatch(member);
+            ((OSDMap)both["permissions"])["group_mask"] = OSD.FromInteger(1);
+            Assert.That(Ais("PATCH", "item/" + m_box.ID, both).Status, Is.EqualTo(403), "no permission change while worn");
+            Assert.That(m_memberLookups, Is.LessThanOrEqualTo(1), "the answer is read once for the two checks of one update");
+            Assert.That(m_store.Item(m_box.ID).GroupPermissions, Is.EqualTo(0u));
+        }
+
+        [Test]
+        public void AMembershipLookupThatFailsRefusesTheGroupChangeAndNeverSetsTheGroup()
+        {
+            UUID group = UUID.Random();
+            m_members.Add((m_agent, group));   // a member, but it cannot be verified
+            m_memberFailure = new InvalidOperationException("Access denied for user 'secret-user' using password 'hunter2'");
+
+            using (LogCapture log = new LogCapture())
+            {
+                AisResult result = Ais("PATCH", "item/" + m_shirt.ID, GroupPatch(group, true));
+
+                Assert.That(result.Status, Is.EqualTo(503), "cannot verify: the call is refused, not allowed");
+                Assert.That(Map(result)["message"].AsString(), Does.Not.Contain("secret-user").And.Not.Contain("hunter2"));
+                Assert.That(log.All, Does.Contain(m_agent.ToString()).And.Contain(group.ToString()).And.Contain(m_shirt.ID.ToString()));
+                Assert.That(log.All, Does.Not.Contain("hunter2").And.Not.Contain("secret-user"), "ids and the exception's type only");
+            }
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(UUID.Zero), "nothing was stored");
+            Assert.That(m_store.Item(m_shirt.ID).GroupOwned, Is.False);
+        }
+
+        [Test]
+        public void ARefusedGroupChangeAppliesNoOtherField()
+        {
+            UUID group = UUID.Random();
+            m_memberFailure = new InvalidOperationException("away");
+            OSDMap body = GroupPatch(group);
+            body["name"] = OSD.FromString("not stored");
+
+            Assert.That(Ais("PATCH", "item/" + m_shirt.ID, body).Status, Is.EqualTo(503));
+
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo("shirt"), "the whole update is refused");
+        }
+
+        [Test]
+        public void WithNoMembershipSourceAChangeToAnotherGroupIsKept()
+        {
+            AisService without = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => m_worn, 1000);
+
+            AisResult result = without.Handle(new AisRequest
+            {
+                Method = "PATCH", AgentId = m_agent, SecureSessionId = m_session, Path = new[] { "item", m_shirt.ID.ToString() },
+                Body = GroupPatch(UUID.Random()),
+            });
+
+            Assert.That(result.Status, Is.EqualTo(200));
+            Assert.That(m_store.Item(m_shirt.ID).GroupID, Is.EqualTo(UUID.Zero));
         }
 
         [Test]
