@@ -11,7 +11,6 @@
     default_authentication_server="http://127.0.0.1:8002/"
     library_name="Library"
     library_location="./inventory/Libraries.xml"
-    database_provider="OpenSim.Data.MySQL.dll"
     database_connect="$HALCYON_CORE_CONNECTION"
     http_port="8002"
     http_ssl="False"

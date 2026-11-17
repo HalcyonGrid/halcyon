@@ -71,9 +71,8 @@ namespace Halcyon.Physics
         private const int CHECK_EXPIRED_KINEMATIC_FRAMES = (int) ((1.0f / TIMESTEP_IN_SECONDS) * 60.0f);
         private const int UPDATE_FPS_FRAMES = 30;
 
-        /// <summary>The configuration section; the PhysX engine's name is still read.</summary>
+        /// <summary>The configuration section. The PhysX engine's name is not read any more (ADR 0039).</summary>
         public const string CONFIG_SECTION = "Jolt";
-        public const string OLD_CONFIG_SECTION = "InWorldz.PhysxPhysics";
 
         private static readonly ILog m_log
             = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -258,15 +257,14 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Reads the engine settings. The section is [Jolt]; the PhysX engine's
-        /// [InWorldz.PhysxPhysics] is read if there is no [Jolt], so existing configuration
-        /// files keep their settings.
+        /// Reads the engine settings from the [Jolt] section. The PhysX engine's old section
+        /// is not read (ADR 0039); <c>ObsoleteSettings</c> warns about it at start-up.
         /// </summary>
         internal static JoltWorldLimits ReadSettings(Halcyon.Configuration.IConfigSource config)
         {
             JoltWorldLimits limits = new JoltWorldLimits();
 
-            Halcyon.Configuration.IConfig section = config == null ? null : (config.Configs[CONFIG_SECTION] ?? config.Configs[OLD_CONFIG_SECTION]);
+            Halcyon.Configuration.IConfig section = config == null ? null : config.Configs[CONFIG_SECTION];
 
             if (section != null)
             {
@@ -704,7 +702,6 @@ namespace Halcyon.Physics
                     delay |= CheckAddDelay(cmd, target);
                 }
 
-                //if (delay) m_log.DebugFormat("[InWorldz.PhysX] Delaying physics command pending command completion");
                 return delay;
             }
             else
@@ -771,7 +768,7 @@ namespace Halcyon.Physics
         {
             if (cmd1.AffectsMultiplePrims() != cmd2.AffectsMultiplePrims())
             {
-                m_log.ErrorFormat("[InWorldz.PhysxPhysics] Asked to check command targets for different command types!");
+                m_log.ErrorFormat("[Halcyon.Physics] Asked to check command targets for different command types!");
                 return false;
             }
 

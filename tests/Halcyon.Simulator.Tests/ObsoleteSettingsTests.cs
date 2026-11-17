@@ -87,11 +87,11 @@ namespace Halcyon.Simulator.Tests
         }
 
         [TestCase("Startup", "asset_database", "default")]
-        [TestCase("Startup", "AssetCache", "OpenSim.Framework.Communications.Cache.AssetCache")]
-        [TestCase("Startup", "clientstack_plugin", "OpenSim.Region.ClientStack.LindenUDP.dll")]
-        [TestCase("StandAlone", "inventory_plugin", "OpenSim.Data.SQLite.dll")]
-        [TestCase("StandAlone", "userDatabase_plugin", "OpenSim.Data.MySQL.dll")]
-        [TestCase("StandAlone", "asset_plugin", "OpenSim.Data.SQLite.dll")]
+        [TestCase("Startup", "AssetCache", "AssetCache")]
+        [TestCase("Startup", "clientstack_plugin", "ClientStack.dll")]
+        [TestCase("StandAlone", "inventory_plugin", "Data.SQLite.dll")]
+        [TestCase("StandAlone", "userDatabase_plugin", "Data.MySQL.dll")]
+        [TestCase("StandAlone", "asset_plugin", "Data.SQLite.dll")]
         [TestCase("Inventory", "inventory_plugin", "Halcyon.Data.Inventory.MySQL.dll")]
         [TestCase("StandAlone", "accounts_authenticate", "false")]
         [TestCase("StandAlone", "welcome_message", "Welcome to Halcyon")]
@@ -240,6 +240,47 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings[0], Does.Contain("docs/metrics.md"));
         }
 
+        /// <summary>The module names that carried the old product's name were renamed (ADR 0039), with no alias: the old key is ignored and the warning names the new one.</summary>
+        [TestCase("Setup_InWorldzChatLogModule", "Setup_ChatLogModule")]
+        [TestCase("Setup_InWorldzPhloxEngine", "Setup_PhloxEngine")]
+        [TestCase("Setup_InWorldzThoosa", "Setup_Thoosa")]
+        [TestCase("Setup_InWorldzVivoxVoice", "Setup_VivoxVoice")]
+        public void ARenamedModuleSettingIsIgnoredWithOneWarningThatNamesTheNewKey(string oldKey, string newKey)
+        {
+            Load("[Modules]\n" + oldKey + " = \"disabled\"\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Modules] " + oldKey + " is ignored").And.Contain(newKey).And.Contain("ADR 0039"));
+
+            _log.Clear();
+            Load("[Modules]\n" + newKey + " = \"disabled\"\n");
+            Assert.That(Warnings(" is ignored: "), Is.Empty, "the new key is the live one");
+        }
+
+        /// <summary>A whole section that was renamed or removed (ADR 0039): one warning for the section, whatever it holds, naming where its keys went.</summary>
+        [TestCase("InWorldz.Phlox", "[Phlox]")]
+        [TestCase("InWorldz.Thoosa", "[Thoosa]")]
+        [TestCase("InWorldz.PhysxPhysics", "[Jolt]")]
+        public void ARenamedSectionIsIgnoredWithOneWarningThatNamesTheNewSection(string oldSection, string newSection)
+        {
+            Load("[\"" + oldSection + "\"]\nsome_key = 1\nother_key = 2\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[" + oldSection + "] is ignored").And.Contain(newSection).And.Contain("ADR 0039"));
+        }
+
+        [TestCase("Phlox")]
+        [TestCase("Thoosa")]
+        [TestCase("Jolt")]
+        public void TheNewSectionNamesAreNotObsolete(string section)
+        {
+            Load("[" + section + "]\nsome_key = 1\n");
+
+            Assert.That(Warnings(" is ignored: "), Is.Empty);
+        }
+
         [Test]
         public void EachObsoleteKeyGetsItsOwnWarning()
         {
@@ -256,16 +297,33 @@ namespace Halcyon.Simulator.Tests
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the built-in defaults must not set any obsolete key");
         }
 
-        [TestCase("OpenSim.Data.MySQL.dll")]
-        [TestCase("OpenSim.Data.Null.dll")]
         [TestCase("mysql")]
         [TestCase("null")]
-        public void StoragePluginIsLiveAndTakesTheOldDllNamesWithoutAWarning(string value)
+        [TestCase("MySQL")]
+        [TestCase("Null")]
+        public void StoragePluginIsLiveAndTakesTheTwoKindsWithoutAWarning(string value)
         {
             ConfigSettings settings = Load("[Startup]\nstorage_plugin = \"" + value + "\"\n");
 
             Assert.That(settings.RegionStorageKind, Is.EqualTo(value));
+            Assert.That(ConfigSettings.StorageKindProblem(settings.RegionStorageKind), Is.Null);
             Assert.That(Warnings(" is ignored: "), Is.Empty);
+        }
+
+        /// <summary>
+        /// The old DLL names that <c>storage_plugin</c> used to take are removed (ADR 0039), not kept as aliases. A region that asked for the
+        /// null store by its old name must not quietly start a MySQL one (and the reverse), so the start-up stops and says what to write.
+        /// </summary>
+        [TestCase("OpenSim.Data.MySQL.dll")]
+        [TestCase("OpenSim.Data.Null.dll")]
+        [TestCase("sqlite")]
+        [TestCase("nullable")]
+        public void AnythingButTheTwoKindsStopsTheStartUpWithAReasonThatNamesBoth(string value)
+        {
+            string problem = ConfigSettings.StorageKindProblem(value);
+
+            Assert.That(problem, Does.Contain("[Startup] storage_plugin").And.Contain("\"mysql\"").And.Contain("\"null\"").And.Contain("ADR 0039"));
+            Assert.That(problem, Does.Not.Contain(value), "the value is not echoed");
         }
 
         [Test]

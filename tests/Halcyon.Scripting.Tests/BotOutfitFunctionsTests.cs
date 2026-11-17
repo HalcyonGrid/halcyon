@@ -36,7 +36,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void Setup()
         {
             var configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox");
+            configSource.AddConfig("Phlox");
             world = SceneHelper.CreateFullScene(9204, 1000, 1000);
             comms = (TestCommunicationsManager)world.CommsManager;
             engine = new MockScriptEngine(world, configSource);

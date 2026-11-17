@@ -36,7 +36,6 @@ namespace OpenSim.Framework
     public class AssetConfig:ConfigBase
     {
         public string DatabaseConnect = String.Empty;
-        public string DatabaseProvider = String.Empty;
         public uint HttpPort = ConfigSettings.DefaultAssetServerHttpPort;
         public string AssetSetsLocation = String.Empty;
 
@@ -49,9 +48,6 @@ namespace OpenSim.Framework
 
         public void loadConfigurationOptions()
         {
-            m_configMember.addConfigurationOption("database_provider", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "DLL for database provider", "OpenSim.Data.MySQL.dll", false);
-
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Database connection string", String.Empty, false);
 
@@ -67,9 +63,6 @@ namespace OpenSim.Framework
         {
             switch (configuration_key)
             {
-                case "database_provider":
-                    DatabaseProvider = (string) configuration_result;
-                    break;
                 case "database_connect":
                     DatabaseConnect = (string) configuration_result;
                     break;

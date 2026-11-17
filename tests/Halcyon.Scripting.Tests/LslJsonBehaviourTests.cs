@@ -31,7 +31,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public void OneTimeSetUp()
         {
             var configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox");
+            configSource.AddConfig("Phlox");
             world = SceneHelper.CreateScene(9002, 1000, 1000);
             api = new LSLSystemAPI(new MockScriptEngine(world, configSource), null, 0, UUID.Zero);
         }

@@ -59,12 +59,12 @@ namespace OpenSim.Region.Framework
         /// Creates the region and estate stores.
         /// </summary>
         /// <param name="storageKind">
-        /// "mysql" or "null". The names of the DLLs that used to be loaded for these
-        /// ("OpenSim.Data.MySQL.dll", "OpenSim.Data.Null.dll") are still accepted.
+        /// "mysql" or "null" (any case; anything else was refused when the configuration was read:
+        /// <see cref="OpenSim.Framework.ConfigSettings.StorageKindProblem"/>).
         /// </param>
         public StorageManager(string storageKind, string connectionstring, string estateconnectionstring)
         {
-            if (!String.IsNullOrEmpty(storageKind) && storageKind.IndexOf("null", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (!String.IsNullOrEmpty(storageKind) && String.Equals(storageKind.Trim(), "null", StringComparison.OrdinalIgnoreCase))
             {
                 // Nothing is persisted, and there is no estate store. For tests and throwaway regions.
                 m_log.Warn("[DATASTORE]: Using the null region store: nothing in this region will be saved");

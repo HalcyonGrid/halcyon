@@ -35,7 +35,6 @@ namespace OpenSim.Framework
     public class InventoryConfig:ConfigBase
     {
         public string DatabaseConnect = String.Empty;
-        public string DatabaseProvider = String.Empty;
         public string DefaultStartupMsg = String.Empty;
         public uint HttpPort = ConfigSettings.DefaultInventoryServerHttpPort;
         public string UserServerURL = String.Empty;
@@ -60,8 +59,6 @@ namespace OpenSim.Framework
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Default Asset Server URI",
                                                 "http://127.0.0.1:8003", false);
-            m_configMember.addConfigurationOption("database_provider", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "DLL for database provider", "OpenSim.Data.MySQL.dll", false);
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Database Connect String", String.Empty, false);
             m_configMember.addConfigurationOption("http_port", ConfigurationOption.ConfigurationTypes.TYPE_UINT32,
@@ -81,9 +78,6 @@ namespace OpenSim.Framework
                     break;
                 case "default_asset_server":
                     AssetServerURL = (string)configuration_result;
-                    break;
-                case "database_provider":
-                    DatabaseProvider = (string) configuration_result;
                     break;
                 case "database_connect":
                     DatabaseConnect = (string) configuration_result;

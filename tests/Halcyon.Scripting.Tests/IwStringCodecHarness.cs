@@ -38,7 +38,7 @@ namespace InWorldz.Phlox.Engine.Tests
         public IwStringCodecHarness(ushort port)
         {
             var configSource = new ConfigSource();
-            configSource.AddConfig("InWorldz.Phlox");
+            configSource.AddConfig("Phlox");
             world = SceneHelper.CreateScene(port, 1000, 1000);
             world.RegisterModuleInterface<IWorldComm>(new SilentWorldComm());
             world.EventManager.OnChatFromWorld += (sender, chat) =>

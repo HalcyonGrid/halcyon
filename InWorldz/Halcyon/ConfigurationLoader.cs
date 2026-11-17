@@ -313,8 +313,14 @@ namespace OpenSim
                 m_configSettings.See_into_region_from_neighbor = startupConfig.GetBoolean("see_into_this_sim_from_neighbor", true);
 
                 // The key used to name a DLL; it now chooses between the MySQL region store and the null one,
-                // and the old DLL names still do (StorageManager).
+                // and nothing else (the old DLL names are removed, ADR 0039).
                 m_configSettings.RegionStorageKind = startupConfig.GetString("storage_plugin");
+                string storageProblem = ConfigSettings.StorageKindProblem(m_configSettings.RegionStorageKind);
+                if (storageProblem != null)
+                {
+                    m_log.FatalFormat("[CONFIG] {0}", storageProblem);
+                    Environment.Exit(1);
+                }
 
                 m_configSettings.StorageConnectionString 
                     = startupConfig.GetString("storage_connection_string");

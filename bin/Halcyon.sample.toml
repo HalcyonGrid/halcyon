@@ -110,8 +110,8 @@
     # ##
 
     # Prim Storage
-    # "null" (or the old "OpenSim.Data.Null.dll") stores nothing, effectively disabling persistence:
-    # "mysql" (or the old "OpenSim.Data.MySQL.dll") backs up region prims to MySQL. This is the default.
+    # "null" stores nothing, effectively disabling persistence;
+    # "mysql" backs up region prims to MySQL. This is the default. Nothing else is accepted: the old DLL names were removed.
     #  To use MySQL storage, supply your own *_connection_string as this is
     #   only an example): note that the supplied account needs create
     #   privileges if you want it to auto-create needed tables.
