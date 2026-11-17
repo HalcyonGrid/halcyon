@@ -104,6 +104,13 @@ The service re-implements no rule.
   the storage returns null; the region's callers that catch and call it again let that exception escape (survey section 4). That is
   the region's to fix, and the service does not inherit it.
 
+*(Amended 2026-11-17, handoff brief 38 stage 4: the service has one more read of the core database, beside `avatarattachments`. When an
+item update sets a group other than the stored one, or the group-owned flag, `InventoryItemRules` asks whether the agent is in that
+group, and the service answers from `osgroupmembership` with one primary key lookup `(GroupID, AgentID)`, as the agent of the
+capability. There is no cache (the staleness bound is none, which is what ADR 0032 point 4 allows a service that holds no copy), the
+shared store is not used for it (the database is the truth), and a lookup that fails refuses the update with `503` and sets nothing.
+An update that does not change the group asks nothing. Before this the service had no membership source and kept the stored group.)*
+
 ### 4. Registration: Aperture's control protocol
 
 The region tells the service "capability X belongs to agent Y" and removes it when the agent leaves, exactly as it does with Aperture

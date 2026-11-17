@@ -52,6 +52,12 @@
     <Compile Include="../Halcyon.ImBridge.Tests/FakeInviteApi.cs" Link="Shared/ImBridge/FakeInviteApi.cs" />
   </ItemGroup>
 
+  <!-- The inventory service's membership lookup (brief 38 stage 4): one small class over the framework's data layer, run here against the real MySQL
+       (the service project is built first and not referenced as code, because its Program is an executable's). -->
+  <ItemGroup>
+    <Compile Include="../../OpenSim/Grid/InventoryServer/GroupMembership.cs" Link="Shared/InventoryServer/GroupMembership.cs" />
+  </ItemGroup>
+
   <!-- The viewer tests' balancer stand-in, used here for the offline message service's two copies. -->
   <ItemGroup>
     <Compile Include="../Halcyon.ViewerTests/RoundRobinProxy.cs" Link="Shared/RoundRobinProxy.cs" />

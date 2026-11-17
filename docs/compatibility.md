@@ -182,10 +182,19 @@ Reading the toolkit's source to build them showed the following; none of it is a
   flag, is always allowed; the flag is set only for a group the agent is in, and a group-owned item with no group is
   not group-owned. A change to a group the agent is not in is not made: the item keeps its stored group and flag
   together, the rest of the update applies, and the region logs it. The region asks the agent's own client
-  (`IsGroupMember`, as the rest of the region does). **The inventory service has no group service**, so it passes no
-  membership test and keeps the stored group and flag for any change to another group (clearing still works); a
-  group set from a viewer that uses AISv3 therefore does not take until the service has a membership source (an
-  owner's question, see the brief 28 review fixes).
+  (`IsGroupMember`, as the rest of the region does). **The inventory service asks the group data itself (behaviour change,
+  brief 38 stage 4):** it reads `osgroupmembership` in the core database, one primary key lookup on `(GroupID, AgentID)`
+  with the agent of the capability, and only when an AISv3 item update sets a group other than the stored one or sets the
+  group-owned flag (an update that does not touch the group, such as a rename or the viewer echoing the stored group, makes no
+  query). A member's group and flag take; a group the agent is not in (a stranger's, one the agent left, a group id of another
+  agent's group) is not set: the item keeps its group and flag, the rest of the update applies, and the service logs the ids at
+  Info. Clearing is always allowed and asks nothing. **There is no cache**: a member who leaves a group, or is ejected, is refused
+  by the next call on every copy of the service (the staleness bound is none; the region's own cache of its client's groups, up to
+  30 seconds, is a different check). **A lookup that cannot be made is a refusal, not a yes**: the whole update is answered `503`
+  with a fixed body, the log line has ids and the exception's type only, and nothing is stored; the viewer retries. A grid whose
+  inventory service has a `core_connection_string` that does not reach `osgroupmembership` (a separate inventory database with no
+  core string set) answers `503` to every such update: see [inventory/scaling.md](inventory/scaling.md). The groups' tables are the
+  website toolkit's too, and it writes `osgroupmembership`: a member the toolkit adds counts at once.
 - **The same rule applies to an object's group and to a task-inventory item's group (behaviour change).** The region's
   `ObjectGroup` handler (the object's group, owner only as before) and `UpdateTaskInventory` (the group of an item in a
   prim) used to set whatever group the packet named, so a modified client could set any group, one the agent is not in.
@@ -195,6 +204,14 @@ Reading the toolkit's source to build them showed the following; none of it is a
   rest of a task item's update applies. Neither packet carries a group-owned flag the region honours (the object
   has no such flag, and the region ignores the one in `UpdateTaskInventory`), so there is nothing more to check. Firestorm's
   group picker lists only the agent's groups, so a viewer user sees no change.
+- **Groups are on by default and need no setting; an unreachable group database stops the region (behaviour change, 2026-11-17, brief 38).** With no
+  `[Groups]` section, or `Enabled` unset, groups run (FlexiGroups, the `Native` provider) on `[Startup] core_connection_string`; before, the sample's
+  placeholder string made groups silently do nothing and a missing section ran a stub with one fake group. A region whose group database cannot be opened at
+  start-up now stops with one line that names the setting and the exception's type and never the connection string (set `[Groups] Enabled = false` to run
+  without groups); an unknown `Provider`, `Module` other than `FlexiGroups` (the stub module `Default` is removed) or `NativeProviderDBType` other than
+  `MySQL` is refused or turns groups off, with a line that says so. After start-up a database that goes away is an Error line once a minute and an alert
+  on the five actions that can answer ("Groups are temporarily unavailable. Please try again later."); a read shows nothing. `PriceGroupCreate` of 0 or
+  below, `-1` included, is free; only above 0 charges. [groups.md](groups.md).
 - **Group checks that follow the viewer's meaning of each power (behaviour change, 2026-11-17, brief 38 stage 3).** A viewer's own
   group floater already stops these; the region now stops a client that does not. (1) The notice list is for a member whose roles have
   "Receive Notices and View Notice History" (`ReceiveNotices`; the Everyone role has it by default) or a god; a notice's detail needs the
@@ -244,13 +261,14 @@ Reading the toolkit's source to build them showed the following; none of it is a
   message of dialog 210 ("drop this group") is ignored. (6) A notice is stored under the sender's authenticated name, not the name in the message.
   (7) Group names, role names, titles and descriptions, notice subjects and the sender's name are written as one line without control, format
   (bidi override, zero width), unpaired surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines and lose
-  the rest. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
+  the rest. The one format character kept is the zero width joiner (U+200D), and only between two ordinary characters, so an emoji sequence
+  (a family, a heart on fire) survives whole; a joiner at an end, doubled, or beside another format or control character is dropped. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
   refused role or invitation says why). **Making a group is not limited** by number or by rate (the owner's choice); a resident can found up to the
   100 groups anyone can be in.
 - **An instant message to an avatar who is logging out is stored offline, not dropped (bug fix, brief 38 review).** The region marks an agent
   offline in the grid before it takes the presence out of its scene, and a message sent in that moment was handed to the closing client, which
   dropped it, and reported delivered. The message transfer module's two local lookups and the groups module skip a client whose `IsActive` is false,
-  so the message goes on to the grid and, there being nobody, to the offline store. A group notice's time stamp is the database's clock too
+  so the message goes on to the grid and, there being nobody, to the offline store. The same holds for a message that arrives from another region (`grid_instant_message`): for a root presence whose client is closing the handler now answers `FALSE` and hands nothing on, so the sending region looks the agent up again and the message ends in the offline store. A group notice's time stamp is the database's clock too
   (`UNIX_TIMESTAMP()` in the insert), the expiry settings are limited to 0 to 3650 days (anything else is the default), and the purge deletes 500 rows
   a statement so that it does not hold locks against the inserts.
 - **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for

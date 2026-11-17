@@ -112,17 +112,25 @@ namespace Halcyon.InventoryServer
         private readonly ICheckedInventoryStorage m_storage;
         private readonly InventoryFolderImpl m_library;
         private readonly Func<UUID, ICollection<UUID>> m_wornItems;
+        private readonly Func<UUID, UUID, bool> m_isGroupMember;
         private readonly int m_maxObjects;
 
         /// <param name="storage">The checked inventory storage.</param>
         /// <param name="library">The library, or null for none.</param>
         /// <param name="wornItems">The item IDs an agent's stored attachment list names (<c>avatarattachments</c>). Throws when it cannot be read.</param>
         /// <param name="maxObjects">The most folders, items and links one fetch answers; more is 403, and the viewer asks again with less depth.</param>
-        public AisService(ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<UUID, ICollection<UUID>> wornItems, int maxObjects)
+        /// <param name="isGroupMember">
+        /// Whether an agent is in a group, from the group data in the core database (<see cref="GroupMembership"/>): asked only when an item
+        /// update sets a group other than the stored one, or the group-owned flag, and never cached. It throws when it cannot tell, and the
+        /// update is then refused with 503. With none (null) a change to another group is not made: the stored group is kept.
+        /// </param>
+        public AisService(ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<UUID, ICollection<UUID>> wornItems, int maxObjects,
+            Func<UUID, UUID, bool> isGroupMember = null)
         {
             m_storage = storage ?? throw new ArgumentNullException(nameof(storage));
             m_library = library;
             m_wornItems = wornItems ?? (agent => Array.Empty<UUID>());
+            m_isGroupMember = isGroupMember;
             m_maxObjects = maxObjects;
         }
 
@@ -241,6 +249,48 @@ namespace Halcyon.InventoryServer
 
         /// <summary>The body of a 503 for a write the store did not complete; fixed, so it carries nothing of the store.</summary>
         private const string WriteNotCompleted = "The inventory store did not complete the change.";
+
+        /// <summary>The body of a 503 for an update whose group the service could not check; fixed.</summary>
+        private const string GroupNotVerified = "The group membership could not be checked. Try again.";
+
+        /// <summary>The membership source threw: carries the group asked about, and the cause (never put in a log line or an answer).</summary>
+        private sealed class GroupLookupFailed : Exception
+        {
+            public readonly UUID Group;
+
+            public GroupLookupFailed(UUID group, Exception cause) : base("The group membership lookup failed.", cause)
+            {
+                Group = group;
+            }
+        }
+
+        /// <summary>
+        /// The membership test one update gives the rules: asks the source as the request's agent (never as a name or an id from the
+        /// request body), at most once for each group, and turns any failure into <see cref="GroupLookupFailed"/>. Null with no source.
+        /// </summary>
+        private Func<UUID, bool> GroupTest(UUID agentId)
+        {
+            if (m_isGroupMember == null)
+                return null;
+
+            Dictionary<UUID, bool> answers = new Dictionary<UUID, bool>();
+            return group =>
+            {
+                bool member;
+                if (answers.TryGetValue(group, out member))
+                    return member;
+                try
+                {
+                    member = m_isGroupMember(agentId, group);
+                }
+                catch (Exception e)
+                {
+                    throw new GroupLookupFailed(group, e);
+                }
+                answers[group] = member;
+                return member;
+            };
+        }
 
         /// <summary>The store did not report the increment a write must make (a folder gone since the check): the write did nothing.</summary>
         private sealed class WriteFailed : Exception
@@ -979,9 +1029,24 @@ namespace Halcyon.InventoryServer
                 return AisResult.Error(404, "No such item: " + itemId);
 
             InventoryItemBase requested = AisLlsd.ApplyItemFields(stored, body);
-            InventoryItemUpdate decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, requested, false);
-            if (decided.PermissionsChanged && m_wornItems(request.AgentId).Contains(itemId))
-                decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, requested, true);
+
+            // The rules ask whether the agent is in a group only when this request changes the item's group or sets the group-owned flag,
+            // so an ordinary update costs no query. The answer is read once for the two rule calls below. A lookup that cannot tell is not
+            // an answer: the whole update is refused (503), so a group is never set on a guess.
+            Func<UUID, bool> isMember = GroupTest(request.AgentId);
+            InventoryItemUpdate decided;
+            try
+            {
+                decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, requested, false, isMember);
+                if (decided.PermissionsChanged && m_wornItems(request.AgentId).Contains(itemId))
+                    decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, requested, true, isMember);
+            }
+            catch (GroupLookupFailed e)
+            {
+                // Ids and the exception's type only: a database exception's text can name the server or the account.
+                m_log.ErrorFormat("[AIS]: Could not verify that {0} is in group {1}, so the update of item {2} was refused: {3}", request.AgentId, e.Group, itemId, e.InnerException.GetType().Name);
+                return AisResult.Error(503, GroupNotVerified);
+            }
 
             if (decided.Refused.HasValue)
             {
@@ -990,10 +1055,10 @@ namespace Halcyon.InventoryServer
                 return AisResult.Refused(403, message, AisLlsd.Item(stored));
             }
 
-            // The service has no group service to ask, so it passes no membership test and the rules keep the item's group and
-            // group-owned flag when a change to another group is asked for (clearing them is allowed).
+            // A group the agent is not in (or, with no membership source, any other group) is not set: the rules keep the item's group and
+            // group-owned flag, and the rest of the update is applied. Clearing them is always allowed.
             if (decided.GroupKept)
-                m_log.InfoFormat("[AIS]: {0} asked to change the group of item {1}; it cannot be verified here, so the item keeps its group", request.AgentId, itemId);
+                m_log.InfoFormat("[AIS]: {0} asked to set a group or the group-owned flag on item {1}; the agent is not in that group, so the item keeps its group", request.AgentId, itemId);
 
             InventoryItemBase item = decided.Item;
 

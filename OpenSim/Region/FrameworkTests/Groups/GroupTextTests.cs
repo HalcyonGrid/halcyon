@@ -35,6 +35,61 @@ namespace Halcyon.Region.Tests.Groups
         }
 
         [Test]
+        public void AZeroWidthJoinerBetweenTwoCharactersKeepsAnEmojiSequenceWhole()
+        {
+            const string family = "\U0001F468\u200D\U0001F469\u200D\U0001F467";      // man, woman, girl
+            const string heartOnFire = "\u2764\uFE0F\u200D\U0001F525";                // heart, variation selector, joiner, fire
+            const string flagged = "\U0001F3F3\uFE0F\u200D\U0001F308";                // white flag, joiner, rainbow
+            foreach (string sequence in new[] { family, heartOnFire, flagged })
+            {
+                Assert.That(GroupText.Name("Team " + sequence + "!"), Is.EqualTo("Team " + sequence + "!"), "in a name");
+                Assert.That(GroupText.Body("one\n" + sequence + "\ntwo"), Is.EqualTo("one\n" + sequence + "\ntwo"), "in a body");
+            }
+        }
+
+        [TestCase("\u200Da", "a", Description = "at the start: nothing before it")]
+        [TestCase("a\u200D", "a", Description = "at the end: nothing after it")]
+        [TestCase("a\u200D\u200Db", "ab", Description = "two in a row: each has a format character beside it")]
+        [TestCase("a\u200B\u200Db", "ab", Description = "after a zero width space")]
+        [TestCase("a\u200D\u200Bb", "ab", Description = "before a zero width space")]
+        [TestCase("a\u202E\u200Db", "ab", Description = "after a bidi override")]
+        [TestCase("a\u200D\u0007b", "ab", Description = "before a control character")]
+        [TestCase("a\u200D\uE000b", "ab", Description = "before a private use character")]
+        [TestCase("a\u200D\u2028b", "ab", Description = "before a line separator")]
+        public void AZeroWidthJoinerWithoutTwoOrdinaryCharactersAroundItIsStillDropped(string typed, string stored)
+        {
+            Assert.That(GroupText.Name(typed), Is.EqualTo(stored));
+            Assert.That(GroupText.Body(typed), Is.EqualTo(stored));
+        }
+
+        [Test]
+        public void AZeroWidthJoinerBesideAnUnpairedSurrogateIsDropped()
+        {
+            // Not a TestCase: the test adapter mangles a lone surrogate in an attribute.
+            Assert.That(GroupText.Name("a\u200D\uD800b"), Is.EqualTo("ab"), "before one");
+            Assert.That(GroupText.Name("\uD800\u200Db"), Is.EqualTo("b"), "after one");
+            Assert.That(GroupText.Name("a\uDC00\u200Db"), Is.EqualTo("ab"), "after a lone low surrogate");
+        }
+
+        [Test]
+        public void AJoinerNextToANewlineInABodyIsDropped()
+        {
+            Assert.That(GroupText.Body("a\u200D\nb"), Is.EqualTo("a\nb"));
+            Assert.That(GroupText.Body("a\n\u200Db"), Is.EqualTo("a\nb"));
+        }
+
+        [TestCase("a\u200Cb", "ab", Description = "zero width non-joiner")]
+        [TestCase("a\u200Eb", "ab", Description = "left-to-right mark")]
+        [TestCase("a\u2060b", "ab", Description = "word joiner")]
+        [TestCase("a\u00ADb", "ab", Description = "soft hyphen")]
+        [TestCase("a\u2066b", "ab", Description = "left-to-right isolate")]
+        [TestCase("a\u061Cb", "ab", Description = "Arabic letter mark")]
+        public void EveryOtherFormatCharacterIsStillDroppedBetweenOrdinaryOnes(string typed, string stored)
+        {
+            Assert.That(GroupText.Name(typed), Is.EqualTo(stored));
+        }
+
+        [Test]
         public void ALoneSurrogateIsDroppedAndAnEmojiPairIsKept()
         {
             Assert.That(GroupText.Name("a\uD800b"), Is.EqualTo("ab"), "a high surrogate with no low one");

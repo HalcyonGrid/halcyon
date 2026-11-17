@@ -120,6 +120,10 @@ namespace Halcyon.InventoryServer
 
             WornAttachments worn = new WornAttachments(settings.EffectiveCoreConnectionString);
 
+            // Group membership, for an item's group (brief 38): read from the core database on every check that needs it, never cached, so
+            // any copy answers any call and a member who leaves is refused at once. The core string must reach osgroupmembership.
+            GroupMembership membership = new GroupMembership(settings.EffectiveCoreConnectionString);
+
             // The grid's shared store (ADR 0034) when [SharedStore] names one: every copy of this service then answers for every
             // registration. With none, this process keeps them itself, which is right for one copy only. A problem with the store
             // (a password in a file, a server that cannot be reached) is fatal with its message, which never holds the connection.
@@ -144,7 +148,7 @@ namespace Halcyon.InventoryServer
             try
             {
                 using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
-                using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems, registrations))
+                using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems, registrations, membership.IsMember))
                 using (new ShutdownSignals(signal =>
                 {
                     m_log.InfoFormat("[INVENTORY SERVER]: {0} received, stopping", signal);

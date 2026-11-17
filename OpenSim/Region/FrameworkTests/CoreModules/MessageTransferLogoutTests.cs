@@ -1,7 +1,10 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using InWorldz.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
+using XmlRpcCore;
 using OpenSim.Framework;
 using OpenSim.Region.CoreModules.Avatar.InstantMessage;
 using OpenSim.Region.Framework.Scenes;
@@ -19,6 +22,12 @@ namespace Halcyon.Region.Tests.CoreModules
         private sealed class Probe : MessageTransferModule
         {
             public void Use(Scene scene) { m_Scenes.Add(scene); }
+
+            /// <summary>What another region's grid_instant_message call reaches: the handler the HTTP server registers.</summary>
+            public XmlRpcResponse Receive(Hashtable data)
+            {
+                return processXMLRPCGridInstantMessage(new XmlRpcRequest("grid_instant_message", new ArrayList { data }), null);
+            }
         }
 
         private const ushort ScenePort = 9394;
@@ -43,10 +52,10 @@ namespace Halcyon.Region.Tests.CoreModules
             SceneHelper.TearDownScene(m_scene);
         }
 
-        private MockClientAPI Present(bool active)
+        private MockClientAPI Present(bool active, bool root = false)
         {
             MockClientAPI client = new MockClientAPI { AgentId = UUID.Random(), Scene = m_scene, IsActiveOverride = active };
-            ScenePresence presence = new ScenePresence(m_scene, 256f, client) { UUID = client.AgentId, LocalId = m_nextLocalId++ };
+            ScenePresence presence = new ScenePresence(m_scene, 256f, client) { UUID = client.AgentId, LocalId = m_nextLocalId++, IsChildAgent = !root };
             m_scene.Entities.Add(presence);
             return client;
         }
@@ -76,6 +85,44 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(client.InstantMessages, Is.Empty, "a closing client would drop it");
             Assert.That(m_undelivered, Has.Count.EqualTo(1), "it is undelivered, which is what the offline store listens for");
+        }
+
+        private static Hashtable FromAnotherRegion(MockClientAPI client)
+        {
+            return new Hashtable
+            {
+                ["from_agent_id"] = UUID.Random().ToString(), ["to_agent_id"] = client.AgentId.ToString(), ["im_session_id"] = UUID.Random().ToString(),
+                ["timestamp"] = "0", ["from_agent_name"] = "Sender Resident", ["message"] = "hello", ["dialog"] = Convert.ToBase64String(new[] { (byte)InstantMessageDialog.MessageFromAgent }),
+                ["from_group"] = "FALSE", ["offline"] = Convert.ToBase64String(new byte[] { 1 }), ["parent_estate_id"] = "1", ["position_x"] = "1", ["position_y"] = "1", ["position_z"] = "1",
+                ["region_id"] = UUID.Random().ToString(), ["binary_bucket"] = "",
+            };
+        }
+
+        [Test]
+        public void AMessageArrivingFromAnotherRegionIsHandedOnForAnActiveClient()
+        {
+            MockClientAPI client = Present(true, root: true);
+            List<GridInstantMessage> incoming = new List<GridInstantMessage>();
+            m_scene.EventManager.OnIncomingInstantMessage += incoming.Add;
+
+            Hashtable answer = (Hashtable)m_transfer.Receive(FromAnotherRegion(client)).Value;
+
+            Assert.That(answer["success"], Is.EqualTo("TRUE"));
+            Assert.That(incoming, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void AMessageArrivingFromAnotherRegionForAClosingClientIsAnsweredFalseAndNotHandedOn()
+        {
+            MockClientAPI client = Present(false, root: true);
+            List<GridInstantMessage> incoming = new List<GridInstantMessage>();
+            m_scene.EventManager.OnIncomingInstantMessage += incoming.Add;
+
+            Hashtable answer = (Hashtable)m_transfer.Receive(FromAnotherRegion(client)).Value;
+
+            Assert.That(answer["success"], Is.EqualTo("FALSE"), "the sending region then looks the agent up again, and the message goes to the offline store if nobody has them");
+            Assert.That(incoming, Is.Empty, "no module is handed a message for a client that is closing");
+            Assert.That(client.InstantMessages, Is.Empty);
         }
     }
 }

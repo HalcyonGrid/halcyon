@@ -80,7 +80,14 @@ Each line is one thing to try and what "works" means.
 
 - [ ] **Local chat** is heard by the second viewer, at say, whisper and shout range.
 - [ ] **IM** both ways; an IM sent while the other is offline arrives at its next login (harness: `tests/Halcyon.ViewerTests/OfflineMessageTests.cs`: awkward text and order, a friendship offer, no lure stored, an expired row never delivered, a failed acknowledgement keeps the message).
-- [ ] **Group chat:** create a group, invite the other avatar, hold a group chat, leave.
+- [ ] **Groups** (the harness covers each of these without a viewer: `tests/Halcyon.ViewerTests/GroupTests.cs` with members in two simulator processes, `GroupLifecycleTests` and `GroupNoticeTests` for the checks, `AisTests` for an item's group; the checklist is for what only a real Firestorm shows). With the audio turned off if the viewer crashes in FMOD:
+  - **Create** a group (floater, Groups, Create): it appears in your list with you as owner, in the Owners role.
+  - **Invite** the second avatar (Roles tab, Invite): they get the invitation, accept it, and appear in your member list.
+  - **Notice with an attachment:** Notices tab, New Notice, drag an item in, send: the second avatar gets the notice and can Open Attachment; the item lands in their inventory; the notice is in the list for members only.
+  - **Group chat:** both open the group's chat, each sends a line, both see both; the second avatar closes the tab and stops hearing it; a member in another region (teleport them) still gets it.
+  - **Role edit:** make a role with a power (Roles tab, Roles, New), assign it, change the power; the other avatar's floater updates within a few seconds while in the same region (a member in another region sees it at their next login or region crossing: [groups.md](groups.md)); a member without the power cannot use it.
+  - **Share an item with a group:** in inventory, an item's properties, Share with group: it takes for a group you are in (Firestorm 7 through AISv3), and does not for one you left.
+  - **Leave** the group.
 
 ### World
 
