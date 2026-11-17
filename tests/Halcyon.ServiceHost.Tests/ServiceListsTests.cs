@@ -107,16 +107,25 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
-        public void TheComposeFilesTellTheOfflineServiceItsDefaultTokenIsATestTokenAndTheSwitchIsDocumented()
+        public void TheComposeFilesAreStrictByDefaultAndTheirPublishedTestTokenStartsTheServiceStrictly()
         {
             foreach (string file in new[] { "compose.yaml", "compose.dev.yaml" })
             {
                 string block = ComposeBlock(Read("deploy", "compose", file), "offlinemessages");
                 Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}"), file);
-                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-true}"), file + ": the default is a test token, said so at every start");
+
+                // The waiver is opt in: an operator who sets a weak token of their own and says nothing else is refused, not waved through.
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}"), file + ": strict by default");
+
+                // The default token of the files is the one the strict check must accept, or the test grid would not start with the waiver off.
+                string token = Regex.Match(block, "OFFLINE_TOKEN:-([^}]+)\\}").Groups[1].Value;
+                Assert.That(token, Is.Not.Empty, file);
+                Assert.That(new TestSettings { Token = token, AllowTestToken = false }.Problems(), Is.Empty, file + ": the Compose test token passes the strict check");
             }
 
-            Assert.That(Read("deploy", "compose", "README.md"), Does.Contain("HALCYON_ALLOW_TEST_TOKENS"));
+            string readme = Read("deploy", "compose", "README.md");
+            Assert.That(readme, Does.Contain("HALCYON_ALLOW_TEST_TOKENS"));
+            Assert.That(Regex.IsMatch(readme, "HALCYON_ALLOW_TEST_TOKENS` \\| `false`"), Is.True, "the README gives the default as false");
         }
 
         [Test]
