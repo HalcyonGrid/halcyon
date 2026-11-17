@@ -376,6 +376,101 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(await registry.FindAsync(UUID.Random()), Is.Null, "the slots came back");
         }
 
+        // ----- a read in flight while this copy registers or removes the same capability (review item 4) --------------------
+
+        /// <summary>Reads the inner store at once, then holds the answer until the test lets it go: the read has "happened", its result arrives late.</summary>
+        private sealed class LateAnswerStore : IRegistrationStore
+        {
+            private readonly IRegistrationStore m_inner;
+            private TaskCompletionSource<bool> m_gate;
+            private readonly TaskCompletionSource<bool> m_read = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public LateAnswerStore(IRegistrationStore inner) { m_inner = inner; }
+
+            /// <summary>The next read's answer is held until <see cref="Release"/>.</summary>
+            public void HoldNextRead() { m_gate = m_held = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); }
+
+            public Task ReadHappened { get { return m_read.Task; } }
+
+            public void Release() { m_held.TrySetResult(true); }
+
+            private TaskCompletionSource<bool> m_held;
+
+            public Task SetAsync(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan lease) { return m_inner.SetAsync(capabilityId, agentId, secureSessionId, lease); }
+
+            public Task RemoveAsync(UUID capabilityId) { return m_inner.RemoveAsync(capabilityId); }
+
+            public async Task<StoredRegistration> GetAsync(UUID capabilityId)
+            {
+                StoredRegistration read = await m_inner.GetAsync(capabilityId);
+                TaskCompletionSource<bool> gate = m_gate;
+                if (gate != null)
+                {
+                    m_gate = null;
+                    m_read.TrySetResult(true);
+                    await gate.Task;
+                }
+                return read;
+            }
+        }
+
+        [Test]
+        public async Task ARemovalThatHappensWhileAReadIsInFlightIsNotUndoneWhenTheReadArrives()
+        {
+            LateAnswerStore late = new LateAnswerStore(m_store);
+            CapabilityRegistry copy = new CapabilityRegistry(late, Lease, CacheFor, m_time);
+            UUID cap = UUID.Random();
+            await copy.AddAsync(cap, UUID.Random(), UUID.Random());
+            m_time.Advance(CacheFor);                                   // due a refresh
+
+            late.HoldNextRead();
+            Task<CapabilityGrant> finding = copy.FindAsync(cap);        // reads the registration, which is still there
+            await late.ReadHappened;
+            await copy.RemoveAsync(cap);                                // the viewer logs out: REMCAP on this copy
+            late.Release();
+            await finding;
+
+            Assert.That(copy.CachedCount, Is.EqualTo(0), "the late answer was not installed over the removal");
+            Assert.That(await copy.FindAsync(cap), Is.Null, "and it is gone for the next request too");
+        }
+
+        [Test]
+        public async Task ARegistrationForAnotherAgentThatHappensWhileAReadIsInFlightIsNotOverwrittenByTheOldAnswer()
+        {
+            LateAnswerStore late = new LateAnswerStore(m_store);
+            CapabilityRegistry copy = new CapabilityRegistry(late, Lease, CacheFor, m_time);
+            UUID cap = UUID.Random(), oldAgent = UUID.Random(), newAgent = UUID.Random(), session = UUID.Random();
+            await copy.AddAsync(cap, oldAgent, session);
+            m_time.Advance(CacheFor);
+
+            late.HoldNextRead();
+            Task<CapabilityGrant> finding = copy.FindAsync(cap);        // reads the old agent's registration
+            await late.ReadHappened;
+            await copy.AddAsync(cap, newAgent, session);                // the region re-registers it for another agent
+            late.Release();
+            await finding;
+
+            CapabilityGrant now = await copy.FindAsync(cap);
+            Assert.That(now.AgentId, Is.EqualTo(newAgent), "the old agent's answer did not replace the new registration in the cache");
+        }
+
+        [Test]
+        public async Task AnUnknownAnswerThatArrivesAfterARegistrationDoesNotHideIt()
+        {
+            LateAnswerStore late = new LateAnswerStore(m_store);
+            CapabilityRegistry copy = new CapabilityRegistry(late, Lease, CacheFor, m_time);
+            UUID cap = UUID.Random();
+
+            late.HoldNextRead();
+            Task<CapabilityGrant> finding = copy.FindAsync(cap);        // the store has nothing yet
+            await late.ReadHappened;
+            await copy.AddAsync(cap, UUID.Random(), UUID.Random());
+            late.Release();
+            await finding;
+
+            Assert.That(await copy.FindAsync(cap), Is.Not.Null, "the 'unknown' answer was not remembered over the registration");
+        }
+
         // ----- while the store cannot be reached (decision 6.5) ------------------------------------------------------------
 
         [Test]

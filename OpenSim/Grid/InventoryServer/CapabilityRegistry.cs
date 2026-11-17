@@ -170,7 +170,10 @@ namespace Halcyon.InventoryServer
     /// <see cref="MaxMissesPerSecond"/> started each second; beyond either the call throws <see cref="RegistryBusyException"/> (the
     /// endpoints answer 503 with Retry-After 1) and the store is not touched. Cached hits, refreshes of known entries and health are
     /// not affected.</item>
-    /// <item>The copy that takes an ADDCAP or REMCAP updates or drops its own entry at once.</item>
+    /// <item>The copy that takes an ADDCAP or REMCAP updates or drops its own entry when the call finishes, and a read of the store that
+    /// was already in flight for that capability is not installed over it (a per-capability generation, striped). So the receiving
+    /// copy honours a removal from the moment the REMCAP's answer is sent, except for a request that began before it, which may be
+    /// answered once from the old entry.</item>
     /// <item>While the store cannot be reached, an entry is served until the lease the store gave it would have ended; for any
     /// other capability, and for ADDCAP and REMCAP, the call throws <see cref="SharedStoreUnavailableException"/> (the endpoints
     /// answer 503 with Retry-After 5). One warning per outage, and one line when it ends.</item>
@@ -284,6 +287,7 @@ namespace Halcyon.InventoryServer
             }
 
             NoteRecovery();
+            Interlocked.Increment(ref m_generations[StripeOf(capabilityId)]);
             m_unknown.Remove(capabilityId);
             Install(capabilityId, agentId, secureSessionId, m_lease, m_time.GetTimestamp());
         }
@@ -302,6 +306,13 @@ namespace Halcyon.InventoryServer
             {
                 NoteOutage();
                 throw;
+            }
+            finally
+            {
+                // After the store call, so a read that began before it finished is not installed; and the entry once more, in case one
+                // that had already passed its check installed it in between.
+                Interlocked.Increment(ref m_generations[StripeOf(capabilityId)]);
+                m_entries.Remove(capabilityId);
             }
 
             NoteRecovery();
@@ -327,6 +338,10 @@ namespace Halcyon.InventoryServer
             if (miss && !TryEnterMiss())
                 throw new RegistryBusyException();
 
+            // What this copy registers or removes for this capability while the read is in flight must not be undone by the read's older
+            // answer: the generation says whether anything was (see m_generations).
+            int generation = Volatile.Read(ref m_generations[StripeOf(capabilityId)]);
+
             StoredRegistration found;
             try
             {
@@ -348,6 +363,13 @@ namespace Halcyon.InventoryServer
             }
 
             NoteRecovery();
+            if (Volatile.Read(ref m_generations[StripeOf(capabilityId)]) != generation)
+            {
+                // An ADDCAP or REMCAP for this capability (or one that shares its stripe) finished while the read was in flight: the
+                // answer may be older than it, so it is neither installed nor remembered. What the cache holds now is what that call left.
+                return m_entries.TryGet(capabilityId, out Entry current) ? current.Grant : null;
+            }
+
             now = m_time.GetTimestamp();
             if (found == null)
             {
@@ -358,6 +380,21 @@ namespace Halcyon.InventoryServer
             }
 
             return Install(capabilityId, found.AgentId, found.SecureSessionId, found.Remaining, now);
+        }
+
+        private const int Stripes = 256;
+
+        /// <summary>
+        /// Per capability (striped: a hash of its id, 256 counters), how many times this copy has registered or removed it. A read of the
+        /// store installs its answer only if the counter did not move while it was in flight, so a REMCAP or a re-registration for
+        /// another agent that finishes first is never overwritten by the older answer. Another copy's change is not seen this way; that
+        /// is what the cache life bounds.
+        /// </summary>
+        private readonly int[] m_generations = new int[Stripes];
+
+        private static int StripeOf(UUID capabilityId)
+        {
+            return (capabilityId.GetHashCode() & 0x7fffffff) % Stripes;
         }
 
         /// <summary>Takes a slot for a miss read: false (and no slot held) when too many are in flight or too many started this second.</summary>
