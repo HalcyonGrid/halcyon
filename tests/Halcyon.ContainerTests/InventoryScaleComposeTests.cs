@@ -16,8 +16,9 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The scale overlay (deploy/compose/compose.inventory-scale.yaml, ADR 0032, ADR inventory/0003): MySQL, two copies of the
-    /// inventory service and HAProxy in front of them, nothing else. It runs under a project name of its own and publishes the
+    /// The scale overlay (deploy/compose/compose.inventory-scale.yaml, ADR 0032, ADR 0034, ADR inventory/0003 as amended): MySQL, the
+    /// valkey service the two copies keep their registrations in, two copies of the inventory service and HAProxy in front of
+    /// them (a viewer front, and a control front the regions send to), nothing else. It runs under a project name of its own and publishes the
     /// balancer on a free port (HALCYON_INVENTORY_PORT), so it can run while another grid holds 8004 and the other default ports.
     /// Both copies answer through the balancer; a copy that is stopped leaves the rotation before it closes, so not one
     /// request fails; it exits 0 after its drain.
@@ -50,8 +51,8 @@ namespace Halcyon.ContainerTests
             m_savedPort = Environment.GetEnvironmentVariable("HALCYON_INVENTORY_PORT");
             Environment.SetEnvironmentVariable("HALCYON_INVENTORY_PORT", m_port.ToString());
 
-            // Only the services the overlay is about: MySQL, the schema, the two copies and the balancer.
-            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "inventoryserver-1", "inventoryserver-2", "inventory-lb");
+            // Only the services the overlay is about: MySQL, the schema, the shared store, the two copies and the balancer.
+            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "valkey", "inventoryserver-1", "inventoryserver-2", "inventory-lb");
             Assert.That(up.ExitCode, Is.EqualTo(0),
                 "docker compose up --wait failed (are the images built with `mise run images:build`?)\n" + up.Output + "\n" + Logs());
         }
@@ -70,7 +71,7 @@ namespace Halcyon.ContainerTests
             ProcessResult ps = Compose(TimeSpan.FromSeconds(30), "ps", "-a", "--format", "{{.Service}} {{.Health}}");
             string[] lines = ps.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => Regex.Replace(l, "\u001b\\[[0-9;?]*[A-Za-z]", "").Trim()).ToArray();
 
-            foreach (string name in new[] { "inventoryserver-1", "inventoryserver-2", "inventory-lb" })
+            foreach (string name in new[] { "inventoryserver-1", "inventoryserver-2", "inventory-lb", "valkey" })
                 Assert.That(lines, Has.Some.EqualTo(name + " healthy"), ps.Output + "\n" + Logs(name));
             Assert.That(lines.Any(l => l.StartsWith("inventoryserver ")), Is.False, "the single copy is not part of this grid");
         }
@@ -162,12 +163,90 @@ namespace Halcyon.ContainerTests
             Assert.That(back, Is.True, "the restarted copy rejoined the rotation within a minute\n" + Logs("inventory-lb"));
         }
 
+        [Test, Order(4)]
+        public async Task ACapabilityRegisteredThroughTheControlFrontIsAnsweredByBothCopiesAndSurvivesTheStoreRestartingAndIsRestoredByTheNextRenewal()
+        {
+            const string token = "halcyon-test-inventory-token";   // the compose file's throwaway
+            string cap = Guid.NewGuid().ToString(), agent = Guid.NewGuid().ToString(), session = Guid.NewGuid().ToString();
+
+            // The region's call: one URL, the balancer's control front (not published, so from inside the balancer's container).
+            Assert.That(ControlCall("ADDCAP/" + token + "/" + cap + "/" + agent + "/" + session), Is.True, "ADDCAP through the control front\n" + Logs());
+
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+            {
+                // Round-robin over two copies: 40 requests, and each copy had a good share of answers for a capability only one call registered.
+                Dictionary<string, int> before = ServedByCopy();
+                for (int i = 0; i < 40; i++)
+                {
+                    using (HttpResponseMessage known = await Fetch(client, cap))
+                        Assert.That((int)known.StatusCode, Is.EqualTo(200), "any copy answers a capability one ADDCAP registered (the store, not fan-out)");
+                }
+                Dictionary<string, int> after = ServedByCopy();
+                Assert.That(after["inventoryserver-1"] - before.GetValueOrDefault("inventoryserver-1"), Is.GreaterThanOrEqualTo(10));
+                Assert.That(after["inventoryserver-2"] - before.GetValueOrDefault("inventoryserver-2"), Is.GreaterThanOrEqualTo(10));
+
+                // The store restarts (its data is on a volume, appendonly): the copies reconnect and still know the capability.
+                Assert.That(Run(TimeSpan.FromMinutes(2), "docker", "restart", ContainerOf("valkey")).ExitCode, Is.EqualTo(0));
+                Assert.That(await Eventually(client, cap, 200, TimeSpan.FromSeconds(90)), Is.True, "the capability is served again after the store restarted\n" + Logs("inventoryserver-1"));
+
+                // The store comes back empty (a lost volume, a managed server that was replaced): until the next renewal a copy that has
+                // let its cache lapse answers 404, and the renewal, which is the same ADDCAP, brings it back.
+                ProcessResult flush = Run(TimeSpan.FromSeconds(30), "docker", "exec", ContainerOf("valkey"), "valkey-cli", "--no-auth-warning", "flushall");
+                Assert.That(flush.ExitCode, Is.EqualTo(0), flush.Output);
+                Assert.That(await Eventually(client, cap, 404, TimeSpan.FromSeconds(30)), Is.True, "the empty store is noticed once the copies' caches lapse");
+                Assert.That(ControlCall("ADDCAP/" + token + "/" + cap + "/" + agent + "/" + session), Is.True, "the region's renewal");
+                Assert.That(await Eventually(client, cap, 200, TimeSpan.FromSeconds(30)), Is.True, "restored by the next renewal and nothing else");
+
+                // And a removal through the control front ends it on both copies, within the cache's five seconds.
+                Assert.That(ControlCall("REMCAP/" + token + "/" + cap), Is.True);
+                Assert.That(await Eventually(client, cap, 404, TimeSpan.FromSeconds(30)), Is.True, "REMCAP through the front, honoured by both copies");
+            }
+        }
+
+        /// <summary>Waits until ten requests in a row all answer the status, so that both copies agree.</summary>
+        private async Task<bool> Eventually(HttpClient client, string cap, int status, TimeSpan within)
+        {
+            DateTime deadline = DateTime.UtcNow + within;
+            while (DateTime.UtcNow < deadline)
+            {
+                bool all = true;
+                for (int i = 0; i < 10 && all; i++)
+                {
+                    try
+                    {
+                        using (HttpResponseMessage response = await Fetch(client, cap))
+                            all = (int)response.StatusCode == status;
+                    }
+                    catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException)
+                    {
+                        all = false;
+                    }
+                }
+                if (all)
+                    return true;
+                await Task.Delay(500);
+            }
+            return false;
+        }
+
+        /// <summary>A GET to the balancer's control front, from inside the balancer's container (the front is not published).</summary>
+        private bool ControlCall(string path)
+        {
+            ProcessResult call = Run(TimeSpan.FromSeconds(30), "docker", "exec", ContainerOf("inventory-lb"), "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8005/CAPS/INV/" + path);
+            return call.ExitCode == 0;
+        }
+
         #region Docker
 
         private Task<HttpResponseMessage> Unknown(HttpClient client)
         {
-            return client.PostAsync("http://127.0.0.1:" + m_port + "/CAPS/INV/" + Guid.NewGuid() + "/FetchInventory2",
-                new StringContent("<llsd><map/></llsd>", Encoding.UTF8, "application/llsd+xml"));
+            return Fetch(client, Guid.NewGuid().ToString());
+        }
+
+        private Task<HttpResponseMessage> Fetch(HttpClient client, string capability)
+        {
+            return client.PostAsync("http://127.0.0.1:" + m_port + "/CAPS/INV/" + capability + "/FetchInventory2",
+                new StringContent("<llsd><map><key>items</key><array/></map></llsd>", Encoding.UTF8, "application/llsd+xml"));
         }
 
         /// <summary>HAProxy's own count of the requests each server answered (its stats page, inside its container).</summary>

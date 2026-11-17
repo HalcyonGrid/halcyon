@@ -28,7 +28,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using NUnit.Framework;
@@ -63,6 +66,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private ChildProcess m_aperture;
         private ChildProcess m_inventory;
         private ChildProcess m_inventorySecond;
+        private IContainer m_valkey;
         private RoundRobinProxy m_inventoryProxy;
         private ChildProcess[] m_offline = new ChildProcess[2];
         private RoundRobinProxy m_offlineProxy;
@@ -84,11 +88,9 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The address the region gives viewers for the inventory service: the proxy in front of both copies.</summary>
         public string InventoryPublicUrl { get; private set; }
 
-        /// <summary>The first copy's internal port: control routes and health.</summary>
+        /// <summary>The first copy's internal port: control routes and health. The only address the regions are given (<c>control_url</c>).</summary>
         public string InventoryControlUrl { get; private set; }
 
-        /// <summary>The internal port of each copy, as the region is given them.</summary>
-        public string[] InventoryControlUrls { get; private set; }
         /// <summary>The address the regions are given for the offline message service: a round-robin proxy in front of two copies over the one MySQL (ADR 0032), with a lease of 2 seconds so a test can wait it out.</summary>
         public string OfflineServiceUrl { get; private set; }
 
@@ -137,7 +139,17 @@ namespace Halcyon.IntegrationTests.Viewer
             // The inventory service, from its sample (bin/inventoryserver.sample.toml), run where the library files are. Two copies
             // of it, behind a round-robin proxy that sends each request to the next copy: every inventory test of every
             // viewer in this suite runs against a service that is scaled out (ADR 0032, docs/inventory/scaling.md). The
-            // region gives viewers the proxy's address and registers every capability with both copies.
+            // region gives viewers the proxy's address and sends every capability to the first copy only: the registrations are in the
+            // grid's shared store (ADR 0034), one Valkey that both copies use, so a request that lands on the second copy is a test of the store.
+            m_valkey = new ContainerBuilder("valkey/valkey:9.1")
+                .WithCommand("valkey-server", "--maxmemory-policy", "noeviction")
+                .WithPortBinding(6379, true)
+                .WithLabel("halcyon.integration-tests", "valkey")
+                .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+                .Build();
+            using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+                await m_valkey.StartAsync(timeout.Token);
+            string storeConnection = m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379);
             ChildProcess[] inventoryCopies = new ChildProcess[2];
             string[] inventoryViewerUrls = new string[2];
             string[] inventoryControlUrls = new string[2];
@@ -156,6 +168,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 inventoryText = Replace(inventoryText, "inventory_connection_string = \"\"",
                     "inventory_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"", "inventoryserver.sample.toml");
                 string inventoryConfig = Path.Combine(inventoryDirectory, "inventoryserver.toml");
+                inventoryText = Replace(inventoryText, "#[SharedStore]", "[SharedStore]", "inventoryserver.sample.toml");
+                inventoryText = Replace(inventoryText, "#connection = \"valkey:6379\"", "connection = \"" + storeConnection + "\"", "inventoryserver.sample.toml");
                 File.WriteAllText(inventoryConfig, inventoryText);
 
                 inventoryCopies[copy] = m_grid.Own(new ChildProcess("Halcyon.InventoryServer", inventoryDirectory, "-config=" + inventoryConfig));
@@ -169,7 +183,6 @@ namespace Halcyon.IntegrationTests.Viewer
             m_inventoryProxy = new RoundRobinProxy(ChildProcess.FreeTcpPort(), inventoryViewerUrls);
             InventoryPublicUrl = m_inventoryProxy.Url;
             InventoryControlUrl = inventoryControlUrls[0];
-            InventoryControlUrls = inventoryControlUrls;
 
             // The offline message service, two copies behind a round-robin proxy as the inventory service is: every offline test of every viewer runs against a service
             // that is scaled out. Settings from the environment, as a container gets them (the token and the connection string are never in the file). A claim's lease
@@ -213,7 +226,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             IConfig inventory = config.Configs["InventoryService"] ?? config.AddConfig("InventoryService");
             inventory.Set("public_url", InventoryPublicUrl);
-            inventory.Set("control_urls", String.Join(",", InventoryControlUrls));
+            inventory.Set("control_url", InventoryControlUrl);
             inventory.Set("token", InventoryToken);
 
             // The offline message service of this world; the sample's own address is the one the packaged grid uses, which is not where this world's copies listen.
@@ -264,6 +277,8 @@ namespace Halcyon.IntegrationTests.Viewer
             m_offlineProxy?.Dispose();
             m_grid?.Dispose();
             m_grid = null;
+            m_valkey?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            m_valkey = null;
         }
 
         /// <summary>The ends of the logs of every process, for a failure message.</summary>

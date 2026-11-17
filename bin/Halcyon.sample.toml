@@ -298,8 +298,9 @@
 #[InventoryService]
     # Its viewer port as viewers reach it.
     #public_url = "http://127.0.0.1:8004"
-    # The internal port of every copy of the service.
-    #control_urls = ["http://127.0.0.1:8005"]
+    # One URL: the internal port of a copy of the service, or of a balancer in front of several. The registrations are in the
+    #  grid's shared store ([SharedStore]), so any copy takes any call. (control_urls, a list of every copy, is removed.)
+    #control_url = "http://127.0.0.1:8005"
     # Must match [InventoryServer] token in inventoryserver.toml. Anyone who knows it can register a capability for any agent.
     #token = ""
 

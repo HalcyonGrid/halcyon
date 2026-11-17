@@ -27,12 +27,12 @@
 
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Halcyon.Configuration;
 using LibreMetaverse;
 using NUnit.Framework;
 using OpenSim.Region.CoreModules.Capabilities;
@@ -40,8 +40,10 @@ using OpenSim.Region.CoreModules.Capabilities;
 namespace OpenSim.Region.FrameworkTests.CoreModules
 {
     /// <summary>
-    /// The region's side of the inventory service's control protocol (ADR inventory/0002 point 4): what is sent, in which
-    /// order, off the caller's thread, with a timeout, and what a failing copy of the service costs.
+    /// The region's side of the inventory service's control protocol (ADR inventory/0002 point 4, ADR 0034): what is sent to
+    /// the one control URL, in which order, off the caller's thread, with a timeout, and what a failing service costs. Any
+    /// copy takes any call (the registrations are in the grid's shared store), so there is nothing per copy to test: no
+    /// peers, no probe, no restart re-sync.
     /// </summary>
     [TestFixture]
     public class InventoryServiceRegistrarTests
@@ -53,25 +55,13 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             public Func<HttpRequestMessage, HttpStatusCode> Answer = _ => HttpStatusCode.OK;
             public TimeSpan Delay = TimeSpan.Zero;
 
-            /// <summary>Per host: how long it takes to answer, on top of <see cref="Delay"/>.</summary>
-            public readonly ConcurrentDictionary<string, TimeSpan> HostDelay = new ConcurrentDictionary<string, TimeSpan>();
-
-            /// <summary>Per host: the process it names itself as (the header a real copy sends on every answer); none for a host not listed.</summary>
-            public readonly ConcurrentDictionary<string, string> Instance = new ConcurrentDictionary<string, string>();
-
             protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 Urls.Enqueue(request.RequestUri.ToString());
                 Threads.Add(Environment.CurrentManagedThreadId);
-                TimeSpan delay = Delay;
-                if (HostDelay.TryGetValue(request.RequestUri.Host, out TimeSpan hostDelay))
-                    delay += hostDelay;
-                if (delay > TimeSpan.Zero)
-                    Task.Delay(delay, cancellationToken).GetAwaiter().GetResult();
-                HttpResponseMessage response = new HttpResponseMessage(Answer(request));
-                if (Instance.TryGetValue(request.RequestUri.Host, out string id))
-                    response.Headers.TryAddWithoutValidation(InventoryServiceRegistrar.InstanceHeader, id);
-                return response;
+                if (Delay > TimeSpan.Zero)
+                    Task.Delay(Delay, cancellationToken).GetAwaiter().GetResult();
+                return new HttpResponseMessage(Answer(request));
             }
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -91,26 +81,24 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
             m_now = new DateTime(2026, 11, 15, 12, 0, 0, DateTimeKind.Utc);
         }
 
-        private InventoryServiceRegistrar Registrar(params string[] peers)
+        private InventoryServiceRegistrar Registrar(string url = "http://a:8005")
         {
-            return new InventoryServiceRegistrar(peers, Token, m_http, () => m_now, renew: false);
+            return new InventoryServiceRegistrar(url, Token, m_http, () => m_now, renew: false);
         }
 
         [Test]
-        public void ARegistrationIsSentToEveryCopyWithTheAgentAndTheSecureSessionAndNotOnTheCallersThread()
+        public void ARegistrationCarriesTheAgentAndTheSecureSessionAndIsNotSentOnTheCallersThread()
         {
             UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
-            using (InventoryServiceRegistrar registrar = Registrar("http://a:8005", "http://b:8005/"))
+            using (InventoryServiceRegistrar registrar = Registrar("http://a:8005/"))
             {
                 registrar.Register(cap, agent, session);
                 Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
             }
 
-            // Each copy has its queue and its thread, so the order between copies is not fixed.
-            Assert.That(m_http.Urls, Is.EquivalentTo(new[]
+            Assert.That(m_http.Urls, Is.EqualTo(new[]
             {
                 "http://a:8005/CAPS/INV/ADDCAP/" + Token + "/" + cap + "/" + agent + "/" + session,
-                "http://b:8005/CAPS/INV/ADDCAP/" + Token + "/" + cap + "/" + agent + "/" + session,
             }));
             Assert.That(m_http.Threads, Has.None.EqualTo(Environment.CurrentManagedThreadId));
         }
@@ -119,7 +107,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         public void ARemovalIsSentAndARenewalQueuedBeforeItDoesNotBringTheCapabilityBack()
         {
             UUID cap = UUID.Random(), kept = UUID.Random();
-            using (InventoryServiceRegistrar registrar = Registrar("http://a:8005"))
+            using (InventoryServiceRegistrar registrar = Registrar())
             {
                 m_http.Delay = TimeSpan.FromMilliseconds(200);   // so the calls below are queued behind the first
                 registrar.Register(cap, UUID.Random(), UUID.Random());
@@ -140,121 +128,114 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         }
 
         [Test]
-        public void ACopyThatFailedIsSkippedFor30SecondsWhileTheOthersStillHearEverything()
+        public void AServiceThatFailedIsSkippedFor30SecondsAndTheNextRenewalSendsEverythingAgain()
         {
-            m_http.Answer = request => request.RequestUri.Host == "down" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK;
-            using (InventoryServiceRegistrar registrar = Registrar("http://down:8005", "http://up:8005"))
+            bool down = true;
+            m_http.Answer = _ => down ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK;
+            UUID first = UUID.Random(), second = UUID.Random();
+            using (InventoryServiceRegistrar registrar = Registrar())
             {
-                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
-                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
+                registrar.Register(first, UUID.Random(), UUID.Random());    // fails: skipped for 30 s
+                registrar.Register(second, UUID.Random(), UUID.Random());   // skipped, not sent
                 registrar.WaitUntilIdle(TimeSpan.FromSeconds(10));
-                Assert.That(m_http.Urls.Count(u => u.StartsWith("http://down")), Is.EqualTo(1), "skipped after its failure");
-                Assert.That(m_http.Urls.Count(u => u.StartsWith("http://up")), Is.EqualTo(2));
+                Assert.That(m_http.Urls.Count, Is.EqualTo(1), "skipped after its failure");
 
-                m_now += InventoryServiceRegistrar.PeerBackoff;
-                registrar.RenewAll();
+                down = false;
+                registrar.RenewAll();                                       // inside the 30 s: still not sent
                 registrar.WaitUntilIdle(TimeSpan.FromSeconds(10));
-                Assert.That(m_http.Urls.Count(u => u.StartsWith("http://down")), Is.EqualTo(2), "tried again after 30 s");
-            }
-        }
+                Assert.That(m_http.Urls.Count, Is.EqualTo(1), "a failing service is left alone for 30 s");
 
-        [Test]
-        public void ACopyThatAnswersSlowlyDelaysOnlyItself()
-        {
-            m_http.HostDelay["slow"] = TimeSpan.FromMilliseconds(1500);
-            using (InventoryServiceRegistrar registrar = Registrar("http://slow:8005", "http://fast:8005"))
-            {
-                DateTime start = DateTime.UtcNow;
-                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
-                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
-
-                Assert.That(SpinWait.SpinUntil(() => m_http.Urls.Count(u => u.StartsWith("http://fast")) == 2, TimeSpan.FromSeconds(5)), Is.True);
-                Assert.That(DateTime.UtcNow - start, Is.LessThan(TimeSpan.FromMilliseconds(1000)), "the fast copy was not held up by the slow one's answers");
-                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
-                Assert.That(m_http.Urls.Count(u => u.StartsWith("http://slow")), Is.EqualTo(2), "and the slow one still heard both");
-            }
-        }
-
-        [Test]
-        public void ACopyThatRestartedIsSentEveryLiveRegistrationAtOnce()
-        {
-            m_http.Instance["a"] = "process-1";
-            m_http.Instance["b"] = "process-1";
-            UUID[] caps = { UUID.Random(), UUID.Random(), UUID.Random() };
-            using (InventoryServiceRegistrar registrar = Registrar("http://a:8005", "http://b:8005"))
-            {
-                foreach (UUID cap in caps)
-                    registrar.Register(cap, UUID.Random(), UUID.Random());
-                registrar.ProbeAll();
-                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
-                Assert.That(m_http.Urls.Count(u => u.Contains("/ADDCAP/")), Is.EqualTo(6), "three registrations to each of two copies, nothing repeated");
-
-                // Copy a restarts: the same address, a new process, an empty registry.
-                m_http.Instance["a"] = "process-2";
-                registrar.ProbeAll();
+                m_now += InventoryServiceRegistrar.Backoff;
+                registrar.RenewAll();                                       // the renewal is the whole of the repair
                 Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
             }
 
             string[] urls = m_http.Urls.ToArray();
-            Assert.That(urls.Count(u => u.StartsWith("http://a") && u.Contains("/ADDCAP/")), Is.EqualTo(6), "a was sent all three again");
-            Assert.That(urls.Count(u => u.StartsWith("http://b") && u.Contains("/ADDCAP/")), Is.EqualTo(3), "b was not");
-            foreach (UUID cap in caps)
-                Assert.That(urls.Count(u => u.StartsWith("http://a") && u.Contains("/ADDCAP/" + Token + "/" + cap + "/")), Is.EqualTo(2));
+            Assert.That(urls.Count(u => u.Contains("/ADDCAP/" + Token + "/" + first + "/")), Is.EqualTo(2), "the one that failed was sent again");
+            Assert.That(urls.Count(u => u.Contains("/ADDCAP/" + Token + "/" + second + "/")), Is.EqualTo(1), "the one that was skipped was sent by the renewal");
         }
 
         [Test]
-        public void ACopyThatCameBackAfterFailingIsSentEverythingAtItsNextProbeAndNotBefore()
+        public void ASlowAnswerNeverHoldsUpTheCaller()
         {
-            bool aIsDown = true;
-            m_http.Answer = request => request.RequestUri.Host == "a" && aIsDown ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK;
-            using (InventoryServiceRegistrar registrar = Registrar("http://a:8005"))
+            m_http.Delay = TimeSpan.FromMilliseconds(1500);
+            using (InventoryServiceRegistrar registrar = Registrar())
             {
-                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());   // fails: skipped for 30 s
-                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());   // skipped, never sent
-                registrar.WaitUntilIdle(TimeSpan.FromSeconds(10));
-                Assert.That(m_http.Urls.Count, Is.EqualTo(1));
-
-                aIsDown = false;
-                registrar.ProbeAll();                                              // inside the 30 s: not sent either
-                registrar.WaitUntilIdle(TimeSpan.FromSeconds(10));
-                Assert.That(m_http.Urls.Count, Is.EqualTo(1), "a failed copy is left alone for 30 s");
-
-                m_now += InventoryServiceRegistrar.PeerBackoff;
-                registrar.ProbeAll();
-                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
-            }
-
-            string[] urls = m_http.Urls.ToArray();
-            Assert.That(urls.Count(u => u.EndsWith("/CAPS/INV/TEST")), Is.EqualTo(1));
-            Assert.That(urls.Count(u => u.Contains("/ADDCAP/")), Is.EqualTo(3), "the one that failed, then both of the live ones once the copy answered");
-        }
-
-        [Test]
-        public void ACopyThatNamesNoProcessIsNeverJudgedRestarted()
-        {
-            // An older copy of the service sends no header: the renewal alone keeps it complete, as before.
-            using (InventoryServiceRegistrar registrar = Registrar("http://old:8005"))
-            {
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
-                registrar.ProbeAll();
-                registrar.ProbeAll();
-                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
+                registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
+                registrar.Deregister(UUID.Random());
+                Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(500)), "three calls queued while the first is still being answered");
+                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(15)), Is.True);
             }
 
-            Assert.That(m_http.Urls.Count(u => u.Contains("/ADDCAP/")), Is.EqualTo(1));
+            Assert.That(m_http.Urls.Count(u => u.Contains("/ADDCAP/")), Is.EqualTo(2), "and the slow service still heard both");
         }
 
         [Test]
         public void ACallThatDoesNotAnswerIsGivenUpAfterFiveSeconds()
         {
             m_http.Delay = TimeSpan.FromSeconds(30);
-            using (InventoryServiceRegistrar registrar = Registrar("http://slow:8005"))
+            using (InventoryServiceRegistrar registrar = Registrar())
             {
                 DateTime start = DateTime.UtcNow;
                 registrar.Register(UUID.Random(), UUID.Random(), UUID.Random());
                 Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(15)), Is.True);
                 Assert.That(DateTime.UtcNow - start, Is.LessThan(TimeSpan.FromSeconds(10)));
             }
+        }
+
+        [Test]
+        public void TheRegistrarHasNoProbeNoInstanceHeaderAndTakesOneUrl()
+        {
+            // The service keeps no registration per copy, so the region neither probes nor re-syncs (ADR 0034): the renewal
+            // is the whole of "heals itself".
+            Type type = typeof(InventoryServiceRegistrar);
+            Assert.That(type.GetMethod("ProbeAll"), Is.Null);
+            Assert.That(type.GetField("InstanceHeader"), Is.Null);
+            Assert.That(type.GetField("ProbeInterval"), Is.Null);
+            Assert.That(type.GetConstructors().Single().GetParameters()[0].ParameterType, Is.EqualTo(typeof(string)), "one URL");
+        }
+
+        private static IConfigSource Config(string inventoryService)
+        {
+            return TomlConfigSource.Parse("[InventoryService]\n" + inventoryService, "test");
+        }
+
+        [Test]
+        public void TheModuleReadsOneControlUrl()
+        {
+            InventoryServiceSettings settings = InventoryServiceSettings.Read(
+                Config("public_url = \"http://127.0.0.1:8004/\"\ncontrol_url = \"http://10.0.0.5:8005/\"\ntoken = \"t\"\n"));
+            Assert.That(settings.Problem, Is.Null);
+            Assert.That(settings.PublicUrl, Is.EqualTo("http://127.0.0.1:8004"));
+            Assert.That(settings.ControlUrl, Is.EqualTo("http://10.0.0.5:8005"));
+            Assert.That(settings.Token, Is.EqualTo("t"));
+        }
+
+        [Test]
+        public void TheOldControlUrlsKeyIsNotAcceptedUnderAnotherNameAndTheWarningSaysSo()
+        {
+            InventoryServiceSettings settings = InventoryServiceSettings.Read(
+                Config("public_url = \"http://127.0.0.1:8004\"\ncontrol_urls = [\"http://10.0.0.5:8005\"]\ntoken = \"t\"\n"));
+            Assert.That(settings.ControlUrl, Is.Null, "control_urls was never released and is gone");
+            Assert.That(settings.Problem, Does.Contain("control_urls").And.Contain("control_url"));
+        }
+
+        [Test]
+        public void AMissingSettingIsOneWarningNamingControlUrl()
+        {
+            InventoryServiceSettings settings = InventoryServiceSettings.Read(Config("public_url = \"http://127.0.0.1:8004\"\ntoken = \"t\"\n"));
+            Assert.That(settings.Problem, Does.Contain("public_url, control_url and token"));
+            Assert.That(settings.Problem, Does.Not.Contain("control_urls"));
+        }
+
+        [Test]
+        public void ANotAnHttpUrlIsAProblem()
+        {
+            InventoryServiceSettings settings = InventoryServiceSettings.Read(
+                Config("public_url = \"http://127.0.0.1:8004\"\ncontrol_url = \"10.0.0.5:8005\"\ntoken = \"t\"\n"));
+            Assert.That(settings.Problem, Does.Contain("control_url").And.Contain("http"));
         }
     }
 }

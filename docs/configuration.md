@@ -191,13 +191,13 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 
 The inventory service (`Halcyon.InventoryServer`, ADR inventory/0002) serves the viewer's inventory capabilities; the region
 hands viewers its URLs and registers each agent's capability with it. The service is required: a region without all three keys
-offers no inventory capabilities and logs a warning at start-up. The service's own file, `inventoryserver.toml`, is described in
+(`public_url`, `control_url`, `token`) offers no inventory capabilities and logs a warning at start-up. The service's own file, `inventoryserver.toml`, is described in
 `bin/inventoryserver.sample.toml`; the protocol in [inventory/api.md](inventory/api.md).
 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `public_url` | none | The service's viewer port as viewers reach it, for example `http://inventory.example.org:8004`. |
-| `control_urls` | none | The internal port of **each** copy of the service (a TOML array, or text with commas), for example `["http://10.0.0.5:8005"]`; with several copies behind a balancer list every one and not the balancer (a control call must reach each). A copy that restarts is sent every live registration again within about ten seconds. [inventory/scaling.md](inventory/scaling.md). |
+| `control_url` | none | **One** URL: the internal port of a copy of the service, or a balancer's address for it, for example `http://10.0.0.5:8005`. The registrations are in the grid's [shared store](#sharedstore), so any copy takes any call and nothing lists the copies; a call that failed is repaired by the next renewal (every 60 seconds). `control_urls`, the list of every copy, is removed: a region that still sets it logs one warning and offers no inventory capabilities. [inventory/scaling.md](inventory/scaling.md). |
 | `token` | none | The token sent with every control call; must equal the service's `[InventoryServer] token`. |
 
 ## [Security]
@@ -842,9 +842,11 @@ regions' side is [`[InventoryService]`](#inventoryservice) above and the protoco
 | `viewer_port` | `8004` | The port viewers reach; it serves capability URLs only. The one to publish. Each region's `[InventoryService] public_url` names it. |
 | `internal_port` | `8005` | The port regions reach (the control routes, which carry the token) and the health endpoints. Never publish it. Must differ from `viewer_port`. |
 | `token` | none | The token every region sends to register and remove capabilities; equal to each region's `[InventoryService] token`. Required; the service does not start without it. |
-| `lease_seconds` | `180` | How long a registration lives after the region last renewed it (regions renew every 60 seconds); bounds how long a crashed region's capabilities keep working. |
+| `lease_seconds` | `180` | How long a registration lives after the region last renewed it (regions renew every 60 seconds); bounds how long a crashed region's capabilities keep working. It is the registration's lifetime in the shared store; more than 400 days is a start-up problem. |
+| `registration_cache_seconds` | `5` | How long a copy keeps a registration it read from the [shared store](#sharedstore) before it reads it again: **the longest a removal made through another copy can go unseen** (a registration made through another copy is seen within 1 second whatever this is). `0` turns the cache off (every request reads the store); more than `30` is a start-up problem. Only matters with several copies. [inventory/scaling.md](inventory/scaling.md). |
 | `inventory_connection_string` | none | The MySQL connection string of the inventory database (the regions' `[Inventory] inventory_connection_string`, or their `core_connection_string`). Required. |
 | `core_connection_string` | the inventory string | The core database, where regions store each avatar's attachments; AISv3 reads it to refuse a permission change on a worn item. |
+| `[SharedStore] connection` | none | Where the registrations are kept: the grid's Valkey or Garnet (`valkey:6379`; a password only from `HALCYON__SHAREDSTORE__CONNECTION` or a `connection_file`). **A grid that runs more than one copy of the service needs it**; with none set the registrations are kept in this process (one copy only) and the log says so. See [`[SharedStore]`](#sharedstore). |
 | `ais_max_objects` | `20000` | The most folders, items and links one AISv3 fetch answers; a bigger one is `403` and the viewer asks again with less depth. |
 
 `[Library]`:
