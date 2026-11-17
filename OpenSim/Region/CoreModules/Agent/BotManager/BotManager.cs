@@ -781,7 +781,7 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
             {
                 if (!NameCanBeStored(name))
                 {
-                    reason = "The name '" + (name.Length > 40 ? name.Substring(0, 40) + "..." : name) + "' cannot be stored: at most 255 characters (an emoji counts as one) and no unpaired surrogate.";
+                    reason = "The name '" + Shortened(name) + "' cannot be stored: at most 255 characters (an emoji counts as one) and no unpaired surrogate.";
                     return false;
                 }
             }
@@ -848,6 +848,16 @@ namespace OpenSim.Region.CoreModules.Agent.BotManager
         {
             return "You already have " + (have.HasValue ? have.Value + " bot outfits, the most allowed is " : "the most bot outfits allowed, ")
                 + m_maxOutfitsPerOwner + ". Remove one first (botRemoveOutfit).";
+        }
+
+        /// <summary>A name for a message: its first 40 UTF-16 units, cut before a pair rather than in the middle of one.</summary>
+        private static string Shortened(string name)
+        {
+            if (name.Length <= 40)
+                return name;
+
+            int length = Char.IsHighSurrogate(name[39]) ? 39 : 40;
+            return name.Substring(0, length) + "...";
         }
 
         /// <summary>
