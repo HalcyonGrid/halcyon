@@ -183,17 +183,17 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// <c>storage_plugin</c> used to name a DLL and the two old names were removed (ADR 0039): a file that still has one stops the process at
-        /// start-up with a reason that names the setting and the two words it takes, rather than guessing which store was meant.
+        /// A region with no <c>[Startup] storage_connection_string</c> stops at start-up and says which setting is missing (the built-in
+        /// SQLite default is gone: nothing reads one), before any region starts.
         /// </summary>
         [Test]
-        public void TheSimulatorRefusesToStartWithAnOldStoragePluginDllName()
+        public void TheSimulatorRefusesToStartWithoutAStorageConnectionString()
         {
-            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("storage_plugin", "Old.Data.Null.dll"), TestGrid.UniqueRegionX());
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Remove("storage_connection_string"), TestGrid.UniqueRegionX());
 
             Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
             Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
-            Assert.That(m_simulator.Output(), Does.Contain("[Startup] storage_plugin must be \"mysql\""), m_simulator.OutputTail());
+            Assert.That(m_simulator.Output(), Does.Contain("[Startup] storage_connection_string is not set"), m_simulator.OutputTail());
             Assert.That(m_simulator.Output(), Does.Not.Contain("[LOADREGIONS]"), "a region was started: " + m_simulator.OutputTail());
         }
 

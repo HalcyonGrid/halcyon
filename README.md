@@ -96,8 +96,8 @@ troubleshooting and an operator's checklist. A grid whose website toolkit used t
 manager: [docs/website-toolkit/admin-api.md](docs/website-toolkit/admin-api.md) says how.
 
 Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
-`inventory_plugin`, and so on) no longer select anything and are ignored with one warning each at start-up;
-`storage_plugin` is kept and chooses `mysql` (the default) or `null`, and still takes the old DLL names.
+`inventory_plugin`, `storage_plugin` and so on) no longer select anything and are ignored with one warning each at start-up;
+the region store is MySQL, always.
 See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 
 ## Repository map

@@ -667,13 +667,21 @@ namespace OpenSim
 
         protected override StorageManager CreateStorageManager()
         {
+            // The region store is MySQL, always (ADR 0039); a region with no connection string says so and stops.
+            string storageProblem = ConfigSettings.StorageConnectionProblem(m_configSettings.StorageConnectionString);
+            if (storageProblem != null)
+            {
+                m_log.FatalFormat("[STARTUP]: {0}", storageProblem);
+                Environment.Exit(1);
+            }
+
             return
                 CreateStorageManager(m_configSettings.StorageConnectionString, m_configSettings.EstateConnectionString);
         }
 
         protected StorageManager CreateStorageManager(string connectionstring, string estateconnectionstring)
         {
-            return new StorageManager(m_configSettings.RegionStorageKind, connectionstring, estateconnectionstring);
+            return new StorageManager("mysql", connectionstring, estateconnectionstring);
         }
 
         protected override ClientStackManager CreateClientStackManager()

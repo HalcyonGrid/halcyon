@@ -89,7 +89,7 @@ namespace Halcyon.Configuration.Tests
         {
             "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin", "Startup.use_aperture_server",
             "Groups.Provider", "Groups.NativeProviderDBType", "Groups.NativeProviderConnString",
-            "Network.default_location_x", "Network.default_location_y",
+            "Network.default_location_x", "Network.default_location_y", "Startup.storage_plugin",
         };
 
         /// <summary>
@@ -145,10 +145,7 @@ namespace Halcyon.Configuration.Tests
                         string now = other.GetString(key);
                         if (was.Equals("yes", StringComparison.OrdinalIgnoreCase) && now == "true")
                             continue;
-                        // The other one: storage_plugin names a kind of store now, not a DLL.
-                        if (section.Name + "." + key == "Startup.storage_plugin" && was.EndsWith("MySQL.dll", StringComparison.Ordinal) && now == "mysql")
-                            continue;
-                        // And the grid's name: there is no standalone grid any more (ADR 0040).
+                        // The grid's name: there is no standalone grid any more (ADR 0040).
                         if (section.Name + "." + key == "GridInfo.gridname" && was == "Standalone Halcyon Grid" && now == "Halcyon Grid")
                             continue;
                         Assert.That(now, Is.EqualTo(was), name + ": [" + section.Name + "] " + key);

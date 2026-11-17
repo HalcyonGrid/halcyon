@@ -70,8 +70,7 @@ How the process starts and the settings that belong to no one module.
 | `regionload_webserver_header` | none | One header line, `Name: value`, sent with the request to `regionload_webserver_url` (for example `Authorization: Bearer <a region:self token>`, to read the admin API's `GET /v1/regions/by-port/{port}?format=regionxml`). A secret: give it in the environment, `HALCYON__STARTUP__REGIONLOAD_WEBSERVER_HEADER`, never in a file. A value that is not one header line stops the load. |
 | `regionload_regionsdir` | `Regions` | Directory of region definitions (`*.toml`, or the older `*.xml`). |
 | `regionload_webserver_url` | none | URL that returns the region definitions as XML (`<Regions><Root><Config .../>`). Required when `region_info_source = "webserver"`. |
-| `storage_plugin` | `mysql` | `mysql` keeps regions and estates in MySQL; `null` stores nothing (tests and throwaway regions). Any other value stops the start-up with a message (the old DLL names were removed by ADR 0039: [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names)). |
-| `storage_connection_string` | none | MySQL connection string of the region database: prims, terrain, parcels, region settings. |
+| `storage_connection_string` | none | MySQL connection string of the region database: prims, terrain, parcels, region settings. **Required**: a region with none stops at start-up (exit code 1) and says so. |
 | `estate_connection_string` | the `storage_connection_string` | MySQL connection string for estate data. |
 | `core_connection_string` | none | MySQL connection string of the core database: inventory, the admin API's grants and revocations, and the friend permissions module's writes (it is also what that module uses when there is no `[UserService] ConnectionString`). |
 | `physical_prim` | `true` | Allow prims to be physical. |
@@ -390,7 +389,6 @@ Mail for `llEmail`.
 | `SMTP_SERVER_LOGIN` | none | Its login. |
 | `SMTP_SERVER_PASSWORD` | none | Its password. |
 | `host_domain_header_from` | none | The domain used in the `From` header. |
-| `internal_object_host` | `lsl.halcyon.local` | Host name for mail between objects. Read, and used by nothing: `llEmail` always goes through the SMTP server. |
 | `inbound` | `true` | Accept inbound mail for objects. |
 | `inbound_storage_connection` | none | Connection string for the store of inbound mail. |
 
@@ -796,7 +794,7 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] gridmode = true` | One warning at start-up (ADR 0040): the simulator always runs as a grid region. `gridmode = false`, or a value that is not true or false, is not ignored: it stops start-up with exit code 1 and the reason. |
 | `[StandAlone] accounts_authenticate`, `welcome_message`, `inventory_connection_string`, `user_source`, `asset_source`, `map_server_uri`, `profile_server_uri`, `dump_assets_to_file`; `[StandAlone] default_location_x`, `default_location_y` and `[Network] default_location_x`, `default_location_y`; `[Modules] UserServices = "LocalUserServicesConnector"` | One warning each at start-up: standalone mode is removed (ADR 0040) and nothing reads them. The user server holds the accounts, their start region and the login message; a region reads the friend permissions from `[Startup] core_connection_string`; `dump_assets_to_file` is gone with its code. A configuration with any `[StandAlone]` key also gets one error-level line saying that standalone mode is removed and the process starts as a region of a grid. |
 | `[StandAlone] LibraryName`, `LibrariesXMLFile`, `AssetSetsXMLFile` | **Still read**, with one warning each that names `[Library]`, when `[Library]` lacks the key; ignored with a warning when it has it. Move them to `[Library]`. |
-| The sections and keys renamed by ADR 0039: the script engine's and the serialization engine's old sections, the PhysX engine's old section (it was a fallback for `[Jolt]`), the four `[Modules] Setup_` keys of modules whose names carried the old product's name, and `database_provider` and `region_comms_provider` in the grid servers' files | One warning each when the simulator or the grid server starts (one per section, whatever it holds). Nothing in them is read: the new section and key names, and the old ones, are in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names). `[Startup] storage_plugin` is not ignored: a value other than `mysql` or `null` stops the start-up. |
+| The sections and keys renamed by ADR 0039: the script engine's and the serialization engine's old sections, the PhysX engine's old section (it was a fallback for `[Jolt]`), the four `[Modules] Setup_` keys of modules whose names carried the old product's name, `[Startup] storage_plugin` (the region always stores in MySQL), `[SMTP] internal_object_host` (nothing read it), and `database_provider` and `region_comms_provider` in the grid servers' files | One warning each when the simulator or the grid server starts (one per section, whatever it holds). Nothing in them is read: the new section and key names, and the old ones, are in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names). |
 
 ## Region files
 

@@ -44,34 +44,18 @@ namespace OpenSim.Framework
             set { m_see_into_region_from_neighbor = value; }
         }
 
-        private string m_regionStorageKind;
-
         /// <summary>
-        /// Which region store to use: "mysql" (the default) or "null". Read from the
-        /// <c>[Startup] storage_plugin</c> setting, which used to name a DLL; the DLL names
-        /// were removed (ADR 0039), see <see cref="StorageKindProblem"/>.
+        /// The reason start-up stops for a missing <c>[Startup] storage_connection_string</c>, or null when it is set. The region store is MySQL,
+        /// always (ADR 0039: <c>storage_plugin</c> is an ignored setting), and the built-in SQLite default that used to stand here is gone, so a
+        /// region without one would otherwise fail at its first database call with a driver's complaint.
         /// </summary>
-        public string RegionStorageKind
+        public static string StorageConnectionProblem(string connectionString)
         {
-            get { return m_regionStorageKind; }
-            set { m_regionStorageKind = value; }
-        }
-
-        /// <summary>
-        /// The reason start-up stops for a <c>storage_plugin</c> value, or null when the value is "mysql", "null" (any case) or not set.
-        /// The two DLL names the setting used to take are not kept as aliases (ADR 0039): a region that asked for the null store by
-        /// its old name must not quietly start a MySQL one, so any other value stops start-up. The value is not echoed.
-        /// </summary>
-        public static string StorageKindProblem(string kind)
-        {
-            if (string.IsNullOrWhiteSpace(kind)
-                || string.Equals(kind.Trim(), "mysql", System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(kind.Trim(), "null", System.StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(connectionString))
                 return null;
 
-            return "[Startup] storage_plugin must be \"mysql\" (the default: regions and estates in MySQL) or \"null\" (nothing is stored). "
-                + "The DLL names the setting used to take are removed (ADR 0039; docs/configuration-migration.md): write one of the two words, "
-                + "or remove the setting.";
+            return "[Startup] storage_connection_string is not set. A region stores its prims, terrain and parcels in a MySQL database: "
+                + "set the connection string (in the file, or HALCYON__STARTUP__STORAGE_CONNECTION_STRING in the environment). See docs/configuration.md.";
         }
 
         private bool m_physicalPrim;

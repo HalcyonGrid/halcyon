@@ -59,8 +59,9 @@ namespace OpenSim.Region.Framework
         /// Creates the region and estate stores.
         /// </summary>
         /// <param name="storageKind">
-        /// "mysql" or "null" (any case; anything else was refused when the configuration was read:
-        /// <see cref="OpenSim.Framework.ConfigSettings.StorageKindProblem"/>).
+        /// "null" (any case) for the null store that tests and throwaway code use; anything else is the MySQL stores, which is what the
+        /// simulator always passes (<c>[Startup] storage_plugin</c> is an ignored setting, ADR 0039). The two implementations are the seam
+        /// ADR 0012 keeps.
         /// </param>
         public StorageManager(string storageKind, string connectionstring, string estateconnectionstring)
         {

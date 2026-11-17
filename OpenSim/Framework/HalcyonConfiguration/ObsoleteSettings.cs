@@ -10,7 +10,6 @@ namespace Halcyon.Configuration
     /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8), and <c>Stats_URI</c>
     /// (the statistics JSON is removed: ADR 0038 point 8). A configuration
     /// that still has one keeps working, and gets one warning per key that says so.
-    /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names.)
     /// </summary>
     public static class ObsoleteSettings
     {
@@ -49,6 +48,8 @@ namespace Halcyon.Configuration
             ("Network", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Modules", "UserServices", "LocalUserServicesConnector", StandaloneGone + "; the user server holds the accounts"),
             ("Inventory", "inventory_plugin", null, "inventory is always stored in MySQL"),
+            ("Startup", "storage_plugin", null, "the region always stores in MySQL (ADR 0039); the null store is for tests only"),
+            ("SMTP", "internal_object_host", null, "nothing reads it; llEmail always goes through SMTP (ADR 0039)"),
             ("Modules", "Setup_InWorldzChatLogModule", null, Renamed + ": the key is Setup_ChatLogModule"),
             ("Modules", "Setup_InWorldzPhloxEngine", null, Renamed + ": the key is Setup_PhloxEngine"),
             ("Modules", "Setup_InWorldzThoosa", null, Renamed + ": the key is Setup_Thoosa"),

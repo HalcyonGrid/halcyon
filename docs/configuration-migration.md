@@ -86,8 +86,7 @@ setting-by-setting list is in [configuration.md](configuration.md#settings-that-
 
 ADR 0039 (handoff brief 46) makes Halcyon's own code, settings and defaults say Halcyon where they said InWorldz or OpenSim. This branch is already
 a major version, so **no old spelling is kept as an alias**: a setting under its old name is not read. Where a warning can say so, the simulator or the grid
-server logs one line per stale name (section, key or attribute) and tells you the new one; `[Startup] storage_plugin` is the one that stops start-up
-instead, because guessing which store was meant could start a database a region did not ask for. This is the whole list; the first column of each
+server logs one line per stale name (section, key or attribute) and tells you the new one. This is the whole list; the first column of each
 table is the old name.
 
 ### Settings you wrote in your files
@@ -97,7 +96,7 @@ table is the old name.
 | `["InWorldz.Phlox"]` section of `Halcyon.toml` (the script engine: `AllowGodFunctions` and the rest) | `[Phlox]`, same keys (no dot, so no quotes) | One warning; nothing in the old section is read, so `AllowGodFunctions` is off and the other keys take their defaults |
 | `["InWorldz.Thoosa"]` section (`enable_serialization_engine`) | `[Thoosa]`, same keys | One warning; the serialization engine runs even if the old section turned it off |
 | `[InWorldz.PhysxPhysics]` section (it was an accepted old name for `[Jolt]`) | `[Jolt]` | One warning; its keys are not read, so gravity and the limits take their defaults |
-| `[Startup] storage_plugin = "OpenSim.Data.MySQL.dll"` or `"OpenSim.Data.Null.dll"` | `"mysql"` or `"null"` (the default is `mysql`) | **The simulator does not start**: exit code 1 and a message that names the two words (the converter, `--convert-config`, still carries an old file's DLL name across unchanged: edit it) |
+| `[Startup] storage_plugin` (`"mysql"`, `"null"`, or an old DLL name such as the two it used to take) | removed: delete it; the region always stores in MySQL | One warning; the setting is ignored. A region with no `storage_connection_string` stops at start-up and says so (the built-in SQLite default is gone) |
 | `[Modules] Setup_InWorldzChatLogModule`, `Setup_InWorldzPhloxEngine`, `Setup_InWorldzThoosa`, `Setup_InWorldzVivoxVoice` | `Setup_ChatLogModule`, `Setup_PhloxEngine`, `Setup_Thoosa`, `Setup_VivoxVoice` | One warning each; the module loads as if the key were not there (a `disabled` in the old key no longer disables it) |
 | `database_provider` and `region_comms_provider` in `UserServer_Config.xml`, `GridServer_Config.xml`, `MessagingServer_Config.xml` (they named plug-in DLLs; nothing has loaded one since ADR 0012) | removed: delete them | One warning per attribute, naming the file; nothing was reading them |
 | `[Startup] DefaultScriptEngine = "InWorldz.Phlox"` (the default) | `Phlox` | Nothing: the value never chose an engine; delete the line |
@@ -118,7 +117,7 @@ A grid that set one of these keeps what it set.
 | Old | New | Note |
 | --- | --- | --- |
 | `llHTTPRequest` announces itself as `InWorldz LSL/<version> (Mozilla Compatible)` | `Halcyon LSL/<version> (Mozilla Compatible)` | `[Network] user_agent` still overrides it. A web service that matched the old string: set the old value there, or match the new one |
-| `[SMTP] internal_object_host` default `lsl.inworldz.local` | `lsl.halcyon.local` | Read and used by nothing (every `llEmail` goes through the SMTP server), so no script's mail changes; the old host is not accepted |
+| `[SMTP] internal_object_host` (default `lsl.inworldz.local`) | removed: delete it | One warning; nothing ever read it (every `llEmail` goes through the SMTP server), so no script's mail changes |
 | `llSetContentType` served a request whose agent contained `SecondLife` or `InWorldz` | only `SecondLife` (Firestorm's and the Cool VL Viewer's embedded browsers both send it) | The dead InWorldz viewer's agent is no longer special |
 | `llGetEnv("inworldz")` | unchanged: `1` only where `[GridInfo] gridmanagement` says `InWorldz`, otherwise empty (it no longer throws with no `[GridInfo]` section) | `llGetEnv("halcyon")` is `1` and is the key for this product |
 | A bot whose first or last name contained `inworldz` was refused | no longer refused for that | A grid-configurable list of reserved names is a later brief |

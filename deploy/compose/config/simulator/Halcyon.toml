@@ -6,7 +6,6 @@
 # The user server reads this file too, for [Inventory] and [GridInfo].
 
 [Startup]
-storage_plugin = "mysql"
 # Aperture is mandatory: its token comes from HALCYON__STARTUP__APERTURE_SERVER_CAPS_TOKEN (compose.yaml),
 # and it listens on aperture_server_port, 8000 by default.
 
