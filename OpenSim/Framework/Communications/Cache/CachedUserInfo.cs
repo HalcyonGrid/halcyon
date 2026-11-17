@@ -395,9 +395,10 @@ namespace OpenSim.Framework.Communications.Cache
             {
                 inventorySelect.GetCheckedProvider().CreateFolder(UserProfile.ID, createdBaseFolder);
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
             {
-                // The folder rules refused it (and logged why: InventoryFolderRules): nothing was created.
+                // The folder rules refused it (and logged why: InventoryFolderRules): nothing was created. A failed write is not
+                // a refusal and is not caught here: the caller that has a viewer tells it (InventoryWriteGuard).
                 return null;
             }
 
@@ -428,7 +429,7 @@ namespace OpenSim.Framework.Communications.Cache
             {
                 inventorySelect.GetCheckedProvider().SaveFolder(m_userProfile.ID, baseFolder);
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
             {
                 return false;
             }
@@ -457,7 +458,7 @@ namespace OpenSim.Framework.Communications.Cache
                 inventorySelect.GetCheckedProvider().MoveFolder(m_userProfile.ID, folderID, parentID);
                 return true;
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
             {
             }
 
@@ -480,7 +481,7 @@ namespace OpenSim.Framework.Communications.Cache
 
                 return true;
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
             {
             }
 
@@ -503,7 +504,7 @@ namespace OpenSim.Framework.Communications.Cache
 
                 return true;
             }
-            catch (InventoryStorageException)
+            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
             {
             }
 

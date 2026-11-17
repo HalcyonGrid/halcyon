@@ -5734,7 +5734,10 @@ namespace OpenSim.Region.Framework.Scenes
 
                         item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                        userInfo.AddItem(item);
+                        // The buyer is charged only after this method answers true (AvatarCurrency): an item the store did not
+                        // complete is refused here, the buyer is told, and nothing is charged.
+                        if (!InventoryWriteGuard.Run(remoteClient, "Storing the item bought as " + item.ID, () => userInfo.AddItem(item)))
+                            return false;
                         remoteClient.SendInventoryItemCreateUpdate(item, 0);
                     }
                     else

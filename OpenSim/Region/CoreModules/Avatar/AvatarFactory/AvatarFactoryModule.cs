@@ -33,6 +33,7 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using System.Collections.Generic;
@@ -168,13 +169,28 @@ namespace OpenSim.Region.CoreModules.Avatar.AvatarFactory
                 //The COF has not been added, we need to add it now
                 m_log.WarnFormat("[BuildCOF]: Need to {1} COF item {0}", o.ToString(), _addLink ? "add" : "remove");
 
-                if (_addLink)
-                    CreateLink();
-                else
-                    RemoveLink();
-
-
-                _clear(_avatarID, _wearableInventoryItemID);
+                // This is a timer callback: an exception that leaves it ends the process. A write the store did not complete is
+                // logged and the viewer told (the COF link is made again the next time the outfit changes).
+                try
+                {
+                    if (_addLink)
+                        CreateLink();
+                    else
+                        RemoveLink();
+                }
+                catch (InventoryStorageException e)
+                {
+                    ScenePresence presence = _scene.GetScenePresence(_avatarID);
+                    string what = (_addLink ? "Adding" : "Removing") + " the Current Outfit link for wearable " + _wearableInventoryItemID;
+                    if (InventoryWriteGuard.IsFailure(e))
+                        InventoryWriteGuard.Failed(presence != null ? presence.ControllingClient : null, what);
+                    else
+                        m_log.WarnFormat("[BuildCOF]: {0} refused for {1}", what, _avatarID);
+                }
+                finally
+                {
+                    _clear(_avatarID, _wearableInventoryItemID);
+                }
             }
 
             private void RemoveLink()

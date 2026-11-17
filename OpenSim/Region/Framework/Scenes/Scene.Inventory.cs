@@ -121,22 +121,78 @@ namespace OpenSim.Region.Framework.Scenes
         /// <param name="remoteClient">The remote client controlling the avatar</param>
         /// <param name="item">The item.  This structure contains all the item metadata, including the folder
         /// in which the item is to be placed.</param>
-        public void AddInventoryItem(IClientAPI remoteClient, InventoryItemBase item)
+        /// <returns>True when the item was stored and the viewer was sent it as created; false when the agent could not be
+        /// resolved or the store did not complete the write (the viewer is alerted for the latter).</returns>
+        public bool AddInventoryItem(IClientAPI remoteClient, InventoryItemBase item)
         {
             CachedUserInfo userInfo
                 = CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
 
             if (userInfo != null)
             {
-                AddInventoryItem(remoteClient.AgentId, item);
+                if (!InventoryWriteGuard.Run(remoteClient, "Adding item " + item.ID, () => AddInventoryItem(remoteClient.AgentId, item)))
+                    return false;
+
                 remoteClient.SendInventoryItemCreateUpdate(item, 0);
+                return true;
             }
             else
             {
                 m_log.ErrorFormat(
                     "[AGENT INVENTORY]: Could not resolve user {0} for adding an inventory item",
                     remoteClient.AgentId);
+                return false;
             }
+        }
+
+        /// <summary>
+        /// Sends the viewer the item as the store has it, for a handler whose write the store did not complete: the viewer
+        /// changes its own copy at once and must be put back.
+        /// </summary>
+        private void SendStoredItem(IClientAPI remoteClient, CachedUserInfo userInfo, UUID itemId)
+        {
+            try
+            {
+                InventoryItemBase stored = userInfo.FindItem(itemId, true);
+                if (stored != null)
+                    remoteClient.SendInventoryItemDetails(stored.Owner, stored);
+            }
+            catch (InventoryStorageException)
+            {
+                // The store cannot be read either: the viewer has been alerted and refetches when it can.
+            }
+        }
+
+        /// <summary>The agent's viewer in this region, or null (a script, a group, an agent who is elsewhere).</summary>
+        private IClientAPI TryGetClientOrNull(UUID agentId)
+        {
+            ScenePresence avatar;
+            return TryGetAvatar(agentId, out avatar) ? avatar.ControllingClient : null;
+        }
+
+        /// <summary>
+        /// Deletes the no-copy original of an object that has been rezzed. The object exists already, so a delete the store did not
+        /// complete is logged (<see cref="LogPossibleNoCopyDuplicate"/>) and the rez carries on: it never throws out of the rez.
+        /// </summary>
+        private void DeleteRezzedNoCopyOriginal(CachedUserInfo userInfo, InventoryItemBase item)
+        {
+            try
+            {
+                userInfo.DeleteItem(item);
+            }
+            catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+            {
+                LogPossibleNoCopyDuplicate(item.Owner, item.ID, "its object was rezzed");
+            }
+        }
+
+        /// <summary>
+        /// The one error line an operator can search for when a no-copy item may now exist in two inventories (or in one inventory
+        /// and as a rezzed object): a delete of the original failed after the copy was made.
+        /// </summary>
+        private void LogPossibleNoCopyDuplicate(UUID agentId, UUID itemId, string where)
+        {
+            m_log.ErrorFormat("[AGENT INVENTORY]: Item {0} of agent {1} could not be deleted after {2}: possible duplicate of a no-copy item", itemId, agentId, where);
         }
 
         /// <summary>
@@ -197,9 +253,10 @@ namespace OpenSim.Region.Framework.Scenes
                     }
 
                     item.AssetID = asset.FullID;
-                    userInfo.UpdateItem(item);
+                    if (!InventoryWriteGuard.Run(remoteClient, "Updating item " + itemID, () => userInfo.UpdateItem(item)))
+                        return new UpdateItemResponse();
 
-                        
+
                     if ((InventoryType)item.InvType == InventoryType.LSL)
                     {
                         //compile script and return results to the user
@@ -439,7 +496,13 @@ namespace OpenSim.Region.Framework.Scenes
             remoteClient.HandleWithInventoryWriteThread(() =>
                 {
                     // Otherwise fall through and do a normal inventory update
-                    userInfo.UpdateItem(item);
+                    if (!InventoryWriteGuard.Run(remoteClient, "Updating item " + itemID, () => userInfo.UpdateItem(item)))
+                    {
+                        // The viewer has already changed its own copy: put it back.
+                        SendStoredItem(remoteClient, userInfo, itemID);
+                        return;
+                    }
+
                     remoteClient.SendInventoryItemDetails(item.Owner, item);
                 });
         }
@@ -521,8 +584,16 @@ namespace OpenSim.Region.Framework.Scenes
 
             if (senderUserInfo == null)
             {
-                // delivery from group notice to user
-                recipientUserInfo.AddItem(itemCopy);
+                // delivery from group notice to user: the caller answers a null with "delivery failed"
+                try
+                {
+                    recipientUserInfo.AddItem(itemCopy);
+                }
+                catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                {
+                    m_log.ErrorFormat("[GROUPS]: Adding the notice attachment {0} to the inventory of {1} failed", itemCopy.ID, recipientId);
+                    return null;
+                }
             }
             else
             {
@@ -690,7 +761,15 @@ namespace OpenSim.Region.Framework.Scenes
                 itemCopy.SalePrice = item.SalePrice;
                 itemCopy.SaleType = item.SaleType;
 
-                recipientUserInfo.AddItem(itemCopy);
+                try
+                {
+                    recipientUserInfo.AddItem(itemCopy);
+                }
+                catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                {
+                    InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving item " + item.ID + " to " + recipientId);
+                    return null;
+                }
 
                 if (!Permissions.BypassPermissions())
                 {
@@ -698,7 +777,27 @@ namespace OpenSim.Region.Framework.Scenes
                     {
                         if ((item.CurrentPermissions & (uint)PermissionMask.Copy) == 0)
                         {
-                            senderUserInfo.DeleteItem(item);
+                            try
+                            {
+                                senderUserInfo.DeleteItem(item);
+                            }
+                            catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                            {
+                                // The copy exists and the no-copy original was not deleted: take the copy back, so the item is
+                                // in one inventory only. If that fails too, one line says so for an operator.
+                                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving item " + item.ID + " to " + recipientId);
+                                try
+                                {
+                                    recipientUserInfo.DeleteItem(itemCopy);
+                                }
+                                catch (InventoryStorageException e2) when (InventoryWriteGuard.IsFailure(e2))
+                                {
+                                    m_log.ErrorFormat(
+                                        "[AGENT INVENTORY]: Item {0} of agent {1} could not be deleted after it was given to agent {2} as item {3}, and the copy could not be removed either: possible duplicate of a no-copy item",
+                                        item.ID, senderId, recipientId, itemCopy.ID);
+                                }
+                                return null;
+                            }
                         }
                     }
                 }
@@ -836,7 +935,12 @@ namespace OpenSim.Region.Framework.Scenes
                 : folder.Type;
 
             UUID newFolderId = UUID.Random();
-            InventoryFolderBase copiedFolder = recipientUserInfo.CreateFolder(folder.Name, newFolderId, copiedType, recipientParentFolderId);
+            InventoryFolderBase copiedFolder = null;
+            if (!InventoryWriteGuard.Run(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId,
+                    () => copiedFolder = recipientUserInfo.CreateFolder(folder.Name, newFolderId, copiedType, recipientParentFolderId)))
+            {
+                return null;    // the store did not complete the write: logged, and the sender is alerted
+            }
             if (copiedFolder == null)
             {
                 m_log.ErrorFormat(
@@ -850,7 +954,9 @@ namespace OpenSim.Region.Framework.Scenes
             List<InventorySubFolderBase> subFolders = folder.SubFolders;
             foreach (InventorySubFolderBase childFolder in subFolders)
             {
-                newSubFolders.Add(GiveInventoryFolder(recipientId, senderId, childFolder.ID, copiedFolder.ID));
+                InventoryFolderBase newSubFolder = GiveInventoryFolder(recipientId, senderId, childFolder.ID, copiedFolder.ID);
+                if (newSubFolder != null)   // null: refused or not completed, logged where it happened
+                    newSubFolders.Add(newSubFolder);
             }
 
             // Give all the items
@@ -990,23 +1096,32 @@ namespace OpenSim.Region.Framework.Scenes
                     return;
                 }
 
-                if (!String.IsNullOrEmpty(newName))
+                bool moved = InventoryWriteGuard.Run(remoteClient, "Moving item " + itemID + " to folder " + folderID, () =>
                 {
-                    InventoryItemBase item = userInfo.FindItem(itemID);
-
-                    if (item != null)
+                    if (!String.IsNullOrEmpty(newName))
                     {
-                        item.Name = newName;
-                        userInfo.ModifyAndMoveItem(item, folderID);
+                        InventoryItemBase item = userInfo.FindItem(itemID);
+
+                        if (item != null)
+                        {
+                            item.Name = newName;
+                            userInfo.ModifyAndMoveItem(item, folderID);
+                        }
+                        else
+                        {
+                            m_log.ErrorFormat("[AGENT INVENTORY]: Failed to find item {0} to move", itemID);
+                        }
                     }
                     else
                     {
-                        m_log.ErrorFormat("[AGENT INVENTORY]: Failed to find item {0} to move", itemID);
+                        userInfo.MoveItem(itemID, folderID);
                     }
-                }
-                else
+                });
+
+                if (!moved)
                 {
-                    userInfo.MoveItem(itemID, folderID);
+                    // The viewer moved (and renamed) its own copy at once: put it back.
+                    SendStoredItem(remoteClient, userInfo, itemID);
                 }
             }
             catch (Exception e)
@@ -1101,7 +1216,10 @@ namespace OpenSim.Region.Framework.Scenes
                         }
                         catch (InventoryStorageException ise)
                         {
-                            m_log.WarnFormat("[AGENT INVENTORY] Had InventoryStorageException while removing out of date folder links from the COF for avatar {0}: {1}", userInfo.UserProfile.ID, ise);
+                            // A refusal or a write the store did not complete: the new link is made all the same, and the old ones
+                            // are left for the next outfit change. Ids and the kind only (docs/inventory/write-failures.md).
+                            m_log.WarnFormat("[AGENT INVENTORY] Could not remove out of date folder links from the COF for avatar {0} ({1})", userInfo.UserProfile.ID,
+                                InventoryWriteGuard.IsFailure(ise) ? "the store did not complete the change" : "refused");
                         }
 
                         if (count > 1) // Only report if more than one was removed.
@@ -1128,7 +1246,8 @@ namespace OpenSim.Region.Framework.Scenes
                 item.BasePermissions = baseMask;
                 item.CreationDate = creationDate;
 
-                userInfo.AddItem(item);
+                if (!InventoryWriteGuard.Run(remoteClient, "Creating item " + item.ID, () => userInfo.AddItem(item)))
+                    return;
                 remoteClient.SendInventoryItemCreateUpdate(item, callbackID);
 
                 if (item.AssetType == (int)AssetType.Link && item.InvType == (int)InventoryType.Wearable)
@@ -1462,7 +1581,7 @@ namespace OpenSim.Region.Framework.Scenes
                 return;
             }
 
-            userInfo.DeleteItem(item);
+            InventoryWriteGuard.Run(remoteClient, "Deleting item " + itemID, () => userInfo.DeleteItem(item));
         }
 
         private SceneObjectGroup GetGroupByPrim(uint localID)
@@ -1617,15 +1736,24 @@ namespace OpenSim.Region.Framework.Scenes
             }
 
             agentItem.Folder = folderId;
+            bool added;
             if (remoteClient == null || silent)
             {
-                AddInventoryItem(AgentId, agentItem);
+                // No viewer is told, and a script never receives the exception: a store that did not complete the write is
+                // "could not give", as for any other failed give, and the no-copy item stays in the prim.
+                added = InventoryWriteGuard.Run(null, "Giving task item " + itemId + " to " + AgentId, () => AddInventoryItem(AgentId, agentItem));
             }
             else
             {
-                AddInventoryItem(remoteClient, agentItem);
+                added = AddInventoryItem(remoteClient, agentItem);
             }
-            
+
+            if (!added)
+            {
+                reason = "user";
+                return null;
+            }
+
 
             // if the Contents item is no-copy, dragging it out removes the one there
             if ((taskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0)
@@ -1829,9 +1957,15 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 rootFolder = null;  // the account has no root (FindFolderForType throws for that)
             }
-            if (rootFolder == null || profile.CreateFolder(category, newFolderID, (short)AssetType.Unknown, rootFolder.ID) == null)
+            InventoryFolderBase giftFolder = null;
+            // A script never receives the exception; a viewer that is here is told (policy 5 of docs/inventory/write-failures.md).
+            if (rootFolder == null
+                || !InventoryWriteGuard.Run(remoteClient, "Creating folder " + newFolderID + " for " + AgentID,
+                    () => giftFolder = profile.CreateFolder(category, newFolderID, (short)AssetType.Unknown, rootFolder.ID))
+                || giftFolder == null)
             {
-                // No root to put it under, or the folder rules refused the folder (and logged why): nowhere to put the items.
+                // No root to put it under, the folder rules refused the folder (and logged why), or the store did not complete the
+                // write (logged): nowhere to put the items.
                 m_log.ErrorFormat(
                     "[PRIM INVENTORY]: Could not create the folder '{0}' for avatar {1} to hold the items given",
                     category, AgentID);
@@ -2039,7 +2173,16 @@ namespace OpenSim.Region.Framework.Scenes
                             //if the script is no copy, remove it from the avatar inventory
                             if (!fromLibrary && ((item.CurrentPermissions & (int)PermissionMask.Copy) == 0))
                             {
-                                userInfo.DeleteItem(item);
+                                // The script is in the prim already: a delete the store did not complete is logged and the rez
+                                // carries on (docs/inventory/write-failures.md policy 6).
+                                try
+                                {
+                                    userInfo.DeleteItem(item);
+                                }
+                                catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                                {
+                                    LogPossibleNoCopyDuplicate(remoteClient.AgentId, item.ID, "its script was rezzed into a prim");
+                                }
                             }
                         }
                         else
@@ -2604,6 +2747,24 @@ namespace OpenSim.Region.Framework.Scenes
                 return StopScriptReason.Derez;
         }
 
+        /// <summary>
+        /// Stores the item an object was taken into. A write the store did not complete alerts the viewer, is logged, and goes on up
+        /// as the exception, as a failed asset write does: the caller (<see cref="AsyncSceneObjectGroupDeleter"/>) then does not
+        /// delete the object from the scene, so a take that stored nothing loses nothing.
+        /// </summary>
+        private void AddTakenItem(CachedUserInfo inventoryOwner, InventoryItemBase item, IClientAPI remoteClient)
+        {
+            try
+            {
+                inventoryOwner.AddItem(item);
+            }
+            catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+            {
+                InventoryWriteGuard.Failed(remoteClient, "Taking an object into folder " + item.Folder + " as item " + item.ID + " for " + inventoryOwner.UserProfile.ID);
+                throw;
+            }
+        }
+
         private void CopyItemsToFolder(CachedUserInfo inventoryOwner, UUID folderId, IList<SceneObjectGroup> items,
             IClientAPI remoteClient, bool stopScripts)
         {
@@ -2656,7 +2817,7 @@ namespace OpenSim.Region.Framework.Scenes
                 newInvItem.AssetType = itemAsset.Type;
                 newInvItem.AssetID = itemAsset.FullID;
 
-                inventoryOwner.AddItem(newInvItem);
+                AddTakenItem(inventoryOwner, newInvItem, remoteClient);
 
                 this.InformClientOfInvChange(remoteClient, newInvItem);
             }
@@ -2711,7 +2872,7 @@ namespace OpenSim.Region.Framework.Scenes
                 newInvItem.Flags |= (uint)InventoryItemBase.Flag.OBJECT_HAS_MULTIPLE_ITEMS;
 
                 //store inventory object
-                inventoryOwner.AddItem(newInvItem);
+                AddTakenItem(inventoryOwner, newInvItem, remoteClient);
 
                 this.InformClientOfInvChange(remoteClient, newInvItem);
             }
@@ -2870,7 +3031,16 @@ namespace OpenSim.Region.Framework.Scenes
                     }
 
                     item.AssetID = asset.FullID;
-                    uInfo.UpdateItem(item);
+                    try
+                    {
+                        uInfo.UpdateItem(item);
+                    }
+                    catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                    {
+                        // As a failed asset write: the viewer is told, and the exception goes up so the object stays in the scene.
+                        InventoryWriteGuard.Failed(remoteClient, "Saving an object to item " + item.ID);
+                        throw;
+                    }
 
                     this.InformClientOfInvChange(remoteClient, item);
                 }
@@ -3136,7 +3306,10 @@ namespace OpenSim.Region.Framework.Scenes
                     item.InvType = (int)InventoryType.Object;
                     item.Folder = item.Folder;
 
-                    userInfo.UpdateItem(item);
+                    // As a failed asset write above: this runs on a timer thread and at logout, so it never throws; the attachment
+                    // stays where it is and the viewer is told.
+                    if (!InventoryWriteGuard.Run(remoteClient, "Saving attachment item " + item.ID, () => userInfo.UpdateItem(item)))
+                        return;
 
                     if (forDeletion)
                     {
@@ -3222,7 +3395,8 @@ namespace OpenSim.Region.Framework.Scenes
                     // sets assetID so client can show asset as 'attached' in inventory
                     grp.SetFromItemID(item.ID);
 
-                    userInfo.AddItem(item);
+                    if (!InventoryWriteGuard.Run(remoteClient, "Creating the item of an attachment " + item.ID, () => userInfo.AddItem(item)))
+                        return UUID.Zero;
                     remoteClient.SendInventoryItemCreateUpdate(item, 0);
 
                     itemID = item.ID;
@@ -3758,7 +3932,7 @@ namespace OpenSim.Region.Framework.Scenes
                         if (!attachment)
                         {
                             if (userInfo != null)
-                                userInfo.DeleteItem(item);
+                                DeleteRezzedNoCopyOriginal(userInfo, item);
                         }
                     }
                 }
@@ -3863,7 +4037,7 @@ namespace OpenSim.Region.Framework.Scenes
                 {
                     // Not an attachment, so remove inventory copy, if no-copy.
                     if (userInfo != null)
-                        userInfo.DeleteItem(item);
+                        DeleteRezzedNoCopyOriginal(userInfo, item);
                 }
             }
 
@@ -4457,8 +4631,13 @@ namespace OpenSim.Region.Framework.Scenes
                             CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
                         if (userInfo != null)
                         {
-                            userInfo.CheckedDeleteItem(remoteClient.AgentId, inventoryID);
-                            remoteClient.SendRemoveInventoryItem(inventoryID);
+                            // The attachment is on the ground already: a delete the store did not complete leaves the item in the
+                            // inventory, and the viewer is not told it is gone.
+                            if (InventoryWriteGuard.Run(remoteClient, "Deleting the item of a detached attachment " + inventoryID,
+                                    () => userInfo.CheckedDeleteItem(remoteClient.AgentId, inventoryID)))
+                            {
+                                remoteClient.SendRemoveInventoryItem(inventoryID);
+                            }
                         }
                     }
                 });

@@ -31,6 +31,7 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Data;
@@ -67,7 +68,8 @@ namespace OpenSim.Region.CoreModules.Avatar.Gestures
             InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
             ICheckedInventoryStorage provider = selector.GetCheckedProvider();
 
-            provider.ActivateGestures(client.AgentId, gestureIds);
+            // The storage stops at the first gesture it cannot write; the ones already written stand, and the viewer is told.
+            InventoryWriteGuard.Run(client, "Activating " + gestureIds.Count + " gestures", () => provider.ActivateGestures(client.AgentId, gestureIds));
         }
 
         public virtual void DeactivateGesture(IClientAPI client, List<UUID> gestureIds)
@@ -75,7 +77,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Gestures
             InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
             ICheckedInventoryStorage provider = selector.GetCheckedProvider();
 
-            provider.DeactivateGestures(client.AgentId, gestureIds);
+            InventoryWriteGuard.Run(client, "Deactivating " + gestureIds.Count + " gestures", () => provider.DeactivateGestures(client.AgentId, gestureIds));
         }        
     }
 }

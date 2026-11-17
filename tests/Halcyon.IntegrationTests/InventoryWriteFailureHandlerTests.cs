@@ -1,0 +1,663 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using Halcyon.Data.Inventory.MySQL;
+using Halcyon.Security;
+using InWorldz.Testing;
+using LibreMetaverse;
+using log4net.Appender;
+using log4net.Core;
+using log4net.Repository.Hierarchy;
+using NUnit.Framework;
+using OpenSim.Data;
+using OpenSim.Data.MySQL;
+using OpenSim.Framework;
+using OpenSim.Framework.Communications;
+using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.CoreModules.Agent.AssetTransaction;
+using OpenSim.Region.CoreModules.Avatar.Gestures;
+using OpenSim.Region.CoreModules.Avatar.Inventory.Archiver;
+using OpenSim.Region.CoreModules.Avatar.Inventory.Transfer;
+using OpenSim.Region.Framework;
+using OpenSim.Region.Framework.Scenes;
+
+namespace Halcyon.IntegrationTests
+{
+    /// <summary>
+    /// What every caller of an inventory write does when the store does not complete the write (handoff brief 36 stage 2, the
+    /// policy in docs/inventory/write-failures.md). The storage under test is the real MySQL one wrapped in
+    /// <see cref="FailingWritesInventoryStorage"/>, which throws what the real storage will throw once stage 3 lands. Every
+    /// test asks four things of its handler: it does not throw, the viewer's alerts are exactly the guard's text (or the class's
+    /// own), the stored data is unchanged, and no log line carries the exception.
+    /// </summary>
+    [TestFixture]
+    public class InventoryWriteFailureHandlerTests
+    {
+        private const ushort ScenePort = 9341;
+
+        private static readonly string[] s_alert = { InventoryWriteGuard.AlertText };
+
+        private MySqlInventoryStorage m_storage;
+        private FailingWritesInventoryStorage m_failing;
+        private InventoryProvidersSwap m_swap;
+        private Scene m_scene;
+
+        private UUID m_agent;
+        private MockClientAPI m_client;
+        private Dictionary<short, InventoryFolderBase> m_system;
+        private InventoryFolderBase m_root;
+
+        [OneTimeSetUp]
+        public void StartScene()
+        {
+            try { Util.InitThreadPool(Util.PoolSelection.LongIO, 4); }
+            catch (InvalidOperationException) { /* already started by an earlier fixture */ }
+            m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
+            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(m_storage));
+            m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
+        }
+
+        [OneTimeTearDown]
+        public void StopScene()
+        {
+            SceneHelper.TearDownScene(m_scene);
+        }
+
+        [SetUp]
+        public void NewAccount()
+        {
+            m_agent = NewAgent("Handler");
+            m_client = new MockClientAPI { AgentId = m_agent };
+            List<InventoryFolderBase> all = m_storage.GetAllFolders(m_agent);
+            m_root = all.Single(f => f.ParentID == UUID.Zero);
+            m_system = all.Where(f => f.ParentID == m_root.ID).ToDictionary(f => f.Type);
+
+            m_failing = new FailingWritesInventoryStorage(m_storage);
+            m_swap = new InventoryProvidersSwap(new InventoryProviders(m_failing));
+        }
+
+        [TearDown]
+        public void RestoreProviders()
+        {
+            m_swap.Dispose();
+        }
+
+        // ---- helpers ----
+
+        private UUID NewAgent(string first)
+        {
+            UUID agent = UUID.Random();
+            foreach (InventoryFolderBase folder in InventorySkeleton.Create(agent))
+                m_storage.CreateFolder(folder);
+            ((UserProfileManager)m_scene.CommsManager.UserService).PreloadUserCache(
+                new UserProfileData { ID = agent, FirstName = first, SurName = "Tester" + agent.ToString().Substring(0, 8) });
+            return agent;
+        }
+
+        private InventoryFolderBase Objects { get { return m_system[6]; } }
+        private InventoryFolderBase Notecards { get { return m_system[7]; } }
+        private InventoryFolderBase Trash { get { return m_system[14]; } }
+
+        private InventoryFolderBase NewFolder(UUID parent, string name, short type = -1)
+        {
+            InventoryFolderBase folder = InventorySkeleton.NewFolder(m_agent, parent, name, type);
+            m_storage.CreateFolder(folder);
+            return folder;
+        }
+
+        private InventoryItemBase NewItem(UUID owner, UUID folder, string name, uint current = (uint)PermissionMask.All)
+        {
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), owner)
+            {
+                Name = name,
+                Description = "",
+                Folder = folder,
+                CreatorId = owner.ToString(),
+                AssetID = UUID.Random(),
+                AssetType = (int)AssetType.Notecard,
+                InvType = (int)InventoryType.Notecard,
+                BasePermissions = (uint)PermissionMask.All,
+                CurrentPermissions = current,
+                NextPermissions = (uint)PermissionMask.All,
+                CreationDate = Util.UnixTimeSinceEpoch(),
+            };
+            m_storage.CreateItem(item);
+            return item;
+        }
+
+        private InventoryFolderBase Stored(UUID id) { return m_storage.GetFolderAttributes(id); }
+        private InventoryItemBase StoredItem(UUID id) { return m_storage.GetItem(id, UUID.Zero); }
+
+        private static void WaitUntil(Func<bool> condition, string what)
+        {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!condition())
+            {
+                if (DateTime.UtcNow > deadline)
+                    Assert.Fail("Timed out waiting for " + what);
+                Thread.Sleep(20);
+            }
+        }
+
+        /// <summary>Every warning and error logged while the action runs, with the exception each carried.</summary>
+        private static string[] Logged(Action action)
+        {
+            Hierarchy hierarchy = (Hierarchy)log4net.LogManager.GetRepository(typeof(InventoryFolderRules).Assembly);
+            MemoryAppender appender = new MemoryAppender();
+            Level before = hierarchy.Root.Level;
+            log4net.Config.BasicConfigurator.Configure(hierarchy, appender);
+            hierarchy.Root.Level = Level.All;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                hierarchy.Root.RemoveAppender(appender);
+                hierarchy.Root.Level = before;
+            }
+            return appender.GetEvents().Where(e => e.Level >= Level.Warn)
+                .Select(e => e.RenderedMessage + (e.ExceptionObject != null ? " " + e.ExceptionObject : "")).ToArray();
+        }
+
+        /// <summary>The log names each id, and never the exception.</summary>
+        private static void AssertLoggedWithIds(string[] lines, params UUID[] ids)
+        {
+            string all = string.Join("\n", lines);
+            foreach (UUID id in ids)
+                Assert.That(all, Does.Contain(id.ToString()), "the log names " + id);
+            Assert.That(all, Does.Not.Contain("InventoryStorageException"), "the exception is not printed");
+            Assert.That(all, Does.Not.Contain(FailingWritesInventoryStorage.FailureMessage));
+        }
+
+        // ---- the five folder handlers ----
+
+        [Test]
+        public void ACreateFolderTheStoreFailsToWriteAlertsTheViewerAndStoresNothing()
+        {
+            UUID id = UUID.Random();
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+                Assert.That(() => m_scene.HandleCreateInventoryFolder(m_client, id, 0xFFFF, "Boxes", Objects.ID), Throws.Nothing));
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(Stored(id), Is.Null);
+            AssertLoggedWithIds(lines, id);
+        }
+
+        [Test]
+        public void AnUpdateOfAFolderTheStoreFailsToWriteAlertsTheViewerAndChangesNothing()
+        {
+            InventoryFolderBase folder = NewFolder(Objects.ID, "Before");
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+                Assert.That(() => m_scene.HandleUpdateInventoryFolder(m_client, folder.ID, 0xFFFF, "After", Objects.ID), Throws.Nothing));
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(Stored(folder.ID).Name, Is.EqualTo("Before"));
+            AssertLoggedWithIds(lines, folder.ID);
+        }
+
+        [Test]
+        public void AMoveOfAFolderTheStoreFailsToWriteAlertsTheViewerAndMovesNothing()
+        {
+            InventoryFolderBase folder = NewFolder(Objects.ID, "Moving");
+            int versionBefore = Stored(Objects.ID).Version;
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+                Assert.That(() => m_scene.HandleMoveInventoryFolder(m_client, folder.ID, Notecards.ID), Throws.Nothing));
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(Stored(folder.ID).ParentID, Is.EqualTo(Objects.ID));
+            Assert.That(Stored(Objects.ID).Version, Is.EqualTo(versionBefore));
+            AssertLoggedWithIds(lines, folder.ID);
+        }
+
+        [Test]
+        public void APurgeTheStoreFailsToWriteAlertsTheViewerAndKeepsTheFolderAndWhatIsInIt()
+        {
+            InventoryFolderBase folder = NewFolder(Trash.ID, "Doomed");
+            InventoryItemBase item = NewItem(m_agent, folder.ID, "inside");
+            InventoryFolderBase folder2 = NewFolder(Trash.ID, "Doomed too");
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+            {
+                m_scene.HandlePurgeInventoryFolder(m_client, folder.ID);
+                m_scene.HandlePurgeInventoryDescendents(m_client, folder2.ID);
+                WaitUntil(() => m_client.Alerts.Count >= 2, "the alerts of the two purges");
+            });
+
+            Assert.That(m_client.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText, InventoryWriteGuard.AlertText }));
+            Assert.That(Stored(folder.ID), Is.Not.Null);
+            Assert.That(StoredItem(item.ID), Is.Not.Null);
+            Assert.That(Stored(folder2.ID), Is.Not.Null);
+            AssertLoggedWithIds(lines, folder.ID, folder2.ID);
+        }
+
+        [Test]
+        public void ARefusalIsNotAFailureTheViewerGetsNoAlertAndTheStoreIsNotAsked()
+        {
+            m_failing.FailWrites = true;
+
+            m_scene.HandleMoveInventoryFolder(m_client, m_root.ID, Objects.ID);        // the rules refuse moving the root
+
+            Assert.That(m_client.Alerts, Is.Empty);
+            Assert.That(m_failing.FailedWrites, Is.EqualTo(0));
+        }
+
+        // ---- the item handlers ----
+
+        [Test]
+        public void AnItemUpdateTheStoreFailsToWriteAlertsTheViewerAndSendsTheStoredItemBack()
+        {
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Before");
+            InventoryItemBase update = (InventoryItemBase)item.Clone();
+            update.Name = "After";
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+                Assert.That(() => m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update), Throws.Nothing));
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(StoredItem(item.ID).Name, Is.EqualTo("Before"));
+            Assert.That(m_client.InventoryItemDetails.Select(i => i.Name), Is.EqualTo(new[] { "Before" }), "the viewer is sent what is stored");
+            AssertLoggedWithIds(lines, item.ID);
+        }
+
+        [Test]
+        public void AnItemMoveTheStoreFailsToWriteAlertsTheViewerAndSendsTheStoredItemBack()
+        {
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Moving");
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+            {
+                Assert.That(() => m_scene.MoveInventoryItem(m_client, Objects.ID, item.ID, 0, ""), Throws.Nothing);
+                Assert.That(() => m_scene.MoveInventoryItem(m_client, Objects.ID, item.ID, 0, "Renamed"), Throws.Nothing);
+            });
+
+            Assert.That(m_client.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText, InventoryWriteGuard.AlertText }));
+            Assert.That(StoredItem(item.ID).Folder, Is.EqualTo(Notecards.ID));
+            Assert.That(StoredItem(item.ID).Name, Is.EqualTo("Moving"));
+            Assert.That(m_client.InventoryItemDetails.Count, Is.EqualTo(2));
+            AssertLoggedWithIds(lines, item.ID);
+        }
+
+        [Test]
+        public void ADeleteOfAnItemTheStoreFailsToWriteAlertsTheViewerAndKeepsTheItem()
+        {
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Keep me");
+            m_failing.FailWrites = true;
+            MethodInfo remove = typeof(Scene).GetMethod("RemoveInventoryItem", BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new[] { typeof(IClientAPI), typeof(UUID), typeof(bool) }, null);
+
+            string[] lines = Logged(() =>
+                Assert.That(() => remove.Invoke(m_scene, new object[] { m_client, item.ID, false }), Throws.Nothing));
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(StoredItem(item.ID), Is.Not.Null);
+            AssertLoggedWithIds(lines, item.ID);
+        }
+
+        [Test]
+        public void AnAddTheStoreFailsToWriteAlertsTheViewerAndSendsNothingAsCreated()
+        {
+            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
+            {
+                Name = "new", Folder = Notecards.ID, CreatorId = m_agent.ToString(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard,
+            };
+            m_failing.FailWrites = true;
+
+            string[] lines = Logged(() =>
+                Assert.That(() => m_scene.AddInventoryItem(m_client, item), Throws.Nothing));
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(m_client.InventoryItemUpdates, Is.Empty);
+            Assert.That(StoredItem(item.ID), Is.Null);
+            AssertLoggedWithIds(lines, item.ID);
+        }
+
+        [Test]
+        public void ACopyTheStoreFailsToWriteAlertsTheViewerAndMakesNoCopy()
+        {
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Original");
+            m_failing.FailWrites = true;
+
+            Assert.That(() => m_scene.CopyInventoryItem(m_client, 0, m_agent, item.ID, Objects.ID, "Copy"), Throws.Nothing);
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(m_client.InventoryItemUpdates, Is.Empty);
+            Assert.That(m_storage.GetItemsInFolders(new[] { Objects.ID }), Is.Empty);
+        }
+
+        [Test]
+        public void GesturesTheStoreFailsToWriteAlertTheViewerAndStopAtTheFirst()
+        {
+            InventoryItemBase gesture = NewItem(m_agent, m_system[21].ID, "wave");
+            m_failing.FailWrites = true;
+            GesturesModule module = new GesturesModule();
+
+            Assert.That(() => module.ActivateGestures(m_client, new List<UUID> { gesture.ID }), Throws.Nothing);
+            Assert.That(() => module.DeactivateGesture(m_client, new List<UUID> { gesture.ID }), Throws.Nothing);
+
+            Assert.That(m_client.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText, InventoryWriteGuard.AlertText }));
+            Assert.That(StoredItem(gesture.ID).Flags & 1, Is.EqualTo(0u));
+        }
+
+        [Test]
+        public void DecliningAnOfferTheStoreFailsToWriteAlertsTheViewerWithItsOwnText()
+        {
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Offered");
+            m_failing.FailWrites = true;
+            GridInstantMessage im = new GridInstantMessage { imSessionID = item.ID.Guid };
+            MethodInfo decline = typeof(InventoryTransferModule).GetMethod("TaskInventoryOfferDecline", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            Assert.That(() => decline.Invoke(new InventoryTransferModule(), new object[] { m_client, m_scene, im }), Throws.Nothing);
+
+            Assert.That(m_client.Alerts, Is.EqualTo(new[] { "Unable to decline received inventory." }));
+            Assert.That(StoredItem(item.ID).Folder, Is.EqualTo(Notecards.ID));
+        }
+
+        // ---- gives and sequences ----
+
+        private sealed class NoBypass : IDisposable
+        {
+            private readonly Scene m_scene;
+            private readonly BypassPermissionsHandler m_handler = () => false;
+            public NoBypass(Scene scene) { m_scene = scene; m_scene.Permissions.OnBypassPermissions += m_handler; }
+            public void Dispose() { m_scene.Permissions.OnBypassPermissions -= m_handler; }
+        }
+
+        private int ItemsOf(UUID agent)
+        {
+            return m_storage.GetItemsInFolders(m_storage.GetAllFolders(agent).Select(f => f.ID)).Count;
+        }
+
+        [Test]
+        public void ANoCopyItemWhoseOriginalCannotBeDeletedIsNotGivenAndOnlyTheSenderHasIt()
+        {
+            UUID recipient = NewAgent("Recipient");
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "No copy", (uint)(PermissionMask.Transfer | PermissionMask.Modify));
+            int purges = 0;
+            m_failing.FailOnly = write => write == "PurgeItem" && Interlocked.Increment(ref purges) == 1;   // the sender's delete fails, the clean-up works
+
+            InventoryItemBase given = null;
+            using (new NoBypass(m_scene))
+            {
+                Logged(() => Assert.That(() => given = m_scene.GiveInventoryItem(recipient, m_agent, item.ID), Throws.Nothing));
+            }
+
+            Assert.That(given, Is.Null, "the give failed");
+            Assert.That(StoredItem(item.ID), Is.Not.Null, "the sender still has the item");
+            Assert.That(ItemsOf(recipient), Is.EqualTo(0), "the recipient's copy was taken back");
+        }
+
+        [Test]
+        public void IfTheCopyCannotBeTakenBackEitherOneLineNamesBothItemsAndBothAgents()
+        {
+            UUID recipient = NewAgent("Recipient");
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "No copy", (uint)(PermissionMask.Transfer | PermissionMask.Modify));
+            m_failing.FailOnly = write => write == "PurgeItem";
+
+            string[] lines;
+            using (new NoBypass(m_scene))
+            {
+                lines = Logged(() => Assert.That(() => m_scene.GiveInventoryItem(recipient, m_agent, item.ID), Throws.Nothing));
+            }
+
+            List<InventoryItemBase> theirs = m_storage.GetItemsInFolders(m_storage.GetAllFolders(recipient).Select(f => f.ID));
+            Assert.That(theirs.Count, Is.EqualTo(1), "the copy is still there");
+            string[] duplicate = lines.Where(l => l.Contains("possible duplicate of a no-copy item")).ToArray();
+            Assert.That(duplicate.Length, Is.EqualTo(1), string.Join("\n", lines));
+            AssertLoggedWithIds(duplicate, item.ID, theirs[0].ID, m_agent, recipient);
+        }
+
+        [Test]
+        public void AGivenItemTheRecipientsStoreFailsToWriteIsNotGivenAndTheSenderKeepsIt()
+        {
+            UUID recipient = NewAgent("Recipient");
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Copyable");
+            m_failing.FailOnly = write => write == "CreateItem";
+
+            InventoryItemBase given = new InventoryItemBase();
+            Assert.That(() => given = m_scene.GiveInventoryItem(recipient, m_agent, item.ID), Throws.Nothing);
+
+            Assert.That(given, Is.Null);
+            Assert.That(StoredItem(item.ID), Is.Not.Null);
+            Assert.That(ItemsOf(recipient), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AGroupNoticeAttachmentTheRecipientsStoreFailsToWriteIsNotDelivered()
+        {
+            InventoryItemBase groupItem = new InventoryItemBase(UUID.Random(), UUID.Random())
+            {
+                Name = "Notice attachment", Description = "", CreatorId = m_agent.ToString(), AssetID = UUID.Random(),
+                AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard,
+                BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)PermissionMask.All, NextPermissions = (uint)PermissionMask.All,
+            };
+            m_failing.FailWrites = true;
+
+            InventoryItemBase delivered = new InventoryItemBase();
+            Assert.That(() => delivered = m_scene.CheckDeliverGroupItem(groupItem, m_agent, groupItem.Owner, null), Throws.Nothing);
+
+            Assert.That(delivered, Is.Null, "the module answers a null with 'Attachment not saved - delivery failed.'");
+            Assert.That(ItemsOf(m_agent), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void GivingAFolderTheRecipientsStoreFailsToCreateIsNotGivenAndDoesNotThrow()
+        {
+            UUID recipient = NewAgent("Recipient");
+            InventoryFolderBase folder = NewFolder(Objects.ID, "A gift");
+            NewItem(m_agent, folder.ID, "inside");
+            m_failing.FailWrites = true;
+
+            InventoryFolderBase given = new InventoryFolderBase();
+            Assert.That(() => given = m_scene.GiveInventoryFolder(recipient, m_agent, folder.ID, UUID.Zero), Throws.Nothing);
+
+            Assert.That(given, Is.Null);
+            Assert.That(ItemsOf(recipient), Is.EqualTo(0));
+            Assert.That(m_storage.GetAllFolders(recipient).Count, Is.EqualTo(m_storage.GetAllFolders(recipient).Count(f => f.ParentID != UUID.Zero || f.Type == 8)), "no folder of the gift was created");
+        }
+
+        [Test]
+        public void ABuyOfACopyTheStoreFailsToWriteIsRefusedBeforeAnyChargeAndTheBuyerIsTold()
+        {
+            SceneObjectPart part = new SceneObjectPart(UUID.Random(), PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "for sale" };
+            part.ObjectSaleType = (byte)SaleType.Copy;
+            m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
+            m_failing.FailWrites = true;
+
+            bool bought = true;
+            Assert.That(() => bought = m_scene.PerformObjectBuy(m_client, Objects.ID, part.LocalId, 2), Throws.Nothing);
+
+            Assert.That(bought, Is.False, "AvatarCurrency charges only after PerformObjectBuy answers true");
+            Assert.That(ItemsOf(m_agent), Is.EqualTo(0));
+            Assert.That(m_client.InventoryItemUpdates, Is.Empty);
+        }
+
+        // ---- scripts and bots ----
+
+        private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem)
+        {
+            SceneObjectPart part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
+            m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
+            taskItem = new TaskInventoryItem
+            {
+                ItemID = UUID.Random(), Name = "contents", Description = "", OwnerID = owner, CreatorID = owner, AssetID = UUID.Random(),
+                Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, ParentPartID = part.UUID,
+                BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)(PermissionMask.Transfer | PermissionMask.Modify), NextPermissions = (uint)PermissionMask.All,
+            };
+            part.Inventory.AddInventoryItem(taskItem, false, true);
+            return part;
+        }
+
+        [Test]
+        public void AScriptMovingATaskItemTheStoreFailsToWriteGetsNullAndTheNoCopyItemStaysInThePrim()
+        {
+            TaskInventoryItem taskItem;
+            SceneObjectPart part = PartWithAnItem(m_agent, out taskItem);
+            m_failing.FailWrites = true;
+
+            string reason = null;
+            InventoryItemBase moved = new InventoryItemBase();
+            string[] lines = Logged(() =>
+                Assert.That(() => moved = m_scene.MoveTaskInventoryItem(m_agent, m_client, Objects.ID, part, taskItem.ItemID, true, out reason), Throws.Nothing));
+
+            Assert.That(moved, Is.Null);
+            Assert.That(reason, Is.EqualTo("user"));
+            Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null, "the item was not removed from the prim");
+            Assert.That(ItemsOf(m_agent), Is.EqualTo(0));
+            AssertLoggedWithIds(lines, m_agent, taskItem.ItemID);
+        }
+
+        [Test]
+        public void AScriptGivingAFolderOfItemsTheStoreFailsToWriteGetsZeroAndTheReasonUser()
+        {
+            TaskInventoryItem taskItem;
+            SceneObjectPart part = PartWithAnItem(m_agent, out taskItem);
+            m_failing.FailWrites = true;
+
+            string reason = null;
+            UUID folder = UUID.Random();
+            Assert.That(() => folder = m_scene.MoveTaskInventoryItems(m_agent, "gift", part, new List<UUID> { taskItem.ItemID }, out reason), Throws.Nothing);
+
+            Assert.That(folder, Is.EqualTo(UUID.Zero));
+            Assert.That(reason, Is.EqualTo("user"));
+            Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
+        }
+
+        // ---- uploads ----
+
+        /// <summary>A viewer whose inventory writes run on another thread, as the simulator's write pool runs them.</summary>
+        private sealed class ThreadedWriteClient : MockClientAPI
+        {
+            public override void HandleWithInventoryWriteThread(Action toHandle)
+            {
+                // The pool logs what a work item throws and never rethrows it.
+                new Thread(() => { try { toHandle(); } catch (Exception) { } }) { IsBackground = true }.Start();
+            }
+        }
+
+        [Test]
+        public void ATransactionUpdateTheStoreFailsToWriteReleasesTheThreadThatWaitsForItAndAlertsTheViewer()
+        {
+            // AgentAssetTransactions.RequestUpdateInventoryItem queues the write on the inventory write pool and waits for it with
+            // no timeout: a write that threw before it signalled left the waiting thread there for ever. The timeout is this test's.
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Script");
+            ThreadedWriteClient client = new ThreadedWriteClient { AgentId = m_agent };
+            AssetTransactionModule module = new AssetTransactionModule();
+            typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module, false);
+            UUID transactionId = UUID.Random();
+            AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
+            uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);
+            InventoryItemBase update = (InventoryItemBase)item.Clone();
+            m_failing.FailWrites = true;
+
+            System.Threading.Tasks.Task<bool> call = System.Threading.Tasks.Task.Run(() => transactions.RequestUpdateInventoryItem(client, transactionId, update));
+
+            Assert.That(call.Wait(TimeSpan.FromSeconds(10)), Is.True, "the thread that waits for the write was never released");
+            Assert.That(client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(StoredItem(item.ID).AssetID, Is.EqualTo(item.AssetID), "the asset of the item is as it was");
+        }
+
+        [Test]
+        public void AnUploadedItemTheStoreFailsToWriteIsNotChargedForAndTheViewerIsTold()
+        {
+            // The charge follows the add in AssetXferUploader.DoCreateItem: a failed add means no charge.
+            m_failing.FailWrites = true;
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent };
+            AssetTransactionModule module = new AssetTransactionModule();
+            typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module, false);
+            UUID transactionId = UUID.Random();
+            AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
+            uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);
+
+            Assert.That(() => uploader.RequestCreateInventoryItem(client, transactionId, Notecards.ID, 0, "d", "uploaded", (sbyte)InventoryType.Notecard, (sbyte)AssetType.Notecard, 0, (uint)PermissionMask.All), Throws.Nothing);
+
+            Assert.That(client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(client.InventoryItemUpdates, Is.Empty);
+            Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
+        }
+
+        // ---- the archive loader ----
+
+        [Test]
+        public void TheArchiveLoaderStopsWhenTheStoreFailsToCreateAFolder()
+        {
+            CachedUserInfo user = m_scene.CommsManager.UserService.GetUserDetails(m_agent);
+            InventoryArchiveReadRequest request = new InventoryArchiveReadRequest(user, "/", (System.IO.Stream)null, m_scene.CommsManager);
+            InventoryFolderImpl destination = new InventoryFolderImpl { ID = Objects.ID, Owner = m_agent, Name = "Objects" };
+            Dictionary<string, InventoryFolderImpl> created = new Dictionary<string, InventoryFolderImpl>();
+            List<InventoryNodeBase> loaded = new List<InventoryNodeBase>();
+            int foldersBefore = m_storage.GetAllFolders(m_agent).Count;
+            m_failing.FailWrites = true;
+
+            InventoryFolderImpl result = null;
+            Assert.That(() => result = request.ReplicateArchivePathToUserInventory("inventory/A__1/B__2/", true, destination, created, loaded), Throws.Nothing);
+
+            Assert.That(result, Is.Null);
+            Assert.That(loaded, Is.Empty);
+            Assert.That(m_storage.GetAllFolders(m_agent).Count, Is.EqualTo(foldersBefore), "nothing was created");
+        }
+
+        // ---- accounts and the login ----
+
+        private sealed class TestUserManager : UserProfileManager
+        {
+            public TestUserManager(MySQLUserData users) : base(null)
+            {
+                AddPlugin(users);
+                Passwords = new PasswordVerifier(new Argon2idHasher(
+                    new Argon2Settings { MemoryKib = 256, Iterations = 1, Parallelism = 1, MaxConcurrent = 4, AllowLegacyHashes = true }));
+            }
+
+            public override UserProfileData SetupMasterUser(string firstName, string lastName) { throw new NotSupportedException(); }
+            public override UserProfileData SetupMasterUser(string firstName, string lastName, string password) { throw new NotSupportedException(); }
+            public override UserProfileData SetupMasterUser(UUID uuid) { throw new NotSupportedException(); }
+        }
+
+        [Test]
+        public void AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersZero()
+        {
+            MySQLUserData users = new MySQLUserData();
+            users.Initialize(HalcyonDatabase.CoreConnectionString);
+            TestUserManager manager = new TestUserManager(users);
+            UUID id = UUID.Random();
+            int creates = 0;
+            m_failing.FailOnly = write => write == "CreateFolder" && Interlocked.Increment(ref creates) == 3;   // the root and one folder are made, then it fails
+
+            UUID answered = UUID.Random();
+            string[] lines = Logged(() =>
+                Assert.That(() => answered = manager.AddUser("Add", "Fail" + id.ToString().Substring(0, 8), "pass word", "x@example.org", 1000, 1000, id), Throws.Nothing));
+
+            Assert.That(answered, Is.EqualTo(UUID.Zero));
+            Assert.That(m_storage.GetAllFolders(id), Is.Empty, "the half skeleton was taken back");
+            AssertLoggedWithIds(lines, id);
+        }
+
+        [Test]
+        public void ALoginWhoseSystemFolderCannotBeCreatedIsRefusedAndTheNextOneBuildsIt()
+        {
+            InventoryFolderBase settings = m_system[56];
+            InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE folderID = @f", ("@f", settings.ID.ToString()));
+            m_failing.FailWrites = true;
+
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, m_agent), Throws.TypeOf<InventoryStorageException>());
+            Assert.That(m_storage.GetTopLevelFolders(m_agent).Any(f => f.Type == 56), Is.False);
+
+            m_failing.FailWrites = false;
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, m_agent), Throws.Nothing);
+            Assert.That(m_storage.GetTopLevelFolders(m_agent).Any(f => f.Type == 56), Is.True, "the next login added what was missing");
+        }
+    }
+}

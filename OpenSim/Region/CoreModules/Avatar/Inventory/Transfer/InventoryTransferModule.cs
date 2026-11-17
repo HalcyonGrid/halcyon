@@ -33,6 +33,7 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 
@@ -356,14 +357,32 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Transfer
                         client.SendAgentAlertMessage("Unable to decline received inventory: item/folder not found.", false);
                         return;
                     }
-                    userInfo.MoveItemToTrash(item, trashFolder);
+                    try
+                    {
+                        userInfo.MoveItemToTrash(item, trashFolder);
+                    }
+                    catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                    {
+                        m_log.ErrorFormat("[INVENTORY TRANSFER]: Declining item {0} failed for {1}", inventoryEntityID, client.AgentId);
+                        client.SendAgentAlertMessage("Unable to decline received inventory.", false);
+                        return;
+                    }
                     scene.AddInventoryItem(client, item);
                     client.SendInventoryItemCreateUpdate(item, 0);
                 }
                 else
                 {   // It's a folder.
                     InventoryFolderBase folder = userInfo.GetFolderAttributes(inventoryEntityID);
-                    userInfo.MoveFolder(inventoryEntityID, trashFolder.ID);
+                    try
+                    {
+                        userInfo.MoveFolder(inventoryEntityID, trashFolder.ID);
+                    }
+                    catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
+                    {
+                        m_log.ErrorFormat("[INVENTORY TRANSFER]: Declining folder {0} failed for {1}", inventoryEntityID, client.AgentId);
+                        client.SendAgentAlertMessage("Unable to decline received inventory.", false);
+                        return;
+                    }
                     folder = userInfo.GetFolder(inventoryEntityID);
                     if (folder != null)
                     {

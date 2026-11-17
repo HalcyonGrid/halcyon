@@ -266,8 +266,11 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Archiver
                 string folderName = rawDirsToCreate[i].Remove(identicalNameIdentifierIndex);
 
                 UUID newFolderId = UUID.Random();
-                if (m_userInfo.CreateFolder(
-                    folderName, newFolderId, (short)FolderType.None, foundFolder.ID) == null)
+                InventoryFolderBase createdFolder = null;
+                // A refusal gives a null folder; a failed write is logged by the guard and also stops the load.
+                if (!OpenSim.Region.Framework.InventoryWriteGuard.Run(null, "Creating archive folder " + newFolderId,
+                        () => createdFolder = m_userInfo.CreateFolder(folderName, newFolderId, (short)FolderType.None, foundFolder.ID))
+                    || createdFolder == null)
                 {
                     m_log.ErrorFormat(
                         "[INVENTORY ARCHIVER]: The folder {0} could not be created under {1}; loading stops at this path",

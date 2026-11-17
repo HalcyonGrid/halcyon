@@ -654,16 +654,51 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(((OSDMap)items[orphan.ID.ToString()])["parent_id"].AsUUID(), Is.EqualTo(UUID.Zero));
         }
 
+        private const string StoreDidNotComplete = "The inventory store did not complete the change.";
+
         [Test]
-        public void AWriteTheStoreDidNotCompleteIs503()
+        public void AWriteTheStoreDidNotCompleteIs503WithTheFixedBody()
+        {
+            // The store throws InventoryStorageException when its transaction does not commit (brief 36): Handle answers it, a
+            // 503 (the condition is temporary) with a fixed body that carries nothing of the store, not the 500 of a bug.
+            m_store.FailWrites = true;
+            AisResult[] failed =
+            {
+                Ais("POST", "category/" + m_objects.ID, new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("x") } } }),
+                Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("x") }),
+                Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("x") }),
+                Ais("DELETE", "item/" + m_shirt.ID),
+                Ais("DELETE", "category/" + m_a.ID),
+                Ais("DELETE", "category/" + m_trash.ID + "/children"),
+            };
+
+            foreach (AisResult result in failed)
+            {
+                Assert.That(result.Status, Is.EqualTo(503));
+                Assert.That(Map(result)["message"].AsString(), Is.EqualTo(StoreDidNotComplete));
+            }
+        }
+
+        [Test]
+        public void ARequestOfSeveralCallsThatLosesTheSecondIs503AndLeavesTheFirstChange()
+        {
+            // Not rolled back: each completed call is a whole, versioned change, and the 503 tells the viewer to refetch.
+            int linksBefore = m_store.ItemsIn(m_cof.ID).Count;
+            m_store.FailWritesAfter(1);
+
+            AisResult result = Ais("POST", "category/" + m_cof.ID, new OSDMap { ["links"] = new OSDArray { Link(m_shirt.ID, AssetType.Link, "shirt"), Link(m_box.ID, AssetType.Link, "box") } });
+
+            Assert.That(result.Status, Is.EqualTo(503));
+            Assert.That(Map(result)["message"].AsString(), Is.EqualTo(StoreDidNotComplete));
+            Assert.That(m_store.ItemsIn(m_cof.ID).Count, Is.EqualTo(linksBefore + 1), "the first link was made and stays");
+        }
+
+        [Test]
+        public void ARefusalIsNotAFailureItKeepsItsStatusWhenTheStoreCannotWrite()
         {
             m_store.FailWrites = true;
-            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("x") } } }).Status, Is.EqualTo(503));
-            Assert.That(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("x") }).Status, Is.EqualTo(503));
-            Assert.That(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("x") }).Status, Is.EqualTo(503));
-            Assert.That(Ais("DELETE", "item/" + m_shirt.ID).Status, Is.EqualTo(503));
-            Assert.That(Ais("DELETE", "category/" + m_a.ID).Status, Is.EqualTo(503));
-            Assert.That(Ais("DELETE", "category/" + m_trash.ID + "/children").Status, Is.EqualTo(503));
+
+            Assert.That(Ais("DELETE", "category/" + m_root.ID).Status, Is.EqualTo(403), "the rules refuse removing the root before the store is asked");
         }
 
         [Test]

@@ -53,6 +53,17 @@ namespace OpenSim.Framework
         {
         }
 
+        /// <summary>
+        /// True for the three kinds of refusal: a row that is not there (<see cref="InventoryObjectMissingException"/>), an owner
+        /// check (<see cref="InventorySecurityException"/>) and a rule (<see cref="InventoryRuleException"/>). Any other
+        /// <see cref="InventoryStorageException"/> is a failure: the store did not complete a write or could not be read
+        /// (docs/inventory/write-failures.md). A caller that treats a refusal one way and a failure another catches with this.
+        /// </summary>
+        public static bool IsRefusal(Exception e)
+        {
+            return e is InventoryObjectMissingException || e is InventorySecurityException || e is InventoryRuleException;
+        }
+
         public InventoryStorageException(string message, Exception innerException)
             : base(message, innerException)
         {
