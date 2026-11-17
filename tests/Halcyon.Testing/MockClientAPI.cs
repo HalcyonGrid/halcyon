@@ -1411,7 +1411,7 @@ namespace InWorldz.Testing
             
         }
 
-        public void HandleWithInventoryWriteThread(Action toHandle)
+        public virtual void HandleWithInventoryWriteThread(Action toHandle)
         {
             // Inline: a test sees the write as soon as the handler returns.
             toHandle();

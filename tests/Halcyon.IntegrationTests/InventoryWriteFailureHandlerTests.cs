@@ -16,6 +16,7 @@ using OpenSim.Data.MySQL;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Communications.Cache;
+using OpenSim.Region.CoreModules.Agent.AssetTransaction;
 using OpenSim.Region.CoreModules.Avatar.Gestures;
 using OpenSim.Region.CoreModules.Avatar.Inventory.Archiver;
 using OpenSim.Region.CoreModules.Avatar.Inventory.Transfer;
@@ -531,6 +532,61 @@ namespace Halcyon.IntegrationTests
             Assert.That(folder, Is.EqualTo(UUID.Zero));
             Assert.That(reason, Is.EqualTo("user"));
             Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
+        }
+
+        // ---- uploads ----
+
+        /// <summary>A viewer whose inventory writes run on another thread, as the simulator's write pool runs them.</summary>
+        private sealed class ThreadedWriteClient : MockClientAPI
+        {
+            public override void HandleWithInventoryWriteThread(Action toHandle)
+            {
+                // The pool logs what a work item throws and never rethrows it.
+                new Thread(() => { try { toHandle(); } catch (Exception) { } }) { IsBackground = true }.Start();
+            }
+        }
+
+        [Test]
+        public void ATransactionUpdateTheStoreFailsToWriteReleasesTheThreadThatWaitsForItAndAlertsTheViewer()
+        {
+            // AgentAssetTransactions.RequestUpdateInventoryItem queues the write on the inventory write pool and waits for it with
+            // no timeout: a write that threw before it signalled left the waiting thread there for ever. The timeout is this test's.
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Script");
+            ThreadedWriteClient client = new ThreadedWriteClient { AgentId = m_agent };
+            AssetTransactionModule module = new AssetTransactionModule();
+            typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module, false);
+            UUID transactionId = UUID.Random();
+            AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
+            uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);
+            InventoryItemBase update = (InventoryItemBase)item.Clone();
+            m_failing.FailWrites = true;
+
+            System.Threading.Tasks.Task<bool> call = System.Threading.Tasks.Task.Run(() => transactions.RequestUpdateInventoryItem(client, transactionId, update));
+
+            Assert.That(call.Wait(TimeSpan.FromSeconds(10)), Is.True, "the thread that waits for the write was never released");
+            Assert.That(client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(StoredItem(item.ID).AssetID, Is.EqualTo(item.AssetID), "the asset of the item is as it was");
+        }
+
+        [Test]
+        public void AnUploadedItemTheStoreFailsToWriteIsNotChargedForAndTheViewerIsTold()
+        {
+            // The charge follows the add in AssetXferUploader.DoCreateItem: a failed add means no charge.
+            m_failing.FailWrites = true;
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent };
+            AssetTransactionModule module = new AssetTransactionModule();
+            typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module, false);
+            UUID transactionId = UUID.Random();
+            AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
+            uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);
+
+            Assert.That(() => uploader.RequestCreateInventoryItem(client, transactionId, Notecards.ID, 0, "d", "uploaded", (sbyte)InventoryType.Notecard, (sbyte)AssetType.Notecard, 0, (uint)PermissionMask.All), Throws.Nothing);
+
+            Assert.That(client.Alerts, Is.EqualTo(s_alert));
+            Assert.That(client.InventoryItemUpdates, Is.Empty);
+            Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
         }
 
         // ---- the archive loader ----
