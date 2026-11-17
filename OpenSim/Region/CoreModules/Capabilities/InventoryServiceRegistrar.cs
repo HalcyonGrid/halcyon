@@ -58,6 +58,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(5);
         public static readonly TimeSpan PeerBackoff = TimeSpan.FromSeconds(30);
+        public static readonly TimeSpan Backoff = PeerBackoff;
         public static readonly TimeSpan RenewInterval = TimeSpan.FromSeconds(60);
         public static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(10);
 
@@ -97,6 +98,11 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private readonly Timer m_renewal;
         private readonly Timer m_probe;
         private int m_pending;
+
+        public InventoryServiceRegistrar(string controlUrl, string token, HttpMessageHandler handler = null, Func<DateTime> clock = null, bool renew = true)
+        {
+            throw new NotImplementedException();
+        }
 
         /// <param name="controlUrls">The internal port of each copy of the service, for example http://10.0.0.5:8005.</param>
         /// <param name="handler">The HTTP stack, for tests; null for the real one.</param>
