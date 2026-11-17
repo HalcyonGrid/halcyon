@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -129,8 +130,24 @@ namespace OpenSim.Framework.Communications.Services
             {
                 _log.Debug("[GridInfoService] cannot get grid info from config source, using minimal defaults");
             }
+            PublishGridPages(configSource);
             _log.InfoFormat("[GridInfoService] Grid info service initialized with {0} keys", _info.Count);
 
+        }
+
+        /// <summary>
+        /// Adds the addresses of the grid's own pages (<c>welcome</c>, <c>about</c>, <c>help</c>, <c>tos</c>, <c>gridstatus</c>) that <c>[GridPages] public_url</c>
+        /// implies, for each key <c>[GridInfo]</c> did not set; a key the operator set wins (brief 39 decision 6).
+        /// </summary>
+        private void PublishGridPages(IConfigSource configSource)
+        {
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(configSource);
+            foreach (KeyValuePair<string, string> page in urls.Added)
+                _info[page.Key] = page.Value;
+            foreach (string note in urls.Notes)
+                _log.Info("[GridInfoService] " + note);
+            foreach (string warning in urls.Warnings)
+                _log.Warn("[GridInfoService] " + warning);
         }
 
         private void IssueWarning()
@@ -159,6 +176,16 @@ namespace OpenSim.Framework.Communications.Services
             return response;
         }
 
+        /// <summary>
+        /// A value as XML text: <c>&amp;</c>, <c>&lt;</c> and <c>&gt;</c> escaped and nothing else, so a value with none of them is written exactly as
+        /// before and one with a bare <c>&amp;</c> (a URL with a query) no longer makes the reply not well-formed.
+        /// </summary>
+        private static string EscapeText(object value)
+        {
+            string text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? String.Empty;
+            return text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+        }
+
         public string RestGetGridInfoMethod(string request, string path, string param,
                                             OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
@@ -167,7 +194,7 @@ namespace OpenSim.Framework.Communications.Services
             sb.Append("<gridinfo>\n");
             foreach (string k in _info.Keys)
             {
-                sb.AppendFormat("<{0}>{1}</{0}>\n", k, _info[k]);
+                sb.AppendFormat("<{0}>{1}</{0}>\n", k, EscapeText(_info[k]));
             }
             sb.Append("</gridinfo>\n");
 
