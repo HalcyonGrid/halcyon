@@ -439,9 +439,14 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         /// </summary>
         public delegate void GridInstantMessageDelegate(GridInstantMessage im, MessageResultNotification result, ulong prevRegionHandle, int tries);
 
+        // The last grid send of each (sender, recipient) pair that is still running: the next one for the pair starts when it has finished, so one sender's messages
+        // reach the undelivered handlers (the offline store) in the order they were sent. Each send looks the recipient up on the grid and takes a variable time; on the
+        // thread pool unchained they finish in any order. Different pairs do not wait for each other.
+        private readonly System.Collections.Generic.Dictionary<(Guid From, Guid To), System.Threading.Tasks.Task> m_gridSendChains = new System.Collections.Generic.Dictionary<(Guid, Guid), System.Threading.Tasks.Task>();
+
         protected virtual void SendGridInstantMessageViaXMLRPC(GridInstantMessage im, MessageResultNotification result)
         {
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            Action send = delegate
             {
                 try
                 {
@@ -455,7 +460,25 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 {
                     m_log.ErrorFormat("[INSTANT MESSAGE]: Sending instant message failed {0}", e);
                 }
-            });
+            };
+
+            (Guid, Guid) pair = (im.fromAgentID, im.toAgentID);
+            System.Threading.Tasks.Task chained;
+            lock (m_gridSendChains)
+            {
+                m_gridSendChains.TryGetValue(pair, out System.Threading.Tasks.Task previous);
+                chained = previous == null ? System.Threading.Tasks.Task.Run(send) : previous.ContinueWith(_ => send(), System.Threading.Tasks.TaskScheduler.Default);
+                m_gridSendChains[pair] = chained;
+            }
+
+            chained.ContinueWith(t =>
+            {
+                lock (m_gridSendChains)
+                {
+                    if (m_gridSendChains.TryGetValue(pair, out System.Threading.Tasks.Task last) && ReferenceEquals(last, t))
+                        m_gridSendChains.Remove(pair);
+                }
+            }, System.Threading.Tasks.TaskScheduler.Default);
         }
 
         /// <summary>
