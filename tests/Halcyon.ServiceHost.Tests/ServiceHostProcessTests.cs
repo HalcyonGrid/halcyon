@@ -271,6 +271,19 @@ namespace Halcyon.ServiceHost.Tests
         protected override ServiceProcessSpec Spec { get { return TestServiceSpec; } }
     }
 
+    /// <summary>The health, token, rotation and path contracts every service inherits, on the host's test service.</summary>
+    public class HostHttpContractTests : ServiceContractTests<TestSettings>
+    {
+        protected override ServiceDefinition<TestSettings> Definition { get { return TestService.Definition(); } }
+
+        protected override string ServiceRoute { get { return "/test/ok"; } }
+
+        protected override TestSettings ValidSettings()
+        {
+            return new TestSettings();
+        }
+    }
+
     /// <summary>The start-up failure contract every service inherits, on the host's test service.</summary>
     public class HostStartupContractTests : ServiceStartupContractTests<TestSettings>
     {

@@ -203,11 +203,12 @@ service hosts none: its operator route would need a group and scopes, which are 
 (`<Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />`, and
 `<Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />` for the real-process half, as the
 integration tests' `ChildProcess` is compiled into the viewer tests), and a service's tests do not restate any of it. **A second service's
-tests are its golden file, its routes, and three short classes**; `Halcyon.OfflineMessages.Tests` is the example (`OfflineContractTests`,
-`OfflineHostContractTests`).
+tests are its golden file, its own routes, and three short derived classes**, one for each base class below, so that a new service gets every
+contract by deriving and calls none of the static helpers by hand; `Halcyon.OfflineMessages.Tests` is the example (`OfflineContractTests`, which derives
+`ServiceContractTests<OfflineSettings>` and adds the status route's golden file, and `OfflineHostContractTests`, which holds the other two).
 
-**In process, against a running service** (static helpers; call them from a test that has started the service with
-`ServiceProgram.CreateApp(definition, settings)`, `settings.Port = 0`, `app.Start()`, `app.Addresses`):
+**The static helpers** behind `ServiceContractTests` (it calls them for you; call them directly only from a test that has started a service in some
+other way, with `ServiceProgram.CreateApp(definition, settings)`, `settings.Port = 0`, `app.Start()`, `app.Addresses`, or has one you cannot shut down from the test):
 
 - `HealthContract.Assert(baseUrl, beginShutdown, stillAnswersUrl, token)`: the three paths, GET and HEAD, status, content type and exact
   bodies; readiness 503 after the shutdown call while liveness and the latched start-up stay 200 and a service route still answers.
@@ -230,12 +231,23 @@ tests are its golden file, its routes, and three short classes**; `Halcyon.Offli
   request threads) go to the capture only when it is the **only** one alive and to none when several are, so a test that asserts on what a service
   logged while answering a request must not run in parallel with another capture, and **must create the capture before it starts the service**.
 
-**Deriving from a base class** (the service inherits every test by saying how it starts):
+**Deriving from a base class** (the service inherits every test by saying how it starts). There are three, and a service derives from all three:
+
+- `ServiceContractTests<TSettings>`, **the HTTP contract, in process on a free port**: give it the `ServiceDefinition`, a `ValidSettings()` (everything
+  the service needs to start, with a token that passes the host's checks; the host sets the address and a free port) and a `ServiceRoute` that needs the
+  token and answers `GET` with 200, and it runs `HealthContract` (the three paths, GET and HEAD, exact bodies, readiness 503 on shutdown while the route
+  still answers), `TokenContract` (every wrong token, the right one) and **the rotation case** (either token passes, a third gets the identical `401`) and
+  `PathContract` (25 ways of writing a path, every method) against the running service, with no call from the service's own tests. The running service
+  is `App`, `BaseUrl` and `ServiceToken` for the derived class's own tests (its golden file, its other routes). A service that opens a store in a
+  hosted service gives `ValidSettings()` one that starts without a server. Mutating the token guard so that a path is let through fails the inherited
+  `PathContract` test in `Halcyon.OfflineMessages.Tests`, which is how it was checked.
 
 - `ServiceStartupContractTests<TSettings>`, **in process** and quick: give it the `ServiceDefinition`, a token and a valid environment, and it runs
   `ServiceProgram.Run` for each way a start-up fails: a listen address that does not resolve (exit 2), a port that is taken (2), a hosted service
   that throws from `StartAsync`, of five exception types, `SocketException` and `IOException` included (3, the message never logged), a bad setting
-  (1), a mistyped number (1), a token written in the settings file (1), a TOML syntax error that must not print a fragment of the value (1).
+  (1), a mistyped number (1), a token written in the settings file (1), a TOML syntax error that must not print a fragment of the value (1), **a secret
+  pasted on a line of its own** (a base64 token with its `==` padding: the parser reads it as a key, and the message must say only "line N is not key = value"),
+  and **a `ReadSettings` that throws** (four exception types, the message quoting a password: exit 1, one `Fatal` line with the type only, never a runtime abort).
 - `ServiceProcessContractTests`, **the real executable in a child process** started the way a container starts it (a `ServiceProcessSpec`: the
   project, the section, a token, a route, the other required settings in the environment): SIGTERM turns readiness `503` while the route still
   answers for the drain and then the exit code is 0; **a second SIGTERM is ignored** and the drain runs once, to its end; no drain stops at once;
@@ -250,9 +262,12 @@ tests are its golden file, its routes, and three short classes**; `Halcyon.Offli
   `process.WaitForExit`, `process.ExitCode`. Disposing it kills what it started and removes its directory.
 
 `tests/Halcyon.ServiceHost.TestService/` is a trivial service as an executable that can be told to fail in each way a service can
-(`HALCYON_TESTSERVICE_FAULT`: a hosted service that throws when it starts or stops, a thread that crashes, a request that never ends). The host's
-own process tests (`ServiceHostProcessTests`) use it for the exit codes 3 and 4, the failed stop and the request cut off by the stop timeout; a
-service does not copy it. `ChildProcess.FreeTcpPort()` never hands the same port out twice in a process and `FreeTcpPorts(n)` chooses several
+(`HALCYON_TESTSERVICE_FAULT`: a hosted service that throws when it starts or stops, a thread that crashes, a `BackgroundService` that faults after
+start-up, a `StartAsync` that never returns (with and without looking at its token), a service written to `IHostedLifecycleService`, a store whose
+`StopAsync` is slow or never ends, a `ReadSettings` that throws, a request that never ends). The host's own process tests (`ServiceHostProcessTests`)
+use it for the exit codes 1, 3 and 4, the failed stop, the SIGTERM during start-up, the stop budgets and the request cut off by the stop timeout; a
+service does not copy it, but a service whose own hosted service can fail in one of those ways (the shared store) writes the same process test with
+`ServiceProcessHarness` against its own executable. `ChildProcess.FreeTcpPort()` never hands the same port out twice in a process and `FreeTcpPorts(n)` chooses several
 together (another test process can still take a port between the probe and the use: the cause of an "address already in use" once in a long while).
 
 ## A new service's checklist (ADR 0029 point 5, ADR 0032, AGENTS.md rules 10, 11 and 13)
