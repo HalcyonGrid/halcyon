@@ -214,3 +214,21 @@ position per family stands: region-process families act on the process that answ
   server (13) and the messaging server (12). The three lines only a standalone simulator has: `create user`, `reset user password`, `show password-stats`.
 - Not verified, and said where it matters: H2 by running (settled by reading), H3 (what the toolkit's grid manager calls: not re-read; ADR 0019 records `alert general`, restart and quit), the capability paths in `show http-handlers`,
   H7 to H11 (stages 1 and 2).
+
+## Decisions of 2026-11-17 (the owner, on accepting this record)
+
+These settle the questions the stage 0 audit put to the owner. Where one contradicts a sentence above, this section wins.
+
+1. **`nuke` is per region**, not per process. The route takes a region (as `blacklist` and the content routes do) and deletes that region's objects only; the console's
+   per-process behaviour is not carried over.
+2. **`regions:control` stays separate from `regions:write`**: access to take a region offline and bring one online is granted on its own.
+3. **`remove-region` that destroys a region's content is a bug**, in the console as well as in any route (this reverses the sentence that the console keeps its behaviour). Taking
+   a region out of a process leaves its persisted objects, parcels and settings in the database, because **moving a region from one process to another is the basic way to balance
+   load** and must not lose the region. Deleting a region's content is a different, explicit, confirmed operation (`nuke`, or deleting the definition with `deleteContent`), never a side
+   effect of removing a region from a process. A test moves a region between two processes and finds every object.
+4. **Per-copy memory behind a balancer is moved into shared data**, the way the grid's registrations are. The grid server's `enable|disable registration`, the user server's
+   `default regions|logins` and the login settings of `set_login_params` stop being one process's memory: they live in the shared data space (the `gridsettings` table of core 13,
+   or the shared store for short-lived values, decided in brief 43), so every copy agrees and a restart keeps them. The unauthenticated-by-scope `set_login_params` path goes the way
+   the other login writers go: the typed route replaces it, and the god-level-by-password check is removed with it (ADR 0036).
+5. **Deleted as not relevant** (as the audit proposed): the XML and XML2 object formats and the `export` commander, `load iar` and `save iar`, the `sun`, `wind` and `tree`
+   commands, `trust reload` and `terrain effect`.
