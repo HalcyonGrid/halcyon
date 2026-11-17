@@ -99,6 +99,8 @@ namespace OpenSim.Grid.UserServer.Modules
             m_core = core;
             m_core.RegisterInterface<MessageServersConnector>(this);
             m_NotifyThread = new Thread(new ThreadStart(NotifyQueueRunner));
+            // The process ends with Environment.Exit; a thread that is not a background one would also keep a test host alive.
+            m_NotifyThread.IsBackground = true;
             m_NotifyThread.Start();
         }
 
@@ -320,12 +322,17 @@ namespace OpenSim.Grid.UserServer.Modules
             XmlRpcRequest GridReq = new XmlRpcRequest(methodName, SendParams);
             try
             {
-                GridReq.Send(Util.XmlRpcRequestURI(serv.URI, methodName), 6000);
+                GridReq.Send(MessageServerRules.CallUri(serv.URI, methodName), 6000);
                 return true;
             }
             catch (WebException)
             {
                 m_log.Warn("[MSGCONNECTOR]: Unable to notify Message Server about log out.  Other users might still think this user is online");
+                return false;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                WarnOddFailure(e);
                 return false;
             }
         }
@@ -343,12 +350,17 @@ namespace OpenSim.Grid.UserServer.Modules
 
             try
             {
-                GridReq.Send(Util.XmlRpcRequestURI(serv.URI, methodName), 6000);
+                GridReq.Send(MessageServerRules.CallUri(serv.URI, methodName), 6000);
                 return true;
             }
             catch (WebException)
             {
                 m_log.Warn("[MSGCONNECTOR]: Unable to notify Message Server about region shutdown.");
+                return false;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                WarnOddFailure(e);
                 return false;
             }
         }
@@ -380,7 +392,7 @@ namespace OpenSim.Grid.UserServer.Modules
 
             try
             {
-                GridReq.Send(Util.XmlRpcRequestURI(serv.URI, methodName), 6000);
+                GridReq.Send(MessageServerRules.CallUri(serv.URI, methodName), 6000);
                 return true;
             }
             catch (WebException)
@@ -388,6 +400,27 @@ namespace OpenSim.Grid.UserServer.Modules
                 m_log.Warn("[MSGCONNECTOR]: Unable to notify Message Server about login.  Presence might be borked for this user");
                 return false;
             }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                WarnOddFailure(e);
+                return false;
+            }
+        }
+
+        private long m_lastOddFailureLogged = long.MinValue;
+
+        /// <summary>
+        /// A send failed in a way a messaging server's own mistake or a bad registration can cause and that is not a connection failure (a reply that is not XML, an address
+        /// that cannot be called). One warning a minute, the exception's type and never its message, which can quote the address; never the address or a key.
+        /// </summary>
+        private void WarnOddFailure(Exception e)
+        {
+            long now = Environment.TickCount64;
+            long last = Interlocked.Read(ref m_lastOddFailureLogged);
+            if (last != long.MinValue && now - last < 60000)
+                return;
+            Interlocked.Exchange(ref m_lastOddFailureLogged, now);
+            m_log.WarnFormat("[MSGCONNECTOR]: A notice to a registered message server failed ({0}); the other message servers were told. This is logged once a minute.", e.GetType().Name);
         }
 
         private void NotifyQueueRunner()
@@ -396,24 +429,37 @@ namespace OpenSim.Grid.UserServer.Modules
             {
                 PresenceNotification presence = m_NotifyQueue.Dequeue();
 
-                if (presence.request == NotificationRequest.Shutdown)
+                try
                 {
-                    TellMessageServersAboutRegionShutdownInternal(presence.RegionID);
+                    Deliver(presence);
                 }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    // Nothing a notice does may end this thread: it is a foreground thread, and one that dies takes the process with it.
+                    WarnOddFailure(e);
+                }
+            }
+        }
 
-                if (presence.request == NotificationRequest.Login)
-                {
-                    TellMessageServersAboutUserInternal(presence.agentID,
-                            presence.sessionID, presence.RegionID,
-                            presence.regionhandle, presence.positionX,
-                            presence.positionY, presence.positionZ,
-                            presence.firstname, presence.lastname);
-                }
+        private void Deliver(PresenceNotification presence)
+        {
+            if (presence.request == NotificationRequest.Shutdown)
+            {
+                TellMessageServersAboutRegionShutdownInternal(presence.RegionID);
+            }
 
-                if (presence.request == NotificationRequest.Logout)
-                {
-                    TellMessageServersAboutUserLogoffInternal(presence.agentID);
-                }
+            if (presence.request == NotificationRequest.Login)
+            {
+                TellMessageServersAboutUserInternal(presence.agentID,
+                        presence.sessionID, presence.RegionID,
+                        presence.regionhandle, presence.positionX,
+                        presence.positionY, presence.positionZ,
+                        presence.firstname, presence.lastname);
+            }
+
+            if (presence.request == NotificationRequest.Logout)
+            {
+                TellMessageServersAboutUserLogoffInternal(presence.agentID);
             }
         }
 

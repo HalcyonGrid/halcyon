@@ -68,13 +68,25 @@ namespace OpenSim.Grid.UserServer.Modules
             if (!Uri.TryCreate(uri, UriKind.Absolute, out Uri parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)
                 || String.IsNullOrEmpty(parsed.Host) || !String.IsNullOrEmpty(parsed.UserInfo))
                 return "the address is not a plain http or https address";
+
+            // A messaging server is registered by where it is, not by a query or a fragment, and a colon in a path is what older URL builders read as a port.
+            if (uri.IndexOf('?') >= 0 || uri.IndexOf('#') >= 0 || parsed.AbsolutePath.IndexOf(':') >= 0)
+                return "the address has a query, a fragment or a colon in its path";
+
+            // What is called must itself be a valid address with the scheme that was registered.
+            if (!Uri.TryCreate(CallUri(uri, "login_to_simulator"), UriKind.Absolute, out Uri call) || call.Scheme != parsed.Scheme || call.Host != parsed.Host)
+                return "the address cannot be called";
             return null;
         }
 
-        /// <summary>The address a call to a registered messaging server goes to.</summary>
+        /// <summary>
+        /// The address a call to a registered messaging server goes to: the address it registered, with the scheme and the host name it registered (an https server is called over
+        /// https, and a certificate is for a name), and the XML-RPC path. Not <c>Util.XmlRpcRequestURI</c>, which rewrites a host to an address, drops the scheme to http and
+        /// takes the third colon-separated piece of the text for the port.
+        /// </summary>
         public static string CallUri(string uri, string methodName)
         {
-            return OpenSim.Framework.Util.XmlRpcRequestURI(uri, methodName);
+            return uri.TrimEnd('/') + OpenSim.Framework.Util.XmlRpcRequestPrefix(methodName);
         }
 
         /// <summary>The first 32 hex digits of the SHA-256 of the address: what the key is named by, so an address is never in a key.</summary>
