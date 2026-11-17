@@ -3283,9 +3283,11 @@ namespace OpenSim.Region.Framework.Scenes
         /// the stored groups from the scene and restores the others (<see cref="AsyncSceneObjectGroupDeleter"/>).
         /// </summary>
         public DerezOutcome StoreToInventory(DeRezAction action, UUID folderID,
-                IEnumerable<SceneObjectGroup> objectGroups, IClientAPI remoteClient)
+                IEnumerable<SceneObjectGroup> objectGroups, IClientAPI remoteClient, DerezOutcome outcome = null)
         {
-            DerezOutcome outcome = new DerezOutcome();
+            // A caller that passes its own outcome keeps what was stored even when this throws part-way.
+            if (outcome == null)
+                outcome = new DerezOutcome();
             StringBuilder objectNames = new StringBuilder();
             foreach (var obj in objectGroups)
             {
