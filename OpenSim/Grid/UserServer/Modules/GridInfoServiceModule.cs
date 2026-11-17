@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using Halcyon.Configuration;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Services;
 using OpenSim.Framework.Servers.HttpServer;
@@ -42,10 +43,15 @@ namespace OpenSim.Grid.UserServer.Modules
         {
         }
 
-        public void Initialize(IGridServiceCore core)
+        /// <param name="core">The user server.</param>
+        /// <param name="configuration">
+        /// The configuration the user server read: <c>Halcyon.toml</c> with the <c>HALCYON__SECTION__KEY</c> variables over it, so that
+        /// <c>[GridPages] public_url</c> can come from the environment as the container images set it. <c>null</c> reads <c>Halcyon.toml</c> alone.
+        /// </param>
+        public void Initialize(IGridServiceCore core, IConfigSource configuration = null)
         {
             m_core = core;
-            m_gridInfoService = new GridInfoService();
+            m_gridInfoService = configuration != null ? new GridInfoService(configuration) : new GridInfoService();
         }
 
         public void PostInitialize()

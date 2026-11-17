@@ -104,6 +104,18 @@
             "postDebugTask": "grid:container:offlinemessages"
         },
         {
+            "name": "Dev grid: Grid Pages (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:gridpages",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.GridPages/debug/Halcyon.GridPages.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/gridpages",
+            "envFile": "${workspaceFolder}/run/gridpages/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:gridpages"
+        },
+        {
             "name": "Dev grid: Aperture (host)",
             "type": "coreclr",
             "request": "launch",

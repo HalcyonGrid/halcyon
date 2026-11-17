@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Halcyon.ServiceHost;
+using log4net;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Halcyon.GridPages
+{
+    /// <summary>
+    /// The grid pages process on <see cref="ServiceProgram"/> (brief 39, ADR 0033 point 4). Scaling position: <b>stateless</b>. The process has no state of its
+    /// own: content is configuration (a folder every copy mounts), read through a per-copy cache whose bound is <c>cache_seconds</c> (10), so an edit is seen by
+    /// every copy within that time; the status is worked out on request from the services' own health endpoints and held per copy for at most
+    /// <c>status_cache_seconds</c> (10); there is no timer and no job, so nothing has to run once; every address it hands out comes from a configured
+    /// <c>public_url</c> or is relative; SIGTERM turns readiness to 503 first (the host). Any number of copies behind a balancer give the answers one copy would,
+    /// within those two bounds (ADR 0032, AGENTS.md rule 13).
+    /// <para>
+    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c>, and answers its one
+    /// <c>401</c> to every other request. "Halcyon.GridPages" and <c>[GridPages]</c> are working names; <see cref="LogTag"/> is the one string that holds the
+    /// name in a log line.
+    /// </para>
+    /// </summary>
+    public static class GridPagesService
+    {
+        private static readonly ILog Log = LogManager.GetLogger(typeof(GridPagesService));
+
+        /// <summary>The wire contract's version (<c>/gridpages/v1/</c>), a contract from its first release (ADR 0029 point 5).</summary>
+        public const int Contract = 1;
+
+        /// <summary>What a log line of this process starts with.</summary>
+        public const string LogTag = "[GRID PAGES]";
+
+        public static readonly ServiceDefinition<GridPagesSettings> Definition = CreateDefinition(OpenCore);
+
+        /// <summary>
+        /// The definition, with the source of the two things that come from the core database (the registered regions and the counts) given by <paramref name="core"/>:
+        /// the real one reads MySQL, a test's is a stand-in. <c>null</c>, or a pair of nulls, means no database.
+        /// </summary>
+        internal static ServiceDefinition<GridPagesSettings> CreateDefinition(
+            Func<GridPagesSettings, (Func<CancellationToken, Task<IReadOnlyList<string>>> Regions, Func<CancellationToken, Task<CoreCounts>> Counts)> core)
+        {
+            return new ServiceDefinition<GridPagesSettings>(
+                GridPagesSettings.SectionName, "GRID PAGES", "gridpages.toml", GridPagesSettings.FromConfig, (builder, settings) => Configure(builder, settings, core))
+            {
+                // The connection string holds the database password: accepted from the environment or a _file key, refused in the settings file like the token.
+                SecretKeys = new[] { "core_connection_string" },
+            };
+        }
+
+        private static (Func<CancellationToken, Task<IReadOnlyList<string>>> Regions, Func<CancellationToken, Task<CoreCounts>> Counts) OpenCore(GridPagesSettings settings)
+        {
+            if (String.IsNullOrWhiteSpace(settings.CoreConnectionString))
+                return (null, null);
+
+            CoreReader reader = new CoreReader(settings.CoreConnectionString, TimeProvider.System);
+            return (reader.RegisteredRegionsAsync, reader.CountsAsync);
+        }
+
+        private static void Configure(
+            ServiceAppBuilder builder,
+            GridPagesSettings settings,
+            Func<GridPagesSettings, (Func<CancellationToken, Task<IReadOnlyList<string>>> Regions, Func<CancellationToken, Task<CoreCounts>> Counts)> core)
+        {
+            (Func<CancellationToken, Task<IReadOnlyList<string>>> regions, Func<CancellationToken, Task<CoreCounts>> counts) = core != null ? core(settings) : (null, null);
+
+            PageStore pages = new PageStore(settings, TimeProvider.System, regions);
+            StatusService status = new StatusService(settings, pages, TimeProvider.System, counts);
+
+            foreach (string problem in settings.StatusServiceProblems)
+                Log.Warn(LogTag + " " + problem);
+            Log.Info(LogTag + " Pages are read from " + settings.ContentDir + "; the status polls " + settings.StatusServices.Count + " service(s)"
+                + (counts != null && settings.ShowCounts ? " and shows counts from the database." : "."));
+            if (String.IsNullOrEmpty(settings.PublicUrl))
+                Log.Info(LogTag + " [GridPages] public_url is not set here; set it (and in the user server and each simulator) to publish these pages in get_grid_info.");
+            pages.CheckContentFolder();
+
+            // Public by exact path, GET and HEAD: the viewer's embedded browser has no token. Nothing near these paths is exempt: the host answers its one 401.
+            builder.ExemptFromToken(
+                GridPagesEndpoints.HtmlPaths
+                    .Concat(new[] { GridPagesEndpoints.StatusJsonPath, GridPagesEndpoints.PagesJsonPath })
+                    .Select(path => TokenExemptRoute.Exact(path, TokenExemptionMode.Public, "GET", "HEAD"))
+                    .ToArray());
+
+            builder.ConfigureServices(services => services.AddSingleton(status));
+            builder.MapRoutes(app => GridPagesEndpoints.Map(app, settings, pages, status));
+        }
+    }
+}

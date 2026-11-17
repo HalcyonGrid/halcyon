@@ -11,7 +11,7 @@ code with a grid running, the developer grid runs the same grid from your build 
 
 ## The images
 
-All eight are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
+All nine are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
 and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
 
 | Image | Runs | Default port | Reads from `/config` |
@@ -23,6 +23,7 @@ and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<
 | `halcyon-aperture` | textures and meshes for viewers, one per region host | 8000 | `aperture.toml` |
 | `halcyon-inventoryserver` | the viewer's inventory capabilities (AISv3), one per grid | 8004 (viewers), 8005 (regions and health; do not publish) | `inventoryserver.toml`, optionally |
 | `halcyon-offlinemessages` | instant messages for agents who are not logged in, one per grid or several behind a balancer ([service-host.md](service-host.md)) | 8008 (regions and health; **never publish it**) | `offlinemessages.toml`, optionally |
+| `halcyon-gridpages` | the grid's splash, terms, about, help and destination pages and its status, public with no token, one per grid or several behind a balancer ([grid-pages.md](grid-pages.md)) | 8009 (viewers' browsers and health; **publish it, behind a TLS-terminating proxy**) | `gridpages.toml`, optionally, and the page files in `/config/pages` |
 | `halcyon-tools` | `hc-database` (`halcyon-admin` joins it later); a one-shot command, not a server | none | none |
 
 Every image has the same base, so a node pulls it once:
@@ -112,7 +113,7 @@ dotnet /app/Halcyon.dll --health-check [url]
 
 It is handled first in `Main`, reads no configuration and writes no file, asks `HALCYON_HEALTHCHECK_URL` when no URL is
 given, times out after 3 seconds, uses no proxy and follows no redirects, accepts only `http` and `https` URLs without
-credentials, prints nothing, and exits 0 only on `200`. All seven servers (the four above, Aperture, the inventory service and the offline message service) have it.
+credentials, prints nothing, and exits 0 only on `200`. All eight servers (the four above, Aperture, the inventory service, the offline message service and the grid pages) have it.
 `halcyon-tools` is a one-shot tool and has no health check. The `HEALTHCHECK` is `--interval=30s --timeout=5s
 --retries=3` with a start period of 30 minutes for the simulator (its first start stores the default assets) and 10
 minutes for the others; the Compose file overrides the interval to 5 seconds so that `up --wait` returns promptly.
@@ -163,6 +164,19 @@ it cannot default, and it will not start without them (exit code 1, one fatal lo
 **no region waits for it**: a region starts without it and its offline message module copes with it being away. A grid that does not want
 the feature leaves the service out. So far (stage 1 of the brief) the service is empty: it answers the health endpoints and
 `GET /offline/v1/status` behind the token, and stores nothing yet.
+
+## The grid pages in a grid
+
+`halcyon-gridpages` (ADR 0033, handoff brief 39; "Halcyon.GridPages" is a working name) serves the grid's splash, terms of service, about, help and destination
+pages and its status on **one port, 8009** ([grid-pages.md](grid-pages.md)). Unlike the other services of ADR 0033 its port **is published**: a viewer's embedded
+browser fetches the pages, with no token. On a grid anyone can reach, put a TLS-terminating proxy that rate limits in front of it (the host's own connection cap is
+not a rate limit), and set `behind_tls_proxy = true` once you have. It is **stateless**: run as many copies as you like behind a balancer, each with the same settings and the same
+content folder. It reads `/config/gridpages.toml` and `HALCYON__GRIDPAGES__*` variables over it, and the page files from `/config/pages`, a read-only mount: edit a file and every copy shows
+it within `cache_seconds` (10). The host requires a token (`HALCYON_PAGES_TOKEN`; 24 characters or more, from the environment or a `token_file`), which guards only
+`GET /gridpages/v1/service`; the core database's connection string is optional (without it the status has no counts and the destination list says it is not available).
+`HALCYON__GRIDPAGES__PUBLIC_URL` is set on the process, on the user server (which publishes `welcome`, `about`, `help`, `tos` and `gridstatus` in `get_grid_info`) and on each
+simulator (`destination-guide-url`), all from `HALCYON_PUBLIC_HOST`. Nothing waits for it and it waits only for the schema. A grid that does not want it leaves the service out
+and does not set `public_url`; a grid whose pages live elsewhere sets the `[GridInfo]` keys, which win.
 
 ## Configuration in containers
 
@@ -215,7 +229,7 @@ not in the table and writes elsewhere is a bug: report it.
 ## Building locally
 
 ```sh
-mise run images:build                      # all seven, tagged :dev
+mise run images:build                      # every image, tagged :dev
 docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 ```
 

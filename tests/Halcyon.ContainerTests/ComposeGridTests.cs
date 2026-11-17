@@ -65,7 +65,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "region-a", "region-b" })
+            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b" })
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));
@@ -152,6 +152,74 @@ namespace Halcyon.ContainerTests
 
             ProcessResult wrong = Run(TimeSpan.FromMinutes(1), "docker", curl.Concat(new[] { "-H", "Authorization: Bearer not-the-grids-token-at-all", url }).ToArray());
             Assert.That(wrong.Output.Trim(), Does.EndWith("401"), wrong.Output);
+        }
+
+        [Test, Order(7)]
+        public async Task TheGridPagesArePublishedGetGridInfoPointsAtThemAndTheStatusSeesAServiceStop()
+        {
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) })
+            {
+                // get_grid_info, as a viewer asks the login URL for it: the five page addresses are there, from [GridPages] public_url.
+                string gridInfo = await client.GetStringAsync("http://127.0.0.1:8002/get_grid_info");
+                System.Xml.Linq.XDocument document = System.Xml.Linq.XDocument.Parse(gridInfo);
+                Dictionary<string, string> keys = document.Root.Elements().ToDictionary(e => e.Name.LocalName, e => e.Value);
+                TestContext.Out.WriteLine("get_grid_info: " + gridInfo);
+
+                foreach ((string key, string path) in new[] { ("welcome", "splash"), ("about", "about"), ("help", "help"), ("tos", "terms"), ("gridstatus", "status") })
+                {
+                    Assert.That(keys.ContainsKey(key), Is.True, key + " is not in get_grid_info\n" + gridInfo);
+                    Assert.That(keys[key], Is.EqualTo("http://127.0.0.1:8009/" + path), key);
+
+                    using (HttpResponseMessage page = await client.GetAsync(keys[key]))
+                    {
+                        Assert.That((int)page.StatusCode, Is.EqualTo(200), key + " " + keys[key] + "\n" + Logs("gridpages"));
+                        Assert.That(page.Content.Headers.ContentType.MediaType, Is.EqualTo("text/html"), key);
+                        Assert.That(await page.Content.ReadAsStringAsync(), Does.Contain("<h1>").Or.Contain("<html"), key);
+                    }
+                }
+
+                // The test grid's about page is the file in the mounted content folder; the others are the built-in pages.
+                Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/about"), Does.Contain("deploy/compose/config/gridpages/pages/about.html"));
+                Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/splash"), Does.Contain("Halcyon Test Grid"));
+                Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/destinations"), Does.Contain("Test Region A").And.Contain("secondlife://Test%20Region%20A/128/128/25"));
+
+                // The status sees every service of the grid up ...
+                JsonElement up = JsonDocument.Parse(await client.GetStringAsync("http://127.0.0.1:8009/gridpages/v1/status")).RootElement;
+                Assert.That(up.GetProperty("status").GetString(), Is.EqualTo("up"), up.ToString() + "\n" + Logs("gridpages"));
+                Assert.That(up.GetProperty("services").GetArrayLength(), Is.EqualTo(8));
+                Assert.That(up.GetProperty("regions").GetProperty("registered").GetInt64(), Is.GreaterThanOrEqualTo(2));
+
+                // ... and, with one stopped, "degraded" within the status cache (10 s) and a margin.
+                Assert.That(Compose(TimeSpan.FromMinutes(2), "stop", "--timeout", "30", "offlinemessages").ExitCode, Is.EqualTo(0));
+                string seen = null;
+                DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+                while (DateTime.UtcNow < deadline)
+                {
+                    seen = await client.GetStringAsync("http://127.0.0.1:8009/gridpages/v1/status");
+                    if (JsonDocument.Parse(seen).RootElement.GetProperty("status").GetString() == "degraded")
+                        break;
+                    await Task.Delay(1000);
+                }
+
+                TestContext.Out.WriteLine("status with the offline message service stopped: " + seen);
+                Assert.That(seen, Does.Contain("\"status\":\"degraded\"").And.Contain("\"name\":\"offline-messages\",\"status\":\"down\""), Logs("gridpages"));
+
+                // The pages' own health does not care: they are ready while a service they poll is down (AGENTS.md rule 10).
+                Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/health/ready"), Is.EqualTo("{\"status\":\"Healthy\"}"));
+
+                // Back up again, and the status follows.
+                Assert.That(Compose(TimeSpan.FromMinutes(2), "up", "-d", "--wait", "offlinemessages").ExitCode, Is.EqualTo(0), Logs("offlinemessages"));
+                deadline = DateTime.UtcNow.AddSeconds(40);
+                while (DateTime.UtcNow < deadline)
+                {
+                    seen = await client.GetStringAsync("http://127.0.0.1:8009/gridpages/v1/status");
+                    if (JsonDocument.Parse(seen).RootElement.GetProperty("status").GetString() == "up")
+                        break;
+                    await Task.Delay(1000);
+                }
+
+                Assert.That(seen, Does.Contain("\"status\":\"up\""), Logs("gridpages"));
+            }
         }
 
         [Test, Order(4)]

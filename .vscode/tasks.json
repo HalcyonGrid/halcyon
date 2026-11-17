@@ -109,6 +109,21 @@
             "problemMatcher": []
         },
         {
+            "label": "grid:stage:gridpages",
+            "type": "shell",
+            "command": "mise run grid:stage -- gridpages",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:gridpages",
+            "type": "shell",
+            "command": "mise run grid:container -- gridpages",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
             "label": "grid:stage:aperture",
             "type": "shell",
             "command": "mise run grid:stage -- aperture",

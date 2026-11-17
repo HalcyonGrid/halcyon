@@ -84,6 +84,30 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheDestinationGuideIsThePagesDestinationsUrlWhenOnlyThePublicUrlIsSet()
+        {
+            OSDMap extras = (OSDMap)Features("[GridPages]\npublic_url = \"http://pages.example:8009/\"\n")["OpenSimExtras"];
+
+            Assert.That(extras["destination-guide-url"].AsString(), Is.EqualTo("http://pages.example:8009/destinations"));
+        }
+
+        [Test]
+        public void TheOperatorsOwnDestinationGuideWinsOverThePagesUrl()
+        {
+            OSDMap extras = (OSDMap)Features("[SimulatorFeatures]\nDestinationGuideURI = \"http://guide.example/\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n")["OpenSimExtras"];
+
+            Assert.That(extras["destination-guide-url"].AsString(), Is.EqualTo("http://guide.example/"));
+        }
+
+        [Test]
+        public void AnInvalidPublicUrlAddsNoDestinationGuide()
+        {
+            OSDMap extras = (OSDMap)Features("[GridPages]\npublic_url = \"not a url\"\n")["OpenSimExtras"];
+
+            Assert.That(extras.ContainsKey("destination-guide-url"), Is.False);
+        }
+
+        [Test]
         public void ASettingThatIsNotConfiguredIsNotAnnounced()
         {
             OSDMap extras = (OSDMap)Features("[Startup]\n")["OpenSimExtras"];

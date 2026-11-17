@@ -1,7 +1,7 @@
 # The Halcyon test grid (Docker Compose)
 
 A complete Halcyon grid on one machine: MySQL, a WHIP asset server, the user, grid and messaging servers, Aperture,
-the inventory service, the offline message service and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000). It is for developers and
+the inventory service, the offline message service, the grid pages and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000). It is for developers and
 small test grids. Grid mode only. The images, the health endpoints and everything behind this file are described in
 [docs/containers.md](../../docs/containers.md); the decisions are in [ADR 0028](../../docs/adr/0028-container-images-health-endpoints-and-kubernetes.md).
 
@@ -13,7 +13,7 @@ Do not run a grid anyone else can reach with the defaults.
 You need Docker with Compose v2 and [mise](https://mise.jdx.dev) (or run the two commands by hand).
 
 ```sh
-mise run images:build      # docker buildx bake: the seven images, tagged :dev (a minute or two)
+mise run images:build      # docker buildx bake: every image, tagged :dev (a minute or two)
 mise run grid:up           # docker compose up --wait
 ```
 
@@ -72,6 +72,7 @@ On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
 | 9001 TCP and UDP | Test Region B |
 | 8000 | Aperture, textures and meshes |
 | 8004 | The inventory service's viewer port: the inventory capabilities (AISv3). Its internal port 8005, where the regions register capabilities and the health endpoints are, is not published |
+| 8009 | The grid pages: splash, terms, about, help, destinations and status, public with no token ([docs/grid-pages.md](../../docs/grid-pages.md)); `HALCYON_PAGES_PORT` changes the host side. `get_grid_info` points viewers at it, from `HALCYON_PUBLIC_HOST` |
 
 MySQL, WHIP and Valkey are not published, nor is the admin API (below). A region advertises the address in **`HALCYON_PUBLIC_HOST`** (default `127.0.0.1`)
 and the same port numbers (the inventory capability URLs it hands out use that address and port 8004), so a viewer on another machine needs `HALCYON_BIND=0.0.0.0` and `HALCYON_PUBLIC_HOST` set
@@ -146,6 +147,8 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_INVENTORY_TOKEN` | a throwaway | The token between the simulators and the inventory service. |
 | `HALCYON_ALLOW_TEST_TOKENS` | `false` | Whether the services waive their token quality check (`allow_test_token`). Off by default: the throwaway tokens above are 24 characters or more and pass the strict check, so the grid starts without the waiver, and a weak token of your own (shorter than 24 characters, or one character repeated) is refused at start-up. Set `true` only for a throwaway that does not pass; a service then logs a warning at every start saying so. Never on a real grid. |
 | `HALCYON_OFFLINE_TOKEN` | a throwaway | The token between the simulators and the offline message service (port 8008, internal: not published). |
+| `HALCYON_PAGES_TOKEN` | a throwaway | The grid pages process's token, which the service host requires and which guards only `GET /gridpages/v1/service`; the pages themselves are public. |
+| `HALCYON_PAGES_PORT` | `8009` | The host port of the grid pages. The grid still advertises 8009 in `get_grid_info`, so moving it is for a client that is told the port. |
 
 The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configuration only from that file.
 
@@ -153,7 +156,7 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
 
 - **One network namespace for the Halcyon processes.** The grid servers call a region back at the address it advertises
   to viewers, and a region reaches its Aperture there. With 127.0.0.1 as that address, containers on separate networks
-  could not reach each other, so the eight Halcyon containers join the network of one small `net` container (Kubernetes'
+  could not reach each other, so the nine Halcyon containers join the network of one small `net` container (Kubernetes'
   pause container, the same trick a pod uses) and meet on `127.0.0.1`, as the processes of one machine would. `net` is
   also the only door: it publishes the ports above. MySQL, WHIP and Valkey are on the ordinary Compose network and found by name.
 - **Start-up order** is `depends_on` with health: MySQL and Valkey (which the user server and the regions wait for: their admin API will not start without its token store), then `db-init-core` and `db-init-rdb` (`hc-database --init

@@ -179,3 +179,21 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 - [ ] **A content item's "Anyone" permission survives an edit.** In a prim's Content, open Properties on a notecard or
       script, tick "Anyone can copy" (the item's everyone permission), close and reopen it: still ticked; rename the item:
       still ticked. (The contents used to report the everyone permission as none, so the next edit cleared it.)
+
+### Brief 39: the grid's pages
+
+The harness (`tests/Halcyon.ViewerTests/SimulatorFeaturesTests.cs`) checks that a region's `SimulatorFeatures` carries `destination-guide-url` = `<[GridPages] public_url>/destinations` when
+`[SimulatorFeatures] DestinationGuideURI` is not set; and `GridPagesCoreTests`, `GridPagesTwoCopyTests` and the container test check the pages and `get_grid_info` themselves. **What a viewer does with each
+address has not been seen by anyone**: these are the owner's checks, in Firestorm 7 against the Compose test grid (`mise run grid:up`; the pages are on port 8009). Each is a hypothesis until ticked, and the
+note under it says what the reading of the viewer's behaviour was.
+
+- [ ] **The login screen shows the splash.** The viewer's login-screen panel (the "login page") shows the grid's splash page, the one `welcome` in `get_grid_info` names (`http://127.0.0.1:8009/splash`).
+      *H1: that key is the panel's address; a missing key leaves it empty or on the viewer's own default.* Whatever it shows, note it (an empty panel, the viewer's default, or the splash).
+- [ ] **The Help menu has the grid's entries.** The viewer's Help menu opens the grid's `about` and `help` pages and the grid status (`gridstatus`) in the viewer's browser; a key the grid does not publish hides or
+      greys the entry, or opens nothing. *H2.* Note which entries exist and what each opens; the Terms of service is `tos`.
+- [ ] **The Destination Guide opens the list and a link teleports.** The Destination Guide floater loads `destination-guide-url`; click "Test Region A" (a `secondlife://Test%20Region%20A/128/128/25` link) and
+      the avatar teleports there. *H3: the floater loads that address; `secondlife://` links in the viewer's embedded browser teleport.* With none the floater shows its own default or an empty frame.
+- [ ] **The pages draw.** All of the above are plain HTML with an inline stylesheet and no script, no web font and no image: the text is readable in the viewer's embedded browser (an old Chromium build).
+      *H4.* Note anything that does not draw.
+- [ ] **An unknown key is harmless.** `get_grid_info` carries `tos` and `gridstatus`, which an older viewer may not know: login and the splash work as with those keys absent. *H6.*
+- Not checked here, and not built: a terms-of-service step at login (H5: a login reply `reason = "tos"` and the viewer asking again with `agree_to_tos`). Halcyon does none of it (brief 39 decision 8).

@@ -18,7 +18,7 @@
 # (Settings, Resources, Network); docs/developing.md says how.
 #
 #   login (user server) 8002   grid server 8001   messaging server 8006   Aperture 8000
-#   inventory service 8004 (viewers) and 8005 (regions)   offline message service 8008   Test Region A 9000 (TCP and UDP)   Test Region B 9001
+#   inventory service 8004 (viewers) and 8005 (regions)   offline message service 8008   grid pages 8009   Test Region A 9000 (TCP and UDP)   Test Region B 9001
 #   MySQL 3306   WHIP 32700   Valkey 6379
 #   admin API (docs/admin-api.md): user server 9701, Test Region A 9702, Test Region B 9703
 #
@@ -254,6 +254,36 @@ services:
       watch:
         - action: restart
           path: ../../artifacts/bin/Halcyon.OfflineMessages/debug
+          ignore: ["**/*.pdb"]
+
+  gridpages:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.GridPages.dll"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8009/health/ready
+      HALCYON__GRIDPAGES__TOKEN: ${HALCYON_PAGES_TOKEN:-halcyon-test-pages-token}
+      HALCYON__GRIDPAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The developer grid's processes share the host's network: the plain-HTTP warning is answered as in compose.yaml.
+      HALCYON__GRIDPAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ../../artifacts/bin/Halcyon.GridPages/debug:/app:ro
+      - ../docker/log4net.gridpages.config:/app/Halcyon.GridPages.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/gridpages/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.GridPages.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.GridPages/debug
           ignore: ["**/*.pdb"]
 
   region-a:

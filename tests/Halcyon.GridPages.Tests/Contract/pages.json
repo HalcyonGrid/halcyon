@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "name": "splash",
+      "version": "0123456789ab",
+      "updatedAt": "2026-11-16T12:00:00Z",
+      "source": "file"
+    }
+  ]
+}

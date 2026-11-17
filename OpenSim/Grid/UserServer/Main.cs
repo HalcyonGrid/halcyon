@@ -73,6 +73,9 @@ namespace OpenSim.Grid.UserServer
 
         protected GridInfoServiceModule m_gridInfoService;
 
+        /// <summary>Halcyon.toml with the environment over it, as read at start-up; <c>get_grid_info</c> is answered from it (<c>[GridInfo]</c>, <c>[GridPages] public_url</c>).</summary>
+        private IConfigSource m_configuration;
+
         protected UserServerCommandModule m_consoleCommandModule;
         protected UserServerEventDispatchModule m_eventDispatcher;
 
@@ -227,6 +230,7 @@ namespace OpenSim.Grid.UserServer
             // HALCYON__SECTION__KEY variables override the file, as they do for the simulator (ADR 0016), so that
             // the connection string need not be in a file.
             defaultConfig.Merge(new EnvironmentConfigSource());
+            m_configuration = defaultConfig;
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
@@ -306,7 +310,7 @@ namespace OpenSim.Grid.UserServer
             m_messagesService.Initialize(this);
 
             m_gridInfoService = new GridInfoServiceModule();
-            m_gridInfoService.Initialize(this);
+            m_gridInfoService.Initialize(this, m_configuration);
         }
 
         protected virtual void StartOtherComponents()

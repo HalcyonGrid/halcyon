@@ -1,0 +1,72 @@
+# Configuration for the grid pages process (Halcyon.GridPages, ADR 0033, handoff brief 39): the grid's splash, terms of service, about,
+# help and destination pages and its status, served to viewers and browsers with no token. "Halcyon.GridPages" and [GridPages] are
+# working names. Any number of copies run behind a load balancer with no affinity (ADR 0032): give each the same content folder
+# (a mount every copy reads) and the same settings.
+# Copy this file to gridpages.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory) or pass -config=PATH,
+# and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for example HALCYON__GRIDPAGES__TOKEN,
+# which is where secrets belong in a container.
+# The file is TOML: text goes in "quotes", numbers do not, and a # starts a comment. Everything that is commented out shows the default.
+#
+# A grid that does not want these pages does not start this process and does not set public_url anywhere; a grid that keeps its pages
+# on its own web site sets the [GridInfo] keys (welcome, about, help, tos, gridstatus) to those addresses and they win.
+# docs/grid-pages.md has the pages, the files and the status.
+
+[GridPages]
+    # What IP address to bind to. "*" means every address.
+    #listen_address = "*"
+
+    # Halcyon speaks plain HTTP and terminates no TLS, so on any address but loopback the process logs one warning at start-up that
+    # it does. Say true when a TLS-terminating proxy (a load balancer, an ingress) fronts it, as it must on the internet.
+    #behind_tls_proxy = false
+
+    # The port viewers' browsers and the proxy reach the pages on. The one port of the grid pages; the pages need no token.
+    #port = 8009
+
+    # The host's region token: required by the process (24 to 512 characters, no space, not one character repeated) and checked only on
+    # GET /gridpages/v1/service, which says that this is the grid pages process. A SECRET: not accepted in this file; give it as
+    # HALCYON__GRIDPAGES__TOKEN or as a file that holds only the token: token_file = "/run/secrets/halcyon_pages_token"
+    #allow_test_token = false
+
+    # The address viewers reach this process at (the balancer's), the same text you set as [GridPages] public_url in the user server's and
+    # each simulator's Halcyon.toml, which publish the page addresses in get_grid_info. Checked here (http or https, no query, no
+    # credentials). The pages' own links are relative, so they work wherever a proxy serves the process.
+    #public_url = "https://pages.example.org"
+
+    # What the grid calls itself on its pages. Default: [GridInfo] gridname if this file has one, else "this grid".
+    #grid_name = "Example Grid"
+
+    # Where a resident asks the operator a question; shown on the about and help pages only when set.
+    #contact = "support@example.org"
+
+    # The login address of the grid, shown on the about and help pages only when set.
+    #login_url = "https://login.example.org"
+
+    # The folder the page files are read from (splash.html, terms.html, about.html, help.html, destinations.json, status-message.txt).
+    # Read-only is fine. A page with no file is the built-in default. A relative path is relative to the configuration directory.
+    # Default: the pages folder of the configuration directory.
+    #content_dir = "/config/pages"
+
+    # How long one copy keeps a page it has read: an edit is seen by every copy within this time (0 to 3600; 0 reads every time).
+    #cache_seconds = 10
+
+    # The services whose health the status page shows: name=address pairs, the address being the service's /health/ready, as a TOML array of
+    # strings or one text with commas. A name is letters, digits, dot, dash or underscore. Nothing is discovered. An address may not hold a
+    # user name or password or a comma. A bad entry is skipped with one warning at start-up that names the key and never the entry.
+    # With none the status says "up" because this process is answering.
+    #status_services = ["user=http://127.0.0.1:8002/health/ready", "grid=http://127.0.0.1:8001/health/ready"]
+
+    # How long one copy keeps the status it worked out (1 to 3600): the page cannot be used to flood the services, each is asked once per
+    # this time by each copy, and a service that does not answer within 2 seconds is down.
+    #status_cache_seconds = 10
+
+    # Show how many regions are registered and how many agents are marked online (both approximate: a stopped region stays registered).
+    # Needs core_connection_string; without it, or when the database cannot be read, both are left out.
+    #show_counts = true
+
+    # The MySQL connection string of the core database: read-only use (the names of the registered regions and two counts), and the
+    # default destination list. Optional. A SECRET (it holds the password): from HALCYON__GRIDPAGES__CORE_CONNECTION_STRING or from
+    # the file core_connection_string_file names; never from this file. Give it an account that can only read.
+    #core_connection_string_file = "/run/secrets/halcyon_pages_db"
+
+    # How long the stop keeps serving after SIGTERM with readiness already 503 (0 to 300): a few seconds more than the balancer's poll.
+    #shutdown_drain_seconds = 0

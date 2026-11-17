@@ -33,6 +33,7 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Framework;
+using OpenSim.Framework.Communications.Services;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
@@ -108,6 +109,13 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 m_ExportSupported = config.GetBoolean("ExportSupported", m_ExportSupported);
                 m_DestinationGuideURL = config.GetString("DestinationGuideURI", String.Empty).Trim();
             }
+
+            // With the grid pages process set up ([GridPages] public_url) its destination guide is offered, unless the operator named one.
+            string pagesGuide = GridPagesUrls.DestinationGuide(source, out string guideNote);
+            if (guideNote != null)
+                m_log.Info("[SimulatorFeatures]: " + guideNote);
+            if (String.IsNullOrEmpty(m_DestinationGuideURL) && pagesGuide != null)
+                m_DestinationGuideURL = pagesGuide;
 
             // Mesh can be uploaded only where MeshUploadFlagModule registers the capability, which reads this same key.
             config = source.Configs["Mesh"];

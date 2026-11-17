@@ -6,7 +6,7 @@
 #   docker buildx bake -f deploy/docker/docker-bake.hcl
 #
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
-# halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-tools. Grid mode only; standalone has no image.
+# halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-tools. Grid mode only; standalone has no image.
 
 # The SDK matches mise.toml (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
@@ -33,6 +33,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         aperture:InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj \
         inventoryserver:OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj \
         offlinemessages:OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj \
+        gridpages:OpenSim/Grid/GridPages/Halcyon.GridPages.csproj \
         tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
     do \
         dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \
@@ -42,7 +43,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
 RUN mkdir -p /rootfs/config /rootfs/data /rootfs/tmp && chmod 1777 /rootfs/tmp
 
 
-# The base of every runtime image: the same layers in all eight, so a node pulls them once.
+# The base of every runtime image: the same layers in all nine, so a node pulls them once.
 FROM ${RUNTIME_IMAGE} AS runtime
 ARG VERSION=
 ARG REVISION=
@@ -174,6 +175,23 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
     CMD ["dotnet", "/app/Halcyon.OfflineMessages.dll", "--health-check"]
 ENTRYPOINT ["dotnet", "/app/Halcyon.OfflineMessages.dll"]
 # It reads /config/offlinemessages.toml, and HALCYON__OFFLINEMESSAGES__* variables over it.
+
+
+# ---- the grid pages: splash, terms, about, help, destinations and status, ADR 0033, brief 39 -----------------------
+# Built on Halcyon.ServiceHost (docs/service-host.md). Stateless (ADR 0032): run as many copies as you like behind a balancer.
+# 8009 serves viewers' and browsers' requests with no token (the pages are public): publish it behind a TLS-terminating proxy.
+
+FROM runtime AS halcyon-gridpages
+COPY --from=build --chown=1654:1654 /out/gridpages/ /app/
+COPY --chown=1654:1654 bin/gridpages.sample.toml /app/gridpages.sample.toml
+COPY --chown=1654:1654 deploy/docker/log4net.gridpages.config /app/Halcyon.GridPages.dll.config
+# 8009: the pages, the status and the health endpoints.
+EXPOSE 8009/tcp
+ENV HALCYON_HEALTHCHECK_URL=http://127.0.0.1:8009/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["dotnet", "/app/Halcyon.GridPages.dll", "--health-check"]
+ENTRYPOINT ["dotnet", "/app/Halcyon.GridPages.dll"]
+# It reads /config/gridpages.toml, and HALCYON__GRIDPAGES__* variables over it; the page files are read from /config/pages unless content_dir says otherwise.
 
 
 # ---- the tools: hc-database (brief 12 adds halcyon-admin) -----------------------------------------------

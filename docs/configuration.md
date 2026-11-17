@@ -574,7 +574,42 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 | `platform` | `1` when the software is Halcyon, otherwise none | The platform identifier. |
 | `login` | none | The login (user server) URI. Also sent in the SimulatorFeatures OpenSimExtras as `GridURL`, with `gridname` as `GridName` and `gridnick` as `GridNick`. |
 | `economy` | none | The economy helper URI. Also sent in the OpenSimExtras as `currency-base-uri`. |
+| `welcome`, `about`, `help`, `tos`, `gridstatus` | from `[GridPages] public_url` when that is set, else none | The address of the splash (the viewer's login-screen page), about, help, terms-of-service and grid-status pages. **Each one you do not set here is filled in from `[GridPages] public_url`** (`<public_url>/splash`, `/about`, `/help`, `/terms`, `/status`); **a key you set always wins**, even with an empty value, which is how a grid that keeps its pages on its own web site (the website toolkit's) says so. The user server logs one line for each key it kept. See [grid-pages.md](grid-pages.md). |
+| `register`, `password` | none | Sent as written. Halcyon has no such page and publishes none. |
 | `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host (HalcyonGrid/halcyon#139). |
+
+## [GridPages]
+
+The grid pages process (`Halcyon.GridPages`, ADR 0033, handoff brief 39; the names are provisional) serves the splash, terms of service, about, help and
+destination pages and the grid status to viewers and browsers with no token: [grid-pages.md](grid-pages.md). Two places read this section.
+
+**`public_url`, in the user server's and each simulator's `Halcyon.toml`** (or `HALCYON__GRIDPAGES__PUBLIC_URL`, which the user server reads too): the address viewers
+reach the process at, or the balancer in front of it (ADR 0032), as `http` or `https` with no query, no fragment and no credentials and at most 255 characters
+(a path prefix is allowed; a trailing slash is dropped). A bad one publishes nothing and is one warning that names the key and never repeats the value. With it set:
+
+- the user server's `get_grid_info` carries `welcome`, `about`, `help`, `tos` and `gridstatus` for each of those keys `[GridInfo]` does not set (the table above), and
+- each simulator's `SimulatorFeatures` carries `destination-guide-url` = `<public_url>/destinations` unless `[SimulatorFeatures] DestinationGuideURI` is set.
+
+Unset, nothing is published (as before), and a grid that set none of the five `[GridInfo]` keys gets one warning at start-up that names `[GridPages] public_url`.
+The REST `get_grid_info` reply now escapes `&`, `<` and `>` in its values; a value without them is byte for byte what it was.
+
+**The process's own `gridpages.toml`** ([`bin/gridpages.sample.toml`](../bin/gridpages.sample.toml); `-config=PATH`, default `Util.configDir()`; then `HALCYON__GRIDPAGES__KEY`
+variables, then the command line; the layers and the common keys are the service host's, [service-host.md](service-host.md)). There is no `enabled` key: a grid turns the pages
+off by not starting the process. A number is read strictly and has a range.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `listen_address`, `port`, `token`, `token_file`, `allow_test_token`, `behind_tls_proxy`, `token_previous`, `shutdown_drain_seconds`, and the limits | as the [offline message service](#the-offline-message-service), except `port` is **`8009`** | The host's keys. The token is required by the host and checked only on `GET /gridpages/v1/service`; every page is public. The port is the one a proxy publishes. |
+| `public_url` | none | The address viewers reach the process at (the text the user server and simulators publish). Checked here as above; the pages' own links are relative, so they work wherever a proxy serves the process. |
+| `grid_name` | `[GridInfo] gridname` if the file has one, else "this grid" | What the built-in pages call the grid. |
+| `contact` | none | Shown on the about and help pages when set. |
+| `login_url` | none | The login address, shown on the about and help pages when set. Same checks as `public_url`. |
+| `content_dir` | the `pages` folder of the configuration directory | Where `splash.html`, `terms.html`, `about.html`, `help.html`, `destinations.json` and `status-message.txt` are read from. Read-only is fine; a relative path is relative to the configuration directory. A page with no file is the built-in default. |
+| `cache_seconds` | `10` | How long one copy keeps a page it has read (0 to 3600; 0 reads every time): an edit is seen by every copy within this time. |
+| `status_services` | none | The services the status polls: `name=address` pairs, the address the service's `/health/ready`, as a TOML array of strings or one text with commas (an address cannot hold a comma). A name is letters, digits, dot, dash or underscore, once each; an address has no credentials. A bad entry is skipped with one warning that names the key and the entry's number and never the entry. |
+| `status_cache_seconds` | `10` | How long one copy keeps the status it worked out (1 to 3600). Each listed service gets one GET per copy per this time, with a 2 second timeout. |
+| `show_counts` | `true` | Show how many regions are registered and how many agents are marked online. Needs `core_connection_string`. |
+| `core_connection_string`, `core_connection_string_file` | none | The MySQL connection string of the core database, optional: the process reads `regions` and `agents` with it (two counts and the registered regions' names), read-only, and a grid that sets none has neither. No `CharSet=`. **A secret**: from `HALCYON__GRIDPAGES__CORE_CONNECTION_STRING` or the file the `_file` key names, never from `gridpages.toml`. Give it an account that can only read. |
 
 ## [Concierge]
 

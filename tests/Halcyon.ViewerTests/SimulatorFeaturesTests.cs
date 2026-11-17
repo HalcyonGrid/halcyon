@@ -63,6 +63,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(extras["GridNick"].AsString(), Is.EqualTo("halcyon"));
                 Assert.That(extras.ContainsKey("search-server-url"), Is.True);
                 Assert.That(extras.ContainsKey("map-server-url"), Is.True);
+                Assert.That(extras["destination-guide-url"].AsString(), Is.EqualTo(ViewerWorld.GridPagesPublicUrl + "/destinations"),
+                    "[GridPages] public_url is set in this world and [SimulatorFeatures] DestinationGuideURI is not (brief 39)");
 
                 // The same answer reaches the client library, which reads the keys it knows.
                 await LoginTests.WaitFor(() => viewer.Client.Network.CurrentSim.Features != null, "LibreMetaverse to read the features");

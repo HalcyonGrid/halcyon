@@ -73,6 +73,7 @@ namespace Halcyon.Simulator.Tests.Metrics
         [TestCase("aperture")]
         [TestCase("inventoryserver")]
         [TestCase("offlinemessages")]
+        [TestCase("gridpages")]
         [TestCase("region-a")]
         [TestCase("region-b")]
         public void EveryHalcyonServiceIsPointedAtTheReceiver(string service)
