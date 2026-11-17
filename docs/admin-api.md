@@ -100,7 +100,7 @@ the API on), to tell a god-level change from any other; a process without the AP
 
 | Scope | Allows |
 | --- | --- |
-| `console:execute` | Running a console command (`POST /v1/console/commands`) |
+| `console:execute` | Running a console command (`POST /v1/console/commands`). **Arbitrary administration**: anything the console can do, destructive commands included; grant it rarely ([the console](#the-console)) |
 | `console:read` | Reading the console's output (`GET /v1/console/stream`) |
 | `regions:read`, `regions:write` | Region definitions (a later brief) |
 | `users:read`, `users:write` | Accounts (a later brief) |
@@ -163,6 +163,24 @@ Every error is `{"error": "code", "message": "..."}`: `invalid_request` (`400`),
 
 These two routes replace the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
 `Console.Command`. They are the local console's commands, the same ones an operator types; `help all` lists them.
+
+**A transition bridge, not the end state** ([ADR 0019](adr/0019-one-admin-api-opaque-tokens.md), amendment of 2026-11-16). The
+console is a command line for a person at a terminal; an API should offer typed routes, each with its own scope, that do what the
+commands do, so that nobody needs the console. These two routes exist because the old remote console and remote admin were
+nothing but command runners, and the website toolkit's grid manager uses them for `alert general`, restart and quit. The plan
+(handoff brief 43 audits every console command and assigns each a typed route and a scope) is:
+
+- **The typed routes come first, family by family**, each calling the service or module method directly and never building a
+  command line, so no command-line injection exists. As they land this page lists them, and the toolkit recipe moves to them.
+- **The passthrough then stays as an opt-in power tool** behind `[AdminApi] console_passthrough`. **Until the typed routes cover the
+  command set the setting defaults to `true`, as built** (it is not read yet: the routes are served whenever the API is on), so
+  the toolkit recipe keeps working; the brief that completes the coverage makes it default to `false`, and says so in the
+  release notes. With it off a process does not serve either route (`404`, not listed by `GET /v1/capabilities` or the OpenAPI
+  document); the local console is not affected.
+- **`console:execute` is arbitrary administration**: a token holding it can run anything the console can, destructive commands
+  included, and none of the typed routes' scopes or confirmations apply to it. Grant it rarely, to a person and not to a website's
+  service token once the typed routes serve that website. Commands that will have no typed route (developer-only, interactive, or
+  too little value) are listed, with the reason, in `docs/admin-operations.md` when brief 43 writes it.
 
 **Running a command** (`POST /v1/console/commands`). The line is run as the console runs a typed line (`RunCommand`: an
 abbreviation that fits one command runs it), on a thread of its own, and the answer waits for it, up to 30 seconds. Commands

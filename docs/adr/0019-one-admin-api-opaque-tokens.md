@@ -1,6 +1,6 @@
 # 0019. One admin API with opaque tokens in a RESP-compatible store
 
-- Status: Accepted (design decided and the token-store approach proven by a spike; implementation is handoff brief 10)
+- Status: Accepted (design decided and the token-store approach proven by a spike; implementation is handoff brief 10; point 1's `console` group amended 2026-11-16 by the owner: a transition bridge, see the last section)
 - Date: 2026-11-12
 - Supersedes: 0006
 
@@ -125,3 +125,44 @@ simulator, the user server and the grid server, each for its own console:
   is a command's name. A failed command's exception is logged by type and stack, without its message.
 - **The listener stops gracefully** (five seconds): a `quit` sent through the API gets its answer, and open streams end, before
   the process exits.
+
+## Amendment (2026-11-16, the owner): the console routes are a transition bridge; the end state is typed routes
+
+Point 1 listed `console` among the first route groups, as the replacement for the remote console and the XML-RPC remote admin,
+and stage 4 built it (`POST /v1/console/commands`, `GET /v1/console/stream`). Both old interfaces did one thing: they ran
+console commands. The owner's point is that a console command line is the wrong interface for an API: nobody should need the
+console, so the admin API should have **typed endpoints that do what the console commands do**. The passthrough was the quickest
+way to replace what the old interfaces offered, and the toolkit's grid manager needs only that (`alert general`, restart, quit);
+it is not where the API ends. Points 1 to 8 stand; this amendment says what the `console` group is for, and what replaces it.
+
+1. **The console routes are a transition bridge.** The end state is a typed route, with its own scope, for every operation an
+   operator performs: a lifecycle call for a region, an announcement, an estate setting, a content import and export, a diagnostic
+   read. Each route calls the service or module method that does the work, with typed arguments and a typed answer; none builds a
+   command line and none runs `RunCommand`. The passthrough is the only part of the API that parses a command line. Handoff brief 43
+   audits every console command of every process, classifies it, and assigns it a route, a scope, a request and a response (its
+   table is `docs/admin-operations.md`); the scope list of point 7 grows with it, in the names that brief fixes.
+2. **The passthrough stays, as an opt-in power tool, behind a setting that defaults off once the typed routes cover the command
+   set.** The key is `[AdminApi] console_passthrough` (a boolean, beside `enabled` and `token_store`; read where the other
+   `[AdminApi]` keys are, so a grid server and a user server read it from the environment, `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`).
+   Off, a process serves neither console route: they are not registered, `GET /v1/capabilities` does not list `console`, the OpenAPI
+   document does not describe them, and a request gets the ordinary `404`. The key does not touch the local interactive console, which
+   is unchanged. **Until brief 43's routes exist the key defaults to `true`, as built**, so the toolkit's recipe, which sends `alert
+   general`, restart and quit through `POST /v1/console/commands`, keeps working while nothing else is available to it. **The brief
+   that completes the coverage flips the default to `false`** and says so in the release notes and `docs/upgrading.md`: a grid that
+   still wants the passthrough then sets the key, deliberately. The default never flips earlier than that, so no operator loses a
+   route that has no replacement.
+3. **`console:execute` is arbitrary administration** and is documented as such: a token holding it can run anything the console
+   can, including commands that no typed route offers and commands that destroy data, and the typed routes' scopes and
+   confirmations do not apply to it. It should be granted rarely, to a person at a terminal and not to a website's service token
+   once the typed routes serve that website. The login scope table still gives it to god level 250 and above; brief 43 reconsiders
+   that with its audit. `console:read` has a smaller reach (it reads what the process writes to its console, which may name
+   avatars and addresses) and goes with the setting.
+4. **The toolkit's recipe moves to the typed routes** when they exist: `docs/website-toolkit/admin-api.md` (handoff brief 10 stage 6
+   and brief 09 part 2) is written for the passthrough and updated, by brief 43, to the typed announce and region-lifecycle calls,
+   with service tokens holding `announce:write` and `regions:write` and not `console:execute`.
+5. **What stays console-only** is decided command by command in brief 43 and written down in `docs/admin-operations.md` and
+   `docs/admin-api.md`, each with its reason (developer-only, interactive, or too little value for a route). Nothing is dropped
+   silently: a command with no route is listed as one.
+
+Not changed: tokens, revocation, the store, the login, the refusal rules, the audit rule (the administrator named by id, never the
+command line's arguments) and the removal of the old interfaces (point 8).
