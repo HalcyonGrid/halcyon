@@ -693,6 +693,22 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ATakeThatIsRefusedBecauseTheAccountHasNoRootAlertsOnceAndTheObjectComesBack()
+        {
+            // Final review of brief 36, item 6d: a refusal (no root folder to take into) alerted nobody: the object vanished and
+            // reappeared with no message.
+            SceneObjectGroup group = NewObjectInScene(m_agent, "nowhere to go");
+            InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE agentID = @a", ("@a", m_agent.ToString()));
+            m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, UUID.Zero);
+
+            Logged(() => RunTheDeleter());
+
+            Assert.That(group.IsDeleted, Is.False);
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Not.Null);
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
+        [Test]
         public void AFailureOutsideTheUnitsPutsEveryObjectBackAndLogsAtError()
         {
             PoisonedGroup first = NewPoisonedObject("first");
