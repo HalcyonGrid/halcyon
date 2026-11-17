@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Halcyon.ImBridge.Data;
@@ -190,6 +191,34 @@ namespace Halcyon.ImBridge.Tests
             string[] refused = await Say(Messenger("service"), "carol.offline@" + Component, text);
             Assert.That(m_service.Calls("/offline/v1/store").Length, Is.EqualTo(calls + 1), "the first refusal ends it: no part after it is stored");
             Assert.That(refused, Is.EqualTo(new[] { "Not delivered." }));
+        }
+
+        [Test]
+        public async Task AMessageToAnOfflineAvatarWhoHasAPhoneOfTheirOwnIsStoredForLoginAndAlsoCopiedToThatPhoneAsAnAvatarToAvatarImIs()
+        {
+            m_store.AddActiveLink(m_carol.Id, "a-carol0001");
+            m_store.Accounts[m_carol.Id] = new AccountInfo(m_carol.Id, "Carol", "Offline", false);
+
+            string[] told = await Say(Messenger("service"), "carol.offline@" + Component, "for you and your phone");
+
+            Assert.That(m_service.Rows(m_carol.Id), Has.Length.EqualTo(1), "stored for login");
+            XElement copy = m_sent.Single(s => (string)s.Attribute("to") == "a-carol0001@example.test" && s.Element("body") != null);
+            Assert.That(copy.Element("body").Value, Is.EqualTo("for you and your phone"));
+            Assert.That((string)copy.Attribute("from"), Is.EqualTo("alice.liddell@" + Component), "from the sender's contact, as any IM to that phone");
+            Assert.That(told[0], Does.StartWith("Stored for Carol Offline"));
+        }
+
+        [Test]
+        public async Task AMessageThatIsOnlyPartlyStoredTellsThePhoneHowMuchWentAndLeavesThatPartStored()
+        {
+            string text = string.Join(" ", Enumerable.Range(1, 400).Select(i => "word" + i.ToString("D3")));
+            int calls = 0;
+            m_service.RefuseStoreWith = _ => Interlocked.Increment(ref calls) >= 2 ? "mailbox_full" : null;
+
+            string[] told = await Say(Messenger("service"), "carol.offline@" + Component, text);
+
+            Assert.That(m_service.Rows(m_carol.Id), Has.Length.EqualTo(1), "part one stays stored");
+            Assert.That(told, Is.EqualTo(new[] { "Only the first part of your message was stored; the rest was not delivered." }));
         }
 
         [Test]
