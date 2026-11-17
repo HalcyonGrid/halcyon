@@ -61,6 +61,16 @@ namespace Halcyon.OfflineMessages.Tests
             Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.FromSeconds(9)));
         }
 
+        [TestCase("port")]
+        [TestCase("shutdown_drain_seconds")]
+        public void AMistypedNumberIsAProblemNotADefault(string key)
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, "abc")));
+
+            Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key).And.Contain("whole number"));
+        }
+
         [Test]
         public void TheConnectionStringIsNeverInAProblemSentence()
         {
@@ -79,6 +89,7 @@ namespace Halcyon.OfflineMessages.Tests
             ConfigSource asShipped = ConfigFiles.Open(path);
             Assert.That(asShipped.Configs["OfflineMessages"], Is.Not.Null, "the sample has the [OfflineMessages] section");
             Assert.That(OfflineSettings.FromConfig(asShipped).Problems().Count(), Is.EqualTo(2), "the token and the connection string are the two things an operator must fill in");
+            Assert.That(asShipped.Configs["OfflineMessages"].Get("token"), Is.Null.Or.Empty, "a token is a secret: the sample has none, and a file that has one is refused at start-up");
 
             // ... and every commented-out `#key = value` line is the default the code has: uncomment them all and nothing changes.
             string uncommented = string.Join("\n", File.ReadAllLines(path).Select(line => Regex.Replace(line, @"^(\s*)#(\w+ = )", "$1$2")));
@@ -92,6 +103,13 @@ namespace Halcyon.OfflineMessages.Tests
                 Assert.That(shown.Port, Is.EqualTo(defaults.Port));
                 Assert.That(shown.ListenAddress, Is.EqualTo(defaults.ListenAddress));
                 Assert.That(shown.ShutdownDrain, Is.EqualTo(defaults.ShutdownDrain));
+                Assert.That(shown.AllowTestToken, Is.EqualTo(defaults.AllowTestToken));
+                Assert.That(shown.ShutdownTimeout, Is.EqualTo(defaults.ShutdownTimeout));
+                Assert.That(shown.MaxRequestHeaderBytes, Is.EqualTo(defaults.MaxRequestHeaderBytes));
+                Assert.That(shown.RequestHeaderTimeout, Is.EqualTo(defaults.RequestHeaderTimeout));
+                Assert.That(shown.RequestTimeout, Is.EqualTo(defaults.RequestTimeout));
+                Assert.That(shown.KeepAliveTimeout, Is.EqualTo(defaults.KeepAliveTimeout));
+                Assert.That(shown.MaxConcurrentConnections, Is.EqualTo(defaults.MaxConcurrentConnections));
             }
             finally
             {

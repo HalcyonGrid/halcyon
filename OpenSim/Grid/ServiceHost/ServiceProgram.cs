@@ -18,10 +18,14 @@ namespace Halcyon.ServiceHost
     /// <item><c>--health-check</c> first, before anything is loaded: the executable is its own container probe.</item>
     /// <item>log4net, then the configuration layers (<see cref="ServiceConfiguration"/>), then the service's settings.</item>
     /// <item>Each <see cref="ServiceSettings.Problems"/> sentence is logged as fatal and the exit code is <b>1</b>. So is a file that cannot be read.</item>
-    /// <item>The service builds its routes, the host listens; if it cannot, the exit code is <b>2</b>.</item>
+    /// <item>The service builds its routes, the host listens; if it cannot, the exit code is <b>2</b>; if anything else fails while starting
+    /// (a hosted service the service added throws, the container cannot be built) it is <b>3</b>.</item>
     /// <item>SIGTERM or SIGINT: readiness turns 503 first, the service keeps answering for <c>shutdown_drain_seconds</c> (ADR 0032 point 6), the
-    /// listeners stop, the exit code is <b>0</b>.</item>
+    /// listeners stop, the exit code is <b>0</b>; <b>1</b> when the stop itself fails (ADR 0028 point 5).</item>
+    /// <item>A thread that is not serving a request and throws is logged (the type, never the message) and the exit code is <b>4</b>.</item>
     /// </list>
+    /// Every failure is a fatal log line and one of those codes, never a runtime abort (134) with the exception's message in a dump:
+    /// <see cref="ServiceExitCodes"/> and docs/service-host.md.
     /// </summary>
     public static class ServiceProgram
     {
@@ -32,7 +36,8 @@ namespace Halcyon.ServiceHost
             return Run(args, definition, new ServiceRunContext());
         }
 
-        internal static int Run<TSettings>(string[] args, ServiceDefinition<TSettings> definition, ServiceRunContext context) where TSettings : ServiceSettings
+        /// <summary>As above with the environment, logging set-up and crash handler a test replaces (<see cref="ServiceRunContext"/>): the service's own <c>Main</c> in process.</summary>
+        public static int Run<TSettings>(string[] args, ServiceDefinition<TSettings> definition, ServiceRunContext context) where TSettings : ServiceSettings
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).
             if (HealthCheckCommand.IsRequested(args))
@@ -45,9 +50,9 @@ namespace Halcyon.ServiceHost
                 XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
             m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Assembly.GetEntryAssembly()?.GetName().Version);
 
-            ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment);
+            ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment, definition.SecretKeys);
             if (config == null)
-                return 1;
+                return ServiceExitCodes.BadConfiguration;
 
             TSettings settings = definition.ReadSettings(config);
             string[] problems = settings.Problems().ToArray();
@@ -55,9 +60,17 @@ namespace Halcyon.ServiceHost
             {
                 foreach (string problem in problems)
                     m_log.Fatal("[" + tag + "]: " + problem);
-                return 1;
+                return ServiceExitCodes.BadConfiguration;
             }
 
+            using (context.HandleCrashes ? new CrashHandler(tag) : null)
+            {
+                return Serve(definition, settings, tag);
+            }
+        }
+
+        private static int Serve<TSettings>(ServiceDefinition<TSettings> definition, TSettings settings, string tag) where TSettings : ServiceSettings
+        {
             ServiceApp app;
             try
             {
@@ -66,13 +79,52 @@ namespace Halcyon.ServiceHost
             catch (ConfigException e)
             {
                 m_log.FatalFormat("[{0}]: {1}", tag, e.Message);
-                return 1;
+                return ServiceExitCodes.BadConfiguration;
+            }
+            catch (CannotListenException e)
+            {
+                m_log.FatalFormat("[{0}]: Could not listen on {1}:{2}. {3}", tag, settings.ListenAddress, settings.Port, e.Message);
+                return ServiceExitCodes.CannotListen;
+            }
+            catch (Exception e)
+            {
+                // Not the message: the service's own set-up may have put a connection string or a value into it.
+                m_log.FatalFormat("[{0}]: The service could not be built: {1}.", tag, ExceptionText.Describe(e));
+                return ServiceExitCodes.StartFailed;
             }
 
-            using (app)
+            try
+            {
+                return Serve(app, settings, tag);
+            }
+            finally
+            {
+                try
+                {
+                    app.Dispose();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[{0}]: Releasing the service failed: {1}.", tag, ExceptionText.Describe(e));
+                }
+            }
+        }
+
+        private static int Serve(ServiceApp app, ServiceSettings settings, string tag)
+        {
+            int signals = 0;
             using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
             using (new ShutdownSignals(signal =>
             {
+                // A second SIGTERM (a supervisor that sends one after another, an operator who presses Ctrl-C twice) neither starts the stop again
+                // nor shortens it: the drain is the time a balancer needs to notice, and cutting it short sends it traffic for a stopped copy.
+                // It is ignored, with a line that says so; SIGKILL is how to end a stop at once.
+                if (Interlocked.Increment(ref signals) > 1)
+                {
+                    m_log.InfoFormat("[{0}]: {1} received, but the service is already stopping: ignored (the drain is not shortened; SIGKILL ends it at once)", tag, signal);
+                    return;
+                }
+
                 m_log.InfoFormat("[{0}]: {1} received, stopping", tag, signal);
                 app.Health.BeginShutdown();
                 stop.Set();
@@ -82,10 +134,26 @@ namespace Halcyon.ServiceHost
                 {
                     app.Start();
                 }
-                catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException || e is ConfigException)
+                catch (HostedServiceStartException e)
                 {
+                    m_log.FatalFormat("[{0}]: {1}", tag, e.Message);
+                    return ServiceExitCodes.StartFailed;
+                }
+                catch (CannotListenException e)
+                {
+                    m_log.FatalFormat("[{0}]: Could not listen. {1}", tag, e.Message);
+                    return ServiceExitCodes.CannotListen;
+                }
+                catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException || e is UnauthorizedAccessException)
+                {
+                    // Kestrel's own: its message names the address and the reason, which is what the operator needs.
                     m_log.Fatal("[" + tag + "]: Could not listen on " + settings.ListenAddress + ":" + settings.Port, e);
-                    return 2;
+                    return ServiceExitCodes.CannotListen;
+                }
+                catch (Exception e)
+                {
+                    m_log.FatalFormat("[{0}]: The service failed to start: {1}.", tag, ExceptionText.Describe(e));
+                    return ServiceExitCodes.StartFailed;
                 }
 
                 m_log.InfoFormat("[{0}]: Listening on {1}", tag, String.Join(", ", app.Addresses));
@@ -96,14 +164,24 @@ namespace Halcyon.ServiceHost
                 // requests it sends here are still answered (ADR 0032 point 6).
                 if (settings.ShutdownDrain > TimeSpan.Zero)
                 {
-                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop", tag, settings.ShutdownDrain.TotalSeconds);
+                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop; then up to {2} s for requests in flight. The container's stop grace period must be longer than {3} s",
+                        tag, settings.ShutdownDrain.TotalSeconds, settings.ShutdownTimeout.TotalSeconds,
+                        settings.ShutdownDrain.TotalSeconds + settings.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds);
                     Thread.Sleep(settings.ShutdownDrain);
                 }
 
-                app.Stop();
+                try
+                {
+                    app.Stop();
+                }
+                catch (Exception e)
+                {
+                    m_log.FatalFormat("[{0}]: The service could not stop cleanly: {1}.", tag, ExceptionText.Describe(e));
+                    return ServiceExitCodes.StopFailed;
+                }
             }
 
-            return 0;
+            return ServiceExitCodes.Stopped;
         }
 
         /// <summary>
@@ -111,6 +189,7 @@ namespace Halcyon.ServiceHost
         /// test that hosts the service in process on a free port (<c>settings.Port = 0</c>).
         /// </summary>
         /// <exception cref="ConfigException">The admin API is enabled and cannot start.</exception>
+        /// <exception cref="CannotListenException">The listen address is a name that does not resolve.</exception>
         public static ServiceApp CreateApp<TSettings>(ServiceDefinition<TSettings> definition, TSettings settings) where TSettings : ServiceSettings
         {
             ServiceAppBuilder builder = new ServiceAppBuilder(settings, definition.LogTag);
@@ -119,13 +198,47 @@ namespace Halcyon.ServiceHost
         }
     }
 
+    /// <summary>
+    /// A thread that is not serving a request (a timer, a store's reconnect loop, a hosted service's own thread) that throws would abort the
+    /// runtime with exit code 134 and a dump that carries the exception's message. This logs the type and where it came from, and exits
+    /// with <see cref="ServiceExitCodes.Crashed"/>, so a supervisor restarts the process and the log has no secret in it.
+    /// </summary>
+    internal sealed class CrashHandler : IDisposable
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private readonly string m_tag;
+
+        public CrashHandler(string tag)
+        {
+            m_tag = tag;
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
+        }
+
+        private void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
+        {
+            Exception e = args.ExceptionObject as Exception;
+            m_log.FatalFormat("[{0}]: Unhandled {1} on a thread that was not serving a request; the process cannot continue (exit code {2}).",
+                m_tag, e == null ? "exception" : ExceptionText.Describe(e), ServiceExitCodes.Crashed);
+            Environment.Exit(ServiceExitCodes.Crashed);
+        }
+
+        public void Dispose()
+        {
+            AppDomain.CurrentDomain.UnhandledException -= OnUnhandled;
+        }
+    }
+
     /// <summary>What a test replaces when it runs <see cref="ServiceProgram"/> in its own process.</summary>
-    internal sealed class ServiceRunContext
+    public sealed class ServiceRunContext
     {
         /// <summary>The environment variables; null is the process's.</summary>
         public IDictionary Environment { get; init; }
 
         /// <summary>Whether to apply the executable's log4net configuration. A test that captures the log must not have it replaced.</summary>
         public bool ConfigureLogging { get; init; } = true;
+
+        /// <summary>Whether to turn an unhandled exception on another thread into a logged exit. A test process must not.</summary>
+        public bool HandleCrashes { get; init; } = true;
     }
 }

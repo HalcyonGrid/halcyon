@@ -45,15 +45,24 @@ namespace Halcyon.ServiceHost
         /// <summary>The services of the container, for a test that wants to read what the service registered.</summary>
         public IServiceProvider Services { get { return m_app.Services; } }
 
-        /// <exception cref="System.IO.IOException">The address is in use.</exception>
-        /// <exception cref="Halcyon.Configuration.ConfigException">The admin API cannot listen where it was told to.</exception>
+        /// <exception cref="System.IO.IOException">The address is in use (or any other failure of Kestrel to listen).</exception>
+        /// <exception cref="HostedServiceStartException">A hosted service the service added threw when it started.</exception>
+        /// <exception cref="CannotListenException">The admin API cannot listen where it was told to.</exception>
         public void Start()
         {
             if (m_disposed)
                 return;
 
             m_app.StartAsync().GetAwaiter().GetResult();
-            AdminApiServer?.Start();
+            try
+            {
+                AdminApiServer?.Start();
+            }
+            catch (Halcyon.Configuration.ConfigException e)
+            {
+                // The admin API's own sentences name the listener, never a secret.
+                throw new CannotListenException(e.Message);
+            }
             m_listening.Set();
         }
 

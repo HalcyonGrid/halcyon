@@ -119,6 +119,30 @@ namespace Halcyon.Configuration.Tests
             Assert.That(e.Message, Does.Contain("2"));
         }
 
+        [TestCase("[S]\ntoken = super-secret-unquoted-token-123456\n", "token", 2)]
+        [TestCase("[S]\ncore_connection_string = Server=db;Password=hunter2-hunter2;\n", "core_connection_string", 2)]
+        [TestCase("[S]\nk = 1\npassword = my password is here\n", "password", 3)]
+        [TestCase("[S]\n  api_key   =   abc def ghi jkl\n", "api_key", 2)]
+        public void ASyntaxErrorNamesTheFileTheLineAndTheKeyAndNeverFragmentsOfAValue(string text, string key, int line)
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse(text));
+
+            Assert.That(e.Message, Does.Contain("test.toml").And.Contain("line " + line).And.Contain("'" + key + "'"));
+            // Tomlyn's own message quotes the tokens it did not understand: none of them may come through, in the message or the inner exception.
+            foreach (string fragment in new[] { "super", "secret", "unquoted", "123456", "Server=", "hunter2", "my password", "abc def", "def", "here" })
+                Assert.That(e.ToString(), Does.Not.Contain(fragment), "a fragment of the value was printed");
+            Assert.That(e.InnerException, Is.Null);
+        }
+
+        [Test]
+        public void ASyntaxErrorInAHeaderHasNoKeyAndStillNoText()
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse("[TestService\nport = 1\n"));
+
+            Assert.That(e.Message, Does.Contain("test.toml").And.Contain("line 1"));
+            Assert.That(e.Message, Does.Not.Contain("TestService"));
+        }
+
         [Test]
         public void ADuplicateKeyIsAnErrorBecauseTomlForbidsIt()
         {

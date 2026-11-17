@@ -78,11 +78,69 @@ namespace Halcyon.ServiceHost.Tests
         [Test]
         public void TheTokenCannotBeGivenOnTheCommandLineWhereEveryoneOnTheMachineCanReadIt()
         {
-            string file = WriteFile("[TestService]\ntoken = \"the-token-from-the-file-0123\"\n");
+            string file = WriteFile("[TestService]\nport = 1111\n");
 
-            TestSettings settings = Read(Load(new[] { "-config=" + file, "-token=a-token-on-the-command-line" }, TestService.NoEnvironment()));
+            TestSettings settings = Read(Load(new[] { "-config=" + file, "-token=a-token-on-the-command-line", "-token_previous=another-token-on-the-line" }, TestService.NoEnvironment()));
 
-            Assert.That(settings.Token, Is.EqualTo("the-token-from-the-file-0123"));
+            Assert.That(settings.Token, Is.EqualTo(TestSettings.GoodToken), "the default the test settings start with, not the command line's");
+            Assert.That(settings.PreviousToken, Is.Empty);
+        }
+
+        // Secrets come from the environment or from a file a key names (ADR 0016: "the normal way to supply secrets"), never from the settings file
+
+        [TestCase("token", "token = \"a-token-written-in-the-file-0123\"", "HALCYON__TESTSERVICE__TOKEN")]
+        [TestCase("token_previous", "token_previous = \"a-token-written-in-the-file-0123\"", "HALCYON__TESTSERVICE__TOKEN_PREVIOUS")]
+        public void ASecretWrittenInTheSettingsFileIsRefusedAndTheMessageNamesTheKeyAndNeverTheValue(string key, string line, string variable)
+        {
+            string file = WriteFile("[TestService]\n" + line + "\n");
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.That(Load(new[] { "-config=" + file }, TestService.NoEnvironment()), Is.Null, "start-up stops");
+
+                string fatal = log.Lines(Level.Fatal).Single();
+                Assert.That(fatal, Does.Contain(file).And.Contain("[TestService]").And.Contain(key));
+                Assert.That(fatal, Does.Contain(variable).And.Contain(key + "_file"), "it says where the secret belongs");
+                Assert.That(log.Text(), Does.Not.Contain("a-token-written-in-the-file"));
+            }
+        }
+
+        [Test]
+        public void AnEmptySecretInTheFileIsNotASecretAndANamedFileIsNotRefused()
+        {
+            string file = WriteFile("[TestService]\ntoken = \"\"\ntoken_file = \"/run/secrets/token\"\n");
+
+            ConfigSource config = Load(new[] { "-config=" + file }, TestService.NoEnvironment());
+
+            Assert.That(config, Is.Not.Null);
+            Assert.That(config.Configs["TestService"].Get("token_file"), Is.EqualTo("/run/secrets/token"));
+        }
+
+        [Test]
+        public void ASecretFromTheEnvironmentIsAcceptedEvenWhenTheFileHasTheSectionAndAnotherKeyIsNotASecret()
+        {
+            string file = WriteFile("[TestService]\ncustom = \"token = not a secret\"\n");
+            Hashtable environment = new Hashtable { { "HALCYON__TESTSERVICE__TOKEN", "a-token-from-the-environment-0123" } };
+
+            TestSettings settings = Read(Load(new[] { "-config=" + file }, environment));
+
+            Assert.That(settings.Token, Is.EqualTo("a-token-from-the-environment-0123"));
+        }
+
+        [Test]
+        public void AServiceCanNameMoreSecretsThatTheFileMayNotHold()
+        {
+            string file = WriteFile("[TestService]\ncustom = \"a-connection-with-a-password\"\n");
+
+            using (LogCapture log = new LogCapture())
+            {
+                ConfigSource config = ServiceConfiguration.Load(new[] { "-config=" + file }, TestSettings.SectionName, TestService.CommandLineKeys,
+                    "testservice.toml", "TEST SERVICE", TestService.NoEnvironment(), new[] { "custom" });
+
+                Assert.That(config, Is.Null);
+                Assert.That(log.Lines(Level.Fatal).Single(), Does.Contain("custom").And.Contain("HALCYON__TESTSERVICE__CUSTOM"));
+                Assert.That(log.Text(), Does.Not.Contain("a-connection-with-a-password"));
+            }
         }
 
         [Test]
@@ -114,6 +172,23 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [TestCase("token = super-secret-unquoted-token-123456", "token")]
+        [TestCase("core_connection_string = Server=db;Password=hunter2-hunter2;", "core_connection_string")]
+        public void ATomlSyntaxErrorLogsTheLineAndTheKeyAndNeverAFragmentOfTheValue(string line, string key)
+        {
+            string file = WriteFile("[TestService]\n" + line + "\n");
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.That(Load(new[] { "-config=" + file }, TestService.NoEnvironment()), Is.Null);
+
+                string fatal = log.Lines(Level.Fatal).Single();
+                Assert.That(fatal, Does.Contain(file).And.Contain("line 2").And.Contain("'" + key + "'"));
+                foreach (string fragment in new[] { "super", "unquoted", "123456", "Server=", "hunter2", "db;" })
+                    Assert.That(log.Text(), Does.Not.Contain(fragment));
+            }
+        }
+
         [Test]
         public void TheLogNamesAnEnvironmentVariableAndNeverItsValue()
         {
@@ -140,7 +215,7 @@ namespace Halcyon.ServiceHost.Tests
         private static ServiceRunContext NoLoggingSetup(IDictionary environment = null)
         {
             // The test process's own log4net setup (LogCapture) must not be replaced.
-            return new ServiceRunContext { Environment = environment ?? TestService.NoEnvironment(), ConfigureLogging = false };
+            return new ServiceRunContext { Environment = environment ?? TestService.NoEnvironment(), ConfigureLogging = false, HandleCrashes = false };
         }
 
         [Test]

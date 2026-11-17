@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>The settings of the trivial service these tests host: the common keys and one of its own.</summary>
-    internal sealed class TestSettings : ServiceSettings
+    public sealed class TestSettings : ServiceSettings
     {
         public const string SectionName = "TestService";
         public const string GoodToken = "test-service-token-0123456789";
@@ -56,6 +56,12 @@ namespace Halcyon.ServiceHost.Tests
             {
                 using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
                     return "got " + (await reader.ReadToEndAsync()).Length;
+            });
+            // A request that honours its cancellation token and would otherwise take half a minute: for the request timeout.
+            app.MapGet("/test/slow", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);
+                return "late";
             });
             app.MapGet("/test/items/{id}", (string id) =>
             {

@@ -19,8 +19,21 @@
     #port = 8008
 
     # The token every region sends with each call, as "Authorization: Bearer <token>"; it must match [Messaging] OfflineMessageToken
-    # in each region's Halcyon.toml. Required, at least 16 characters. Anyone who knows it can store a message for any account.
-    token = ""
+    # in each region's Halcyon.toml. Required, 24 to 512 characters with no space, and not one character repeated. Anyone who knows
+    # it can store a message for any account, so it is a SECRET and is NOT accepted in this file: a token written here stops the
+    # service at start-up. Give it one of two ways:
+    #   - the environment: HALCYON__OFFLINEMESSAGES__TOKEN (what a container gets), or
+    #   - a file of its own that holds only the token (a mounted Kubernetes or Compose secret; its trailing newline is ignored,
+    #     it is read once at start-up, a relative path is relative to the configuration directory):
+    # token_file = "/run/secrets/halcyon_offline_token"
+    # A published throwaway token (the Compose test grid's) is accepted only with allow_test_token = true, with a warning at every
+    # start; a real grid leaves it off.
+    #allow_test_token = false
+
+    # Rotating the token without a gap: set the new one as the token and the old one as the previous token, restart the copies and
+    # the regions in any order, then remove the previous one (docs/service-host.md, "Rotating the token"). The same two ways:
+    # HALCYON__OFFLINEMESSAGES__TOKEN_PREVIOUS, or
+    # token_previous_file = "/run/secrets/halcyon_offline_token_previous"
 
     # The MySQL connection string of the grid's core database (where the offlines table is): the regions' [Startup]
     # core_connection_string. Required.
@@ -30,3 +43,18 @@
     # before it stops its listeners: the time a load balancer needs to notice and stop sending it requests. Leave 0 with one
     # copy; with several, a few seconds more than the balancer's poll interval.
     #shutdown_drain_seconds = 0
+    # (0 to 300; a second SIGTERM during the drain is ignored.) After the drain, how long the stop waits for requests in flight
+    # before it cuts them off (1 to 120). Drain + this + 5 seconds is the least the container's stop_grace_period may be.
+    #shutdown_timeout_seconds = 10
+
+    # Limits (docs/service-host.md, "Limits"). The defaults suit an internal service behind a token; raise them only for a reason.
+    # The most bytes of request headers (1024 to 1048576).
+    #max_request_header_bytes = 32768
+    # Seconds a caller has to send the headers (1 to 3600).
+    #request_header_timeout_seconds = 30
+    # Seconds a request may take before it is cancelled and answered 504 (0 is off, to 3600).
+    #request_timeout_seconds = 60
+    # Seconds an idle connection is kept; keep it under the balancer's idle timeout (1 to 3600).
+    #keep_alive_timeout_seconds = 120
+    # The most connections open at once; one over is closed at once (0 is no limit, to 100000).
+    #max_concurrent_connections = 1000

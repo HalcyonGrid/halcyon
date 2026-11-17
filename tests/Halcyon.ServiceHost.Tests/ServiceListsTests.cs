@@ -107,6 +107,35 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void TheComposeFilesTellTheOfflineServiceItsDefaultTokenIsATestTokenAndTheSwitchIsDocumented()
+        {
+            foreach (string file in new[] { "compose.yaml", "compose.dev.yaml" })
+            {
+                string block = ComposeBlock(Read("deploy", "compose", file), "offlinemessages");
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}"), file);
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-true}"), file + ": the default is a test token, said so at every start");
+            }
+
+            Assert.That(Read("deploy", "compose", "README.md"), Does.Contain("HALCYON_ALLOW_TEST_TOKENS"));
+        }
+
+        [Test]
+        public void TheComposeGracePeriodCoversTheWorstCaseStopOfTheDefaultsAndTheDocsSayHowToWorkItOut()
+        {
+            string compose = Read("deploy", "compose", "compose.yaml");
+            Match grace = Regex.Match(ComposeBlock(compose, "offlinemessages"), "stop_grace_period:\\s*(\\d+)s");
+            Assert.That(grace.Success, Is.True, "offlinemessages has a stop_grace_period in seconds");
+
+            // The worst case of a stop: the drain, then the wait for requests in flight, then the process's own exit. docs/service-host.md.
+            TestSettings defaults = new TestSettings();
+            double worst = defaults.ShutdownDrain.TotalSeconds + defaults.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds;
+            Assert.That(int.Parse(grace.Groups[1].Value), Is.GreaterThan(worst), "SIGKILL would end a stop that has not finished");
+
+            string docs = Read("docs", "service-host.md");
+            Assert.That(docs, Does.Contain("shutdown_drain_seconds + shutdown_timeout_seconds").And.Contain("stop_grace_period"));
+        }
+
+        [Test]
         public void TheRegionsAreGivenTheServiceAddressAndTheSharedTokenAndTheTokenIsTheServicesOwn()
         {
             string compose = Read("deploy", "compose", "compose.yaml");

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
@@ -61,6 +62,37 @@ namespace Halcyon.ServiceHost.Tests
                 using (HttpClient client = NewClient())
                 using (HttpResponseMessage startup = await client.GetAsync(url + "/health/startup"))
                     Assert.That((int)startup.StatusCode, Is.EqualTo(200));
+            }
+        }
+
+        // plain HTTP
+
+        [TestCase("*")]
+        [TestCase("0.0.0.0")]
+        [TestCase("::")]
+        public void ListeningOnEveryAddressWithoutTlsIsOneWarningThatNamesTheRemedies(string address)
+        {
+            using (LogCapture log = new LogCapture())
+            using (TestService.Start(adjust: settings => settings.ListenAddress = address))
+            {
+                string[] warnings = log.Lines(Level.Warn).Where(w => w.Contains("TLS")).ToArray();
+
+                Assert.That(warnings, Has.Length.EqualTo(1), log.Text());
+                Assert.That(warnings[0], Does.Contain("without TLS").And.Contain("in the clear"));
+                Assert.That(warnings[0], Does.Contain("TLS-terminating proxy").And.Contain("private network").And.Contain("127.0.0.1"));
+                Assert.That(warnings[0], Does.Not.Contain(TestSettings.GoodToken));
+            }
+        }
+
+        [TestCase("127.0.0.1")]
+        [TestCase("::1")]
+        [TestCase("localhost")]
+        public void ListeningOnLoopbackIsNotWarnedAbout(string address)
+        {
+            using (LogCapture log = new LogCapture())
+            using (TestService.Start(adjust: settings => settings.ListenAddress = address))
+            {
+                Assert.That(log.Text(), Does.Not.Contain("TLS"));
             }
         }
 

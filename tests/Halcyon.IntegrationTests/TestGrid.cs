@@ -65,13 +65,14 @@ namespace Halcyon.IntegrationTests
         /// -background, TERM=dumb) so that <see cref="CreateUser"/> can type commands into it. Everything else about it is the same.</param>
         public static async Task<TestGrid> Start(bool userServerConsole = false)
         {
+            int[] ports = ChildProcess.FreeTcpPorts(3);
             TestGrid grid = new TestGrid
             {
                 Endpoints = new GridEndpoints
                 {
-                    UserServerPort = ChildProcess.FreeTcpPort(),
-                    GridServerPort = ChildProcess.FreeTcpPort(),
-                    MessagingServerPort = ChildProcess.FreeTcpPort(),
+                    UserServerPort = ports[0],
+                    GridServerPort = ports[1],
+                    MessagingServerPort = ports[2],
                 },
             };
 

@@ -2,13 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 using Halcyon.AdminApi;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenSim.Framework.Health;
 
@@ -23,6 +28,8 @@ namespace Halcyon.ServiceHost
     {
         /// <summary>The largest request body a route takes unless the service says otherwise: 1 MiB.</summary>
         public const long DefaultMaxRequestBodyBytes = 1024 * 1024;
+
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         private readonly string m_logTag;
         private readonly List<Action<IServiceCollection>> m_services = new List<Action<IServiceCollection>>();
@@ -90,6 +97,7 @@ namespace Halcyon.ServiceHost
         }
 
         /// <exception cref="ConfigException">The admin API is enabled and cannot start.</exception>
+        /// <exception cref="CannotListenException">The listen address is a name that does not resolve.</exception>
         public ServiceApp Build()
         {
             if (m_built)
@@ -112,23 +120,57 @@ namespace Halcyon.ServiceHost
                 // The service logs through log4net and only what it chooses to: the framework's logging could write a path or a header.
                 builder.Logging.ClearProviders();
 
-                string address = Settings.ListenAddress;
+                // Resolved here and not in Kestrel's options callback, which runs lazily and would throw from the middle of the host.
+                IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
+                WarnIfPlainHttp(address, port);
+                if (Settings.AllowTestToken)
+                {
+                    m_log.WarnFormat("[{0}]: allow_test_token is set: the token is accepted although it may be a published throwaway (a test grid's: shorter than {1} "
+                        + "characters, or one character repeated), a test token that anyone who has read the repository knows. Never on a real grid.",
+                        m_logTag, ServiceSettings.MinimumTokenLength);
+                }
+
+                if (!String.IsNullOrEmpty(Settings.PreviousToken))
+                {
+                    m_log.WarnFormat("[{0}]: A previous token is accepted beside the token: a rotation is open. Remove token_previous (and restart) once every "
+                        + "region sends the new token.", m_logTag);
+                }
                 long maxBody = MaxRequestBodyBytes;
+                ServiceSettings settings = Settings;
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
                     kestrel.AddServerHeader = false;
                     kestrel.Limits.MaxRequestBodySize = maxBody;
-                    ListenOn(kestrel, address, port);
+                    kestrel.Limits.MaxRequestHeadersTotalSize = settings.MaxRequestHeaderBytes;
+                    kestrel.Limits.RequestHeadersTimeout = settings.RequestHeaderTimeout;
+                    kestrel.Limits.KeepAliveTimeout = settings.KeepAliveTimeout;
+                    kestrel.Limits.MaxConcurrentConnections = settings.MaxConcurrentConnections == 0 ? null : settings.MaxConcurrentConnections;
+                    if (address == null)
+                        kestrel.ListenAnyIP(port);
+                    else
+                        kestrel.Listen(address, port);
                 });
+
+                if (Settings.RequestTimeout > TimeSpan.Zero)
+                {
+                    TimeSpan requestTimeout = Settings.RequestTimeout;
+                    builder.Services.AddRequestTimeouts(options => options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = requestTimeout });
+                }
+
+                // How long Stop() waits for requests in flight and hosted services: the host's default is 30 s, which is all of a Compose grace period.
+                TimeSpan shutdownTimeout = Settings.ShutdownTimeout;
+                builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = shutdownTimeout);
 
                 builder.Services.AddSingleton(Health);
                 builder.Services.AddSingleton(Settings.GetType(), Settings);
+                int framework = builder.Services.Count;
                 foreach (Action<IServiceCollection> configure in m_services)
                     configure(builder.Services);
+                GuardHostedServices(builder.Services, framework);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token).Use(app, Health);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 
@@ -141,22 +183,109 @@ namespace Halcyon.ServiceHost
             }
         }
 
-        private static void ListenOn(KestrelServerOptions kestrel, string address, int port)
+        /// <summary>
+        /// The host speaks plain HTTP and has no TLS option (Halcyon terminates no TLS: a proxy in front does, ADR 0030), so off loopback the
+        /// region token and every message cross the network in the clear unless the network is private or a proxy terminates TLS. The admin API
+        /// warns the same way. Said once at start-up; it cannot be turned off, because the remedy is where the service is put.
+        /// </summary>
+        private void WarnIfPlainHttp(IPAddress address, int port)
+        {
+            if (address != null && IPAddress.IsLoopback(address))
+                return;
+
+            m_log.WarnFormat("[{0}]: Listening on {1}:{2} without TLS: the region token and every message cross the network in the clear. Halcyon does not "
+                + "terminate TLS itself: run the service on a private network that only the regions and the grid can reach, or put a TLS-terminating "
+                + "proxy in front of it (a load balancer, an ingress), or bind it to loopback with listen_address = \"127.0.0.1\".",
+                m_logTag, address == null ? "every address" : address.ToString(), port);
+        }
+
+        /// <summary>The address to listen on, or null for every address.</summary>
+        /// <exception cref="CannotListenException">The name does not resolve.</exception>
+        private static IPAddress ResolveListenAddress(string address)
         {
             if (String.IsNullOrWhiteSpace(address) || address == "*")
-            {
-                kestrel.ListenAnyIP(port);
-                return;
-            }
+                return null;
 
             IPAddress ip;
-            if (!IPAddress.TryParse(address, out ip))
-            {
-                ip = Dns.GetHostAddresses(address).FirstOrDefault()
-                    ?? throw new ArgumentException("Cannot resolve the listen address '" + address + "'.", nameof(address));
-            }
+            if (IPAddress.TryParse(address, out ip))
+                return ip;
 
-            kestrel.Listen(ip, port);
+            try
+            {
+                return Dns.GetHostAddresses(address).FirstOrDefault()
+                    ?? throw new CannotListenException("Cannot resolve the listen address '" + address + "': the name has no address.");
+            }
+            catch (SocketException)
+            {
+                throw new CannotListenException("Cannot resolve the listen address '" + address + "': the name is not known.");
+            }
+            catch (ArgumentException)
+            {
+                throw new CannotListenException("Cannot resolve the listen address '" + address + "': it is not a host name.");
+            }
+        }
+
+        /// <summary>
+        /// Wraps each hosted service the service added so that whatever it throws from <c>StartAsync</c> is a
+        /// <see cref="HostedServiceStartException"/>: the process cannot otherwise tell a store that would not connect (any exception type,
+        /// a message full of SQL or a host name) from Kestrel failing to listen, and the exit code differs.
+        /// </summary>
+        private static void GuardHostedServices(IServiceCollection services, int from)
+        {
+            for (int i = from; i < services.Count; i++)
+            {
+                ServiceDescriptor descriptor = services[i];
+                if (descriptor.ServiceType == typeof(IHostedService) && !descriptor.IsKeyedService)
+                    services[i] = ServiceDescriptor.Singleton<IHostedService>(provider => new StartGuardedHostedService(provider, descriptor));
+            }
+        }
+    }
+
+    /// <summary>A service's own hosted service, created when the host starts it, whose start failure is reported by type and never by message.</summary>
+    internal sealed class StartGuardedHostedService : IHostedService, IAsyncDisposable
+    {
+        private readonly IServiceProvider m_provider;
+        private readonly ServiceDescriptor m_descriptor;
+        private IHostedService m_inner;
+
+        public StartGuardedHostedService(IServiceProvider provider, ServiceDescriptor descriptor)
+        {
+            m_provider = provider;
+            m_descriptor = descriptor;
+        }
+
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            string name = m_descriptor.ImplementationType?.Name ?? m_descriptor.ImplementationInstance?.GetType().Name ?? "a hosted service";
+            try
+            {
+                m_inner = m_descriptor.ImplementationInstance as IHostedService
+                    ?? m_descriptor.ImplementationFactory?.Invoke(m_provider) as IHostedService
+                    ?? (IHostedService)ActivatorUtilities.CreateInstance(m_provider, m_descriptor.ImplementationType);
+                name = m_inner.GetType().Name;
+                await m_inner.StartAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                throw new HostedServiceStartException("The hosted service " + name + " failed to start: " + ExceptionText.Describe(e) + ".");
+            }
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            return m_inner == null ? Task.CompletedTask : m_inner.StopAsync(cancellationToken);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (m_inner is IAsyncDisposable asyncDisposable)
+                await asyncDisposable.DisposeAsync();
+            else if (m_inner is IDisposable disposable)
+                disposable.Dispose();
         }
     }
 }

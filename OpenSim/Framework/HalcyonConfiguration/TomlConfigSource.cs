@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Tomlyn;
 using Tomlyn.Model;
@@ -92,7 +93,9 @@ namespace Halcyon.Configuration
             }
             catch (TomlException e)
             {
-                throw new ConfigException(Describe(sourceName, e.Line, e.Column) + e.Message, e);
+                // Tomlyn's message quotes the tokens it did not understand, which in an unquoted token or connection string is the secret
+                // itself: say where and which key, never what the text was, and keep the exception out of the chain for the same reason.
+                throw new ConfigException(DescribeSyntaxError(sourceName, text, e.Line, e.Column));
             }
 
             foreach (KeyValuePair<string, object> entry in root)
@@ -138,10 +141,32 @@ namespace Halcyon.Configuration
             return (sourceName ?? "TOML text") + ": ";
         }
 
-        private static string Describe(string sourceName, int? line, int? column)
+        /// <summary>
+        /// A fixed sentence with the position and the name of the key on the line, when it has one (<c>key = value</c> with a plain key). The
+        /// text of the line is never part of it: it may be a password or token that was written without its quotes.
+        /// </summary>
+        private static string DescribeSyntaxError(string sourceName, string text, int? line, int? column)
         {
-            string position = line.HasValue ? "(" + line + (column.HasValue ? "," + column : "") + ")" : "";
-            return (sourceName ?? "TOML text") + position + ": ";
+            string name = sourceName ?? "TOML text";
+            if (!line.HasValue)
+                return name + ": not valid TOML.";
+
+            string position = name + "(" + line + (column.HasValue ? "," + column : "") + "): ";
+
+            string key = null;
+            string[] lines = (text ?? String.Empty).Split('\n');
+            if (line.Value >= 1 && line.Value <= lines.Length)
+            {
+                string content = lines[line.Value - 1];
+                int equals = content.IndexOf('=');
+                string candidate = equals > 0 ? content.Substring(0, equals).Trim() : String.Empty;
+                if (candidate.Length > 0 && candidate.All(c => Char.IsAsciiLetterOrDigit(c) || c == '_' || c == '-'))
+                    key = candidate;
+            }
+
+            return position + "not valid TOML at line " + line + (key == null ? "" : ", key '" + key + "'")
+                + ". A value is quoted text (\"...\"), a number, true or false, or an array; a key or a section is written once. "
+                + "The text of the line is not shown, because the value may be private.";
         }
     }
 }

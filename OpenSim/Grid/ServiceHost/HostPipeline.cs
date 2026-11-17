@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -23,22 +22,30 @@ namespace Halcyon.ServiceHost
         private const long RefusalReportMilliseconds = 60_000;
 
         private readonly string m_tag;
-        private readonly byte[] m_tokenDigest;
+        private readonly byte[][] m_tokenDigests;
         private long m_refusedSinceReport;
         private long m_lastRefusalReport = Environment.TickCount64 - RefusalReportMilliseconds;
 
-        public HostPipeline(string logTag, string token)
+        /// <param name="token">The service's token.</param>
+        /// <param name="previousToken">The token it replaced, still accepted during a rotation, or empty.</param>
+        public HostPipeline(string logTag, string token, string previousToken = null)
         {
             m_tag = logTag;
-            m_tokenDigest = TokenGuard.Digest(token);
+            m_tokenDigests = String.IsNullOrEmpty(previousToken)
+                ? new[] { TokenGuard.Digest(token) }
+                : new[] { TokenGuard.Digest(token), TokenGuard.Digest(previousToken) };
         }
 
         /// <summary>Adds the catch-all, routing and the token guard, and maps the health endpoints. The service maps its routes after this.</summary>
-        public void Use(WebApplication app, HealthState health)
+        /// <param name="requestTimeouts">Whether the request timeout is on: the timeout middleware runs after the token guard, so a stranger's
+        /// request is refused at once and only a request that is let in has a clock.</param>
+        public void Use(WebApplication app, HealthState health, bool requestTimeouts = false)
         {
             app.Use(CatchAll);
             app.UseRouting();
             app.Use(GuardToken);
+            if (requestTimeouts)
+                app.UseRequestTimeouts();
             MapHealth(app, HealthResponse.LivePath, HealthCheckKind.Live, health);
             MapHealth(app, HealthResponse.StartupPath, HealthCheckKind.Startup, health);
             MapHealth(app, HealthResponse.ReadyPath, HealthCheckKind.Ready, health);
@@ -80,7 +87,7 @@ namespace Halcyon.ServiceHost
             catch (Exception e)
             {
                 // The exception's type and where it came from, never its message: a database error carries the SQL and the values.
-                m_log.ErrorFormat("[{0}]: Unhandled {1} {2} in {3} {4} from {5}", m_tag, e.GetType().Name, WhereFrom(e), context.Request.Method,
+                m_log.ErrorFormat("[{0}]: Unhandled {1} {2} in {3} {4} from {5}", m_tag, ExceptionText.TypeOf(e), ExceptionText.WhereFrom(e), context.Request.Method,
                     RouteOf(context), context.Connection.RemoteIpAddress);
                 if (!context.Response.HasStarted)
                     await Write(context, StatusCodes.Status500InternalServerError, ServiceResponses.InternalError);
@@ -91,8 +98,7 @@ namespace Halcyon.ServiceHost
         {
             // The health endpoints are open: a probe has no token, and they say nothing (ADR 0028). Everything else, including a path that
             // does not exist, needs it, so an unauthenticated caller cannot tell which routes there are.
-            HealthCheckKind ignored;
-            if (HealthResponse.TryGetKind(context.Request.Path.Value, out ignored))
+            if (IsHealthPath(context.Request.Path.Value))
             {
                 await next(context);
                 return;
@@ -100,7 +106,7 @@ namespace Halcyon.ServiceHost
 
             // One Authorization header, exactly: two are as wrong as none, whatever they say.
             Microsoft.Extensions.Primitives.StringValues header = context.Request.Headers.Authorization;
-            if (header.Count == 1 && TokenGuard.Matches(m_tokenDigest, header[0]))
+            if (header.Count == 1 && TokenGuard.Matches(m_tokenDigests, header[0]))
             {
                 await next(context);
                 return;
@@ -108,6 +114,18 @@ namespace Halcyon.ServiceHost
 
             NoteRefusal(context);
             await Write(context, StatusCodes.Status401Unauthorized, ServiceResponses.Unauthorized, challenge: true);
+        }
+
+        /// <summary>
+        /// Exactly one of the three health paths, compared as the decoded path routing sees. <c>HealthResponse.TryGetKind</c> cuts at a
+        /// <c>?</c>, which suits a raw request target; here the path is already decoded and a <c>?</c> in it came from <c>%3F</c>, so
+        /// <c>/health/live%3Fx</c> is the path <c>/health/live?x</c>: not a health path, and refused like any other that does not exist.
+        /// </summary>
+        private static bool IsHealthPath(string decodedPath)
+        {
+            return String.Equals(decodedPath, HealthResponse.LivePath, StringComparison.Ordinal)
+                || String.Equals(decodedPath, HealthResponse.StartupPath, StringComparison.Ordinal)
+                || String.Equals(decodedPath, HealthResponse.ReadyPath, StringComparison.Ordinal);
         }
 
         private void NoteRefusal(HttpContext context)
@@ -140,13 +158,6 @@ namespace Halcyon.ServiceHost
         private static string RouteOf(HttpContext context)
         {
             return (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(no route)";
-        }
-
-        /// <summary>"at Type.Method": the top frame of the stack, which names code and no data.</summary>
-        private static string WhereFrom(Exception e)
-        {
-            System.Reflection.MethodBase method = new StackTrace(e, false).GetFrame(0)?.GetMethod();
-            return method == null ? String.Empty : "at " + method.DeclaringType?.Name + "." + method.Name;
         }
     }
 }

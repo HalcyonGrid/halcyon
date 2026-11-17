@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -30,11 +31,23 @@ namespace Halcyon.ServiceHost
         /// <summary>As <see cref="Matches(string,string)"/> with the digest of the token worked out once.</summary>
         internal static bool Matches(byte[] expectedDigest, string authorizationHeader)
         {
+            return Matches(new[] { expectedDigest }, authorizationHeader);
+        }
+
+        /// <summary>
+        /// As above for a token that is being rotated: true when the header carries any one of the accepted tokens (the main one and the previous
+        /// one). The presented value is compared with every digest, whichever matched first, so the time does not say which token was close.
+        /// </summary>
+        internal static bool Matches(IReadOnlyList<byte[]> expectedDigests, string authorizationHeader)
+        {
             bool wellFormed = authorizationHeader != null && authorizationHeader.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase);
             string presented = wellFormed ? authorizationHeader.Substring(Scheme.Length) : String.Empty;
+            byte[] presentedDigest = Digest(presented);
 
             // Always compared, whatever the header was, so a missing or malformed header costs what a wrong token costs.
-            bool equal = CryptographicOperations.FixedTimeEquals(expectedDigest, Digest(presented));
+            bool equal = false;
+            foreach (byte[] expected in expectedDigests)
+                equal |= CryptographicOperations.FixedTimeEquals(expected, presentedDigest);
             return wellFormed && presented.Length > 0 && equal;
         }
     }
