@@ -108,8 +108,7 @@ namespace Halcyon.Region.Tests.Groups
 
                 string message = string.Join("\n", log.Messages);
                 Assert.That(message, Does.Contain("\"" + module + "\" is not known"), message);
-                Assert.That(message, Does.Contain("FlexiGroups"), message);
-                Assert.That(message, Does.Not.Contain("Default"), "the stub is gone, so it is not offered: " + message);
+                Assert.That(message, Does.Contain("The only valid value is FlexiGroups."), "the stub is gone, so it is not offered: " + message);
             }
         }
 
