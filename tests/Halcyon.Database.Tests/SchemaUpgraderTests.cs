@@ -91,6 +91,29 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheSixthCoreUpgradeAddsTheOfflineColumnsAndTheRateCounterAndDropsNothing()
+        {
+            UpgradeScript sixth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 6);
+            string text = sixth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(sixth.Name, Is.EqualTo("offline-messages"));
+            Assert.That(text, Does.Contain("ADD COLUMN `id` bigint unsigned NOT NULL AUTO_INCREMENT AFTER `offlineVal`, ADD PRIMARY KEY (`id`)"), "the key goes after the last toolkit column");
+            Assert.That(text, Does.Contain("ADD COLUMN `expiresAt` int unsigned NULL").And.Contain("ADD KEY `IDX_expiresAt`").And.Contain("ADD COLUMN `claimUntil` int unsigned NULL")
+                .And.Contain("ADD COLUMN `attempts` tinyint unsigned NOT NULL DEFAULT 0"));
+            Assert.That(text, Does.Contain("ADD COLUMN `claimId` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NULL"), "new text columns say their character set");
+            Assert.That(text, Does.Contain("COLLATE utf8mb4_unicode_520_ci NOT NULL')").And.Contain("`fromAgentName` varchar("), "the widening restates the character set and collation");
+            Assert.That(statements.Last(), Does.StartWith("CREATE TABLE IF NOT EXISTS `offlinesenderrate`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"));
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE").And.Not.Contain("INSERT"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("`fromAgentName` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,"));
+            Assert.That(dump, Does.Contain("`offlineVal` int(1) unsigned NOT NULL,\n  `id` bigint unsigned NOT NULL AUTO_INCREMENT,"));
+            Assert.That(dump, Does.Contain("CREATE TABLE `offlinesenderrate`").And.Contain("PRIMARY KEY (`id`),\n  KEY `IDX_toAgentId` (`toAgentId`),\n  KEY `IDX_expiresAt` (`expiresAt`)"));
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -230,7 +253,10 @@ namespace Halcyon.Database.Tests
                 string dump = Schemas.Read(kind);
                 int converted = Regex.Matches(dump, @"CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").Count;
 
-                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length)), schema + " dump");
+                // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start.
+                int idColumnsOfTheOfflineService = schema == "core" ? 1 : 0;
+
+                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsOfTheOfflineService), schema + " dump");
             }
         }
     }

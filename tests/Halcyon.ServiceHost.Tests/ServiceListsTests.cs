@@ -129,6 +129,20 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void TheComposeFilesSayTheNetworkIsPrivateSoThePlainHttpWarningIsAnswered()
+        {
+            foreach (string file in new[] { "compose.yaml", "compose.dev.yaml" })
+            {
+                string block = ComposeBlock(Read("deploy", "compose", file), "offlinemessages");
+
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY: \"true\""), file);
+                Assert.That(block, Does.Not.Contain("ports:"), file + ": the port is not published, which is what makes the acknowledgement true");
+            }
+
+            Assert.That(Read("deploy", "compose", "compose.yaml"), Does.Contain("Compose network"), "the file says why it is true");
+        }
+
+        [Test]
         public void TheComposeGracePeriodCoversTheWorstCaseStopOfTheDefaultsAndTheDocsSayHowToWorkItOut()
         {
             string compose = Read("deploy", "compose", "compose.yaml");

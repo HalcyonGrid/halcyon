@@ -15,6 +15,12 @@ namespace Halcyon.IntegrationTests
 
         public bool IsText { get { return Class == "text"; } }
 
+        /// <summary>An identifier kept as utf8mb3 (the original ones, never converted).</summary>
+        public bool IsIdentifier { get { return Class == "id" || Class == "id-unicode"; } }
+
+        /// <summary>An identifier in a column the offline message service added (core upgrade 6): utf8mb4 with the unicode 520 collation from the start.</summary>
+        public bool IsFourByteIdentifier { get { return Class == "id-mb4"; } }
+
         public override string ToString()
         {
             return Schema + "." + Table + "." + Column;

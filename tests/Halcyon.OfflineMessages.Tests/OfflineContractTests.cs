@@ -51,16 +51,23 @@ namespace Halcyon.OfflineMessages.Tests
         }
 
         [Test]
-        public async Task OnlyTheStatusRouteExistsSoFar()
+        public async Task TheStatusRouteTouchesNoDatabaseSoTheContractRunsWithoutOneAndTheCallsOfStageTwoExist()
         {
+            // The calls themselves are tested in the integration tests, over a real MySQL. Here: a claim with an empty body is refused as malformed before
+            // anything opens a connection, a wrong method is a 405 and an unknown path a 404.
             using (HttpClient client = new HttpClient())
             {
                 client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ServiceToken);
 
                 using (HttpResponseMessage claim = await client.PostAsync(BaseUrl + "/offline/v1/claim", new StringContent("{}")))
-                    Assert.That((int)claim.StatusCode, Is.EqualTo(404), "claim is stage 2");
+                {
+                    Assert.That((int)claim.StatusCode, Is.EqualTo(400), await claim.Content.ReadAsStringAsync());
+                    Assert.That(await claim.Content.ReadAsStringAsync(), Is.EqualTo("{\"error\":\"bad_request\"}"));
+                }
                 using (HttpResponseMessage wrongMethod = await client.PostAsync(BaseUrl + "/offline/v1/status", new StringContent("{}")))
                     Assert.That((int)wrongMethod.StatusCode, Is.EqualTo(405));
+                using (HttpResponseMessage nothing = await client.GetAsync(BaseUrl + "/offline/v1/nothing"))
+                    Assert.That((int)nothing.StatusCode, Is.EqualTo(404));
             }
         }
     }

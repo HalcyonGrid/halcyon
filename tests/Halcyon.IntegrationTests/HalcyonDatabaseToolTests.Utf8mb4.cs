@@ -130,7 +130,7 @@ namespace Halcyon.IntegrationTests
         }
 
         private static readonly Func<TextColumn, bool> s_text = c => c.IsText;
-        private static readonly Func<TextColumn, bool> s_identifiers = c => !c.IsText;
+        private static readonly Func<TextColumn, bool> s_identifiers = c => c.IsIdentifier;
 
         private void AssertAllTextIsUtf8mb4(string schema, string kind)
         {
@@ -151,6 +151,11 @@ namespace Halcyon.IntegrationTests
             Assert.That(CharacterSets(schema, "core", s_text), Has.All.EndWith("utf8mb3/utf8mb3_general_ci"), "the premise: the frozen dump is three-byte");
             List<string> bytesBefore = Fingerprint(schema, "core");
             List<string> shapesBefore = Shapes(schema, "core");
+            // The tool applies every script the database has not had, so core upgrade 6 runs after 5 and widens offlines.fromAgentName from 36 to 64
+            // characters: the one deliberate difference between the shapes before and after (brief 37). Everything else about the 39 is as before.
+            int widened = TextColumnFile.Text("core").OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal)
+                .Select(c => c.ToString()).ToList().IndexOf("core.offlines.fromAgentName");
+            shapesBefore[widened] = shapesBefore[widened].Replace("varchar(36)", "varchar(64)");
             List<string> identifiersBefore = CharacterSets(schema, "core", s_identifiers);
             string[] tableDefaultsBefore = Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' ORDER BY 1").ToArray();
             Assert.That(bytesBefore, Has.Count.EqualTo(20), "a row in each of the 20 tables");
@@ -163,7 +168,9 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "core"), Is.EqualTo(bytesBefore), "every value has the same bytes");
             Assert.That(Shapes(schema, "core"), Is.EqualTo(shapesBefore), "type, nullability, default and position of all 39");
             Assert.That(CharacterSets(schema, "core", s_identifiers), Is.EqualTo(identifiersBefore), "no identifier column moved");
-            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' ORDER BY 1"), Is.EqualTo(tableDefaultsBefore), "no table default moved");
+            // Core upgrade 6 (brief 37) also runs, and creates offlinesenderrate, a table the frozen dump never had: the one table that is not in the "before" list.
+            Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_name <> 'offlinesenderrate' ORDER BY 1"),
+                Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 
             var second = RunTool(UpgradeArguments("core", schema));
@@ -216,7 +223,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "rdb 1" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "rdb 1" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);

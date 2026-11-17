@@ -1,8 +1,12 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections;
 using System.Text.RegularExpressions;
 using Halcyon.Configuration;
+using Halcyon.ServiceHost;
+using Halcyon.ServiceHost.Tests.Contract;
+using log4net.Core;
 using NUnit.Framework;
 
 namespace Halcyon.OfflineMessages.Tests
@@ -104,6 +108,7 @@ namespace Halcyon.OfflineMessages.Tests
                 Assert.That(shown.ListenAddress, Is.EqualTo(defaults.ListenAddress));
                 Assert.That(shown.ShutdownDrain, Is.EqualTo(defaults.ShutdownDrain));
                 Assert.That(shown.AllowTestToken, Is.EqualTo(defaults.AllowTestToken));
+                Assert.That(shown.BehindTlsProxy, Is.EqualTo(defaults.BehindTlsProxy));
                 Assert.That(shown.ShutdownTimeout, Is.EqualTo(defaults.ShutdownTimeout));
                 Assert.That(shown.HostedServiceStopTimeout, Is.EqualTo(defaults.HostedServiceStopTimeout));
                 Assert.That(shown.MaxRequestHeaderBytes, Is.EqualTo(defaults.MaxRequestHeaderBytes));
@@ -116,6 +121,199 @@ namespace Halcyon.OfflineMessages.Tests
             {
                 File.Delete(temporary);
             }
+        }
+
+        // The connection string holds the database password: a secret like the token (owner decision, brief 37 stage 2).
+
+        private static string Toml(string body)
+        {
+            string path = Path.Combine(Path.GetTempPath(), "offlinemessages-settings-" + Guid.NewGuid().ToString("N") + ".toml");
+            File.WriteAllText(path, body);
+            return path;
+        }
+
+        [Test]
+        public void TheConnectionStringIsASecretTheDefinitionListsSoTheSettingsFileMayNotHoldIt()
+        {
+            Assert.That(OfflineService.Definition.SecretKeys, Does.Contain("core_connection_string"));
+        }
+
+        [Test]
+        public void AConnectionStringInTheSettingsFileStopsStartUpNamingTheKeyAndNeverTheValue()
+        {
+            string file = Toml("[OfflineMessages]\ncore_connection_string = \"Server=db;Database=halcyon;Password=hunter2-hunter2;\"\n");
+            try
+            {
+                using (LogCapture log = new LogCapture())
+                {
+                    ConfigSource loaded = ServiceConfiguration.Load(new[] { "-config=" + file }, OfflineSettings.SectionName, OfflineService.Definition.CommandLineKeys,
+                        "offlinemessages.toml", "OFFLINE MESSAGES", new Hashtable(), OfflineService.Definition.SecretKeys);
+
+                    Assert.That(loaded, Is.Null, "the file is refused, as a token in it is");
+                    string fatal = log.Lines(Level.Fatal).Single();
+                    Assert.That(fatal, Does.Contain("core_connection_string").And.Contain("HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING").And.Contain("core_connection_string_file"));
+                    Assert.That(log.Text(), Does.Not.Contain("hunter2"));
+                }
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        [Test]
+        public void AnEmptyConnectionStringInTheFileIsNotASecretAndTheEnvironmentMayStillSetIt()
+        {
+            string file = Toml("[OfflineMessages]\ncore_connection_string = \"\"\n");
+            try
+            {
+                Hashtable environment = new Hashtable { { "HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING", "Server=env-db;" } };
+                ConfigSource loaded = ServiceConfiguration.Load(new[] { "-config=" + file }, OfflineSettings.SectionName, OfflineService.Definition.CommandLineKeys,
+                    "offlinemessages.toml", "OFFLINE MESSAGES", environment, OfflineService.Definition.SecretKeys);
+
+                Assert.That(loaded, Is.Not.Null);
+                Assert.That(OfflineSettings.FromConfig(loaded).CoreConnectionString, Is.EqualTo("Server=env-db;"));
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        [Test]
+        public void TheConnectionStringMayComeFromAFileANamedKeyPointsAtAndItsTrailingNewlineIsStripped()
+        {
+            string secret = Toml("Server=file-db;Database=halcyon;Password=from-a-file;\r\n");
+            try
+            {
+                OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                    ("token", "a-long-enough-token-1234"), ("core_connection_string_file", secret)));
+
+                Assert.That(settings.Problems(), Is.Empty);
+                Assert.That(settings.CoreConnectionString, Is.EqualTo("Server=file-db;Database=halcyon;Password=from-a-file;"));
+            }
+            finally
+            {
+                File.Delete(secret);
+            }
+        }
+
+        [Test]
+        public void TheConnectionStringAndItsFileBothSetIsAProblemAnEmptyFileIsAProblemAndNeitherNamesTheValue()
+        {
+            string secret = Toml("Server=file-db;Password=from-a-file;");
+            string empty = Toml("\n");
+            try
+            {
+                OfflineSettings both = OfflineSettings.FromConfig(From("OfflineMessages", ("token", "a-long-enough-token-1234"),
+                    ("core_connection_string", "Server=db;Password=in-the-environment;"), ("core_connection_string_file", secret)));
+                Assert.That(both.Problems().Single(), Does.Contain("core_connection_string and core_connection_string_file are both set"));
+                Assert.That(string.Join("\n", both.Problems()), Does.Not.Contain("in-the-environment").And.Not.Contain("from-a-file"));
+
+                OfflineSettings blank = OfflineSettings.FromConfig(From("OfflineMessages", ("token", "a-long-enough-token-1234"), ("core_connection_string_file", empty)));
+                Assert.That(blank.Problems().First(), Does.Contain("core_connection_string_file").And.Contain("is empty"));
+            }
+            finally
+            {
+                File.Delete(secret);
+                File.Delete(empty);
+            }
+        }
+
+        [Test]
+        public void TheSampleDoesNotShipAConnectionStringAndSaysWhereItGoes()
+        {
+            string sample = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "bin", "offlinemessages.sample.toml"));
+
+            Assert.That(Regex.IsMatch(sample, @"^\s*core_connection_string\s*=", RegexOptions.Multiline), Is.False, "a line that sets it is refused by the service");
+            Assert.That(sample, Does.Contain("HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING").And.Contain("core_connection_string_file"));
+        }
+
+        // the keys of brief 37 stage 2 (decision 12)
+
+        [Test]
+        public void TheLimitsAndLifetimesHaveTheBriefsDefaults()
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(new ConfigSource());
+
+            Assert.That(settings.TtlDays, Is.EqualTo(30));
+            Assert.That(settings.TtlDaysSystem, Is.EqualTo(90));
+            Assert.That(settings.TtlDaysObject, Is.EqualTo(7));
+            Assert.That(settings.MaxPerAgent, Is.EqualTo(200));
+            Assert.That(settings.MaxPerSenderPerAgent, Is.EqualTo(20));
+            Assert.That(settings.MaxPerSenderPerHour, Is.EqualTo(60));
+            Assert.That(settings.MaxMessageBytes, Is.EqualTo(2048));
+            Assert.That(settings.MaxBucketBytes, Is.EqualTo(2048));
+            Assert.That(settings.ClaimLease, Is.EqualTo(TimeSpan.FromSeconds(120)));
+            Assert.That(settings.MaxAttempts, Is.EqualTo(3));
+            Assert.That(settings.ClaimBatch, Is.EqualTo(100));
+            Assert.That(settings.PurgeInterval, Is.EqualTo(TimeSpan.FromSeconds(3600)));
+            Assert.That(settings.CommandTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
+        }
+
+        [Test]
+        public void EveryLimitIsReadFromItsKey()
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("ttl_days", "31"), ("ttl_days_system", "91"), ("ttl_days_object", "8"), ("max_per_agent", "201"), ("max_per_sender_per_agent", "21"),
+                ("max_per_sender_per_hour", "61"), ("max_message_bytes", "2049"), ("max_bucket_bytes", "2050"), ("claim_lease_seconds", "121"),
+                ("max_attempts", "4"), ("claim_batch", "101"), ("purge_interval_seconds", "3601"), ("command_timeout_seconds", "11")));
+
+            Assert.That(new[] { settings.TtlDays, settings.TtlDaysSystem, settings.TtlDaysObject, settings.MaxPerAgent, settings.MaxPerSenderPerAgent,
+                settings.MaxPerSenderPerHour, settings.MaxMessageBytes, settings.MaxBucketBytes, settings.MaxAttempts, settings.ClaimBatch },
+                Is.EqualTo(new[] { 31, 91, 8, 201, 21, 61, 2049, 2050, 4, 101 }));
+            Assert.That(settings.ClaimLease, Is.EqualTo(TimeSpan.FromSeconds(121)));
+            Assert.That(settings.PurgeInterval, Is.EqualTo(TimeSpan.FromSeconds(3601)));
+            Assert.That(settings.CommandTimeout, Is.EqualTo(TimeSpan.FromSeconds(11)));
+            Assert.That(settings.Problems().Where(p => !p.Contains("token") && !p.Contains("core_connection_string")), Is.Empty);
+        }
+
+        [TestCase("ttl_days", "0")]
+        [TestCase("ttl_days", "3651")]
+        [TestCase("ttl_days_system", "0")]
+        [TestCase("ttl_days_object", "-1")]
+        [TestCase("max_per_agent", "0")]
+        [TestCase("max_per_sender_per_agent", "0")]
+        [TestCase("max_per_sender_per_hour", "0")]
+        [TestCase("max_message_bytes", "0")]
+        [TestCase("max_message_bytes", "65537")]
+        [TestCase("max_bucket_bytes", "-1")]
+        [TestCase("claim_lease_seconds", "0")]
+        [TestCase("claim_lease_seconds", "3601")]
+        [TestCase("max_attempts", "0")]
+        [TestCase("claim_batch", "0")]
+        [TestCase("claim_batch", "1001")]
+        [TestCase("purge_interval_seconds", "0")]
+        [TestCase("purge_interval_seconds", "86401")]
+        [TestCase("command_timeout_seconds", "0")]
+        [TestCase("command_timeout_seconds", "301")]
+        public void AValueOutOfRangeIsAProblemThatNamesTheKey(string key, string value)
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, value)));
+
+            Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key));
+        }
+
+        [TestCase("ttl_days")]
+        [TestCase("max_per_agent")]
+        [TestCase("claim_batch")]
+        [TestCase("purge_interval_seconds")]
+        public void AMistypedLimitIsAProblemNotADefault(string key)
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, "many")));
+
+            Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key).And.Contain("whole number"));
+        }
+
+        [Test]
+        public void TheSampleListsEveryKeyOfStageTwoAtItsDefault()
+        {
+            string sample = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "bin", "offlinemessages.sample.toml"));
+            foreach (string key in new[] { "ttl_days", "ttl_days_system", "ttl_days_object", "max_per_agent", "max_per_sender_per_agent", "max_per_sender_per_hour",
+                "max_message_bytes", "max_bucket_bytes", "claim_lease_seconds", "max_attempts", "claim_batch", "purge_interval_seconds", "command_timeout_seconds" })
+                Assert.That(Regex.IsMatch(sample, @"^\s*#" + key + @" = \d+", RegexOptions.Multiline), Is.True, key);
         }
 
         private static string FindRepositoryRoot()

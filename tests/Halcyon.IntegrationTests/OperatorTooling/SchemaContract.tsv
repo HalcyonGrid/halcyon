@@ -9,6 +9,10 @@
 # Changed on purpose 2026-11-16 (brief 42, core upgrade 5 and region upgrade 1): the text columns below that hold a resident's text changed
 # character set from utf8 to utf8mb4 (utf8mb4_unicode_520_ci), with the same types, so no line of this file changes. The deliberate change is
 # pinned by TextColumns.tsv (every character column, text or identifier) and TextColumnTests.
+# Changed on purpose 2026-11-16 (brief 37, core upgrade 6): core offlines fromAgentName was varchar(36), now varchar(64) (a widening: an avatar's
+# display name is longer than a legacy name). The table also gains id (the primary key, after the last column), expiresAt, claimId, claimUntil and
+# attempts, and a new table offlinesenderrate: additions, so they are not listed here. The toolkit's count, insert, select and delete name their
+# columns and run unchanged against it (OfflineMessagesTests runs the four verbatim).
 rdb	land	UUID	varchar(255)
 rdb	land	RegionUUID	varchar(255)
 rdb	land	LocalLandID	int
@@ -272,7 +276,7 @@ core	inventoryitems	avatarID	char(36)
 core	inventoryitems	parentFolderID	char(36)
 core	inventoryitems	inventoryGroupPermissions	int unsigned
 core	offlines	fromAgentId	varchar(36)
-core	offlines	fromAgentName	varchar(36)
+core	offlines	fromAgentName	varchar(64)
 core	offlines	toAgentId	varchar(36)
 core	offlines	dialogVal	tinyint unsigned
 core	offlines	fromGroupVal	varchar(10)
