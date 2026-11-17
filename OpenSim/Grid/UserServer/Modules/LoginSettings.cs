@@ -34,6 +34,12 @@ namespace OpenSim.Grid.UserServer.Modules
 
         public static readonly TimeSpan DefaultCacheFor = TimeSpan.FromSeconds(5);
 
+        /// <summary>How long what was read is used: the bound on how late another copy's change can be.</summary>
+        public TimeSpan CacheFor
+        {
+            get { return TimeSpan.Zero; }
+        }
+
         private static readonly TimeSpan RetryGap = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan MissingTableGap = TimeSpan.FromMinutes(1);
 
