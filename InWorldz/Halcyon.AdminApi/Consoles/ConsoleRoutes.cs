@@ -79,10 +79,10 @@ namespace Halcyon.AdminApi.Consoles
         private static async Task<Results<Ok<CommandResult>, JsonHttpResult<ApiError>>> Run(ConsoleRunner runner, CommandRequest body, HttpContext context, IHostApplicationLifetime lifetime)
         {
             string command = body?.Command?.Trim();
-            if (String.IsNullOrEmpty(command) || command.Length > ConsoleRouteOptions.MaxCommandLength || command.Any(c => c == '\r' || c == '\n' || c == '\0'))
+            if (String.IsNullOrEmpty(command) || command.Length > ConsoleRouteOptions.MaxCommandLength || command.Any(Char.IsControl))
             {
                 return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest,
-                    "Give command: one console command line of 1 to " + ConsoleRouteOptions.MaxCommandLength + " characters.");
+                    "Give command: one console command line of 1 to " + ConsoleRouteOptions.MaxCommandLength + " characters, with no control characters (no line break, tab or escape).");
             }
 
             CommandResult result = await runner.RunAsync(command, context.Principal(), lifetime.ApplicationStopping);

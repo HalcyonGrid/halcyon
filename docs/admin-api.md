@@ -254,3 +254,7 @@ A command that reads command lines from a file must be marked as such where it i
 command's first word, as the console resolves it, abbreviations included): they run at once even while another command from the
 API still holds the console, so the website's grid manager can restart a process whose `load oar` never returns. They still need
 `console:execute` and are audited like any other command.
+
+**A command line holds no control characters.** A line with any C0 control (including a tab, a line break and escape), C1 control
+or DEL is refused with `400`, and nothing runs: a command that echoes an argument (most "not found" notices do) would otherwise
+write terminal escape sequences to the operator's terminal and the process's log files.

@@ -324,15 +324,41 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("")]
         [TestCase("   ")]
         [TestCase("say one\nsay two")]
+        [TestCase("say one\rtwo")]
+        [TestCase("say one\0two")]
+        [TestCase("say \u001b[2J\u001b]0;owned\u0007", Description = "ESC: terminal escape injection")]
+        [TestCase("say bell\u0007")]
+        [TestCase("say back\u0008space")]
+        [TestCase("say a\tb", Description = "a tab is a control character too")]
+        [TestCase("say \u007fdel")]
+        [TestCase("say \u0085next line", Description = "C1")]
+        [TestCase("say \u009b31m", Description = "C1: the single-character CSI")]
         public async Task ABadCommandLineIsRefused(string command)
         {
             using ConsoleFixture fixture = new ConsoleFixture();
             string token = await fixture.Auth.TokenFor("Grid Owner");
+            List<string> all = new List<string>();
+            fixture.Console.OnOutput += text => { lock (all) all.Add(text); };
 
             (HttpStatusCode status, JsonElement body) = await fixture.Run(token, command);
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(body.GetProperty("error").GetString(), Is.EqualTo("invalid_request"));
+            lock (all)
+                Assert.That(all, Is.Empty, "nothing ran, so nothing reached the console");
+        }
+
+        [TestCase("say caf\u00e9 \u00fcber \u65e5\u672c\u8a9e")]
+        [TestCase("say   spaced   out  ")]
+        [TestCase("say \"quoted words\"")]
+        public async Task OrdinaryTextIncludingNonAsciiLettersIsAccepted(string command)
+        {
+            using ConsoleFixture fixture = new ConsoleFixture();
+            string token = await fixture.Auth.TokenFor("Grid Owner");
+
+            (HttpStatusCode status, _) = await fixture.Run(token, command);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
         }
 
         [Test]
