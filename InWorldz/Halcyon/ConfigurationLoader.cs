@@ -220,7 +220,6 @@ namespace OpenSim
 
                 config.Set("region_info_source", "filesystem");
 
-                config.Set("gridmode", false);
                 config.Set("physical_prim", true);
                 config.Set("see_into_this_sim_from_neighbor", true);
                 config.Set("serverside_object_permissions", false);
@@ -278,10 +277,16 @@ namespace OpenSim
         {
             IConfig startupConfig = m_config.Source.Configs["Startup"];
             IConfig inventoryConfig = m_config.Source.Configs["Inventory"];
+            string modeProblem = GridModeSetting.Problem(m_config.Source);
+            if (modeProblem != null)
+            {
+                m_log.FatalFormat("[CONFIG] {0}", modeProblem);
+                Environment.Exit(1);
+            }
+
             ObsoleteSettings.Warn(m_config.Source);
             if (startupConfig != null)
             {
-                m_configSettings.Standalone = !startupConfig.GetBoolean("gridmode", false);
                 // Jolt is the only physics engine and Meshmerizer the only mesher (ADR
                 // physics/0003); the settings that chose them are read only to say so.
                 if (startupConfig.Contains("physics"))

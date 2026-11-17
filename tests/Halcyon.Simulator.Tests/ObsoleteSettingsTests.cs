@@ -109,6 +109,18 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings[0], Does.Contain("[" + section + "] " + key + " is ignored"));
         }
 
+        /// <summary><c>gridmode = true</c> is warned about once and the reason says it is what the simulator always does (ADR 0040); the value <c>false</c> stops start-up instead (<c>GridModeSettingTests</c>).</summary>
+        [Test]
+        public void GridModeTrueIsIgnoredWithOneWarningThatSaysWhy()
+        {
+            Load("[Startup]\ngridmode = true\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Startup] gridmode = \"true\" is ignored"));
+            Assert.That(warnings[0], Does.Contain("always runs as a grid region (ADR 0040)"));
+        }
+
         /// <summary>The remote console's type (ADR 0019 point 8): only that value is obsolete, and the local console is used.</summary>
         [TestCase("rest")]
         [TestCase("REST")]

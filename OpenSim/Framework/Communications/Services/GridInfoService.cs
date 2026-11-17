@@ -84,16 +84,11 @@ namespace OpenSim.Framework.Communications.Services
             _info["platform"] = VersionInfo.SoftwareName;
             try
             {
-                IConfig startupCfg = configSource.Configs["Startup"];
                 IConfig gridCfg = configSource.Configs["GridInfo"];
                 IConfig netCfg = configSource.Configs["Network"];
 
-                bool grid = startupCfg.GetBoolean("gridmode", false);
-
-                if (grid)
-                    _info["mode"] = "grid";
-                else
-                    _info["mode"] = "standalone";
+                // The simulator runs only as a grid region (ADR 0040), and the servers that serve this are the grid's.
+                _info["mode"] = "grid";
 
 
                 if (null != gridCfg)
@@ -107,17 +102,10 @@ namespace OpenSim.Framework.Communications.Services
                 }
                 else if (null != netCfg)
                 {
-                    if (grid)
-                        _info["login"] 
-                            = netCfg.GetString(
-                                "user_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString());
-                    else
-                        _info["login"] 
-                            = String.Format(
-                                "http://127.0.0.1:{0}/", 
-                                netCfg.GetString(
-                                    "http_listener_port", ConfigSettings.DefaultRegionHttpPort.ToString()));
-                    
+                    _info["login"]
+                        = netCfg.GetString(
+                            "user_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString());
+
                     IssueWarning();
                 }
                 else

@@ -46,7 +46,6 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         private static IMuteListModule m_muteListModule = null;
 
         // private bool m_Enabled = false;
-        protected bool m_Gridmode = false;
         protected List<Scene> m_Scenes = new List<Scene>();
         protected Dictionary<UUID, ulong> m_UserRegionMap = new Dictionary<UUID, ulong>();
 
@@ -63,10 +62,6 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                     return;
                 m_DebugLevel = cnf.GetInt("Debug", m_DebugLevel);
             }
-
-            cnf = config.Configs["Startup"];
-            if (cnf != null)
-                m_Gridmode = cnf.GetBoolean("gridmode", false);
 
             // m_Enabled = true;
 
@@ -175,17 +170,9 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                 }
             }
 
-            if (m_Gridmode)
-            {
-                //m_log.DebugFormat("[INSTANT MESSAGE]: Delivering via grid");
-                // Still here, try send via Grid
-                SendGridInstantMessageViaXMLRPC(im, result);
-                return;
-            }
-
-            HandleUndeliveredMessage(im, result);
-
-            return;
+            //m_log.DebugFormat("[INSTANT MESSAGE]: Delivering via grid");
+            // Still here, try send via Grid
+            SendGridInstantMessageViaXMLRPC(im, result);
         }
 
         private void HandleUndeliveredMessage(GridInstantMessage im, MessageResultNotification result)

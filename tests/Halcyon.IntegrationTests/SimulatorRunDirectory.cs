@@ -105,7 +105,6 @@ namespace Halcyon.IntegrationTests
                 }
             }
 
-            config.Configs["Startup"].Set("gridmode", true);
             IConfig network = config.Configs["Network"];
             network.Set("grid_server_url", "http://127.0.0.1:" + grid.GridServerPort);
             network.Set("grid_send_key", GridEndpoints.Key);

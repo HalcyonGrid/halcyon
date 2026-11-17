@@ -36,14 +36,6 @@ namespace OpenSim.Framework
             set { _settingsFile = value; }
         }
 
-        private bool m_standalone;
-
-        public bool Standalone
-        {
-            get { return m_standalone; }
-            set { m_standalone = value; }
-        }
-
         private bool m_see_into_region_from_neighbor;
 
         public bool See_into_region_from_neighbor

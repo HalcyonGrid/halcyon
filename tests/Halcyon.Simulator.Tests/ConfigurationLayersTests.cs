@@ -67,11 +67,10 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void HalcyonTomlIsReadWithTypedValues()
         {
-            File.WriteAllText("Halcyon.toml", "[Startup]\ngridmode = true\nlayer_test_key = \"main\"\n\n[Network]\nhttp_listener_port = 9123\n");
+            File.WriteAllText("Halcyon.toml", "[Startup]\nlayer_test_key = \"main\"\n\n[Network]\nhttp_listener_port = 9123\n");
 
             OpenSimConfigSource config = new ConfigurationLoader().LoadConfigSettings(Application.CreateArgumentSource(new string[0]), out ConfigSettings settings, out NetworkServersInfo network);
 
-            Assert.That(settings.Standalone, Is.False, "gridmode = true");
             Assert.That(Key(config), Is.EqualTo("main"));
             Assert.That(network.HttpListenerPort, Is.EqualTo(9123u));
             Assert.That(Messages(Level.Warn), Is.Empty, "no deprecation warning for a TOML file");
@@ -137,16 +136,16 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void TheCommandLineOverridesTheEnvironment()
         {
-            File.WriteAllText("Halcyon.toml", "[Startup]\ngridmode = false\n");
-            Environment.SetEnvironmentVariable("HALCYON__STARTUP__GRIDMODE", "false");
+            File.WriteAllText("Halcyon.toml", "[Startup]\nPIDFile = \"from-the-file\"\n");
+            Environment.SetEnvironmentVariable("HALCYON__STARTUP__PIDFILE", "from-the-environment");
             try
             {
-                OpenSimConfigSource config = Load("--gridmode=true");
-                Assert.That(config.Source.Configs["Startup"].GetBoolean("gridmode"), Is.True);
+                OpenSimConfigSource config = Load("--pidfile=from-the-command-line");
+                Assert.That(config.Source.Configs["Startup"].GetString("pidfile"), Is.EqualTo("from-the-command-line"));
             }
             finally
             {
-                Environment.SetEnvironmentVariable("HALCYON__STARTUP__GRIDMODE", null);
+                Environment.SetEnvironmentVariable("HALCYON__STARTUP__PIDFILE", null);
             }
         }
 

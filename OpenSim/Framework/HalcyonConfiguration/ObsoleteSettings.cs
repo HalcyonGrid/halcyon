@@ -32,6 +32,7 @@ namespace Halcyon.Configuration
             ("StandAlone", "userDatabase_plugin", null, "user data is always stored in MySQL"),
             ("StandAlone", "asset_plugin", null, "assets are always read and written through Chattel"),
             ("Inventory", "inventory_plugin", null, "inventory is always stored in MySQL"),
+            ("Startup", "gridmode", "true", "the simulator always runs as a grid region (ADR 0040)"),
             ("Startup", "use_aperture_server", null, "Aperture is always used (ADR 0027); set aperture_server_caps_token, and aperture_server_port if it is not 8000"),
             ("Startup", "console", "rest", RemoteConsoleGone + "; the local console is used"),
             ("Network", "console_port", null, RemoteConsoleGone),
