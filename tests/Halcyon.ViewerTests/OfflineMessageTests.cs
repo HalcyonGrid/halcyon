@@ -207,6 +207,8 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 ViewerAccount alice = await NewAccount("Alice"), bob = await NewAccount("Bob");
                 Mailbox aliceBox = new Mailbox(), bobBox = new Mailbox(), bobAgain = new Mailbox();
+                // A new account's first login cannot name a region (the login server has no record of it yet): log Bob in once and out, as the groups tests do.
+                await using (await ViewerSession.LogIn(World, bob)) { }
                 await using (ViewerSession a = await LogIn(alice, aliceBox))
                 {
                     a.Client.Self.InstantMessage(bob.Id, "do not lose me");
@@ -221,7 +223,8 @@ namespace Halcyon.IntegrationTests.Viewer
 
                     await Eventually(() => bobBox.Plain.Length >= 1, "the message to arrive at the region whose acknowledgement fails");
                     await Task.Delay(TimeSpan.FromSeconds(3));
-                    Assert.That(Rows(bob.Id), Is.EqualTo(1), "not acknowledged, so not deleted: the message is kept\n" + second.OutputTail());
+                    Assert.That(Rows(bob.Id), Is.EqualTo(1), "not acknowledged, so not deleted: the message is kept\n"
+                        + string.Join("\n", second.Output().Split('\n').Where(l => l.Contains("OFFLINE") || l.Contains("ERROR") || l.Contains("regist") || l.Contains("WARN"))) + "\nproxy served " + string.Join(",", fault.Served) + " in region " + b.Client.Network.CurrentSim.Name);
                 }
 
                 fault.Refuse = null;

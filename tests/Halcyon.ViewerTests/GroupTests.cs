@@ -375,21 +375,27 @@ namespace Halcyon.IntegrationTests.Viewer
             await Eventually(() => Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, bob.Id) == 0, "Bob's membership gone", done: gone => gone);
         }
 
-        // ---- pending: needs the offline message service (brief 37) ----
+        // ---- offline: the invitation is kept by the offline message service (brief 37) ----
 
         [Test]
-        [Ignore("needs the offline message service, brief 37")]
         public async Task AnOfflineAvatarGetsTheInvitationWhenTheyLogIn()
         {
             await using Resident alice = await NewResident("Alice", false);
             UUID group = await CreateGroup(alice);
             ViewerAccount dave = await World.CreateAccount("Dave", "Groups" + Guid.NewGuid().ToString("N").Substring(0, 6));
+            await using (await ViewerSession.LogIn(World, dave)) { }   // a first login, so the account has a presence record
 
             alice.Client.Groups.Invite(group, new List<UUID> { UUID.Zero }, dave.Id);
+            await Eventually(() => Count("SELECT COUNT(*) FROM offlines WHERE toAgentId = @a AND dialogVal = 3 AND @g IS NOT NULL", group, dave.Id) == 1, "the invitation to be stored for the offline avatar", done: stored => stored);
 
-            await using ViewerSession session = await ViewerSession.LogIn(World, dave);
+            // The invitation arrives during the login: the handler is hooked before it. LibreMetaverse's client does not ask for offline messages by itself, so
+            // the test asks as a viewer does, with the RetrieveInstantMessages packet.
             ConcurrentQueue<GroupInvitationEventArgs> invitations = new ConcurrentQueue<GroupInvitationEventArgs>();
-            session.Client.Groups.GroupInvitation += (s, e) => invitations.Enqueue(e);
+            await using ViewerSession session = await ViewerSession.LogIn(World, dave, "last", client => client.Groups.GroupInvitation += (s, e) => invitations.Enqueue(e));
+            session.Client.Network.SendPacket(new LibreMetaverse.Packets.RetrieveInstantMessagesPacket
+            {
+                AgentData = new LibreMetaverse.Packets.RetrieveInstantMessagesPacket.AgentDataBlock { AgentID = session.Client.Self.AgentID, SessionID = session.Client.Self.SessionID },
+            });
             await Eventually(() => invitations.Count > 0, "the invitation stored for an offline avatar", done: arrived => arrived);
         }
     }
