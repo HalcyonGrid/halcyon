@@ -57,10 +57,20 @@ cannot be shared with the Compose test grid, which uses some of the same ones. S
 | 9001 TCP and UDP | Test Region B (1001, 1000) |
 | 3306 | MySQL (published on `127.0.0.1` only; `HALCYON_DEV_MYSQL_PORT` moves it) |
 | 32700 | the WHIP test server (published on `127.0.0.1` only) |
+| 9090, 3000 | with the `metrics` profile only: Prometheus (`HALCYON_PROMETHEUS_PORT`) and Grafana (`HALCYON_GRAFANA_PORT`), published on `127.0.0.1` |
 
 Every service answers `http://127.0.0.1:<port>/health/ready` (the inventory service on 8005, the offline message service on 8008). The processes listen on
 every address, because host networking gives them the host's; do not run a developer grid on a machine whose network you
 do not trust, or put a firewall in front of it. MySQL and WHIP are published on the loopback address only.
+
+## Metrics while you work
+
+Off unless asked. `COMPOSE_PROFILES=metrics mise run grid:dev` starts the developer grid with Prometheus (<http://127.0.0.1:9090/>) and
+Grafana (<http://127.0.0.1:3000/>, user `admin`, password `halcyon-test-grafana` unless `HALCYON_GRAFANA_PASSWORD` is set) beside it; every
+service pushes to the Prometheus on loopback (`HALCYON_METRICS_ENDPOINT` changes the receiver, set and empty turns the push off).
+The `Halcyon overview` dashboard shows a region's frame time and time dilation, agents, objects and scripts, packets, logins by outcome,
+HTTP request time by service and route, and asset time by source. `mise run grid:dev:down` stops the profile's services too. The names
+and what they mean are in [metrics.md](metrics.md). The first start of Grafana can take a couple of minutes on a busy machine.
 
 ## The loop: edit, build, the services restart
 

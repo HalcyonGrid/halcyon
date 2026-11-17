@@ -121,6 +121,9 @@ overriding it. (Aperture takes `-config` too; `-inifile` still works there.)
   `"rest"` gets the local console. The [admin API](admin-api.md) is the replacement (`[AdminApi]`, with
   `allowed_origins` in place of `ConsoleAllowedOrigin`). `[Network] SSLCertFile` is ignored with one warning too (see
   [configuration.md](configuration.md#settings-that-are-read-and-ignored)); nothing reads it now.
+- `[Startup] Stats_URI` and the statistics JSON it named, the console's `show stats` and `show assets`, and the hourly statistics log
+  line (ADR 0038, 2026-11-17). `Stats_URI` is ignored with one warning for one release. Statistics are metrics now: set
+  `[Metrics] otlp_endpoint` (see [metrics.md](metrics.md)).
 
 **Region definitions on disk.** `Regions/*.toml` is the form now, one region per file, in a `[Region]` section with the
 same settings the XML file had as attributes. `Regions/*.xml` is still read (there is no date for removing it); if a `.toml`

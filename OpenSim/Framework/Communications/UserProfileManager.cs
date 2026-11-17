@@ -36,7 +36,6 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using OpenSim.Data;
 using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Statistics;
 
 namespace OpenSim.Framework.Communications
 {
@@ -1116,9 +1115,6 @@ namespace OpenSim.Framework.Communications
         /// <param name="lookat"></param>
         public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
         {
-            if (StatsManager.UserStats != null)
-                StatsManager.UserStats.AddLogout();
-
             OpenSim.Framework.Communications.Services.LoginMetrics.Logout();
 
             UserProfileData userProfile = GetUserProfile(uuid, true);

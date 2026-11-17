@@ -21,6 +21,8 @@ namespace Halcyon.ContainerTests
     /// is ready, both regions are in the grid database and answer their health endpoints, an account can be made on
     /// the user server's console and logs in, and a region stops in an orderly way on `docker compose stop`.
     /// One grid for the fixture; it is always taken down, with its volumes, and its logs go into the failure message.
+    /// The grid is brought up with the `metrics` profile (Prometheus and Grafana, ADR 0038), and one test reads what the
+    /// processes pushed to it.
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -65,7 +67,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b" })
+            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b", "prometheus", "grafana" })
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));
@@ -296,6 +298,74 @@ namespace Halcyon.ContainerTests
             }
         }
 
+        /// <summary>
+        /// Brief 45 stage C: what the processes push over OTLP reaches Prometheus, which holds it by service and region.
+        /// Runs after the logins above and before a region is stopped. The wait is the export interval (15 s) and a margin.
+        /// </summary>
+        [Test, Order(8)]
+        public async Task TheMetricsOfTheRegionsTheLoginsAndTheHttpServersReachPrometheus()
+        {
+            string prometheus = "http://127.0.0.1:" + (Environment.GetEnvironmentVariable("HALCYON_PROMETHEUS_PORT") ?? "9090");
+            TimeSpan wait = TimeSpan.FromSeconds(15 + 60);
+
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) })
+            {
+                // Both regions have frame-duration series, one per region (halcyon.region.name is an attribute of the data point).
+                string[] regionsWanted = { "Test Region A", "Test Region B" };
+                // A successful login counted by the user server (the logins of the tests above).
+                const string loginQuery = "halcyon_login_attempts_total{job=\"halcyon-userserver\",halcyon_outcome=\"success\"}";
+                // Request durations from the simulator (the older HTTP server), Aperture and the inventory service (ASP.NET Core).
+                string[] servicesWanted = { "halcyon-region", "halcyon-aperture", "halcyon-inventory" };
+
+                List<string> missing = new List<string>();
+                string seen = string.Empty;
+                DateTime deadline = DateTime.UtcNow + wait;
+                do
+                {
+                    missing.Clear();
+
+                    IReadOnlyList<JsonElement> frames = await Query(client, prometheus, "halcyon_region_frame_duration_seconds_count");
+                    HashSet<string> regions = new HashSet<string>(frames
+                        .Where(r => r.GetProperty("metric").TryGetProperty("halcyon_region_name", out _))
+                        .Select(r => r.GetProperty("metric").GetProperty("halcyon_region_name").GetString()));
+                    foreach (string region in regionsWanted.Where(w => !regions.Contains(w)))
+                        missing.Add("halcyon_region_frame_duration_seconds_count for \"" + region + "\"");
+
+                    IReadOnlyList<JsonElement> logins = await Query(client, prometheus, loginQuery);
+                    if (!logins.Any(r => double.Parse(r.GetProperty("value")[1].GetString(), System.Globalization.CultureInfo.InvariantCulture) >= 1))
+                        missing.Add(loginQuery + " >= 1");
+
+                    IReadOnlyList<JsonElement> requests = await Query(client, prometheus, "http_server_request_duration_seconds_count");
+                    HashSet<string> jobs = new HashSet<string>(requests
+                        .Where(r => r.GetProperty("metric").TryGetProperty("job", out _))
+                        .Select(r => r.GetProperty("metric").GetProperty("job").GetString()));
+                    foreach (string service in servicesWanted.Where(w => !jobs.Contains(w)))
+                        missing.Add("http_server_request_duration_seconds_count for job \"" + service + "\"");
+
+                    seen = "regions: " + string.Join(", ", regions) + "; http jobs: " + string.Join(", ", jobs) + "; successful login series: " + logins.Count;
+                    if (missing.Count == 0)
+                        break;
+
+                    await Task.Delay(3000);
+                }
+                while (DateTime.UtcNow < deadline);
+
+                TestContext.Out.WriteLine("Prometheus had: " + seen);
+                Assert.That(missing, Is.Empty,
+                    "Not in Prometheus within " + wait.TotalSeconds + " s: " + string.Join("; ", missing) + "\nPrometheus had: " + seen
+                    + "\n" + Logs("prometheus") + "\n" + Logs("userserver"));
+            }
+        }
+
+        /// <summary>The result vector of an instant query against Prometheus's HTTP API.</summary>
+        private static async Task<IReadOnlyList<JsonElement>> Query(HttpClient client, string prometheus, string expression)
+        {
+            string body = await client.GetStringAsync(prometheus + "/api/v1/query?query=" + Uri.EscapeDataString(expression));
+            JsonElement root = JsonDocument.Parse(body).RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("success"), body);
+            return root.GetProperty("data").GetProperty("result").EnumerateArray().Select(e => e.Clone()).ToList();
+        }
+
         [Test, Order(9)]
         public void ARegionStopsInAnOrderlyWayWithinItsGracePeriod()
         {
@@ -323,7 +393,8 @@ namespace Halcyon.ContainerTests
 
         private ProcessResult Compose(TimeSpan limit, params string[] arguments)
         {
-            List<string> all = new List<string> { "compose", "-p", m_project, "-f", m_composeFile };
+            // The metrics profile is on for every command, so that `ps`, `logs` and `down` see Prometheus and Grafana too.
+            List<string> all = new List<string> { "compose", "-p", m_project, "-f", m_composeFile, "--profile", "metrics" };
             all.AddRange(arguments);
             return Run(limit, "docker", all.ToArray());
         }

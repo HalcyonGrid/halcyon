@@ -54,6 +54,7 @@ Every image has the same base, so a node pulls it once:
 | `HALCYON_DATA_DIR` | `/data` | Where files the process writes go (default: the working directory). |
 | `HALCYON_HEALTHCHECK_URL` | `http://127.0.0.1:<port>/health/ready` | What `--health-check` asks; set per image. |
 | `HALCYON__SECTION__KEY` | none | Overrides a setting of the simulator, the user server, Aperture, the inventory service or the offline message service ([configuration](configuration.md)); logged by name, never by value. |
+| `HALCYON__METRICS__OTLP_ENDPOINT` | none (the Compose files set it) | Where the process pushes its metrics over OTLP; empty means no export. `HALCYON__METRICS__OTLP_PROTOCOL`, `..._EXPORT_INTERVAL_SECONDS` and `..._OTLP_HEADERS` go with it ([metrics](metrics.md); the user, grid and messaging servers read `[Metrics]` from the environment only). |
 | `DOTNET_EnableDiagnostics` | `0` | Keeps the runtime from opening its diagnostics sockets in `/tmp`. |
 
 ### Signals, shutdown and grace periods
@@ -74,6 +75,24 @@ Each image replaces the executable's `<assembly>.dll.config` with a container lo
 ([`deploy/docker/log4net.*.config`](../deploy/docker)): one console appender to standard output, no file appender, no
 colour, `timestamp level logger - message`, at `INFO`. Bare-metal installs keep their own `app.config` and log files.
 To see more, mount your own log4net file over `/app/<assembly>.dll.config`, or give the simulator `-logconfig=PATH`.
+
+### Metrics
+
+Every image can push its metrics over OTLP (ADR 0038, [metrics](metrics.md)): set `HALCYON__METRICS__OTLP_ENDPOINT` to a receiver's
+base URL. Nothing is served and no port is added, and nothing is written to a volume, so the read-only root filesystem and the
+read-only `/config` are unaffected; a receiver that is not there costs a failed export every interval and nothing else. The Compose
+files (`deploy/compose/`) set the variable on every Halcyon service, to the Prometheus of their `metrics` profile
+(`http://prometheus:9090/api/v1/otlp`); `HALCYON_METRICS_ENDPOINT` replaces the address (set and empty: no export), and for a grid
+of your own you set the variable on each container. The profile is off unless asked:
+
+```sh
+mise run grid:up:metrics                                                    # the test grid plus Prometheus (9090) and Grafana (3000)
+docker compose -f deploy/compose/compose.yaml --profile metrics up --wait   # the same by hand
+```
+
+It adds two services, `prometheus` (`prom/prometheus:v3.16.0`, its OTLP receiver on) and `grafana` (`grafana/grafana:13.3.1`, the
+starter dashboard `Halcyon overview` provisioned), and two volumes, `prometheus-data` and `grafana-data`. Both images are pinned to a
+tag and a digest. `mise run test:containers` brings the profile up and checks that the metrics arrive.
 
 ## The health endpoints
 

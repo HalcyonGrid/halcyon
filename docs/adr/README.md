@@ -51,7 +51,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0035 | [A resident's text is stored as utf8mb4](0035-resident-text-is-utf8mb4.md) | Proposed (0034 is reserved for the shared-store record) | 2026-11-16 |
 | 0036 | [Admin API access by granted scopes and role templates, not god levels](0036-admin-api-access-by-granted-scopes.md) | Proposed | 2026-11-16 |
 | 0037 | [Typed operations in the admin API: a route for every operator task, no remote console](0037-typed-operations-in-the-admin-api.md) | Proposed | 2026-11-17 |
-| 0038 | [Metrics are recorded with System.Diagnostics.Metrics and exported over OTLP; the old statistics are removed](0038-metrics-through-system-diagnostics-metrics-and-otlp.md) | Accepted | 2026-11-16 |
+| 0038 | [Metrics are recorded with System.Diagnostics.Metrics and exported over OTLP; the old statistics are removed](0038-metrics-through-system-diagnostics-metrics-and-otlp.md) | Implemented (brief 45, 2026-11-17) | 2026-11-16 |
 
 Records from 0008 onward document the 2026 modernization.
 

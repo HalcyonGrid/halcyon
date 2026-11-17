@@ -42,7 +42,6 @@ using LibreMetaverse.StructuredData;
 using Halcyon.Security;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Statistics;
 using OpenSim.Data;
 
 namespace OpenSim.Framework.Communications.Services
@@ -503,9 +502,6 @@ namespace OpenSim.Framework.Communications.Services
                             CommitAgent(ref userProfile);
 
                             // If we reach this point, then the login has successfully logged onto the grid
-                            if (StatsManager.UserStats != null)
-                                StatsManager.UserStats.AddSuccessfulLogin();
-
                             m_log.DebugFormat(
                                 "[LOGIN END]: XMLRPC Authentication of user {0} {1} successful.  Sending response to client.",
                                 firstname, lastname);

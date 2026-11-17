@@ -45,7 +45,6 @@ using OpenSim.Framework.Console;
 using OpenSim.Framework.Health;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework.Statistics;
 using OpenSim.Grid.Framework;
 using OpenSim.Grid.UserServer.Modules;
 using System.Threading;
@@ -165,8 +164,6 @@ namespace OpenSim.Grid.UserServer
             StartMetrics(new EnvironmentConfigSource(), "halcyon-userserver");
 
             StartupCoreComponents();
-
-            m_stats = StatsManager.StartCollectingUserStats();
 
             //setup services/modules
             StartupUserServerModules();

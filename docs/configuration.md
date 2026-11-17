@@ -62,7 +62,6 @@ How the process starts and the settings that belong to no one module.
 | `LogFile` | none | Overrides the file the log4net file appender writes to. |
 | `save_crashes` | `false` | Write an unhandled exception, with a copy of the configuration file, to `crash_dir`. |
 | `crash_dir` | `crashes` | Where crash reports go when `save_crashes` is on. |
-| `Stats_URI` | none | URI at which the simulator serves its statistics (`UXSimStatusHandler`); empty serves none. |
 | `region_info_source` | `filesystem` | `filesystem` reads region definitions from `regionload_regionsdir`; `webserver` fetches them from `regionload_webserver_url`. |
 | `regionload_regionsdir` | `Regions` | Directory of region definitions (`*.toml`, or the older `*.xml`). |
 | `regionload_webserver_url` | none | URL that returns the region definitions as XML (`<Regions><Root><Config .../>`). Required when `region_info_source = "webserver"`. |
@@ -233,6 +232,21 @@ The health endpoints (ADR 0028).
 | Key | Default | What it does |
 | --- | --- | --- |
 | `heartbeat_stall_seconds` | `120` | A region whose frame loop has not finished a frame for this long makes the liveness check fail. |
+
+## [Metrics]
+
+Metrics exported over OTLP (ADR 0038); the catalog, the resource attributes and how to point Prometheus or a Collector at Halcyon are in
+[metrics.md](metrics.md). Export is off unless `otlp_endpoint` is set. The same four keys in every process. The simulator, the inventory
+service, Aperture and the services on the service host read them from their configuration file and the environment; the user, grid and
+messaging servers read **the environment only** (`HALCYON__METRICS__OTLP_ENDPOINT` and so on), as `[AdminApi]`. The SDK's own `OTEL_*`
+variables are ignored.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `otlp_endpoint` | none | The receiver's base URL, for example `http://prometheus:9090/api/v1/otlp` or `http://collector:4318`. Empty: no export. |
+| `otlp_protocol` | `http/protobuf` | `http/protobuf` or `grpc`. |
+| `export_interval_seconds` | `15` | How often metrics are sent, 1 to 3600. |
+| `otlp_headers` | none | `key=value,key=value`, for a receiver that wants a token. **A secret: the environment only** (`HALCYON__METRICS__OTLP_HEADERS`); a value in a settings file stops the process at start-up. Never logged. |
 
 ## [AdminApi]
 
@@ -733,6 +747,7 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
 | `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and `POST /v1/console/commands`. `"rest"` gets the local console. The keys are not read at all in the release after this one. |
 | `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
+| `[Startup] Stats_URI` | Ignored with one warning for one release (ADR 0038, brief 45). It named a path at which the simulator served its statistics as JSON; that JSON, the path made from the simulator's secret and the console's `show stats` are removed. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
 | `[Network] SSLCertFile` | Ignored with one warning for one release (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019), and it stood in for `http_listener_ssl_cert`, which the HTTPS server does not use either (it looks its certificate up by `http_listener_cn`). |
 | `[AdminApi] admin_min_god_level` | One warning when the API's process starts, whatever the value, and no error. **Removed** (ADR 0036): who may use the admin API follows the scopes an account was granted, and god level plays no part. The upgrade (core upgrade 7) granted every scope to every account of god level 250 or more; give an account in a lower band access with `hc-database --access-apply observer --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)). |
 | `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
@@ -871,7 +886,7 @@ Compared on 2026-11-15.
   `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[InWorldz.Thoosa]`, `[UserService]`, `[Health]`.
 - Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
-  `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `Stats_URI`, `XmlRpcHubURI`,
+  `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `XmlRpcHubURI`,
   `XmlRpcRouterModule` (and `config_file`, `config_master` and `config_directory`); in `[Network]` `proxy_url`,
   `proxy_offset`, `remoteDataPort`, `http_listener_ssl_passwd`, `https_ssl_protocol`; in `[Economy]` the prices not shown
   there; in `[Messaging]` `Debug`, `InventoryTransferModule`, `LureModule`, `PresenceModule`, `MuteListDBType`,

@@ -101,8 +101,8 @@ route. **No operator task is left console-only.** What the audit found that shap
      use them) are **not relevant**; `content` is OAR and terrain. The sun and wind tuning, `tree *`, `trust reload`, `terrain effect`, `terrain stats` (console-only), the messaging
      server's `clear cache` and `register`, and the old XML-RPC `ChangeParcelFlags` are classified in the table with their doubts.
    - `show caps` gets a route returning capability **names**; `show childseeds` stays console-only.
-   - `show stats` is "read the metrics" (ADR 0038, brief 45 stage C removes it and `Stats_URI`); `show assets` is the same on the hypothesis that brief 45 stage B's `chattel.asset.duration` counts
-     the same events by outcome; `show queues` keeps its route (brief 45 keeps it).
+   - `show stats` is "read the metrics" (ADR 0038; brief 45 stage C removed it and `Stats_URI`); `show assets` is the same (`chattel.asset.duration` counts the same events by outcome; brief 45 stage C removed it too); `show queues` keeps its route (brief 45 keeps it,
+     though the text under each client is empty today: see `docs/admin-operations.md`).
    - `show password-stats` is one route for the user server and a standalone simulator, scope `users:read`, unless brief 11 adds it first.
 5. **Restart and shutdown, honestly.** `POST /v1/process/restart` exits the process with 63 and `POST /v1/process/shutdown` with 64 (the same `Shutdown(int)` the console calls), after
    an optional `delaySeconds` of countdown alerts to every agent of every region in the process (the logic of `Scene.Restart` and the old `Region.Shutdown`'s minute-by-minute

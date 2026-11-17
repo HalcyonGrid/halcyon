@@ -151,9 +151,6 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
                     m_openSim.ConfigurationSettings);
 
             m_httpServer.AddStreamHandler(new HalcyonSimulator.SimStatusHandler());
-            m_httpServer.AddStreamHandler(new HalcyonSimulator.XSimStatusHandler(m_openSim));
-            if (!String.IsNullOrEmpty(m_openSim.userStatsURI))
-                m_httpServer.AddStreamHandler(new HalcyonSimulator.UXSimStatusHandler(m_openSim));
         }
 
         private void CreateGridInfoService()

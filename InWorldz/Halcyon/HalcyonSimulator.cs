@@ -40,7 +40,6 @@ using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Console;
-using OpenSim.Framework.Statistics;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
 using OpenSim.Region.Framework;
@@ -287,10 +286,6 @@ namespace OpenSim
             m_console.Commands.AddCommand("region", false, "teleport user",
                                           "teleport user <first> <last> regionName x y z",
                                           "Force-teleport a user to another location", TeleportUserCommand);
-
-            m_console.Commands.AddCommand("region", false, "show assets",
-                                          "show assets",
-                                          "Show asset data", HandleShow);
 
             m_console.Commands.AddCommand("region", false, "show users",
                                           "show users [full]",
@@ -997,11 +992,6 @@ namespace OpenSim
 
             switch (showParams[0])
             {
-                case "assets":
-                    bool resetStats = (showParams.Length > 1) && (showParams[1] == "reset");
-                    m_assetCache.ShowState(resetStats);
-                    break;
-
                 case "users":
                     IBotManager botManager = m_sceneManager.CurrentOrFirstScene.RequestModuleInterface<IBotManager>();
                     IList agents;
@@ -1370,12 +1360,12 @@ namespace OpenSim
                                             {
                                                 scene.ForEachClient(delegate(IClientAPI client)
                                                                         {
-                                                                            if (client is IStatsCollector)
+                                                                            if (client is OpenSim.Region.ClientStack.LindenUDP.LLClientView)
                                                                             {
                                                                                 report = report + client.Name + "\n";
 
-                                                                                IStatsCollector stats =
-                                                                                    (IStatsCollector) client;
+                                                                                OpenSim.Region.ClientStack.LindenUDP.LLClientView stats =
+                                                                                    (OpenSim.Region.ClientStack.LindenUDP.LLClientView) client;
 
                                                                                 report = report + string.Format("{0,7} {1,7} {2,7} {3,7} {4,7} {5,7} {6,7} {7,7} {8,7} {9,7}\n",
                                                                                              "Send",

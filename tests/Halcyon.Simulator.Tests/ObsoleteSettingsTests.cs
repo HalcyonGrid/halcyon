@@ -99,6 +99,7 @@ namespace Halcyon.Simulator.Tests
         [TestCase("Network", "ConsoleAllowedOrigin", "https://grid.example.org")]
         [TestCase("JWT", "enabled", "true")]
         [TestCase("JWT", "enabled", "false")]
+        [TestCase("Startup", "Stats_URI", "stats")]
         public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
         {
             Load("[" + section + "]\n" + key + " = \"" + value + "\"\n");
@@ -141,6 +142,18 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings, Has.Length.EqualTo(5));
             Assert.That(warnings.Any(w => w.Contains("SSLCertFile")), Is.True,
                 "SSLCertFile is ignored now (owner, 2026-11-16): it verified JWTs and stood in for an unused certificate setting");
+        }
+
+        /// <summary>ADR 0038 point 8: the statistics JSON is removed; the warning says what replaces it.</summary>
+        [Test]
+        public void StatsUriIsIgnoredAndTheWarningSaysWhatReplacesIt()
+        {
+            Load("[Startup]\nStats_URI = \"stats\"\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("metrics over OTLP"));
+            Assert.That(warnings[0], Does.Contain("docs/metrics.md"));
         }
 
         [Test]
