@@ -8,7 +8,7 @@ read its `Program.cs` and `OfflineService.cs` beside this page.
 "Halcyon.ServiceHost" is the working name ADR 0033 gave the library; it is concrete code with no interface (AGENTS.md rule 2: it has one
 implementation, and the second user is the next service). It references `Halcyon.Framework` (configuration, the health classes) and
 `Halcyon.AdminApi` (the hook below), and nothing else. **It opens no database**: a service opens its own MySQL connection from its own
-connection-string setting (and, for the same reason as the offline service, never through `ISimpleDB`, which forces `SET NAMES utf8`).
+connection-string setting (and, for the same reason as the offline service, not through `ISimpleDB`: a service has its own connection string and its own store; MySqlConnector always connects as `utf8mb4`, so no `CharSet` is set, and `ISimpleDB` itself says `utf8mb4` since brief 42).
 
 The inventory service (`Halcyon.InventoryServer`) predates the library and has its own copy of most of this. It is **not** migrated yet
 (briefs 34 and 36 are editing it); moving it onto the library is a follow-up for after they have merged.

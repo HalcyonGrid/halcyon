@@ -172,3 +172,7 @@ nobody). The findings that shape this record:
   [compatibility.md](../compatibility.md).
 - Handoff briefs 09 (canaries), 10 to 12 (admin API, accounts, `halcyon-admin`), 20 (`ReadOfflineMsgs`), 33 (offline buckets and its
   review, which put the question of a built-in offline service to the owner), 34 and 35 (the shared store, the scalable user server).
+
+## Note, 2026-11-16 (brief 42)
+
+The lines above that describe `offlines` and the other text columns as `utf8` describe the dump as it was read. Core upgrade 5 (brief 42, ADR for resident text) made `offlines.offlineMessage` and `fromAgentName`, and the other columns that hold a resident's text, `utf8mb4` with `utf8mb4_unicode_520_ci`; the offline service's script therefore only widens `fromAgentName`, restating the character set and collation.

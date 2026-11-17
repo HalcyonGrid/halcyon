@@ -6,7 +6,7 @@ outfitName - the name of a saved outfit of the script owner. It must already exi
 itemName - the name of an item in this prim's inventory (not another prim of the object). The item must be owned by the owner of the object, must be copyable, and must be an object. Clothing and body parts are refused (BOT_ERROR).
 attachPoint - where to attach the object (ATTACH_*, 1 to 30 and 39 and up: a bot cannot wear a HUD). 0 means the point the object was last worn at.
 
-Returns BOT_SUCCESS, BOT_NOT_FOUND (no such item in this prim, or no such outfit) or BOT_ERROR (the item is not acceptable, the attach point is not one a bot can wear, a name is more than 255 characters or has a character outside the basic multilingual plane such as an emoji, or the outfit could not be stored). BOT_SUCCESS means the outfit is stored. The reason is said on the debug channel, as the other bot functions do.
+Returns BOT_SUCCESS, BOT_NOT_FOUND (no such item in this prim, or no such outfit) or BOT_ERROR (the item is not acceptable, the attach point is not one a bot can wear, a name is more than 255 characters (an emoji counts as one) or has an unpaired surrogate, or the outfit could not be stored). BOT_SUCCESS means the outfit is stored. The reason is said on the debug channel, as the other bot functions do.
 
 An outfit holds at most MaximumNumberOfBotOutfitAttachments attachments (38 unless the [BotSettings] setting says otherwise) and their land impact together must stay below MaxLandImpactAllowedByBotOutfitAttachments (5000); botOutfitAdd returns BOT_ERROR, with the reason on the debug channel, for an object that would take the outfit over either. Replacing an attachment of the same name adds none.
 

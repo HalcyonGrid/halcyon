@@ -242,7 +242,7 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
     reads no messages, and the page has already deleted every one of that agent's offline messages. Pinned by
     `OfflineBucketTransportTests.AnUnescapedAmpersandInOneMessageMakesTheWholeReplyUnreadable`.
   - **Names and characters.** `offlines.fromAgentName` is `varchar(36)` (a full name can be 63 characters) and the table is `utf8`,
-    three bytes a character, so a message with an emoji is refused or cut.
+    three bytes a character, so a message with an emoji is refused or cut. (Core upgrade 5, brief 42, made `offlines.offlineMessage` and `fromAgentName` `utf8mb4`: on a database that has had it an emoji is stored.)
   - **No sender check.** The page accepts any POST from anyone who can reach it.
   - **Email.** It sends the message by email when `userpreferences.recv_ims_via_email` is set (the part the owner skips).
 - **A group notice stored offline carries only its notice id**; the notice is rebuilt from `osgroupnotice` when it is replayed
