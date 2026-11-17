@@ -1,0 +1,84 @@
+using System;
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+
+namespace OpenSim.Framework.Communications.Services
+{
+    /// <summary>
+    /// The viewer login's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Login</c> meter): one count and one duration per attempt, by
+    /// outcome, and a count of logouts. The outcome is one of the fixed list below, the reasons <see cref="LoginService"/> already
+    /// distinguishes; never a name, an address or free text. Emitted by whichever process runs the login: the user server in a grid, the
+    /// simulator standing alone.
+    /// </summary>
+    public static class LoginMetrics
+    {
+        public const string MeterName = "Halcyon.Login";
+
+        /// <summary>The login was accepted and a response with the start location went back.</summary>
+        public const string Success = "success";
+        /// <summary>The request did not carry the name and password a login needs.</summary>
+        public const string BadRequest = "bad_request";
+        /// <summary>The address is banned.</summary>
+        public const string IpBanned = "ip_banned";
+        /// <summary>The viewer is on the blacklist.</summary>
+        public const string ViewerBlocked = "viewer_blocked";
+        /// <summary>Too many logins were already being checked (<c>[Security] login_max_pending</c>).</summary>
+        public const string Busy = "busy";
+        /// <summary>Refused by the login throttle before the password was looked at.</summary>
+        public const string Throttled = "throttled";
+        /// <summary>No such account, or the wrong password.</summary>
+        public const string BadCredentials = "bad_credentials";
+        /// <summary>The account's password must be reset before it can log in.</summary>
+        public const string PasswordResetRequired = "password_reset_required";
+        /// <summary>The account's level is below the grid's minimum login level (logins are restricted).</summary>
+        public const string Blocked = "blocked";
+        /// <summary>The account is already logged in (or a login of the same name is being checked) and could not be reset.</summary>
+        public const string AlreadyLoggedIn = "already_logged_in";
+        /// <summary>The inventory service could not give the agent's inventory.</summary>
+        public const string InventoryFailed = "inventory_failed";
+        /// <summary>No region could take the agent.</summary>
+        public const string RegionUnavailable = "region_unavailable";
+        /// <summary>Anything else: an exception while logging in.</summary>
+        public const string Error = "error";
+
+        private static readonly Meter Meter = new Meter(MeterName, typeof(LoginMetrics).Assembly.GetName().Version?.ToString());
+
+        // Tag lists made once per outcome, so a login allocates nothing for its attributes.
+        private static readonly string[] Outcomes =
+        {
+            Success, BadRequest, IpBanned, ViewerBlocked, Busy, Throttled, BadCredentials, PasswordResetRequired, Blocked, AlreadyLoggedIn,
+            InventoryFailed, RegionUnavailable, Error,
+        };
+
+        private static readonly TagList[] OutcomeTags = Array.ConvertAll(Outcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
+
+        public static readonly Counter<long> Attempts = Meter.CreateCounter<long>(
+            "halcyon.login.attempts", "{attempt}", "Viewer login attempts, by outcome");
+
+        /// <summary>Seconds, from 5 ms to 10 s: a login does database work, and a failure is delayed on purpose.</summary>
+        public static readonly Histogram<double> Duration = Meter.CreateHistogram<double>(
+            "halcyon.login.duration", "s", "How long a login attempt took, by outcome", null,
+            new InstrumentAdvice<double> { HistogramBucketBoundaries = new double[] { 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10 } });
+
+        public static readonly Counter<long> Logouts = Meter.CreateCounter<long>(
+            "halcyon.logouts", "{logout}", "Agents logged off");
+
+        /// <summary>Takes the time a login started.</summary>
+        public static long Begin()
+        {
+            return Stopwatch.GetTimestamp();
+        }
+
+        /// <summary>Records an attempt: its outcome (one of the constants above) and how long it took.</summary>
+        public static void Record(string outcome, long startTimestamp)
+        {
+            int index = Array.IndexOf(Outcomes, outcome);
+            if (index < 0)
+                index = Array.IndexOf(Outcomes, Error);
+
+            TagList tags = OutcomeTags[index];
+            Attempts.Add(1, tags);
+            Duration.Record(Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds, tags);
+        }
+    }
+}

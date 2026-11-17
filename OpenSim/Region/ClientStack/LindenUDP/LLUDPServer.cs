@@ -648,8 +648,11 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
             // Stats tracking
             Interlocked.Increment(ref udpClient.PacketsSent);
-            if (isReliable)
-                Interlocked.Add(ref udpClient.UnackedBytes, outgoingPacket.DataSize);
+            udpClient.Measurements?.PacketSent();
+            // Once per packet, when it first goes out: an acknowledgement takes the bytes off once, so counting a resend as well
+            // would leave them unacknowledged for ever.
+            if (isReliable && !isResend)
+                udpClient.AddUnackedBytes(outgoingPacket.DataSize);
 
             // Put the UDP payload on the wire
             AsyncBeginSend(outgoingPacket);
@@ -769,6 +772,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
 
             // Stats tracking
             Interlocked.Increment(ref udpClient.PacketsReceived);
+            udpClient.Measurements?.PacketReceived();
 
             int now = Environment.TickCount & Int32.MaxValue;
             udpClient.TickLastPacketReceived = now;
@@ -1006,6 +1010,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                         useCircuitCode.CircuitCode.ID, useCircuitCode.CircuitCode.Code);
 
                 LLUDPClient udpClient = new LLUDPClient(this, m_throttleRates, m_throttle, circuitCode, agentID, remoteEndPoint, m_defaultRTO, m_maxRTO);
+                udpClient.Measurements = m_scene.StatsReporter?.Measurements;
                 LLClientView client = new LLClientView(remoteEndPoint, m_scene, this, udpClient, agentID, sessionID, circuitCode);
 
                 m_scene.ConnectionManager.TryAttachUdpCircuit(client);

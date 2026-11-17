@@ -137,6 +137,8 @@ namespace OpenSim.Region.CoreModules.Agent.TextureDownload
                                 if (StatsManager.SimExtraStats != null)
                                     StatsManager.SimExtraStats.AddBlockedMissingTextureRequest();
 
+                                m_scene.StatsReporter?.Measurements.TextureRequestBlocked();
+
                                 // Commenting out this message for now as it causes too much noise with other
                                 // debug messages.
                                 //                                m_log.DebugFormat(

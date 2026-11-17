@@ -42,8 +42,10 @@ namespace Halcyon.Aperture {
 		private readonly IReadOnlyList<ReadOnlyMemory<byte>> _segments;
 		private readonly Guid _capId;
 		private readonly string _etag;
+		private readonly string _kind;
 
-		private AssetReply(Guid capId, string etag, int status, string contentType, string contentRange, IReadOnlyList<ReadOnlyMemory<byte>> segments) {
+		private AssetReply(Guid capId, string etag, int status, string contentType, string contentRange, IReadOnlyList<ReadOnlyMemory<byte>> segments, string kind) {
+			_kind = kind;
 			_capId = capId;
 			_etag = etag;
 			_status = status;
@@ -52,7 +54,8 @@ namespace Halcyon.Aperture {
 			_segments = segments;
 		}
 
-		public static IResult Create(Guid capId, StratusAsset asset, IReadOnlyCollection<Range> requestedRanges, bool rangeBad) {
+		/// <param name="kind">What the reply is called in the metrics (<see cref="ApertureMetrics"/>): texture, mesh or other.</param>
+		public static IResult Create(Guid capId, StratusAsset asset, IReadOnlyCollection<Range> requestedRanges, bool rangeBad, string kind = ApertureMetrics.Other) {
 			var size = asset.Data?.Length ?? 0;
 
 			if (rangeBad) {
@@ -86,7 +89,7 @@ namespace Halcyon.Aperture {
 			var data = asset.Data ?? Array.Empty<byte>();
 
 			if (ranges == null) { // Everything was requested, so send it all!
-				return new AssetReply(capId, etag, StatusCodes.Status200OK, contentType, null, new[] { new ReadOnlyMemory<byte>(data) });
+				return new AssetReply(capId, etag, StatusCodes.Status200OK, contentType, null, new[] { new ReadOnlyMemory<byte>(data) }, kind);
 			}
 
 			if (ranges.Count() == 1) { // Single part partial response
@@ -96,7 +99,8 @@ namespace Halcyon.Aperture {
 					StatusCodes.Status206PartialContent,
 					contentType,
 					$"bytes {range.Min}-{range.Max}/{size}",
-					new[] { new ReadOnlyMemory<byte>(data, range.Min.Value, range.Max.Value - range.Min.Value + 1) }
+					new[] { new ReadOnlyMemory<byte>(data, range.Min.Value, range.Max.Value - range.Min.Value + 1) },
+					kind
 				);
 			}
 
@@ -114,7 +118,7 @@ namespace Halcyon.Aperture {
 
 			segments.Add(Encoding.ASCII.GetBytes($"\r\n--{boundary}-- \r\n"));
 
-			return new AssetReply(capId, etag, StatusCodes.Status206PartialContent, $"multipart/byteranges; boundary={boundary}", null, segments);
+			return new AssetReply(capId, etag, StatusCodes.Status206PartialContent, $"multipart/byteranges; boundary={boundary}", null, segments, kind);
 		}
 
 		/// <summary>The content type the viewer expects for the asset's type, as the C++ Aperture sends them.</summary>
@@ -147,7 +151,8 @@ namespace Halcyon.Aperture {
 
 			response.StatusCode = _status;
 			response.ContentType = _contentType;
-			response.ContentLength = _segments.Sum(segment => (long)segment.Length);
+			var length = _segments.Sum(segment => (long)segment.Length);
+			response.ContentLength = length;
 			if (_contentRange != null) {
 				response.Headers.ContentRange = _contentRange;
 			}
@@ -156,6 +161,9 @@ namespace Halcyon.Aperture {
 			var options = httpContext.RequestServices.GetRequiredService<ApertureOptions>();
 
 			await ThrottledBody.WriteAsync(response.Body, _segments, () => caps.GetBucket(_capId), options.Clock, httpContext.RequestAborted);
+
+			// Once per reply, written in full: a reply the viewer cut off is not counted as sent.
+			ApertureMetrics.BytesSent(_kind, length);
 		}
 	}
 }

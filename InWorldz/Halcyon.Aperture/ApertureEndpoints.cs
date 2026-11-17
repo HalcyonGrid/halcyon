@@ -126,24 +126,33 @@ namespace Halcyon.Aperture {
 
 			if (named.Count == 0) {
 				LOG.Warn($"Bad request for asset from {remote}: no asset ID parameter supplied");
+				ApertureMetrics.Request(ApertureMetrics.Other, ApertureMetrics.BadRequest);
 				return Reply.BadRequest();
 			}
 
 			if (named.Count > 1) {
 				// Difference from the C++ Aperture, which continues and only uses the texture_id when both texture_id and mesh_id are specc'd.
 				LOG.Warn($"Bad request for asset from {remote}: more than one asset ID parameter supplied: {string.Join(", ", named)}");
+				ApertureMetrics.Request(ApertureMetrics.Other, ApertureMetrics.BadRequest);
 				return Reply.BadRequest();
 			}
+
+			// What the request is called in the metrics: a texture, a mesh, or anything else a viewer asks for.
+			var metricKind = named[0] == AssetKinds.Texture.Parameter ? ApertureMetrics.Texture
+				: named[0] == AssetKinds.Mesh.Parameter ? ApertureMetrics.Mesh
+				: ApertureMetrics.Other;
 
 			if (AssetKinds.NeverServed.ContainsKey(named[0])) {
 				// Scripts, notecards and the rest need an inventory permission check to read: answered like an unknown ID.
 				LOG.Warn($"Request from {remote} for an asset type that is never served ({named[0]}) on cap {capId}");
+				ApertureMetrics.Request(ApertureMetrics.Other, ApertureMetrics.NotFound);
 				return Reply.NotFound();
 			}
 
 			var kind = AssetKinds.ByParameter(named[0]);
 			if (!Guid.TryParse(query[named[0]].ToString(), out var assetId)) {
 				LOG.Warn($"Bad request for asset from {remote}: the {named[0]} is not a UUID.");
+				ApertureMetrics.Request(metricKind, ApertureMetrics.BadRequest);
 				return Reply.BadRequest();
 			}
 
@@ -176,42 +185,58 @@ namespace Halcyon.Aperture {
 			var completion = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 			using var aborted = context.RequestAborted.Register(() => completion.TrySetCanceled());
 
+			// The request's outcome for the metrics: the one the answer that wins the race to complete it gives, counted once.
+			var answered = new object();
+			string outcome = null;
+
+			void answer(string answerOutcome, IResult result) {
+				lock (answered) {
+					if (outcome != null) {
+						return;
+					}
+
+					outcome = answerOutcome;
+				}
+
+				completion.TrySetResult(result);
+			}
+
 			void errorHandler(AssetError error) {
 				switch (error.Error) {
 					case AssetErrorType.CapabilityIdUnknown:
 						LOG.Warn($"Request on nonexistent cap from {remote} {error.Message}");
-						completion.TrySetResult(Reply.NotFound());
+						answer(ApertureMetrics.NotFound, Reply.NotFound());
 					break;
 					case AssetErrorType.AssetTypeWrong:
 						LOG.Warn($"Request for wrong kind of asset from {remote} {error.Message}");
-						completion.TrySetResult(Reply.NotFound());
+						answer(ApertureMetrics.NotFound, Reply.NotFound());
 					break;
 					case AssetErrorType.ConfigIncorrect:
 						LOG.Warn($"Configuration incomplete! {error.Message}");
-						completion.TrySetResult(Reply.InternalServerError());
+						answer(ApertureMetrics.Error, Reply.InternalServerError());
 					break;
 					case AssetErrorType.AssetIdUnknown:
 						LOG.Warn($"Request for unknown asset from {remote} {error.Message}");
-						completion.TrySetResult(Reply.NotFound());
+						answer(ApertureMetrics.NotFound, Reply.NotFound());
 					break;
 					case AssetErrorType.QueueFilled:
 						LOG.Warn($"Request from {remote} had to be dropped because cap {capId} is paused and filled. {error.Message}");
-						completion.TrySetResult(Reply.ServiceUnavailable());
+						answer(ApertureMetrics.Unavailable, Reply.ServiceUnavailable());
 					break;
 					case AssetErrorType.ReadFailed:
 						// The asset server could not be read: 500, which viewers retry, as the C++ server answered while WHIP was down.
 						LOG.Error($"Failed to get {named[0]} {assetId} for {remote} on cap {capId}: {error.Message}");
-						completion.TrySetResult(Reply.InternalServerError());
+						answer(ApertureMetrics.Error, Reply.InternalServerError());
 					break;
 					default:
 						LOG.Warn($"Request from {remote} had unexpected error! {error.Message}");
-						completion.TrySetResult(Reply.InternalServerError());
+						answer(ApertureMetrics.Error, Reply.InternalServerError());
 					break;
 				}
 			}
 
 			void assetHandler(InWorldz.Data.Assets.Stratus.StratusAsset asset) {
-				completion.TrySetResult(AssetReply.Create(capId, asset, ranges, rangeBad));
+				answer(rangeBad ? ApertureMetrics.BadRequest : ApertureMetrics.Success, AssetReply.Create(capId, asset, ranges, rangeBad, metricKind));
 			}
 
 			try {
@@ -219,14 +244,17 @@ namespace Halcyon.Aperture {
 			}
 			catch (Exception e) {
 				LOG.Error($"Failed to get {named[0]} {assetId} for {remote} on cap {capId}.", e);
-				completion.TrySetResult(Reply.InternalServerError());
+				answer(ApertureMetrics.Error, Reply.InternalServerError());
 			}
 
 			try {
-				return await completion.Task;
+				var result = await completion.Task;
+				ApertureMetrics.Request(metricKind, outcome ?? ApertureMetrics.Error);
+				return result;
 			}
 			catch (TaskCanceledException) {
 				// The viewer went away while its request was held (paused) or being read; nobody is left to answer.
+				ApertureMetrics.Request(metricKind, ApertureMetrics.Aborted);
 				return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
 			}
 		}

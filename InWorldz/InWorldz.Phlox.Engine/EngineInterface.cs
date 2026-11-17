@@ -342,7 +342,7 @@ namespace InWorldz.Phlox.Engine
         {
             //compile script to get error output only, do not start a run
             CompilerFrontend frontEnd = new CompilerFrontend(new CompilationListenerAdaptor(compListener));
-            frontEnd.Compile(scriptSource);
+            ScriptingMetrics.TimeCompile(() => frontEnd.Compile(scriptSource));
         }
 
         void EventManager_OnStopScript(uint localID, LibreMetaverse.UUID itemID)

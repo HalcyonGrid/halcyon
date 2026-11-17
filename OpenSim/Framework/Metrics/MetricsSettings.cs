@@ -75,6 +75,27 @@ namespace OpenSim.Framework.Metrics
         }
 
         /// <summary>
+        /// <c>otlp_headers</c> is a secret (a token the receiver wants), so a settings file may not set it, as it may not set a service's
+        /// <c>token</c>: a file is copied, committed, backed up and read by whoever can read the directory. Every process that reads a file calls this on the
+        /// file's own layer, before the environment is merged over it. Returns the sentence to log, or null when the file is clean. The sentence names
+        /// the key and the file, never the value; an empty value is not a secret, so a sample that ships <c>otlp_headers = ""</c> is not refused.
+        /// </summary>
+        /// <param name="fileLayer">One settings file, read alone.</param>
+        /// <param name="path">The file's path, for the sentence.</param>
+        public static string FileProblem(IConfigSource fileLayer, string path)
+        {
+            IConfig config = fileLayer?.Configs[Section];
+            if (config == null || String.IsNullOrEmpty(config.Get("otlp_headers")))
+                return null;
+
+            return path + " sets otlp_headers in [Metrics]. A secret is not accepted from a settings file, which is copied, backed up and read by anyone who can read the directory. "
+                + "Set " + EnvironmentVariableName + " in the environment instead.";
+        }
+
+        /// <summary>The environment variable that sets <c>otlp_headers</c>.</summary>
+        public const string EnvironmentVariableName = "HALCYON__METRICS__OTLP_HEADERS";
+
+        /// <summary>
         /// What stops metrics being exported, as sentences for the log. Empty when the settings are fine, or when no endpoint is set. A
         /// sentence names a key and never quotes a value (an endpoint and the headers may hold a credential).
         /// </summary>

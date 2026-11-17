@@ -116,6 +116,13 @@ namespace Halcyon.Aperture {
 			var iniFound = ReadConfigurationFromINI(configSource);
 			var legacyFile = Path.Combine(EXECUTABLE_DIRECTORY, ApertureSettings.LEGACY_FILE_NAME);
 
+			// The metrics receiver's token is a secret: the environment may set it, the file may not (ADR 0038).
+			var headersInFile = MetricsSettings.FileProblem(configSource, DEFAULT_INI_FILE);
+			if (headersInFile != null) {
+				LOG.Fatal(headersInFile);
+				return 1;
+			}
+
 			// HALCYON__SECTION__KEY variables override the file (ADR 0016), so that the admin token and a WHIP password
 			// need not be in a file. Logged by name, never by value.
 			configSource.Merge(new EnvironmentConfigSource());

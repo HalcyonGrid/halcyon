@@ -143,6 +143,43 @@ namespace OpenSim.Framework.Tests.Metrics
             Assert.That(From("otlp_endpoint", "http://c:4318", "otlp_headers", headers).Problems(), Is.Empty);
         }
 
+        [Test]
+        public void HeadersWrittenInASettingsFileAreRefusedLikeAServiceToken()
+        {
+            ConfigSource file = new ConfigSource();
+            file.AddConfig("Metrics").Set("otlp_headers", "authorization=Bearer hunter2-the-secret");
+
+            string problem = MetricsSettings.FileProblem(file, "/etc/halcyon/Halcyon.toml");
+
+            Assert.That(problem, Does.Contain("/etc/halcyon/Halcyon.toml").And.Contain("[Metrics]").And.Contain("otlp_headers"));
+            Assert.That(problem, Does.Contain("HALCYON__METRICS__OTLP_HEADERS"), "it says where the secret belongs");
+            Assert.That(problem, Does.Not.Contain("hunter2").And.Not.Contain("Bearer"), "the sentence names the key and never the value");
+        }
+
+        [Test]
+        public void AnEmptyHeadersValueOrNoSectionOrNoFileIsNotASecretAndIsNotRefused()
+        {
+            ConfigSource empty = new ConfigSource();
+            empty.AddConfig("Metrics").Set("otlp_headers", "");
+            ConfigSource other = new ConfigSource();
+            other.AddConfig("Metrics").Set("otlp_endpoint", "http://collector:4318");
+
+            Assert.That(MetricsSettings.FileProblem(empty, "f.toml"), Is.Null);
+            Assert.That(MetricsSettings.FileProblem(other, "f.toml"), Is.Null);
+            Assert.That(MetricsSettings.FileProblem(new ConfigSource(), "f.toml"), Is.Null);
+            Assert.That(MetricsSettings.FileProblem(null, "f.toml"), Is.Null);
+        }
+
+        [Test]
+        public void HeadersFromTheEnvironmentLayerAreStillRead()
+        {
+            ConfigSource file = new ConfigSource();
+            file.AddConfig("Metrics").Set("otlp_endpoint", "http://collector:4318");
+            file.Merge(new EnvironmentConfigSource(new Hashtable { { "HALCYON__METRICS__OTLP_HEADERS", "authorization=Bearer abc" } }));
+
+            Assert.That(MetricsSettings.FromConfig(file).OtlpHeaders, Is.EqualTo("authorization=Bearer abc"));
+        }
+
         [TestCase("http://collector:4318", "http/protobuf", "http://collector:4318/v1/metrics")]
         [TestCase("http://collector:4318/", "http/protobuf", "http://collector:4318/v1/metrics")]
         [TestCase("http://prometheus:9090/api/v1/otlp", "http/protobuf", "http://prometheus:9090/api/v1/otlp/v1/metrics")]

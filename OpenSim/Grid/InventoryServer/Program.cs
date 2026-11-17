@@ -85,6 +85,14 @@ namespace Halcyon.InventoryServer
                 return 1;
             }
 
+            // The metrics receiver's token is a secret: the environment may set it, the file may not (ADR 0038).
+            string headersInFile = MetricsSettings.FileProblem(config, configPath);
+            if (headersInFile != null)
+            {
+                m_log.Fatal("[INVENTORY SERVER]: " + headersInFile);
+                return 1;
+            }
+
             config.Merge(new EnvironmentConfigSource());
             foreach (string name in EnvironmentConfigSource.NamesIn(Environment.GetEnvironmentVariables()))
                 m_log.InfoFormat("[INVENTORY SERVER]: Configuration layer: environment variable {0}", name);

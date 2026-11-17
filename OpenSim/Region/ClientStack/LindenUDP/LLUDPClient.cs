@@ -31,6 +31,7 @@ using System.Net;
 using System.Threading;
 using log4net;
 using OpenSim.Framework;
+using OpenSim.Region.Framework.Scenes;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 
@@ -131,6 +132,21 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public int PacketsSent;
         /// <summary>Total byte count of unacked packets sent to this client</summary>
         public int UnackedBytes;
+
+        /// <summary>
+        /// The region's metrics totals (<see cref="RegionMetrics"/>), which the counters above are also added to. Null in a test with no
+        /// scene. A cumulative total updated with one Interlocked add where the per-client counter already is, never a Counter.Add per packet.
+        /// </summary>
+        public RegionMeasurements Measurements;
+
+        /// <summary>
+        /// Adds to <see cref="UnackedBytes"/> and, in the same step, to the region's total, unless the client has closed. The one place
+        /// both change, so a client that leaves with bytes unacknowledged takes exactly those out of the total (see <see cref="Shutdown"/>).
+        /// </summary>
+        public void AddUnackedBytes(int delta)
+        {
+            RegionMeasurements.AddUnacked(Measurements, ref UnackedBytes, delta);
+        }
 
         /// <summary>Total number of received packets that we have reported to the OnPacketStats event(s)</summary>
         private int m_packetsReceivedReported;
@@ -252,6 +268,10 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public void Shutdown()
         {
             IsConnected = false;
+
+            // Whatever this client still had unacknowledged leaves the region's total with it.
+            RegionMeasurements.CloseUnacked(Measurements, ref UnackedBytes);
+
             for (int i = 0; i < THROTTLE_CATEGORY_COUNT; i++)
             {
                 m_packetOutboxes[i].Clear();

@@ -1,3 +1,6 @@
+// Compiled into several test projects (the guard and each per-instrument test project), some with nullable annotations on.
+#nullable disable
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Metrics;

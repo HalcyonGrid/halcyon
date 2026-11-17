@@ -349,6 +349,7 @@ namespace OpenSim.Framework.Servers.HttpServer
 
             request.SeqNo = RequestNumber++;
             request.StartTime = Environment.TickCount;
+            request.MetricsStartTimestamp = HttpMetrics.Begin();
 
             string requestMethod = request.HttpMethod;
             string uriString = request.RawUrl;
@@ -376,6 +377,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                     if (DebugLevel >= 3)
                         LogIncomingToStreamHandler(request, requestHandler);
 
+                    request.MetricsRoute = HttpMetrics.RouteOf(requestHandler);
                     response.ContentType = requestHandler.ContentType; // Lets do this defaulting before in case handler has varying content type.
 
                     if (requestHandler is IAsyncRequestHandler)
@@ -510,6 +512,9 @@ namespace OpenSim.Framework.Servers.HttpServer
 
         public void SendResponse(OSHttpRequest request, OSHttpResponse response, IRequestHandler requestHandler, byte[] buffer)
         {
+            // The request metric: the time to answer, before the reply is sent (HttpMetrics).
+            HttpMetrics.Record(request.MetricsStartTimestamp, request.HttpMethod, response.StatusCode, request.MetricsRoute);
+
             try
             {
                 request.InputStream.Close();
@@ -729,8 +734,9 @@ namespace OpenSim.Framework.Servers.HttpServer
         }
 
 
-        private bool TryGetHTTPHandler(string handlerKey, out GenericHTTPMethod HTTPHandler)
+        private bool TryGetHTTPHandler(string handlerKey, out GenericHTTPMethod HTTPHandler, out string registeredPattern)
         {
+            registeredPattern = null;
 //            m_log.DebugFormat("[BASE HTTP HANDLER]: Looking for HTTP handler for {0}", handlerKey);
 
             string bestMatch = null;
@@ -756,6 +762,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                 else
                 {
                     HTTPHandler = m_HTTPHandlers[bestMatch];
+                    registeredPattern = bestMatch;
                     return true;
                 }
             }
@@ -839,6 +846,8 @@ namespace OpenSim.Framework.Servers.HttpServer
 
                 if (methodWasFound)
                 {
+                    // Only a method that is registered names the request: a client can send any method name.
+                    request.MetricsRoute = methodName;
                     xmlRprcRequest.AddParam(request.Url); // Param[2]
 
                     string xff = "X-Forwarded-For";
@@ -938,8 +947,9 @@ namespace OpenSim.Framework.Servers.HttpServer
             {
                 LLSDMethod llsdhandler = null;
 
-                if (TryGetLLSDHandler(request.RawUrl, out llsdhandler) && !LegacyLLSDLoginLibOMV)
+                if (TryGetLLSDHandler(request.RawUrl, out llsdhandler, out string llsdPattern) && !LegacyLLSDLoginLibOMV)
                 {
+                    request.MetricsRoute = HttpMetrics.RouteOfPattern(llsdPattern);
                     // we found a registered llsd handler to service this request
                     llsdResponse = llsdhandler(request.RawUrl, llsdRequest, request.RemoteIPEndPoint);
                 }
@@ -1118,9 +1128,10 @@ namespace OpenSim.Framework.Servers.HttpServer
             }
         }
 
-        private bool TryGetLLSDHandler(string path, out LLSDMethod llsdHandler)
+        private bool TryGetLLSDHandler(string path, out LLSDMethod llsdHandler, out string registeredPattern)
         {
             llsdHandler = null;
+            registeredPattern = null;
             // Pull out the first part of the path
             // splitting the path by '/' means we'll get the following return..
             // {0}/{1}/{2}
@@ -1173,6 +1184,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                 else
                 {
                     llsdHandler = m_llsdHandlers[bestMatch];
+                    registeredPattern = bestMatch;
                     return true;
                 }
             }
@@ -1286,9 +1298,10 @@ namespace OpenSim.Framework.Servers.HttpServer
                 string method = (string) keysvals["method"];
 //                m_log.Debug("[BASE HTTP SERVER]: " + requestBody);
                 GenericHTTPMethod requestprocessor;
-                bool foundHandler = TryGetHTTPHandler(method, out requestprocessor);
+                bool foundHandler = TryGetHTTPHandler(method, out requestprocessor, out string httpPattern);
                 if (foundHandler)
                 {
+                    request.MetricsRoute = HttpMetrics.RouteOfPattern(httpPattern);
                     Hashtable responsedata1 = requestprocessor(keysvals);
                     buffer = DoHTTPGruntWork(responsedata1, request, response);
 
@@ -1303,9 +1316,10 @@ namespace OpenSim.Framework.Servers.HttpServer
             else
             {
                 GenericHTTPMethod requestprocessor;
-                bool foundHandler = TryGetHTTPHandlerPathBased(request.RawUrl, out requestprocessor);
+                bool foundHandler = TryGetHTTPHandlerPathBased(request.RawUrl, out requestprocessor, out string httpPattern);
                 if (foundHandler)
                 {
+                    request.MetricsRoute = HttpMetrics.RouteOfPattern(httpPattern);
                     Hashtable responsedata2 = requestprocessor(keysvals);
                     buffer = DoHTTPGruntWork(responsedata2, request, response);
 
@@ -1321,9 +1335,10 @@ namespace OpenSim.Framework.Servers.HttpServer
             return buffer;
         }
 
-        private bool TryGetHTTPHandlerPathBased(string path, out GenericHTTPMethod httpHandler)
+        private bool TryGetHTTPHandlerPathBased(string path, out GenericHTTPMethod httpHandler, out string registeredPattern)
         {
             httpHandler = null;
+            registeredPattern = null;
             // Pull out the first part of the path
             // splitting the path by '/' means we'll get the following return..
             // {0}/{1}/{2}
@@ -1381,6 +1396,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                         return false;
 
                     httpHandler =  m_HTTPHandlers[bestMatch];
+                    registeredPattern = bestMatch;
                     return true;
                 }
             }

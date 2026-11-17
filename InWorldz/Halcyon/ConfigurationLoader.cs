@@ -190,6 +190,15 @@ namespace OpenSim
 
             m_log.InfoFormat("[CONFIG] Layer: {0} {1}", layer, Path.GetFullPath(usedPath));
 
+            // The metrics receiver's token is a secret: the environment may set it, a file may not (ADR 0038).
+            string headersInFile = OpenSim.Framework.Metrics.MetricsSettings.FileProblem(file, Path.GetFullPath(usedPath));
+            if (headersInFile != null)
+            {
+                m_log.FatalFormat("[CONFIG] {0}", headersInFile);
+                Environment.Exit(1);
+                return false;
+            }
+
             // Later layers replace earlier keys.
             m_config.Source.Merge(file);
             return true;

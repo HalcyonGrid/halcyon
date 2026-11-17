@@ -26,6 +26,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -127,13 +128,17 @@ namespace Chattel {
 		}
 
 		private async Task PutAssetCoreAsync(StratusAsset asset) {
+			var duplicateCheckStarted = Stopwatch.GetTimestamp();
 			if (_localStorage?.TryGetAsset(asset.Id, out var existing) ?? false) {
+				ChattelMetrics.Record(ChattelMetrics.Write, ChattelMetrics.Exists, ChattelMetrics.Local, duplicateCheckStarted);
 				throw new AssetExistsException(asset.Id);
 			}
 			var exceptions = new List<Exception>();
 			WriteCacheNode? activeNode = null;
 			try {
-				_localStorage?.StoreAsset(asset);
+				if (_localStorage != null) {
+					StoreLocal(_localStorage, asset);
+				}
 				if (HasUpstream) {
 					activeNode = _writeCache?.WriteNode(asset);
 				}
@@ -153,6 +158,35 @@ namespace Chattel {
 			}
 		}
 
+		private static void StoreLocal(IChattelLocalStorage localStorage, StratusAsset asset) {
+			var started = Stopwatch.GetTimestamp();
+			try {
+				localStorage.StoreAsset(asset);
+			}
+			catch {
+				ChattelMetrics.Record(ChattelMetrics.Write, ChattelMetrics.Error, ChattelMetrics.Local, started);
+				throw;
+			}
+			ChattelMetrics.Record(ChattelMetrics.Write, ChattelMetrics.Stored, ChattelMetrics.Local, started);
+		}
+
+		// One metrics sample per server written to, timed until it answers.
+		private static async Task TimedStoreAsync(IAssetServer server, StratusAsset asset) {
+			var started = Stopwatch.GetTimestamp();
+			try {
+				await AssetServerTasks.StoreAsync(server, asset).ConfigureAwait(false);
+			}
+			catch (AssetExistsException) {
+				ChattelMetrics.Record(ChattelMetrics.Write, ChattelMetrics.Exists, ChattelMetrics.SourceOf(server), started);
+				throw;
+			}
+			catch {
+				ChattelMetrics.Record(ChattelMetrics.Write, ChattelMetrics.Error, ChattelMetrics.SourceOf(server), started);
+				throw;
+			}
+			ChattelMetrics.Record(ChattelMetrics.Write, ChattelMetrics.Stored, ChattelMetrics.SourceOf(server), started);
+		}
+
 		// Recovery must bypass the local duplicate check and must not allocate another pending record.
 		internal void ReplayAsset(StratusAsset asset) => StoreUpstreamAsync(asset, new List<Exception>()).GetAwaiter().GetResult();
 
@@ -167,7 +201,7 @@ namespace Chattel {
 				}
 				var errors = await Task.WhenAll(targets.Select(async server => {
 					try {
-						await AssetServerTasks.StoreAsync(server, asset).ConfigureAwait(false);
+						await TimedStoreAsync(server, asset).ConfigureAwait(false);
 						return (Exception?)null;
 					}
                     catch (AssetExistsException) {

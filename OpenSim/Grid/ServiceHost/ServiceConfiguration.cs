@@ -70,6 +70,14 @@ namespace Halcyon.ServiceHost
             if (!SecretsAreOutOfTheFile(config, configPath, section, logTag, ServiceSettings.SecretKeys.Concat(secretKeys ?? Array.Empty<string>())))
                 return null;
 
+            // The metrics receiver's token is a secret too: [Metrics] otlp_headers (ADR 0038, docs/metrics.md).
+            string headers = OpenSim.Framework.Metrics.MetricsSettings.FileProblem(config, configPath);
+            if (headers != null)
+            {
+                m_log.FatalFormat("[{0}]: {1}", logTag, headers);
+                return null;
+            }
+
             config.Merge(new EnvironmentConfigSource(environment));
             foreach (string name in EnvironmentConfigSource.NamesIn(environment).OrderBy(n => n, StringComparer.Ordinal))
                 m_log.InfoFormat("[{0}]: Configuration layer: environment variable {1}", logTag, name);

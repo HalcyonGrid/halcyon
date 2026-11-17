@@ -280,7 +280,7 @@ namespace InWorldz.Phlox.Engine
             try
             {
                 _stopwatch.Start();
-                CompiledScript comp = frontend.Compile(loadedScript.ScriptText);
+                CompiledScript comp = ScriptingMetrics.TimeCompile(() => frontend.Compile(loadedScript.ScriptText));
                 _stopwatch.Stop();
 
                 if (comp != null)
