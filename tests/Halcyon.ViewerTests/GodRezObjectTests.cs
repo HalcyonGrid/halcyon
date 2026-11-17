@@ -46,8 +46,8 @@ namespace Halcyon.IntegrationTests.Viewer
         [OneTimeSetUp]
         public async Task StartRegionsAndMakeTheObject()
         {
-            Task<ChildProcess> off = World.StartRegion("God Rez Off", 1001, config => Gods(config, false));
-            Task<ChildProcess> on = World.StartRegion("God Rez On", 1002, config => Gods(config, true));
+            Task<ChildProcess> off = World.StartRegion("God Rez Off", 1021, config => Gods(config, false));
+            Task<ChildProcess> on = World.StartRegion("God Rez On", 1022, config => Gods(config, true));
 
             // Accounts: one a god of the grid (god level 200), one not, and a third that makes the object asset.
             m_god = await World.CreateAccount();
