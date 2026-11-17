@@ -347,13 +347,57 @@ namespace Halcyon.Configuration
             if (result.Errors.Count > 0)
                 return;
 
+            string section = null;
             foreach (Line line in lines)
             {
+                if (line.Kind == Kind.Section)
+                    section = line.SectionName.Trim('"');
+
                 if (line.Skipped != null)
                     result.Notes.Add("line " + line.Number + ": not converted: " + line.Skipped);
                 if (line.Junk != null)
                     result.Notes.Add("line " + line.Number + ": text after the value, which the old reader ignored: " + line.Junk);
+
+                if (line.Skipped == null)
+                {
+                    string oldName = OldNameNote(line, section);
+                    if (oldName != null)
+                        result.Notes.Add("line " + line.Number + ": carried across unchanged, but " + oldName
+                            + " (ADR 0039; docs/configuration-migration.md, \"Upgrading to the Halcyon names\")");
+                }
             }
+        }
+
+        /// <summary>
+        /// What ADR 0039 did to a section or setting the converter carries across by its old name (it translates no names), or null. The
+        /// simulator warns about each of these when it starts; this says so at conversion time.
+        /// </summary>
+        private static string OldNameNote(Line line, string section)
+        {
+            if (line.Kind == Kind.Section)
+            {
+                if (section.Equals("InWorldz.Phlox", StringComparison.OrdinalIgnoreCase))
+                    return "the script engine's section is now [Phlox]; this section is ignored";
+                if (section.Equals("InWorldz.Thoosa", StringComparison.OrdinalIgnoreCase))
+                    return "the serialization engine's section is now [Thoosa]; this section is ignored";
+                if (section.Equals("InWorldz.PhysxPhysics", StringComparison.OrdinalIgnoreCase))
+                    return "the physics settings are in [Jolt] and this section is ignored";
+                return null;
+            }
+
+            if (line.Kind != Kind.Key || line.KeyName == null)
+                return null;
+
+            if (line.KeyName.StartsWith("Setup_InWorldz", StringComparison.OrdinalIgnoreCase))
+                return "the module key was renamed (Setup_PhloxEngine, Setup_Thoosa, Setup_VivoxVoice, Setup_ChatLogModule) and this one is ignored";
+            if (line.KeyName.Equals("storage_plugin", StringComparison.OrdinalIgnoreCase) && "Startup".Equals(section, StringComparison.OrdinalIgnoreCase))
+                return "the region always stores in MySQL, so [Startup] storage_plugin is ignored";
+            if (line.KeyName.Equals("internal_object_host", StringComparison.OrdinalIgnoreCase) && "SMTP".Equals(section, StringComparison.OrdinalIgnoreCase))
+                return "nothing reads [SMTP] internal_object_host, so it is ignored";
+            if (line.KeyName.Equals("database_provider", StringComparison.OrdinalIgnoreCase) || line.KeyName.Equals("region_comms_provider", StringComparison.OrdinalIgnoreCase))
+                return line.KeyName + " was removed and is ignored";
+
+            return null;
         }
 
         /// <summary>What follows a value or a section header: white space, then optionally a ; comment, and possibly text the old reader skipped.</summary>

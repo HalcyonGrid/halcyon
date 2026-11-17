@@ -204,6 +204,31 @@ namespace Halcyon.Configuration.Tests
             Assert.That(ConfigConverter.ConvertIni(ini, "d.ini").Notes, Has.Some.Contain("line 1").And.Contain("repeated at line 5"));
         }
 
+        /// <summary>
+        /// The converter carries names across unchanged and does not translate them (ADR 0039: no alias), so it says at conversion time which
+        /// of them the simulator now ignores or renamed, instead of leaving the operator to find the start-up warning.
+        /// </summary>
+        [TestCase("[\"InWorldz.Phlox\"]\nAllowGodFunctions = false\n", "line 1", "[Phlox]")]
+        [TestCase("[InWorldz.Thoosa]\nenable_serialization_engine = true\n", "line 1", "[Thoosa]")]
+        [TestCase("[InWorldz.PhysxPhysics]\ngravity = -9.8\n", "line 1", "[Jolt]")]
+        [TestCase("[Startup]\nstorage_plugin = \"x\"\n", "line 2", "the region always stores in MySQL")]
+        [TestCase("[Modules]\nSetup_InWorldzPhloxEngine = disabled\n", "line 2", "Setup_PhloxEngine")]
+        [TestCase("[Startup]\ndatabase_provider = x\n", "line 2", "removed")]
+        [TestCase("[SMTP]\ninternal_object_host = lsl.example\n", "line 2", "nothing reads")]
+        public void AnOldNameThatIsCarriedAcrossIsReportedWithWhatItBecame(string ini, string line, string what)
+        {
+            ConversionResult result = ConfigConverter.ConvertIni(ini, "Halcyon.ini");
+
+            Assert.That(result.Notes, Has.Some.Contain(line).And.Contain("ADR 0039").And.Contain(what), string.Join("\n", result.Notes));
+            Assert.That(result.Toml, Does.Contain(ini.Split('\n')[1].Split('=')[0].Trim()), "the name is carried across, not translated");
+        }
+
+        [Test]
+        public void NothingIsSaidAboutNamesThatAreNotOld()
+        {
+            Assert.That(ConfigConverter.ConvertIni("[Phlox]\na = 1\n[Startup]\nphysical_prim = true\n", "Halcyon.ini").Notes, Is.Empty);
+        }
+
         [Test]
         public void AKeyBeforeTheFirstSectionIsCommentedOut()
         {
