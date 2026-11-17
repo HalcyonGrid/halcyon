@@ -277,8 +277,8 @@ namespace Halcyon.IntegrationTests
                 {
                     Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "the readers did not finish");
 
-                    // One read waits at the gate and every other reader still running is blocked behind it: let it go.
-                    bool oneAtTheGate = users.Entered == released + 1;
+                    // A read waits at the gate and every other reader still running is blocked (behind it, or at the gate too): let one go.
+                    bool oneAtTheGate = users.Entered > released;
                     bool restBlocked = readers.Where(r => r.IsAlive).All(r => (r.ThreadState & ThreadState.WaitSleepJoin) != 0);
                     if (oneAtTheGate && restBlocked)
                     {
