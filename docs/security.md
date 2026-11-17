@@ -228,7 +228,7 @@ proxy):
 | `UserServerFriendsModule.cs` (5) | `add_new_user_friend`, `remove_user_friend`, `update_user_friend_perms`, `get_user_friend_list`; REST `POST` `/get_user_friend_list2/` |
 
 `login_to_simulator` and `check_auth_session` have no trust check (they are the viewer's and the region's public methods); the first uses the
-address for the ban list, the throttle and the stored address. `set_login_params` asks for a password and a god level, not an address.
+address for the ban list, the throttle and the stored address. `set_login_params` asks for a password and a god level, not an address (it is outside the admin API and ADR 0036; since brief 35 stage 4 it writes the grid's login level and message of the day into MySQL, `gridsettings`, so every copy of the user server obeys them: [scaling.md](scaling.md)).
 
 **What the header cannot do.** It cannot make a peer that is not a listed proxy anyone but itself. It cannot name a client that the
 proxy did not put on the right of the header, unless the proxy passes a client's header through unchanged. It cannot reach a
