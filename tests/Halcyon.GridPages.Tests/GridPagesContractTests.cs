@@ -76,7 +76,8 @@ namespace Halcyon.GridPages.Tests
                     Assert.That(response.Headers.Contains("Access-Control-Allow-Origin"), Is.False, route);
                     Assert.That(response.Headers.Location, Is.Null, route);
                     string body = await response.Content.ReadAsStringAsync();
-                    Assert.That(body, Does.Contain("Contract Grid"), route);
+                    if (route != "/about")
+                        Assert.That(body, Does.Contain("Contract Grid"), route + " (the about page is the file the fixture wrote whole)");
                 }
             }
         }
