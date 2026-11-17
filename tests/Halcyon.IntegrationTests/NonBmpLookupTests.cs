@@ -66,13 +66,21 @@ namespace Halcyon.IntegrationTests
 
         [TestCase("a\U0001F600b", true)]
         [TestCase("\U0001F600", true)]
-        [TestCase("a\uD83Db", true)]
         [TestCase("café straße Ж", false)]
         [TestCase("", false)]
         [TestCase(null, false)]
         public void TheHelperSeesAnyCharacterOutsideTheBasicMultilingualPlane(string text, bool cannotMatch)
         {
             Assert.That(IdentifierText.CannotMatchAnIdentifier(text), Is.EqualTo(cannotMatch));
+        }
+
+        [Test]
+        public void TheHelperSeesALoneSurrogateToo()
+        {
+            // Built at run time: a lone surrogate in an attribute argument is turned into U+FFFD by the compiler.
+            string lone = "a" + new string(new[] { (char)0xD83D }) + "b";
+
+            Assert.That(IdentifierText.CannotMatchAnIdentifier(lone), Is.True);
         }
 
         [Test]

@@ -48,6 +48,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0031 | [The admin API is its own assembly, shared by the simulator and the grid servers](0031-admin-api-assembly.md) | Accepted (0030 is reserved for handoff brief 31) | 2026-11-15 |
 | 0032 | [Every grid-side service other than a region scales horizontally](0032-grid-services-scale-horizontally.md) | Accepted | 2026-11-16 |
 | 0033 | [Halcyon is a complete grid without the website toolkit](0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) | Accepted | 2026-11-16 |
+| 0035 | [A resident's text is stored as utf8mb4](0035-resident-text-is-utf8mb4.md) | Proposed (0034 is reserved for the shared-store record) | 2026-11-16 |
 
 Records from 0008 onward document the 2026 modernization.
 

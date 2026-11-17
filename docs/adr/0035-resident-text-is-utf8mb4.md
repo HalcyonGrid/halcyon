@@ -1,0 +1,42 @@
+# 0035. A resident's text is stored as utf8mb4
+
+- Status: Proposed
+- Date: 2026-11-16
+- Decided by: the owner (stored-data changes accepted on this branch; the choices below are the worker's, for the owner to accept)
+- Refines: 0017, 0018 (the compatibility contract and the schema canary: a deliberate schema change is allowed, with its upgrade path)
+
+## Context
+
+Every table in both schema dumps was MySQL's three-byte `utf8` (`utf8mb3`), and the data layer's `ISimpleDB` ran `SET NAMES utf8`. An emoji or any
+character outside the Basic Multilingual Plane needs four bytes. Verified by running (MySQL 8.4): with a session that says `utf8` a loose `sql_mode`
+cut the value at the first such character (`x<emoji>y` became `x`), with one that says `utf8mb4` it stored `?`, and a strict one refused the write
+(error 1366). So a group notice, a group name or charter, a role title, an inventory item name, profile text, an offline message, a prim's name or hover text
+was cut at the first emoji. Found by the first run of the headless viewer tests (brief 38) and refused in one place as a workaround (brief 23).
+
+## Decision
+
+1. **Only resident text moves; identifiers stay; and it is done per column.** 49 columns (39 in 20 core tables, 10 in 4 region tables) become `utf8mb4`; every other character
+   column keeps `utf8mb3` and its collation, and no table default changes. Account and region names (`users.username`, `lastname`, `regions.regionName`) stay three-byte on purpose: the login lookup,
+   the unique key on the name columns and the rule that trailing spaces do not count depend on their collation (an emoji in such a name is still not stored; a lookup for one finds nothing, without asking the server).
+   The website toolkit reads and writes both kinds and joins core to region tables on identifier columns, so identifier columns do not move. `ALTER TABLE ... CONVERT TO CHARACTER SET` is not used (it also converts identifiers and may promote `text`).
+   `TextColumns.tsv` classifies every character column of both schemas and `TextColumnTests` fails by name for one that is unclassified or wrong.
+2. **The collation is `utf8mb4_unicode_520_ci`**, written out. Rejected: `utf8mb4_general_ci` (every four-byte character equals every other: two bot outfits named with different emoji would be one key), `utf8mb4_0900_ai_ci` (MySQL 8's default; it does not ignore trailing spaces,
+   which the login lookup and the throttle rely on), `utf8mb4_bin` (case-sensitive). It keeps case and accent insensitivity and PAD SPACE; it makes some more characters equal (kana of either type, full-width forms, `ø`/`o`, `ł`/`l`, `ß`/`ss`) and `ı`/`i` and `ß`/`s` distinct (docs/database.md).
+3. **Types are preserved by construction.** Two idempotent scripts (core 5 and region 1), one `ALTER TABLE` per table, read each column's own type, nullability, default and comment from `information_schema` and change only the character set and collation. A missing table or listed column fails the upgrade and is not recorded;
+   a duplicate under the new collation fails it with MySQL's own message and leaves that table unchanged (the tool prints the queries that find the rows). **MySQL 8.4 only: the scripts and `hc-database --upgrade` refuse MariaDB**, whose `information_schema` returns defaults as SQL text.
+4. **The connection.** `MySQLSimpleDB` runs `SET NAMES utf8mb4 COLLATE utf8mb4_unicode_520_ci` in one place. MySqlConnector always connects as `utf8mb4` (its `CharSet` setting is ignored), so no connection string changes. `hc-database --init` creates a new database as `utf8mb4` with that collation.
+5. **Convert the database first, with the grid stopped, then start the new software; run no older region afterwards.** A new region against an unconverted database stores `?` for each emoji in a loose `sql_mode` and is refused with error 1366 in a strict one; an old region against a converted one reads an emoji as `?`, writes the `?` back over it
+    if it saves that row, and stores an emoji it is sent as four question marks (loose) or fails (strict). The cost is a table copy for the columns whose storage changes (a `varchar` of 64 to 85 characters, an indexed column, and every column of a database that is `latin1`, as the website toolkit's own schema makes most of them, whose text is re-encoded).
+
+## Consequences
+
+- AGENTS.md rule 5 gains a sentence; a table another brief adds is created `utf8mb4`/`utf8mb4_unicode_520_ci`, both written out, with a row in `TextColumns.tsv` for each character column; an `ALTER` of a converted column restates both.
+- `docs/database.md` ("Character sets") and `docs/compatibility.md` carry the release note and the steps; `SchemaContract.tsv` has no changed line.
+- Brief 23's refusal of emoji in bot outfit names is removed; the limit counts characters as MySQL does.
+- The offline message service (brief 37) finds `offlines.offlineMessage` and `fromAgentName` already `utf8mb4`; its script only widens `fromAgentName`, restating the character set.
+
+## Alternatives not taken
+
+- Converting whole tables (`CONVERT TO`): copies tables that hold only identifiers and changes the toolkit-visible identifier columns.
+- Leaving the data three-byte and refusing emoji at the edge: every refusal point is a new workaround (brief 23's was the first), and the toolkit and viewer text would still be cut.
+- `utf8mb4` for the account and region names: changes the login lookup's collation and the unique key; the owner can revisit it.

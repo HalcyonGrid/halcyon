@@ -84,7 +84,8 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
    `XmlSerializationGuardTests` enforces this; add new XML root types to its list.
 5. **Stored formats are contracts.** Object XML, Thoosa protobuf, the MySQL
    schema and the XML-RPC messages between simulator and grid servers are read
-   by existing grids. Changing them is a migration, not a refactor.
+   by existing grids. Changing them is a migration, not a refactor. Text columns are `utf8mb4` with
+   `utf8mb4_unicode_520_ci`, written out; an `ALTER` of one restates both; `TextColumnTests` fails otherwise.
 6. **LSL behaviour is a contract.** Scripts in existing grids depend on the
    exact results of `ll*`, `os*`, `iw*` and `bot*` functions, including quirks.
    Change behaviour in `LSLSystemAPI.cs` only on purpose, with a test.
