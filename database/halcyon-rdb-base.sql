@@ -27,8 +27,8 @@ CREATE TABLE `land` (
   `RegionUUID` varchar(255) DEFAULT NULL,
   `LocalLandID` int(11) DEFAULT NULL,
   `Bitmap` longblob,
-  `Name` varchar(255) DEFAULT NULL,
-  `Description` varchar(254) DEFAULT NULL,
+  `Name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `Description` varchar(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `OwnerUUID` varchar(255) DEFAULT NULL,
   `IsGroupOwned` int(11) DEFAULT NULL,
   `Area` int(11) DEFAULT NULL,
@@ -98,8 +98,8 @@ DROP TABLE IF EXISTS `primitems`;
 CREATE TABLE `primitems` (
   `invType` int(11) DEFAULT NULL,
   `assetType` int(11) DEFAULT NULL,
-  `name` varchar(255) DEFAULT NULL,
-  `description` varchar(255) DEFAULT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `creationDate` bigint(20) DEFAULT NULL,
   `nextPermissions` int(11) DEFAULT NULL,
   `currentPermissions` int(11) DEFAULT NULL,
@@ -130,11 +130,11 @@ DROP TABLE IF EXISTS `prims`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `prims` (
   `CreationDate` int(11) DEFAULT NULL,
-  `Name` varchar(255) DEFAULT NULL,
-  `Text` varchar(255) DEFAULT NULL,
-  `Description` varchar(255) DEFAULT NULL,
-  `SitName` varchar(255) DEFAULT NULL,
-  `TouchName` varchar(255) DEFAULT NULL,
+  `Name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `Text` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `Description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `SitName` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `TouchName` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `ObjectFlags` int(11) DEFAULT NULL,
   `OwnerMask` int(11) DEFAULT NULL,
   `NextOwnerMask` int(11) DEFAULT NULL,
@@ -276,7 +276,7 @@ DROP TABLE IF EXISTS `regionenvironment`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `regionenvironment` (
   `regionUUID` varchar(36) NOT NULL DEFAULT '000000-0000-0000-0000-000000000000',
-  `llsd_text` text NOT NULL,
+  `llsd_text` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   PRIMARY KEY (`regionUUID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -345,6 +345,24 @@ CREATE TABLE `terrain` (
   PRIMARY KEY (`RegionUUID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
+--
+-- Table structure for table `schema_version`
+--
+-- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each. The core dump creates this table
+-- too, and both dumps may be loaded into one schema (hc-database --type both), so it is created only if it is missing and the
+-- region series' rows are inserted with INSERT IGNORE. This dump already includes everything up to the rows inserted below.
+--
+
+CREATE TABLE IF NOT EXISTS `schema_version` (
+  `series` varchar(16) NOT NULL,
+  `version` int(11) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `applied` datetime NOT NULL,
+  PRIMARY KEY (`series`,`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 1, 'utf8mb4-resident-text', UTC_TIMESTAMP());
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

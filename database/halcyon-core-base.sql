@@ -192,7 +192,7 @@ DROP TABLE IF EXISTS `botappearance`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `botappearance` (
   `Owner` char(36) NOT NULL,
-  `OutfitName` varchar(255) NOT NULL,
+  `OutfitName` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `LastUsed` int(11) NOT NULL,
   `Serial` int(10) unsigned NOT NULL,
   `Visual_Params` blob NOT NULL,
@@ -243,12 +243,12 @@ DROP TABLE IF EXISTS `botattachments`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `botattachments` (
   `UUID` char(36) NOT NULL,
-  `outfitName` varchar(255) NOT NULL,
+  `outfitName` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `attachpoint` int(11) NOT NULL,
   `item` char(36) NOT NULL,
   `asset` char(36) NOT NULL,
   `source` tinyint(4) NOT NULL DEFAULT 0,
-  `name` varchar(255) NOT NULL DEFAULT '',
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
   KEY `IDX_ID_OUTFIT` (`UUID`,`outfitName`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -280,14 +280,14 @@ CREATE TABLE `classifieds` (
   `creationdate` int(20) NOT NULL,
   `expirationdate` int(20) NOT NULL,
   `category` varchar(20) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `description` text NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `parceluuid` char(36) NOT NULL,
   `parentestate` int(11) NOT NULL,
   `snapshotuuid` char(36) NOT NULL,
   `simname` varchar(255) NOT NULL,
   `posglobal` varchar(255) NOT NULL,
-  `parcelname` varchar(255) NOT NULL,
+  `parcelname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `classifiedflags` int(8) NOT NULL,
   `priceforlisting` int(5) NOT NULL,
   PRIMARY KEY (`classifieduuid`)
@@ -321,7 +321,7 @@ CREATE TABLE `economy_transaction` (
   `destAvatarID` varchar(36) NOT NULL,
   `transactionAmount` int(11) NOT NULL,
   `transactionType` int(11) NOT NULL,
-  `transactionDescription` varchar(255) DEFAULT NULL,
+  `transactionDescription` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `timeOccurred` int(11) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `IDX_destination` (`destAvatarID`),
@@ -407,7 +407,7 @@ DROP TABLE IF EXISTS `estate_settings`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `estate_settings` (
   `EstateID` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `EstateName` varchar(64) DEFAULT NULL,
+  `EstateName` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `AbuseEmailToEstateOwner` tinyint(4) NOT NULL,
   `DenyAnonymous` tinyint(4) NOT NULL,
   `ResetHomeOnTeleport` tinyint(4) NOT NULL,
@@ -474,11 +474,11 @@ DROP TABLE IF EXISTS `events`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `events` (
   `owneruuid` char(40) NOT NULL,
-  `name` varchar(255) NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `eventid` int(11) unsigned NOT NULL AUTO_INCREMENT,
   `creatoruuid` char(40) NOT NULL,
   `category` int(2) NOT NULL,
-  `description` text NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `dateUTC` int(12) NOT NULL,
   `duration` int(3) NOT NULL,
   `covercharge` int(1) NOT NULL,
@@ -517,7 +517,7 @@ DROP TABLE IF EXISTS `inventoryfolders`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `inventoryfolders` (
-  `folderName` varchar(64) DEFAULT NULL,
+  `folderName` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `type` smallint(6) NOT NULL DEFAULT '0',
   `version` int(11) NOT NULL DEFAULT '0',
   `folderID` char(36) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
@@ -539,8 +539,8 @@ DROP TABLE IF EXISTS `inventoryitems`;
 CREATE TABLE `inventoryitems` (
   `assetID` varchar(36) DEFAULT NULL,
   `assetType` int(11) DEFAULT NULL,
-  `inventoryName` varchar(64) DEFAULT NULL,
-  `inventoryDescription` varchar(255) DEFAULT NULL,
+  `inventoryName` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `inventoryDescription` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `inventoryNextPermissions` int(10) unsigned DEFAULT NULL,
   `inventoryCurrentPermissions` int(10) unsigned DEFAULT NULL,
   `invType` int(11) DEFAULT NULL,
@@ -603,7 +603,7 @@ CREATE TABLE `mutelist` (
   `AgentID` varchar(128) NOT NULL,
   `MuteID` varchar(128) NOT NULL,
   `MuteType` int(11) NOT NULL,
-  `MuteName` varchar(128) NOT NULL,
+  `MuteName` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `MuteFlags` int(11) unsigned NOT NULL,
   PRIMARY KEY (`AgentID`,`MuteID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -635,8 +635,8 @@ CREATE TABLE `objects` (
   `objectuuid` varchar(255) NOT NULL,
   `parceluuid` varchar(255) NOT NULL,
   `location` varchar(255) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `description` varchar(255) NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `regionuuid` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`objectuuid`,`parceluuid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -651,11 +651,11 @@ DROP TABLE IF EXISTS `offlines`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `offlines` (
   `fromAgentId` varchar(36) NOT NULL,
-  `fromAgentName` varchar(36) NOT NULL,
+  `fromAgentName` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `toAgentId` varchar(36) NOT NULL,
   `dialogVal` tinyint(1) unsigned NOT NULL,
   `fromGroupVal` varchar(10) NOT NULL,
-  `offlineMessage` text NOT NULL,
+  `offlineMessage` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `messageId` varchar(36) NOT NULL,
   `xPos` varchar(45) NOT NULL,
   `yPos` varchar(45) NOT NULL,
@@ -692,8 +692,8 @@ DROP TABLE IF EXISTS `osgroup`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `osgroup` (
   `GroupID` varchar(128) CHARACTER SET utf8 NOT NULL,
-  `Name` varchar(255) NOT NULL,
-  `Charter` varchar(1024) CHARACTER SET utf8 NOT NULL,
+  `Name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `Charter` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `InsigniaID` varchar(128) CHARACTER SET utf8 NOT NULL,
   `FounderID` varchar(128) CHARACTER SET utf8 NOT NULL,
   `MembershipFee` int(11) unsigned NOT NULL,
@@ -752,9 +752,9 @@ CREATE TABLE `osgroupnotice` (
   `GroupID` varchar(128) NOT NULL,
   `NoticeID` varchar(128) NOT NULL,
   `Timestamp` int(10) unsigned NOT NULL,
-  `FromName` varchar(255) NOT NULL,
-  `Subject` varchar(255) NOT NULL,
-  `Message` text NOT NULL,
+  `FromName` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `Subject` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `Message` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `BinaryBucket` text NOT NULL,
   PRIMARY KEY (`GroupID`,`NoticeID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -785,9 +785,9 @@ DROP TABLE IF EXISTS `osrole`;
 CREATE TABLE `osrole` (
   `GroupID` varchar(128) NOT NULL,
   `RoleID` varchar(128) NOT NULL,
-  `Name` varchar(255) NOT NULL,
-  `Description` varchar(255) NOT NULL,
-  `Title` varchar(255) NOT NULL,
+  `Name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `Description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `Title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `Powers` bigint(20) unsigned NOT NULL,
   PRIMARY KEY (`GroupID`,`RoleID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -802,7 +802,7 @@ DROP TABLE IF EXISTS `parcelsales`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `parcelsales` (
   `regionUUID` varchar(255) NOT NULL,
-  `parcelname` varchar(255) NOT NULL,
+  `parcelname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `parcelUUID` varchar(255) NOT NULL,
   `area` int(6) NOT NULL,
   `saleprice` int(11) NOT NULL,
@@ -878,7 +878,7 @@ CREATE TABLE `telehubs` (
   `TelehubRot` varchar(50) NOT NULL,
   `ObjectUUID` char(36) NOT NULL,
   `Spawns` char(255) NOT NULL,
-  `Name` varchar(50) NOT NULL,
+  `Name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   PRIMARY KEY (`RegionID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -930,7 +930,7 @@ DROP TABLE IF EXISTS `usernotes`;
 CREATE TABLE `usernotes` (
   `useruuid` varchar(36) NOT NULL,
   `targetuuid` varchar(36) NOT NULL,
-  `notes` text NOT NULL,
+  `notes` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   PRIMARY KEY (`useruuid`,`targetuuid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -947,11 +947,11 @@ CREATE TABLE `userpicks` (
   `creatoruuid` varchar(36) NOT NULL,
   `toppick` enum('true','false') NOT NULL,
   `parceluuid` varchar(36) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `description` text NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `snapshotuuid` varchar(36) NOT NULL,
   `user` varchar(255) NOT NULL,
-  `originalname` varchar(255) NOT NULL,
+  `originalname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `simname` varchar(255) NOT NULL,
   `posglobal` varchar(255) NOT NULL,
   `sortorder` int(2) NOT NULL,
@@ -1001,8 +1001,8 @@ CREATE TABLE `users` (
   `userAssetURI` varchar(255) DEFAULT NULL,
   `profileCanDoMask` int(10) unsigned DEFAULT NULL,
   `profileWantDoMask` int(10) unsigned DEFAULT NULL,
-  `profileAboutText` text,
-  `profileFirstText` text,
+  `profileAboutText` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `profileFirstText` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
   `profileImage` varchar(36) DEFAULT NULL,
   `profileFirstImage` varchar(36) DEFAULT NULL,
   `webLoginKey` varchar(36) DEFAULT NULL,
@@ -1015,10 +1015,10 @@ CREATE TABLE `users` (
   `email` varchar(250) DEFAULT NULL,
   `profileURL` varchar(100) DEFAULT NULL,
   `skillsMask` int(10) unsigned NOT NULL DEFAULT '0',
-  `skillsText` varchar(255) NOT NULL DEFAULT 'None',
+  `skillsText` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'None',
   `wantToMask` int(10) unsigned NOT NULL DEFAULT '0',
-  `wantToText` varchar(255) NOT NULL DEFAULT 'None',
-  `languagesText` varchar(255) NOT NULL DEFAULT 'English',
+  `wantToText` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'None',
+  `languagesText` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'English',
   `passwordHash2` varchar(255) DEFAULT NULL,
   `passwordScheme` tinyint(4) DEFAULT NULL,
   `passwordMarker` char(32) DEFAULT NULL,
@@ -1040,8 +1040,8 @@ CREATE TABLE `emailmessages` (
   `uuid` char(36) NOT NULL,
   `sent` int(10) unsigned NOT NULL,
   `from` varchar(96) NOT NULL,
-  `subject` varchar(96) NOT NULL,
-  `body` varchar(1024) NOT NULL,
+  `subject` varchar(96) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `body` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   PRIMARY KEY (`ID`),
   KEY `UUID` (`uuid`),
   KEY `sent` (`sent`)
@@ -1085,6 +1085,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 2, 'offline-bucket-text', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 3, 'bot-outfit-attachment-source', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 4, 'adminapi-pending-revocations', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 5, 'utf8mb4-resident-text', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

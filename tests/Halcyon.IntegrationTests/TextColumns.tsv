@@ -325,4 +325,6 @@ rdb	regionsettings	terrain_texture_1	id	yes
 rdb	regionsettings	terrain_texture_2	id	yes
 rdb	regionsettings	terrain_texture_3	id	yes
 rdb	regionsettings	terrain_texture_4	id	yes
+rdb	schema_version	name	id	no
+rdb	schema_version	series	id	no
 rdb	terrain	RegionUUID	id	no

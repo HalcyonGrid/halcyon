@@ -71,7 +71,7 @@ namespace Halcyon.Database.Tests
             Assert.That(text, Does.Contain("ADD COLUMN `source` tinyint(4) NOT NULL DEFAULT 0").And.Contain("ADD COLUMN `name` varchar(255) NOT NULL DEFAULT "));
             Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE"));
             Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
-            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("`source` tinyint(4) NOT NULL DEFAULT 0,\n  `name` varchar(255) NOT NULL DEFAULT '',\n  KEY `IDX_ID_OUTFIT`"),
+            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("`source` tinyint(4) NOT NULL DEFAULT 0,\n  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',\n  KEY `IDX_ID_OUTFIT`"),
                 "botattachments has both columns in the dump");
         }
 
@@ -172,8 +172,8 @@ namespace Halcyon.Database.Tests
             foreach (var table in audit)
             {
                 string lookup = statements.Single(s => s.StartsWith("SET @halcyon_cols") && s.Contains("table_name = '" + table.Key + "'"));
-                string inList = "column_name IN (" + string.Join(", ", table.Value.Select(c => "'" + c + "'")) + ")";
-                Assert.That(lookup, Does.Contain(inList), table.Key);
+                string[] named = Regex.Match(lookup, @"column_name IN \(([^)]*)\)").Groups[1].Value.Split(',').Select(c => c.Trim().Trim('\'')).ToArray();
+                Assert.That(named, Is.EquivalentTo(table.Value), table.Key);
                 Assert.That(statements.Single(s => s.StartsWith("SET @halcyon_sql") && s.Contains("ALTER TABLE `" + table.Key + "` ENGINE=InnoDB")), Is.Not.Null, "a missing table fails, it is not skipped");
             }
             Assert.That(statements.Count(s => s.StartsWith("SET @halcyon_cols")), Is.EqualTo(audit.Count), "no table that is not in the audit");

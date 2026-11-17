@@ -120,7 +120,8 @@ namespace Halcyon.IntegrationTests
         private List<string> CharacterSets(string schema, string kind, Func<TextColumn, bool> which)
         {
             List<string> lines = new List<string>();
-            foreach (TextColumn column in TextColumnFile.Load().Where(c => c.Schema == kind && which(c)).OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal))
+            // schema_version is the upgrader's own table: a region database made before region upgrade 1 has none until the tool makes it.
+            foreach (TextColumn column in TextColumnFile.Load().Where(c => c.Schema == kind && c.Table != "schema_version" && which(c)).OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal))
             {
                 lines.Add(column + " " + Query("SELECT CONCAT(character_set_name, '/', collation_name) FROM information_schema.columns WHERE table_schema = '" + schema +
                     "' AND table_name = '" + column.Table + "' AND column_name = '" + column.Column + "'").Single());

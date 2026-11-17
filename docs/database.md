@@ -74,9 +74,10 @@ options, `--upgrade` in place of `--init`:
 The changes are scripts, one file each, in [`database/upgrades/<series>/`](../database/upgrades) (`core` for the core database,
 `rdb` for a region database; the tool embeds them). They are numbered `0001`, `0002` and so on without gaps, applied in order, and
 each is recorded as a row of the `schema_version` table (`series`, `version`, `name`, `applied`) when it succeeds, so it
-runs once. A script only ever adds (a column, a table) and checks `information_schema` first, because MySQL has no
-`ADD COLUMN IF NOT EXISTS`; so a run that stopped half way, or a database whose `schema_version` table is missing, is repaired by running
-the tool again. The base dump already contains everything up to the highest script and records it, so a new database has nothing
+runs once. A script usually adds (a column, a table) and checks `information_schema` first, because MySQL has no
+`ADD COLUMN IF NOT EXISTS`; core 5 and region 1 are the exception: they change the character set of columns in place (see
+[Character sets](#character-sets)), and no value changes. Every script checks first, so a run that stopped half way, or a database whose
+`schema_version` table is missing, is repaired by running the tool again. The base dump already contains everything up to the highest script and records it, so a new database has nothing
 to upgrade. `--upgrade` on a database with no tables is refused: that is what `--init` is for.
 
 | Script | What it adds |
@@ -85,9 +86,55 @@ to upgrade. `--upgrade` on a database with no tables is refused: that is what `-
 | `core` 2, `offline-bucket-text` | `offlines.binaryBucket` from `varchar(45)` (or the `varchar(80)` of the website toolkit's own schema, or a hand-made `varchar(128)`) to `text NOT NULL`: an offline message's bucket is base64 text, and a group notice's is 56 characters or more, so it was refused (strict mode) or cut (otherwise). Changes no row and no other column; `osgroupnotice.BinaryBucket` was already `text`. |
 | `core` 3, `bot-outfit-attachment-source` | `botattachments.source tinyint NOT NULL DEFAULT 0` (0: the object is an item of the owner's inventory, as every row so far; 1: it is rezzed from the stored asset, because it was added from a prim's inventory by `botOutfitAdd`) and `botattachments.name varchar(255) NOT NULL DEFAULT ''` (the item's name, which `botOutfitRemove` matches). Both have defaults, so no existing row changes meaning. |
 | `core` 4, `adminapi-pending-revocations` | A new table, `adminapi_pending_revocations` (`userId`, `notBefore`, `recorded`): admin API token revocations that could not reach the token store when a permission changed, kept until the store answers, so a restart does not lose them ([admin-api.md](admin-api.md)). Nothing existing is touched; a grid that does not host the admin API never writes to it. A grid that does host it should run this upgrade: without the table the process still starts, but a revocation the token store cannot take is then kept in memory only (a restart loses it) and the log says so. |
+| `core` 5, `utf8mb4-resident-text` | 39 columns in 20 tables that hold a resident's text change from `utf8` (three bytes a character) to `utf8mb4` with the collation `utf8mb4_unicode_520_ci`: inventory item and folder names and descriptions, group, role and notice text, offline messages, profile text, notes, picks, classifieds, events, mute names, bot outfit names, payment descriptions, estate and telehub names, object e-mail, and the two tables an external search feed fills. Types, lengths, nullability and defaults are kept (each statement restates the column's own type from `information_schema`), no value changes, and names of accounts and regions, UUIDs, hashes, URLs and keys do not change. One `ALTER TABLE` per table, so the table is copied once at most. See [Character sets](#character-sets). |
+| `rdb` 1, `utf8mb4-resident-text` | The same for a region database: 10 columns in 4 tables (`prims` name, hover text, description, sit and touch names; `primitems` name and description; `land` name and description; `regionenvironment.llsd_text`). Run it on **every** region database with `--upgrade --type rdb --schema NAME`. |
 
 A change to a table is therefore three things in one commit: the base dump, a new numbered script, and a row in this table.
 Run it with an account that may `ALTER` tables (the administrative one, not the limited one that runs Halcyon).
+
+## Character sets
+
+A resident's text (the names and descriptions of items, objects, parcels, groups, roles, events, picks and the like, profile text, notes,
+messages, payment descriptions) is `utf8mb4` with the collation `utf8mb4_unicode_520_ci`, so an emoji or any character outside the Basic
+Multilingual Plane (four bytes) is stored whole. Until core 5 and region 1 these columns were MySQL's three-byte `utf8`: a loose `sql_mode` cut the value
+at the first emoji (the session said `utf8`) or stored a question mark in its place (a session that says `utf8mb4`), and a strict one refused the write.
+
+- **Identifiers stay three-byte** (`utf8` with `utf8_general_ci`): UUIDs, hashes, salts, URLs, enum words, and the account and region names
+  (`users.username`, `users.lastname`, `regions.regionName` and their copies). The login lookup, the unique key on the two name columns and the
+  rule that trailing spaces do not count depend on that collation, so an emoji in an account name or a region name is still not stored.
+  `tests/Halcyon.IntegrationTests/TextColumns.tsv` classifies every character column of both schemas, and `TextColumnTests` fails by name for a column that is in
+  neither list, a `text` column that is not `utf8mb4_unicode_520_ci`, an identifier that moved, an index key over 3072 bytes or a table that is not `DYNAMIC`.
+- **Why `utf8mb4_unicode_520_ci`.** It keeps the old behaviour (case and accent insensitive, trailing spaces ignored) and tells two emoji apart:
+  `utf8mb4_general_ci` treats every four-byte character as equal to every other, so a key made of an outfit name would hold one outfit named
+  with one emoji and refuse another; MySQL 8's default `utf8mb4_0900_ai_ci` does not ignore trailing spaces and does not exist in MariaDB. It also treats
+  `ss` and the sharp s, `AE` and the ligature, and a zero-width space as the old collation did not.
+- **A new table, or a column an `ALTER` changes.** A new table that holds text is created `DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci`, both
+  written out, never the server's default (MySQL 8's is `utf8mb4_0900_ai_ci`, and a join between two collations of one character set is error 1267). An
+  `ALTER ... MODIFY` of a converted column must restate `CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci`: without them the column goes back to the table's
+  default, `utf8`. Add a row to `TextColumns.tsv` for every character column.
+- **Connections.** `ISimpleDB` (every service and region module that reads and writes the core and the inventory data) runs `SET NAMES utf8mb4 COLLATE
+  utf8mb4_unicode_520_ci`; the region and estate stores use a plain MySqlConnector connection, which is `utf8mb4` always. No connection string needs a
+  `CharSet`: MySqlConnector ignores it. `hc-database --init` creates a database as `utf8mb4` with that collation; an existing database's default is not changed.
+
+**Upgrading.** Back the databases up first. The change is made while the grid is stopped: the new software against an unconverted database stores a question
+mark in place of an emoji (a strict `sql_mode` refuses the write), and old software against a converted database reads an emoji as a question mark and writes
+the question mark back if it saves that row, so convert first and run no older region afterwards.
+
+```sh
+./hc-database --upgrade --type core --host localhost --user root --password secret
+./hc-database --upgrade --type rdb --schema halcyon_rdb --host localhost --user root --password secret   # every region database
+```
+
+If two stored names differ only by a character the new collation treats as equal (`Strasse` and the sharp s spelling), the `ALTER` of that table stops with MySQL's
+`Duplicate entry` and the table is unchanged (the tables before it are converted); rename one and run the tool again.
+
+*Cost (one run each on a developer machine, MySQL 8.4 in Docker, SSD; yours will differ).* Whether a table is copied depends on the column. A `varchar` whose
+longest value needs a two-byte length (more than 255 bytes) at four bytes a character and one byte at three, that is `varchar(64)` to `varchar(85)`, is
+rewritten: `inventoryitems.inventoryName`, `inventoryfolders.folderName` and `estate_settings.EstateName`. Reads work during the copy, writes wait, and it needs
+disk for a second copy of the table: the core script took 69 seconds with 2,000,000 `inventoryitems` rows (1,127 MB with indexes), and nothing else in the core
+database is large. Every other converted column keeps its storage format, so MySQL changes the definition without copying: the region script took 0.2 seconds with
+300,000 `prims` (675 MB, with blobs) and 1,000,000 `primitems` (223 MB). Expect replicas to replay a copy. A grid that cannot stop for the time can run an online schema change tool
+(`gh-ost`, `pt-online-schema-change`) on `inventoryitems` and then `hc-database --upgrade`, which skips what is already converted.
 
 ## Which account to use
 

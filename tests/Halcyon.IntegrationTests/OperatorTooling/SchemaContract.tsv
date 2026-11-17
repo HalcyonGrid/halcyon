@@ -6,6 +6,9 @@
 # A deliberate change edits this file in the same commit as docs/upgrading.md and the release notes.
 # Changed on purpose 2026-11-16 (brief 33, core upgrade 2): core offlines binaryBucket was varchar(45), now text (a widening;
 # the toolkit writes it as base64 text, which text holds). The toolkit's own schema has varchar(80); hc-database --upgrade widens it.
+# Changed on purpose 2026-11-16 (brief 42, core upgrade 5 and region upgrade 1): the text columns below that hold a resident's text changed
+# character set from utf8 to utf8mb4 (utf8mb4_unicode_520_ci), with the same types, so no line of this file changes. The deliberate change is
+# pinned by TextColumns.tsv (every character column, text or identifier) and TextColumnTests.
 rdb	land	UUID	varchar(255)
 rdb	land	RegionUUID	varchar(255)
 rdb	land	LocalLandID	int
