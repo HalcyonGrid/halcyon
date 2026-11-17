@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using OpenSim.Data.MySQL;
@@ -127,6 +128,14 @@ namespace OpenSim.Grid.UserServer.Modules
             try
             {
                 m_store.Set(rows);
+
+                // Read back what was written: a row that is stored but that no reader finds (a name the reader does not match) must not be reported as a success.
+                IReadOnlyDictionary<string, string> stored = m_store.Get(rows.Keys.ToArray());
+                foreach (KeyValuePair<string, string> row in rows)
+                {
+                    if (!stored.TryGetValue(row.Key, out string value) || !String.Equals(value, row.Value, StringComparison.Ordinal))
+                        throw new InvalidOperationException("The login settings were written but are not what is read back.");
+                }
             }
             finally
             {
