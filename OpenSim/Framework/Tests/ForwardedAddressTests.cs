@@ -319,7 +319,7 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void ARangeThatTrustsEveryPeerIsRefused()
         {
-            FormatException e = Assert.Throws<FormatException>(() => TrustedProxies.Parse("0.0.0.0/0"));
+            FormatException e = Assert.Throws<FormatException>(() => TrustedProxies.Parse("10.0.0.0/0"));
 
             Assert.That(e.Message, Does.Contain("every"));
         }
