@@ -107,6 +107,19 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void TheComposeFilesTellTheOfflineServiceItsDefaultTokenIsATestTokenAndTheSwitchIsDocumented()
+        {
+            foreach (string file in new[] { "compose.yaml", "compose.dev.yaml" })
+            {
+                string block = ComposeBlock(Read("deploy", "compose", file), "offlinemessages");
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}"), file);
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-true}"), file + ": the default is a test token, said so at every start");
+            }
+
+            Assert.That(Read("deploy", "compose", "README.md"), Does.Contain("HALCYON_ALLOW_TEST_TOKENS"));
+        }
+
+        [Test]
         public void TheComposeGracePeriodCoversTheWorstCaseStopOfTheDefaultsAndTheDocsSayHowToWorkItOut()
         {
             string compose = Read("deploy", "compose", "compose.yaml");

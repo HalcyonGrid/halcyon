@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
+using Halcyon.Configuration;
 using Halcyon.ServiceHost.Tests.Contract;
 using NUnit.Framework;
 
@@ -15,8 +16,9 @@ namespace Halcyon.ServiceHost.Tests
         [TestCase("")]
         [TestCase("   ")]
         [TestCase("abc12345")]
-        [TestCase("exactly-15-char")]
-        public void ATokenThatIsEmptyOrShorterThanSixteenCharactersIsAProblemAtStartUp(string token)
+        [TestCase("exactly-16-chars")]
+        [TestCase("exactly-23-characters")]
+        public void ATokenThatIsEmptyOrShorterThanTwentyFourCharactersIsAProblemAtStartUp(string token)
         {
             TestSettings settings = new TestSettings { Token = token };
 
@@ -29,10 +31,124 @@ namespace Halcyon.ServiceHost.Tests
                 Assert.That(problems[0], Does.Not.Contain(token), "the sentence never repeats the value");
         }
 
-        [Test]
-        public void ATokenOfSixteenCharactersIsEnough()
+        [TestCase("exactly-24-characters-xy")]
+        [TestCase("a-token-of-exactly-24-ch")]
+        public void ATokenOfTwentyFourCharactersIsEnough(string token)
         {
-            Assert.That(new TestSettings { Token = "exactly-16-chars" }.Problems(), Is.Empty);
+            Assert.That(token.Length, Is.EqualTo(ServiceSettings.MinimumTokenLength));
+            Assert.That(new TestSettings { Token = token }.Problems(), Is.Empty);
+        }
+
+        [Test]
+        public void TheMinimumIsTwentyFourAndTheMaximumFiveHundredAndTwelve()
+        {
+            Assert.That(ServiceSettings.MinimumTokenLength, Is.EqualTo(24));
+            Assert.That(new TestSettings { Token = new string('x', 8) + "-" + new string('y', 14) }.Problems().Single(), Does.Contain("shorter than 24"));
+            Assert.That(new TestSettings { Token = string.Concat(Enumerable.Repeat("abcdefgh", 64)) }.Problems(), Is.Empty, "512 characters");
+            Assert.That(new TestSettings { Token = string.Concat(Enumerable.Repeat("abcdefgh", 64)) + "i" }.Problems().Single(), Does.Contain("longer than 512"));
+        }
+
+        [TestCase("a token with spaces in it, long enough")]
+        [TestCase("a-long-enough-token-1234567\n")]
+        [TestCase("a-long-enough-token-1234567\r\n")]
+        [TestCase("a-long-enough\ttoken-1234567890")]
+        [TestCase("\na-long-enough-token-1234567890")]
+        [TestCase("a-long-enough-token-\u00001234567")]
+        [TestCase("a-long-enough- token-1234567890")]
+        public void ATokenWithWhitespaceOrAControlCharacterIsAProblemThatNamesNoValue(string token)
+        {
+            string problem = new TestSettings { Token = token }.Problems().Single();
+
+            Assert.That(problem, Does.Contain("[TestService] token").And.Contain("space or control character"));
+            Assert.That(problem, Does.Not.Contain("long-enough"), "the sentence never repeats the value");
+        }
+
+        [TestCase("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+        [TestCase("0000000000000000000000000000")]
+        [TestCase("????????????????????????????????")]
+        public void ATokenThatIsOneCharacterRepeatedIsAProblem(string token)
+        {
+            string problem = new TestSettings { Token = token }.Problems().Single();
+
+            Assert.That(problem, Does.Contain("[TestService] token").And.Contain("one character repeated"));
+        }
+
+        [TestCase("abababababababababababababab")]
+        [TestCase("aaaaaaaaaaaaaaaaaaaaaaaaaaaaab")]
+        public void ATokenThatMerelyLooksPoorIsNotRefusedForThat(string token)
+        {
+            Assert.That(new TestSettings { Token = token }.Problems(), Is.Empty);
+        }
+
+        [Test]
+        public void ThePreviousTokenIsHeldToTheSameBar()
+        {
+            string problem = new TestSettings { Token = "a-good-token-of-enough-length", PreviousToken = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }.Problems().Single();
+
+            Assert.That(problem, Does.Contain("token_previous").And.Contain("one character repeated"));
+        }
+
+        // The test grid's published throwaway token
+
+        private const string ComposeToken = "halcyon-test-offline-token";
+
+        [Test]
+        public void TheComposeThrowawayTokenPassesTheBarOnItsOwnAndIsNotRecognisedByTheLibrary()
+        {
+            Assert.That(new TestSettings { Token = ComposeToken }.Problems(), Is.Empty, "26 characters, not repeated");
+
+            // No throwaway secret is written into the library: the setting says a grid has one, nothing in the code knows which.
+            string[] literals = typeof(ServiceSettings).Assembly.GetTypes()
+                .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+                .Select(f => (string)f.GetRawConstantValue())
+                .ToArray();
+            Assert.That(literals, Has.None.Contain("halcyon-test"));
+        }
+
+        [Test]
+        public void AllowTestTokenLetsAShortOrRepeatedTokenStartButNeverOneWithWhitespaceAndItWarnsEveryStart()
+        {
+            Assert.That(new TestSettings { Token = "short" }.Problems().Single(), Does.Contain("shorter than 24"));
+            Assert.That(new TestSettings { Token = "short", AllowTestToken = true }.Problems(), Is.Empty);
+            Assert.That(new TestSettings { Token = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa", AllowTestToken = true }.Problems(), Is.Empty);
+            Assert.That(new TestSettings { Token = "has a space", AllowTestToken = true }.Problems().Single(), Does.Contain("space or control character"));
+            Assert.That(new TestSettings { Token = "", AllowTestToken = true }.Problems().Single(), Does.Contain("token is not set"));
+
+            using (LogCapture log = new LogCapture())
+            using (TestService.Start(adjust: settings => { settings.Token = ComposeToken; settings.AllowTestToken = true; }))
+            {
+                string[] warnings = log.Lines(log4net.Core.Level.Warn).Where(w => w.Contains("test token")).ToArray();
+
+                Assert.That(warnings, Has.Length.EqualTo(1), log.Text());
+                Assert.That(warnings[0], Does.Contain("allow_test_token").And.Contain("real grid"));
+                Assert.That(log.Text(), Does.Not.Contain(ComposeToken));
+            }
+        }
+
+        [Test]
+        public void WithoutAllowTestTokenThereIsNoTestTokenWarning()
+        {
+            using (LogCapture log = new LogCapture())
+            using (TestService.Start())
+                Assert.That(log.Text(), Does.Not.Contain("test token"));
+        }
+
+        [Test]
+        public void AllowTestTokenIsReadStrictlyFromItsKey()
+        {
+            ConfigSource source = new ConfigSource();
+            IConfig config = source.AddConfig(TestSettings.SectionName);
+            config.Set("allow_test_token", "true");
+            TestSettings on = new TestSettings();
+            on.ReadFrom(source);
+            Assert.That(on.AllowTestToken, Is.True);
+
+            config.Set("allow_test_token", "yes please");
+            TestSettings typo = new TestSettings();
+            typo.ReadFrom(source);
+            Assert.That(typo.Problems().Single(), Does.Contain("allow_test_token").And.Contain("true or false"));
+            Assert.That(new TestSettings().AllowTestToken, Is.False, "off unless asked for");
         }
 
         [Test]

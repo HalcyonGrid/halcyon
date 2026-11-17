@@ -26,6 +26,9 @@
     #   - a file of its own that holds only the token (a mounted Kubernetes or Compose secret; its trailing newline is ignored,
     #     it is read once at start-up, a relative path is relative to the configuration directory):
     # token_file = "/run/secrets/halcyon_offline_token"
+    # A published throwaway token (the Compose test grid's) is accepted only with allow_test_token = true, with a warning at every
+    # start; a real grid leaves it off.
+    #allow_test_token = false
 
     # Rotating the token without a gap: set the new one as the token and the old one as the previous token, restart the copies and
     # the regions in any order, then remove the previous one (docs/service-host.md, "Rotating the token"). The same two ways:

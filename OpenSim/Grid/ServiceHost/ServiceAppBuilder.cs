@@ -124,6 +124,13 @@ namespace Halcyon.ServiceHost
                 IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
                 WarnIfPlainHttp(address, port);
+                if (Settings.AllowTestToken)
+                {
+                    m_log.WarnFormat("[{0}]: allow_test_token is set: the token is accepted although it may be a published throwaway (a test grid's: shorter than {1} "
+                        + "characters, or one character repeated), a test token that anyone who has read the repository knows. Never on a real grid.",
+                        m_logTag, ServiceSettings.MinimumTokenLength);
+                }
+
                 if (!String.IsNullOrEmpty(Settings.PreviousToken))
                 {
                     m_log.WarnFormat("[{0}]: A previous token is accepted beside the token: a rotation is open. Remove token_previous (and restart) once every "

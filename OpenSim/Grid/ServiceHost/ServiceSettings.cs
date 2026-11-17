@@ -16,8 +16,11 @@ namespace Halcyon.ServiceHost
     /// </summary>
     public abstract class ServiceSettings
     {
-        /// <summary>The shortest region token the host accepts. A token is a shared secret, not a name.</summary>
-        public const int MinimumTokenLength = 16;
+        /// <summary>The shortest region token the host accepts. A token is a shared secret, not a name: 24 random characters is well beyond guessing.</summary>
+        public const int MinimumTokenLength = 24;
+
+        /// <summary>The longest: a header is not the place for more, and a file that was pointed at by mistake (a certificate, a log) is caught.</summary>
+        public const int MaximumTokenLength = 512;
 
         /// <summary>The keys <see cref="ReadFrom"/> reads that the command line may also set (<c>-port=8008</c>). The token is not one: a command line is visible to every user of the machine.</summary>
         internal static readonly string[] CommonCommandLineKeys = { "listen_address", "port", "shutdown_drain_seconds", "shutdown_timeout_seconds" };
@@ -48,6 +51,13 @@ namespace Halcyon.ServiceHost
 
         /// <summary>The region token: every call but the health endpoints must carry it as <c>Authorization: Bearer</c>. Never logged.</summary>
         public string Token { get; set; } = String.Empty;
+
+        /// <summary>
+        /// <c>allow_test_token</c>: this grid's token is a published throwaway (the Compose test grid's). The length and repetition checks are
+        /// waived (whitespace never is) and every start-up logs a warning that says so. Off by default; a real grid never sets it. The library
+        /// knows no token: the setting is how a grid says it has one, so no secret is written into the code.
+        /// </summary>
+        public bool AllowTestToken { get; set; }
 
         /// <summary>
         /// The token that was the main one before a rotation, still accepted until it is removed, or empty (the usual case). Never logged.
@@ -109,6 +119,7 @@ namespace Halcyon.ServiceHost
 
             ListenAddress = config.GetString("listen_address", ListenAddress);
             Port = ReadInt(config, "port", Port);
+            AllowTestToken = ReadBool(config, "allow_test_token", AllowTestToken);
             Token = ReadSecret(config, "token", Token);
             PreviousToken = ReadSecret(config, "token_previous", PreviousToken);
             ShutdownDrain = TimeSpan.FromSeconds(ReadInt(config, "shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));
@@ -137,6 +148,21 @@ namespace Halcyon.ServiceHost
                 return value;
 
             m_readProblems.Add("[" + Section + "] " + key + " is not a whole number (for example " + current + ") or is too large; fix it or remove it.");
+            return current;
+        }
+
+        /// <summary>A boolean, read strictly like <see cref="ReadInt"/>: <c>true</c> or <c>false</c>, anything else is a problem that names the key.</summary>
+        protected bool ReadBool(IConfig config, string key, bool current)
+        {
+            string text = config.Get(key);
+            if (String.IsNullOrWhiteSpace(text))
+                return current;
+
+            bool value;
+            if (Boolean.TryParse(text.Trim(), out value))
+                return value;
+
+            m_readProblems.Add("[" + Section + "] " + key + " must be true or false; fix it or remove it.");
             return current;
         }
 
@@ -218,6 +244,16 @@ namespace Halcyon.ServiceHost
                 yield return "[" + Section + "] max_concurrent_connections must be from 0 (no limit) to 100000.";
         }
 
+        private static bool IsOneCharacterRepeated(string value)
+        {
+            foreach (char c in value)
+            {
+                if (c != value[0])
+                    return false;
+            }
+            return true;
+        }
+
         private IEnumerable<string> TokenProblems(string key, string value, bool required)
         {
             if (String.IsNullOrWhiteSpace(value))
@@ -228,10 +264,33 @@ namespace Halcyon.ServiceHost
                         + EnvironmentName(key) + ", or " + key + "_file to a file that holds it).";
                 }
             }
-            else if (value.Length < MinimumTokenLength)
+            else
             {
-                yield return "[" + Section + "] " + key + " is shorter than " + MinimumTokenLength + " characters. It is a shared secret: make it long and random ("
-                    + EnvironmentName(key) + " sets it from the environment).";
+                // Never waived: a space or a newline in a token is a mistake that no header carries (the trailing newline of a file is stripped
+                // before this, so what is left is one an environment variable or a file's middle holds), and the token would never match.
+                foreach (char c in value)
+                {
+                    if (Char.IsWhiteSpace(c) || Char.IsControl(c))
+                    {
+                        yield return "[" + Section + "] " + key + " contains a space or control character (a newline from echo or an editor, a tab). "
+                            + "A token has none: a file's trailing newline is stripped, an environment variable's is not.";
+                        yield break;
+                    }
+                }
+
+                if (value.Length > MaximumTokenLength)
+                {
+                    yield return "[" + Section + "] " + key + " is longer than " + MaximumTokenLength + " characters. Is it the right file?";
+                }
+                else if (!AllowTestToken && value.Length < MinimumTokenLength)
+                {
+                    yield return "[" + Section + "] " + key + " is shorter than " + MinimumTokenLength + " characters. It is a shared secret: make it long and random ("
+                        + EnvironmentName(key) + " sets it from the environment).";
+                }
+                else if (!AllowTestToken && IsOneCharacterRepeated(value))
+                {
+                    yield return "[" + Section + "] " + key + " is one character repeated. It is a shared secret: make it long and random.";
+                }
             }
         }
     }

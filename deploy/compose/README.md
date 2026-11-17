@@ -106,6 +106,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_GRID_KEY` | a throwaway | The key the grid servers and simulators share. |
 | `HALCYON_APERTURE_TOKEN` | a throwaway | The token between the simulators and Aperture. |
 | `HALCYON_INVENTORY_TOKEN` | a throwaway | The token between the simulators and the inventory service. |
+| `HALCYON_ALLOW_TEST_TOKENS` | `true` | Whether the services accept the throwaway tokens above (`allow_test_token`): with it on, a service started on a published token logs a warning at every start saying so. Set `false` with real tokens, and a service refuses a token shorter than 24 characters or one character repeated. |
 | `HALCYON_OFFLINE_TOKEN` | a throwaway | The token between the simulators and the offline message service (port 8008, internal: not published). |
 
 The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configuration only from that file.

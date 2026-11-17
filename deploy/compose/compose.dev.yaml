@@ -222,6 +222,7 @@ services:
       <<: *dev-environment
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8008/health/ready
       HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+      HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-true}
       HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ../../artifacts/bin/Halcyon.OfflineMessages/debug:/app:ro
