@@ -51,7 +51,7 @@ namespace Halcyon.IntegrationTests
     {
         /// <param name="assetServerUrl">A whip:// URL, or null for assets on local disk.</param>
         /// <param name="regionId">The region's id, so a test can look it up afterwards.</param>
-        /// <param name="grid">The grid servers to register with, or null for standalone.</param>
+        /// <param name="grid">The grid servers to register with. Required: the simulator runs only as a grid region (ADR 0040).</param>
         /// <param name="environment">When not null, the database connection strings are left out of the file and put
         /// here as HALCYON__SECTION__KEY variables for the caller to give the process, the way a container is run.</param>
         /// <param name="configure">Last changes to the configuration before it is written, or null.</param>
@@ -59,6 +59,9 @@ namespace Halcyon.IntegrationTests
             IDictionary<string, string> environment = null, Action<ConfigSource> configure = null,
             int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region")
         {
+            if (grid == null)
+                throw new ArgumentNullException(nameof(grid), "The simulator runs only as a grid region (ADR 0040): give the grid servers it registers with.");
+
             string repository = HalcyonDatabase.RepositoryRoot;
 
             string runDirectory = Path.Combine(Path.GetTempPath(), "halcyon-boot-" + Guid.NewGuid().ToString("N"));
@@ -102,18 +105,15 @@ namespace Halcyon.IntegrationTests
                 }
             }
 
-            if (grid != null)
-            {
-                config.Configs["Startup"].Set("gridmode", true);
-                IConfig network = config.Configs["Network"];
-                network.Set("grid_server_url", "http://127.0.0.1:" + grid.GridServerPort);
-                network.Set("grid_send_key", GridEndpoints.Key);
-                network.Set("grid_recv_key", GridEndpoints.Key);
-                network.Set("user_server_url", "http://127.0.0.1:" + grid.UserServerPort);
-                network.Set("user_send_key", GridEndpoints.Key);
-                network.Set("user_recv_key", GridEndpoints.Key);
-                network.Set("messaging_server_url", "http://127.0.0.1:" + grid.MessagingServerPort);
-            }
+            config.Configs["Startup"].Set("gridmode", true);
+            IConfig network = config.Configs["Network"];
+            network.Set("grid_server_url", "http://127.0.0.1:" + grid.GridServerPort);
+            network.Set("grid_send_key", GridEndpoints.Key);
+            network.Set("grid_recv_key", GridEndpoints.Key);
+            network.Set("user_server_url", "http://127.0.0.1:" + grid.UserServerPort);
+            network.Set("user_send_key", GridEndpoints.Key);
+            network.Set("user_recv_key", GridEndpoints.Key);
+            network.Set("messaging_server_url", "http://127.0.0.1:" + grid.MessagingServerPort);
 
             configure?.Invoke(config);
 
