@@ -95,6 +95,13 @@ docker compose -f deploy/compose/compose.yaml exec -e MYSQL_PWD=halcyon-test-roo
 Valkey runs with `--maxmemory-policy noeviction --appendonly yes` and keeps its data in the `valkey-data` volume, so a
 restart forgets no revocation ([configuration.md](../../docs/configuration.md), "The RESP server for token_store = resp").
 
+**The Valkey here is for a test grid only.** Anyone who can write to it can make an administrator token, so it asks for a
+password (`--requirepass`), and it is reachable only from the Compose network (its port is not published; the developer grid
+publishes it on `127.0.0.1` only). The password is a **throwaway that is in this repository**, like the other test-grid
+secrets: `HALCYON_VALKEY_PASSWORD`, default `halcyon-test-valkey`, set in the environment before `up`; the processes' admin API
+reads it in `HALCYON__ADMINAPI__RESP_CONNECTION` (`valkey:6379,password=...`, which is accepted only from the environment).
+A real deployment sets its own password, from a secret, keeps `noeviction`, and keeps the server on a private network.
+
 ## Two copies of the inventory service behind a balancer
 
 An optional overlay runs the inventory service as two copies behind HAProxy, the way a grid that wants it scaled would

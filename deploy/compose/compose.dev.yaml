@@ -45,7 +45,8 @@ x-dev-environment: &dev-environment
   HALCYON_DATA_DIR: /data
   DOTNET_EnableDiagnostics: "0"
   # MySQL, WHIP and Valkey are published on the host's loopback address.
-  HALCYON__ADMINAPI__RESP_CONNECTION: 127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379}
+  # The throwaway test-grid password of the valkey service (compose.yaml).
+  HALCYON__ADMINAPI__RESP_CONNECTION: 127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379},password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
   HALCYON_CORE_CONNECTION: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON_WHIP_URL: whip://halcyon-test-whip@127.0.0.1:32700
 

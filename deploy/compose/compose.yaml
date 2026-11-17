@@ -37,7 +37,8 @@ x-grid-environment: &grid-environment
 x-admin-api-environment: &admin-api-environment
   HALCYON__ADMINAPI__ENABLED: "true"
   HALCYON__ADMINAPI__TOKEN_STORE: resp
-  HALCYON__ADMINAPI__RESP_CONNECTION: valkey:6379
+  # The password is a throwaway for a test grid (the valkey service); the connection string carrying it is read only from the environment.
+  HALCYON__ADMINAPI__RESP_CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
 
 # The simulator reads its secrets as HALCYON__SECTION__KEY (ADR 0016) on top of /config/Halcyon.toml.
 x-simulator-environment: &simulator-environment
@@ -117,15 +118,23 @@ services:
       start_period: 60s
 
   # The RESP store (ADR 0019, 0032): the admin API's tokens, their revocations and the login throttle, shared by every process.
-  # It must not evict keys and keeps an append-only file (docs/configuration.md, "The RESP server"). Not published.
+  # Anyone who can write to it can make an administrator token, so it asks for a password and is not published; its only
+  # interface is the Compose network.
+  # FOR A TEST GRID ONLY: the password is the throwaway ${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}, which is in the
+  # repository. A real deployment sets its own password (a secret, not this file), keeps `--maxmemory-policy noeviction` (a
+  # server that evicts keys forgets tokens and revocations) and keeps the server off every network but the grid's
+  # (docs/configuration.md, "The RESP server").
   valkey:
     image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
     restart: unless-stopped
-    command: ["valkey-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    command: ["valkey-server", "--requirepass", "${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}", "--protected-mode", "yes", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    environment:
+      # valkey-cli's own password for the healthcheck, so the check does not carry it on its command line.
+      REDISCLI_AUTH: ${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
     volumes:
       - valkey-data:/data
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      test: ["CMD", "valkey-cli", "--no-auth-warning", "ping"]
       interval: 5s
       timeout: 5s
       retries: 20
