@@ -114,7 +114,7 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(connection.Header, Does.Contain("to='" + m_server.ComponentDomain + "'").Or.Contain("to=\"" + m_server.ComponentDomain + "\""));
             Assert.That(connection.Header, Does.Contain("jabber:component:accept"));
             Assert.That(connection.Header, Does.Contain("http://etherx.jabber.org/streams"));
-            Assert.That(m_stream.IsConnected, Is.True.After(2000, 10));
+            Assert.That(() => m_stream.IsConnected, Is.True.After(2000, 10));
         }
 
         [Test]
@@ -348,7 +348,7 @@ namespace Halcyon.ImBridge.Tests
             first.Abort();
             FakeConnection second = m_server.NextAuthenticated(Patience);
             Assert.That(second, Is.Not.SameAs(first));
-            Assert.That(m_stream.IsConnected, Is.True.After(2000, 10));
+            Assert.That(() => m_stream.IsConnected, Is.True.After(2000, 10), "the stream is connected again");
         }
 
         [Test]
@@ -406,6 +406,7 @@ namespace Halcyon.ImBridge.Tests
         public async Task ACleanStopSendsTheClosingTagAndTheStreamEndsWithoutAnError()
         {
             FakeConnection connection = Start();
+            Assert.That(() => m_stream.IsConnected, Is.True.After(2000, 10), "the component has seen the server's handshake answer (a stop during the handshake has no stream to close)");
             m_stop.Cancel();
 
             Assert.That(await connection.WaitForReceivedAsync(r => r.Contains("</stream:stream>"), TimeSpan.FromSeconds(5)), Is.True, "</stream:stream> was written before the socket closed");
