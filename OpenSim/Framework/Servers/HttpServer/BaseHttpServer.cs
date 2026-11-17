@@ -82,6 +82,34 @@ namespace OpenSim.Framework.Servers.HttpServer
 
         protected IPAddress m_listenIPAddress = IPAddress.Any;
 
+        private TrustedProxies m_trustedProxies = TrustedProxies.None;
+        private long m_lastNoForwardedWarning = long.MinValue;
+
+        /// <summary>
+        /// The proxies whose <c>X-Forwarded-For</c> this server believes (the user server's <c>[UserServer] trusted_proxies</c>, brief 35 stage 2).
+        /// None by default: the header is then never read and every handler sees the TCP peer, as it always did.
+        /// </summary>
+        public TrustedProxies TrustedProxies
+        {
+            get { return m_trustedProxies; }
+            set { m_trustedProxies = value ?? TrustedProxies.None; }
+        }
+
+        /// <summary>One warning a minute, however many calls: a trusted proxy that sends no usable header makes every trust-guarded call refuse.</summary>
+        private void WarnNoForwardedAddress()
+        {
+            long now = Environment.TickCount64;
+            long last = Interlocked.Read(ref m_lastNoForwardedWarning);
+            if (last != long.MinValue && now - last < 60000)
+                return;
+            if (Interlocked.CompareExchange(ref m_lastNoForwardedWarning, now, last) != last)
+                return;
+
+            m_log.WarnFormat("[BASE HTTP SERVER]: A trusted proxy sent no usable {0} header (missing, malformed, over 16 entries or 1,024 characters, or only proxies): "
+                + "its calls are treated as from an unknown address, which the trusted-network checks refuse. Check the proxy's configuration (docs/security.md). "
+                + "This warning is given once a minute.", ForwardedAddress.HeaderName);
+        }
+
         public uint Port
         {
             get { return m_port; }
@@ -346,6 +374,13 @@ namespace OpenSim.Framework.Servers.HttpServer
         {
             OSHttpRequest request = new OSHttpRequest(context.Request);
             OSHttpResponse response = new OSHttpResponse(context.Response);
+
+            // The caller's address, decided once for every handler (and the ban check, and the address stored with a session): the TCP peer,
+            // or the client a trusted proxy names. A server with no trusted proxies (every one but the user server) does nothing here.
+            // (A balancer's own health probe carries no header and needs none, so it does not earn the warning.)
+            if (m_trustedProxies.Count > 0 && request.ResolveClient(m_trustedProxies) == ForwardedOutcome.NoUsableHeader
+                && !request.RawUrl.StartsWith("/health/", StringComparison.Ordinal))
+                WarnNoForwardedAddress();
 
             request.SeqNo = RequestNumber++;
             request.StartTime = Environment.TickCount;

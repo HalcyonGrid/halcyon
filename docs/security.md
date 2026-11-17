@@ -140,15 +140,19 @@ owner of "Grid Owner" logging in by failing a few logins for that name.** The de
 These are the defaults; the four limits, the window and the longest slowing are [Security] settings (the table in
 "Settings" above; each is checked at start-up and a value out of range stops it with the key named).
 
-**Behind a reverse proxy or a load balancer** every login reaches Halcyon from the proxy's address, and Halcyon does **not**
-read `X-Forwarded-For` or any other forwarded header (a client could write whatever it liked there, so trusting one without
-knowing the proxy would let an attacker pick the address it is counted under). So all your users share one address: the
-address limit then counts everyone's failures together, and the pair (name, address) is the same for everyone, which means
-**someone behind the same proxy can lock any name out for the window**, which is the lockout the design above prevents
-everywhere else. Until the real client address is read from a configured proxy (handoff brief 35 stage 2), either raise
-`throttle_viewer_address_failures` and `throttle_viewer_name_failures` (and the admin pair) to what a whole grid's typos
-can reach and rate-limit per client at the proxy, or set `throttle_viewer_logins = false` and rely on the proxy. The admin API's
-login is behind the same proxy if it has one: its limits are the two `throttle_admin_*` keys.
+**Behind a reverse proxy or a load balancer** every viewer login reaches the user server from the proxy's address, unless the proxy is
+listed in `[UserServer] trusted_proxies`: then the throttle counts the **client's** address, read from `X-Forwarded-For`
+([below](#the-callers-address-and-a-load-balancer)), and one client's failures lock out that client and no one else. With no
+`trusted_proxies` (the default) no forwarded header is read (a client could write whatever it liked there, so believing one from
+anyone would let an attacker pick the address it is counted under), all your users share the proxy's address, the address limit
+counts everyone's failures together, and the pair (name, address) is the same for everyone, which means **someone behind the same
+proxy can lock any name out for the window**: then either list the proxy, or raise `throttle_viewer_address_failures` and
+`throttle_viewer_name_failures` to what a whole grid's typos can reach and rate-limit per client at the proxy, or set
+`throttle_viewer_logins = false`. **The admin API's login served by the user server uses the same list**: its throttle counts the client's address through the same
+rule (`AuthRoutes.ClientAddress`, `ForwardedAddress.Resolve`), so a proxy in front of the user server's admin API listener must be in
+`trusted_proxies` too. (The simulator's and the grid server's admin API listeners have no such setting and count the connection's
+own address.) Its limits are the two
+`throttle_admin_*` keys.
 
 **What this does not stop.** Guessing a password from many addresses at once (a botnet) is *slowed*, by the delay and by
 the cost of every Argon2id check, but not stopped: each address still gets its own tries, and no per-name refusal is
@@ -162,11 +166,83 @@ as well as for one that is gone. The admin API's login awaits the store and fail
 
 The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
 every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
-never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy every login comes from the
-proxy's address, so the failures of everyone count together: someone guessing passwords through the proxy can make others
-wait for the window, and, because the pair (name, address) is then the same for everyone, *an attacker behind the same proxy
-can lock the owner out of that name*. Until the real client address is read (handoff brief 35 stage 2) this is the
-residual of the design behind a proxy; rate-limit at the proxy as well.
+never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy that is **not** listed in
+`trusted_proxies`, and behind any proxy for the admin API's login on a process other than the user server, every login comes from the proxy's address, so the failures of
+everyone count together: someone guessing passwords through the proxy can make others wait for the window, and, because the pair
+(name, address) is then the same for everyone, *an attacker behind the same proxy can lock the owner out of that name*. That is the
+residual of the design behind an unlisted proxy; rate-limit at the proxy as well.
+
+## The caller's address and a load balancer
+
+Thirty-one handlers of the user server decide by the caller's address: `TrustManager.IsTrustedPeer` against `trustednetworks.txt` (the
+regions' and the messaging server's calls: `get_user_by_uuid`, `get_agent_by_uuid`, `get_avatar_appearance`, `register_messageserver`,
+the friends calls and the rest). The login's ban check (`bans.txt`), its throttle and the address stored with a session use the same
+address. All of them read it from one place, `OSHttpRequest.RemoteIPEndPoint`, which asks `ForwardedAddress.Resolve` once per request.
+Behind a layer-7 load balancer (HAProxy, nginx, Caddy, a cloud balancer) every caller, a viewer included, would otherwise arrive from
+the balancer's own address, which is a private one the trust list believes, and the trust check would mean "anyone". Two settings are
+involved and they do different jobs: **`trustednetworks.txt` still decides who is trusted; `[UserServer] trusted_proxies` decides whose
+`X-Forwarded-For` is believed about who called.**
+
+**The rule** (the rightmost-untrusted algorithm):
+
+1. A peer that is **not** in `trusted_proxies` is its own client. The header is **ignored entirely**: a viewer cannot lend itself a
+   trusted address by writing `X-Forwarded-For: 10.0.0.5`. With `trusted_proxies` empty (the default) this is the only case, and
+   behaviour is exactly what it was before the setting existed.
+2. For a peer that is, every occurrence of `X-Forwarded-For` is joined in order and split at commas (more than 16 entries or 1,024
+   characters, and the header is unusable). The entries are **walked from the right**: an entry that is itself a trusted proxy is
+   skipped (a chain of balancers) and the first that is not is the client. A proxy appends what it saw to the right of what it
+   received, so what a client wrote itself is to the left of the real address and is reached only if every entry to its right is a
+   trusted proxy; the entries before the client are never read.
+3. An entry that is not an address (a name, `unknown`, `_hidden`, `127.1`, a form with leading zeros, a zone id, `0.0.0.0`) met on
+   the walk makes the header unusable. An entry may carry a port (`192.0.2.1:4000`, `[2001:db8::1]:443`), which is dropped. An IPv4-mapped
+   IPv6 address (`::ffff:10.0.0.7`) is the IPv4 address, so the trust list sees the form it knows.
+4. **A trusted proxy that gave no usable header** (none, empty, malformed, too long or too many, or only trusted proxies) yields the
+   **unknown address** `255.255.255.255`, which no TCP peer has, no header entry can name and `TrustManager` never trusts, **even with a
+   `*` line**. The 31 handlers refuse it. The log warns once a minute. The login (which has no trust check) goes ahead; its ban check,
+   throttle and stored address see the unknown address, not the proxy's, so every such login shares one throttle bucket (as every login
+   behind a proxy did before) and a ban on the proxy's own address no longer applies to it.
+
+The effective address has port 0 when it came from the header; the stored `agents.agentIP` is its text (core upgrade 11 widened the
+column to 45 characters for IPv6).
+
+**The 31 handlers** that decide by the address (every one reads it from the request the dispatcher resolved; `ClientAddressGuardTests`
+pins the count and that none reads the peer or the header itself, and `UserServerForwardedAddressTests` calls each of them through a
+proxy):
+
+| File (`OpenSim/Grid/UserServer/Modules/`) | Handlers (XML-RPC methods, also served under their path prefix; REST by path) |
+| --- | --- |
+| `UserManager.cs` (11) | `get_user_by_name`, `get_user_by_uuid`, `get_avatar_picker_avatar`, `update_user_current_region`, `logout_of_simulator`, `get_agent_by_uuid`, `update_user_profile`, `get_user_preferences`, `save_user_preferences`; REST `GET` `/users/` and `DELETE` `/usersessions/` |
+| `UserServerAvatarAppearanceModule.cs` (8) | `get_avatar_appearance`, `get_bot_outfit`, `update_avatar_appearance`, `add_bot_outfit`, `remove_bot_outfit`, `get_bot_outfits_by_owner`, `get_cached_baked_textures`, `set_cached_baked_textures` |
+| `MessageServersConnector.cs` (7) | `region_startup`, `region_shutdown`, `agent_location`, `agent_leaving`, `register_messageserver`, `agent_change_region`, `deregister_messageserver` |
+| `UserServerFriendsModule.cs` (5) | `add_new_user_friend`, `remove_user_friend`, `update_user_friend_perms`, `get_user_friend_list`; REST `POST` `/get_user_friend_list2/` |
+
+`login_to_simulator` and `check_auth_session` have no trust check (they are the viewer's and the region's public methods); the first uses the
+address for the ban list, the throttle and the stored address. `set_login_params` asks for a password and a god level, not an address.
+
+**What the header cannot do.** It cannot make a peer that is not a listed proxy anyone but itself. It cannot name a client that the
+proxy did not put on the right of the header, unless the proxy passes a client's header through unchanged. It cannot reach a
+trust-guarded handler as a trusted address from the outside unless the proxy itself forwards a client-written value as the last entry.
+
+**Configure the balancer** to **append** to `X-Forwarded-For` (HAProxy `option forwardfor`, nginx `proxy_add_x_forwarded_for`, Caddy's
+default, the usual cloud balancers) **or replace** it (HAProxy `http-request set-header X-Forwarded-For %[src]`, nginx
+`proxy_set_header X-Forwarded-For $remote_addr`); **never pass a client's header through unchanged**, which lets that client pick its
+address. List the balancer's addresses or range (every balancer that can reach the port) in `trusted_proxies`, and **do not publish
+the user server's port to anyone but the balancer** (a viewer that reaches the port directly is not a listed proxy, so its header is
+ignored, but the layout is simpler to reason about). A call on the internal network from a region or the messaging server need not go
+through the balancer: it is a peer that is not a proxy, and `trustednetworks.txt` names it as before. A call that does go through it
+(a region pointed at the balancer's address) is trusted only if the address the balancer saw is in `trustednetworks.txt`.
+
+**A layer-4 balancer** that keeps the source address (direct server return, a Kubernetes `externalTrafficPolicy: Local`) needs none of
+this and no setting. **The PROXY protocol is not supported** (the user server does not read it); use `X-Forwarded-For` on a layer-7
+balancer or a layer-4 one that preserves the address.
+
+**The trust list is unchanged**: it compares the address's text with `StartsWith` against `trustednetworks.txt`, so `10.0.` also matches
+`10.0.100.1`, and an IPv6 peer matches only a line that is a prefix of its text (`::1`, `fe80:`). A list of ranges would be a separate
+decision. `trusted_proxies` itself is matched on bits (`10.1.0.0/16` does not match `10.2.0.1`).
+
+**Also changed:** the admin API's login on the user server throttles by this address (the log's refusal lines of the API still print the connection's address). **The unknown address is kept on purpose** (owner decision): a login from a trusted proxy that sent no usable header is not refused, but its ban check, throttle bucket and stored address are the unknown address `255.255.255.255`, never the proxy's, so nothing can reach a trust-guarded handler through it. **Not changed.** Per-call keys in place of IP trust
+(the audit's other option: each of the 31 handlers would check the grid keys, and every caller, the regions' `OGS1*` classes and the
+messaging server, would send them) were **not done**: they change every caller and the XML-RPC contract.
 
 ## Bounding logins checked at once
 
