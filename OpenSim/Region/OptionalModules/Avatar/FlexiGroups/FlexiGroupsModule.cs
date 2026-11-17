@@ -89,7 +89,37 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         private bool m_groupNoticesEnabled = true;
         private bool m_debugEnabled = false;
 
-        private Dictionary<Guid, UUID> GroupAttachmentCache = new Dictionary<Guid, UUID>();
+        /// <summary>The notices with an attachment this process is waiting for an answer to.</summary>
+        internal readonly PendingNoticeAttachments PendingAttachments = new PendingNoticeAttachments();
+
+        /// <summary>Finds the root client of an agent in this process, or null. A test sets it; the default looks in the scenes.</summary>
+        internal Func<UUID, IClientAPI> RootClientOf;
+
+        private Timer m_purgeTimer;
+        private static readonly TimeSpan PurgeInterval = TimeSpan.FromDays(1);
+
+        /// <summary>
+        /// Deletes the invitations (and notices, when a notice life is set) that are past their time; returns how many rows went. Every region
+        /// runs it once at start-up and then daily; it is the same statements on the age alone, so any number of regions may (ADR 0032, point 3).
+        /// </summary>
+        internal int PurgeExpired()
+        {
+            int removed;
+            try
+            {
+                removed = m_groupData.DeleteExpired();
+            }
+            catch (Exception e)
+            {
+                // The type only: the message of a database error can carry a host or a user name.
+                m_log.ErrorFormat("[GROUPS]: Removing expired invitations and notices failed ({0}); it is tried again tomorrow", e.GetType().Name);
+                return 0;
+            }
+
+            if (removed > 0)
+                m_log.InfoFormat("[GROUPS]: Removed {0} expired group invitations and notices", removed);
+            return removed;
+        }
 
         #region IRegionModuleBase Members
 
@@ -109,6 +139,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             m_log.Info("[GROUPS]: Initializing FlexiGroups");
 
             m_groupData = ProviderFactory.GetProvider(m_log, config);
+            m_groupData.InviteTtlDays = GroupsSettings.InviteTtlDays(config);
+            m_groupData.NoticeTtlDays = GroupsSettings.NoticeTtlDays(config);
 
             IConfig groupsConfig = config.Configs["Groups"];
             if (groupsConfig != null)
@@ -179,6 +211,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 return;
 
             if (m_debugEnabled) m_log.Debug("[GROUPS]: Shutting down XmlRpcGroups module.");
+
+            Timer timer = m_purgeTimer;
+            m_purgeTimer = null;
+            if (timer != null)
+                timer.Dispose();
         }
 
         public string Name
@@ -197,7 +234,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public void PostInitialize()
         {
-            // NoOp
+            if (!m_groupsEnabled)
+                return;
+
+            // Once now and then once a day, off the start-up thread: a region does not wait for a DELETE.
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate { PurgeExpired(); });
+            m_purgeTimer = new Timer(PurgeInterval.TotalMilliseconds) { AutoReset = true };
+            m_purgeTimer.Elapsed += delegate { PurgeExpired(); };
+            m_purgeTimer.Start();
         }
 
         #endregion
@@ -337,12 +381,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
 
             bool HasAttachment = (msg.binaryBucket[0] != 0);
-            if (HasAttachment)  // save the notice with the session ID
-            {
-                lock (GroupAttachmentCache) {
-                    GroupAttachmentCache[msg.imSessionID] = NoticeID;
-                }
-            }
+            if (HasAttachment)  // save the notice with the session ID, for the member it is sent to
+                PendingAttachments.Add(msg.imSessionID, NoticeID, AgentID);
 
             msg.toAgentID = AgentID.Guid;
 
@@ -356,11 +396,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 // send for offline storage
                 if (HasAttachment)  // clean up the cache item added above
-                {
-                    lock (GroupAttachmentCache) {
-                        GroupAttachmentCache.Remove(msg.imSessionID);
-                    }
-                }
+                    PendingAttachments.Remove(msg.imSessionID, AgentID);
                 // need to reformat this with db storage bucket, not the viewer IM bucket
                 // format for database storage
                 msg.binaryBucket = GroupNoticeBuckets.WrapOffline(NoticeID, msg.binaryBucket);
@@ -555,7 +591,17 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
 
                 UUID fromAgentID = new UUID(im.fromAgentID);
-                if ((inviteInfo != null) && (fromAgentID == inviteInfo.AgentID))
+                if ((inviteInfo != null) && inviteInfo.Expired)
+                {
+                    // Past its life (decision 11 of brief 38): it makes no member, it is removed, and the one who answers is told why.
+                    if (fromAgentID == inviteInfo.AgentID)
+                    {
+                        m_groupData.RemoveAgentToGroupInvite(GetClientGroupRequestID(remoteClient), inviteID);
+                        if (im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept && remoteClient != null)
+                            remoteClient.SendAgentAlertMessage(InvitationExpired, false);
+                    }
+                }
+                else if ((inviteInfo != null) && (fromAgentID == inviteInfo.AgentID))
                 {
                     // Accept
                     if (im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept)
@@ -754,35 +800,27 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     // Send notice out to everyone that wants notices
                     foreach (GroupMembersData member in m_groupData.GetGroupMembers(GetClientGroupRequestID(remoteClient), GroupID, false))
                     {
-                        if (member.AcceptNotices && !muters.Contains(member.AgentID))
+                        // GP_NOTICES_RECEIVE: "Receive Notices and View Notice History". A member whose roles lack it is not sent the notice.
+                        if (member.AcceptNotices && (member.AgentPowers & (ulong)GroupPowers.ReceiveNotices) != 0 && !muters.Contains(member.AgentID))
                         {
                             SendGroupNoticeIM(NoticeID, member.AgentID, LibreMetaverse.InstantMessageDialog.GroupNotice, false);
                         }
                     }
                 }
             }
-            if (im.dialog == (byte)InstantMessageDialog.GroupNoticeInventoryDeclined)
+            if (im.dialog == (byte)InstantMessageDialog.GroupNoticeInventoryDeclined && remoteClient != null)
             {
                 if (m_debugEnabled) m_log.InfoFormat("[GROUPS]: Declined - removing session {0}", im.imSessionID);
-                lock (GroupAttachmentCache) {
-                    GroupAttachmentCache.Remove(im.imSessionID);
-                }
+                PendingAttachments.Remove(im.imSessionID, remoteClient.AgentId);
             }
-            if (im.dialog == (byte)InstantMessageDialog.GroupNoticeInventoryAccepted)
+            if (im.dialog == (byte)InstantMessageDialog.GroupNoticeInventoryAccepted && remoteClient != null)
             {
-                UUID NoticeID = UUID.Zero;
-                lock (GroupAttachmentCache) {
-                    if (GroupAttachmentCache.ContainsKey(im.imSessionID))
-                    {
-                        // Retrieve the notice ID and remove it from the cache.
-                        NoticeID = GroupAttachmentCache[im.imSessionID];
-                        GroupAttachmentCache.Remove(im.imSessionID);
-                    }
-                }
-                if (NoticeID == UUID.Zero)
+                // The entry is the member's own: the IM session id is random but it travels in the clear to the viewer, and it is no right to someone else's notice.
+                UUID NoticeID;
+                if (!PendingAttachments.TryTake(im.imSessionID, remoteClient.AgentId, out NoticeID))
                 {
-                    m_log.ErrorFormat("[GROUPS]: Accepted attachment for session {0} - NOT FOUND", im.imSessionID);
-                    remoteClient.SendAgentAlertMessage("Attachment not saved - specified group notice not found.", false);
+                    m_log.WarnFormat("[GROUPS]: Accepted attachment for session {0} - not pending in this process", im.imSessionID);
+                    remoteClient.SendAgentAlertMessage(NoticeNotPending, false);
                     return;
                 }
 
@@ -1009,6 +1047,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
+            // A non-member may read a group's profile, as the viewer's group search shows it, and nothing else (brief 38, decision 8a).
+            if (!IsMemberOrGod(remoteClient, groupID))
+                return new List<GroupRolesData>();
+
             List<GroupRolesData> data = m_groupData.GetGroupRoles(GetClientGroupRequestID(remoteClient), groupID);
 
             if (m_debugEnabled)
@@ -1026,6 +1068,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public List<GroupRoleMembersData> GroupRoleMembersRequest(IClientAPI remoteClient, UUID groupID)
         {
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
+
+            if (!IsMemberOrGod(remoteClient, groupID))
+                return new List<GroupRoleMembersData>();
 
             List<GroupRoleMembersData> data = m_groupData.GetGroupRoleMembers(GetClientGroupRequestID(remoteClient), groupID);
 
@@ -1164,7 +1209,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         {
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
-            // ToDo: check if agent is a member of group and is allowed to see notices?
+            // The UDP handler asks the client's own cache of its groups first; this is the check that does not depend on it (brief 38, decision 8a).
+            if (!MayReadNotices(remoteClient, groupID))
+                return new GroupNoticeData[0];
 
             return m_groupData.GetGroupNotices(GetClientGroupRequestID(remoteClient), groupID).ToArray();
         }
@@ -1240,8 +1287,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             }
 
-            // TODO: This update really should send out updates for everyone in the role that just got changed.
-            SendAgentGroupDataUpdate(remoteClient, remoteClient.AgentId);
+            // The members are told once, after every block of the packet, by NotifyChange.
         }
 
         public void GroupRoleChanges(IClientAPI remoteClient, UUID groupID, UUID roleID, UUID memberID, uint changes)
@@ -1268,8 +1314,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     break;
             }
 
-            // TODO: This update really should send out updates for everyone in the role that just got changed.
-            SendAgentGroupDataUpdate(remoteClient, remoteClient.AgentId);
+            // The members are told once, after every block of the packet, by NotifyChange.
         }
 
         public void GroupNoticeRequest(IClientAPI remoteClient, UUID groupNoticeID)
@@ -1281,7 +1326,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             GroupNoticeInfo notice = m_groupData.GetGroupNotice(grID, groupNoticeID);
             if (notice != null)
             {
-                if (!IsAgentInGroup(remoteClient.AgentId, notice.GroupID))
+                if (!MayReadNotices(remoteClient, notice.GroupID))
                     return;
 
                 InitializeNoticeFromBucket(notice);
@@ -1599,6 +1644,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         }
 
         private const string GroupsUnavailable = "Groups are temporarily unavailable. Please try again later.";
+        private const string InvitationExpired = "This invitation has expired.";
+        private const string NoticeNotPending = "The notice is no longer pending; open it again from the group's notice list.";
 
         /// <summary>Clears what an earlier request on this thread left, before an action whose failure may be the database's.</summary>
         private void BeginAction()
@@ -1618,6 +1665,36 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (remoteClient != null)
                 remoteClient.SendAgentAlertMessage(GroupsUnavailable, false);
             return true;
+        }
+
+        /// <summary>A member of the group, or a god (as the member list treats gods). A system call with no client is the module's own.</summary>
+        private bool IsMemberOrGod(IClientAPI client, UUID groupID)
+        {
+            if (client == null)
+                return true;
+
+            Scene scene = client.Scene as Scene;
+            if (scene != null && scene.Permissions.IsGod(client.AgentId))
+                return true;
+
+            return m_groupData.IsAgentInGroup(groupID, client.AgentId);
+        }
+
+        /// <summary>
+        /// Whether the agent may read the group's notices: a god, or a member whose roles have the power the viewer calls "Receive Notices and View
+        /// Notice History" (GP_NOTICES_RECEIVE, which the Everyone role has by default).
+        /// </summary>
+        private bool MayReadNotices(IClientAPI client, UUID groupID)
+        {
+            if (client == null)
+                return true;
+
+            Scene scene = client.Scene as Scene;
+            if (scene != null && scene.Permissions.IsGod(client.AgentId))
+                return true;
+
+            GroupMembershipData membership = m_groupData.GetAgentGroupMembership(GetClientGroupRequestID(client), client.AgentId, groupID);
+            return membership != null && (membership.GroupPowers & (ulong)GroupPowers.ReceiveNotices) != 0;
         }
 
         private GroupRequestID GetClientGroupRequestID(IClientAPI client)
@@ -1733,11 +1810,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             OnAgentDataUpdateRequest(remoteClient, dataForAgentID, UUID.Zero);
 
 
-            // Need to send a group membership update to the client
-            // UDP version doesn't seem to behave nicely.  But we're going to send it out here
-            // with an empty group membership to hopefully remove groups being displayed due
-            // to an earlier core groups module
-            remoteClient.SendGroupMembership( new GroupMembershipData[0] );
+            // What used to be sent here was an empty AgentGroupDataUpdate over UDP, to clear the list a core stub groups module had put in the viewer.
+            // The stub is gone, and the empty list was a hazard: it is not ordered against the real one below (event queue), so a viewer that handled it
+            // last showed no groups for ever (found by the two-process viewer test, brief 38). What it also did, refresh the client's own cache of its
+            // group powers, is asked for on its own.
+            remoteClient.RefreshGroupMembership();
 
             GroupMembershipData[] membershipData = m_groupData.GetAgentGroupMemberships(GetClientGroupRequestID(remoteClient), dataForAgentID).ToArray();
 
@@ -1791,11 +1868,52 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return (localClient != null);
         }
 
+        /// <summary>
+        /// A role or its members changed: every online member in this process is sent their group data again, so that the powers their viewer shows
+        /// and keeps are the new ones without a relog (brief 38, decision 8b). A member in another process learns at their next group data update,
+        /// which is login and crossing into a region: that bound is documented in docs/groups.md, and a push across processes is a later design.
+        /// </summary>
         public void NotifyChange(UUID groupID)
         {
-            // Notify all group members of a chnge in group roles and/or
-            // permissions
-            //
+            if (!m_groupsEnabled || m_groupData == null)
+                return;
+
+            BeginAction();
+            foreach (GroupMembersData member in m_groupData.GetGroupMembers(new GroupRequestID(), groupID, false))
+            {
+                IClientAPI client = RootClientInThisProcess(member.AgentID);
+                if (client == null)
+                    continue;
+
+                try
+                {
+                    SendAgentGroupDataUpdate(client, member.AgentID);
+                }
+                catch (Exception e)
+                {
+                    // One viewer that is going away must not stop the others being told; ids and the exception's type only.
+                    m_log.WarnFormat("[GROUPS]: Could not send group {0}'s data to member {1}: {2}", groupID, member.AgentID, e.GetType().Name);
+                }
+            }
+        }
+
+        private IClientAPI RootClientInThisProcess(UUID agentId)
+        {
+            Func<UUID, IClientAPI> finder = RootClientOf;
+            if (finder != null)
+                return finder(agentId);
+
+            lock (m_sceneList)
+            {
+                foreach (Scene scene in m_sceneList)
+                {
+                    ScenePresence presence = scene.GetScenePresence(agentId);
+                    if (presence != null && !presence.IsChildAgent)
+                        return presence.ControllingClient;
+                }
+            }
+
+            return null;
         }
 
         #endregion

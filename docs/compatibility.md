@@ -194,6 +194,27 @@ Reading the toolkit's source to build them showed the following; none of it is a
   rest of a task item's update applies. Neither packet carries a group-owned flag the region honours (the object
   has no such flag, and the region ignores the one in `UpdateTaskInventory`), so there is nothing more to check. Firestorm's
   group picker lists only the agent's groups, so a viewer user sees no change.
+- **Group checks that follow the viewer's meaning of each power (behaviour change, 2026-11-17, brief 38 stage 3).** A viewer's own
+  group floater already stops these; the region now stops a client that does not. (1) The notice list is for a member whose roles have
+  "Receive Notices and View Notice History" (`ReceiveNotices`; the Everyone role has it by default) or a god; a notice's detail needs the
+  same, and a notice is no longer sent to a member whose roles lack it. (2) The role list and who holds each role are for members and gods; a
+  non-member may read a group's profile, as the viewer's group search shows it, and nothing else. (3) Changing what a role may do needs
+  `ChangeActions` and changing its name, title or description needs `RoleProperties`; before, `RoleProperties` alone did both. (4) Open
+  enrollment and the signup fee need `ChangeOptions` and the charter, insignia and the three list and publish flags need `ChangeIdentity`;
+  before, `ChangeIdentity` alone did all of it. In both, the part of a request a member may not make is left as it was and the rest applies.
+  (5) The Everyone and Owners roles cannot be deleted. (6) The Owners role is given, or offered with an invitation, only by an owner. (7) A
+  role is given only to a member. A grid whose members relied on one of these as it was (a role with `RoleProperties` that also edits powers,
+  a manager with `ChangeIdentity` who also opens the group) gives that role the extra power. The website toolkit writes the same tables and is
+  not changed by this.
+- **A role change reaches the members in the same process at once (behaviour change, brief 38 stage 3).** `NotifyChange` was empty: only the
+  one who made a change saw it, and the others at their next relog or region crossing. Every online member in the region process now gets
+  their group data again. Members in another simulator process learn at their next group data update (login, region crossing).
+- **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for
+  ever. It is good for `[Groups] InviteTtlDays` (90) now; an older one cannot be accepted or used to join and is deleted. `[Groups]
+  NoticeTtlDays` (default 0, keep) can give notices a life as well. No column changes; the toolkit reads neither limit.
+- **The viewer is no longer sent an empty group list ahead of the real one (bug fix, brief 38).** The group data update sent an empty
+  `AgentGroupDataUpdate` over UDP, then the real one over the event queue; the two are not ordered, and a viewer that handled the empty one
+  last showed no groups until its next update (seen in the two-process viewer test). Only the real one is sent now.
 - **The export bit in an item's everyone mask follows the in-world rule.** It is kept only while the item's current and
   base permissions have it and its next-owner mask allows modify, copy and transfer, and is cleared when the
   next-owner mask is reduced (as `SceneObjectPart.UpdatePermissions` does); an item edit could set it with

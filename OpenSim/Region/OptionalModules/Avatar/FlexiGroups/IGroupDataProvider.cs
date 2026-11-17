@@ -83,6 +83,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         /// asked (and so it is asked once before an action, to clear what an earlier request left, and once after a refusal).
         /// </summary>
         bool TakeConnectionFailure();
+
+        /// <summary>Days an invitation is good for, from its time stamp; 0 or less means for ever (set once, at start-up).</summary>
+        int InviteTtlDays { get; set; }
+
+        /// <summary>Days a notice is kept and shown, from its time stamp; 0 or less means for ever (set once, at start-up).</summary>
+        int NoticeTtlDays { get; set; }
+
+        /// <summary>
+        /// Deletes the invitations (and, when <see cref="NoticeTtlDays"/> is set, the notices) that are past their time. The same
+        /// statement is safe to run from every region at once; returns how many rows went.
+        /// </summary>
+        int DeleteExpired();
     }
 
     public class GroupInviteInfo
@@ -91,6 +103,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public UUID RoleID   = UUID.Zero;
         public UUID AgentID  = UUID.Zero;
         public UUID InviteID = UUID.Zero;
+
+        /// <summary>True when the invitation is older than <c>[Groups] InviteTtlDays</c>.</summary>
+        public bool Expired = false;
     }
 
     public class GroupRequestID

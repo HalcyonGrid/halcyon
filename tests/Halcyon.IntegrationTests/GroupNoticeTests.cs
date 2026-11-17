@@ -240,8 +240,7 @@ namespace Halcyon.IntegrationTests
 
             // The recipient is online: the module remembers the IM's session id against the notice until they accept it.
             Guid session = Guid.NewGuid();
-            var cache = (Dictionary<Guid, UUID>)typeof(FlexiGroupsModule).GetField("GroupAttachmentCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m_module);
-            lock (cache) { cache[session] = notice.NoticeID; }
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
 
             HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session });
 
@@ -255,6 +254,34 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnAcceptForANoticeThatIsNotPendingTellsTheRecipientHowToGetItAgain()
+        {
+            // The IM's session id is not known to this process: the recipient moved to it, the notice was answered, or it is older than the cache keeps (brief 38, H7).
+            HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = Guid.NewGuid() });
+
+            Assert.That(m_member.Alerts, Is.EqualTo(new[] { "The notice is no longer pending; open it again from the group's notice list." }));
+        }
+
+        [Test]
+        public void AMemberCannotAcceptTheAttachmentOfANoticeSentToSomeoneElseWhateverTheyKnowOfItsSession()
+        {
+            InventoryItemBase notecard = SendersNotecard("Private to the member");
+            SendNotice(NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
+            GroupNoticeData notice = Notices().Single();
+            Guid session = Guid.NewGuid();
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);   // the IM was sent to the member
+
+            // The sender is a member of the group too, and holds the session id: the notice IM was not sent to them.
+            HandleAsRecipient(m_sender, new GridInstantMessage { fromAgentID = m_sender.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session });
+            Assert.That(m_sender.Alerts, Is.EqualTo(new[] { "The notice is no longer pending; open it again from the group's notice list." }));
+            Assert.That(m_sender.InventoryItemUpdates, Is.Empty);
+
+            // And the member's own accept still works.
+            HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session });
+            Assert.That(m_member.Alerts.Single(), Does.Contain("saved to inventory"));
+        }
+
+        [Test]
         public void AnAttachmentThatIsGoneFromTheGroupsInventoryIsReportedToTheRecipientNotThrown()
         {
             // The storage returns null for an item that is not there; FetchGroupItem dereferenced it (a NullReferenceException
@@ -264,8 +291,7 @@ namespace Halcyon.IntegrationTests
             GroupNoticeData notice = Notices().Single();
             Execute("DELETE FROM inventoryitems WHERE inventoryID = '" + notice.ItemID + "'");
             Guid session = Guid.NewGuid();
-            var cache = (Dictionary<Guid, UUID>)typeof(FlexiGroupsModule).GetField("GroupAttachmentCache", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m_module);
-            lock (cache) { cache[session] = notice.NoticeID; }
+            m_module.PendingAttachments.Add(session, notice.NoticeID, m_member.AgentId);
 
             Assert.That(() => HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = session }), Throws.Nothing);
 

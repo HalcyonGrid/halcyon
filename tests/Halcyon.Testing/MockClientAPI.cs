@@ -1104,9 +1104,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>Every group membership list sent to this client as an AgentGroupDataUpdate (the UDP one).</summary>
+        public List<GroupMembershipData[]> GroupMembershipSent { get; } = new List<GroupMembershipData[]>();
+
         public void SendGroupMembership(GroupMembershipData[] GroupMembership)
         {
-            
+            GroupMembershipSent.Add(GroupMembership);
         }
 
         public void SendGroupNameReply(LibreMetaverse.UUID groupLLUID, string GroupName)
@@ -1264,9 +1267,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>Every avatar's groups sent to this client: the groups module's update of what a member holds.</summary>
+        public List<KeyValuePair<LibreMetaverse.UUID, GroupMembershipData[]>> AvatarGroupsReplies { get; } = new List<KeyValuePair<LibreMetaverse.UUID, GroupMembershipData[]>>();
+
         public void SendAvatarGroupsReply(LibreMetaverse.UUID avatarID, GroupMembershipData[] data)
         {
-            
+            AvatarGroupsReplies.Add(new KeyValuePair<LibreMetaverse.UUID, GroupMembershipData[]>(avatarID, data));
         }
 
         public void SendOfferCallingCard(LibreMetaverse.UUID srcID, LibreMetaverse.UUID transactionID)
@@ -1309,9 +1315,12 @@ namespace InWorldz.Testing
             
         }
 
+        /// <summary>How many times the group power cache was refreshed.</summary>
+        public int GroupMembershipRefreshes;
+
         public void RefreshGroupMembership()
         {
-            
+            GroupMembershipRefreshes++;
         }
 
         public void SendAvatarNotesReply(LibreMetaverse.UUID targetID, string text)

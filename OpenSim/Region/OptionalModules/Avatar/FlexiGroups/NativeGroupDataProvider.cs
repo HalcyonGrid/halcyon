@@ -136,6 +136,42 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             m_log.Info("[GROUPS]: Testing connection succeeded");
         }
 
+        public int InviteTtlDays { get; set; }
+        public int NoticeTtlDays { get; set; }
+
+        // A notice's age is measured by the database's clock, one authority for every region: a region whose clock is wrong can neither hide
+        // nor delete a notice by being asked. (The stamp itself is the clock of the region that wrote it.)
+        private const string NoticeIsPastItsLife = "osgroupnotice.Timestamp < CAST(UNIX_TIMESTAMP() AS SIGNED) - (?noticeDays * 86400)";
+        private const string NoticeIsInItsLife = "osgroupnotice.Timestamp >= CAST(UNIX_TIMESTAMP() AS SIGNED) - (?noticeDays * 86400)";
+
+        /// <summary>
+        /// Deletes the invitations and notices that are past their life. Plain DELETE statements on the age alone, so any number of
+        /// regions may run them at once and a row that is still good is never touched (ADR 0032, point 3). Ages are the database's own
+        /// clock (an invitation's TMStamp is set by MySQL itself).
+        /// </summary>
+        public int DeleteExpired()
+        {
+            int removed = 0;
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return 0;
+
+                if (InviteTtlDays > 0)
+                {
+                    removed += db.QueryNoResults("DELETE FROM osgroupinvite WHERE TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)",
+                        new Dictionary<string, object> { { "?days", InviteTtlDays } });
+                }
+
+                if (NoticeTtlDays > 0)
+                {
+                    removed += db.QueryNoResults("DELETE FROM osgroupnotice WHERE " + NoticeIsPastItsLife,
+                        new Dictionary<string, object> { { "?noticeDays", NoticeTtlDays } });
+                }
+            }
+            return removed;
+        }
+
         #region IGroupDataProvider Members
 
         public LibreMetaverse.UUID CreateGroup(GroupRequestID requestID, string name, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish, LibreMetaverse.UUID founderID)
@@ -215,11 +251,34 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public void UpdateGroup(GroupRequestID requestID, LibreMetaverse.UUID groupID, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish)
         {
-            if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.ChangeIdentity))
-            {
-                m_log.WarnFormat("[GROUPS]: {0} No permission to change group options", requestID.AgentID);
+            // The viewer's meaning of the powers (roles_constants.h): ChangeIdentity is the charter, insignia, "show in group list", "publish on
+            // the web" and "mature"; ChangeOptions (GP_MEMBER_OPTIONS) is open enrollment and the signup fee. A request that changes a field its
+            // sender may not change has that field left as it was, and the rest applies.
+            GroupRecord stored = GetGroupRecord(requestID, groupID, null);
+            if (stored == null)
                 return;
+
+            bool identityChanged = charter != stored.Charter || showInList != stored.ShowInList || insigniaID != stored.GroupPicture
+                || allowPublish != stored.AllowPublish || maturePublish != stored.MaturePublish;
+            bool optionsChanged = membershipFee != stored.MembershipFee || openEnrollment != stored.OpenEnrollment;
+
+            if (identityChanged && !TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.ChangeIdentity))
+            {
+                m_log.WarnFormat("[GROUPS]: {0} No permission to change the identity of group {1}", requestID.AgentID, groupID);
+                charter = stored.Charter; showInList = stored.ShowInList; insigniaID = stored.GroupPicture;
+                allowPublish = stored.AllowPublish; maturePublish = stored.MaturePublish;
+                identityChanged = false;
             }
+
+            if (optionsChanged && !TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.ChangeOptions))
+            {
+                m_log.WarnFormat("[GROUPS]: {0} No permission to change the enrollment options of group {1}", requestID.AgentID, groupID);
+                membershipFee = stored.MembershipFee; openEnrollment = stored.OpenEnrollment;
+                optionsChanged = false;
+            }
+
+            if (!identityChanged && !optionsChanged)
+                return;
 
             using (ISimpleDB db = GetConnection())
             {
@@ -480,36 +539,59 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public void UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
             string name, string description, string title, ulong powers)
         {
-            if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.RoleProperties))
-            {
-                m_log.WarnFormat("[GROUPS]: {0} No permission to change group roles", requestID.AgentID);
+            // The viewer's meaning (roles_constants.h): RoleProperties changes a role's name, title and description; ChangeActions changes what the
+            // role may do. Each part of a request is applied only when its sender has that power, and only when it is a change.
+            List<GroupRolesData> roles = GetGroupRoles(requestID, groupID);
+            int found = roles.FindIndex(r => r.RoleID == roleID);
+            if (found < 0)
                 return;
+            GroupRolesData stored = roles[found];
+
+            bool dataChanged = (name != null && name != stored.Name) || (description != null && description != stored.Description) || (title != null && title != stored.Title);
+            bool powersChanged = powers != stored.Powers;
+
+            if (dataChanged && !TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.RoleProperties))
+            {
+                m_log.WarnFormat("[GROUPS]: {0} No permission to change the name, title or description of a role of group {1}", requestID.AgentID, groupID);
+                dataChanged = false;
             }
+
+            if (powersChanged && !TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.ChangeActions))
+            {
+                m_log.WarnFormat("[GROUPS]: {0} No permission to change what a role of group {1} may do", requestID.AgentID, groupID);
+                powersChanged = false;
+            }
+
+            if (!dataChanged && !powersChanged)
+                return;
 
             string query = "UPDATE osrole SET RoleID = ?roleID ";
 
             Dictionary<string, object> parms = new Dictionary<string,object>();
 
-            if (name != null)
+            if (dataChanged && name != null)
             {
                 query += ", Name = ?name ";
                 parms.Add("?name", name);
             }
 
-            if (description != null)
+            if (dataChanged && description != null)
             {
                 query += ", Description = ?description ";
                 parms.Add("?description", description);
             }
 
-            if (title != null)
+            if (dataChanged && title != null)
             {
                 query += ", Title = ?title ";
                 parms.Add("?title", title);
             }
 
-            query += ", Powers = ?powers ";
-            parms.Add("?powers", powers);
+            if (powersChanged)
+            {
+                query += ", Powers = ?powers ";
+                parms.Add("?powers", powers);
+            }
             
             query += " WHERE GroupID = ?groupID AND RoleID = ?roleID";
             parms.Add("?groupID", groupID);
@@ -527,6 +609,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.DeleteRole))
             {
                 m_log.WarnFormat("[GROUPS]: {0} No permission to remove group roles", requestID.AgentID);
+                return;
+            }
+
+            // Every member is in the Everyone role, and the group's owners are the Owners role: a group without either has nobody it can be run by.
+            GroupRecord group = GetGroupRecord(requestID, groupID, null);
+            if (group == null || roleID == EVERYONE_ROLEID || roleID == group.OwnerRoleID)
+            {
+                m_log.WarnFormat("[GROUPS]: {0} Cannot remove the Everyone or Owners role of group {1}", requestID.AgentID, groupID);
                 return;
             }
 
@@ -722,12 +812,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             string query
                 = "SELECT COUNT(*) as C " +
                     "FROM osgroupinvite " +
-                    "WHERE GroupID = ?groupID AND RoleID = ?roleID AND AgentID = ?agentID ";
+                    "WHERE GroupID = ?groupID AND RoleID = ?roleID AND AgentID = ?agentID " +
+                    "AND (?days <= 0 OR TMStamp >= DATE_SUB(NOW(), INTERVAL ?days DAY))";
 
             Dictionary<string, object> parms = new Dictionary<string, object>();
             parms.Add("?groupID", GroupID);
             parms.Add("?roleID", RoleID);
             parms.Add("?agentID", AgentID);
+            parms.Add("?days", InviteTtlDays);
 
             using (ISimpleDB db = GetConnection())
             {
@@ -972,11 +1064,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 if (db == null)
                     return null;
 
-                string query =  " SELECT GroupID, RoleID, InviteID, AgentID FROM osgroupinvite" +
+                // Expired is worked out by the database, which stamped the row.
+                string query =  " SELECT GroupID, RoleID, InviteID, AgentID, " +
+                                " (?days > 0 AND TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)) AS Expired FROM osgroupinvite" +
                                 " WHERE osgroupinvite.InviteID = ?inviteID";
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?inviteID", inviteID);
+                parms.Add("?days", InviteTtlDays);
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
                 if (results.Count == 1)
@@ -997,6 +1092,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             inviteInfo.GroupID = new UUID(result["GroupID"]);
             inviteInfo.InviteID = new UUID(result["InviteID"]);
             inviteInfo.RoleID = new UUID(result["RoleID"]);
+            inviteInfo.Expired = result["Expired"] == "1" || String.Equals(result["Expired"], "true", StringComparison.OrdinalIgnoreCase);
 
             return inviteInfo;
         }
@@ -1063,6 +1159,25 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (bypassChecks)
                 return true;
 
+            // Whoever may assign members may not make owners: that is for the owners (they hold every power, so what follows is no bar to them).
+            if (RoleID != EVERYONE_ROLEID)
+            {
+                GroupRecord group = GetGroupRecord(requestID, GroupID, null);
+                if (group == null)
+                    return false;
+                if (RoleID == group.OwnerRoleID)
+                {
+                    using (ISimpleDB db = GetConnection())
+                    {
+                        if (db == null || !IsAgentInRole(db, inviterID, GroupID, group.OwnerRoleID))
+                        {
+                            m_log.WarnFormat("[GROUPS]: {0} Only an owner may give the Owners role of group {1}", inviterID, GroupID);
+                            return false;
+                        }
+                    }
+                }
+            }
+
             if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMember)) 
             {
                 success = true;
@@ -1094,6 +1209,13 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 if (db == null)
                     return;
+
+                // A role is given to a member. (An invitation that carries a role makes the agent a member first, and asks for no check.)
+                if (!bypassChecks && !IsAgentMemberOfGroup(db, AgentID, GroupID))
+                {
+                    m_log.WarnFormat("[GROUPS]: {0} Cannot give a role of group {1} to {2}, who is not a member", inviterID, GroupID, AgentID);
+                    return;
+                }
 
                 if (! IsAgentInRole(db, AgentID, GroupID, RoleID))
                 {
@@ -1605,13 +1727,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 if (db == null)
                     return null;
 
-                string query 
+                string query
                     =   " SELECT GroupID, NoticeID, Timestamp, FromName, Subject, Message, BinaryBucket" +
                         " FROM osgroupnotice" +
                         " WHERE osgroupnotice.NoticeID = ?noticeID";
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?noticeID", noticeID);
+
+                if (NoticeTtlDays > 0)   // a notice past its life is not there
+                {
+                    query += " AND " + NoticeIsInItsLife;
+                    parms.Add("?noticeDays", NoticeTtlDays);
+                }
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
                 if (results.Count == 0)
@@ -1642,6 +1770,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?groupID", GroupID);
+
+                if (NoticeTtlDays > 0)
+                {
+                    query += " AND " + NoticeIsInItsLife;
+                    parms.Add("?noticeDays", NoticeTtlDays);
+                }
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
                 foreach (Dictionary<string, string> result in results)

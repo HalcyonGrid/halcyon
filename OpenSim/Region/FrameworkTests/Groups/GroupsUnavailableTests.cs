@@ -221,6 +221,23 @@ namespace Halcyon.Region.Tests.Groups
             Assert.That(m_provider.TakeConnectionFailure(), Is.False, "and it is said once");
         }
 
+        // ---- the group data update ----
+
+        /// <summary>
+        /// Found by the viewer harness (brief 38): the update sent an empty AgentGroupDataUpdate over UDP just before the real one over the
+        /// event queue. The two are not ordered, so a viewer that handled the empty one last showed no groups for ever. The empty one
+        /// was there to clear what a core stub groups module had put in the list; the stub is gone, and what it also did, refresh the
+        /// client's cache of its group powers, is asked for on its own.
+        /// </summary>
+        [Test]
+        public void TheGroupDataUpdateSendsNoEmptyMembershipListAndStillRefreshesTheClientsPowers()
+        {
+            m_module.SendAgentGroupDataUpdate(m_client);
+
+            Assert.That(m_client.GroupMembershipSent, Is.Empty, "no UDP list that can arrive after the real one");
+            Assert.That(m_client.GroupMembershipRefreshes, Is.GreaterThan(0), "the powers the client keeps for the groups it is in are re-read");
+        }
+
         private void Handle(GridInstantMessage im)
         {
             typeof(FlexiGroupsModule).GetMethod("OnInstantMessage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(m_module, new object[] { m_client, im });
