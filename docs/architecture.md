@@ -24,9 +24,16 @@ The three grid servers are configured by XML files of their own (`UserServer_Con
 [`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
 a region's HTTP listener 9000; Aperture's own default is 8000, the inventory service's are 8004 (viewers) and 8005 (regions, health), and the offline message service's is 8008 (regions, health; never published).
 The admin API (ADR 0019), when a process enables it, has a listener of its own, `127.0.0.1:9701` by default (`[AdminApi]`,
-[configuration.md](configuration.md#adminapi)). It is the only way to administer a process from elsewhere: the remote
-console, the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) and the user server's JWTs are removed (ADR 0019 point 8). The
-simulator, the user server and the grid server host it; the messaging server does not, and is administered at its console.
+[configuration.md](configuration.md#adminapi), usage in [admin-api.md](admin-api.md)). It is the only way to administer a
+process from elsewhere: the remote console, the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) and the user server's JWTs are
+removed (ADR 0019 point 8). The simulator, the user server and the grid server host it; the messaging server does not, and is
+administered at its console. Each process serves the route groups for what it owns (`GET /v1/capabilities`): the user server and a
+standalone simulator `auth`, `tokens` and `console`; the grid server and a grid region `tokens` and `console`, and the
+`console` routes act on the console of the process that answers. The bearer tokens are kept in a store (`token_store`): in the
+process, or, for a grid, in a Valkey or Garnet server that every hosting process shares, so a login on the user server works on every
+region and a revoke is seen by all at once. The console routes are a transition bridge (ADR 0019 amendment): typed routes
+follow in brief 43. The website toolkit's grid manager reaches a region through it
+([website-toolkit/admin-api.md](website-toolkit/admin-api.md)).
 
 ### Who talks to whom
 
@@ -44,6 +51,8 @@ simulator, the user server and the grid server host it; the messaging server doe
 | Simulator, user server → messaging server | XML-RPC (`login_to_simulator`, `logout_of_simulator`, `agent_location`, `region_startup`, `region_shutdown`, `get_presence_info_bulk`, ...) | Presence and message routing. |
 | Region → region | REST under `/agent/<id>/` and `/region/<id>/` on the neighbour's HTTP server, from `RegionClient` | Region crossings, teleports, estate updates between simulators. |
 | Simulator, grid servers, inventory service → MySQL | MySQL | Region and estate stores (`storage_connection_string`, `estate_connection_string`); inventory straight from the core database (`core_connection_string`, `MySqlInventoryPlugin`); the grid servers' own tables. |
+| Operator, website → admin API | HTTP and JSON under `/v1`, on each hosting process's own `[AdminApi]` listener (default `127.0.0.1:9701`), with a bearer token | Administration: `POST /v1/auth/login`, service tokens, `POST /v1/console/commands`, `GET /v1/console/stream`. Plain HTTP unless the listener has a certificate or a proxy terminates TLS. |
+| Simulator, user server, grid server → token store | RESP (StackExchange.Redis) to Valkey or Garnet, when `token_store = "resp"` | Tokens, revocation markers and login-throttle counters, shared by every hosting process; fail closed when it is away (viewers and regions are unaffected). |
 | Simulator, Aperture → WHIP | The WHIP protocol over TCP, through Chattel and `Halcyon.Whip.Client` | Assets. Or local disk, through the same Chattel interface. |
 
 In standalone mode (`gridmode = false`, the default) there are no grid servers: `CommunicationsStartup` builds
@@ -74,7 +83,7 @@ Arrows read "references". Nothing references upward.
 | `Halcyon.Region` | `Halcyon.Framework`, `Halcyon.Physics` | The scene graph, region modules, the viewer client stack, region persistence. **Region references Physics; Physics does not reference Region.** |
 | `Halcyon.Scripting` | `Halcyon.Phlox`, `Halcyon.Region` | Hosts Phlox in a region and implements the LSL API (`LSLSystemAPI.cs`). |
 | `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `OpenSimBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
-| `Halcyon.AdminApi` | `Halcyon.Framework` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store (`Tokens/`: `ITokenStore`, in this process or on a RESP server); the route groups as they are built. A library the simulator, the user server and the grid server host. |
+| `Halcyon.AdminApi` | `Halcyon.Framework` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store (`Tokens/`: `ITokenStore`, in this process or on a RESP server); the route groups: `auth` (login, logout, whoami), `tokens` (service tokens, revoke) and `console` (run a command, stream the output). A library the simulator, the user server and the grid server host. |
 | `Halcyon.UserServer`, `.GridServer`, `.MessagingServer` | `Halcyon.Framework`; the user and grid servers also `Halcyon.AdminApi` | Three executables, no reference to the region or the simulator. |
 | `aperture` | `Chattel`, `Halcyon.Whip.Client` | Own executable; shares no code with the simulator beyond the configuration layer and the health-endpoint files, compiled in as links. |
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |

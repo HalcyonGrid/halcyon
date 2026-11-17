@@ -261,6 +261,9 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 
 ### The RESP server for `token_store = "resp"`
 
+How to run Valkey or Garnet (Docker, Linux, Windows) and an operator's checklist are in
+[admin-api.md](admin-api.md#setting-up-the-token-store); `memory` is for a single instance and cannot be shared by several processes or copies.
+
 The server holds, besides the tokens, each user's **not-valid-before marker**: the record of a revoke-all, which has no expiry.
 If the server loses that key, every token it revoked is valid again. So:
 

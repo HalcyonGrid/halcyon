@@ -84,6 +84,16 @@ simulator on each region server host, and the simulator does not start without `
 Copy `bin/aperture.sample.toml` to `aperture.toml`, set `AdminToken` to the simulator's `aperture_server_caps_token`
 and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the same way.
 
+### Administering a running grid
+
+The remote console and the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) are removed, and so are the JWTs. A running process is
+administered through the **admin API**: HTTP and JSON under `/v1`, on a listener of its own that is **off by default**
+(`[AdminApi] enabled = true`; `127.0.0.1:9701` unless `listen` says otherwise), with bearer tokens that can be revoked at once.
+A grid needs a Valkey or Garnet server for the tokens (`token_store = "resp"`); a single standalone simulator can use the
+default in-process store. [docs/admin-api.md](docs/admin-api.md) has the setup, `curl` and PowerShell examples,
+troubleshooting and an operator's checklist. A grid whose website toolkit used the old remote admin must change its grid
+manager: [docs/website-toolkit/admin-api.md](docs/website-toolkit/admin-api.md) says how.
+
 Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
 `inventory_plugin`, and so on) no longer select anything and are ignored with one warning each at start-up;
 `storage_plugin` is kept and chooses `mysql` (the default) or `null`, and still takes the old DLL names.
@@ -110,7 +120,8 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
-| `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019) |
+| `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019): concepts, token store setup, examples, troubleshooting, operator's checklist |
+| `docs/website-toolkit/` | Recipes for the website toolkit's authors and operators; `admin-api.md` moves its grid manager from the removed remote admin to the admin API |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
 | `docs/developing.md` | Running a grid while you work: the developer grid, one service on the host, the debugger, hot reload |
 | `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
