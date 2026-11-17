@@ -65,7 +65,7 @@ OpenSim/Region/Data/MySQL/MySQLRegionData.cs            | this is an opensim art
 
 # ---- K3: other people's names and protocols -----------------------------------------------
 **                                                      | OpenSimExtra                                      | K3 | the SimulatorFeatures key that viewers read, and the prose that describes it
-**                                                      | (?i)Firestorm(?:'s)?[ ,(]+(?:its |the )?OpenSim  | K3 | the viewer's own name for its build
+**                                                      | (?i)Firestorm(?:'s)?(?: viewer)?[ ,(]+(?:its |the )?OpenSim  | K3 | the viewer's own name for its build
 **                                                      | OpenSim-capable source                            | K3 | the viewer's source, as read
 **                                                      | viewers' OpenSim builds                           | K3 | the viewers' own name for their builds
 docs/developing.md                                      | Preferences, Opensim, Grid Manager                | K3 | a menu name in the viewer
