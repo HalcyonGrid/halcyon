@@ -34,6 +34,12 @@ namespace Halcyon.Security
         public const string AccessRead = "access:read";
         public const string AccessWrite = "access:write";
 
+        /// <summary>The instant-message bridge's links: listing and reading (handoff brief 41).</summary>
+        public const string ImRead = "im:read";
+
+        /// <summary>The instant-message bridge's links: revoking one (handoff brief 41). No route creates a link.</summary>
+        public const string ImWrite = "im:write";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 

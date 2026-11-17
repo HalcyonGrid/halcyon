@@ -34,7 +34,16 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "invreg", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+            Assert.That(declared, Is.EqualTo(new[] { "imrate", "invreg", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+        }
+
+        [Test]
+        public void TheInstantMessageBridgesRateCountersHaveTheirOwnWordNamespaceWithTheIdsItBuilds()
+        {
+            Assert.That(SharedKeys.ImRate.Rule, Is.EqualTo(SharedKeyRule.Word));
+            Assert.That(SharedKeys.ImRate.Key("m-a-abc12345").ToString(), Is.EqualTo("halcyon:imrate:m-a-abc12345"));
+            Assert.That(SharedKeys.ImRate.Key("k-" + new string('x', 64) + "-" + Guid.NewGuid().ToString("N")), Is.Not.Null, "the longest key the bridge builds");
+            Assert.Catch<ArgumentException>(() => SharedKeys.ImRate.Key("f-10.0.0.7"), "an address is hashed first");
         }
 
         [Test]

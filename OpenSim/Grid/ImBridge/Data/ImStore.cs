@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Threading;
@@ -17,6 +18,20 @@ namespace Halcyon.ImBridge.Data
 
     /// <summary>One row of <c>im_links</c>: an avatar and the phone account it is linked to (core upgrade 9).</summary>
     internal sealed record ImLink(Guid AvatarId, string Account, LinkState State, uint CreatedAt, uint? ActivatedAt, uint? LastUsedAt, uint InviteExpiresAt);
+
+    internal enum PendingOutcome
+    {
+        /// <summary>The avatar's row is now a pending link with this account name.</summary>
+        Created,
+
+        /// <summary>The avatar already has a row that is not an expired pending one: <see cref="PendingResult.Existing"/> is it.</summary>
+        AvatarHasLink,
+
+        /// <summary>Another avatar's row holds that account name (draw another).</summary>
+        AccountTaken,
+    }
+
+    internal sealed record PendingResult(PendingOutcome Outcome, ImLink Existing);
 
     /// <summary>An account as the bridge needs it: its name words, and whether the grid's rule says it cannot log in (<see cref="PasswordVerifier.IsBlocked(string, string, string)"/>).</summary>
     internal sealed record AccountInfo(Guid Id, string First, string Last, bool Blocked);
@@ -140,6 +155,72 @@ namespace Halcyon.ImBridge.Data
                     return new AccountInfo(id, reader.GetString(0), reader.GetString(1), blocked);
                 }
             }
+        }
+
+        // ---- pairing (brief 41 stage 1 item 6, session B) ----------------------------------------------------------------------------------------------
+
+        /// <summary>How long after its invite expires a pending row is kept (and can still be activated): the sweep deletes it after this, never before.</summary>
+        public const int PendingGraceSeconds = 120;
+
+        /// <summary>
+        /// Takes the avatar's one row as a pending link with a new invite window, atomically (the avatar id is the primary key, so two copies racing for one avatar make one
+        /// row): <see cref="PendingOutcome.Created"/>, or <see cref="PendingOutcome.AvatarHasLink"/> with the row that was there (an unexpired pending row, an active one or a
+        /// revoked one), or <see cref="PendingOutcome.AccountTaken"/> when another avatar's row holds that account name. A pending row whose invite has run out is replaced.
+        /// </summary>
+        public virtual Task<PendingResult> TryCreatePendingAsync(Guid avatarId, string account, int inviteSeconds, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Gives a pending row a new account name (the invite API said the first was reserved or taken). False when the row is no longer that pending row, or the name is taken.</summary>
+        public virtual Task<bool> ReplacePendingAccountAsync(Guid avatarId, string oldAccount, string newAccount, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Deletes the avatar's pending row with this account (the invite could not be made, or the reply could not be delivered). Never an active or revoked row.</summary>
+        public virtual Task<bool> DeletePendingAsync(Guid avatarId, string account, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>
+        /// Makes a pending row active, for exactly this account: only while its invite has not run out by more than <see cref="PendingGraceSeconds"/>. True when this call did it (a second
+        /// call, from another copy, is false). Sets <c>activatedAt</c> from the database's clock.
+        /// </summary>
+        public virtual Task<bool> ActivateAsync(string account, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Removes the avatar's pending or active row (the resident's <c>unlink</c>); a revoked row stays. True when a row was removed.</summary>
+        public virtual Task<bool> UnlinkAsync(Guid avatarId, string account, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Marks a pending or active link revoked (an operator, or the account-state sweep); the row stays so the phone account's name is not reused. True when this call changed it.</summary>
+        public virtual Task<bool> RevokeAsync(Guid avatarId, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Deletes the pending rows whose invite ran out more than <see cref="PendingGraceSeconds"/> ago (idempotent: any number of copies may run it); returns how many this call deleted.</summary>
+        public virtual Task<int> SweepExpiredPendingAsync(CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>Links a page at a time in avatar-id order, optionally of one state, for the operator's list; one more than <paramref name="take"/> is returned so the caller knows whether there is a next page.</summary>
+        public virtual Task<IReadOnlyList<ImLink>> ListLinksAsync(LinkState? state, int skip, int take, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>The ids of active links after <paramref name="after"/> in id order, at most <paramref name="take"/> (the account-state sweep walks them in batches).</summary>
+        public virtual Task<IReadOnlyList<Guid>> ListActiveAvatarsAsync(Guid after, int take, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
         }
 
         /// <summary>Records that an IM crossed the bridge for this avatar's link, with the database's clock.</summary>

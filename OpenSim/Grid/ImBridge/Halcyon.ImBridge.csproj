@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ServiceHost/Halcyon.ServiceHost.csproj" />
+    <ProjectReference Include="../../../InWorldz/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

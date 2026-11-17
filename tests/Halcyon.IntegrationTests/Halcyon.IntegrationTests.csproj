@@ -46,6 +46,12 @@
     <Compile Include="../Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
   </ItemGroup>
 
+  <!-- The instant-message bridge's stand-ins for the grid (user server, grid server, a region) and the XMPP server's invite API, so two copies of the bridge can be run in process against the real MySQL (ImPairingDatabaseTests). -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ImBridge.Tests/FakeGrid.cs" Link="Shared/ImBridge/FakeGrid.cs" />
+    <Compile Include="../Halcyon.ImBridge.Tests/FakeInviteApi.cs" Link="Shared/ImBridge/FakeInviteApi.cs" />
+  </ItemGroup>
+
   <!-- The viewer tests' balancer stand-in, used here for the offline message service's two copies. -->
   <ItemGroup>
     <Compile Include="../Halcyon.ViewerTests/RoundRobinProxy.cs" Link="Shared/RoundRobinProxy.cs" />
