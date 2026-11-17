@@ -121,8 +121,6 @@ namespace OpenSim
             m_log.Info("====================================================================");
             m_log.Info("========================= STARTING HALCYON =========================");
             m_log.Info("====================================================================");
-            m_log.InfoFormat("[HALCYON MAIN]: Running in {0} mode",
-                             (ConfigurationSettings.Standalone ? "sandbox" : "grid"));
             m_log.InfoFormat("GC: Server mode: {0}, {1}", GCSettings.IsServerGC.ToString(), GCSettings.LatencyMode.ToString());
             //m_log.InfoFormat("[HALCYON MAIN]: GC Is Server GC: {0}", GCSettings.IsServerGC.ToString());
             // http://msdn.microsoft.com/en-us/library/bb384202.aspx
@@ -433,22 +431,6 @@ namespace OpenSim
             m_console.Commands.AddCommand("region", false, "Add-InventoryHost",
                                           "Add-InventoryHost <host>",
                                           String.Empty, RunCommand);
-
-            if (ConfigurationSettings.Standalone)
-            {
-                m_console.Commands.AddCommand("region", false, "create user",
-                                              "create user [<first> [<last> [<pass> [<x> <y> [<email>]]]]]",
-                                              "Create a new user", HandleCreateUser);
-
-                m_console.Commands.AddCommand("region", false, "reset user password",
-                                              "reset user password [<first> [<last> [<password>]]]",
-                                              "Reset a user password", HandleResetUserPassword);
-
-                m_console.Commands.AddCommand("region", false, "show password-stats",
-                                              "show password-stats",
-                                              "Show how many accounts have an Argon2id password hash, how many only the legacy one, and how many are blocked",
-                                              HandleShowPasswordStats);
-            }
 
             m_console.Commands.AddCommand("region", false, "get script status",
                                           "get script status [itemid]",
@@ -836,52 +818,6 @@ namespace OpenSim
             m_console.Notice(String.Format("Currently selected region is {0}", regionName));
             m_console.DefaultPrompt = String.Format("Region ({0}) ", regionName);
             m_console.ConsoleScene = m_sceneManager.CurrentScene;
-        }
-
-        /// <summary>
-        /// Execute switch for some of the create commands
-        /// </summary>
-        /// <param name="args"></param>
-        private void HandleCreateUser(string module, string[] cmd)
-        {
-            if (ConfigurationSettings.Standalone)
-            {
-                CreateUser(cmd);
-            }
-            else
-            {
-                m_console.Notice("Create user is not available in grid mode, use the user server.");
-            }
-        }
-
-        /// <summary>
-        /// Execute switch for some of the reset commands
-        /// </summary>
-        /// <param name="args"></param>
-        protected void HandleResetUserPassword(string module, string[] cmd)
-        {
-            if (ConfigurationSettings.Standalone)
-            {
-                ResetUserPassword(cmd);
-            }
-            else
-            {
-                m_console.Notice("Reset user password is not available in grid mode, use the user-server.");
-            }
-        }
-
-        /// <summary>The state of the migration to Argon2id (ADR 0021); the user server has the same command in grid mode.</summary>
-        protected void HandleShowPasswordStats(string module, string[] cmd)
-        {
-            UserProfileManager users = m_commsManager.UserAdminService as UserProfileManager;
-            if (users == null)
-            {
-                m_console.Notice("Password statistics are kept by the user server.");
-                return;
-            }
-
-            Halcyon.Security.PasswordStats stats = users.GetPasswordStats();
-            m_console.Notice(stats == null ? "The password statistics could not be read from the user database." : stats.ToString() + ".");
         }
 
         /// <summary>
@@ -1385,78 +1321,6 @@ namespace OpenSim
                                             });
 
             return report;
-        }
-
-        /// <summary>
-        /// Create a new user
-        /// </summary>
-        /// <param name="cmdparams">string array with parameters: firstname, lastname, password, locationX, locationY, email</param>
-        protected void CreateUser(string[] cmdparams)
-        {
-            string firstName;
-            string lastName;
-            string password;
-            string email;
-            uint regX = 1000;
-            uint regY = 1000;
-
-            if (cmdparams.Length < 3)
-                firstName = MainConsole.Instance.CmdPrompt("First name", "Default");
-            else firstName = cmdparams[2];
-
-            if (cmdparams.Length < 4)
-                lastName = MainConsole.Instance.CmdPrompt("Last name", "User");
-            else lastName = cmdparams[3];
-
-            if (cmdparams.Length < 5)
-                password = MainConsole.Instance.PasswdPrompt("Password");
-            else password = cmdparams[4];
-
-            if (cmdparams.Length < 6)
-                regX = Convert.ToUInt32(MainConsole.Instance.CmdPrompt("Start Region X", regX.ToString()));
-            else regX = Convert.ToUInt32(cmdparams[5]);
-
-            if (cmdparams.Length < 7)
-                regY = Convert.ToUInt32(MainConsole.Instance.CmdPrompt("Start Region Y", regY.ToString()));
-            else regY = Convert.ToUInt32(cmdparams[6]);
-
-            if (cmdparams.Length < 8)
-                email = MainConsole.Instance.CmdPrompt("Email", String.Empty);
-            else email = cmdparams[7];
-
-            if (null == m_commsManager.UserService.GetUserProfile(firstName, lastName))
-            {
-                m_commsManager.UserAdminService.AddUser(firstName, lastName, password, email, regX, regY);
-            }
-            else
-            {
-                m_log.ErrorFormat("[CONSOLE]: A user with the name {0} {1} already exists!", firstName, lastName);
-            }
-        }
-
-        /// <summary>
-        /// Reset a user password.
-        /// </summary>
-        /// <param name="cmdparams"></param>
-        private void ResetUserPassword(string[] cmdparams)
-        {
-            string firstName;
-            string lastName;
-            string newPassword;
-
-            if (cmdparams.Length < 4)
-                firstName = MainConsole.Instance.CmdPrompt("First name");
-            else firstName = cmdparams[3];
-
-            if (cmdparams.Length < 5)
-                lastName = MainConsole.Instance.CmdPrompt("Last name");
-            else lastName = cmdparams[4];
-
-            if (cmdparams.Length < 6)
-                newPassword = MainConsole.Instance.PasswdPrompt("New password");
-            else newPassword = cmdparams[5];
-
-            m_commsManager.UserAdminService.ResetUserPassword(firstName, lastName, newPassword);
         }
 
         protected void SavePrimsXml2(string module, string[] cmdparams)

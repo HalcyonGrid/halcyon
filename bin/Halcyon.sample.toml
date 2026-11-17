@@ -21,6 +21,12 @@
 #   [Startup] asset_database, AssetCache, clientstack_plugin
 #   [StandAlone] inventory_plugin, userDatabase_plugin, asset_plugin
 #   [Inventory] inventory_plugin
+#
+# Standalone mode is removed (ADR 0040): the simulator is always a region of a grid (docs/developing.md). The settings that only it
+# read are ignored with one warning each: [Startup] gridmode = true, [StandAlone] accounts_authenticate, welcome_message,
+# inventory_connection_string, user_source, asset_source, map_server_uri, profile_server_uri and dump_assets_to_file, [Network] default_location_x and default_location_y,
+# and [Modules] UserServices = "LocalUserServicesConnector". [Startup] gridmode = false stops the simulator at start-up.
+# The library's three keys moved from [StandAlone] to [Library], below.
 
 [Startup]
     # Set this to true if you want to log crashes to disk
@@ -42,12 +48,6 @@
     # URLs that you don't want going through the proxy such as servers
     # inside your firewall, separate patterns with a ';'
     #HttpProxyExceptions = ".mydomain.com;localhost"
-
-    # Set this to true if you are connecting your Halcyon regions to an
-    #  already running set of grid servers.
-    # Set this to false if you are running Halcyon in standalone mode for
-    #  testing and/or evaluation.
-    #gridmode = false
 
     # This specifies what form of control console the region will support.
     # Options are:
@@ -229,7 +229,7 @@
     #InterregionComms = "RESTComms"
 
 # How account passwords are stored and checked (ADR 0021, docs/security.md). Argon2id; every key has a default. Read by the
-#  user server (grid mode) and by the simulator (standalone mode); the grid's logins are checked on the user server.
+#  user server, which checks the grid's logins.
 #[Security]
     # The cost of one password check. The defaults are OWASP's minimum recommendation: about 100 ms and 19 MiB each.
     #  A higher cost is applied to an account the next time it logs in.
@@ -305,25 +305,11 @@
     # Must match [InventoryServer] token in inventoryserver.toml. Anyone who knows it can register a capability for any agent.
     #token = ""
 
-[StandAlone]
-    # StandAlone is often used for simple test setups with one region.
-    # Provide information to a standalone boot.
-    # If gridmode is true you should be looking in the various xml config files,
-    #  such as the UserServer_Config.xml
-
-    accounts_authenticate = false
-    welcome_message = "Welcome to Halcyon"
-
-    asset_source = "whip://password@localhost:32700"
-
-    user_source = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;"
-
+[Library]
     # Sets the name of the library folder that is common to all users.
-    # Overridden by the User Server when running in grid mode. If you are
-    #  running in grid mode, please set the library_name attribute in UserServer_Config.xml
     # WARNING: Using any other value than "Library" is going to cause language
     #  translation issues in the viewers.
-    # Default is "InWorldz Library"
+    # (These three keys were in [StandAlone]; a file that still has them there is read, with one warning each.)
     LibraryName = "Library"
 
     # Specifies the location and filename of the default inventory library
@@ -336,20 +322,10 @@
     # Setting is optional. Default is ./assets/AssetSets.xml
     AssetSetsXMLFile="./assets/AssetSets.xml"
 
-    dump_assets_to_file = false
-
-    # Standalone-only HTTP server URIs.
-    map_server_uri = "http://192.168.147.100/map/"
-    profile_server_uri = "http://192.168.147.100/profile/[AGENT_NAME]"
-
-
 [Network]
-    # This is the block used to configure a region that is going to connect to
-    #  a grid, aka when gridmode = true
+    # This is the block used to configure a region that connects to a grid.
 
     http_listener_port = 9000
-    default_location_x = 1000
-    default_location_y = 1000
     hostname = "192.168.147.100"
 
     # ssl config: Experimental!  The auto https config only really works for
@@ -556,7 +532,7 @@
     # Client launcher scripts and third-party clients make use of this to
     # autoconfigure the client and to provide a nice user experience. If you
     # want to facilitate that, you should configure the settings here according
-    # to your grid or standalone setup.
+    # to your grid.
     #
     # See http://opensimulator.org/wiki/GridInfo
 
@@ -564,7 +540,7 @@
     login = "http://192.168.147.100:9000/"
 
     # long grid name: the long name of your grid
-    gridname = "Standalone Halcyon Grid"
+    gridname = "Halcyon Grid"
 
     # short grid name: the short name of your grid
     gridnick = "halcyon"
@@ -670,9 +646,6 @@
 
 [Profile]
     ProfileConnString = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=5;"
-
-[Modules]
-    UserServices = "LocalUserServicesConnector"
 
 # The script engine's section is ["InWorldz.Phlox"] (the name must be quoted: it contains a dot). Every key has a default;
 # the full list is in docs/configuration.md. It is shown commented out because the defaults are what most grids want.

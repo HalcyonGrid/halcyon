@@ -125,7 +125,6 @@ namespace Halcyon.Physics
         private short _framesSinceLastFpsCalc = 0;
         private volatile float _currFps = 60.0f;
 
-        private bool _gridmode = true;
 
         private uint _lastStepErrorLog;
         private int _assertFailuresSeen;
@@ -345,10 +344,6 @@ namespace Halcyon.Physics
             m_log.Info("[Halcyon.Physics] Creating Jolt scene");
 
             _limits = ReadSettings(config);
-
-            Halcyon.Configuration.IConfig startupcfg = config == null ? null : config.Configs["Startup"];
-            if (startupcfg != null)
-                _gridmode = startupcfg.GetBoolean("gridmode", false);
 
             _world = new JoltWorld(_limits);
             _assertFailuresSeen = JoltWorld.AssertFailures;

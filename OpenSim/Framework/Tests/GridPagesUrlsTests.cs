@@ -132,7 +132,7 @@ namespace OpenSim.Framework.Tests
         public void TheRestReplyIsWellFormedWhenAValueHoldsAnAmpersandAndIsUnchangedForTheOthers()
         {
             GridInfoService service = new GridInfoService(Config(
-                "[Startup]\ngridmode = true\n[GridInfo]\ngridname = \"Tom & Jerry <Grid>\"\nlogin = \"http://login.example:8002/\"\nabout = \"http://about.example/?a=1&b=2\"\n"));
+                "[GridInfo]\ngridname = \"Tom & Jerry <Grid>\"\nlogin = \"http://login.example:8002/\"\nabout = \"http://about.example/?a=1&b=2\"\n"));
 
             string reply = service.RestGetGridInfoMethod(null, null, null, null, null);
 
@@ -148,7 +148,7 @@ namespace OpenSim.Framework.Tests
         public void GetGridInfoCarriesThePageUrlsOnlyForTheKeysTheGridDidNotSet()
         {
             GridInfoService service = new GridInfoService(Config(
-                "[Startup]\ngridmode = true\n[GridInfo]\nlogin = \"http://login.example:8002/\"\nhelp = \"http://toolkit.example/help\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
+                "[GridInfo]\nlogin = \"http://login.example:8002/\"\nhelp = \"http://toolkit.example/help\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
 
             XmlDocument document = new XmlDocument();
             document.LoadXml(service.RestGetGridInfoMethod(null, null, null, null, null));
@@ -165,7 +165,7 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void GetGridInfoPublishesNoPageUrlWithoutAPublicUrl()
         {
-            GridInfoService service = new GridInfoService(Config("[Startup]\ngridmode = true\n[GridInfo]\nlogin = \"http://login.example:8002/\"\n"));
+            GridInfoService service = new GridInfoService(Config("[GridInfo]\nlogin = \"http://login.example:8002/\"\n"));
 
             XmlDocument document = new XmlDocument();
             document.LoadXml(service.RestGetGridInfoMethod(null, null, null, null, null));
@@ -178,7 +178,7 @@ namespace OpenSim.Framework.Tests
         public void TheXmlRpcReplyCarriesTheSameKeys()
         {
             GridInfoService service = new GridInfoService(Config(
-                "[Startup]\ngridmode = true\n[GridInfo]\nlogin = \"http://login.example:8002/\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
+                "[GridInfo]\nlogin = \"http://login.example:8002/\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
 
             System.Collections.Hashtable data = (System.Collections.Hashtable)service.XmlRpcGridInfoMethod(null, null).Value;
 

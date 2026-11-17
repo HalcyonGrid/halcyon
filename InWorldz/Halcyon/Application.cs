@@ -99,7 +99,6 @@ namespace OpenSim
             configSource.AddSwitch("Startup", "save_crashes");
             configSource.AddSwitch("Startup", "crash_dir");
 
-            configSource.AddConfig("StandAlone");
             configSource.AddConfig("Network");
 
             return configSource;

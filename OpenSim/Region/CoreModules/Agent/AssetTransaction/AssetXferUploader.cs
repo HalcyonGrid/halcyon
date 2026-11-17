@@ -48,7 +48,6 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
         private bool m_createItem = false;
         private uint m_createItemCallback = 0;
         private string m_description = String.Empty;
-        private bool m_dumpAssetToFile;
         private bool m_finished = false;
         private string m_name = String.Empty;
         private bool m_storeLocal;
@@ -70,10 +69,9 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
         public delegate void UploadCompleteDelegate(AssetBase asset);
         private UploadCompleteDelegate m_assetUploadedDelegate = null;
 
-        public AssetXferUploader(AgentAssetTransactions transactions, bool dumpAssetToFile)
+        public AssetXferUploader(AgentAssetTransactions transactions)
         {
             m_userTransactions = transactions;
-            m_dumpAssetToFile = dumpAssetToFile;
             m_lastAccess = DateTime.Now;
         }
 
@@ -235,32 +233,9 @@ namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
             ourClient.SendAssetUploadCompleteMessage(m_asset.Type, true, m_asset.FullID);
             m_log.DebugFormat("[ASSET TRANSACTIONS]: Uploaded asset data for transaction {0}", TransactionID);
 
-            if (m_dumpAssetToFile)
-            {
-                DateTime now = DateTime.Now;
-                string filename =
-                    String.Format("{6}_{7}_{0:d2}{1:d2}{2:d2}_{3:d2}{4:d2}{5:d2}.dat", now.Year, now.Month, now.Day,
-                                  now.Hour, now.Minute, now.Second, m_asset.Name, m_asset.Type);
-                SaveAssetToFile(filename, m_asset.Data);
-            }
-
             // Callback to the completion delegate if defined.
             if (m_assetUploadedDelegate != null)
                 TriggerWhenUploadComplete(m_assetUploadedDelegate);
-        }
-
-        private void SaveAssetToFile(string filename, byte[] data)
-        {
-            string assetPath = "UserAssets";
-            if (!Directory.Exists(assetPath))
-            {
-                Directory.CreateDirectory(assetPath);
-            }
-            FileStream fs = File.Create(Path.Combine(assetPath, filename));
-            BinaryWriter bw = new BinaryWriter(fs);
-            bw.Write(data);
-            bw.Close();
-            fs.Close();
         }
 
         public void RequestCreateInventoryItem(IClientAPI remoteClient, UUID transactionID, UUID folderID,

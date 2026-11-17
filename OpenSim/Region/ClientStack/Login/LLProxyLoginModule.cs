@@ -71,7 +71,6 @@ namespace OpenSim.Client.Linden
         private List<Scene> m_scenes = new List<Scene>();
         private Scene m_firstScene;
         private string _gridSendKey;
-        private bool m_enabled = false; // Module is only enabled if running in grid mode
 
         #region IRegionModule Members
 
@@ -80,12 +79,6 @@ namespace OpenSim.Client.Linden
             if (m_firstScene == null)
             {
                 m_firstScene = scene;
-
-                IConfig startupConfig = source.Configs["Startup"];
-                if (startupConfig != null)
-                {
-                    m_enabled = startupConfig.GetBoolean("gridmode", false);
-                }
 
                 IConfig netConfig = source.Configs["Network"];
 
@@ -98,16 +91,10 @@ namespace OpenSim.Client.Linden
                     throw new Exception("LLProxyLoginModule: Network configuration not found");
                 }
 
-                if (m_enabled)
-                {
-                    AddHttpHandlers();
-                }
+                AddHttpHandlers();
             }
 
-            if (m_enabled)
-            {
-                AddScene(scene);
-            }
+            AddScene(scene);
         }
 
         public void PostInitialize()

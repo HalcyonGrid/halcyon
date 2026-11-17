@@ -37,23 +37,24 @@ namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
 
         public void Initialize(Halcyon.Configuration.IConfigSource source)
         {
-            //read our connection string 
-            IConfig userConfig = source.Configs["UserService"];
-
-            string connString = String.Empty;
-
-            if (userConfig != null)
-            {
-                connString = userConfig.GetString("ConnectionString", String.Empty);
-            }
-
-            if (String.IsNullOrEmpty(connString))
-            {
-                userConfig = source.Configs["StandAlone"];
-                connString = userConfig.GetString("user_source", String.Empty);
-            }
+            string connString = ConnectionStringFrom(source);
 
             _connFactory = new ConnectionFactory("MySQL", connString);
+        }
+
+        /// <summary>
+        /// The database that holds the friends: <c>[UserService] ConnectionString</c> if set, else the core database a grid region already has
+        /// (<c>[Startup] core_connection_string</c>; it was <c>[StandAlone] user_source</c> before standalone mode was removed, ADR 0040).
+        /// </summary>
+        public static string ConnectionStringFrom(IConfigSource source)
+        {
+            IConfig userConfig = source.Configs["UserService"];
+            string connString = userConfig == null ? String.Empty : userConfig.GetString("ConnectionString", String.Empty);
+            if (!String.IsNullOrEmpty(connString))
+                return connString;
+
+            IConfig startupConfig = source.Configs["Startup"];
+            return startupConfig == null ? String.Empty : startupConfig.GetString("core_connection_string", String.Empty);
         }
 
         public void Close()

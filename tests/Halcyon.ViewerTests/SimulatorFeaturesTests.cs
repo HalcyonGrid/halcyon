@@ -59,7 +59,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     Assert.That(features.ContainsKey(absent), Is.False, absent);
 
                 OSDMap extras = (OSDMap)features["OpenSimExtras"];
-                Assert.That(extras["GridName"].AsString(), Is.EqualTo("Standalone Halcyon Grid"), "from [GridInfo] gridname in the sample");
+                Assert.That(extras["GridName"].AsString(), Is.EqualTo("Halcyon Grid"), "from [GridInfo] gridname in the sample");
                 Assert.That(extras["GridNick"].AsString(), Is.EqualTo("halcyon"));
                 Assert.That(extras.ContainsKey("search-server-url"), Is.True);
                 Assert.That(extras.ContainsKey("map-server-url"), Is.True);

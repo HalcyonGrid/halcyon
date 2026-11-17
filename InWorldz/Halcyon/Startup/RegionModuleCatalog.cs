@@ -79,7 +79,6 @@ namespace OpenSim
             new RegionModuleEntry("OpenSim.Region.CoreModules.Capabilities.SimulatorFeaturesModule", typeof(OpenSim.Region.CoreModules.Capabilities.SimulatorFeaturesModule)),
             new RegionModuleEntry("PlusParcelModule", typeof(OpenSim.Region.CoreModules.Plus.PlusParcelModule)),
             new RegionModuleEntry("UrlModule", typeof(OpenSim.Region.CoreModules.Scripting.LSLHttp.UrlModule)),
-            new RegionModuleEntry("LocalUserServicesConnector", typeof(OpenSim.Region.CoreModules.ServiceConnectors.User.LocalUserServicesConnector)),
             new RegionModuleEntry("RemoteUserServicesConnector", typeof(OpenSim.Region.CoreModules.ServiceConnectors.User.RemoteUserServicesConnector)),
             new RegionModuleEntry("EnvironmentModule", typeof(OpenSim.Region.CoreModules.World.LightShare.EnvironmentModule)),
             new RegionModuleEntry("MoapModule", typeof(OpenSim.Region.CoreModules.World.Media.Moap.MoapModule)),
@@ -106,7 +105,6 @@ namespace OpenSim
         public static readonly Type[] LegacyRegionModules =
         {
             typeof(OpenSim.Client.Linden.LLProxyLoginModule),
-            typeof(OpenSim.Client.Linden.LLStandaloneLoginModule),
             typeof(OpenSim.Region.CoreModules.Agent.AssetTransaction.AssetTransactionModule),
             typeof(OpenSim.Region.CoreModules.Agent.BotManager.BotManager),
             typeof(OpenSim.Region.CoreModules.Agent.IPBan.IPBanModule),

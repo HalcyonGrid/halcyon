@@ -13,8 +13,8 @@ using OpenSim.Framework.Communications;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// Where the admin API's login finds accounts: the user data layer of the process (the user server's, or a standalone
-    /// simulator's), through four calls, the estate roles of an account and the scopes it was granted (ADR 0036). Built from a
+    /// Where the admin API's login finds accounts: the user data layer of the process (the user server's),
+    /// through four calls, the estate roles of an account and the scopes it was granted (ADR 0036). Built from a
     /// <see cref="UserProfileManager"/> by <see cref="From"/>; tests give it accounts in memory with the real password verifier.
     /// </summary>
     public sealed class AdminAccounts

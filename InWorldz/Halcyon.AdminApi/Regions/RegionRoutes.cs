@@ -21,7 +21,7 @@ namespace Halcyon.AdminApi.Regions
     /// nothing about running regions (brief 43's <c>/v1/running-regions</c> is a process's own and never confused with a row). Create, read, search, update and delete a
     /// definition; <c>GET /v1/regions/by-port/{port}</c>, which a region process uses to read its own (and which can answer as the website toolkit's region XML,
     /// <c>?format=regionxml</c>); and <c>POST /v1/regions/{id}/tokens</c>, which makes the <c>region:self</c> token such a process holds. Served wherever <c>auth</c> is
-    /// (the user server, a standalone simulator), by <see cref="AdminApiHosting.AccessGroups"/>.
+    /// (the user server), by <see cref="AdminApiHosting.AccessGroups"/>.
     ///
     /// <para><b>The scopes.</b> <c>regions:read</c> reads, <c>regions:write</c> writes; <c>region:self</c> (never a login's, never in a service token made through
     /// <c>POST /v1/tokens</c>) reads the definitions of <b>one port</b> and nothing else: its token carries the port (<see cref="PrincipalDocument.RegionPort"/>) and

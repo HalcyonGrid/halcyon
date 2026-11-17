@@ -38,7 +38,6 @@ using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Communications.Local;
 using System.Threading.Tasks;
 
 namespace OpenSim.Region.Communications.OGS1

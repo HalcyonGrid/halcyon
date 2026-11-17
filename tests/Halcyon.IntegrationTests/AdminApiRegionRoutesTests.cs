@@ -29,7 +29,7 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// The region definition routes of <c>/v1/regions</c> (ADR 0020 point 2, handoff brief 11 stage 2) over the real core database (core upgrade 8) and an in-process listener,
-    /// served by the same hosting callback the user server and the standalone simulator use (<see cref="AdminApiHosting.AccessGroups"/>): create, read, search, update and
+    /// served by the same hosting callback the user server uses (<see cref="AdminApiHosting.AccessGroups"/>): create, read, search, update and
     /// delete a definition; the three collision rules (name, location, external host and UDP port) including two requests at once; <c>by-port</c>, as JSON and as the website
     /// toolkit's region XML, for a login's token and for a <c>region:self</c> token that reads its own port only; making and revoking that token; and the two loaders reading
     /// the API (<c>region_info_source = "adminapi"</c> and the web loader with its header).

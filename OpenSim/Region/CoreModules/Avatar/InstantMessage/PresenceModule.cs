@@ -43,7 +43,6 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private bool m_Enabled = false;
-        private bool m_Gridmode = false;
 
         private List<Scene> m_Scenes = new List<Scene>();
 
@@ -68,15 +67,10 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
                             "PresenceModule")
                         return;
 
-                    cnf = config.Configs["Startup"];
-                    if (cnf != null)
-                        m_Gridmode = cnf.GetBoolean("gridmode", false);
-
                     m_Enabled = true;
                 }
 
-                if (m_Gridmode)
-                    NotifyMessageServerOfStartup(scene);
+                NotifyMessageServerOfStartup(scene);
 
                 m_Scenes.Add(scene);
             }
@@ -94,7 +88,7 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
 
         public void Close()
         {
-            if (!m_Gridmode || !m_Enabled)
+            if (!m_Enabled)
                 return;
 
             if (OnPresenceChange != null)

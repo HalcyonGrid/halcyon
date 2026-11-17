@@ -32,7 +32,7 @@ using LibreMetaverse;
 namespace OpenSim.Framework
 {
     /// <summary>
-    /// Sandbox mode region comms listener.  There is one of these per region
+    /// The region comms listener of the local grid services.  There is one of these per region
     /// </summary>
     public class RegionCommsListener : IRegionCommsListener
     {

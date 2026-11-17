@@ -267,7 +267,6 @@ namespace OpenSim.Framework
         public ConfigurationMember configMember;
         public string DataStore = String.Empty;
         public string RegionFile = String.Empty;
-        public bool isSandbox = false;
         private EstateSettings m_estateSettings;
         private RegionSettings m_regionSettings;
         //private IConfigSource m_configSource = null;

@@ -129,8 +129,7 @@ namespace Halcyon.IntegrationTests
             string logs = Logs(simulator, grid);
             Assert.That(RegionIsInGridDatabase(regionId), Is.True, "The region never appeared in the grid server's regions table.\n" + logs);
 
-            // A standalone simulator keeps its region in the same table, so also check that it went
-            // through the grid server.
+            // The region reached the grid server, not only the table.
             Assert.That(simulator.Output(), Does.Contain("successfully registered with grid at http://127.0.0.1:" + grid.Endpoints.GridServerPort), logs);
 
             // The grid server calls this on regions, so it has to keep answering exactly as before.

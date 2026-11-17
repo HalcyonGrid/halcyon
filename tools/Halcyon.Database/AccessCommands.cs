@@ -16,8 +16,8 @@ namespace Halcyon.Database
     /// <para>They are <b>not</b> subject to the API's no-escalation rule (whoever has the database credentials already has everything),
     /// not even <c>last_holder</c>: a removal that leaves a scope with no holder prints a warning and goes ahead, because this is the way
     /// to fix a grid that lost every holder of a scope. They log what they did, one line per change in the shape of the API's audit lines
-    /// (the operator is <c>database</c>), and a removal revokes: the tool has no token store connection of its own (a standalone simulator's
-    /// store is in its memory), so it <b>records the revocation in <c>adminapi_pending_revocations</c></b> (core upgrade 4) and every process that
+    /// (the operator is <c>database</c>), and a removal revokes: the tool has no token store connection of its own (a user server's memory token store is
+    /// in its process, out of reach), so it <b>records the revocation in <c>adminapi_pending_revocations</c></b> (core upgrade 4) and every process that
     /// hosts the API collects recorded revocations on a timer, within about ten seconds, and at start-up.</para>
     ///
     /// <para>Nothing here prints a password. An avatar's name is not echoed either: accounts are named by id in the output.</para>

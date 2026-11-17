@@ -141,6 +141,62 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
+        /// Standalone mode is removed (ADR 0040): <c>gridmode = false</c>, from the file, the environment or the command line, stops the process at
+        /// start-up with exit code 1 and a reason that names the setting and the docs, before any region exists.
+        /// </summary>
+        [Test]
+        public void TheSimulatorRefusesToStartInStandaloneModeFromTheFile()
+        {
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("gridmode", false), TestGrid.UniqueRegionX());
+
+            AssertRefusedForStandaloneMode();
+        }
+
+        [Test]
+        public void TheSimulatorRefusesToStartInStandaloneModeFromTheEnvironment()
+        {
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), regionX: TestGrid.UniqueRegionX(),
+                environment: new Dictionary<string, string> { ["HALCYON__STARTUP__GRIDMODE"] = "false" });
+
+            AssertRefusedForStandaloneMode();
+        }
+
+        [Test]
+        public void TheSimulatorRefusesToStartInStandaloneModeFromTheCommandLine()
+        {
+            m_simulator = m_grid.StartSimulator(ChildProcess.FreeTcpPort(), Guid.NewGuid(), null, config => config.Configs["Startup"].Set("gridmode", true), TestGrid.UniqueRegionX(),
+                arguments: new[] { "--gridmode=false" });
+
+            AssertRefusedForStandaloneMode();
+        }
+
+        private void AssertRefusedForStandaloneMode()
+        {
+            Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(120)), Is.True, "The simulator kept running.\n" + m_simulator.OutputTail());
+            Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
+            string output = m_simulator.Output();
+            Assert.That(output, Does.Contain("[Startup] gridmode = false asks for standalone mode, which is removed (ADR 0040)"), m_simulator.OutputTail());
+            Assert.That(output, Does.Contain("docs/developing.md"), m_simulator.OutputTail());
+            Assert.That(output, Does.Not.Contain("[LOADREGIONS]"), "a region was started: " + m_simulator.OutputTail());
+        }
+
+        /// <summary>The old setting that agrees with what is true now still starts the simulator, with one warning that says why it is ignored.</summary>
+        [Test]
+        public async Task GridModeTrueStillStartsTheSimulatorWithOneWarning()
+        {
+            int httpPort = ChildProcess.FreeTcpPort();
+
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), null, config => config.Configs["Startup"].Set("gridmode", true), TestGrid.UniqueRegionX());
+
+            await m_simulator.WaitForHttp(Live(httpPort), TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
+
+            string output = m_simulator.Output();
+            Assert.That(output, Does.Contain("[Startup] gridmode = \"true\" is ignored: the simulator always runs as a grid region (ADR 0040)"), m_simulator.OutputTail());
+            Assert.That(System.Text.RegularExpressions.Regex.Matches(output, "gridmode = \"true\" is ignored").Count, Is.EqualTo(1), "one warning, not one per layer");
+        }
+
+        /// <summary>
         /// The way a container is run: Halcyon.toml holds no database settings, and every connection string
         /// arrives as a HALCYON__SECTION__KEY environment variable. The simulator has to reach the databases with them.
         /// </summary>

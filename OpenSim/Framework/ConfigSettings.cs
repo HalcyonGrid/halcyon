@@ -36,14 +36,6 @@ namespace OpenSim.Framework
             set { _settingsFile = value; }
         }
 
-        private bool m_standalone;
-
-        public bool Standalone
-        {
-            get { return m_standalone; }
-            set { m_standalone = value; }
-        }
-
         private bool m_see_into_region_from_neighbor;
 
         public bool See_into_region_from_neighbor
@@ -71,46 +63,6 @@ namespace OpenSim.Framework
         {
             get { return m_physicalPrim; }
             set { m_physicalPrim = value; }
-        }
-
-        private bool m_standaloneAuthenticate = false;
-
-        public bool StandaloneAuthenticate
-        {
-            get { return m_standaloneAuthenticate; }
-            set { m_standaloneAuthenticate = value; }
-        }
-
-        private string m_standaloneWelcomeMessage = null;
-
-        public string StandaloneWelcomeMessage
-        {
-            get { return m_standaloneWelcomeMessage; }
-            set { m_standaloneWelcomeMessage = value; }
-        }
-
-        private string m_standaloneInventorySource;
-
-        public string StandaloneInventorySource
-        {
-            get { return m_standaloneInventorySource; }
-            set { m_standaloneInventorySource = value; }
-        }
-
-        private string m_standaloneAssetSource;
-
-        public string StandaloneAssetSource
-        {
-            get { return m_standaloneAssetSource; }
-            set { m_standaloneAssetSource = value; }
-        }
-
-        private string m_standaloneUserSource;
-
-        public string StandaloneUserSource
-        {
-            get { return m_standaloneUserSource; }
-            set { m_standaloneUserSource = value; }
         }
 
         protected string m_storageConnectionString;

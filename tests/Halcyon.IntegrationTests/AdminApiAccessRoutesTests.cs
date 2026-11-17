@@ -25,8 +25,7 @@ namespace Halcyon.IntegrationTests
     /// The access routes of the admin API (ADR 0036 point 9, handoff brief 44 stage B): the role templates, an account's scopes and the holders of a
     /// scope, over the real core database and an in-process listener. The centrepiece is <see cref="NoRequestGrantsOrRemovesAScopeTheCallerLacks"/>:
     /// for every write route, a caller holding every scope but one that the request would grant or remove is refused with 403 and nothing changes.
-    /// The two kinds of host that serve these routes (the user server and the standalone simulator) are in <c>AdminApiHostedRoutesTests</c> and
-    /// <c>AdminApiConsoleTests</c>.
+    /// The host that serves these routes (the user server; a region serves no accounts, ADR 0040) is in <c>AdminApiUserServerAccessTests</c>.
     /// </summary>
     [TestFixture]
     public class AdminApiAccessRoutesTests
