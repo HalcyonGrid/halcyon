@@ -61,6 +61,16 @@ namespace Halcyon.OfflineMessages.Tests
             Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.FromSeconds(9)));
         }
 
+        [TestCase("port")]
+        [TestCase("shutdown_drain_seconds")]
+        public void AMistypedNumberIsAProblemNotADefault(string key)
+        {
+            OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                ("token", "a-long-enough-token-1234"), ("core_connection_string", "Server=db;"), (key, "abc")));
+
+            Assert.That(settings.Problems().Single(), Does.Contain("[OfflineMessages] " + key).And.Contain("whole number"));
+        }
+
         [Test]
         public void TheConnectionStringIsNeverInAProblemSentence()
         {

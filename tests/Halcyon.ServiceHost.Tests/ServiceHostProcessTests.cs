@@ -254,6 +254,18 @@ namespace Halcyon.ServiceHost.Tests
             Assert.That(process.Output(), Does.Not.Contain(Token));
         }
 
+        [TestCase("PORT")]
+        [TestCase("SHUTDOWN_DRAIN_SECONDS")]
+        public void AMistypedNumberIsAFatalLineAndExitCodeOneNotAWarningWithADefault(string key)
+        {
+            ChildProcess process = Start(Toml(ChildProcess.FreeTcpPort()), new Dictionary<string, string> { { "HALCYON__OFFLINEMESSAGES__" + key, "abc" } });
+
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(30)), Is.True, process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(1), process.OutputTail());
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("[OfflineMessages] " + key.ToLowerInvariant() + " is not a whole number"));
+            Assert.That(process.Output(), Does.Not.Contain("using the default"));
+        }
+
         [Test]
         public void EveryProblemIsAFatalLineAndTheExitCodeIsOne()
         {

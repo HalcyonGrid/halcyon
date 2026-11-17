@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Halcyon.Configuration;
 using OpenSim.Framework;
@@ -75,10 +76,30 @@ namespace Halcyon.ServiceHost
                 return;
 
             ListenAddress = config.GetString("listen_address", ListenAddress);
-            Port = config.GetInt("port", Port);
+            Port = ReadInt(config, "port", Port);
             Token = ReadSecret(config, "token", Token);
             PreviousToken = ReadSecret(config, "token_previous", PreviousToken);
-            ShutdownDrain = TimeSpan.FromSeconds(config.GetInt("shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));
+            ShutdownDrain = TimeSpan.FromSeconds(ReadInt(config, "shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));
+        }
+
+        /// <summary>
+        /// A whole number, read strictly (ADR 0016 point 3): a value that is not one is a <see cref="Problems"/> sentence that names the key and
+        /// never the value, and the current value stands. <c>IConfig.GetInt</c> would log a warning and use the default, which for a port
+        /// means listening where nobody asked and for a drain means none. An empty value is not set (an empty environment variable, a template
+        /// that left a gap). A service reads its own numbers through this too.
+        /// </summary>
+        protected int ReadInt(IConfig config, string key, int current)
+        {
+            string text = config.Get(key);
+            if (String.IsNullOrWhiteSpace(text))
+                return current;
+
+            int value;
+            if (Int32.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value))
+                return value;
+
+            m_readProblems.Add("[" + Section + "] " + key + " is not a whole number (for example " + current + ") or is too large; fix it or remove it.");
+            return current;
         }
 
         /// <summary>
