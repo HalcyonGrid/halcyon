@@ -23,6 +23,7 @@ namespace Halcyon.ServiceHost
             ConfigFileName = configFileName ?? throw new ArgumentNullException(nameof(configFileName));
             ReadSettings = readSettings ?? throw new ArgumentNullException(nameof(readSettings));
             Configure = configure ?? throw new ArgumentNullException(nameof(configure));
+            MetricsServiceName = "halcyon-" + section.ToLowerInvariant();
         }
 
         public string Section { get; }
@@ -30,6 +31,12 @@ namespace Halcyon.ServiceHost
         public string ConfigFileName { get; }
         public Func<IConfigSource, TSettings> ReadSettings { get; }
         public Action<ServiceAppBuilder, TSettings> Configure { get; }
+
+        /// <summary>
+        /// The <c>service.name</c> the service's metrics carry (ADR 0038, docs/metrics.md). By default <c>halcyon-</c> and the section in lower case,
+        /// so <c>OfflineMessages</c> is <c>halcyon-offlinemessages</c>; a service sets it only if that is not the name it wants.
+        /// </summary>
+        public string MetricsServiceName { get; init; }
 
         /// <summary>The service's own keys the command line may set, beyond <c>listen_address</c>, <c>port</c> and <c>shutdown_drain_seconds</c>. Never a secret.</summary>
         public IReadOnlyList<string> CommandLineKeys { get; init; } = Array.Empty<string>();

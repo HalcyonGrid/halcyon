@@ -34,6 +34,7 @@ using log4net;
 using log4net.Config;
 using Halcyon.Configuration;
 using OpenSim.Framework.Health;
+using OpenSim.Framework.Metrics;
 
 namespace Halcyon.Aperture {
 	internal static class Program {
@@ -143,6 +144,10 @@ namespace Halcyon.Aperture {
 			}
 
 			var problems = settings.Problems().ToList();
+
+			// [Metrics] (ADR 0038): the same keys as every Halcyon process, read from the same layers.
+			var metrics = MetricsSettings.FromConfig(configSource);
+			problems.AddRange(metrics.Problems());
 			if (problems.Count > 0) {
 				foreach (var problem in problems) {
 					LOG.Fatal(problem);
@@ -153,6 +158,10 @@ namespace Halcyon.Aperture {
 
 			var address = settings.Address;
 			var port = settings.Port;
+
+			// Off unless [Metrics] otlp_endpoint is set. Stopped after the server, so the last values are sent.
+			var version = Assembly.GetExecutingAssembly().GetName().Version;
+			var export = MetricsExport.Start(metrics, "halcyon-aperture", $"{version.Major}.{version.Minor}.{version.Build}");
 
 			// The WHIP client connects when it is created. A WHIP server that is not up yet (a host that is just starting,
 			// a restart) is waited for, as the C++ Aperture's connection retried, rather than ending Aperture.
@@ -192,6 +201,7 @@ namespace Halcyon.Aperture {
 			server.Health.BeginShutdown();
 			server.Stop();
 
+			MetricsExport.Stop(export);
 			return 0;
 		}
 

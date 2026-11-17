@@ -158,6 +158,9 @@ namespace OpenSim.Grid.UserServer
 
         protected override void StartupSpecific()
         {
+            // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
+            StartMetrics(new EnvironmentConfigSource(), "halcyon-userserver");
+
             StartupCoreComponents();
 
             m_stats = StatsManager.StartCollectingUserStats();

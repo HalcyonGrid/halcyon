@@ -283,6 +283,8 @@ namespace OpenSim
                 Environment.Exit(1);
             }
 
+            StartMetrics(m_config.Source, "halcyon-region");
+
             m_stats = StatsManager.StartCollectingSimExtraStats();
 
             // Create a ModuleLoader instance

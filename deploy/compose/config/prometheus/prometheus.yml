@@ -1,0 +1,15 @@
+# Prometheus for the Compose `metrics` profile (docs/metrics.md, ADR 0038).
+#
+# Nothing is scraped: every Halcyon process pushes its metrics over OTLP to this server's receiver
+# (--web.enable-otlp-receiver, at /api/v1/otlp/v1/metrics), so there is no scrape job to keep in step with the services.
+# A resource's service.name becomes the `job` label and its service.instance.id the `instance` label; the data point
+# attributes (halcyon.region.id and the others in the catalog) become labels as halcyon_region_id and so on.
+global:
+  evaluation_interval: 30s
+
+otlp:
+  # The resource attributes kept as labels beyond job and instance. Two copies of a service behind a balancer are two instances.
+  promote_resource_attributes:
+    - service.instance.id
+    - service.version
+    - host.name

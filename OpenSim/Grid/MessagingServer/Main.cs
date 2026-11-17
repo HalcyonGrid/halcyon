@@ -195,6 +195,9 @@ namespace OpenSim.Grid.MessagingServer
 
         protected override void StartupSpecific()
         {
+            // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
+            StartMetrics(new Halcyon.Configuration.EnvironmentConfigSource(), "halcyon-messagingserver");
+
             Cfg = new MessageServerConfig("MESSAGING SERVER", (Path.Combine(Util.configDir(), "MessagingServer_Config.xml")));
 
             m_userDataBaseService = new UserDataBaseService();

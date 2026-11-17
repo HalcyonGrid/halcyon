@@ -10,6 +10,7 @@ using Halcyon.Configuration;
 using log4net;
 using log4net.Config;
 using OpenSim.Framework.Health;
+using OpenSim.Framework.Metrics;
 
 namespace Halcyon.ServiceHost
 {
@@ -93,6 +94,10 @@ namespace Halcyon.ServiceHost
                 m_log.FatalFormat("[{0}]: The settings could not be checked: {1}. A value is not valid; the message is not logged because it quotes the value.", tag, e.GetType().Name);
             }
 
+            // [Metrics] (ADR 0038): the same four keys in every process; a mistake in them stops start-up like any other setting.
+            MetricsSettings metrics = MetricsSettings.FromConfig(config);
+            problems.AddRange(metrics.Problems());
+
             if (problems.Count > 0 || checkFailed)
             {
                 foreach (string problem in problems)
@@ -100,9 +105,18 @@ namespace Halcyon.ServiceHost
                 return ServiceExitCodes.BadConfiguration;
             }
 
-            using (context.HandleCrashes ? new CrashHandler(tag) : null)
+            // Exporting starts here and stops after the drain and the stop of the listeners, so the last values are sent.
+            IDisposable export = MetricsExport.Start(metrics, definition.MetricsServiceName, OpenSim.VersionInfo.Version);
+            try
             {
-                return Serve(definition, settings, tag);
+                using (context.HandleCrashes ? new CrashHandler(tag) : null)
+                {
+                    return Serve(definition, settings, tag);
+                }
+            }
+            finally
+            {
+                MetricsExport.Stop(export);
             }
         }
 

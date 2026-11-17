@@ -1,0 +1,175 @@
+# Metrics
+
+Every Halcyon process can export metrics over OTLP, the OpenTelemetry protocol, to a receiver you run: Prometheus 3, the OpenTelemetry
+Collector, or anything else that speaks it. This page is the contract with operators (ADR 0038): the settings, the resource attributes
+every process carries, the built-in meters and the catalog of Halcyon's own instruments. A dashboard or an alert written against a name
+here keeps working; renaming or removing one is a breaking change with a release note.
+
+Export is **off by default**. With no endpoint set, nothing from the OpenTelemetry SDK is started and a process pays almost nothing for
+the instruments in its code. Nothing is scraped and no process serves a metrics page: metrics are pushed, so no route is added to any
+port (ADR 0038 point 2). A statistic is read from the metrics backend, which holds every instance's numbers over time.
+
+## Settings
+
+The same four keys in every process, in a `[Metrics]` section:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `otlp_endpoint` | empty | The receiver's base URL, for example `http://collector:4318` or `http://prometheus:9090/api/v1/otlp`. Empty means no export. For `http/protobuf` the signal path `v1/metrics` is added (unless the URL already ends with it); for `grpc` the URL is used as given. It must be an absolute `http` or `https` URL with no user name or password in it |
+| `otlp_protocol` | `http/protobuf` | `http/protobuf` or `grpc` |
+| `export_interval_seconds` | `15` | How often the metrics are sent, 1 to 3600 |
+| `otlp_headers` | empty | `key=value,key=value`, for a receiver that wants a token (`authorization=Bearer ...`). **A secret**: it is never logged, never put in a resource attribute and never in an error message. Set it in the environment (`HALCYON__METRICS__OTLP_HEADERS`) rather than in a file that is copied and backed up |
+
+Where each process reads them:
+
+| Process | `service.name` | `[Metrics]` is read from |
+| --- | --- | --- |
+| Simulator | `halcyon-region` | `Halcyon.toml` (and the other configuration layers), then `HALCYON__METRICS__*` |
+| User server | `halcyon-userserver` | the environment only (`HALCYON__METRICS__*`): the grid servers read no `Halcyon.toml`, as for `[AdminApi]` |
+| Grid server | `halcyon-gridserver` | the environment only |
+| Messaging server | `halcyon-messagingserver` | the environment only |
+| Inventory service | `halcyon-inventory` | `inventoryserver.toml`, then the environment and the command line |
+| Offline message service | `halcyon-offlinemessages` | `offlinemessages.toml`, then the environment and the command line; every service built on `Halcyon.ServiceHost` is `halcyon-` and its section in lower case unless its definition says otherwise |
+| Aperture | `halcyon-aperture` | `aperture.toml`, then the environment |
+
+The admin API listener runs inside the simulator, the user server and the grid server and shares their export: its HTTP metrics are in
+theirs.
+
+A mistake in `[Metrics]` (a malformed endpoint, an unknown protocol, an interval out of range, headers that are not `key=value`) is
+named in the log without its value. The ServiceHost services, the inventory service and Aperture refuse to start (exit code 1), like any
+other bad setting; the simulator and the grid servers log an error and run without export, because metrics never stop a grid. The
+start-up line `[METRICS]: Exporting metrics as http/protobuf to http://host:port/path every 15 s, service halcyon-region` names the
+endpoint and protocol and nothing else; a query string and the headers are never in it.
+
+The OpenTelemetry SDK's own `OTEL_*` variables (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`,
+`OTEL_RESOURCE_ATTRIBUTES` and the rest) are **ignored**. Halcyon's settings are the only source, so that a variable set for another
+program on the machine cannot redirect or rename a grid's metrics.
+
+An unreachable receiver costs a failed export every interval and nothing else: no log line, no stopped process. Metrics are cumulative,
+so a gap in delivery loses resolution, not counts.
+
+## Resource attributes
+
+Every metric a process sends carries these attributes of the process itself, set from the process and never from a setting:
+
+| Attribute | Value |
+| --- | --- |
+| `service.name` | The process kind, from the table above |
+| `service.version` | The version the process reports (`show version`, the start-up line) |
+| `service.instance.id` | A GUID made when the process starts: two instances behind a balancer are two series |
+| `host.name` | The machine name (the container ID in a container) |
+
+## Built-in meters
+
+The runtime and ASP.NET Core create these themselves. They are added by name; a process that is not an ASP.NET Core process simply has
+none of the last two.
+
+<!-- builtin-meters -->
+| Meter | What it measures |
+| --- | --- |
+| `System.Runtime` | The .NET runtime: garbage collections, heap and memory, thread pool, CPU time, exceptions |
+| `Microsoft.AspNetCore.Hosting` | HTTP server requests of the ASP.NET Core processes (Aperture, the inventory service, the ServiceHost services, the admin API listener): `http.server.request.duration` and `http.server.active_requests` |
+| `Microsoft.AspNetCore.Server.Kestrel` | Kestrel's connections: active and queued connections, connection duration, TLS handshakes |
+<!-- /builtin-meters -->
+
+The simulator and the grid servers serve through the older HTTP server, which records the same `http.server.request.duration` under
+`Halcyon.Http` (below), so one dashboard reads both.
+
+## The catalog
+
+Every instrument Halcyon's own code creates. A metric is recorded with `System.Diagnostics.Metrics` where it is measured, in the metrics
+class of its area, and has a row here in the same commit; a test (`MetricsGuardTests`) fails when the code and this table differ in a
+name, a kind or a unit, or when a recorded attribute key is not listed. The rules for an attribute (ADR 0038 point 5): its values come from a
+short fixed list or from the regions of the process, and **never** an agent, user, object, script, asset, capability or session ID, a URL
+path, or free text. The older HTTP server's `http.route` is the handler's name, never the request path.
+
+Names follow the OpenTelemetry conventions: seconds are `s`, counts are in curly-brace units (`{packet}`), a cumulative total is a counter.
+In Prometheus the unit and the type become suffixes (`halcyon.region.frame.duration` in seconds is
+`halcyon_region_frame_duration_seconds_bucket`, `_count` and `_sum`; a counter gains `_total`) and the dots become underscores.
+
+<!-- metrics-catalog -->
+| Meter | Instrument | Kind | Unit | Attributes | Emitted by | Meaning |
+| --- | --- | --- | --- | --- | --- | --- |
+<!-- /metrics-catalog -->
+
+No instrument is in the catalog yet: the first set arrives with brief 45 stage B.
+
+## Pointing a receiver at Halcyon
+
+**Prometheus 3** receives OTLP itself. Start it with `--web.enable-otlp-receiver`, set `[Metrics] otlp_endpoint = "http://prometheus:9090/api/v1/otlp"`
+(Prometheus serves `/api/v1/otlp/v1/metrics`, the path Halcyon adds), and keep the resource attributes that matter as labels. A
+resource's `service.name` becomes the `job` label and its `service.instance.id` the `instance` label; attributes of a data point (the
+region's `halcyon.region.id`) become labels (`halcyon_region_id`) on their own:
+
+```yaml
+otlp:
+  promote_resource_attributes:
+    - service.instance.id
+    - service.version
+    - host.name
+```
+
+**The OpenTelemetry Collector** receives OTLP on 4318 (HTTP) and 4317 (gRPC) and can expose, forward or store what it gets; to let an
+existing Prometheus scrape the lot:
+
+```yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheus]
+```
+
+with `otlp_endpoint = "http://collector:4318"` in Halcyon. A receiver that needs a token takes it from `otlp_headers`. A Prometheus scrape
+endpoint on Halcyon itself is not built (ADR 0038 point 2): a collector turns OTLP into one.
+
+## The Compose `metrics` profile
+
+The Compose grids (`deploy/compose/`) have an opt-in profile that runs a receiver and a viewer for the numbers, so a developer or a small
+grid has metrics with one flag:
+
+```sh
+mise run grid:up:metrics                    # the test grid with the profile; mise run grid:down stops both
+COMPOSE_PROFILES=metrics mise run grid:dev  # the developer grid with it
+docker compose -f deploy/compose/compose.yaml --profile metrics up --wait   # by hand
+```
+
+| Service | Image | Port (loopback unless `HALCYON_BIND`) | What |
+| --- | --- | --- | --- |
+| `prometheus` | `prom/prometheus:v3.16.0` (released 2026-11-05) | 9090 (`HALCYON_PROMETHEUS_PORT`) | Prometheus 3 with its OTLP receiver on; keeps 7 days; `config/prometheus/prometheus.yml` |
+| `grafana` | `grafana/grafana:13.3.1` (released 2026-11-10) | 3000 (`HALCYON_GRAFANA_PORT`) | Grafana with Prometheus provisioned as its data source and the dashboard below; user `admin`, a throwaway password (`HALCYON_GRAFANA_PASSWORD`, default `halcyon-test-grafana`) |
+
+Both images are pinned to a tag and a digest. The profile adds two volumes, `prometheus-data` and `grafana-data`.
+
+Every Halcyon service in the Compose files has `HALCYON__METRICS__OTLP_ENDPOINT` set to this Prometheus whether or not the profile is on: with
+the profile off the host does not exist and the export fails quietly every interval, which costs nothing. `HALCYON_METRICS_ENDPOINT=` (set,
+and empty) turns the export off in the grid, and a URL in it sends the export to a receiver of your own.
+
+The starter dashboard is `deploy/compose/config/grafana/dashboards/halcyon-overview.json`: the runtime and HTTP server panels for every
+process now, and a region's frame time, time dilation, agents, scripts and packets, logins by outcome and asset duration by source as
+those instruments are added. Edit it in a copy: the provisioned one is read-only.
+
+## What replaces `show stats` and `Stats_URI`
+
+The console's `show stats`, the hourly statistics log line and the statistics JSON served at `[Startup] Stats_URI` (and at the path made
+from the simulator's secret) are being removed (ADR 0038 point 8); the metrics in the catalog above are what replaces them, read from the
+metrics backend. The viewer's statistics bar is unchanged: `SimStatsReporter` still sends it, and the metrics are taken from the same
+numbers.
+
+## Adding an instrument
+
+1. Create it as a static field of the area's metrics class (`RegionMetrics`, `HttpMetrics`, ...), a class with `public const string MeterName`.
+   There is no wrapper, interface or factory around `Meter` (AGENTS.md rule 2).
+2. Put the class's meter name in `MetricsExport.HalcyonMeterNames` and the class in `MetricsGuardTests.MetricsClasses`.
+3. Add its row to the catalog above: name, kind, unit, each attribute with its allowed values, which process emits it, what it means.
+4. Never count per packet or per agent update (keep a cumulative total with `Interlocked` and publish it through an observable counter), and
+   never read the scene graph, take a lock or call the database inside an observable callback: it runs on the exporter's thread (ADR 0038
+   point 6). A gauge of state the grid owns (residents online, regions registered) is not reported by every instance (ADR 0038 point 7).

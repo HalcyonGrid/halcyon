@@ -28,6 +28,10 @@ x-grid-environment: &grid-environment
   HALCYON_GRID_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
   HALCYON_CORE_CONNECTION: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON_WHIP_URL: whip://halcyon-test-whip@whip:32700
+  # Metrics (docs/metrics.md, ADR 0038): every Halcyon process pushes them over OTLP to this receiver, the `prometheus` service of the
+  # `metrics` profile. A grid started without the profile has no such host and the export fails quietly every 15 seconds, which costs
+  # nothing; HALCYON_METRICS_ENDPOINT= (set, and empty) turns the export off, and another URL sends it to a receiver of your own.
+  HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
 
 # The admin API (docs/admin-api.md), on in the user server (log in there) and in each region (its console), with the tokens
 # in the valkey service, so a token from the user server's login works on every region and a revoke is seen by all at once.
@@ -260,6 +264,7 @@ services:
     <<: *halcyon-service
     image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-aperture:${HALCYON_TAG:-dev}
     environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
       HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
       HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
       HALCYON__ASSETSREAD__CACHEPATH: /data/aperture-cache
@@ -280,6 +285,7 @@ services:
     <<: *halcyon-service
     image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_TAG:-dev}
     environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
       HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
       HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
@@ -307,6 +313,7 @@ services:
     # (shorter than 24 characters, or one character repeated) is refused at start-up. HALCYON_ALLOW_TEST_TOKENS=true is the opt-in for a
     # throwaway that does not pass (it logs a warning at every start that says so); never on a real grid.
     environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
       HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
       HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
       # The service listens on every address inside the container and logs a warning that it speaks plain HTTP. Here the Compose network
@@ -371,6 +378,59 @@ services:
     stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
     depends_on: *region-dependencies
 
+  # ---- metrics (the `metrics` profile; off unless asked: docker compose --profile metrics up) ----------------------
+  # Prometheus 3 with its OTLP receiver: the Halcyon processes push to it (nothing is scraped), and Grafana reads it with
+  # one starter dashboard (docs/metrics.md). A test grid's receiver: no authentication, kept 7 days. The two ports are on the
+  # loopback address only (HALCYON_BIND opens them, as for the grid's own).
+  prometheus:
+    profiles: ["metrics"]
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # FOR A TEST GRID ONLY: the password is a throwaway (HALCYON_GRAFANA_PASSWORD), written in this repository.
+  grafana:
+    profiles: ["metrics"]
+    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      # The first start migrates Grafana's database, which took minutes on a loaded machine.
+      retries: 60
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
 volumes:
   mysql-data:
   valkey-data:
@@ -378,3 +438,5 @@ volumes:
   aperture-cache:
   region-a-data:
   region-b-data:
+  prometheus-data:
+  grafana-data:
