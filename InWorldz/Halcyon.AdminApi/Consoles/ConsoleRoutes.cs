@@ -295,6 +295,10 @@ namespace Halcyon.AdminApi.Consoles
         {
             try
             {
+                // These scopes are AsyncLocal: a long-lived thread that the command starts (a region's threads, after "create region")
+                // keeps them for its life. Its output stays in the capture (closed once the answer is given, bounded, and not
+                // added to any more), and it too has no input and counts as an API caller; harmless today, because nothing such a
+                // thread runs reads the terminal or runs a command that only the terminal may.
                 bool ran;
                 using (ConsoleBase.WithoutInput())
                 using (ConsoleBase.AsApiCaller())
