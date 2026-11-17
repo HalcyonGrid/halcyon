@@ -248,7 +248,7 @@ namespace Halcyon.Database
         }
 
         /// <summary>The account that runs Halcyon has no right to change tables, by design (docs/database.md); an upgrade needs one that has.</summary>
-        private static string UpgradeHint(Exception e)
+        public static string UpgradeHint(Exception e)
         {
             MySqlException mysql = e as MySqlException ?? e.InnerException as MySqlException;
             if (mysql != null && (mysql.ErrorCode == MySqlErrorCode.TableAccessDenied || mysql.ErrorCode == MySqlErrorCode.DatabaseAccessDenied))
