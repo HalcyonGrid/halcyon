@@ -336,15 +336,16 @@ namespace Halcyon.ContainerTests
                 Assert.That(saved.Output, Does.Contain("<boolean>true</boolean>"), saved.Output + Logs("imbridge"));
 
                 XElement notification = push.WaitFor(e => e.Name.LocalName == "iq" && e.Descendants().Any(d => d.Name.LocalName == "notification"), TimeSpan.FromSeconds(20));
-                Assert.That(notification, Is.Not.Null, "the fake push service was told nothing\n" + string.Join("\n", push.Received) + Logs("ejabberd"));
+                Assert.That(notification, Is.Not.Null, "the fake push service was told nothing\n" + string.Join("\n", push.Received) + "\n" + string.Join("\n", Run(TimeSpan.FromSeconds(30), "docker", "logs", ContainerOf("ejabberd")).Output.Split('\n').Where(l => Regex.IsMatch(l, "(?i)push|notif|a-phone001|pending|mgmt|offline")).TakeLast(40)));
 
                 string text = notification.ToString(SaveOptions.DisableFormatting);
                 TestContext.Out.WriteLine("PUSH " + text);
                 Assert.That(text, Does.Contain("test-node-0001"), "the node the app named");
                 string[] fields = notification.Descendants().Where(d => d.Name.LocalName == "field").Select(d => (string)d.Attribute("var")).ToArray();
-                Assert.That(fields, Does.Contain("message-count"));
+                Assert.That(fields, Is.EquivalentTo(new[] { "FORM_TYPE", "last-message-body" }), "the summary form holds exactly the form type and the fixed text (measured against ejabberd 26.09)");
                 Assert.That(fields, Does.Not.Contain("last-message-sender"), "include_sender: false");
-                Assert.That(fields, Does.Not.Contain("last-message-body"), "include_body: false");
+                Assert.That(notification.Descendants().Where(d => d.Name.LocalName == "field" && (string)d.Attribute("var") == "last-message-body").Select(d => d.Value).SingleOrDefault(), Is.EqualTo("New message"),
+                    "include_body is a fixed text, never the message");
                 Assert.That(text, Does.Not.Contain("secret-body-text-push"), "the text is not in the push");
                 Assert.That(text, Does.Not.Contain("test.user"), "nor is the sender's contact address");
                 Assert.That(text, Does.Not.Contain("Test User"));

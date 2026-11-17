@@ -110,7 +110,7 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(yml, Does.Contain("module: ejabberd_service"));
 
             // Push (XEP-0357) leaves the sender and the text out of the notification, and its keep-alive module has the stream management it needs.
-            Assert.That(Regex.IsMatch(yml, "(?m)^  mod_push:\\s*\\n    include_sender: false\\s*\\n    include_body: false"), Is.True, "a push says only that something arrived");
+            Assert.That(Regex.IsMatch(yml, "(?m)^  mod_push:\\s*\\n    include_sender: false\\s*\\n    include_body: \"New message\"\\s*\\n    notify_on: messages"), Is.True, "a push says only that something arrived: no sender, a fixed text");
             Assert.That(Regex.IsMatch(yml, "(?m)^  mod_push_keepalive:"), Is.True);
             Assert.That(Regex.IsMatch(yml, "(?m)^  mod_stream_mgmt:"), Is.True, "mod_push_keepalive needs it");
 
