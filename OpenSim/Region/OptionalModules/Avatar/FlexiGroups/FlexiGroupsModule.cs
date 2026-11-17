@@ -818,7 +818,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 bool noticeAdded = false;
                 try
                 {
-                    noticeAdded = m_groupData.AddGroupNotice(GetClientGroupRequestID(remoteClient), GroupID, NoticeID, im.fromAgentName, Subject, Message, bucket);
+                    noticeAdded = m_groupData.AddGroupNotice(GetClientGroupRequestID(remoteClient), GroupID, NoticeID, remoteClient.Name, Subject, Message, bucket);
                 }
                 catch (Exception e)
                 {
@@ -1221,6 +1221,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
 
+            name = GroupText.Name(name);   // the name that is stored is the one that is looked for
             BeginAction();
             if (m_groupData.GetGroupRecord(grID, UUID.Zero, name) != null)
             {
@@ -1302,13 +1303,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public void GroupRoleUpdate(IClientAPI remoteClient, UUID groupID, UUID roleID, string name, string description, string title, ulong powers, byte updateType)
         {
-            name = Regex.Replace(name, @"[\u000A]", String.Empty);
-            description = Regex.Replace(description, @"[\u000A]", String.Empty);
-            title = Regex.Replace(title, @"[\u000A]", String.Empty);
-
-            name = Regex.Replace(name, @"[\u000B]", String.Empty);
-            description = Regex.Replace(description, @"[\u000B]", String.Empty);
-            title = Regex.Replace(title, @"[\u000B]", String.Empty);
+            // One line, no control, bidi or zero width characters (GroupText; the provider does the same on every write).
+            name = GroupText.Name(name);
+            description = GroupText.Name(description);
+            title = GroupText.Name(title);
 
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
@@ -1322,6 +1320,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             {
                 case LibreMetaverse.GroupRoleUpdate.Create:
                     changed = m_groupData.AddGroupRole(grID, groupID, UUID.Random(), name, description, title, powers, false);
+                    if (!changed && remoteClient != null && m_groupData.GetGroupRoles(grID, groupID).Count >= NativeGroupDataProvider.MaximumRolesPerGroup
+                        && m_groupData.IsAgentInGroup(groupID, remoteClient.AgentId))
+                        remoteClient.SendAgentAlertMessage("A group can have at most " + NativeGroupDataProvider.MaximumRolesPerGroup + " roles.", false);
                     break;
 
                 case LibreMetaverse.GroupRoleUpdate.Delete:

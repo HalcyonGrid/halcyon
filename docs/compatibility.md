@@ -229,6 +229,23 @@ Reading the toolkit's source to build them showed the following; none of it is a
   The record of what was taken is kept by the region process (the last 24 hours, at most 10,000), so across processes the rule is **once per
   process** (a member who takes it, moves to a region on another process within the day, and opens the notice again can take a second copy).
   The pending offers are also limited to the newest twenty a member holds and a thousand in all in a process.
+- **Group checks added by the stage 3 review (behaviour changes, brief 38).** (1) A role is made, or its powers changed, only with powers the sender
+  holds themselves: a power they lack stays as it was (none, for a new role) and the rest of the request applies; the Owners role's powers are the
+  owners' to change; assigning a member to a role (and inviting into one) needs the sender to hold every power the role carries, so making an
+  all-powers role and joining it gains nothing. (2) The group search lists only groups shown in the list, needs at least three characters, treats
+  `%` and `_` as themselves and the text as text (no pattern), and answers at most 100 groups. (3) A group is activated only by one of its members
+  (or none, to clear it). (4) An invitation names a role that exists and that the inviter may give; at accept the role must still be there
+  ("This invitation is no longer valid."), a failed join is reported as such and not as "You have been added to the group", deleting a role also
+  deletes the pending invitations to it and members' selections of it, in one transaction, and a group that cannot have its founder added is not
+  left behind. **The Owners role is not given by an invitation**: the invitation row does not record who sent it, so whether the sender is still an
+  owner cannot be checked at accept; the invitee joins as a member and an owner gives the role (a recorded inviter needs a new column, an upgrade
+  script, and is left for the owner). (5) Messages that arrive from the grid (no client behind them) send no notice and answer no invitation, and the
+  message of dialog 210 ("drop this group") is ignored. (6) A notice is stored under the sender's authenticated name, not the name in the message.
+  (7) Group names, role names, titles and descriptions, notice subjects and the sender's name are written as one line without control, format
+  (bidi override, zero width), unpaired surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines and lose
+  the rest. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
+  refused role or invitation says why). **Making a group is not limited** by number or by rate (the owner's choice); a resident can found up to the
+  100 groups anyone can be in.
 - **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for
   ever. It is good for `[Groups] InviteTtlDays` (90) now; an older one cannot be accepted or used to join and is deleted. `[Groups]
   NoticeTtlDays` (default 0, keep) can give notices a life as well. No column changes; the toolkit reads neither limit.

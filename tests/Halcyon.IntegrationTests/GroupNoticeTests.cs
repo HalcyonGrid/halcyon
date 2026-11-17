@@ -110,7 +110,7 @@ namespace Halcyon.IntegrationTests
             ((UserProfileManager)m_scene.CommsManager.UserService).PreloadUserCache(profile);
             InventoryFolderBase root = m_storage.GetAllFolders(agent).Single(f => f.ParentID == UUID.Zero);
             notecards = m_storage.GetAllFolders(agent).Single(f => f.ParentID == root.ID && f.Type == 7);
-            MockClientAPI client = new MockClientAPI { AgentId = agent, SessionId = UUID.Random(), Scene = m_scene };
+            MockClientAPI client = new MockClientAPI { AgentId = agent, SessionId = UUID.Random(), Scene = m_scene, NameOverride = name + " Tester" };
 
             // The member list joins the agents table, so an account without a row would get no notice.
             using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
@@ -252,6 +252,62 @@ namespace Halcyon.IntegrationTests
             Assert.That(stored.Owner, Is.EqualTo(m_member.AgentId));
             Assert.That(stored.Name, Is.EqualTo("Wedding photo"));
             Assert.That(stored.AssetID, Is.EqualTo(notecard.AssetID));
+        }
+
+        private string StoredFromName()
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                return Convert.ToString(new MySqlCommand("SELECT FromName FROM osgroupnotice WHERE GroupID = '" + m_group + "'", connection).ExecuteScalar());
+            }
+        }
+
+        [Test]
+        public void ANoticeIsStoredUnderTheSendersAuthenticatedNameNotTheOneInTheMessage()
+        {
+            GridInstantMessage im = new GridInstantMessage(m_scene, m_sender.AgentId, "Governor Linden", m_group, (byte)InstantMessageDialog.GroupNotice, true,
+                "Official|Send money to me", UUID.Random(), false, Vector3.Zero, new byte[] { 0 });
+
+            SendNotice(im);
+
+            Assert.That(StoredFromName(), Is.EqualTo("Sender Tester"), "the name the region knows the sender by");
+            Assert.That(Notices().Single().FromName, Is.EqualTo("Sender Tester"));
+        }
+
+        [Test]
+        public void ANoticeSubjectAndBodyAreStoredWithoutControlOrBidiCharactersAndTheBodyKeepsItsNewlines()
+        {
+            SendNotice(NoticeIM("Sale\u202E!\u0007", "line one\nline two\u0000\u200B\r\nline three", new byte[] { 0 }));
+
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                Assert.That(Convert.ToString(new MySqlCommand("SELECT CONCAT(Subject, '|', Message) FROM osgroupnotice WHERE GroupID = '" + m_group + "'", connection).ExecuteScalar()),
+                    Is.EqualTo("Sale!|line one\nline two\r\nline three"));
+            }
+        }
+
+        [Test]
+        public void AGroupKeepsItsNewest200NoticesAndTheOldestArePurged()
+        {
+            GroupRequestID owner = new GroupRequestID { AgentID = m_sender.AgentId, SessionID = m_sender.SessionId };
+            for (int i = 0; i < 200; i++)
+                Assert.That(m_groups.AddGroupNotice(owner, m_group, UUID.Random(), "Sender Tester", "notice " + i, "text", new byte[] { 0 }), Is.True);
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                new MySqlCommand("UPDATE osgroupnotice SET Timestamp = UNIX_TIMESTAMP() - 5000 WHERE GroupID = '" + m_group + "' AND Subject = 'notice 0'", connection).ExecuteNonQuery();
+                new MySqlCommand("UPDATE osgroupnotice SET Timestamp = UNIX_TIMESTAMP() - 4000 WHERE GroupID = '" + m_group + "' AND Subject = 'notice 1'", connection).ExecuteNonQuery();
+            }
+
+            Assert.That(m_groups.AddGroupNotice(owner, m_group, UUID.Random(), "Sender Tester", "the 201st", "text", new byte[] { 0 }), Is.True);
+
+            List<GroupNoticeData> kept = Notices();
+            Assert.That(kept, Has.Count.EqualTo(200));
+            Assert.That(kept.Select(n => n.Subject), Does.Contain("the 201st"), "the new one is kept");
+            Assert.That(kept.Select(n => n.Subject), Does.Not.Contain("notice 0"), "the oldest went");
+            Assert.That(kept.Select(n => n.Subject), Does.Contain("notice 1"), "the next oldest stays: one went for one added");
         }
 
         [Test]

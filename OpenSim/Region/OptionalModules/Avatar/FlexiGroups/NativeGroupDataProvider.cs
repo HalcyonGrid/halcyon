@@ -176,6 +176,8 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
         public LibreMetaverse.UUID CreateGroup(GroupRequestID requestID, string name, string charter, bool showInList, LibreMetaverse.UUID insigniaID, int membershipFee, bool openEnrollment, bool allowPublish, bool maturePublish, LibreMetaverse.UUID founderID)
         {
+            name = GroupText.Name(name);
+            charter = GroupText.Body(charter);
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
@@ -290,6 +292,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             // The viewer's meaning of the powers (roles_constants.h): ChangeIdentity is the charter, insignia, "show in group list", "publish on
             // the web" and "mature"; ChangeOptions (GP_MEMBER_OPTIONS) is open enrollment and the signup fee. A request that changes a field its
             // sender may not change has that field left as it was, and the rest applies.
+            charter = GroupText.Body(charter);
             GroupRecord stored = GetGroupRecord(requestID, groupID, null);
             if (stored == null)
                 return;
@@ -417,6 +420,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             return record;
         }
+
+        // Limits on what one group can hold (brief 38 review, item 10). Making a group is not limited (the owner's choice).
+        public const int MaximumRolesPerGroup = 50;
+        public const int MaximumPendingInvitesPerGroup = 500;
+        public const int MaximumNoticesPerGroup = 200;
 
         public const int MinimumSearchLength = 3;
         public const int MaximumSearchLength = 100;
@@ -557,11 +565,21 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public bool AddGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, string name, 
             string description, string title, ulong powers, bool skipPermissionTests)
         {
+            name = GroupText.Name(name);
+            description = GroupText.Name(description);
+            title = GroupText.Name(title);
+
             if (!skipPermissionTests)
             {
                 if (!TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.CreateRole))
                 {
                     m_log.WarnFormat("[GROUPS]: {0} No permission to add group roles", requestID.AgentID);
+                    return false;
+                }
+
+                if (GetGroupRoles(requestID, groupID).Count >= MaximumRolesPerGroup)
+                {
+                    m_log.WarnFormat("[GROUPS]: {0} Group {1} already has {2} roles; no more are made", requestID.AgentID, groupID, MaximumRolesPerGroup);
                     return false;
                 }
 
@@ -598,6 +616,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public bool UpdateGroupRole(GroupRequestID requestID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID, 
             string name, string description, string title, ulong powers)
         {
+            if (name != null) name = GroupText.Name(name);
+            if (description != null) description = GroupText.Name(description);
+            if (title != null) title = GroupText.Name(title);
+
             // The viewer's meaning (roles_constants.h): RoleProperties changes a role's name, title and description; ChangeActions changes what the
             // role may do. Each part of a request is applied only when its sender has that power, and only when it is a change.
             List<GroupRolesData> roles = GetGroupRoles(requestID, groupID);
@@ -1071,6 +1093,22 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     m_log.WarnFormat("[GROUPS]: {0} No permission to assign new role for user {1} in group {2}.", inviterID, agentID, groupID);
                     reason = "You do not have permission to invite others into that group role.";
                     return (int)Constants.GenericReturnCodes.PERMISSION;
+                }
+            }
+
+            // A group does not hold more invitations than it has had time to answer or expire (the invitee's own, if any, is replaced below).
+            using (ISimpleDB counting = GetConnection())
+            {
+                if (counting != null)
+                {
+                    List<Dictionary<string, string>> pending = counting.QueryWithResults("SELECT COUNT(*) AS Pending FROM osgroupinvite WHERE GroupID = ?groupID AND AgentID <> ?agentID",
+                        new Dictionary<string, object> { { "?groupID", groupID }, { "?agentID", agentID } });
+                    if (pending.Count > 0 && Int64.Parse(pending[0]["Pending"]) >= MaximumPendingInvitesPerGroup)
+                    {
+                        m_log.WarnFormat("[GROUPS]: Group {0} has {1} pending invitations; {2}'s was refused", groupID, MaximumPendingInvitesPerGroup, inviterID);
+                        reason = "This group already has " + MaximumPendingInvitesPerGroup + " pending invitations (the most there can be). Try again when some have been answered or have expired.";
+                        return (int)Constants.GenericReturnCodes.ERROR;
+                    }
                 }
             }
 
@@ -1786,6 +1824,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 return false;
             }
 
+            fromName = GroupText.Name(fromName);
+            subject = GroupText.Name(subject);
+            message = GroupText.Body(message);
+
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
@@ -1808,6 +1850,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 parms.Add("?binaryBucket", binBucketString);
 
                 db.QueryNoResults(query, parms);
+
+                // A group keeps its newest notices: the oldest beyond the limit go (never the one just made).
+                db.QueryNoResults("DELETE FROM osgroupnotice WHERE GroupID = ?groupID AND NoticeID <> ?noticeID AND NoticeID NOT IN " +
+                    "(SELECT NoticeID FROM (SELECT NoticeID FROM osgroupnotice WHERE GroupID = ?groupID AND NoticeID <> ?noticeID ORDER BY Timestamp DESC, NoticeID LIMIT " + (MaximumNoticesPerGroup - 1) + ") AS newest)",
+                    new Dictionary<string, object> { { "?groupID", groupID }, { "?noticeID", noticeID } });
             }
 
             return true;

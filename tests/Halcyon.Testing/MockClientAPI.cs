@@ -118,9 +118,12 @@ namespace InWorldz.Testing
             get { return 0; }
         }
 
+        /// <summary>The name the client reports (the authenticated one); "Mock User" unless a test sets it.</summary>
+        public string NameOverride { get; set; }
+
         public string Name
         {
-            get { return "Mock User"; }
+            get { return NameOverride ?? "Mock User"; }
         }
 
         public bool IsActive

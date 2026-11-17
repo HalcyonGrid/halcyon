@@ -753,6 +753,53 @@ namespace Halcyon.IntegrationTests
             Assert.That(IsMember(m_bob), Is.True);
         }
 
+        // ---- what may be written, and how much of it ----
+
+        [Test]
+        public void GroupRoleAndTitleNamesAndCharactersAreWrittenWithoutControlOrBidiCharacters()
+        {
+            string name = "Clean" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            UUID made = m_groups.CreateGroup(Request(m_alice), name + "\u202E\u0007 group\n", "charter\u202E line one\nline two\u0000", true, UUID.Zero, 0, false, false, false, m_alice.AgentId);
+            Assert.That(made, Is.Not.EqualTo(UUID.Zero));
+            GroupRecord stored = m_groups.GetGroupRecord(Request(m_alice), made, null);
+            Assert.That(stored.GroupName, Is.EqualTo(name + " group"));
+            Assert.That(stored.Charter, Is.EqualTo("charter line one\nline two"), "a charter keeps its newlines");
+
+            m_module.GroupRoleUpdate(m_alice, m_group, UUID.Zero, "Role\u202E\u0007", "desc\u200B", "Title\u0000\u202D", (ulong)GroupPowers.Invite, (byte)GroupRoleUpdate.Create);
+            Assert.That(RoleExists(RoleNamed("Role")), Is.True, "the role is stored as Role");
+            Assert.That(TitleOf(RoleNamed("Role")), Is.EqualTo("Title"));
+
+            m_module.UpdateGroupInfo(m_alice, m_group, "new\u202E charter\nsecond line\u0007", true, UUID.Zero, 0, false, false, false);
+            Assert.That(m_groups.GetGroupRecord(Request(m_alice), m_group, null).Charter, Is.EqualTo("new charter\nsecond line"));
+        }
+
+        [Test]
+        public void AGroupHasAtMostFiftyRolesAndTheSenderIsToldWhyTheFiftyFirstWasRefused()
+        {
+            for (int i = 0; i < 48; i++)   // the Everyone and Owners roles are two
+                MakeRole("Role " + i, GroupPowers.JoinChat);
+            Assert.That(m_groups.GetGroupRoles(Request(m_alice), m_group), Has.Count.EqualTo(50));
+
+            m_module.GroupRoleUpdate(m_alice, m_group, UUID.Zero, "One too many", "", "", (ulong)GroupPowers.JoinChat, (byte)GroupRoleUpdate.Create);
+
+            Assert.That(m_groups.GetGroupRoles(Request(m_alice), m_group), Has.Count.EqualTo(50), "not stored");
+            Assert.That(m_alice.Alerts, Has.Count.EqualTo(1));
+            Assert.That(m_alice.Alerts[0], Does.Contain("50 roles"));
+        }
+
+        [Test]
+        public void AGroupHasAtMost500PendingInvitationsAndTheInviterIsToldWhy()
+        {
+            for (int i = 0; i < 500; i++)
+                Sql("INSERT INTO osgroupinvite (InviteID, GroupID, RoleID, AgentID) VALUES (@i, @g, @r, @a)", ("@i", UUID.Random().ToString()), ("@g", m_group.ToString()), ("@r", UUID.Zero.ToString()), ("@a", UUID.Random().ToString()));
+
+            int rc = m_groups.AddAgentToGroupInvite(Request(m_alice), m_alice.AgentId, UUID.Random(), m_group, UUID.Zero, m_carol.AgentId, out string reason);
+
+            Assert.That(rc, Is.Not.EqualTo((int)Constants.GenericReturnCodes.SUCCESS));
+            Assert.That(reason, Does.Contain("500"));
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupinvite WHERE GroupID = @g"), Is.EqualTo(500));
+        }
+
         [Test]
         public void TheEveryoneAndOwnersRolesCannotBeDeleted()
         {
