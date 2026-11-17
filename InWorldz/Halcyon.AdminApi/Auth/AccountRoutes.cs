@@ -133,9 +133,15 @@ namespace Halcyon.AdminApi.Auth
                 return Busy(context);
 
             UUID id;
+            bool inventoryCreated = true;
             try
             {
-                id = await Task.Run(() => users.AddUser(body.FirstName, body.LastName, body.Password, body.Email ?? String.Empty, regionX, regionY));
+                id = await Task.Run(() =>
+                {
+                    UUID made = users.AddUser(body.FirstName, body.LastName, body.Password, body.Email ?? String.Empty, regionX, regionY, UUID.Random(), out bool created);
+                    inventoryCreated = created;
+                    return made;
+                });
             }
             catch (Exception e)
             {
@@ -151,7 +157,7 @@ namespace Halcyon.AdminApi.Auth
 
             if (id == UUID.Zero)
             {
-                // AddUser refuses a name in use and also swallows a failed insert: which one it was is told by whether the name exists now.
+                // AddUser refuses a name in use and also answers zero for a failed insert: which one it was is told by whether the name exists now.
                 bool taken = await Task.Run(() => users.GetUserProfile(body.FirstName, body.LastName) != null);
                 Audit(caller, "user.create", null, taken ? "refused: name in use" : "failed");
                 return taken
@@ -160,11 +166,13 @@ namespace Halcyon.AdminApi.Auth
             }
 
             AccountRow row = await Task.Run(() => accounts.Find(id.Guid));
-            Audit(caller, "user.create", id.Guid, "created");
+            Audit(caller, "user.create", id.Guid, inventoryCreated ? "created" : "created, inventory pending");
             if (row == null)
                 return AuthRoutes.Error(StatusCodes.Status500InternalServerError, ApiError.InternalError, "The account was created but could not be read back.");
 
-            return TypedResults.Created("/" + AdminApiServer.Version + "/users/" + id.Guid.ToString("D"), AccountView.Of(row));
+            // The account exists even when its starting inventory could not be made: the first login builds it, so this is a 201, not a failure.
+            AccountView view = AccountView.Of(row);
+            return TypedResults.Created("/" + AdminApiServer.Version + "/users/" + id.Guid.ToString("D"), inventoryCreated ? view : view with { Inventory = "pending" });
         }
 
         // ---- reads ----

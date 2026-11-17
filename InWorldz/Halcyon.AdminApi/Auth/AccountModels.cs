@@ -28,9 +28,10 @@ namespace Halcyon.AdminApi.Auth
 
     /// <summary>
     /// An account as the API shows it. Never a hash, a salt, a placeholder or a god level (god level is an in-world power and not part of this API). <see cref="State"/> is
-    /// <c>active</c> or <c>blocked</c> (a deleted account is blocked, with an email that cannot receive mail).
+    /// <c>active</c> or <c>blocked</c> (a deleted account is blocked, with an email that cannot receive mail). <see cref="Inventory"/> is only ever <c>pending</c>, in the answer to a create whose starting inventory could not be made (the first login builds it); otherwise absent.
     /// </summary>
-    public sealed record AccountView(Guid Id, string FirstName, string LastName, string Name, string Email, DateTimeOffset? Created, DateTimeOffset? LastLogin, string State)
+    public sealed record AccountView(Guid Id, string FirstName, string LastName, string Name, string Email, DateTimeOffset? Created, DateTimeOffset? LastLogin, string State,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Inventory = null)
     {
         public static AccountView Of(AccountRow row)
         {
