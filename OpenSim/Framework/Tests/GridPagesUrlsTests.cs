@@ -23,7 +23,7 @@ namespace OpenSim.Framework.Tests
         [Test]
         public void WithNoNetworkSectionTheLoginIsTheUserServersDefaultAddress()
         {
-            GridInfoService service = new GridInfoService(Config("[Startup]\nstorage_plugin = \"mysql\"\n"));
+            GridInfoService service = new GridInfoService(Config("[Startup]\nphysical_prim = true\n"));
 
             string reply = service.RestGetGridInfoMethod(null, null, null, null, null);
 

@@ -119,7 +119,7 @@ The namespaces and directories still carry the old names (ADR 0012 merged only t
 3. **`Startup()` → `StartupSpecific()`**, a chain of overrides that each do their part and call `base`:
    `HalcyonSimulator` makes the console and registers its commands, then calls `OpenSimBase`, which calls
    `RegionApplicationBase`, which: creates the **storage manager** (`CreateStorageManager`: the MySQL region and estate
-   stores, or the null store when `storage_plugin` says so), the client stack manager, runs `Initialize()` (connects the
+   stores; the null store is the tests' alone, passed by their scene helper), the client stack manager, runs `Initialize()` (connects the
    asset store, `AssetStore.FromConfig`, and loads the default asset set the first time), starts the **region HTTP server**
    on `http_listener_port` with the health endpoints, and an HTTPS one if configured.
 4. **Back in `OpenSimBase.StartupSpecific`**: statistics, the `ModuleLoader` (for the old-style modules), then

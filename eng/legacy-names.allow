@@ -117,3 +117,8 @@ docs/in-world-messaging.md                              | a 2009 OpenSim module 
 **/LSLSystemAPI.cs                                      | Massively adapted by InWorldz, LLC in March 2011  | K1 | attribution header of a file adapted from another project's
 bin/Halcyon.sample.toml                                 | "Legacy" \(Match the way Halcyon used it in InWorldz\) | K2 | says which behaviour the old setting value matches
 **/Halcyon.Physics/Docs/README.md                               | InWorldz/InWorldz\.PhysxPhysics                   | K2 | the imported engine's record: where the audited code was
+**/HalcyonConfiguration/ConfigConverter.cs              | (?i)InWorldz                                      | K2 | the converter names the old sections and keys it carries across unchanged, so it can say what ADR 0039 did to each
+tests/Halcyon.Configuration.Tests/ConfigConverterTests.cs | (?i)InWorldz(?!\.Testing)                        | K2 | the tests of those notes
+docs/configuration-migration.md                         | OpenSim\.Framework\.Console\.OpenSimAppender      | K2 | the Upgrading list says which appender type becomes which: the old name must survive the rename script
+docs/configuration-migration.md                         | <logger name="OpenSim\.Region                     | K2 | the Upgrading list names the old logger prefix an operator's filter matches
+docs/lsl-string-codec.md                                | is an InWorldz-era extension                      | K2 | where the function came from

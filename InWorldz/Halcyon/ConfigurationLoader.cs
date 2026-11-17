@@ -223,7 +223,6 @@ namespace OpenSim
                 config.Set("physical_prim", true);
                 config.Set("see_into_this_sim_from_neighbor", true);
                 config.Set("serverside_object_permissions", false);
-                config.Set("storage_plugin", "mysql");
                 config.Set("storage_prim_inventories", true);
                 config.Set("startup_console_commands_file", String.Empty);
                 config.Set("shutdown_console_commands_file", String.Empty);
@@ -310,16 +309,6 @@ namespace OpenSim
                 m_configSettings.PhysicalPrim = startupConfig.GetBoolean("physical_prim", true);
 
                 m_configSettings.See_into_region_from_neighbor = startupConfig.GetBoolean("see_into_this_sim_from_neighbor", true);
-
-                // The key used to name a DLL; it now chooses between the MySQL region store and the null one,
-                // and nothing else (the old DLL names are removed, ADR 0039).
-                m_configSettings.RegionStorageKind = startupConfig.GetString("storage_plugin");
-                string storageProblem = ConfigSettings.StorageKindProblem(m_configSettings.RegionStorageKind);
-                if (storageProblem != null)
-                {
-                    m_log.FatalFormat("[CONFIG] {0}", storageProblem);
-                    Environment.Exit(1);
-                }
 
                 m_configSettings.StorageConnectionString 
                     = startupConfig.GetString("storage_connection_string");

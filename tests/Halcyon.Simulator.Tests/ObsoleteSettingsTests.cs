@@ -167,7 +167,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void NoStandAloneKeyNoErrorLine()
         {
-            Load("[Startup]\nstorage_plugin = \"mysql\"\n[Library]\nLibraryName = \"Library\"\n");
+            Load("[Startup]\nphysical_prim = true\n[Library]\nLibraryName = \"Library\"\n");
 
             Assert.That(_log.GetEvents().Where(e => e.RenderedMessage.Contains("starts as a region of a grid")), Is.Empty);
         }
@@ -292,46 +292,50 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void NothingIsSaidWhenNoObsoleteKeyIsSet()
         {
-            Load("[Startup]\nstorage_plugin = \"mysql\"\n[Library]\nLibraryName = \"Library\"\n");
+            Load("[Startup]\nphysical_prim = true\n[Library]\nLibraryName = \"Library\"\n");
 
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the built-in defaults must not set any obsolete key");
         }
 
+        /// <summary>The region store is MySQL, always (ADR 0039, owner 2026-11-17): the setting that chose between it and the null store is ignored with one warning.</summary>
         [TestCase("mysql")]
         [TestCase("null")]
-        [TestCase("MySQL")]
-        [TestCase("Null")]
-        public void StoragePluginIsLiveAndTakesTheTwoKindsWithoutAWarning(string value)
+        [TestCase("anything else")]
+        public void StoragePluginIsIgnoredWithOneWarning(string value)
         {
-            ConfigSettings settings = Load("[Startup]\nstorage_plugin = \"" + value + "\"\n");
+            Load("[Startup]\nstorage_plugin = \"" + value + "\"\n");
 
-            Assert.That(settings.RegionStorageKind, Is.EqualTo(value));
-            Assert.That(ConfigSettings.StorageKindProblem(settings.RegionStorageKind), Is.Null);
-            Assert.That(Warnings(" is ignored: "), Is.Empty);
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Startup] storage_plugin is ignored").And.Contain("the region always stores in MySQL"));
         }
 
-        /// <summary>
-        /// The old DLL names that <c>storage_plugin</c> used to take are removed (ADR 0039), not kept as aliases. A region that asked for the
-        /// null store by its old name must not quietly start a MySQL one (and the reverse), so the start-up stops and says what to write.
-        /// </summary>
-        [TestCase("OpenSim.Data.MySQL.dll")]
-        [TestCase("OpenSim.Data.Null.dll")]
-        [TestCase("sqlite")]
-        [TestCase("nullable")]
-        public void AnythingButTheTwoKindsStopsTheStartUpWithAReasonThatNamesBoth(string value)
+        /// <summary>The SMTP setting for a host name that nothing read (ADR 0039, owner 2026-11-17): ignored with one warning.</summary>
+        [Test]
+        public void TheInterObjectMailHostIsIgnoredWithOneWarning()
         {
-            string problem = ConfigSettings.StorageKindProblem(value);
+            Load("[SMTP]\ninternal_object_host = \"example.org\"\n");
 
-            Assert.That(problem, Does.Contain("[Startup] storage_plugin").And.Contain("\"mysql\"").And.Contain("\"null\"").And.Contain("ADR 0039"));
-            Assert.That(problem, Does.Not.Contain(value), "the value is not echoed");
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[SMTP] internal_object_host is ignored").And.Contain("llEmail always goes through SMTP"));
+        }
+
+        /// <summary>The built-in SQLite default for the region database is gone: a region with no connection string says so and stops, not with a driver's complaint.</summary>
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void ARegionWithNoStorageConnectionStringIsToldSo(string value)
+        {
+            string problem = ConfigSettings.StorageConnectionProblem(value);
+
+            Assert.That(problem, Does.StartWith("[Startup] storage_connection_string is not set"));
         }
 
         [Test]
-        public void StoragePluginDefaultsToMySql()
+        public void AStorageConnectionStringIsAcceptedAndNeverEchoed()
         {
-            ConfigSettings settings = Load("[Startup]\n");
-
-            Assert.That(settings.RegionStorageKind, Is.EqualTo("mysql"));
+            Assert.That(ConfigSettings.StorageConnectionProblem("Server=db;Database=halcyon;Uid=u;Pwd=secret"), Is.Null);
         }
     }
 }

@@ -244,8 +244,7 @@ bin/*.XML*
 bin/*.exe.config
 bin/*.stg
 bin/*/*.dll*
-bin/Halcyon.exe
-bin/Halcyon.vshost.exe
+bin/*.exe
 bin/crashes
 bin/Grid
 bin/GridLogin

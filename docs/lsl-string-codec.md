@@ -1,6 +1,6 @@
 # `iwStringCodec` encryption: what script authors and web services need to know
 
-For people who write LSL, and for people who write software that talks to LSL. `iwStringCodec(string str, string codec, integer operation, list extraParams)` (also called `halStringCodec`: same function) is an extension of Second Life's functions; Second Life has no such function. This page covers the two codecs about encryption, `"aes"` and `"aes-key"`. `operation` is `0` to decode (decrypt), `1` to encode (encrypt) and `2` to validate. The reasoning behind the design is [ADR scripting/0002](scripting/adr/0002-authenticated-encryption-for-iwstringcodec-aes.md); what changed for existing scripts is in [compatibility.md](compatibility.md).
+For people who write LSL, and for people who write software that talks to LSL. `iwStringCodec(string str, string codec, integer operation, list extraParams)` (also called `halStringCodec`: same function) is an InWorldz-era extension; Second Life has no such function. This page covers the two codecs about encryption, `"aes"` and `"aes-key"`. `operation` is `0` to decode (decrypt), `1` to encode (encrypt) and `2` to validate. The reasoning behind the design is [ADR scripting/0002](scripting/adr/0002-authenticated-encryption-for-iwstringcodec-aes.md); what changed for existing scripts is in [compatibility.md](compatibility.md).
 
 ## In short
 

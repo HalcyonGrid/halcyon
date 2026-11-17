@@ -852,9 +852,10 @@ namespace OpenSim.Region.Framework.Scenes
                 case "dynamic_pathfinding": // (integer) Get the region's dynamic_pathfinding status, "1" or "0".
                     ret = "disabled";
                     break;
-                case "inworldz": // (integer) The old key for "is this an InWorldz grid": "1" only where [GridInfo] gridmanagement says InWorldz, else String.Empty. Scripts may still ask it; "halcyon" below is the key for this product.
+                case "inworldz": // (integer) The old key for "is this an InWorldz grid": "1" where [GridInfo] gridmanagement is unset, the default grid or InWorldz, else String.Empty. A script may gate on it, so it answers "1" wherever it did on a grid that set nothing; "halcyon" below is the key for this product.
                     config = m_config.Configs["GridInfo"];
-                    ret = (config != null && config.GetString("gridmanagement", VersionInfo.DefaultGrid).Trim() == "InWorldz") ? "1" : String.Empty;
+                    string management = (config == null) ? VersionInfo.DefaultGrid : config.GetString("gridmanagement", VersionInfo.DefaultGrid).Trim();
+                    ret = (management == VersionInfo.DefaultGrid || management == "InWorldz") ? "1" : String.Empty;
                     break;
                 case "halcyon": // (integer) Is this a Halcyon server? "1" or String.Empty.
                     ret = (VersionInfo.SoftwareName == "Halcyon") ? "1" : String.Empty;
