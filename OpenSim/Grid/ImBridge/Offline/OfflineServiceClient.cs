@@ -28,7 +28,7 @@ namespace Halcyon.ImBridge.Offline
         private const int MaxClaimMessages = 1000;
         private static readonly TimeSpan StoreTimeout = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan ClaimTimeout = TimeSpan.FromSeconds(10);
-        private static readonly TimeSpan AckTimeout = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan AckTimeout = TimeSpan.FromSeconds(5);
 
         private readonly HttpClient m_http;
         private readonly string m_base;

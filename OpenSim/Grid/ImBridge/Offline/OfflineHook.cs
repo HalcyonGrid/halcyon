@@ -154,48 +154,59 @@ namespace Halcyon.ImBridge.Offline
 
             System.Collections.Generic.List<ClaimRound> rounds = new System.Collections.Generic.List<ClaimRound>();
             System.Collections.Generic.List<OfflineIm> messages = new System.Collections.Generic.List<OfflineIm>();
-            using (CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            try
             {
-                budget.CancelAfter(ClaimBudget);
-                for (int round = 0; round < MaxClaimRounds; round++)
+                using (CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancel))
                 {
-                    Claim claim;
-                    try
+                    budget.CancelAfter(ClaimBudget);
+                    for (int round = 0; round < MaxClaimRounds; round++)
                     {
-                        claim = await upstream.ClaimAsync(agent, budget.Token).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
-                    {
-                        claim = null;   // the 12-second budget ran out: what was claimed so far goes out, what this claim leased comes back when its lease lapses
-                    }
-
-                    if (claim == null)
-                    {
-                        // Nothing claimed at all is the service not answering; a later round that fails still lets the earlier ones' messages go out.
-                        if (rounds.Count == 0)
-                            return Results.StatusCode(StatusCodes.Status502BadGateway);
-                        break;
-                    }
-
-                    if (claim.Messages.Count == 0)
-                        break;
-
-                    System.Collections.Generic.List<long> delivered = new System.Collections.Generic.List<long>();
-                    System.Collections.Generic.List<long> failed = new System.Collections.Generic.List<long>();
-                    foreach (ClaimedMessage message in claim.Messages)
-                    {
-                        if (message.Im == null)
+                        Claim claim;
+                        try
                         {
-                            failed.Add(message.Id);
-                            continue;
+                            claim = await upstream.ClaimAsync(agent, budget.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+                        {
+                            claim = null;   // the 12-second budget ran out: what was claimed so far goes out, what this claim leased comes back when its lease lapses
                         }
 
-                        messages.Add(message.Im);
-                        delivered.Add(message.Id);
-                    }
+                        if (claim == null)
+                        {
+                            // Nothing claimed at all is the service not answering; a later round that fails still lets the earlier ones' messages go out.
+                            if (rounds.Count == 0)
+                                return Results.StatusCode(StatusCodes.Status502BadGateway);
+                            break;
+                        }
 
-                    rounds.Add(new ClaimRound(claim.ClaimId, delivered.ToArray(), failed.ToArray()));
+                        if (claim.Messages.Count == 0)
+                            break;
+
+                        System.Collections.Generic.List<long> delivered = new System.Collections.Generic.List<long>();
+                        System.Collections.Generic.List<long> failed = new System.Collections.Generic.List<long>();
+                        foreach (ClaimedMessage message in claim.Messages)
+                        {
+                            if (message.Im == null)
+                            {
+                                failed.Add(message.Id);
+                                continue;
+                            }
+
+                            messages.Add(message.Im);
+                            delivered.Add(message.Id);
+                        }
+
+                        rounds.Add(new ClaimRound(claim.ClaimId, delivered.ToArray(), failed.ToArray()));
+                    }
                 }
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                // The region went away mid-retrieval: the rounds already claimed would stay leased until the lease lapses; release them now (the attempt each claim counted stays counted).
+                // A claim the service executed whose answer was cut by the budget or by the region's going away leaves its own rows leased until the lease lapses: this class never saw its id.
+                Log.Warn("[IM BRIDGE] The region went away during a retrieval; " + rounds.Count + " claim(s) are released.");
+                await AckAsync(upstream, agent, rounds, false).ConfigureAwait(false);
+                throw;
             }
 
             if (rounds.Count == 0)
@@ -223,12 +234,13 @@ namespace Halcyon.ImBridge.Offline
         /// </summary>
         private static async Task AckAsync(OfflineUpstream upstream, Guid agent, System.Collections.Generic.List<ClaimRound> rounds, bool written)
         {
-            foreach (ClaimRound round in rounds)
+            // Concurrently: each is its own claim, and the request stays open until all are done (at most three, each bounded by the client's 5-second timeout).
+            await Task.WhenAll(System.Linq.Enumerable.Select(rounds, round =>
             {
                 long[] delivered = written ? round.Delivered : Array.Empty<long>();
                 long[] failed = written ? round.Failed : System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(round.Delivered, round.Failed));
-                await upstream.AckAsync(agent, round.ClaimId, delivered, failed, CancellationToken.None).ConfigureAwait(false);
-            }
+                return upstream.AckAsync(agent, round.ClaimId, delivered, failed, CancellationToken.None);
+            })).ConfigureAwait(false);
         }
 
         /// <summary>

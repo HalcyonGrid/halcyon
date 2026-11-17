@@ -44,6 +44,9 @@ namespace Halcyon.ImBridge.Xmpp
         /// <summary>How long a ping may go unanswered before the connection is dropped and made again (<c>ping_timeout_seconds</c>, 5).</summary>
         public TimeSpan PingTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
+        /// <summary>TCP keep-alive time on the stream's socket (<c>tcp_keepalive_seconds</c>, 30; zero turns it off). Interval 10 s and 3 retries are fixed.</summary>
+        public TimeSpan TcpKeepAlive { get; set; } = TimeSpan.Zero;
+
         /// <summary>
         /// The most bytes that may arrive between two stanza boundaries (262144, the largest stanza the server's listener accepts as configured in
         /// docs/in-world-messaging.md): a peer that sends more without finishing a stanza ends the connection, so one hostile stanza costs one connection and
