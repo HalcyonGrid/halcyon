@@ -444,7 +444,7 @@ namespace Halcyon.IntegrationTests
         {
             UUID staff = MakeRole("Staff", GroupPowers.Invite);
             UUID namers = MakeRole("Namers", GroupPowers.RoleProperties, m_bob);       // may name roles, not change what they can do
-            UUID actors = MakeRole("Actors", GroupPowers.ChangeActions, m_dave);       // may change what roles can do, not name them
+            UUID actors = MakeRole("Actors", GroupPowers.ChangeActions | GroupPowers.Invite | GroupPowers.Eject, m_dave);   // may change what roles can do (within his own powers), not name them
 
             // Bob (RoleProperties only) tries to give Staff more powers and a new title in one request.
             m_module.GroupRoleUpdate(m_bob, m_group, staff, "Staff", "Staff", "Chief", (ulong)(GroupPowers.Invite | GroupPowers.Eject), (byte)GroupRoleUpdate.UpdateAll);
@@ -455,7 +455,73 @@ namespace Halcyon.IntegrationTests
             m_module.GroupRoleUpdate(m_dave, m_group, staff, "Staff", "Staff", "Boss", (ulong)(GroupPowers.Invite | GroupPowers.Eject), (byte)GroupRoleUpdate.UpdateAll);
             Assert.That(PowersOf(staff), Is.EqualTo((ulong)(GroupPowers.Invite | GroupPowers.Eject)), "the powers are his to change");
             Assert.That(TitleOf(staff), Is.EqualTo("Chief"), "the title is not");
-            Assert.That(namers, Is.Not.EqualTo(actors));
+            Assert.That(RoleExists(namers) && RoleExists(actors), Is.True, "both roles are still there");
+        }
+
+        private UUID RoleNamed(string name)
+        {
+            return new UUID(Convert.ToString(Scalar("SELECT RoleID FROM osrole WHERE GroupID = @g AND Name = @n", ("@g", m_group.ToString()), ("@n", name))));
+        }
+
+        private ulong HeldBy(MockClientAPI who)
+        {
+            return m_groups.GetAgentGroupMembership(Request(who), who.AgentId, m_group).GroupPowers;
+        }
+
+        [Test]
+        public void ARoleIsMadeWithTheCreatorsOwnPowersAndTheExcessIsLeftOut()
+        {
+            MakeRole("Builders", GroupPowers.CreateRole | GroupPowers.Invite, m_dave);
+            ulong everything = ulong.MaxValue;
+
+            m_module.GroupRoleUpdate(m_dave, m_group, UUID.Zero, "Everything", "Everything", "Everything", everything, (byte)GroupRoleUpdate.Create);
+
+            ulong stored = PowersOf(RoleNamed("Everything"));
+            Assert.That(stored, Is.EqualTo(HeldBy(m_dave)), "the new role has what Dave holds and nothing else");
+            Assert.That(stored & (ulong)GroupPowers.Eject, Is.Zero);
+            Assert.That(stored & (ulong)GroupPowers.CreateRole, Is.Not.Zero, "the powers he holds are in it");
+        }
+
+        [Test]
+        public void OnlyAnOwnerCanChangeWhatTheOwnersRoleMayDoAndTheEveryoneRoleStaysWithinTheSendersPowers()
+        {
+            MockClientAPI editor = m_dave;
+            MakeRole("Editors", GroupPowers.ChangeActions | GroupPowers.Invite, editor);
+            GroupRolesData owners = m_groups.GetGroupRoles(Request(m_alice), m_group).Single(r => r.RoleID == m_ownerRole);
+
+            // ChangeActions is not ownership: the Owners role keeps its powers.
+            m_module.GroupRoleUpdate(editor, m_group, m_ownerRole, owners.Name, owners.Description, owners.Title, (ulong)GroupPowers.JoinChat, (byte)GroupRoleUpdate.UpdatePowers);
+            Assert.That(PowersOf(m_ownerRole), Is.EqualTo(owners.Powers), "a non-owner cannot strip the Owners role");
+
+            // An owner may.
+            m_module.GroupRoleUpdate(m_alice, m_group, m_ownerRole, owners.Name, owners.Description, owners.Title, owners.Powers & ~(ulong)GroupPowers.ModerateChat, (byte)GroupRoleUpdate.UpdatePowers);
+            Assert.That(PowersOf(m_ownerRole) & (ulong)GroupPowers.ModerateChat, Is.Zero, "an owner can");
+
+            // The Everyone role: with ChangeActions, within what the sender holds (Invite, not Eject); without it, nothing.
+            ulong everyone = PowersOf(UUID.Zero);
+            m_module.GroupRoleUpdate(editor, m_group, UUID.Zero, "Everyone", "Everyone in the group is in the everyone role.", "Member", everyone | (ulong)GroupPowers.Invite | (ulong)GroupPowers.Eject, (byte)GroupRoleUpdate.UpdatePowers);
+            Assert.That(PowersOf(UUID.Zero), Is.EqualTo(everyone | (ulong)GroupPowers.Invite), "Invite is his to give, Eject is not");
+            ulong afterEditor = PowersOf(UUID.Zero);
+            m_module.GroupRoleUpdate(m_bob, m_group, UUID.Zero, "Everyone", "Everyone in the group is in the everyone role.", "Member", afterEditor | (ulong)GroupPowers.Eject, (byte)GroupRoleUpdate.UpdatePowers);
+            Assert.That(PowersOf(UUID.Zero), Is.EqualTo(afterEditor), "Bob has no ChangeActions");
+        }
+
+        [Test]
+        public void AMemberWhoCanMakeRolesAndAssignMembersCannotMakeThemselvesAnythingInTwoSteps()
+        {
+            MakeRole("Makers", GroupPowers.CreateRole | GroupPowers.AssignMember, m_dave);
+            ulong before = HeldBy(m_dave);
+
+            // Step one: an all-powers role. Step two: join it.
+            m_module.GroupRoleUpdate(m_dave, m_group, UUID.Zero, "Boss", "Boss", "Boss", ulong.MaxValue, (byte)GroupRoleUpdate.Create);
+            m_module.GroupRoleChanges(m_dave, m_group, RoleNamed("Boss"), m_dave.AgentId, 0);
+            Assert.That(HeldBy(m_dave), Is.EqualTo(before), "the role has only what he held, so joining it gains nothing");
+
+            // A role that already carries a power he lacks cannot be joined either.
+            UUID staff = MakeRole("Staff", GroupPowers.Eject | GroupPowers.Invite);
+            m_module.GroupRoleChanges(m_dave, m_group, staff, m_dave.AgentId, 0);
+            Assert.That(Count("SELECT COUNT(*) FROM osgrouprolemembership WHERE GroupID = @g AND AgentID = @a AND RoleID = '" + staff + "'", m_dave.AgentId), Is.Zero);
+            Assert.That(HeldBy(m_dave), Is.EqualTo(before));
         }
 
         [Test]

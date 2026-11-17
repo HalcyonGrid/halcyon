@@ -233,6 +233,31 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             db.QueryNoResults(query, parms);
         }
 
+        /// <summary>The powers an agent holds in a group: the union of their roles' (0 for a stranger).</summary>
+        private ulong PowersHeldBy(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID)
+        {
+            GroupMembershipData membership = GetAgentGroupMembership(requestID, agentID, groupID);
+            return membership == null ? 0UL : membership.GroupPowers;
+        }
+
+        /// <summary>
+        /// What a role's powers become when a sender asks for <paramref name="requested"/>: they may set or clear only the powers they hold themselves, and
+        /// every power they do not hold stays as it is (the role's stored powers, or none for a role being made). So a role made by someone who lacks a
+        /// power does not have it, and a power cannot be given to a role by someone who could not use it (brief 38 review, item 2).
+        /// </summary>
+        private static ulong WithinThePowersHeld(ulong requested, ulong stored, ulong held)
+        {
+            return (requested & held) | (stored & ~held);
+        }
+
+        private bool IsOwner(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID ownerRoleID)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                return db != null && IsAgentInRole(db, agentID, groupID, ownerRoleID);
+            }
+        }
+
         bool TestForPower(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, ulong power)
         {
             GroupMembershipData membershipData = GetAgentGroupMembership(requestID, agentID, groupID);
@@ -513,6 +538,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                     m_log.WarnFormat("[GROUPS]: {0} No permission to add group roles", requestID.AgentID);
                     return false;
                 }
+
+                // A role is made with the powers its maker holds and no more (the rest of the request applies).
+                ulong trimmed = WithinThePowersHeld(powers, 0, PowersHeldBy(requestID, requestID.AgentID, groupID));
+                if (trimmed != powers)
+                    m_log.WarnFormat("[GROUPS]: {0} asked for powers they do not hold in a new role of group {1}; they are left out", requestID.AgentID, groupID);
+                powers = trimmed;
             }
 
             using (ISimpleDB db = GetConnection())
@@ -550,7 +581,19 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             GroupRolesData stored = roles[found];
 
             bool dataChanged = (name != null && name != stored.Name) || (description != null && description != stored.Description) || (title != null && title != stored.Title);
-            bool powersChanged = powers != stored.Powers;
+
+            // What may change is the powers the sender holds; the others stay as they are. The Owners role's powers are the owners' to change.
+            ulong newPowers = WithinThePowersHeld(powers, stored.Powers, PowersHeldBy(requestID, requestID.AgentID, groupID));
+            bool powersChanged = newPowers != stored.Powers;
+            if (powersChanged && roleID != EVERYONE_ROLEID)
+            {
+                GroupRecord group = GetGroupRecord(requestID, groupID, null);
+                if (group != null && roleID == group.OwnerRoleID && !IsOwner(requestID, requestID.AgentID, groupID, group.OwnerRoleID))
+                {
+                    m_log.WarnFormat("[GROUPS]: {0} Only an owner may change what the Owners role of group {1} may do", requestID.AgentID, groupID);
+                    powersChanged = false;
+                }
+            }
 
             if (dataChanged && !TestForPower(requestID, requestID.AgentID, groupID, (ulong)GroupPowers.RoleProperties))
             {
@@ -592,7 +635,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             if (powersChanged)
             {
                 query += ", Powers = ?powers ";
-                parms.Add("?powers", powers);
+                parms.Add("?powers", newPowers);
             }
             
             query += " WHERE GroupID = ?groupID AND RoleID = ?roleID";
@@ -1156,6 +1199,23 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return IsAgentInRole(db, AgentID, GroupID, groupInfo.OwnerRoleID);
         }
 
+        /// <summary>The role exists, and every power it carries is one the agent holds (the Everyone role is every member's already).</summary>
+        private bool RoleIsWithinPowersOf(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
+        {
+            if (roleID == EVERYONE_ROLEID)
+                return true;
+
+            List<GroupRolesData> roles = GetGroupRoles(requestID, groupID);
+            int found = roles.FindIndex(r => r.RoleID == roleID);
+            if (found < 0)
+                return false;
+
+            ulong missing = roles[found].Powers & ~PowersHeldBy(requestID, agentID, groupID);
+            if (missing != 0)
+                m_log.WarnFormat("[GROUPS]: {0} does not hold every power of a role of group {1}, so cannot give it", agentID, groupID);
+            return missing == 0;
+        }
+
         public bool CanAddAgentToRole(GroupRequestID requestID, LibreMetaverse.UUID inviterID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID, LibreMetaverse.UUID RoleID, bool bypassChecks)
         {
             bool success = false;
@@ -1182,9 +1242,11 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 }
             }
 
-            if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMember)) 
+            if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMember))
             {
-                success = true;
+                // GP_ROLE_ASSIGN_MEMBER assigns members to roles; it does not let anyone hand out powers they lack, or a member who could make a role and
+                // assign it could make themselves anything (review item 2). The role must hold no power its giver does not.
+                success = RoleIsWithinPowersOf(requestID, inviterID, GroupID, RoleID);
             }
             else
             if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMemberLimited))
