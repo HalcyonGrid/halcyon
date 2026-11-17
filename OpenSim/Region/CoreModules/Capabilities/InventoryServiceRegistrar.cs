@@ -45,8 +45,10 @@ namespace OpenSim.Region.CoreModules.Capabilities
     ///
     /// The registrations are kept in the grid's shared store and not in the copy that took the call (ADR 0034), so the region
     /// sends to <b>one</b> URL: a copy's internal port, or a balancer's internal address, and any copy takes any call. A
-    /// service that failed is skipped for 30 seconds. What a call missed is repaired by the next renewal, which sends every
-    /// live registration anyway; there is no probe and no re-send when a copy restarts.
+    /// service that failed is skipped for 30 seconds; a call dropped or failed meanwhile sets a flag, and as soon as the skip is
+    /// over (a timer checks every second; a renewal does it too), every live registration is sent again, so a login's ADDCAP
+    /// that was dropped goes out when the service answers and not at the next 60-second renewal. A dropped REMCAP is not re-sent:
+    /// the 180-second lease ends it. There is no probe and no re-send when a copy restarts.
     /// </summary>
     public sealed class InventoryServiceRegistrar : IDisposable
     {
@@ -55,6 +57,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
         public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(5);
         public static readonly TimeSpan Backoff = TimeSpan.FromSeconds(30);
         public static readonly TimeSpan RenewInterval = TimeSpan.FromSeconds(60);
+        public static readonly TimeSpan RecoveryInterval = TimeSpan.FromSeconds(1);
 
         private sealed class Registration
         {
@@ -78,7 +81,9 @@ namespace OpenSim.Region.CoreModules.Capabilities
         private readonly BlockingCollection<Call> m_queue = new BlockingCollection<Call>();
         private readonly Thread m_worker;
         private readonly Timer m_renewal;
-        private DateTime m_skipUntil;   // the worker's thread only
+        private readonly Timer m_recovery;
+        private long m_skipUntilTicks;   // written by the worker's thread, read by the recovery timer
+        private int m_dirty;             // 1 when a call was dropped by a skip or failed, and every live registration is owed again
         private int m_pending;
 
         /// <param name="controlUrl">The internal port of a copy of the service, or of a balancer in front of them, for example http://10.0.0.5:8005.</param>
@@ -98,6 +103,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
             m_worker.Start();
 
             m_renewal = renew ? new Timer(_ => RenewAll(), null, RenewInterval, RenewInterval) : null;
+            m_recovery = renew ? new Timer(_ => RecoverIfDue(), null, RecoveryInterval, RecoveryInterval) : null;
         }
 
         /// <summary>How many capabilities this region has registered and not removed.</summary>
@@ -121,8 +127,19 @@ namespace OpenSim.Region.CoreModules.Capabilities
         /// <summary>Queues an ADDCAP for every live capability: the renewal, every minute, and the whole of the repair after a failure.</summary>
         public void RenewAll()
         {
+            // Everything live is owed from here on, so the flag is cleared first: a call that is dropped or fails sets it again.
+            Volatile.Write(ref m_dirty, 0);
             foreach (UUID capability in m_live.Keys)
                 Enqueue(new Call { Kind = Kind.Add, Capability = capability });
+        }
+
+        /// <summary>When a call was dropped or failed and the skip is over, sends every live registration again. Called every second by a timer.</summary>
+        public void RecoverIfDue()
+        {
+            if (Volatile.Read(ref m_dirty) == 0 || m_clock().Ticks < Interlocked.Read(ref m_skipUntilTicks))
+                return;
+
+            RenewAll();
         }
 
         /// <summary>Waits until every queued call has been sent or given up on. For tests and an orderly stop.</summary>
@@ -191,8 +208,11 @@ namespace OpenSim.Region.CoreModules.Capabilities
             }
 
             DateTime now = m_clock();
-            if (now < m_skipUntil)
+            if (now.Ticks < Interlocked.Read(ref m_skipUntilTicks))
+            {
+                Volatile.Write(ref m_dirty, 1);   // dropped: owed again once the skip is over
                 return;
+            }
 
             try
             {
@@ -201,7 +221,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 {
                     if (response.StatusCode == HttpStatusCode.OK)
                     {
-                        m_skipUntil = default(DateTime);
+                        Interlocked.Exchange(ref m_skipUntilTicks, 0);
                         return;
                     }
 
@@ -215,14 +235,18 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 m_log.WarnFormat("[INVENTORY SERVICE]: {0} {1} failed ({2}); skipping it for {3} s", m_url, verb, e.GetType().Name, Backoff.TotalSeconds);
             }
 
-            // What was missed while it was skipped is sent by the next renewal, which sends every live registration.
-            m_skipUntil = now + Backoff;
+            // What is missed while it is skipped is sent when the skip ends (RecoverIfDue), or by the next renewal, whichever is first.
+            // A REMCAP that is dropped is not repaired: the lease (180 s) ends the registration.
+            Volatile.Write(ref m_dirty, 1);
+            Interlocked.Exchange(ref m_skipUntilTicks, (now + Backoff).Ticks);
         }
 
         public void Dispose()
         {
             if (m_renewal != null)
                 m_renewal.Dispose();
+            if (m_recovery != null)
+                m_recovery.Dispose();
             m_queue.CompleteAdding();
             m_worker.Join(CallTimeout + CallTimeout);
             m_http.Dispose();
