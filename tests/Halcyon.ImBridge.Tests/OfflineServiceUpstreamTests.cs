@@ -330,6 +330,35 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
+        public async Task AClaimThatRunsPastTheBudgetLetsTheEarlierRoundsOutAndALateFirstClaimIsAGatewayErrorNeverAnUnhandledFailure()
+        {
+            TimeSpan original = OfflineHook.ClaimBudget;
+            OfflineHook.ClaimBudget = TimeSpan.FromMilliseconds(600);
+            try
+            {
+                m_service.Batch = 2;
+                for (int i = 1; i <= 4; i++)
+                    m_service.Add(Alice, "message " + i);
+                m_service.ClaimDelays.AddRange(new[] { TimeSpan.Zero, TimeSpan.FromSeconds(3) });
+
+                var reply = await Retrieve(Alice);
+
+                Assert.That(reply.Status, Is.EqualTo(200));
+                Assert.That(Messages(reply.Body).Select(m => m.message), Is.EqualTo(new[] { "message 1", "message 2" }), "the first round went out, the second ran past the budget");
+                Assert.That(await Eventually(() => m_service.Calls("/offline/v1/ack").Length == 1), Is.True, "and only the first round was acknowledged");
+
+                m_service.ClaimDelays.Clear();
+                m_service.ClaimDelays.Add(TimeSpan.FromSeconds(3));
+                var late = await Retrieve(Alice);
+                Assert.That(late.Status, Is.EqualTo(502), "nothing claimed in time");
+            }
+            finally
+            {
+                OfflineHook.ClaimBudget = original;
+            }
+        }
+
+        [Test]
         public async Task ABodyThatNamesNoAgentIsAFourHundredAndNothingIsClaimed()
         {
             var reply = await Post(Url(ImBridgeSettings.HookPrefix + Secret + "/RetrieveMessages/"), Encoding.UTF8.GetBytes("<UUID><Guid>not-a-guid</Guid></UUID>"));

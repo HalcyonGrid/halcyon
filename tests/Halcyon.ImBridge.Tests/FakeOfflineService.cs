@@ -51,6 +51,11 @@ namespace Halcyon.ImBridge.Tests
         /// <summary>Answers every <c>claim</c> with this status when it is not 200.</summary>
         public int ClaimStatus { get; set; } = 200;
 
+        /// <summary>How long a <c>claim</c> takes to answer, per call in order (the last value repeats); empty is no delay.</summary>
+        public List<TimeSpan> ClaimDelays { get; } = new List<TimeSpan>();
+
+        private int m_claims;
+
         /// <summary>Answers every <c>ack</c> with this status when it is not 200 (the rows then keep their lease).</summary>
         public int AckStatus { get; set; } = 200;
 
@@ -200,6 +205,9 @@ namespace Halcyon.ImBridge.Tests
                 return;
             }
 
+            int call = Interlocked.Increment(ref m_claims) - 1;
+            if (ClaimDelays.Count > 0)
+                await Task.Delay(ClaimDelays[Math.Min(call, ClaimDelays.Count - 1)]).ConfigureAwait(false);
             Guid agent = Guid.Parse((string)json["agentId"]);
             string claimId = Guid.NewGuid().ToString();
             JsonArray messages = new JsonArray();

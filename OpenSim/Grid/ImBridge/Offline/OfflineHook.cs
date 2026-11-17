@@ -133,7 +133,7 @@ namespace Halcyon.ImBridge.Offline
         private const int MaxClaimRounds = 3;
 
         /// <summary>How long the claims of one retrieval may take altogether: the region waits 15 seconds for the reply.</summary>
-        private static readonly TimeSpan ClaimBudget = TimeSpan.FromSeconds(12);
+        internal static TimeSpan ClaimBudget = TimeSpan.FromSeconds(12);
 
         /// <summary>One claim of a retrieval and what is to be reported about its rows once the reply has been written.</summary>
         private sealed record ClaimRound(string ClaimId, long[] Delivered, long[] Failed);
@@ -159,7 +159,16 @@ namespace Halcyon.ImBridge.Offline
                 budget.CancelAfter(ClaimBudget);
                 for (int round = 0; round < MaxClaimRounds; round++)
                 {
-                    Claim claim = await upstream.ClaimAsync(agent, budget.Token).ConfigureAwait(false);
+                    Claim claim;
+                    try
+                    {
+                        claim = await upstream.ClaimAsync(agent, budget.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+                    {
+                        claim = null;   // the 12-second budget ran out: what was claimed so far goes out, what this claim leased comes back when its lease lapses
+                    }
+
                     if (claim == null)
                     {
                         // Nothing claimed at all is the service not answering; a later round that fails still lets the earlier ones' messages go out.
