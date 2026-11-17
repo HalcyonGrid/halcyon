@@ -513,6 +513,32 @@ namespace OpenSim.Region.FrameworkTests.Metrics
         }
 
         [Test]
+        public void ASceneWhoseCloseThrowsPartWayStillLeavesTheRegistry()
+        {
+            UUID id = UUID.Random();
+            Scene scene = SceneHelper.CreateFullScene(FreePort(), 1000, 1000, id, "Throwing close");
+            int before = RegionMetrics.LiveRegionCount;
+            try
+            {
+                scene.Start();
+                Assert.That(RegionMetrics.LiveRegionCount, Is.EqualTo(before + 1));
+                scene.Close();
+                Assert.That(RegionMetrics.LiveRegionCount, Is.EqualTo(before));
+
+                // A second close throws at its first line (the attachment timer is gone), before anything else of it runs. Scene.Close's
+                // other steps can throw too, and the kick loops swallow their own errors, so this is the way to make it throw in a test.
+                scene.StatsReporter.Measurements.Register();
+                Assert.Throws<NullReferenceException>(() => scene.Close());
+
+                Assert.That(RegionMetrics.LiveRegionCount, Is.EqualTo(before), "the closed region's registry entry leaked");
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(scene);
+            }
+        }
+
+        [Test]
         public void TwoScenesInOneProcessAreTwoSeries()
         {
             UUID a = UUID.Random(), b = UUID.Random();

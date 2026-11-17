@@ -1096,6 +1096,19 @@ namespace OpenSim.Region.Framework.Scenes
         // This is the method that shuts down the scene.
         public override void Close()
         {
+            try
+            {
+                CloseScene();
+            }
+            finally
+            {
+                // A closed region's series stop; they do not report zero for ever. Whatever step of the close threw, the entry goes.
+                StatsReporter.Measurements.Unregister();
+            }
+        }
+
+        private void CloseScene()
+        {
             m_log.InfoFormat("[SCENE]: Closing down the single simulator: {0}", RegionInfo.RegionName);
 
             _attachmentUpdateTimer.Enabled = false;
@@ -1117,9 +1130,6 @@ namespace OpenSim.Region.Framework.Scenes
             // Stop updating the scene objects and agents.
             //m_heartbeatTimer.Close();
             shuttingdown = true;
-
-            // A closed region's series stop; they do not report zero for ever.
-            StatsReporter.Measurements.Unregister();
 
             try
             {
