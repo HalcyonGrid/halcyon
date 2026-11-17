@@ -107,6 +107,7 @@ namespace Halcyon.IntegrationTests
                 "core.adminapi_account_scopes.userId", "core.adminapi_account_scopes.scope", "core.adminapi_account_scopes.grantedBy", "core.adminapi_account_scopes.via",
                 "core.adminapi_role_templates.name", "core.adminapi_role_templates.description",
                 "core.adminapi_role_template_scopes.template", "core.adminapi_role_template_scopes.scope",
+                "core.region_definitions.id", "core.region_definitions.name", "core.region_definitions.internalAddress", "core.region_definitions.externalHost", "core.region_definitions.ownerId", "core.region_definitions.outsideIp",
             }));
             foreach (TextColumn column in mine)
             {

@@ -1119,6 +1119,41 @@ CREATE TABLE `adminapi_role_template_scopes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `region_definitions` (core upgrade 8, handoff brief 11, ADR 0020)
+--
+-- What a region process needs to start a region; served by the admin API's /v1/regions routes and read by `region_info_source = "adminapi"`.
+-- `httpPort` names the process (its http_listener_port); `enabled` keeps a region offline across a restart. See database/upgrades/core/0008.
+--
+
+CREATE TABLE `region_definitions` (
+  `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `name` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `locX` int unsigned NOT NULL,
+  `locY` int unsigned NOT NULL,
+  `internalAddress` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '0.0.0.0',
+  `internalPort` int unsigned NOT NULL,
+  `externalHost` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `httpPort` int unsigned NOT NULL,
+  `allowAlternatePorts` tinyint(1) NOT NULL DEFAULT 0,
+  `ownerId` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `nonphysicalPrimMax` int unsigned NOT NULL DEFAULT 0,
+  `physicalPrimMax` int unsigned NOT NULL DEFAULT 0,
+  `clampPrimSize` tinyint(1) NOT NULL DEFAULT 0,
+  `objectCapacity` int unsigned NOT NULL DEFAULT 0,
+  `product` tinyint unsigned NOT NULL DEFAULT 0,
+  `access` tinyint unsigned NOT NULL DEFAULT 0,
+  `outsideIp` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `created` datetime NOT NULL,
+  `updated` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UQ_name` (`name`),
+  UNIQUE KEY `UQ_location` (`locX`,`locY`),
+  UNIQUE KEY `UQ_endpoint` (`externalHost`,`internalPort`),
+  KEY `IDX_httpPort` (`httpPort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1140,6 +1175,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 5, 'utf8mb4-resident-text', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 6, 'offline-messages', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 7, 'adminapi-access-by-granted-scopes', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 8, 'region-definitions', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
