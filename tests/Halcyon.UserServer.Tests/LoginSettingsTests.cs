@@ -19,6 +19,9 @@ namespace Halcyon.UserServer.Tests
         /// <summary>Runs after a read has taken its answer and before it returns it.</summary>
         public Action WhileReading;
 
+        /// <summary>A table that takes a write and keeps nothing (what a mis-keyed read looked like to the console).</summary>
+        public bool SwallowWrites;
+
         public void Plant(string name, string value)
         {
             m_rows[name] = value;
@@ -49,6 +52,8 @@ namespace Halcyon.UserServer.Tests
             if (FailWith != null)
                 throw FailWith;
             Writes.Add(values.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            if (SwallowWrites)
+                return;
             foreach (KeyValuePair<string, string> row in values)
                 m_rows[row.Key] = row.Value;
         }
@@ -256,6 +261,21 @@ namespace Halcyon.UserServer.Tests
 
             m_table.FailWith = null;
             Assert.That(m_a.Level, Is.EqualTo(100), "the grid stays closed when the write that would have opened it failed");
+        }
+
+        [Test]
+        public void AWriteIsReadBackAndAValueThatIsNotTheOneWrittenIsAFailureNotASuccess()
+        {
+            m_table.SwallowWrites = true;
+
+            Assert.Throws<InvalidOperationException>(() => m_a.Update(100, null), "the console must not print success for a row nobody reads");
+            Assert.Throws<InvalidOperationException>(() => m_a.Update(null, "Back at six"));
+        }
+
+        [Test]
+        public void AWriteThatIsStoredIsReadBackAndIsNotAFailure()
+        {
+            Assert.DoesNotThrow(() => m_a.Update(100, "Back at six"));
         }
 
         // ---- when MySQL cannot answer ----
