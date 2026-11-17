@@ -66,9 +66,9 @@ namespace Halcyon.InventoryServer
 
         private static async Task<IResult> Handle(HttpContext context, CapabilityRegistry registry, AisService ais, bool library)
         {
-            CapabilityGrant grant = ViewerEndpoints.Grant(context, registry);
+            (CapabilityGrant grant, IResult refusal) = await ViewerEndpoints.ResolveAsync(context, registry);
             if (grant == null)
-                return Results.NotFound();
+                return refusal;
 
             byte[] bytes;
             using (MemoryStream buffer = new MemoryStream())

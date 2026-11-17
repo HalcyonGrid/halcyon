@@ -377,9 +377,9 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public async Task Settings_OpenTheRespStoreFromTheConnection()
+        public async Task Settings_OpenTheRespStoreFromTheSharedStore()
         {
-            AdminApiSettings settings = new AdminApiSettings { Enabled = true, TokenStore = "resp", RespConnection = m_connection };
+            AdminApiSettings settings = new AdminApiSettings { Enabled = true, TokenStore = "resp", SharedStore = new SharedStore.SharedStoreSettings { Connection = m_connection } };
             Assert.That(settings.Problems(), Is.Empty);
 
             using ITokenStore store = AdminApiServer.OpenTokenStore(settings);
@@ -387,6 +387,38 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(store, Is.InstanceOf<RespTokenStore>());
             IssuedToken issued = await store.CreateAsync(Login(Guid.NewGuid()));
             Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True, "another connection to the same server sees it");
+        }
+
+        [Test]
+        public async Task Settings_AutoFollowsASharedStoreTheHostOpenedAndLeavesItToTheHost()
+        {
+            // One connection per process (ADR 0034): the host opens it, every consumer in the process uses it, the host disposes it.
+            using SharedStore.SharedStoreConnection shared = SharedStore.SharedStoreConnection.Open(
+                new SharedStore.SharedStoreSettings { Connection = m_connection }, RespTokenStore.RequiredFeatures);
+            AdminApiSettings settings = new AdminApiSettings { Enabled = true };
+            Assert.That(settings.TokenStoreKind, Is.EqualTo(TokenStoreKind.Auto));
+
+            ITokenStore store = AdminApiServer.OpenTokenStore(settings, shared);
+
+            Assert.That(store, Is.InstanceOf<RespTokenStore>());
+            IssuedToken issued = await store.CreateAsync(Login(Guid.NewGuid()));
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True);
+
+            store.Dispose();
+            Assert.That(store.IsAvailable, Is.False);
+            Assert.That(shared.IsAvailable, Is.True, "the store did not dispose a connection it was given");
+            Assert.That((await Store.ValidateAsync(issued.Token)).IsValid, Is.True);
+        }
+
+        [Test]
+        public void Settings_MemoryIgnoresASharedStoreTheHostOpened()
+        {
+            using SharedStore.SharedStoreConnection shared = SharedStore.SharedStoreConnection.Open(
+                new SharedStore.SharedStoreSettings { Connection = m_connection }, RespTokenStore.RequiredFeatures);
+
+            using ITokenStore store = AdminApiServer.OpenTokenStore(new AdminApiSettings { Enabled = true, TokenStore = "memory" }, shared);
+
+            Assert.That(store, Is.InstanceOf<MemoryTokenStore>());
         }
     }
 }

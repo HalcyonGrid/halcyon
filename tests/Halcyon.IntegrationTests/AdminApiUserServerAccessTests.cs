@@ -50,7 +50,7 @@ namespace Halcyon.IntegrationTests
                 ["HALCYON__ADMINAPI__ENABLED"] = "true",
                 ["HALCYON__ADMINAPI__LISTEN"] = "127.0.0.1:" + apiPort,
                 ["HALCYON__ADMINAPI__TOKEN_STORE"] = "resp",
-                ["HALCYON__ADMINAPI__RESP_CONNECTION"] = m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379),
+                ["HALCYON__SHAREDSTORE__CONNECTION"] = m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379),
             });
             await m_grid.UserServer.WaitForOutput("[ADMIN API]: Listening on", TimeSpan.FromSeconds(60));
             m_http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + apiPort), Timeout = TimeSpan.FromSeconds(60) };

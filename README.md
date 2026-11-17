@@ -89,7 +89,7 @@ and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the sa
 The remote console and the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) are removed, and so are the JWTs. A running process is
 administered through the **admin API**: HTTP and JSON under `/v1`, on a listener of its own that is **off by default**
 (`[AdminApi] enabled = true`; `127.0.0.1:9701` unless `listen` says otherwise), with bearer tokens that can be revoked at once.
-A grid needs a Valkey or Garnet server for the tokens (`token_store = "resp"`); a single standalone simulator can use the
+A grid needs a Valkey or Garnet server for the tokens and the other shared state (`[SharedStore] connection`); a single standalone simulator can use the
 default in-process store. [docs/admin-api.md](docs/admin-api.md) has the setup, `curl` and PowerShell examples,
 troubleshooting and an operator's checklist. A grid whose website toolkit used the old remote admin must change its grid
 manager: [docs/website-toolkit/admin-api.md](docs/website-toolkit/admin-api.md) says how.

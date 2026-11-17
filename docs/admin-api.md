@@ -530,17 +530,20 @@ is not a flood of log lines. A failed login is not part of this: it has its own 
 
 ## Setting up the token store
 
-`[AdminApi] token_store` says where tokens, revocation markers and login-throttle counters live:
+`[AdminApi] token_store` says where tokens, revocation markers and login-throttle counters live, and the grid's shared store
+([configuration.md](configuration.md#sharedstore), ADR 0034, `[SharedStore] connection`) is the server they live on:
 
-- **`memory`** (the default): inside the process. Tokens vanish when it stops, and no other process sees them. It is for **one
-  standalone simulator** (or a single user server) while you try the API. **It is not for a grid, and not for several copies of a
-  service**: a token made by one process is unknown to the next, so an operator who logs in on one copy is refused on another,
-  a revoke reaches one copy only, and a service token made on a region is gone at that region's first restart. The process logs
-  "Token store: in this process" at start-up as a reminder.
-- **`resp`**: a RESP-compatible server (Valkey, Garnet or Redis) that every process serving the API shares. This is the setting
-  for a grid. A token made on the user server works on every region at once, a revoke is seen by all of them at once, and
-  tokens survive a restart of any Halcyon process. The API uses plain commands only (no scripting, no modules), so each
-  server's default configuration works.
+- **`auto`** (the default): the shared store when the process has one (`[SharedStore]` names it), this process's memory when it
+  does not. The log says which at start-up.
+- **`memory`**: inside the process, whatever `[SharedStore]` says. Tokens vanish when it stops, and no other process sees them. It is
+  for **one standalone simulator** (or a single user server) while you try the API. **It is not for a grid, and not for several
+  copies of a service**: a token made by one process is unknown to the next, so an operator who logs in on one copy is refused on
+  another, a revoke reaches one copy only, and a service token made on a region is gone at that region's first restart. With no
+  `[SharedStore]`, `auto` is this, and the process logs "Token store: in this process" as a reminder.
+- **`resp`**: require the shared store, a RESP-compatible server (Valkey, Garnet or Redis) that every process serving the API
+  shares; with no `[SharedStore]` the API does not start. This is the setting for a grid. A token made on the user server works on
+  every region at once, a revoke is seen by all of them at once, and tokens survive a restart of any Halcyon process. The API uses
+  plain commands only (no scripting, no modules), so each server's default configuration works.
 
 A process that is set to `resp` and cannot reach the server **stops its start-up** (the reason is in the log); one that loses
 the server later answers `503` to everything that needs a token until it is back, and viewers and regions are not affected
@@ -550,7 +553,7 @@ the server later answers `503` to everything that needs a token until it is back
 
 The server also holds each user's **not-valid-before marker**, the record of a revoke-all, which has no expiry. If it loses
 that key, everything it revoked is valid again. So (details and reasons in
-[configuration.md](configuration.md#the-resp-server-for-token_store--resp)):
+[configuration.md](configuration.md#sharedstore)):
 
 1. **`maxmemory-policy noeviction`** (Valkey's and Redis's default; managed services often change it), or no `maxmemory` at all.
    A full server then refuses writes, which the API reports as `503`, instead of quietly dropping a marker. At start-up the API
@@ -569,9 +572,12 @@ that key, everything it revoked is valid again. So (details and reasons in
 
 | Setting | |
 | --- | --- |
-| `token_store = "resp"` | Environment: `HALCYON__ADMINAPI__TOKEN_STORE=resp`. |
-| `resp_connection` | The server, as StackExchange.Redis writes a connection: `valkey:6379`, with options after commas: `valkey.internal:6379,password=...,ssl=true`. A connection that **carries a password** is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`: in a settings file it stops start-up. |
-| `resp_connection_file` | Instead of `resp_connection`: a file whose whole content is the connection, as one line (a mounted Kubernetes or Compose secret, or a file only the service account can read). A relative path is from the configuration directory. Set one of the two, never both. |
+| `token_store = "resp"` | Environment: `HALCYON__ADMINAPI__TOKEN_STORE=resp`. `auto` (the default) does the same once `[SharedStore]` is set; `resp` also refuses to start without it. |
+| `[SharedStore] connection` | The server, as StackExchange.Redis writes a connection: `valkey:6379`, with options after commas: `valkey.internal:6379,password=...,ssl=true`. A connection that **carries a password** is accepted only from the environment, `HALCYON__SHAREDSTORE__CONNECTION`: in a settings file it stops start-up. |
+| `[SharedStore] connection_file` | Instead of `connection`: a file whose whole content is the connection, as one line (a mounted Kubernetes or Compose secret, or a file only the service account can read). A relative path is from the configuration directory. Set one of the two, never both. |
+
+`[AdminApi] resp_connection` and `resp_connection_file` are removed (ADR 0034): a configuration that still sets either stops the
+API starting, with a message naming `[SharedStore] connection`.
 
 The user and grid servers read `[AdminApi]` from `HALCYON__ADMINAPI__*` environment variables only (so a `Halcyon.toml` shared
 with a simulator does not start a second listener); a simulator reads either. Every process that serves the API needs the same
@@ -582,9 +588,9 @@ store and its own `listen` address.
 export HALCYON__ADMINAPI__ENABLED=true
 export HALCYON__ADMINAPI__LISTEN='10.0.0.5:9701'
 export HALCYON__ADMINAPI__TOKEN_STORE=resp
-export HALCYON__ADMINAPI__RESP_CONNECTION='valkey.internal:6379,password=...'
+export HALCYON__SHAREDSTORE__CONNECTION='valkey.internal:6379,password=...'
 # or, from a file that holds only the connection:
-export HALCYON__ADMINAPI__RESP_CONNECTION_FILE='/run/secrets/halcyon-resp'
+export HALCYON__SHAREDSTORE__CONNECTION_FILE='/run/secrets/halcyon-store'
 ```
 
 ### Valkey
@@ -640,14 +646,14 @@ The test grid ([deploy/compose/README.md](../deploy/compose/README.md)) has a `v
 started with `--requirepass`, `--protected-mode yes`, `--maxmemory-policy noeviction` and `--appendonly yes`, its data in the
 `valkey-data` volume, a `valkey-cli ping` healthcheck, and **no published port**. The user server and both regions have the
 API on (`*:9701`, `*:9702`, `*:9703`, not published), `token_store = resp`, a `service_healthy` dependency on `valkey`, and
-the connection in `HALCYON__ADMINAPI__RESP_CONNECTION`. Its password is a **throwaway that is in the repository**
+the connection in `HALCYON__SHAREDSTORE__CONNECTION`. Its password is a **throwaway that is in the repository**
 (`HALCYON_VALKEY_PASSWORD`, default `halcyon-test-valkey`). The seeded Test User has been granted nothing and cannot log in to the API; the
 README has the one command (`hc-database --access-apply administrator`) that changes that. The developer overlay publishes Valkey and the three listeners on `127.0.0.1`.
 
 A real deployment changes:
 
-- **the password**: your own, from a secret, never the test one; into the processes by `HALCYON__ADMINAPI__RESP_CONNECTION`
-  from the secret store or `resp_connection_file`, never in a settings file or an image;
+- **the password**: your own, from a secret, never the test one; into the processes by `HALCYON__SHAREDSTORE__CONNECTION`
+  from the secret store or `connection_file`, never in a settings file or an image;
 - **the network**: the store on a private network only, with a firewall that admits the Halcyon hosts; TLS (`ssl=true`) when it is
   not on the same host; the admin API listeners on loopback, a private network or behind TLS ([below](#the-listener-and-tls));
 - **persistence**: the data volume on storage that you back up and that survives the host, and a check that `appendonly` is on;

@@ -26,6 +26,8 @@
  */
 
 using System;
+using System.Threading.Tasks;
+using Halcyon.SharedStore;
 using LibreMetaverse;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -36,7 +38,9 @@ namespace Halcyon.InventoryServer
     /// <summary>
     /// The control protocol, version 1, on the internal port (ADR inventory/0002 point 4): Aperture's ADDCAP and REMCAP with
     /// the shared token, plus the agent and the secure session on ADDCAP. Every route is a GET. Documented in
-    /// docs/inventory/api.md. An incompatible change adds a route and keeps this one for a release.
+    /// docs/inventory/api.md. An incompatible change adds a route and keeps this one for a release. Any copy takes any call: it
+    /// writes or deletes the registration in the store (ADR 0034) and answers 200, or 503 with Retry-After 5 while the store cannot
+    /// be reached (nothing is kept by this copy alone; the region's next renewal repairs it).
     /// </summary>
     internal static class ControlEndpoints
     {
@@ -55,7 +59,7 @@ namespace Halcyon.InventoryServer
 
             // Registers or renews. 200 also when already registered; 400 for a wrong token or a piece that is not a UUID.
             // The route values are read by name, so the configured token is never confused with the one in the path.
-            group.MapGet("/ADDCAP/{token}/{cap}/{agent}/{session}", (HttpContext context) =>
+            group.MapGet("/ADDCAP/{token}/{cap}/{agent}/{session}", async (HttpContext context) =>
             {
                 UUID capId, agentId, sessionId;
                 if (!TokenMatches(context, token)
@@ -67,18 +71,32 @@ namespace Halcyon.InventoryServer
                     return Refused(context);
                 }
 
-                registry.Add(capId, agentId, sessionId);
+                try
+                {
+                    await registry.AddAsync(capId, agentId, sessionId);
+                }
+                catch (SharedStoreUnavailableException)
+                {
+                    return StoreOutage.Unavailable(context);
+                }
                 return Results.Ok();
             });
 
             // Removes. 200 also when not registered.
-            group.MapGet("/REMCAP/{token}/{cap}", (HttpContext context) =>
+            group.MapGet("/REMCAP/{token}/{cap}", async (HttpContext context) =>
             {
                 UUID capId;
                 if (!TokenMatches(context, token) || !UUID.TryParse((string)context.Request.RouteValues["cap"], out capId))
                     return Refused(context);
 
-                registry.Remove(capId);
+                try
+                {
+                    await registry.RemoveAsync(capId);
+                }
+                catch (SharedStoreUnavailableException)
+                {
+                    return StoreOutage.Unavailable(context);
+                }
                 return Results.Ok();
             });
         }

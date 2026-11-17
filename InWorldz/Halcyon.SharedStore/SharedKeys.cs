@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using StackExchange.Redis;
+
+namespace Halcyon.SharedStore
+{
+    /// <summary>What an id may be made of in a key (ADR 0034 point 5, bounded inputs).</summary>
+    public enum SharedKeyRule
+    {
+        /// <summary>Lower-case hex digits and hyphens: a hash, a token identifier, a UUID in its "D" form.</summary>
+        Hex,
+
+        /// <summary>Letters, digits, underscore and hyphen.</summary>
+        Word,
+
+        /// <summary>
+        /// Printable ASCII, space included, at most 256 characters. Only the throttle counters use it: their keys are built by
+        /// the login throttle from a purpose, hashes and addresses (<c>viewer:pair:3fa4...:10.0.0.7</c>), which carry colons and dots.
+        /// </summary>
+        Text,
+    }
+
+    /// <summary>One namespace of keys: <c>halcyon:&lt;name&gt;:&lt;id&gt;</c>.</summary>
+    public sealed class SharedKeyNamespace
+    {
+        private const int DefaultMaxIdLength = 128;
+        private const int TextMaxIdLength = 256;
+
+        internal SharedKeyNamespace(string name, SharedKeyRule rule)
+        {
+            Name = name ?? throw new ArgumentNullException(nameof(name));
+            Rule = rule;
+            MaxIdLength = rule == SharedKeyRule.Text ? TextMaxIdLength : DefaultMaxIdLength;
+            Prefix = SharedKeys.Root + ":" + name + ":";
+        }
+
+        public string Name { get; }
+
+        public SharedKeyRule Rule { get; }
+
+        /// <summary>The longest id this namespace takes.</summary>
+        public int MaxIdLength { get; }
+
+        /// <summary><c>halcyon:name:</c>.</summary>
+        public string Prefix { get; }
+
+        /// <exception cref="ArgumentException">The id is empty, too long or has a character the namespace's rule does not allow.</exception>
+        public RedisKey Key(string id)
+        {
+            if (String.IsNullOrEmpty(id))
+                throw new ArgumentException("A key needs an id.", nameof(id));
+            if (id.Length > MaxIdLength)
+                throw new ArgumentException("A key's id in \"" + Name + "\" is at most " + MaxIdLength + " characters.", nameof(id));
+
+            foreach (char c in id)
+            {
+                if (!Allowed(c))
+                    throw new ArgumentException("A key's id in \"" + Name + "\" has a character its namespace does not allow.", nameof(id));
+            }
+
+            return Prefix + id;
+        }
+
+        /// <summary>The key of a UUID, in its "D" form.</summary>
+        public RedisKey Key(Guid id)
+        {
+            return Key(id.ToString("D"));
+        }
+
+        private bool Allowed(char c)
+        {
+            switch (Rule)
+            {
+                case SharedKeyRule.Hex:
+                    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == '-';
+                case SharedKeyRule.Word:
+                    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '-';
+                default:
+                    return c >= ' ' && c <= '~';
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every namespace of keys the grid keeps in the shared store, in one file, and the bounds on what is put under them. A
+    /// consumer adds its namespace here and builds every key through it; nothing else in the code concatenates a key.
+    /// </summary>
+    public static class SharedKeys
+    {
+        public const string Root = "halcyon";
+
+        /// <summary>The default largest value, in bytes of its UTF-8 text.</summary>
+        public const int DefaultMaxValueBytes = 64 * 1024;
+
+        public static readonly TimeSpan MinTtl = TimeSpan.FromMilliseconds(1);
+
+        public static readonly TimeSpan MaxTtl = TimeSpan.FromDays(400);
+
+        /// <summary>The admin API's token documents, by the SHA-256 of the token.</summary>
+        public static readonly SharedKeyNamespace Token = new SharedKeyNamespace("token", SharedKeyRule.Hex);
+
+        /// <summary>The admin API's token records, by token identifier.</summary>
+        public static readonly SharedKeyNamespace TokenId = new SharedKeyNamespace("tokenid", SharedKeyRule.Hex);
+
+        /// <summary>The admin API's per-user lists of token identifiers.</summary>
+        public static readonly SharedKeyNamespace Tokens = new SharedKeyNamespace("tokens", SharedKeyRule.Hex);
+
+        /// <summary>The admin API's per-user not-valid-before markers.</summary>
+        public static readonly SharedKeyNamespace NotBefore = new SharedKeyNamespace("notbefore", SharedKeyRule.Hex);
+
+        /// <summary>Login-throttle counters.</summary>
+        public static readonly SharedKeyNamespace Throttle = new SharedKeyNamespace("throttle", SharedKeyRule.Text);
+
+        /// <summary>The inventory service's capability registrations, by capability id.</summary>
+        public static readonly SharedKeyNamespace Registration = new SharedKeyNamespace("invreg", SharedKeyRule.Hex);
+
+        /// <summary>The start-up probe's own keys.</summary>
+        public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
+
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, Probe };
+
+        /// <summary>Every namespace.</summary>
+        public static IReadOnlyList<SharedKeyNamespace> All
+        {
+            get { return s_all; }
+        }
+
+        /// <exception cref="ArgumentException">The value is null or longer than <paramref name="maxBytes"/>.</exception>
+        public static void CheckValue(string value, int maxBytes)
+        {
+            if (value == null)
+                throw new ArgumentException("A value is required.", nameof(value));
+            if (Encoding.UTF8.GetByteCount(value) > maxBytes)
+                throw new ArgumentException("A value is at most " + maxBytes + " bytes.", nameof(value));
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">The lifetime is under a millisecond or over 400 days.</exception>
+        public static void CheckTtl(TimeSpan ttl)
+        {
+            if (ttl < MinTtl || ttl > MaxTtl)
+                throw new ArgumentOutOfRangeException(nameof(ttl), "A lifetime is from a millisecond to " + MaxTtl.TotalDays + " days.");
+        }
+    }
+}

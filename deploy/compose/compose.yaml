@@ -42,7 +42,7 @@ x-admin-api-environment: &admin-api-environment
   HALCYON__ADMINAPI__ENABLED: "true"
   HALCYON__ADMINAPI__TOKEN_STORE: resp
   # The password is a throwaway for a test grid (the valkey service); the connection string carrying it is read only from the environment.
-  HALCYON__ADMINAPI__RESP_CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
+  HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
 
 # The simulator reads its secrets as HALCYON__SECTION__KEY (ADR 0016) on top of /config/Halcyon.toml.
 x-simulator-environment: &simulator-environment

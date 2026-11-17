@@ -30,6 +30,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Halcyon.SharedStore;
 using LibreMetaverse;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -86,21 +87,32 @@ namespace Halcyon.InventoryServer
             group.MapPost("/" + name, route);
         }
 
-        /// <summary>The grant a request's capability names, or null (unknown, expired or not a UUID).</summary>
-        public static CapabilityGrant Grant(HttpContext context, CapabilityRegistry registry)
+        /// <summary>
+        /// The grant a request's capability names, or the answer to give when there is none: 404 for one that is unknown, expired or not a
+        /// UUID, and 503 with Retry-After 5 while the shared store cannot be reached and this copy has nothing cached for it (a 404 would
+        /// tell the viewer the capability is gone; a 503 makes its background fetch try again).
+        /// </summary>
+        internal static async Task<(CapabilityGrant Grant, IResult Refusal)> ResolveAsync(HttpContext context, CapabilityRegistry registry)
         {
-            UUID capId;
-            CapabilityGrant grant;
-            if (UUID.TryParse((string)context.Request.RouteValues["cap"], out capId) && registry.TryGet(capId, out grant))
-                return grant;
-            return null;
+            if (!UUID.TryParse((string)context.Request.RouteValues["cap"], out UUID capId))
+                return (null, Results.NotFound());
+
+            try
+            {
+                CapabilityGrant grant = await registry.FindAsync(capId);
+                return grant == null ? (null, Results.NotFound()) : (grant, null);
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                return (null, StoreOutage.Unavailable(context));
+            }
         }
 
         private static async Task<IResult> Fetch(HttpContext context, CapabilityRegistry registry, Func<CapabilityGrant, string, byte[]> handler)
         {
-            CapabilityGrant grant = Grant(context, registry);
+            (CapabilityGrant grant, IResult refusal) = await ResolveAsync(context, registry);
             if (grant == null)
-                return Results.NotFound();
+                return refusal;
 
             string body;
             using (StreamReader reader = new StreamReader(context.Request.Body, Encoding.UTF8))

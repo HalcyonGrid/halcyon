@@ -55,6 +55,27 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void WithNoSharedStoreAutoIsThePerProcessStoreWithOneLineSayingSo()
+        {
+            using LogCapture log = new LogCapture();
+
+            using ITokenStore store = AdminApiServer.OpenTokenStore(new AdminApiSettings { Enabled = true });
+
+            Assert.That(store, Is.InstanceOf<MemoryTokenStore>());
+            Assert.That(log.Lines, Has.Exactly(1).Contains("no [SharedStore] is configured"));
+        }
+
+        [Test]
+        public void RespWithNoSharedStoreDoesNotStart()
+        {
+            AdminApiSettings settings = new AdminApiSettings { Enabled = true, TokenStore = "resp" };
+
+            ConfigException e = Assert.Throws<ConfigException>(() => new AdminApiServer(settings, null));
+
+            Assert.That(e.Message, Does.Contain("[SharedStore] connection"));
+        }
+
+        [Test]
         public async Task TheServerDisposesTheStoreItOpenedButNotOneItWasGiven()
         {
             ITokenStore opened;
@@ -79,8 +100,11 @@ namespace Halcyon.AdminApi.Tests
                 Enabled = true,
                 Listen = "127.0.0.1:0",
                 TokenStore = "resp",
-                RespConnection = "127.0.0.1:" + port + ",password=hunter2-not-logged,connectTimeout=500",
-                RespConnectionFromEnvironment = true,
+                SharedStore = new SharedStore.SharedStoreSettings
+                {
+                    Connection = "127.0.0.1:" + port + ",password=hunter2-not-logged,connectTimeout=500",
+                    ConnectionFromEnvironment = true,
+                },
             };
             Assert.That(settings.Problems(), Is.Empty);
 

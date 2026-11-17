@@ -33,6 +33,7 @@ using System.Reflection;
 using System.Threading;
 using Halcyon.Configuration;
 using Halcyon.Data.Inventory.MySQL;
+using Halcyon.SharedStore;
 using log4net;
 using log4net.Config;
 using OpenSim.Data;
@@ -119,39 +120,68 @@ namespace Halcyon.InventoryServer
 
             WornAttachments worn = new WornAttachments(settings.EffectiveCoreConnectionString);
 
-            using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
-            using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems))
-            using (new ShutdownSignals(signal =>
+            // The grid's shared store (ADR 0034) when [SharedStore] names one: every copy of this service then answers for every
+            // registration. With none, this process keeps them itself, which is right for one copy only. A problem with the store
+            // (a password in a file, a server that cannot be reached) is fatal with its message, which never holds the connection.
+            SharedStoreConnection shared;
+            try
             {
-                m_log.InfoFormat("[INVENTORY SERVER]: {0} received, stopping", signal);
-                server.Health.BeginShutdown();
-                stop.Set();
-            }))
+                shared = SharedStoreConnection.OpenFromConfig(config, SharedStoreFeatures.None, "halcyon-inventory");
+            }
+            catch (ConfigException e)
             {
-                try
+                m_log.FatalFormat("[INVENTORY SERVER]: {0}", e.Message);
+                MetricsExport.Stop(export);
+                return 1;
+            }
+
+            IRegistrationStore registrations = shared != null ? new RespRegistrationStore(shared) : null;
+            m_log.InfoFormat(shared != null
+                ? "[INVENTORY SERVER]: Registrations: in the shared store at {0}; any copy answers any capability (cache {1} s)."
+                : "[INVENTORY SERVER]: Registrations: in this process (no shared store); run one copy of the service. (cache {1} s)",
+                shared?.Server, settings.RegistrationCache.TotalSeconds);
+
+            try
+            {
+                using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
+                using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems, registrations))
+                using (new ShutdownSignals(signal =>
                 {
-                    server.Start();
-                }
-                catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException)
+                    m_log.InfoFormat("[INVENTORY SERVER]: {0} received, stopping", signal);
+                    server.Health.BeginShutdown();
+                    stop.Set();
+                }))
                 {
-                    m_log.Fatal("[INVENTORY SERVER]: Could not listen on the viewer port " + settings.ViewerPort + " or the internal port " + settings.InternalPort, e);
-                    return 2;
+                    try
+                    {
+                        server.Start();
+                    }
+                    catch (Exception e) when (e is IOException || e is SocketException || e is InvalidOperationException)
+                    {
+                        m_log.Fatal("[INVENTORY SERVER]: Could not listen on the viewer port " + settings.ViewerPort + " or the internal port " + settings.InternalPort, e);
+                        return 2;
+                    }
+
+                    m_log.InfoFormat("[INVENTORY SERVER]: Viewers: {0}; regions and health: {1}",
+                        String.Join(", ", server.ViewerAddresses), String.Join(", ", server.InternalAddresses));
+
+                    stop.Wait();
+
+                    // Readiness is already 503 (the signal handler turned it); a balancer needs a moment to notice, and until it
+                    // does, requests it sends here are still answered (ADR 0032 point 6).
+                    if (settings.ShutdownDrain > TimeSpan.Zero)
+                    {
+                        m_log.InfoFormat("[INVENTORY SERVER]: Draining for {0} s before the listeners stop", settings.ShutdownDrain.TotalSeconds);
+                        Thread.Sleep(settings.ShutdownDrain);
+                    }
+
+                    server.Stop();
                 }
-
-                m_log.InfoFormat("[INVENTORY SERVER]: Viewers: {0}; regions and health: {1}",
-                    String.Join(", ", server.ViewerAddresses), String.Join(", ", server.InternalAddresses));
-
-                stop.Wait();
-
-                // Readiness is already 503 (the signal handler turned it); a balancer needs a moment to notice, and until it
-                // does, requests it sends here are still answered (ADR 0032 point 6).
-                if (settings.ShutdownDrain > TimeSpan.Zero)
-                {
-                    m_log.InfoFormat("[INVENTORY SERVER]: Draining for {0} s before the listeners stop", settings.ShutdownDrain.TotalSeconds);
-                    Thread.Sleep(settings.ShutdownDrain);
-                }
-
-                server.Stop();
+            }
+            finally
+            {
+                // After the drain and the listeners: nothing asks the store any more. The process owns the one connection.
+                shared?.Dispose();
             }
 
             MetricsExport.Stop(export);

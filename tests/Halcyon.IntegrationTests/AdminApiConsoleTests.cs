@@ -99,7 +99,8 @@ namespace Halcyon.IntegrationTests
                 api.Set("enabled", true);
                 api.Set("listen", "127.0.0.1:" + apiPort);
                 api.Set("token_store", "resp");
-                api.Set("resp_connection", resp);
+                Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
+                store.Set("connection", resp);
                 moreApiSettings?.Invoke(api);
             });
             m_simulator = new ChildProcess("Halcyon", m_runDirectory, "-background=true");
@@ -174,12 +175,12 @@ namespace Halcyon.IntegrationTests
             }
 
             // A setting that holds a secret (its name says so) is redacted in the API's output, and what only the terminal may run is refused.
-            using (HttpRequestMessage config = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "config get AdminApi resp_connection" }))
+            using (HttpRequestMessage config = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "config get SharedStore connection" }))
             using (HttpResponseMessage got = await http.SendAsync(config))
             {
                 string body = await got.Content.ReadAsStringAsync();
                 Assert.That(got.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-                Assert.That(body, Does.Contain("resp_connection: [redacted]"), body);
+                Assert.That(body, Does.Contain("connection: [redacted]"), body);
                 Assert.That(body, Does.Not.Contain(resp), "the value of a connection setting is in the answer");
             }
             foreach (string refused in new[] { "config set Startup something else", "config save", "command-script /nonexistent", "conf se Startup something else" })
@@ -249,8 +250,8 @@ namespace Halcyon.IntegrationTests
             }
 
             // What the stream carried (the scrollback and the live lines) never held the value of the secret setting.
-            Assert.That(streamed.ToString(), Does.Contain("resp_connection: [redacted]"), "the stream carried the command's line");
-            Assert.That(streamed.ToString().Split('\n').Where(l => l.Contains("resp_connection")), Has.All.Not.Contain(resp), "the stream carried a connection setting's value");
+            Assert.That(streamed.ToString(), Does.Contain("connection: [redacted]"), "the stream carried the command's line");
+            Assert.That(streamed.ToString().Split('\n').Where(l => l.Contains("connection:")), Has.All.Not.Contain(resp), "the stream carried a connection setting's value");
 
             Assert.That(streamed.ToString(), Does.Not.Contain(NewPassword), "the password reached the console stream");
 
