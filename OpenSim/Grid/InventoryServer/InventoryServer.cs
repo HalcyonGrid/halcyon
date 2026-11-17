@@ -71,12 +71,17 @@ namespace Halcyon.InventoryServer
         /// <param name="library">The library inventory, or null for none.</param>
         /// <param name="clock">The clock the memory store's leases and the registry's cache run on; null: the system's.</param>
         /// <param name="wornItems">The item IDs an agent's stored attachment list names (<see cref="WornAttachments"/>), or null for none.</param>
+        /// <param name="isGroupMember">
+        /// Whether an agent is in a group (<see cref="GroupMembership"/>), for an item's group in AISv3: asked only when an update sets a group,
+        /// never cached, and a lookup that throws refuses that update with 503. Null: a change to another group is not made.
+        /// </param>
         /// <param name="registrations">
         /// Where the registrations are kept (ADR 0034): the grid's shared store, so any copy takes any call; null: this process's
         /// memory, for a single copy with no store. The caller owns it.
         /// </param>
         public InventoryServer(InventoryServerSettings settings, ICheckedInventoryStorage storage, InventoryFolderImpl library, TimeProvider clock = null,
-            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems = null, IRegistrationStore registrations = null)
+            Func<LibreMetaverse.UUID, ICollection<LibreMetaverse.UUID>> wornItems = null, IRegistrationStore registrations = null,
+            Func<LibreMetaverse.UUID, LibreMetaverse.UUID, bool> isGroupMember = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -85,7 +90,7 @@ namespace Halcyon.InventoryServer
 
             Registry = new CapabilityRegistry(registrations ?? new MemoryRegistrationStore(clock), settings.Lease, settings.RegistrationCache, clock);
             FetchCapabilities fetch = new FetchCapabilities(storage, library);
-            AisService ais = new AisService(storage, library, wornItems, settings.AisMaxObjects);
+            AisService ais = new AisService(storage, library, wornItems, settings.AisMaxObjects, isGroupMember);
 
             m_viewer = Build(settings.ListenAddress, settings.ViewerPort);
             ViewerEndpoints.Map(m_viewer, Registry, fetch, ais);

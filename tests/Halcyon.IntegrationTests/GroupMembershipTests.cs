@@ -85,7 +85,7 @@ namespace Halcyon.IntegrationTests
         {
             GroupMembership unreachable = new GroupMembership("Server=127.0.0.1;Port=1;Database=none;User ID=u;Password=p;Connection Timeout=1;");
 
-            Assert.That(() => unreachable.IsMember(UUID.Random(), UUID.Random()), Throws.Exception.And.Not.InstanceOf<NotImplementedException>(),
+            Assert.That(() => unreachable.IsMember(UUID.Random(), UUID.Random()), Throws.InstanceOf<MySqlException>(),
                 "the caller decides what 'cannot verify' means; the lookup does not guess");
         }
 

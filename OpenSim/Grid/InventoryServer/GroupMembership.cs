@@ -26,23 +26,51 @@
  */
 
 using System;
+using System.Collections.Generic;
 using LibreMetaverse;
 using OpenSim.Data.SimpleDB;
 
 namespace Halcyon.InventoryServer
 {
-    /// <summary>Stub for the tests-first commit.</summary>
+    /// <summary>
+    /// Whether an agent is a member of a group, from the group data the regions keep (<c>osgroupmembership</c>, in the core database),
+    /// for the rule that a viewer sets an item's group only to a group the agent is in (<see cref="OpenSim.Data.InventoryItemRules"/>).
+    /// One parameterised query on the table's primary key (a point lookup: <c>EXPLAIN</c> says <c>const</c>, so no index is needed), and
+    /// <b>no cache</b>: a member who leaves is refused by the very next call, on every copy of the service (ADR 0032 point 4: a cache
+    /// needs a stated bound; this one's is none). It reads this one table and nothing else, so an account with only <c>SELECT</c> on it
+    /// is enough. The group data are the database's truth, not the shared store's.
+    /// </summary>
     public sealed class GroupMembership
     {
+        /// <summary>The query, with its two parameters; public for the plan test.</summary>
         public const string Query = "SELECT 1 FROM osgroupmembership WHERE GroupID = ?g AND AgentID = ?a";
+
+        private readonly ConnectionFactory m_connections;
 
         public GroupMembership(string coreConnectionString)
         {
+            m_connections = new ConnectionFactory("MySQL", coreConnectionString);
         }
 
+        /// <summary>
+        /// True when the agent is a member of the group. The null group is nobody's (no query is made). Throws when the database cannot be
+        /// read: the caller must treat that as "cannot tell", never as a yes, and not as a no that it then remembers.
+        /// </summary>
         public bool IsMember(UUID agentId, UUID groupId)
         {
-            throw new NotImplementedException();
+            if (groupId == UUID.Zero)
+                return false;
+
+            Dictionary<string, object> parms = new Dictionary<string, object>
+            {
+                ["?g"] = groupId.ToString(),
+                ["?a"] = agentId.ToString(),
+            };
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults(Query, parms);
+                return rows.Count > 0;
+            }
         }
     }
 }
