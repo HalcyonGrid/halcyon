@@ -112,6 +112,20 @@ namespace Halcyon.Simulator.Tests
             Assert.That(stubs, Is.Empty, "The stub groups module is back; FlexiGroupsModule is the only groups module.");
         }
 
+        /// <summary>
+        /// An id is the key an operator writes (<c>[Modules] Setup_&lt;Id&gt;</c>). The four that carried the old product's name were renamed
+        /// (ADR 0039) and the old keys warn through <c>ObsoleteSettings</c>: none may come back, and the new ones are the live keys.
+        /// (Ids that are full type names follow the namespace rename of stage C.)
+        /// </summary>
+        [Test]
+        public void NoIdCarriesTheOldProductName()
+        {
+            string[] ids = RegionModuleCatalog.RegionModules.Select(entry => entry.Id).ToArray();
+
+            Assert.That(ids.Where(id => id.StartsWith("InWorldz", StringComparison.OrdinalIgnoreCase)), Is.Empty);
+            Assert.That(ids, Does.Contain("PhloxEngine").And.Contain("Thoosa").And.Contain("VivoxVoice").And.Contain("ChatLogModule"));
+        }
+
         [Test]
         public void EveryCatalogEntryIsARegionModule()
         {
