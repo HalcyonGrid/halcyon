@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Reflection;
@@ -54,6 +55,9 @@ namespace OpenSim.Framework.RegionLoader.Web
 
         /// <summary>How long to wait for the web server. 45 seconds, as it always was.</summary>
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(45);
+
+        /// <summary>The most of an answer that is read: 1 MiB (a toolkit's document for a region is a few hundred bytes).</summary>
+        public const int MaxAnswerBytes = 1024 * 1024;
 
         public void SetIniConfigSource(IConfigSource configSource)
         {
@@ -101,8 +105,14 @@ namespace OpenSim.Framework.RegionLoader.Web
                 m_log.Debug("[WEBLOADER]: Done downloading region information from server. Total Bytes: " +
                             xmlSource.Length);
 
-                XmlDocument xmlDoc = new XmlDocument();
-                xmlDoc.LoadXml(xmlSource);
+                // What the server sends is data to read, not a program: no DTD (a document type is how a small answer is made to expand to gigabytes, or to fetch a file or an
+                // address), and nothing is resolved from outside.
+                XmlDocument xmlDoc = new XmlDocument { XmlResolver = null };
+                using (StringReader text = new StringReader(xmlSource))
+                using (XmlReader reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
+                {
+                    xmlDoc.Load(reader);
+                }
 
                 XmlElement regions = xmlDoc.DocumentElement;
                 if (regions == null || regions.Name != "Regions")
@@ -129,6 +139,8 @@ namespace OpenSim.Framework.RegionLoader.Web
             {
                 if (header != null && (e.StatusCode == System.Net.HttpStatusCode.Unauthorized || e.StatusCode == System.Net.HttpStatusCode.Forbidden))
                     m_log.ErrorFormat("[WEBLOADER]: {0} refused the header sent with regionload_webserver_header ({1}); check the credential.", url, (int)e.StatusCode);
+                else if (e.StatusCode != null && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400)
+                    m_log.ErrorFormat("[WEBLOADER]: {0} answered a redirect ({1}), which is not followed (a redirect would carry regionload_webserver_header to wherever it points); set regionload_webserver_url to the final address.", url, (int)e.StatusCode);
                 else
                     m_log.ErrorFormat("[WEBLOADER]: Could not get the region information from {0}: {1}", url, e.Message);
                 return null;
@@ -163,7 +175,9 @@ namespace OpenSim.Framework.RegionLoader.Web
 
         private string Download(string url, KeyValuePair<string, string>? header)
         {
-            using (HttpClient client = new HttpClient { Timeout = Timeout })
+            // No redirect is followed (the header is a credential and would go to wherever it pointed), and no more than MaxAnswerBytes of an answer is read.
+            using (HttpClientHandler handler = new HttpClientHandler { AllowAutoRedirect = false })
+            using (HttpClient client = new HttpClient(handler) { Timeout = Timeout, MaxResponseContentBufferSize = MaxAnswerBytes })
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 m_log.Debug("[WEBLOADER]: Sending Download Request...");

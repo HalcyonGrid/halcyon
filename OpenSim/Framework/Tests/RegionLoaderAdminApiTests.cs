@@ -49,7 +49,7 @@ namespace OpenSim.Framework.Tests
 
             public string Url { get; }
 
-            public Api(Func<int, (int Status, string Body)> answer, Func<int, Task> delay = null)
+            public Api(Func<int, (int Status, string Body)> answer, Func<int, Task> delay = null, string location = null)
             {
                 var probe = new TcpListener(IPAddress.Loopback, 0);
                 probe.Start();
@@ -84,6 +84,8 @@ namespace OpenSim.Framework.Tests
                                     await delay(number);
                                 (int status, string body) = answer(number);
                                 context.Response.StatusCode = status;
+                                if (location != null)
+                                    context.Response.RedirectLocation = location;
                                 context.Response.ContentType = "application/json";
                                 byte[] bytes = Encoding.UTF8.GetBytes(body);
                                 context.Response.ContentLength64 = bytes.Length;
@@ -186,12 +188,153 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
-        public void TheAddressMayHaveAPathAndATrailingSlashAndTheHostIsAskedFor()
+        public void TheHostIsAskedForWhenConfiguredAndATrailingSlashIsFine()
         {
             using (Api api = new Api(n => (200, Answer(9100, Definition(host: "region-a")))))
             {
                 Assert.That(LoaderFor(api.Url + "/", host: "region-a").LoadRegions(), Has.Length.EqualTo(1));
                 Assert.That(api.Request(0).PathAndQuery, Is.EqualTo("/v1/regions/by-port/9100?host=region-a"));
+            }
+        }
+
+        [TestCase("/halcyon", "/halcyon/v1/regions/by-port/9100")]
+        [TestCase("/halcyon/", "/halcyon/v1/regions/by-port/9100")]
+        [TestCase("/proxy/to/api", "/proxy/to/api/v1/regions/by-port/9100")]
+        [TestCase("/proxy/to/api/", "/proxy/to/api/v1/regions/by-port/9100")]
+        [TestCase("", "/v1/regions/by-port/9100")]
+        public void APathInTheAddressIsKeptSoAReverseProxysPrefixWorks(string prefix, string expected)
+        {
+            using (Api api = new Api(n => (200, Answer(9100, Definition()))))
+            {
+                Assert.That(LoaderFor(api.Url + prefix).LoadRegions(), Has.Length.EqualTo(1));
+                Assert.That(api.Request(0).PathAndQuery, Is.EqualTo(expected));
+            }
+        }
+
+        [Test]
+        public void ARedirectIsNotFollowedAndTheTokenGoesNowhereElse()
+        {
+            using (Api target = new Api(n => (200, Answer(9100, Definition()))))
+            using (Api redirector = new Api(n => (302, "{}"), location: target.Url + "/v1/regions/by-port/9100"))
+            {
+                Assert.That(LoaderFor(redirector.Url).LoadRegions(), Is.Null);
+                Assert.That(redirector.Count, Is.EqualTo(1), "not retried: a redirect is an answer");
+                Assert.That(target.Count, Is.Zero, "the redirect's target never saw the token");
+            }
+        }
+
+        [Test]
+        public void AnHttpAddressThatIsNotThisMachineWarnsOnceThatTheTokenCrossesTheNetworkInTheClear()
+        {
+            using (LogWatch log = new LogWatch())
+            {
+                LoaderFor("http://api.example.invalid:9701", attempts: 3).LoadRegions();
+
+                string text = log.Text();
+                Assert.That(text.Split(new[] { "crosses the network in the clear" }, StringSplitOptions.None).Length - 1, Is.EqualTo(1), "once, not at each attempt");
+                Assert.That(text, Does.Contain("api.example.invalid").And.Not.Contain(Token));
+            }
+
+            using (LogWatch log = new LogWatch())
+            using (Api api = new Api(n => (200, Answer(9100, Definition()))))
+            {
+                LoaderFor(api.Url).LoadRegions();
+                Assert.That(log.Text(), Does.Not.Contain("in the clear"), "http to this machine is fine");
+            }
+
+            using (LogWatch log = new LogWatch())
+            {
+                LoaderFor("https://api.example.invalid:9701", attempts: 1).LoadRegions();
+                Assert.That(log.Text(), Does.Not.Contain("in the clear"), "https is fine");
+            }
+        }
+
+        [Test]
+        public void WhenAHostIsAskedForEveryDefinitionMustBeThatHostAndOtherwiseTheLoadStops()
+        {
+            string answer = Answer(9100, Definition(host: "region-a"), Definition("22222222-2222-3333-4444-555555555555", "Other Isle", 1001, 1001, internalPort: 9103, host: "region-b"));
+            using (Api api = new Api(n => (200, answer)))
+            {
+                Assert.That(LoaderFor(api.Url, host: "region-a").LoadRegions(), Is.Null, "a server that answers for another host as well is not trusted to have filtered");
+            }
+
+            using (Api api = new Api(n => (200, Answer(9100, Definition(host: "REGION-A")))))
+            {
+                Assert.That(LoaderFor(api.Url, host: "region-a").LoadRegions(), Has.Length.EqualTo(1), "host names are compared without case");
+            }
+        }
+
+        [Test]
+        public void AnEnabledDefinitionWithNoOwnerStopsTheLoadAndNoAccountIsAsked()
+        {
+            // The simulator would look for, or make, an account called Test User for it. A disabled one is skipped as always.
+            using (LogWatch log = new LogWatch())
+            using (Api api = new Api(n => (200, Answer(9100, Definition(owner: "00000000-0000-0000-0000-000000000000")))))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Is.Null);
+                Assert.That(log.Text(), Does.Contain("has no owner").And.Contain("Test User").And.Contain("PUT /v1/regions/"));
+            }
+
+            using (Api api = new Api(n => (200, Answer(9100, Definition(owner: "00000000-0000-0000-0000-000000000000", enabled: false)))))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Is.Not.Null.And.Empty, "a switched-off definition is skipped whatever it holds");
+            }
+        }
+
+        [TestCase("$HOME", Description = "a value the configuration reader replaces by an environment variable")]
+        [TestCase("Bad\u200BName", Description = "a zero-width space")]
+        [TestCase("Bad\u202EName", Description = "a bidirectional override")]
+        [TestCase("Bad\uFFFFName", Description = "a non-character")]
+        [TestCase("X", Description = "one character")]
+        public void AnEnabledDefinitionWithANameTheApiWouldNotAcceptStopsTheLoadAndTheNameIsNotLogged(string name)
+        {
+            using (LogWatch log = new LogWatch())
+            using (Api api = new Api(n => (200, Answer(9100, Definition(name: name)))))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Is.Null);
+                Assert.That(log.Text(), Does.Contain("a name the API would not accept"));
+                Assert.That(log.Text().Any(c => c == '\u200B' || c == '\u202E' || c == '\uFFFF'), Is.False, "compared by character: a culture-aware search ignores zero-width characters");
+                Assert.That(log.Text().Contains("$HOME", StringComparison.Ordinal), Is.False);
+            }
+        }
+
+        [Test]
+        public void ADisabledDefinitionWithAnEscapeSequenceInItsNameIsNotLoggedRaw()
+        {
+            using (LogWatch log = new LogWatch())
+            using (Api api = new Api(n => (200, Answer(9100, Definition(name: "Esc\\u001b[2JName", enabled: false)))))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Has.Length.EqualTo(0));
+                Assert.That(log.Text().Any(c => c == '\u001b'), Is.False);
+                Assert.That(log.Text(), Does.Contain("is disabled, so it is not started"));
+            }
+        }
+
+        [TestCase("not-a-uuid", "11111111-2222-3333-4444-555555555555", Description = "an id that is not one")]
+        [TestCase("11111111-2222-3333-4444-555555555555", "not-a-uuid", Description = "an owner that is not one")]
+        public void AValueThatIsNotWhatItsFieldMustBeIsACleanRefusalNotAStackTrace(string id, string owner)
+        {
+            using (LogWatch log = new LogWatch())
+            using (Api api = new Api(n => (200, Answer(9100, Definition(id: id, owner: owner)))))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Is.Null);
+                Assert.That(log.Text(), Does.Contain("cannot read").And.Not.Contain("   at "));
+            }
+        }
+
+        [Test]
+        public void ANumberOutOfItsRangeIsACleanRefusal()
+        {
+            string tooBig = Answer(9100, Definition()).Replace("\"internalPort\":9102", "\"internalPort\":99999999999");
+            using (Api api = new Api(n => (200, tooBig)))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Is.Null);
+            }
+
+            string badPort = Answer(9100, Definition()).Replace("\"internalPort\":9102", "\"internalPort\":70000");
+            using (Api api = new Api(n => (200, badPort)))
+            {
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Is.Null, "a port the API would not have written");
             }
         }
 

@@ -26,8 +26,10 @@
  */
 
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -49,30 +51,21 @@ namespace OpenSim.Framework.Tests
         private const string RegionId = "11111111-2222-3333-4444-555555555555";
         private const string OwnerId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-        // The attributes, in the order the website writes them, with values as it formats them.
-        // lastmap_uuid and lastmap_refresh are not read by the simulator; future_attribute is made up.
-        private static readonly string s_websiteDocument =
-            "<Regions><Root><Config " +
-            "sim_UUID=\"" + RegionId + "\" " +
-            "sim_name=\"Welcome Island\" " +
-            "sim_location_x=\"1000\" " +
-            "sim_location_y=\"1001\" " +
-            "internal_ip_address=\"0.0.0.0\" " +
-            "internal_ip_port=\"9002\" " +
-            "allow_alternate_ports=\"false\" " +
-            "external_host_name=\"sim.example.org\" " +
-            "master_avatar_uuid=\"" + OwnerId + "\" " +
-            "lastmap_uuid=\"00000000-0000-0000-0000-000000000000\" " +
-            "lastmap_refresh=\"0\" " +
-            "nonphysical_prim_max=\"15000\" " +
-            "physical_prim_max=\"0\" " +
-            "clamp_prim_size=\"false\" " +
-            "object_capacity=\"0\" " +
-            "region_product=\"0\" " +
-            "region_access=\"0\" " +
-            "outside_ip=\"\" " +
-            "future_attribute=\"a later website may add this\" " +
-            "/></Root></Regions>";
+        // The attributes, in the order the website writes them, with values as it formats them: tests/Fixtures/website-toolkit-region.xml, which the admin API's tests hold the
+        // region XML it serves to byte for byte. The fixture is SYNTHETIC: written from what the toolkit's documented format and this loader read, with made-up ids and names, not a
+        // capture of a real toolkit's answer (none is kept in this repository). lastmap_uuid and lastmap_refresh are not read by the simulator; future_attribute is made up and added here.
+        private static readonly string s_fixture = File.ReadAllText(Path.Combine(RepositoryRoot(), "tests", "Fixtures", "website-toolkit-region.xml")).TrimEnd('\r', '\n');
+
+        private static readonly string s_websiteDocument = s_fixture.Replace("\" /></Root>", "\" future_attribute=\"a later website may add this\" /></Root>");
+
+        private static string RepositoryRoot()
+        {
+            string directory = AppContext.BaseDirectory;
+            while (directory != null && !File.Exists(Path.Combine(directory, "Halcyon.slnx")))
+                directory = Path.GetDirectoryName(directory);
+            Assert.That(directory, Is.Not.Null, "Halcyon.slnx not found above the test");
+            return directory;
+        }
 
         /// <summary>A throwaway HTTP server that answers every request with what the test gives it.</summary>
         private sealed class WebServer : IDisposable
@@ -236,6 +229,65 @@ namespace OpenSim.Framework.Tests
             using (var server = new WebServer(r => Write(r, 401, "")))
             {
                 Assert.That(LoaderFor(server.Url, "Authorization: Bearer wrong-token").LoadRegions(), Is.Null);
+            }
+        }
+
+        [Test]
+        public void ADocumentTypeIsRefusedSoAnExpandingEntityOrAnExternalOneIsNeverRead()
+        {
+            // A "billion laughs" document: a few hundred bytes that would expand to gigabytes. With no DTD allowed it is refused as it starts, not read.
+            StringBuilder dtd = new StringBuilder("<?xml version=\"1.0\"?><!DOCTYPE lolz [<!ENTITY lol \"lollollollollollollollollollol\">");
+            for (int i = 1; i <= 9; i++)
+                dtd.Append("<!ENTITY lol" + i + " \"" + String.Concat(Enumerable.Repeat("&lol" + (i == 1 ? "" : (i - 1).ToString()) + ";", 10)) + "\">");
+            dtd.Append("]><Regions>&lol9;</Regions>");
+
+            using (var server = new WebServer(r => Write(r, 200, dtd.ToString())))
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                Assert.That(LoaderFor(server.Url).LoadRegions(), Is.Null);
+                Assert.That(clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "refused at the document type, not expanded");
+            }
+
+            using (var server = new WebServer(r => Write(r, 200, "<!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/hostname\">]><Regions>&x;</Regions>")))
+                Assert.That(LoaderFor(server.Url).LoadRegions(), Is.Null, "an external entity is not read either");
+        }
+
+        [Test]
+        public void ARedirectIsNotFollowedSoTheHeaderCannotBeSentToWhereItPoints()
+        {
+            using (var target = new WebServer(r => Write(r, 200, s_websiteDocument)))
+            using (var redirector = new WebServer(async r =>
+            {
+                r.StatusCode = 302;
+                r.RedirectLocation = target.Url;
+                r.Close();
+                await Task.CompletedTask;
+            }))
+            {
+                Assert.That(LoaderFor(redirector.Url, "Authorization: Bearer a-secret-token").LoadRegions(), Is.Null);
+                Assert.That(target.LastPathAndQuery, Is.Null, "the redirect's target was never contacted, so it never saw the credential");
+                Assert.That(target.LastHeaders, Is.Null);
+            }
+        }
+
+        [Test]
+        public void AnAnswerPastAMegabyteIsNotReadAndTheLoadStops()
+        {
+            using (var server = new WebServer(r => Write(r, 200, "<Regions>" + new string(' ', 2 * 1024 * 1024) + "</Regions>")))
+            {
+                Assert.That(LoaderFor(server.Url).LoadRegions(), Is.Null);
+            }
+        }
+
+        [Test]
+        public void AnEmptyRegionsDocumentIsNoRegionsAndNotAnError()
+        {
+            // A source that lists none (every region of the process switched off) starts the process with no region: an empty array, not null (which would halt the start).
+            using (var server = new WebServer(r => Write(r, 200, "<Regions></Regions>")))
+            {
+                RegionInfo[] regions = LoaderFor(server.Url).LoadRegions();
+
+                Assert.That(regions, Is.Not.Null.And.Empty);
             }
         }
 

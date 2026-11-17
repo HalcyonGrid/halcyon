@@ -49,9 +49,13 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
     /// restart, and a process whose definitions are all disabled starts with no region (an empty array, not an error).
     ///
     /// <para><b>The process must not start with a wrong region</b>, so a refused token, a port nothing is defined for, a definition this version cannot read, an answer
-    /// for another port and definitions on more than one external host (unless <c>adminapi_host</c> says which) are errors that return <c>null</c> after logging why (the start-up
-    /// step then halts). An API that cannot be reached, answers <c>5xx</c> or <c>429</c>, or does not answer in time is retried with a bounded back-off (<see cref="Attempts"/>,
-    /// doubling from <see cref="FirstDelay"/> up to <see cref="MaxDelay"/>), which also covers a grid whose user server is still starting. Nothing logs the token.</para>
+    /// for another port, definitions on more than one external host (unless <c>adminapi_host</c> says which), a definition whose host is not the one asked for, an enabled
+    /// definition with <b>no owner</b> (the simulator would look for, or make, an account called Test User) or with a value the region rules refuse, and a region that
+    /// <c>RegionInfo</c> built with anything but what the definition says (it replaces a value that starts with <c>$</c> by an environment variable, and a value it cannot
+    /// read by a default) are errors that return <c>null</c> after logging why (the start-up step then halts). An API that cannot be reached, answers <c>5xx</c> or <c>429</c>, or does not answer in time is retried with a bounded back-off (<see cref="Attempts"/>,
+    /// doubling from <see cref="FirstDelay"/> up to <see cref="MaxDelay"/>), which also covers a grid whose user server is still starting. A redirect is never followed (the token would
+    /// go with it), at most <see cref="MaxAnswerBytes"/> of an answer is read, and a path in <c>adminapi_url</c> (a reverse proxy's prefix) is kept. Nothing logs the token or the
+    /// request's URL beyond its host and port; a region's name is logged only when it is one the API accepts.</para>
     ///
     /// <para>Settings, in <c>[Startup]</c>: <c>adminapi_url</c> (the API's address, no credentials in it), <c>adminapi_token</c> (from the environment, ADR 0016:
     /// <c>HALCYON__STARTUP__ADMINAPI_TOKEN</c>), <c>adminapi_host</c> (optional: the definition's external host, when another host uses the same port number),
@@ -127,15 +131,23 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
             }
 
             string where = api.GetLeftPart(UriPartial.Authority);
-            string path = "/v1/regions/by-port/" + port.ToString(CultureInfo.InvariantCulture) + (host.Length == 0 ? String.Empty : "?host=" + Uri.EscapeDataString(host));
-            Uri request = new Uri(api, path);
+            if (api.Scheme == Uri.UriSchemeHttp && !api.IsLoopback)
+            {
+                // Said once, at the start of the load, not at each attempt.
+                m_log.WarnFormat("[ADMINAPILOADER]: [Startup] adminapi_url is http, not https, and {0} is not this machine: the region token crosses the network in the clear. Use https, or keep the traffic on a private network.", api.Host);
+            }
+
+            // The API's own path (a reverse proxy's prefix) is kept: the route is appended to it, with no leading slash, or a base of /api/ would lose its /api/.
+            string basePath = api.AbsolutePath.EndsWith("/", StringComparison.Ordinal) ? api.AbsolutePath : api.AbsolutePath + "/";
+            Uri baseUri = new Uri(where + basePath);
+            Uri request = new Uri(baseUri, "v1/regions/by-port/" + port.ToString(CultureInfo.InvariantCulture) + (host.Length == 0 ? String.Empty : "?host=" + Uri.EscapeDataString(host)));
 
             TimeSpan delay = FirstDelay;
             for (int attempt = 1; ; attempt++)
             {
                 (Answer answer, string retryReason) = Ask(request, token);
                 if (answer != null)
-                    return Build(answer, port, host.Length > 0, where);
+                    return Build(answer, port, host, where);
                 if (retryReason == null)
                     return null;   // Ask said why
 
@@ -161,8 +173,10 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
         {
             try
             {
-                // A process's definitions are a few kilobytes; an answer past a megabyte is not one (a confused or hostile server) and is not read.
-                using (HttpClient client = new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxAnswerBytes })
+                // No redirect is followed (the token would go to wherever it pointed), and a process's definitions are a few kilobytes: an answer past a megabyte is not one
+                // (a confused or hostile server) and is not read.
+                using (HttpClientHandler handler = new HttpClientHandler { AllowAutoRedirect = false })
+                using (HttpClient client = new HttpClient(handler) { Timeout = Timeout, MaxResponseContentBufferSize = MaxAnswerBytes })
                 using (HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Get, request))
                 {
                     message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -179,7 +193,7 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
                                 m_log.Error("[ADMINAPILOADER]: The admin API refused the token ([Startup] adminapi_token): it is wrong, revoked or expired. Make a new region token (POST /v1/regions/{id}/tokens). This process will not start.");
                                 return (null, null);
                             case 403:
-                                m_log.Error("[ADMINAPILOADER]: The admin API does not allow this token to read the definitions of this process's port ([Network] http_listener_port): a region token is made for one port. This process will not start.");
+                                m_log.Error("[ADMINAPILOADER]: The admin API does not allow this token to read the definitions of this process's port ([Network] http_listener_port): a region token is made for one port and host. This process will not start.");
                                 return (null, null);
                             case 404:
                                 m_log.ErrorFormat("[ADMINAPILOADER]: No region definition is for port {0} ([Network] http_listener_port){1}. Create one (POST /v1/regions) with httpPort {0}. This process will not start.",
@@ -189,6 +203,12 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
                             case 429:
                                 return (null, "The admin API answered " + status);
                             default:
+                                if (status >= 300 && status < 400)
+                                {
+                                    m_log.ErrorFormat("[ADMINAPILOADER]: The admin API answered a redirect ({0}), which is not followed (the token would go with it). Set [Startup] adminapi_url to the address the API is really at. This process will not start.", status);
+                                    return (null, null);
+                                }
+
                                 if (status >= 500)
                                     return (null, "The admin API answered " + status);
                                 m_log.ErrorFormat("[ADMINAPILOADER]: The admin API answered {0} to the request for this process's region definitions. This process will not start.", status);
@@ -208,7 +228,7 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
             }
         }
 
-        private RegionInfo[] Build(Answer answer, int port, bool hostGiven, string where)
+        private RegionInfo[] Build(Answer answer, int port, string hostAsked, string where)
         {
             List<Definition> definitions;
             try
@@ -234,13 +254,19 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
                     m_log.ErrorFormat("[ADMINAPILOADER]: {0} answered with a definition for port {1}, not {2}. This process will not start.", where, definition.HttpPort, port);
                     return null;
                 }
+
+                if (hostAsked.Length > 0 && !String.Equals(definition.ExternalHost, hostAsked, StringComparison.OrdinalIgnoreCase))
+                {
+                    m_log.ErrorFormat("[ADMINAPILOADER]: {0} answered with the definition {1}, whose external host is not the adminapi_host that was asked for. This process will not start.", where, definition.Id);
+                    return null;
+                }
             }
 
-            if (!hostGiven)
+            if (hostAsked.Length == 0)
             {
                 HashSet<string> hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (Definition definition in definitions)
-                    hosts.Add(definition.Attributes["external_host_name"]);
+                    hosts.Add(definition.ExternalHost);
                 if (hosts.Count > 1)
                 {
                     m_log.ErrorFormat("[ADMINAPILOADER]: Region definitions on {0} external hosts use port {1}. Set [Startup] adminapi_host to this region's external host name. This process will not start.", hosts.Count, port);
@@ -256,65 +282,140 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
                 number++;
                 if (!definition.Enabled)
                 {
-                    m_log.InfoFormat("[ADMINAPILOADER]: The definition of region {0} ({1}) is disabled, so it is not started.", definition.Attributes["sim_name"], definition.Attributes["sim_UUID"]);
+                    m_log.InfoFormat("[ADMINAPILOADER]: The definition of region {0} ({1}) is disabled, so it is not started.", Shown(definition.Name), definition.Id);
                     continue;
                 }
 
-                XmlElement root = document.CreateElement("Root");
-                XmlElement config = document.CreateElement("Config");
-                foreach (KeyValuePair<string, string> attribute in definition.Attributes)
-                    config.SetAttribute(attribute.Key, attribute.Value);
-                root.AppendChild(config);
+                string problem = definition.Problem();
+                if (problem != null)
+                {
+                    m_log.ErrorFormat("[ADMINAPILOADER]: The definition {0} ({1}) {2}. Fix it with PUT /v1/regions/{0}. This process will not start.", definition.Id, Shown(definition.Name), problem);
+                    return null;
+                }
 
-                // skipConsoleConfig: a missing attribute takes its default and nothing is asked. (RegionInfo asks for the master avatar's names when the owner is the nil
-                // UUID, which is what a definition made with no owner has, and a process with no terminal then stops: "master_avatar_first is missing".)
-                regions.Add(new RegionInfo("REGION CONFIG #" + number, root, true, m_configSource));
+                RegionInfo region;
+                try
+                {
+                    XmlElement root = document.CreateElement("Root");
+                    XmlElement config = document.CreateElement("Config");
+                    foreach (KeyValuePair<string, string> attribute in definition.Attributes())
+                        config.SetAttribute(attribute.Key, attribute.Value);
+                    root.AppendChild(config);
+
+                    // skipConsoleConfig: a missing attribute takes its default and nothing is asked of a terminal (a process under a supervisor has none).
+                    region = new RegionInfo("REGION CONFIG #" + number, root, true, m_configSource);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[ADMINAPILOADER]: The definition {0} could not be turned into a region ({1}). This process will not start.", definition.Id, e.GetType().Name);
+                    return null;
+                }
+
+                // RegionInfo reads a value that starts with $ as the name of an environment variable and takes a default for a value it cannot read: a region that is not what the
+                // definition says is never started (a name of the process's secrets, or a region under a random id).
+                string differs = definition.Differs(region);
+                if (differs != null)
+                {
+                    m_log.ErrorFormat("[ADMINAPILOADER]: The region built from the definition {0} has a different {1} than the definition says. This process will not start.", definition.Id, differs);
+                    return null;
+                }
+
+                regions.Add(region);
             }
 
             m_log.InfoFormat("[ADMINAPILOADER]: Loaded {0} of {1} region definition(s) for port {2} from {3}.", regions.Count, definitions.Count, port, where);
             return regions.ToArray();
         }
 
-        private sealed class Definition
+        /// <summary>A region's name for a log line: the name if the API would have accepted it, else a placeholder (a name is data from a server, and may hold a line break or an escape sequence).</summary>
+        private static string Shown(string name)
         {
-            public bool Enabled;
-            public int HttpPort;
-
-            /// <summary>The attributes of the region XML (<c>sim_UUID</c>, ...), as <see cref="RegionInfo"/> reads them.</summary>
-            public readonly List<KeyValuePair<string, string>> AttributeList = new List<KeyValuePair<string, string>>();
-
-            public Dictionary<string, string> Attributes
-            {
-                get
-                {
-                    Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.Ordinal);
-                    foreach (KeyValuePair<string, string> pair in AttributeList)
-                        map[pair.Key] = pair.Value;
-                    return map;
-                }
-            }
+            return OpenSim.Framework.Communications.RegionDefinitionRules.IsValidName(name) ? name : "(a name the API would not accept)";
         }
 
-        // The JSON name of each field and the attribute of the region XML it becomes (RegionInfo.handleIncomingConfiguration reads the attribute names).
-        private static readonly (string Json, string Attribute, char Kind)[] s_fields =
+        /// <summary>One definition as the API answered it, typed: anything that is not what its field must be is a <see cref="FormatException"/>.</summary>
+        private sealed class Definition
         {
-            ("id", "sim_UUID", 's'),
-            ("name", "sim_name", 's'),
-            ("locationX", "sim_location_x", 'n'),
-            ("locationY", "sim_location_y", 'n'),
-            ("internalAddress", "internal_ip_address", 's'),
-            ("internalPort", "internal_ip_port", 'n'),
-            ("allowAlternatePorts", "allow_alternate_ports", 'b'),
-            ("externalHost", "external_host_name", 's'),
-            ("ownerId", "master_avatar_uuid", 's'),
-            ("nonphysicalPrimMax", "nonphysical_prim_max", 'n'),
-            ("physicalPrimMax", "physical_prim_max", 'n'),
-            ("clampPrimSize", "clamp_prim_size", 'b'),
-            ("objectCapacity", "object_capacity", 'n'),
-            ("product", "region_product", 'n'),
-            ("access", "region_access", 'n'),
-            ("outsideIp", "outside_ip", 's'),
-        };
+            public Guid Id;
+            public string Name;
+            public uint LocationX;
+            public uint LocationY;
+            public string InternalAddress;
+            public int InternalPort;
+            public string ExternalHost;
+            public int HttpPort;
+            public bool AllowAlternatePorts;
+            public Guid OwnerId;
+            public int NonphysicalPrimMax;
+            public int PhysicalPrimMax;
+            public bool ClampPrimSize;
+            public int ObjectCapacity;
+            public int Product;
+            public int Access;
+            public string OutsideIp;
+            public bool Enabled;
+
+            /// <summary>Why this definition cannot start a region, or null. Checked for an enabled definition only: a disabled one is skipped, whatever it holds.</summary>
+            public string Problem()
+            {
+                if (OwnerId == Guid.Empty)
+                    return "has no owner (ownerId is the nil UUID): the simulator would look for, or make, an account called Test User";
+                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidName(Name))
+                    return "has a name the API would not accept";
+                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidCoordinate(LocationX) || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidCoordinate(LocationY))
+                    return "has a location out of range";
+                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidPort(InternalPort) || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidPort(HttpPort))
+                    return "has a port out of range";
+                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidAddress(InternalAddress) || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidExternalHost(ExternalHost)
+                    || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidOutsideIp(OutsideIp))
+                    return "has an address or host the API would not accept";
+                return null;
+            }
+
+            /// <summary>The XML attributes <see cref="RegionInfo"/> reads (the names of the region XML), in the website toolkit's order.</summary>
+            public IEnumerable<KeyValuePair<string, string>> Attributes()
+            {
+                yield return Pair("sim_UUID", Id.ToString("D"));
+                yield return Pair("sim_name", Name);
+                yield return Pair("sim_location_x", LocationX.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("sim_location_y", LocationY.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("internal_ip_address", InternalAddress);
+                yield return Pair("internal_ip_port", InternalPort.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("allow_alternate_ports", AllowAlternatePorts ? "true" : "false");
+                yield return Pair("external_host_name", ExternalHost);
+                yield return Pair("master_avatar_uuid", OwnerId.ToString("D"));
+                yield return Pair("nonphysical_prim_max", NonphysicalPrimMax.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("physical_prim_max", PhysicalPrimMax.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("clamp_prim_size", ClampPrimSize ? "true" : "false");
+                yield return Pair("object_capacity", ObjectCapacity.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("region_product", Product.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("region_access", Access.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("outside_ip", OutsideIp);
+            }
+
+            private static KeyValuePair<string, string> Pair(string key, string value)
+            {
+                return new KeyValuePair<string, string>(key, value);
+            }
+
+            /// <summary>The first setting of <paramref name="region"/> that is not what this definition says, or null when every one is.</summary>
+            public string Differs(RegionInfo region)
+            {
+                if (region.RegionID != new LibreMetaverse.UUID(Id))
+                    return "id";
+                if (!String.Equals(region.RegionName, Name, StringComparison.Ordinal))
+                    return "name";
+                if (region.RegionLocX != LocationX || region.RegionLocY != LocationY)
+                    return "location";
+                if (region.InternalEndPoint == null || region.InternalEndPoint.Port != InternalPort || !region.InternalEndPoint.Address.Equals(IPAddress.Parse(InternalAddress)))
+                    return "internal address or port";
+                if (!String.Equals(region.ExternalHostName, ExternalHost, StringComparison.Ordinal))
+                    return "external host";
+                if (region.MasterAvatarAssignedUUID != new LibreMetaverse.UUID(OwnerId))
+                    return "owner";
+                return null;
+            }
+        }
 
         private static List<Definition> Parse(string body)
         {
@@ -323,33 +424,27 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
             {
                 foreach (JsonElement region in document.RootElement.GetProperty("regions").EnumerateArray())
                 {
-                    Definition definition = new Definition
+                    definitions.Add(new Definition
                     {
-                        Enabled = region.GetProperty("enabled").GetBoolean(),
+                        Id = Guid.Parse(region.GetProperty("id").GetString()),
+                        Name = region.GetProperty("name").GetString() ?? throw new FormatException("name"),
+                        LocationX = region.GetProperty("locationX").GetUInt32(),
+                        LocationY = region.GetProperty("locationY").GetUInt32(),
+                        InternalAddress = region.GetProperty("internalAddress").GetString() ?? throw new FormatException("internalAddress"),
+                        InternalPort = region.GetProperty("internalPort").GetInt32(),
+                        ExternalHost = region.GetProperty("externalHost").GetString() ?? throw new FormatException("externalHost"),
                         HttpPort = region.GetProperty("httpPort").GetInt32(),
-                    };
-
-                    foreach ((string json, string attribute, char kind) in s_fields)
-                    {
-                        JsonElement value = region.GetProperty(json);
-                        string text;
-                        switch (kind)
-                        {
-                            case 'n':
-                                text = value.GetInt64().ToString(CultureInfo.InvariantCulture);
-                                break;
-                            case 'b':
-                                text = value.GetBoolean() ? "true" : "false";
-                                break;
-                            default:
-                                text = value.GetString() ?? String.Empty;
-                                break;
-                        }
-
-                        definition.AttributeList.Add(new KeyValuePair<string, string>(attribute, text));
-                    }
-
-                    definitions.Add(definition);
+                        AllowAlternatePorts = region.GetProperty("allowAlternatePorts").GetBoolean(),
+                        OwnerId = Guid.Parse(region.GetProperty("ownerId").GetString()),
+                        NonphysicalPrimMax = region.GetProperty("nonphysicalPrimMax").GetInt32(),
+                        PhysicalPrimMax = region.GetProperty("physicalPrimMax").GetInt32(),
+                        ClampPrimSize = region.GetProperty("clampPrimSize").GetBoolean(),
+                        ObjectCapacity = region.GetProperty("objectCapacity").GetInt32(),
+                        Product = region.GetProperty("product").GetInt32(),
+                        Access = region.GetProperty("access").GetInt32(),
+                        OutsideIp = region.GetProperty("outsideIp").GetString() ?? String.Empty,
+                        Enabled = region.GetProperty("enabled").GetBoolean(),
+                    });
                 }
             }
 
