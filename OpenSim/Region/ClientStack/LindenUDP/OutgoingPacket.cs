@@ -58,6 +58,12 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         public PacketType Type;
         /// <summary>Size of the data in the buffer</summary>
         public int DataSize;
+        /// <summary>
+        /// The size that was added to the unacknowledged-bytes counters when this packet first went out, and so the size an
+        /// acknowledgement takes off: <see cref="DataSize"/> changes after that (a resend appends acknowledgements), this does not.
+        /// 0 for a packet that was not counted (unreliable). See <see cref="UnackedAccounting"/>.
+        /// </summary>
+        public int UnackedCounted;
         /// <summary>Throttling category this packet belongs to</summary>
         public int Category;
         /// <summary>Was the buffer acquired from a pool, to which it must be returned</summary>

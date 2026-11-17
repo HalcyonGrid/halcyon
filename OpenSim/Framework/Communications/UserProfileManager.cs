@@ -1119,7 +1119,7 @@ namespace OpenSim.Framework.Communications
             if (StatsManager.UserStats != null)
                 StatsManager.UserStats.AddLogout();
 
-            OpenSim.Framework.Communications.Services.LoginMetrics.Logouts.Add(1);
+            OpenSim.Framework.Communications.Services.LoginMetrics.Logout();
 
             UserProfileData userProfile = GetUserProfile(uuid, true);
 

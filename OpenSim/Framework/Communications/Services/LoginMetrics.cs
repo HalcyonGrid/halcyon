@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using log4net;
 
 namespace OpenSim.Framework.Communications.Services
 {
@@ -41,6 +42,10 @@ namespace OpenSim.Framework.Communications.Services
         /// <summary>Anything else: an exception while logging in.</summary>
         public const string Error = "error";
 
+        private static readonly ILog m_log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static int s_complainedAttempts;
+        private static int s_complainedLogouts;
+
         private static readonly Meter Meter = new Meter(MeterName, typeof(LoginMetrics).Assembly.GetName().Version?.ToString());
 
         // Tag lists made once per outcome, so a login allocates nothing for its attributes.
@@ -70,15 +75,38 @@ namespace OpenSim.Framework.Communications.Services
         }
 
         /// <summary>Records an attempt: its outcome (one of the constants above) and how long it took.</summary>
+        /// <remarks>Never throws: a metrics fault (a listener that throws) must not replace a login's answer. Logged once, at debug level.</remarks>
         public static void Record(string outcome, long startTimestamp)
         {
-            int index = Array.IndexOf(Outcomes, outcome);
-            if (index < 0)
-                index = Array.IndexOf(Outcomes, Error);
+            try
+            {
+                int index = Array.IndexOf(Outcomes, outcome);
+                if (index < 0)
+                    index = Array.IndexOf(Outcomes, Error);
 
-            TagList tags = OutcomeTags[index];
-            Attempts.Add(1, tags);
-            Duration.Record(Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds, tags);
+                TagList tags = OutcomeTags[index];
+                Attempts.Add(1, tags);
+                Duration.Record(Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds, tags);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedAttempts, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Recording a login failed ({0}).", e.GetType().Name);
+            }
+        }
+
+        /// <summary>Counts a logout. Never throws (see <see cref="Record"/>).</summary>
+        public static void Logout()
+        {
+            try
+            {
+                Logouts.Add(1);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedLogouts, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting a logout failed ({0}).", e.GetType().Name);
+            }
         }
     }
 }

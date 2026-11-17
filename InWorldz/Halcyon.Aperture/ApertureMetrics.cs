@@ -39,18 +39,37 @@ namespace Halcyon.Aperture {
 		public static readonly Counter<long> Sent = Meter.CreateCounter<long>(
 			"halcyon.aperture.sent", "By", "Bytes of assets sent to viewers, by kind");
 
+		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+		private static int _complainedRequests;
+		private static int _complainedSent;
+
+		/// <remarks>Never throws: a metrics fault must not replace a viewer's answer. Logged once, at debug level.</remarks>
 		public static void Request(string kind, string outcome) {
-			var tags = new TagList {
-				{ "halcyon.aperture.kind", kind },
-				{ "halcyon.outcome", outcome },
-			};
-			Requests.Add(1, tags);
+			try {
+				var tags = new TagList {
+					{ "halcyon.aperture.kind", kind },
+					{ "halcyon.outcome", outcome },
+				};
+				Requests.Add(1, tags);
+			}
+			catch (Exception e) {
+				if (System.Threading.Interlocked.Exchange(ref _complainedRequests, 1) == 0) {
+					LOG.Debug($"Recording halcyon.aperture.requests failed ({e.GetType().Name}).");
+				}
+			}
 		}
 
 		/// <summary>Adds the bytes of one reply that was written in full: once per reply, never per piece of it.</summary>
 		public static void BytesSent(string kind, long bytes) {
-			var tags = new TagList { { "halcyon.aperture.kind", kind } };
-			Sent.Add(bytes, tags);
+			try {
+				var tags = new TagList { { "halcyon.aperture.kind", kind } };
+				Sent.Add(bytes, tags);
+			}
+			catch (Exception e) {
+				if (System.Threading.Interlocked.Exchange(ref _complainedSent, 1) == 0) {
+					LOG.Debug($"Recording halcyon.aperture.sent failed ({e.GetType().Name}).");
+				}
+			}
 		}
 	}
 }

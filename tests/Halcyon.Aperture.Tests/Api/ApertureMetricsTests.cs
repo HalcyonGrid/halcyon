@@ -37,6 +37,25 @@ namespace Halcyon.Aperture.Tests.Api {
 			_requests.GetMeasurementSnapshot().Select(m => ((string)m.Tags["halcyon.aperture.kind"], (string)m.Tags["halcyon.outcome"])).ToList();
 
 		[Test]
+		public async Task AFaultyMetricsListenerDoesNotChangeAViewersAnswer() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+			using var listener = new System.Diagnostics.Metrics.MeterListener();
+			listener.InstrumentPublished = (instrument, l) => {
+				if (instrument.Meter.Name == ApertureMetrics.MeterName) {
+					l.EnableMeasurementEvents(instrument);
+				}
+			};
+			listener.SetMeasurementEventCallback<long>((instrument, value, tags, state) => throw new ApplicationException("a faulty listener"));
+			listener.Start();
+
+			var response = await ApiServer.GetAsset(_capId, texture.Id);
+
+			Assert.AreEqual(System.Net.HttpStatusCode.OK, response.StatusCode);
+			CollectionAssert.AreEqual(J2K, await response.Content.ReadAsByteArrayAsync());
+			Assert.AreEqual(System.Net.HttpStatusCode.NotFound, (await ApiServer.GetAsset(_capId, Guid.NewGuid())).StatusCode);
+		}
+
+		[Test]
 		public async Task ATextureThatIsServedIsASuccessWithItsBytesCounted() {
 			var texture = ApiServer.Store("texture", 0, J2K);
 
@@ -85,6 +104,76 @@ namespace Halcyon.Aperture.Tests.Api {
 			Assert.That(Requests(), Is.EqualTo(new[] {
 				("texture", "not_found"), ("texture", "not_found"), ("other", "bad_request"), ("texture", "bad_request"), ("other", "not_found"),
 			}));
+			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
+		}
+
+		private async Task<List<(string Kind, string Outcome)>> RequestsWhen(Func<bool> done) {
+			for (var i = 0; i < 100 && !done(); i++) {
+				await Task.Delay(100);
+			}
+
+			return Requests();
+		}
+
+		[Test]
+		public async Task AViewerThatHangsUpWhileItsRequestIsHeldIsAborted() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+			await ApiServer.PauseCap(_capId);
+
+			using (var cancel = new System.Threading.CancellationTokenSource(300)) {
+				var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, $"/CAPS/HTT/{_capId}/?texture_id={texture.Id}");
+				await Assert.ThrowsAsync<TaskCanceledException>(() => ApiServer.Http.SendAsync(request, cancel.Token));
+			}
+
+			var requests = await RequestsWhen(() => Requests().Count > 0);
+			await ApiServer.ResumeCap(_capId);
+
+			Assert.That(requests, Is.EqualTo(new[] { ("texture", "aborted") }));
+			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
+		}
+
+		[Test]
+		public async Task AFullQueueOfAPausedCapabilityIsUnavailable() {
+			var texture = ApiServer.Store("texture", 0, J2K);
+			await ApiServer.PauseCap(_capId);
+
+			var pending = new List<Task<System.Net.Http.HttpResponseMessage>>();
+			for (var count = 0; count < 51; count++) { // The queue holds 50; the 51st drops the oldest.
+				pending.Add(ApiServer.GetAsset(_capId, texture.Id));
+				await Task.Delay(10);
+			}
+
+			var dropped = await pending[0].WaitAsync(TimeSpan.FromSeconds(10));
+			var requests = await RequestsWhen(() => Requests().Count > 0);
+			await ApiServer.ResumeCap(_capId);
+			await Task.WhenAll(pending.Skip(1)).WaitAsync(TimeSpan.FromSeconds(30));
+
+			Assert.AreEqual(System.Net.HttpStatusCode.ServiceUnavailable, dropped.StatusCode);
+			Assert.That(requests.First(), Is.EqualTo(("texture", "unavailable")));
+			Assert.That(Requests().Count(r => r.Outcome == "unavailable"), Is.EqualTo(1));
+			Assert.That(Requests().Count(r => r.Outcome == "success"), Is.EqualTo(50), "the other fifty were served once resumed");
+		}
+
+		private sealed class FailingAssetServer : Chattel.IAssetServer {
+			public InWorldz.Data.Assets.Stratus.StratusAsset RequestAssetSync(Guid assetID) => throw new System.IO.IOException("Connection refused");
+			public void StoreAssetSync(InWorldz.Data.Assets.Stratus.StratusAsset asset) => throw new NotSupportedException();
+			public void Dispose() {
+			}
+		}
+
+		[Test]
+		public async Task AnAssetServerThatCannotBeReadIsAnError() {
+			var reader = new Chattel.ChattelReader(new Chattel.ChattelConfiguration(new[] { new Chattel.IAssetServer[] { new FailingAssetServer() } }));
+			using var server = new ApertureServer(new ApertureOptions { AdminToken = "t" }, reader, "127.0.0.1", 0);
+			server.Start();
+			using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri(server.Addresses.First()) };
+			var cap = Guid.NewGuid();
+			Assert.AreEqual(System.Net.HttpStatusCode.OK, (await http.GetAsync($"/CAPS/HTT/ADDCAP/t/{cap}")).StatusCode);
+
+			var response = await http.GetAsync($"/CAPS/HTT/{cap}/?texture_id={Guid.NewGuid()}");
+
+			Assert.AreEqual(System.Net.HttpStatusCode.InternalServerError, response.StatusCode);
+			Assert.That(Requests(), Is.EqualTo(new[] { ("texture", "error") }));
 			Assert.That(_sent.GetMeasurementSnapshot(), Is.Empty);
 		}
 

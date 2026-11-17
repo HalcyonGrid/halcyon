@@ -651,8 +651,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             udpClient.Measurements?.PacketSent();
             // Once per packet, when it first goes out: an acknowledgement takes the bytes off once, so counting a resend as well
             // would leave them unacknowledged for ever.
-            if (isReliable && !isResend)
-                udpClient.AddUnackedBytes(outgoingPacket.DataSize);
+            udpClient.CountSent(outgoingPacket, isReliable, isResend);
 
             // Put the UDP payload on the wire
             AsyncBeginSend(outgoingPacket);

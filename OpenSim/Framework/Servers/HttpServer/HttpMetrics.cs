@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.RegularExpressions;
@@ -39,6 +40,32 @@ namespace OpenSim.Framework.Servers.HttpServer
         private static readonly Regex Plain = new Regex("^[A-Za-z][A-Za-z0-9_.:-]{0,63}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex HoldsAnId = new Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-|[0-9a-fA-F]{16,}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+        /// <summary>
+        /// The status codes <c>http.response.status_code</c> takes by number: the standard ones of the IANA registry that a server can send. A
+        /// script can answer with any status (llHTTPResponse), so any other number would be a series of its own.
+        /// </summary>
+        public static readonly IReadOnlySet<int> StandardStatusCodes = new HashSet<int>
+        {
+            100, 101, 102, 103,
+            200, 201, 202, 203, 204, 205, 206, 207, 208, 226,
+            300, 301, 302, 303, 304, 305, 307, 308,
+            400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 421, 422, 423, 424, 425, 426, 428, 429, 431, 451,
+            500, 501, 502, 503, 504, 505, 506, 507, 508, 510, 511,
+        };
+
+        /// <summary>
+        /// What <c>http.response.status_code</c> is for a status: the number when it is a standard one, else its class (<c>2xx</c>, <c>4xx</c>, ...)
+        /// when it is from 100 to 599, else <c>other</c>. An int or a string: a backend shows both as the label's text.
+        /// </summary>
+        public static object StatusLabel(int status)
+        {
+            if (StandardStatusCodes.Contains(status))
+                return status;
+            if (status >= 100 && status <= 599)
+                return (status / 100) + "xx";
+            return "other";
+        }
+
         private static int s_complained;
 
         /// <summary>Takes the time the server started on a request (the clock the duration is measured with).</summary>
@@ -61,7 +88,7 @@ namespace OpenSim.Framework.Servers.HttpServer
                 TagList tags = new TagList
                 {
                     { "http.request.method", NormalizeMethod(method) },
-                    { "http.response.status_code", statusCode },
+                    { "http.response.status_code", StatusLabel(statusCode) },
                     { "http.route", String.IsNullOrEmpty(route) ? Unmatched : route },
                 };
                 RequestDuration.Record(seconds, tags);

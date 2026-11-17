@@ -62,13 +62,31 @@ namespace OpenSim.Region.Framework.Scenes
             "halcyon.region.udp.packets", ObservePackets, "{packet}", "UDP packets exchanged with viewers, since the region started");
 
         public static readonly ObservableGauge<long> UdpUnacked = Meter.CreateObservableGauge<long>(
-            "halcyon.region.udp.unacked", () => Observe("halcyon.region.udp.unacked", m => Math.Max(0, m.UnackedBytes)), "By", "Bytes sent to viewers and not yet acknowledged");
+            "halcyon.region.udp.unacked", () => Observe("halcyon.region.udp.unacked", m => NonNegativeUnacked(m)), "By", "Bytes sent to viewers and not yet acknowledged");
 
         public static readonly Counter<long> BlockedTextureRequests = Meter.CreateCounter<long>(
             "halcyon.region.texture.blocked_requests", "{request}", "Viewers' persistent requests for a missing texture that the region stopped answering");
 
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
+
+        private static int s_negativeUnackedLogged;
+
+        /// <summary>
+        /// The unacknowledged-bytes total as reported. It cannot be negative (every byte taken off was added first, and a closed client takes
+        /// back exactly what it owed), so a negative value is a bug somewhere; it is reported as 0 and logged once, so that it is seen
+        /// rather than masked.
+        /// </summary>
+        private static long NonNegativeUnacked(RegionMeasurements region)
+        {
+            long value = region.UnackedBytes;
+            if (value >= 0)
+                return value;
+
+            if (Interlocked.Exchange(ref s_negativeUnackedLogged, 1) == 0)
+                m_log.ErrorFormat("[METRICS]: The unacknowledged bytes of region {0} came to {1}, which cannot be. Reporting 0.", region.RegionId, value);
+            return 0;
+        }
 
         /// <summary>Adds a scene to what the observable instruments read. A region restarted under the same ID replaces its old entry.</summary>
         internal static void Register(RegionMeasurements measurements)
@@ -92,6 +110,13 @@ namespace OpenSim.Region.Framework.Scenes
         // exporter's thread as an exception (ADR 0038 point 6).
 
         private static readonly ConcurrentDictionary<string, bool> Complained = new ConcurrentDictionary<string, bool>();
+
+        /// <summary>Says once per instrument, at debug level, that recording it failed. Recording never throws.</summary>
+        internal static void Complain(string instrument, Exception e)
+        {
+            if (Complained.TryAdd("record:" + instrument, true))
+                m_log.DebugFormat("[METRICS]: Recording {0} failed ({1}).", instrument, e.GetType().Name);
+        }
 
         internal static IEnumerable<Measurement<T>> Safe<T>(string instrument, Func<IEnumerable<Measurement<T>>> read) where T : struct
         {
@@ -243,8 +268,16 @@ namespace OpenSim.Region.Framework.Scenes
         public void RecordFrame(TimeSpan frame, TimeSpan other)
         {
             Volatile.Write(ref m_frames, m_frames + 1);
-            RegionMetrics.FrameDuration.Record(frame.TotalSeconds, Tags);
-            RegionMetrics.FramePhaseDuration.Record(other.TotalSeconds, m_otherPhaseTags);
+            try
+            {
+                RegionMetrics.FrameDuration.Record(frame.TotalSeconds, Tags);
+                RegionMetrics.FramePhaseDuration.Record(other.TotalSeconds, m_otherPhaseTags);
+            }
+            catch (Exception e)
+            {
+                // A metrics fault must not reach the frame loop. Logged once, at debug level.
+                RegionMetrics.Complain("halcyon.region.frame.duration", e);
+            }
         }
 
         public void SetTimeDilation(float value) { Volatile.Write(ref m_timeDilation, value); }
@@ -258,7 +291,17 @@ namespace OpenSim.Region.Framework.Scenes
         // Counter.Add per packet (brief 45 decision 7).
 
         /// <summary>A viewer's persistent requests for one missing texture started being refused (once per texture and viewer: not a hot path).</summary>
-        public void TextureRequestBlocked() { RegionMetrics.BlockedTextureRequests.Add(1, Tags); }
+        public void TextureRequestBlocked()
+        {
+            try
+            {
+                RegionMetrics.BlockedTextureRequests.Add(1, Tags);
+            }
+            catch (Exception e)
+            {
+                RegionMetrics.Complain("halcyon.region.texture.blocked_requests", e);
+            }
+        }
 
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }
