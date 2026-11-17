@@ -148,6 +148,18 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             RegionMeasurements.AddUnacked(Measurements, ref UnackedBytes, delta);
         }
 
+        /// <summary>A packet was sent to this client (<see cref="UnackedAccounting.Sent"/>).</summary>
+        internal void CountSent(OutgoingPacket packet, bool isReliable, bool isResend)
+        {
+            UnackedAccounting.Sent(Measurements, ref UnackedBytes, packet, isReliable, isResend);
+        }
+
+        /// <summary>A packet of this client was acknowledged (<see cref="UnackedAccounting.Acked"/>).</summary>
+        internal void CountAcked(OutgoingPacket packet)
+        {
+            UnackedAccounting.Acked(Measurements, ref UnackedBytes, packet);
+        }
+
         /// <summary>Total number of received packets that we have reported to the OnPacketStats event(s)</summary>
         private int m_packetsReceivedReported;
         /// <summary>Total number of sent packets that we have reported to the OnPacketStats event(s)</summary>
@@ -309,7 +321,8 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                 int newPacketsReceived = PacketsReceived - m_packetsReceivedReported;
                 int newPacketsSent = PacketsSent - m_packetsSentReported;
 
-                callback(newPacketsReceived, newPacketsSent, UnackedBytes);
+                // A client that is shutting down holds int.MinValue there (see RegionMeasurements.CloseUnacked): that must not become the interval's value.
+                callback(newPacketsReceived, newPacketsSent, Math.Max(0, UnackedBytes));
 
                 m_packetsReceivedReported += newPacketsReceived;
                 m_packetsSentReported += newPacketsSent;

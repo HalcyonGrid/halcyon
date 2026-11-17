@@ -213,7 +213,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
                     }
 
                     // Update stats
-                    ((LLUDPClient)ackedPacket.Client).AddUnackedBytes(-ackedPacket.DataSize);
+                    ((LLUDPClient)ackedPacket.Client).CountAcked(ackedPacket);
 
                     if (!pendingRemove.FromResend)
                     {

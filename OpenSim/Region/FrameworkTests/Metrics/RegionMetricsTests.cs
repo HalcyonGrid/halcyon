@@ -6,6 +6,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
+using OpenSim.Region.ClientStack.LindenUDP;
 using InWorldz.Testing;
 using LibreMetaverse;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
@@ -282,6 +284,125 @@ namespace OpenSim.Region.FrameworkTests.Metrics
 
             RegionMeasurements.AddUnacked(null, ref staying, 100); // a client of a test with no scene
             Assert.That(staying, Is.EqualTo(700));
+        }
+
+        private static OutgoingPacket Packet(int size)
+        {
+            return new OutgoingPacket(null, new byte[4000], 0, size, new IPEndPoint(IPAddress.Loopback, 9000), false, LibreMetaverse.Packets.PacketType.ChatFromSimulator);
+        }
+
+        [Test]
+        public void AResentPacketThatGainedAppendedAcksStillTakesExactlyWhatWasAddedOffTheTotalWhenItIsAcknowledged()
+        {
+            // SendPacketFinal appends pending acknowledgements to a packet it is about to send, resends included, and sets DataSize to the
+            // new length: so the size at the acknowledgement is not the size that was counted when the packet first went out.
+            RegionMeasurements region = new RegionMeasurements(UUID.Random(), "Resend");
+            int client = 0;
+            OutgoingPacket packet = Packet(100);
+
+            UnackedAccounting.Sent(region, ref client, packet, true, false);   // first send, no appended acks
+            Assert.That(region.UnackedBytes, Is.EqualTo(100));
+
+            packet.DataSize = 100 + 3 * 4 + 1;                                  // the resend appended three acknowledgements
+            UnackedAccounting.Sent(region, ref client, packet, true, true);
+            Assert.That(region.UnackedBytes, Is.EqualTo(100), "a resend adds nothing");
+
+            UnackedAccounting.Acked(region, ref client, packet);
+
+            Assert.That(region.UnackedBytes, Is.EqualTo(0), "the total drifted by the appended bytes");
+            Assert.That(client, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AnUnreliablePacketAndAnUncountedOneAreNeverCountedOrTakenOff()
+        {
+            RegionMeasurements region = new RegionMeasurements(UUID.Random(), "Unreliable");
+            int client = 0;
+            OutgoingPacket packet = Packet(200);
+
+            UnackedAccounting.Sent(region, ref client, packet, false, false);
+
+            Assert.That(region.UnackedBytes, Is.EqualTo(0));
+            Assert.That(packet.UnackedCounted, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ManyThreadsAddingAcknowledgingAndClosingNetToExactlyZero()
+        {
+            RegionMeasurements region = new RegionMeasurements(UUID.Random(), "Threads");
+            const int clients = 16;
+            int[] bytes = new int[clients];
+            List<Task> tasks = new List<Task>();
+
+            for (int c = 0; c < clients; c++)
+            {
+                int index = c;
+                tasks.Add(Task.Run(() =>
+                {
+                    Random random = new Random(index);
+                    for (int i = 0; i < 20000; i++)
+                    {
+                        OutgoingPacket packet = Packet(50 + random.Next(1400));
+                        UnackedAccounting.Sent(region, ref bytes[index], packet, true, false);
+                        if (random.Next(4) != 0)
+                        {
+                            packet.DataSize += random.Next(30);   // appended acknowledgements on a resend
+                            UnackedAccounting.Sent(region, ref bytes[index], packet, true, true);
+                            UnackedAccounting.Acked(region, ref bytes[index], packet);
+                        }
+                    }
+                }));
+
+                // The client leaves at some moment of its own while the traffic goes on.
+                tasks.Add(Task.Run(() =>
+                {
+                    Thread.Sleep(index % 5);
+                    RegionMeasurements.CloseUnacked(region, ref bytes[index]);
+                }));
+            }
+
+            Task.WaitAll(tasks.ToArray());
+            for (int c = 0; c < clients; c++)
+                RegionMeasurements.CloseUnacked(region, ref bytes[c]);
+
+            Assert.That(region.UnackedBytes, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AClientThatIsShuttingDownDoesNotReportItsClosedMarkerAsUnackedBytesToTheStatsInterval()
+        {
+            // PopulateStats' callback adds the value to the viewer statistics interval: int.MinValue there would wipe it.
+            LLUDPClient client = (LLUDPClient)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(LLUDPClient));
+            int reported = -1;
+            client.OnPacketStats += (received, sent, unacked) => reported = unacked;
+            int closing = 0;
+            RegionMeasurements.AddUnacked(null, ref closing, 700);
+            RegionMeasurements.CloseUnacked(null, ref closing);
+            client.UnackedBytes = closing;
+
+            client.SendPacketStats();
+
+            Assert.That(reported, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AnUnackedTotalThatCameToBeNegativeIsReportedAsZero()
+        {
+            UUID id = UUID.Random();
+            RegionMeasurements region = new RegionMeasurements(id, "Negative");
+            region.Register();
+            try
+            {
+                region.UnackedChanged(-5);
+                using MetricCollector<long> unacked = Collect<long>("halcyon.region.udp.unacked");
+                unacked.RecordObservableInstruments();
+
+                Assert.That(Of(unacked, id).Single().Value, Is.EqualTo(0), "a negative level is reported as 0 (and logged once), not as itself");
+            }
+            finally
+            {
+                region.Unregister();
+            }
         }
 
         [Test]
