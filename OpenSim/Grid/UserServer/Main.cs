@@ -186,20 +186,22 @@ namespace OpenSim.Grid.UserServer
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
-            // It serves auth (the accounts are here), tokens and console (this process's); its token store then backs the
+            // It serves auth and the access routes (the accounts are here), tokens and console (this process's); its token store then backs the
             // permission-change hook and the viewer login's throttle.
             EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
             Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
             Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
                 Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect),
                 Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
-            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, new[]
-                {
-                    Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
-                    Halcyon.AdminApi.Auth.TokenRoutes.Group(),
-                    Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
-                },
-                () => !Health.IsShuttingDown);
+            System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup> adminApiGroups = new System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup>
+            {
+                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig)),
+                Halcyon.AdminApi.Auth.TokenRoutes.Group(),
+                Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
+            };
+            // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are.
+            adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect));
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
 

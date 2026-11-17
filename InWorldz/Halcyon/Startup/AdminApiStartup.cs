@@ -55,7 +55,8 @@ namespace OpenSim
         }
 
         /// <summary>
-        /// The route groups the simulator serves: <c>tokens</c> and <c>console</c> (this process's console) always; <c>auth</c> in
+        /// The route groups the simulator serves: <c>tokens</c> and <c>console</c> (this process's console) always; <c>auth</c> and the access
+        /// routes (role templates, an account's scopes, who holds a scope) in
         /// standalone mode, where the accounts are this process's (in a grid they are the user server's, which serves
         /// <c>auth</c>, and a token from it works here when both share a RESP store).
         /// </summary>
@@ -68,6 +69,7 @@ namespace OpenSim
                 AdminAccounts accounts = AdminAccounts.From(users, AdminApiHosting.EstateRolesFrom(openSim.ConfigurationSettings.StandaloneUserSource),
                     AdminApiHosting.GrantsFrom(openSim.ConfigurationSettings.StandaloneUserSource));
                 groups.Add(AuthRoutes.Group(new AdminLogin(accounts, settings, security)));
+                groups.AddRange(AdminApiHosting.AccessGroups(accounts, openSim.ConfigurationSettings.StandaloneUserSource));
             }
             groups.Add(TokenRoutes.Group());
             if (MainConsole.Instance != null)
