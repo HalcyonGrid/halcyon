@@ -557,10 +557,16 @@
     # short grid name: the short name of your grid
     gridnick = "halcyon"
 
-    # login page: optional: if it exists it will be used to tell the client to
-    #  use this as splash page.
-    # currently unused
-    #welcome = http://192.168.147.100/welcome
+    # The pages below (welcome, about, help, tos, gridstatus) are sent to viewers.
+    #  With [GridPages] public_url set (see [GridPages] below) each one you do NOT
+    #  set here is filled in with the address of the
+    #  grid pages process's own page; a key you set here always wins, which is how
+    #  a grid that keeps its pages on its own web site (the website toolkit's, for
+    #  one) says so.
+
+    # login page: optional: the viewer's login-screen splash page.
+    #  Default with [GridPages] public_url: <public_url>/splash
+    #welcome = "http://192.168.147.100/welcome"
 
     # helper uri: optional: if it exists if will be used to tell the client to
     #  use this for all economy related things. Sent to viewers as
@@ -568,9 +574,16 @@
     #economy = http://192.168.147.100:9000/
 
     # web page of grid: optional: page providing further information about
-    #  your grid.
-    # currently unused
-    #about = http://192.168.147.100/about/
+    #  your grid. Default with [GridPages] public_url: <public_url>/about
+    #about = "http://192.168.147.100/about/"
+
+    # terms of service: optional: the grid's terms. Default with [GridPages]
+    #  public_url: <public_url>/terms
+    #tos = "http://192.168.147.100/terms"
+
+    # grid status: optional: page that says whether the grid is up. Default with
+    #  [GridPages] public_url: <public_url>/status
+    #gridstatus = "http://192.168.147.100/status"
 
     # account creation: optional: page providing further information about
     #  obtaining a user account on your grid.
@@ -578,8 +591,8 @@
     #register = http://192.168.147.100/register
 
     # help: optional: page providing further assistance for users of your grid.
-    # currently unused
-    #help = http://192.168.147.100/help
+    #  Default with [GridPages] public_url: <public_url>/help
+    #help = "http://192.168.147.100/help"
 
     # password help: optional: page providing password assistance for users of
     #  your grid.
@@ -594,6 +607,21 @@
     # Unset by default: the link in an inventory offer is then the location alone
     # (MyRegion/128/128/22), with no host.
     #slurl_base = "http://places.example.org/"
+
+# The whole block is commented out, header included: a section that exists with no key set
+#  would be a section the ini sample never had (tests/Halcyon.Configuration.Tests pin that).
+#[GridPages]
+    # Where viewers reach the grid pages process (Halcyon.GridPages: the splash,
+    #  terms, about, help, destination and status pages; docs/grid-pages.md). Set
+    #  it, in the user server's and in each simulator's Halcyon.toml (or as
+    #  HALCYON__GRIDPAGES__PUBLIC_URL), to the address of the process or of the
+    #  balancer in front of it, with no query and no trailing path of its own:
+    #  get_grid_info then carries welcome, about, help, tos and gridstatus for each
+    #  of those keys [GridInfo] does not set, and SimulatorFeatures carries
+    #  destination-guide-url unless [SimulatorFeatures] DestinationGuideURI is set.
+    #  Unset, nothing is published (as before) and a grid that sets none of those
+    #  keys gets a warning at start-up that says so.
+    #public_url = "http://pages.example.org:8009"
 
 [Economy]
     # Money Unit fee to upload textures, animations etc
@@ -708,7 +736,8 @@
     # Server that hosts the pages used for the search server.
     SearchServerURI="http://192.168.147.100:9000/"
     # Page the viewer's Destination Guide shows. Optional; sent to viewers as
-    #  destination-guide-url in the SimulatorFeatures OpenSimExtras.
+    #  destination-guide-url in the SimulatorFeatures OpenSimExtras. Default with
+    #  [GridPages] public_url: <public_url>/destinations
     #DestinationGuideURI="http://192.168.147.100/destinations"
     # Are mesh-based objects allowed on this region?
     #MeshEnabled=true

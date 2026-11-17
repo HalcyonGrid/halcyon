@@ -169,6 +169,53 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
+        public void TheSampleIsValidAsShippedAndItsCommentedDefaultsAreTheRealOnes()
+        {
+            string path = System.IO.Path.Combine(FindRepositoryRoot(), "bin", "gridpages.sample.toml");
+            Assert.That(System.IO.File.Exists(path), Is.True, path);
+
+            // As it stands the only thing an operator must add is the token.
+            ConfigSource asShipped = ConfigFiles.Open(path);
+            Assert.That(asShipped.Configs["GridPages"], Is.Not.Null);
+            Assert.That(GridPagesSettings.FromConfig(asShipped).Problems().Count(), Is.EqualTo(1), "the token");
+            Assert.That(System.Text.RegularExpressions.Regex.IsMatch(System.IO.File.ReadAllText(path), @"^\s*(core_connection_string|token)\s*=", System.Text.RegularExpressions.RegexOptions.Multiline), Is.False,
+                "a secret in the settings file is refused by the host");
+
+            // Every commented `#key = value` line shows what the code does: uncomment them all and the defaults are unchanged.
+            string uncommented = string.Join("\n", System.IO.File.ReadAllLines(path).Select(line => System.Text.RegularExpressions.Regex.Replace(line, @"^(\s*)#(\w+ = )", "$1$2")));
+            string temporary = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gridpages-sample-" + Guid.NewGuid().ToString("N") + ".toml");
+            System.IO.File.WriteAllText(temporary, uncommented);
+            try
+            {
+                GridPagesSettings defaults = new GridPagesSettings();
+                GridPagesSettings shown = GridPagesSettings.FromConfig(ConfigFiles.Open(temporary));
+
+                Assert.That(shown.Port, Is.EqualTo(defaults.Port));
+                Assert.That(shown.ListenAddress, Is.EqualTo(defaults.ListenAddress));
+                Assert.That(shown.ShutdownDrain, Is.EqualTo(defaults.ShutdownDrain));
+                Assert.That(shown.AllowTestToken, Is.EqualTo(defaults.AllowTestToken));
+                Assert.That(shown.BehindTlsProxy, Is.EqualTo(defaults.BehindTlsProxy));
+                Assert.That(shown.CacheSeconds, Is.EqualTo(defaults.CacheSeconds));
+                Assert.That(shown.StatusCacheSeconds, Is.EqualTo(defaults.StatusCacheSeconds));
+                Assert.That(shown.ShowCounts, Is.EqualTo(defaults.ShowCounts));
+                Assert.That(shown.StatusServices.Select(s => s.Name), Is.EqualTo(new[] { "user", "grid" }), "the example list is a valid one");
+            }
+            finally
+            {
+                System.IO.File.Delete(temporary);
+            }
+        }
+
+        private static string FindRepositoryRoot()
+        {
+            System.IO.DirectoryInfo directory = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null && !System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "Halcyon.slnx")))
+                directory = directory.Parent;
+            Assert.That(directory, Is.Not.Null, "Halcyon.slnx not found above " + AppContext.BaseDirectory);
+            return directory.FullName;
+        }
+
+        [Test]
         public void ReadingTheKeysNeverNeedsADatabaseOrAToken()
         {
             using (LogCapture log = new LogCapture())
