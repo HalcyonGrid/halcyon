@@ -35,6 +35,8 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Halcyon.Data.Inventory.MySQL;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -46,9 +48,10 @@ using OpenSim.Region.CoreModules.Capabilities;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Two copies of the inventory service, as real processes, against one MySQL (ADR 0032, docs/inventory/scaling.md): what a
-    /// balancer in front of them, round-robin and with no affinity, makes of them. Every request below goes to the copies in
-    /// turn, and the account is also written the way a region writes it (the same storage, its own connections).
+    /// Two copies of the inventory service, as real processes, against one MySQL and one Valkey (ADR 0032, ADR 0034,
+    /// docs/inventory/scaling.md): what a balancer in front of them, round-robin and with no affinity, makes of them. Every request
+    /// below goes to the copies in turn, and the account is also written the way a region writes it (the same storage, its own
+    /// connections). The registrations are in the Valkey, so a capability registered through one copy is answered by the other.
     ///
     /// The bounds the service promises, which these tests hold it to:
     /// <list type="bullet">
@@ -86,13 +89,39 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private const string ValkeyImage = "valkey/valkey:9.1";
+
         private readonly List<Copy> m_copies = new List<Copy>();
+        private IContainer m_valkey;
+        private int m_valkeyPort;
         private Copy m_a, m_b;
         private MySqlInventoryStorage m_region;
         private UUID m_agent, m_session;
         private InventoryFolderBase m_root, m_a1, m_b1;
 
-        private async Task<Copy> StartCopy(int drainSeconds = 0, int? viewerPort = null, int? internalPort = null)
+        /// <summary>
+        /// A Valkey on a host port taken first, so that it can be stopped and started again at the same address (the service keeps
+        /// its connection string): no password, no published port beyond this one, noeviction as the docs say.
+        /// </summary>
+        private static async Task<IContainer> StartValkey(int hostPort)
+        {
+            IContainer valkey = new ContainerBuilder(ValkeyImage)
+                .WithCommand("valkey-server", "--maxmemory-policy", "noeviction")
+                .WithPortBinding(hostPort, 6379)
+                .WithLabel("halcyon.integration-tests", "valkey")
+                .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+                .Build();
+            using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+                await valkey.StartAsync(timeout.Token);
+            return valkey;
+        }
+
+        private static string StoreConnection(int valkeyPort)
+        {
+            return "127.0.0.1:" + valkeyPort + ",connectTimeout=3000,syncTimeout=3000,asyncTimeout=3000";
+        }
+
+        private async Task<Copy> StartCopy(int drainSeconds = 0, int? viewerPort = null, int? internalPort = null, int? valkeyPort = null)
         {
             // Both chosen together: two calls in a row could once be handed the same port.
             int[] fresh = ChildProcess.FreeTcpPorts(2);
@@ -113,7 +142,9 @@ namespace Halcyon.IntegrationTests
                 "internal_port = " + copy.InternalPort + "\n" +
                 "token = \"" + Token + "\"\n" +
                 "shutdown_drain_seconds = " + drainSeconds + "\n" +
-                "inventory_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"\n");
+                "inventory_connection_string = \"" + HalcyonDatabase.CoreConnectionString + "\"\n" +
+                "[SharedStore]\n" +
+                "connection = \"" + StoreConnection(valkeyPort ?? m_valkeyPort) + "\"\n");
 
             copy.Process = new ChildProcess("Halcyon.InventoryServer", copy.Directory, "-config=" + config);
             copy.Viewer = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + copy.ViewerPort), Timeout = TimeSpan.FromSeconds(60) };
@@ -126,6 +157,8 @@ namespace Halcyon.IntegrationTests
         [OneTimeSetUp]
         public async Task TwoCopies()
         {
+            m_valkeyPort = ChildProcess.FreeTcpPort();
+            m_valkey = await StartValkey(m_valkeyPort);
             m_a = await StartCopy();
             m_b = await StartCopy();
             m_region = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
@@ -137,6 +170,7 @@ namespace Halcyon.IntegrationTests
             foreach (Copy copy in m_copies)
                 copy.Dispose();
             m_copies.Clear();
+            m_valkey?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
 
         [SetUp]
@@ -431,48 +465,144 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task ACapabilityRegisteredOnOneCopyOnlyIsUnknownToTheOtherUntilTheRegionSendsItThere()
+        public async Task ACapabilityRegisteredThroughOneCopyOnlyIsKnownToTheOtherAtOnce()
         {
-            // This is why a region lists every copy in control_urls: the capability belongs to the copy that was told.
+            // The old design failed this: the capability belonged to the copy that was told, so a region listed every copy.
+            // Now the registration is in the shared store and any copy takes any call.
             UUID cap = UUID.Random();
             await Register(cap, m_a);
 
             Assert.That((await Send(m_a, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That((await Send(m_b, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.NotFound));
-
-            await Register(cap, m_b);
-            Assert.That((await Send(m_b, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await Send(m_b, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "the other copy, which was never told");
         }
 
         [Test]
-        public async Task ARestartedCopyIsSentTheLiveRegistrationsAtTheNextProbeAndAnswersThemWithinSeconds()
+        public async Task ARemovalThroughOneCopyIsSeenByTheOtherWithinTheCacheBoundAndAReRegistrationWithinASecond()
+        {
+            UUID cap = UUID.Random();
+            await Register(cap, m_a);
+            Assert.That((await Send(m_b, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "B has read it and keeps it");
+
+            using (HttpResponseMessage removed = await m_a.Internal.GetAsync("/CAPS/INV/REMCAP/" + Token + "/" + cap))
+                Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            DateTime start = DateTime.UtcNow;
+            Assert.That((await Send(m_a, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.NotFound), "the copy that took the removal drops it at once");
+
+            // registration_cache_seconds is 5: B may honour it for that long and not much longer (the margin is a loaded machine's).
+            while ((await Send(m_b, cap, "GET", "/category/root")).Status == HttpStatusCode.OK)
+            {
+                Assert.That(DateTime.UtcNow - start, Is.LessThan(TimeSpan.FromSeconds(8)), "B still honours a removed capability past its cache bound");
+                await Task.Delay(250);
+            }
+            Assert.That(DateTime.UtcNow - start, Is.LessThan(TimeSpan.FromSeconds(8)));
+
+            // B now remembers the capability as unknown for a second; a registration through A is seen within that second.
+            await Register(cap, m_a);
+            Assert.That(await EventuallyOk(m_b, cap, TimeSpan.FromSeconds(3)), Is.True, "a registration is honoured within a second of being made");
+        }
+
+        /// <summary>Polls a copy's ADDCAP (for a capability nobody uses) until the store answers it, within 30 seconds.</summary>
+        private async Task WaitUntilTheStoreAnswers(Copy copy)
+        {
+            DateTime end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (true)
+            {
+                using (HttpResponseMessage add = await copy.Internal.GetAsync("/CAPS/INV/ADDCAP/" + Token + "/" + UUID.Random() + "/" + m_agent + "/" + m_session))
+                {
+                    if (add.StatusCode == HttpStatusCode.OK)
+                        return;
+                }
+                Assert.That(DateTime.UtcNow, Is.LessThan(end), "the copy never reconnected to the store");
+                await Task.Delay(500);
+            }
+        }
+
+        private async Task<bool> EventuallyOk(Copy copy, UUID cap, TimeSpan within)
+        {
+            DateTime end = DateTime.UtcNow + within;
+            do
+            {
+                if ((await Send(copy, cap, "GET", "/category/root")).Status == HttpStatusCode.OK)
+                    return true;
+                await Task.Delay(100);
+            }
+            while (DateTime.UtcNow < end);
+            return false;
+        }
+
+        [Test]
+        public async Task ARestartedCopyServesTheLiveRegistrationsAtOnceWithNoResync()
         {
             Copy first = await StartCopy();
             Copy second = await StartCopy();
-            int secondViewer = second.ViewerPort, secondInternal = second.InternalPort;
             UUID cap = UUID.Random();
+            await Register(cap, first);
 
-            using (InventoryServiceRegistrar registrar = new InventoryServiceRegistrar(new[] { first.ControlUrl, second.ControlUrl }, Token, renew: false))
+            // Each copy in turn is replaced by a new process on the same address, which knows nothing and is told nothing.
+            foreach (Copy replaced in new[] { first, second })
             {
-                registrar.Register(cap, m_agent, m_session);
-                registrar.ProbeAll();
-                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(20)), Is.True);
-                Assert.That((await Send(first, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK));
-                Assert.That((await Send(second, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK));
+                int viewerPort = replaced.ViewerPort, internalPort = replaced.InternalPort;
+                replaced.Dispose();
+                m_copies.Remove(replaced);
+                Copy replacement = await StartCopy(viewerPort: viewerPort, internalPort: internalPort);
 
-                // The second copy is replaced by a new process on the same address, which knows nothing.
-                second.Dispose();
-                m_copies.Remove(second);
-                Copy replacement = await StartCopy(viewerPort: secondViewer, internalPort: secondInternal);
-                Assert.That((await Send(replacement, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.NotFound), "a new process has no registrations");
+                Assert.That((await Send(replacement, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "a new process reads the store: no probe, no re-sync");
+            }
+        }
 
-                DateTime start = DateTime.UtcNow;
-                registrar.ProbeAll();                                    // what the region does every ten seconds
-                Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(20)), Is.True);
+        [Test]
+        public async Task WhileTheStoreIsDownACachedCapabilityKeepsWorkingANewOneAnswers503AndAnEmptyStoreIsHealedByTheNextRenewal()
+        {
+            // A Valkey of this test's own, so the others keep theirs.
+            int port = ChildProcess.FreeTcpPort();
+            IContainer valkey = await StartValkey(port);
+            try
+            {
+                Copy x = await StartCopy(valkeyPort: port);
+                Copy y = await StartCopy(valkeyPort: port);
+                UUID cached = UUID.Random(), unseen = UUID.Random();
 
-                Assert.That((await Send(replacement, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "sent again, without waiting for the minute's renewal");
-                Assert.That(DateTime.UtcNow - start, Is.LessThan(TimeSpan.FromSeconds(10)));
-                Assert.That((await Send(first, cap, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "the one that did not restart never lost it");
+                using (InventoryServiceRegistrar registrar = new InventoryServiceRegistrar(new[] { x.ControlUrl }, Token, renew: false))
+                {
+                    registrar.Register(cached, m_agent, m_session);
+                    registrar.Register(unseen, m_agent, m_session);
+                    Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(20)), Is.True);
+                    Assert.That((await Send(y, cached, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "Y has read this one");
+
+                    await valkey.DisposeAsync();
+                    await Task.Delay(TimeSpan.FromSeconds(6));         // past the cache: Y must ask the store, which is gone
+
+                    Assert.That((await Send(y, cached, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "served stale until its lease would have ended");
+                    using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/CAPS/INV/" + unseen + "/InventoryAPIv3/category/root"))
+                    using (HttpResponseMessage unavailable = await y.Viewer.SendAsync(request))
+                    {
+                        Assert.That(unavailable.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable), "never read here: 503, not 404");
+                        Assert.That(unavailable.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(5)));
+                    }
+                    using (HttpResponseMessage add = await x.Internal.GetAsync("/CAPS/INV/ADDCAP/" + Token + "/" + UUID.Random() + "/" + m_agent + "/" + m_session))
+                        Assert.That(add.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable), "ADDCAP while the store is down");
+                    foreach (Copy copy in new[] { x, y })
+                    {
+                        using (HttpResponseMessage ready = await copy.Internal.GetAsync("/health/ready"))
+                            Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK), "readiness does not look at the store (AGENTS.md rule 10)");
+                    }
+
+                    // The store comes back empty (H2: the same host port). Nothing is told to the copies; the region's renewal repairs it.
+                    valkey = await StartValkey(port);
+                    await WaitUntilTheStoreAnswers(x);                  // the client reconnects on its own schedule; a renewal sent before that is a 503
+                    registrar.RenewAll();
+                    Assert.That(registrar.WaitUntilIdle(TimeSpan.FromSeconds(30)), Is.True);
+                    Assert.That(await EventuallyOk(y, cached, TimeSpan.FromSeconds(15)), Is.True, "the renewal put it back");
+                    Assert.That(await EventuallyOk(y, unseen, TimeSpan.FromSeconds(15)), Is.True);
+
+                    // Y served `cached` stale, so it proves little; a copy that has never read it proves the store has it again.
+                    Copy fresh = await StartCopy(valkeyPort: port);
+                    Assert.That((await Send(fresh, cached, "GET", "/category/root")).Status, Is.EqualTo(HttpStatusCode.OK), "the store holds it again");
+                }
+            }
+            finally
+            {
+                await valkey.DisposeAsync();
             }
         }
 
