@@ -96,6 +96,30 @@ namespace Halcyon.IntegrationTests
             return grid;
         }
 
+        /// <summary>
+        /// Starts the user server alone (nothing in the test needs the grid or messaging server) with environment variables added, so the admin API
+        /// (which a grid server reads from the environment only) can be switched on. The grid and messaging servers are not started.
+        /// </summary>
+        public static async Task<TestGrid> StartUserServerOnly(IDictionary<string, string> environment)
+        {
+            TestGrid grid = new TestGrid
+            {
+                Endpoints = new GridEndpoints { UserServerPort = ChildProcess.FreeTcpPort(), GridServerPort = ChildProcess.FreeTcpPort(), MessagingServerPort = ChildProcess.FreeTcpPort() },
+            };
+            try
+            {
+                grid.UserServer = grid.StartGridServer("Halcyon.UserServer", "UserServer_Config.xml", UserServerConfig(grid.Endpoints), false, null, environment);
+                await grid.UserServer.WaitForReady(grid.Endpoints.UserServerPort, TimeSpan.FromSeconds(60));
+            }
+            catch
+            {
+                grid.Dispose();
+                throw;
+            }
+
+            return grid;
+        }
+
         /// <summary>Starts a simulator in grid mode in a run directory of its own.</summary>
         /// <param name="assetServerUrl">A whip:// URL, or null for assets on local disk.</param>
         /// <param name="configure">Changes to the simulator's configuration before it is written, or null.</param>
@@ -202,7 +226,9 @@ namespace Halcyon.IntegrationTests
 
         /// <summary>Starts one grid server (or the user server) in a directory of its own with the configuration it reads.</summary>
         /// <param name="configureToml">Changes to the Halcyon.toml the process reads, or null.</param>
-        public ChildProcess StartGridServer(string project, string configFileName, string configuration, bool console = false, Action<ConfigSource> configureToml = null)
+        /// <param name="environment">Environment variables to add for the process (<c>HALCYON__SECTION__KEY</c>), or null.</param>
+        public ChildProcess StartGridServer(string project, string configFileName, string configuration, bool console = false, Action<ConfigSource> configureToml = null,
+            IDictionary<string, string> environment = null)
         {
             string directory = NewDirectory("halcyon-grid-" + project + "-");
 
@@ -222,11 +248,12 @@ namespace Halcyon.IntegrationTests
             if (console)
             {
                 // No -background and a dumb terminal: the console reads the lines this test writes to standard input.
-                process = new ChildProcess(project, project, directory, new string[0], new Dictionary<string, string> { { "TERM", "dumb" } });
+                Dictionary<string, string> variables = new Dictionary<string, string>(environment ?? new Dictionary<string, string>()) { { "TERM", "dumb" } };
+                process = new ChildProcess(project, project, directory, new string[0], variables);
             }
             else
             {
-                process = new ChildProcess(project, directory, "-background=true");
+                process = new ChildProcess(project, project, directory, new[] { "-background=true" }, environment);
             }
 
             m_processes.Add(process);

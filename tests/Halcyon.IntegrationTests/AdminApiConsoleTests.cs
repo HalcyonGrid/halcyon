@@ -408,6 +408,62 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task TheStandaloneSimulatorServesTheAccessRoutesAndARemovalThroughThemRevokesAtOnce()
+        {
+            (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
+            using HttpClient http = httpClient;
+            string admin = await Login(http, last);
+
+            using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
+                Assert.That(await capabilities.Content.ReadAsStringAsync(), Does.Contain("role-templates").And.Contain("\"users\"").And.Contain("\"scopes\""), m_simulator.OutputTail());
+
+            string otherLast = WebsiteAccountTests.UniqueSurname();
+            UUID other = WebsiteAccountTests.RegisterLikeTheWebsite("Other", otherLast, Password, "other-" + otherLast + "@example.org");
+
+            async Task<(HttpStatusCode Status, JsonElement Body)> Call(HttpMethod method, string path, string token, object json = null)
+            {
+                using HttpRequestMessage request = With(method, path, token, json);
+                using HttpResponseMessage response = await http.SendAsync(request);
+                using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return (response.StatusCode, body.RootElement.Clone());
+            }
+
+            (HttpStatusCode status, JsonElement applied) = await Call(HttpMethod.Post, "/v1/users/" + other + "/scopes:apply", admin, new { template = "observer" });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), applied.GetRawText() + m_simulator.OutputTail());
+
+            string otherToken;
+            using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Other " + otherLast, password = Password }))
+            {
+                string body = await login.Content.ReadAsStringAsync();
+                Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+                otherToken = JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
+            }
+            (status, JsonElement shown) = await Call(HttpMethod.Get, "/v1/users/" + other + "/scopes", otherToken);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), shown.GetRawText());
+            Assert.That(shown.GetProperty("scopes").EnumerateArray().Select(e => e.GetProperty("scope").GetString()), Is.EquivalentTo(AdminScopes.Observer));
+
+            // A removal through the API ends the account's token on the next request (the simulator's store is the shared Valkey); the administrator's goes on.
+            (status, JsonElement removed) = await Call(HttpMethod.Delete, "/v1/users/" + other + "/scopes/" + AdminScopes.RegionsRead, admin);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), removed.GetRawText());
+            Assert.That(removed.GetProperty("revoked").GetBoolean(), Is.True);
+            Assert.That((await Call(HttpMethod.Get, "/v1/auth/whoami", otherToken)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await Call(HttpMethod.Get, "/v1/auth/whoami", admin)).Status, Is.EqualTo(HttpStatusCode.OK));
+
+            // A grant revokes nothing, and an escalation is refused: the observer holds access:read only.
+            string again;
+            using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Other " + otherLast, password = Password }))
+                again = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement.GetProperty("token").GetString();
+            (status, JsonElement granted) = await Call(HttpMethod.Put, "/v1/users/" + other + "/scopes/" + AdminScopes.RegionsRead, admin);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), granted.GetRawText());
+            Assert.That((await Call(HttpMethod.Get, "/v1/auth/whoami", again)).Status, Is.EqualTo(HttpStatusCode.OK), "a grant ends no token");
+            Assert.That((await Call(HttpMethod.Put, "/v1/users/" + other + "/scopes/" + AdminScopes.UsersWrite, again)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+
+            string log = m_simulator.Output();
+            Assert.That(log, Does.Contain("op access.remove target " + other.Guid.ToString("D") + " scope regions:read via - outcome removed"));
+            Assert.That(log, Does.Not.Contain(admin), "the token was logged");
+        }
+
+        [Test]
         public async Task QuitThroughTheApiAnswersAndStopsTheProcess()
         {
             (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
