@@ -613,8 +613,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 item.EveryOnePermissions = (uint)everyonePerm;
                 item.NextPermissions = (uint)nextOwnerPerm;
 
-                IClientAPI client = null;
-                m_Scene.TryGetClient(m_Caps.AgentID, out client);
+                IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
 
                 // The upload was charged for above (that order is not changed here); an item the store did not complete is
                 // logged and the viewer told, and nothing is sent as created.
@@ -864,8 +863,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 response["content_type"] = "text/plain";
                 response["str_response_string"] = String.Empty;
 
-                IClientAPI client = null;
-                m_Scene.TryGetClient(m_Caps.AgentID, out client); 
+                IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
                 if (client == null)
                     return LLSDHelpers.SerializeLLSDReply(response);
 

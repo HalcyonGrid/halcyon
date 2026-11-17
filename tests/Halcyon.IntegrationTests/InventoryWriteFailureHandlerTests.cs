@@ -43,6 +43,7 @@ namespace Halcyon.IntegrationTests
         private FailingWritesInventoryStorage m_failing;
         private InventoryProvidersSwap m_swap;
         private Scene m_scene;
+        private readonly RecordingMoney m_money = new RecordingMoney();
 
         private UUID m_agent;
         private MockClientAPI m_client;
@@ -57,6 +58,7 @@ namespace Halcyon.IntegrationTests
             m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
             ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(m_storage));
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
+            m_scene.RegisterModuleInterface<IMoneyModule>(m_money);
         }
 
         [OneTimeTearDown]
@@ -74,6 +76,7 @@ namespace Halcyon.IntegrationTests
             m_root = all.Single(f => f.ParentID == UUID.Zero);
             m_system = all.Where(f => f.ParentID == m_root.ID).ToDictionary(f => f.Type);
 
+            m_money.Charges = 0;
             m_failing = new FailingWritesInventoryStorage(m_storage);
             m_swap = new InventoryProvidersSwap(new InventoryProviders(m_failing));
         }
@@ -82,6 +85,27 @@ namespace Halcyon.IntegrationTests
         public void RestoreProviders()
         {
             m_swap.Dispose();
+        }
+
+
+        /// <summary>A money module that only counts the upload charges.</summary>
+        private sealed class RecordingMoney : IMoneyModule
+        {
+            public int Charges;
+            public string GetCurrencySymbol() { return "$"; }
+            public bool UploadChargeApplies(AssetType type) { return true; }
+            public bool UploadCovered(UUID agentID) { return true; }
+            public void ApplyUploadCharge(UUID agentID) { Charges++; }
+            public int MeshUploadCharge(int meshCount, int textureCount) { return 0; }
+            public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
+            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { }
+            public bool GroupCreationCovered(UUID agentID) { return true; }
+            public void ApplyGroupCreationCharge(UUID agentID) { }
+            public bool AmountCovered(UUID agentID, int amount) { return true; }
+            public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
+            public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason) { reason = ""; return ""; }
+            public EconomyData GetEconomyData() { return new EconomyData(); }
+            public event ObjectPaid OnObjectPaid { add { } remove { } }
         }
 
         // ---- helpers ----
@@ -666,6 +690,42 @@ namespace Halcyon.IntegrationTests
             Assert.That(client.Alerts, Is.EqualTo(s_alert));
             Assert.That(client.InventoryItemUpdates, Is.Empty);
             Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
+            Assert.That(m_money.Charges, Is.EqualTo(0), "the charge follows the add");
+        }
+
+        private void CapsUpload(UUID item, UUID folder)
+        {
+            Type handlerType = typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
+            OpenSim.Framework.Communications.Capabilities.Caps caps = new OpenSim.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
+            object handler = Activator.CreateInstance(handlerType, new object[] { m_scene, m_agent, caps });
+            handlerType.GetMethod("UploadCompleteHandler").Invoke(handler, new object[]
+            {
+                "uploaded sound", "d", UUID.Random(), item, folder, new byte[] { 1, 2, 3, 4 }, "sound", "", PermissionMask.All, PermissionMask.None, PermissionMask.None,
+            });
+        }
+
+        [Test]
+        public void ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
+        {
+            // Review of brief 36, A5: a failed add must not cost money.
+            UUID item = UUID.Random();
+            m_failing.FailWrites = true;
+
+            Assert.That(() => CapsUpload(item, Notecards.ID), Throws.Nothing);
+
+            Assert.That(m_money.Charges, Is.EqualTo(0));
+            Assert.That(StoredItem(item), Is.Null);
+        }
+
+        [Test]
+        public void ACapsUploadThatWorksIsChargedForOnceAfterTheAdd()
+        {
+            UUID item = UUID.Random();
+
+            Assert.That(() => CapsUpload(item, Notecards.ID), Throws.Nothing);
+
+            Assert.That(StoredItem(item), Is.Not.Null);
+            Assert.That(m_money.Charges, Is.EqualTo(1));
         }
 
         // ---- the archive loader ----

@@ -163,8 +163,8 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        /// <summary>The agent's viewer in this region, or null (a script, a group, an agent who is elsewhere).</summary>
-        private IClientAPI TryGetClientOrNull(UUID agentId)
+        /// <summary>The agent's viewer in this region, or null (a script, a group, an agent who is elsewhere). Looks at the presences, not at the connection manager.</summary>
+        public IClientAPI TryGetClientOrNull(UUID agentId)
         {
             ScenePresence avatar;
             return TryGetAvatar(agentId, out avatar) ? avatar.ControllingClient : null;
