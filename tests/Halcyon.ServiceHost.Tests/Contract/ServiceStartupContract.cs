@@ -239,6 +239,23 @@ namespace Halcyon.ServiceHost.Tests.Contract
         }
 
         [Test]
+        public void ASecretPastedOnALineOfItsOwnIsExitCodeOneAndNothingOfTheLineIsLogged()
+        {
+            // The parser reads text before the first '=' as a key, and a base64 token's padding as a bad value: that key is the token.
+            const string pasted = "dGhpcy1pcy1hLXNlY3JldC10b2tlbg==";
+            string file = Path.Combine(m_directory, "settings.toml");
+            File.WriteAllText(file, "[" + Definition.Section + "]\n" + pasted + "\n");
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.That(Run(Definition, Environment(), file), Is.EqualTo(ServiceExitCodes.BadConfiguration));
+                Assert.That(log.Text(), Does.Contain("line 2 is not key = value"));
+                Assert.That(log.Text(), Does.Not.Contain("dGhpcy"), "no fragment of the line");
+                Assert.That(log.Text(), Does.Not.Contain("tlbg"));
+            }
+        }
+
+        [Test]
         public void ATomlSyntaxErrorIsExitCodeOneAndNoFragmentOfTheValueIsLogged()
         {
             string file = Path.Combine(m_directory, "settings.toml");
