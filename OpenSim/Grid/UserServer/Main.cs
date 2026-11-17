@@ -252,6 +252,11 @@ namespace OpenSim.Grid.UserServer
                 throw new InvalidOperationException(e.Message, e);
             }
 
+            if (m_httpServer.TrustedProxies.WideRanges.Count > 0)
+                m_log.WarnFormat("[STARTUP]: [UserServer] trusted_proxies lists {0}, a range wider than /8 (IPv4) or /32 (IPv6): probably too wide. List the balancer's exact addresses; "
+                    + "a region, the messaging server or the bridge inside a listed range would have its direct calls treated as proxy calls with no header and refused.",
+                    string.Join(", ", m_httpServer.TrustedProxies.WideRanges));
+
             m_log.InfoFormat(m_httpServer.TrustedProxies.Count == 0
                 ? "[STARTUP]: Client addresses: X-Forwarded-For is not believed ([UserServer] trusted_proxies is empty); every caller is the TCP peer"
                 : "[STARTUP]: Client addresses: X-Forwarded-For is believed from {0} trusted proxy address or range entries ([UserServer] trusted_proxies)",

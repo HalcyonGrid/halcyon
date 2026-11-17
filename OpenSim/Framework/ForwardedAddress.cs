@@ -17,11 +17,14 @@ namespace OpenSim.Framework
     {
         private readonly struct Range
         {
-            public Range(byte[] network, int prefix)
+            public Range(byte[] network, int prefix, string text)
             {
                 Network = network;
                 Prefix = prefix;
+                Text = text;
             }
+
+            public string Text { get; }
 
             public byte[] Network { get; }
             public int Prefix { get; }
@@ -43,7 +46,13 @@ namespace OpenSim.Framework
         /// The listed ranges that are probably too wide (review F4): a prefix shorter than /8 for IPv4 or /32 for IPv6, as the operator wrote them. A network
         /// that also holds callers (regions, the messaging server) would have their direct calls taken for calls through a proxy. Start-up warns; it does not refuse.
         /// </summary>
-        public IReadOnlyList<string> WideRanges { get { return new string[0]; } }
+        public IReadOnlyList<string> WideRanges
+        {
+            get
+            {
+                return _ranges.Where(r => r.Prefix < (r.Network.Length == 4 ? 8 : 32)).Select(r => r.Text).ToArray();
+            }
+        }
 
         /// <summary>How many addresses and ranges are trusted.</summary>
         public int Count { get { return _ranges.Count; } }
@@ -117,7 +126,7 @@ namespace OpenSim.Framework
 
             byte[] network = address.GetAddressBytes();
             Mask(network, prefix);
-            return new Range(network, prefix);
+            return new Range(network, prefix, token);
         }
 
         private static bool AllDigits(string text)

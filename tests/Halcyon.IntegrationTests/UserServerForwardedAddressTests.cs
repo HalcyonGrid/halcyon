@@ -65,7 +65,7 @@ namespace Halcyon.IntegrationTests
                 TrustOnlyTenDotZeroDotZero(directory);
                 File.WriteAllText(Path.Combine(directory, "bans.txt"), Banned + "\n");
             }, console: true);
-            m_stranger = await TestGrid.StartUserServerOnly(Proxies("192.0.2.1"), TrustOnlyTenDotZeroDotZero);
+            m_stranger = await TestGrid.StartUserServerOnly(Proxies("192.0.2.1, 198.0.0.0/7"), TrustOnlyTenDotZeroDotZero);   // the /7 is there for the start-up warning
             m_none = await TestGrid.StartUserServerOnly(Proxies(null), TrustOnlyTenDotZeroDotZero);
             m_default = await TestGrid.StartUserServerOnly(Proxies(null));
 
@@ -319,6 +319,16 @@ namespace Halcyon.IntegrationTests
         }
 
         // ---- a header from a peer that is not a proxy -------------------------------------------------------------------------
+
+        [Test]
+        public void StartUpWarnsOnceOfARangeWiderThanSlash8_AndStillStarts()
+        {
+            string output = m_stranger.UserServer.Output();
+
+            Assert.That(output, Does.Contain("trusted_proxies lists 198.0.0.0/7, a range wider than /8"));
+            Assert.That(output, Does.Not.Contain("lists 192.0.2.1"), "a single address is not reported");
+            Assert.That(m_behind.UserServer.Output(), Does.Not.Contain("a range wider than /8"), "127.0.0.1 alone is not");
+        }
 
         [Test]
         public async Task AHeaderFromAPeerThatIsNotAProxyIsIgnored_SoItCannotLendATrustedAddress()
